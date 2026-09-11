@@ -616,6 +616,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#native-dependency-compilation-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      Native Dependency Compilation Errors
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -694,6 +703,12 @@
 <h3 id="parser-security-errors">Parser Security Errors</h3>
 <p><strong>Symptom</strong>: File parsing returns "path rejected" errors</p>
 <p><strong>Fix</strong>: This is intentional security behavior. Paths with null bytes, traversal sequences, or leading dashes are rejected. Ensure file paths are clean.</p>
+<h3 id="native-dependency-compilation-errors">Native Dependency Compilation Errors</h3>
+<p><strong>Symptom</strong>: C extension compilation fails when installing requirements</p>
+<p><strong>Fix</strong>:
+- On Windows: Install Microsoft C++ Build Tools (Visual Studio 2022 Build Tools with Desktop Development with C++).
+- On Linux: Run <code>sudo apt-get install build-essential python3-dev</code> (Debian/Ubuntu) or <code>sudo yum groupinstall "Development Tools"</code> (RHEL/CentOS).
+- On macOS: Run <code>xcode-select --install</code>.</p>
 <h2 id="getting-help">Getting Help</h2>
 <ol>
 <li>Check logs: <code>LOG_LEVEL=DEBUG</code> for detailed output</li>
