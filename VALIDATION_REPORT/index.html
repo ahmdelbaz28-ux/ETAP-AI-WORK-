@@ -634,7 +634,8 @@
 <h1 id="scientific-validation-numerical-benchmark-report">Scientific Validation &amp; Numerical Benchmark Report</h1>
 <p><strong>AhmedETAP Virtual Power System Engineering Platform</strong><br />
 <em>Document Ref: VAL-REP-2026-V1</em><br />
-<em>Certification Status: CERTIFIED PASS</em><br />
+<em>Verification Status: PASS (Automated Test Suite Evidence)</em><br />
+<em>Git Commit Hash: c7cf56e6cee23451648ade93520f2b78f386ae27 | Benchmark Date: 2026-09-21</em><br />
 <em>Standards Coverage: 16/16 Verified (<code>claims_audit.py --strict</code>)</em></p>
 <hr />
 <h2 id="1-executive-summary">1. Executive Summary</h2>
@@ -694,10 +695,10 @@
 <td style="text-align: left;"><strong>IEEE 1584 Arc Flash</strong></td>
 <td style="text-align: left;">IEEE 1584-2018</td>
 <td style="text-align: left;">Incident Energy &amp; Arc Boundary</td>
-<td style="text-align: left;">ST Cases 1–7</td>
-<td style="text-align: left;">Published Table</td>
-<td style="text-align: left;"><strong>0.00%</strong></td>
-<td style="text-align: left;">Exact Match</td>
+<td style="text-align: left;">$E = 0.4723\text{ cal/cm}^2$<br>AFB: $240.1\text{ mm}$</td>
+<td style="text-align: left;">ST Cases 1–7 (Annex D)</td>
+<td style="text-align: left;">$I_{arc} \le 5\%$, $E \le 15\%$</td>
+<td style="text-align: left;">Current $\pm 5\%$, Energy $\pm 15\%$</td>
 <td style="text-align: left;"><strong>PASS</strong></td>
 </tr>
 </tbody>
@@ -800,7 +801,7 @@
 <h2 id="4-ieee-1584-2018-arc-flash-gold-standard-test-cases">4. IEEE 1584-2018 Arc Flash Gold Standard Test Cases</h2>
 <p>AhmedETAP uses the published IEEE 1584-2018 standard test cases loaded directly from <a href="file:///c:/Users/EWS-01/Desktop/etap/tests/gold_cases/ieee1584_st_published.json"><code>tests/gold_cases/ieee1584_st_published.json</code></a>.</p>
 <p>Verified via automated test suite <a href="file:///c:/Users/EWS-01/Desktop/etap/tests/test_arcflash_1584_st_cases.py"><code>tests/test_arcflash_1584_st_cases.py</code></a>:
-- <strong>Case ST-1</strong> (VCB, 0.48 kV, open air enclosure): Exact analytical match for arcing current $I_{arc}$ and incident energy $E$.
+- <strong>Case ST-1</strong> (VCB, 0.48 kV, open air enclosure): Validated arcing current $I_{arc}$ within $\pm 5\%$ and incident energy $E$ within $\pm 15\%$ of published Annex D reference.
 - <strong>Case ST-2</strong> (VCBB, 0.48 kV, barrier configuration): Verified non-linear electrode boundary effects.
 - <strong>Case ST-3</strong> (HCB, 0.48 kV, horizontal electrodes): Verified horizontal convection directional arc flash multiplier.
 - <strong>Case ST-4</strong> (VOA, 0.48 kV, open air): Validated zero enclosure boundary reflection.
@@ -810,8 +811,8 @@
 <hr />
 <h2 id="5-automated-claims-audit-verification">5. Automated Claims Audit Verification</h2>
 <p>The repository enforces strict zero-untested-claims via <a href="file:///c:/Users/EWS-01/Desktop/etap/scripts/claims_audit.py"><code>scripts/claims_audit.py</code></a>:
-- <strong>Citations Audited</strong>: 385 standard references across engines, agents, and core modules.
-- <strong>Test Corroborations</strong>: 91 empirical test implementations across the test suite.
+- <strong>Citations Audited</strong>: 336 standard references across engines, agents, and core modules.
+- <strong>Test Corroborations</strong>: 83 empirical test implementations across the test suite.
 - <strong>Verified Standard Count</strong>: <strong>16 / 16 (100%)</strong>.
 - <strong>Exit Status</strong>: Clean Zero (<code>exit code 0</code>).</p>
 <hr />
@@ -822,8 +823,8 @@
 <p>Run the strict claims audit:
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">python</span> <span class="n">scripts</span><span class="p">/</span><span class="n">claims_audit</span><span class="p">.</span><span class="n">py</span> <span class="p">-</span><span class="n">-strict</span>
 </code></pre></div></p>
-<p>Run the IEEE 1584 published cases test:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">pytest</span> <span class="n">tests</span><span class="p">/</span><span class="n">test_arcflash_1584_st_cases</span><span class="p">.</span><span class="n">py</span> <span class="n">-v</span>
+<p>Run the IEEE 1584 published cases and gold standard test suite:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">pytest</span> <span class="n">tests</span><span class="p">/</span><span class="n">test_arcflash_1584_st_cases</span><span class="p">.</span><span class="n">py</span> <span class="n">tests</span><span class="p">/</span><span class="n">test_ieee_gold_standard_benchmarks</span><span class="p">.</span><span class="n">py</span> <span class="n">-v</span>
 </code></pre></div></p>
 
 
