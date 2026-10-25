@@ -1,10 +1,10 @@
 {
   "audit_metadata": {
     "test_suite": "Comprehensive 28-Capability Staging Verification & Acceptance Gate",
-    "start_time": "2026-10-22T13:31:25.010557+00:00",
-    "end_time": "2026-10-22T13:34:05.251481+00:00",
+    "start_time": "2026-10-25T06:14:36.903299+00:00",
+    "end_time": "2026-10-25T06:17:15.542508+00:00",
     "total_capabilities": 28,
-    "current_source_sha": "05f03161f88896b15f091803c492e7562f1c16ec",
+    "current_source_sha": "10ed19e8356e601745c27ef83f00fcd3d0158cdb",
     "direct_origin_url": "https://bazahmedux-ahmedetap.hf.space",
     "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
     "runtime_version": "2.1.0",
@@ -14,10 +14,11 @@
     "database_backend": "sqlite",
     "database_persistent_postgres": false,
     "acceptance_gate_passed": false,
+    "release_verdict": "STAGING CLOUD PATH PARTIALLY VERIFIED \u2014 SPECIFIC GATES BLOCKED",
     "blockers": [
-      "BLOCKED_DEPLOYMENT_IDENTITY: Live cloud runtime running stale revision ee64fba9d3 instead of PR HEAD 05f03161f8",
-      "BLOCKED_INFRASTRUCTURE: DATABASE_NOT_PERSISTENT_POSTGRESQL (Live space reports sqlite)",
-      "BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts secrets to protected branches; PR branch cannot access STAGING_DATABASE_URL)"
+      "BLOCKED_DEPLOYMENT_IDENTITY: Live cloud runtime running stale revision ee64fba9d3 instead of PR HEAD 10ed19e835",
+      "BLOCKED_INFRASTRUCTURE: DATABASE_NOT_PERSISTENT_POSTGRESQL (Live space reports sqlite; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required)",
+      "BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)"
     ]
   },
   "capabilities": [
@@ -29,14 +30,14 @@
       "standards_scope": "IEEE 3002.7-2018 (AC/DC Newton-Raphson, Fast Decoupled, DC Power Flow)",
       "compliance_label": "IEEE 3002.7-2018",
       "local_status": "PASS",
-      "local_duration_s": 16.541,
+      "local_duration_s": 16.026,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.061,
+      "direct_duration_s": 0.81,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.834,
-      "evidence": "STUDY-1792675902"
+      "worker_duration_s": 0.527,
+      "evidence": "STUDY-1792908893"
     },
     {
       "capability_id": "short_circuit",
@@ -46,14 +47,14 @@
       "standards_scope": "IEC 60909-0:2016 Initial Symmetrical Short-Circuit Current (Ik'', ip, Ib, Sk'' 3-phase, SLG, line-to-line via Sequence Networks)",
       "compliance_label": "IEC 60909-0:2016",
       "local_status": "PASS",
-      "local_duration_s": 8.305,
+      "local_duration_s": 8.271,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.571,
+      "direct_duration_s": 0.647,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.597,
-      "evidence": "STUDY-1792675913"
+      "worker_duration_s": 1.872,
+      "evidence": "STUDY-1792908903"
     },
     {
       "capability_id": "arc_flash",
@@ -63,14 +64,14 @@
       "standards_scope": "IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps)",
       "compliance_label": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
       "local_status": "PASS",
-      "local_duration_s": 8.207,
+      "local_duration_s": 8.221,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.745,
+      "direct_duration_s": 1.389,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.773,
-      "evidence": "STUDY-1792675923"
+      "worker_duration_s": 0.699,
+      "evidence": "STUDY-1792908914"
     },
     {
       "capability_id": "protection_coordination",
@@ -80,14 +81,14 @@
       "standards_scope": "IEC 60255-151 (Standard Inverse, Very Inverse, Extremely Inverse, Long Time Inverse)",
       "compliance_label": "IEC 60255-151",
       "local_status": "PASS",
-      "local_duration_s": 8.336,
+      "local_duration_s": 8.284,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.27,
+      "direct_duration_s": 0.459,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.595,
-      "evidence": "STUDY-1792675934"
+      "worker_duration_s": 0.377,
+      "evidence": "STUDY-1792908924"
     },
     {
       "capability_id": "harmonic_analysis",
@@ -97,14 +98,14 @@
       "standards_scope": "IEEE 519-2022 Table 1 & Table 2 (Harmonic flow and point of common coupling limits)",
       "compliance_label": "IEEE 519-2022",
       "local_status": "PASS",
-      "local_duration_s": 4.85,
+      "local_duration_s": 4.871,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.976,
+      "direct_duration_s": 1.458,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.065,
-      "evidence": "STUDY-1792675941"
+      "worker_duration_s": 1.576,
+      "evidence": "STUDY-1792908930"
     },
     {
       "capability_id": "optimal_power_flow",
@@ -114,14 +115,14 @@
       "standards_scope": "IEEE 3002.7 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)",
       "compliance_label": "IEEE 3002.7-2018 / Alsac-Stott",
       "local_status": "PASS",
-      "local_duration_s": 8.242,
+      "local_duration_s": 8.255,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.549,
+      "direct_duration_s": 1.182,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.692,
-      "evidence": "STUDY-1792675952"
+      "worker_duration_s": 0.846,
+      "evidence": "STUDY-1792908941"
     },
     {
       "capability_id": "motor_starting",
@@ -131,14 +132,14 @@
       "standards_scope": "IEEE 399-1997 Chapter 9 & Chapter 10 (Induction Motor Dynamic Simulation & Voltage Dip Analysis)",
       "compliance_label": "IEEE 399-1997",
       "local_status": "PASS",
-      "local_duration_s": 8.347,
+      "local_duration_s": 8.341,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.374,
+      "direct_duration_s": 1.617,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.745,
-      "evidence": "STUDY-1792675962"
+      "worker_duration_s": 1.295,
+      "evidence": "STUDY-1792908952"
     },
     {
       "capability_id": "transient_stability",
@@ -148,14 +149,14 @@
       "standards_scope": "IEEE 399-1997 Chapter 8 (Transient & Small-Signal Stability Analysis and Critical Clearing Time)",
       "compliance_label": "IEEE 399-1997",
       "local_status": "PASS",
-      "local_duration_s": 8.284,
+      "local_duration_s": 8.305,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.609,
+      "direct_duration_s": 1.112,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.496,
-      "evidence": "STUDY-1792675973"
+      "worker_duration_s": 1.07,
+      "evidence": "STUDY-1792908963"
     },
     {
       "capability_id": "cable_sizing",
@@ -165,14 +166,14 @@
       "standards_scope": "IEC 60364-5-52:2009 Clause 523 & Table B.52.4 / IEC 60949:1988 (Ampacity derating, grouping, voltage drop, and adiabatic short-circuit withstand)",
       "compliance_label": "IEC 60364-5-52:2009",
       "local_status": "PASS",
-      "local_duration_s": 8.278,
+      "local_duration_s": 8.29,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.547,
+      "direct_duration_s": 1.363,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.283,
-      "evidence": "STUDY-1792675984"
+      "worker_duration_s": 1.463,
+      "evidence": "STUDY-1792908974"
     },
     {
       "capability_id": "earth_grid",
@@ -182,14 +183,14 @@
       "standards_scope": "IEEE 80-2013 Section 16 & Annex B / IEEE 81-2012 (Substation grounding grid design, mesh/step/touch voltage, and tolerable limits)",
       "compliance_label": "IEEE 80-2013",
       "local_status": "PASS",
-      "local_duration_s": 8.272,
+      "local_duration_s": 8.266,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.921,
+      "direct_duration_s": 0.926,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.901,
-      "evidence": "STUDY-1792675995"
+      "worker_duration_s": 0.827,
+      "evidence": "STUDY-1792908984"
     },
     {
       "capability_id": "renewable_integration",
@@ -202,11 +203,11 @@
       "local_duration_s": 8.258,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.389,
+      "direct_duration_s": 1.195,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.37,
-      "evidence": "STUDY-1792676005"
+      "worker_duration_s": 1.219,
+      "evidence": "STUDY-1792908994"
     },
     {
       "capability_id": "battery_storage",
@@ -216,14 +217,14 @@
       "standards_scope": "IEC 62933-1:2018 / IEC 62933-2-1:2017 (Clause 5 & 6) / IEC 62933-5-2:2020",
       "compliance_label": "IEC 62933-2-1:2017",
       "local_status": "PASS",
-      "local_duration_s": 8.747,
+      "local_duration_s": 8.701,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 3.053,
+      "direct_duration_s": 1.45,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.832,
-      "evidence": "STUDY-1792676018"
+      "worker_duration_s": 1.496,
+      "evidence": "STUDY-1792909005"
     },
     {
       "capability_id": "scada",
@@ -233,14 +234,14 @@
       "standards_scope": "IEC 61850 (SCADA data mapping and state estimation)",
       "compliance_label": "Standard",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.008,
+      "local_duration_s": 0.005,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 403,
-      "direct_duration_s": 0.18,
+      "direct_duration_s": 0.177,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 403,
-      "worker_duration_s": 0.652,
-      "evidence": "{\"study_type\":\"scada\",\"reference\":\"STUDY-1792676021\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'scada' (current: 'engineer')\"}"
+      "worker_duration_s": 0.816,
+      "evidence": "{\"study_type\":\"scada\",\"reference\":\"STUDY-1792909008\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'scada' (current: 'engineer')\"}"
     },
     {
       "capability_id": "digital_twin",
@@ -250,14 +251,14 @@
       "standards_scope": "Platform Digital Twin Synchronization",
       "compliance_label": "Standard",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.006,
+      "local_duration_s": 0.008,
       "direct_cloud_status": "FAIL",
       "direct_http_status": 500,
-      "direct_duration_s": 0.177,
+      "direct_duration_s": 0.183,
       "worker_status": "FAIL",
       "worker_http_status": 500,
-      "worker_duration_s": 0.625,
-      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"digital_twin\",\"reference\":\"STUDY-1792676021\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'digital_twin': Capability 'digital_twin' is in PILOT status"
+      "worker_duration_s": 0.623,
+      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"digital_twin\",\"reference\":\"STUDY-1792909009\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'digital_twin': Capability 'digital_twin' is in PILOT status"
     },
     {
       "capability_id": "etap_expert",
@@ -267,14 +268,14 @@
       "standards_scope": "IEEE / IEC ETAP Engineering Knowledge Base Guidelines, NFPA 70E, NEC",
       "compliance_label": "IEEE / IEC ETAP KB",
       "local_status": "PASS",
-      "local_duration_s": 8.225,
+      "local_duration_s": 8.208,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.633,
+      "direct_duration_s": 0.618,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.531,
-      "evidence": "ETAP-EXPERT-1792676031"
+      "worker_duration_s": 0.58,
+      "evidence": "ETAP-EXPERT-1792909018"
     },
     {
       "capability_id": "etap_gui",
@@ -287,11 +288,11 @@
       "local_duration_s": 0.007,
       "direct_cloud_status": "FAIL",
       "direct_http_status": 500,
-      "direct_duration_s": 0.181,
+      "direct_duration_s": 0.292,
       "worker_status": "FAIL",
       "worker_http_status": 500,
-      "worker_duration_s": 0.312,
-      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"etap_gui\",\"reference\":\"ETAP-GUI-1792676032\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'etap_gui': Capability 'etap_gui' is in PILOT status and its "
+      "worker_duration_s": 0.41,
+      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"etap_gui\",\"reference\":\"ETAP-GUI-1792909019\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'etap_gui': Capability 'etap_gui' is in PILOT status and its "
     },
     {
       "capability_id": "generative_design",
@@ -304,11 +305,11 @@
       "local_duration_s": 0.005,
       "direct_cloud_status": "FAIL",
       "direct_http_status": 500,
-      "direct_duration_s": 0.185,
+      "direct_duration_s": 0.383,
       "worker_status": "FAIL",
       "worker_http_status": 500,
-      "worker_duration_s": 0.292,
-      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"generative_design\",\"reference\":\"STUDY-1792676032\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'generative_design': Capability 'generative_design' is DISABLED"
+      "worker_duration_s": 0.539,
+      "evidence": "Internal Server Error (unhandled exception): {\"study_type\":\"generative_design\",\"reference\":\"STUDY-1792909020\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'generative_design': Capability 'generative_design' is DISABLED"
     },
     {
       "capability_id": "ahmed_etap_orchestration",
@@ -318,14 +319,14 @@
       "standards_scope": "Autonomous Multi-Agent Power System Orchestration",
       "compliance_label": "Standard",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.007,
+      "local_duration_s": 0.006,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 403,
-      "direct_duration_s": 0.231,
+      "direct_duration_s": 0.52,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 403,
-      "worker_duration_s": 0.284,
-      "evidence": "{\"study_type\":\"ahmed_etap_orchestration\",\"reference\":\"STUDY-1792676033\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'ahmed_etap_orchestration' (current: 'engineer')\"}"
+      "worker_duration_s": 0.651,
+      "evidence": "{\"study_type\":\"ahmed_etap_orchestration\",\"reference\":\"STUDY-1792909021\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'ahmed_etap_orchestration' (current: 'engineer')\"}"
     },
     {
       "capability_id": "optimization",
@@ -335,13 +336,13 @@
       "standards_scope": "Metaheuristic Swarm Optimization (PSO filter design and placement)",
       "compliance_label": "Standard",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.005,
+      "local_duration_s": 0.007,
       "direct_cloud_status": "FAIL",
       "direct_http_status": 400,
-      "direct_duration_s": 0.23,
+      "direct_duration_s": 0.737,
       "worker_status": "FAIL",
       "worker_http_status": 400,
-      "worker_duration_s": 0.279,
+      "worker_duration_s": 0.484,
       "evidence": "API routing mismatch: {\"error\":\"Unknown study_type 'optimization'\",\"valid_types\":[\"load_flow\",\"short_circuit\",\"harmonic_analysis\",\"optimal_power_flow\",\"protection_coordination\",\"motor_starting\",\"transient_stability\",\"arc_flash\",\"cable_sizing\",\"earth_grid\",\"renewable_integ"
     },
     {
@@ -355,10 +356,10 @@
       "local_duration_s": 0.005,
       "direct_cloud_status": "FAIL",
       "direct_http_status": 400,
-      "direct_duration_s": 0.345,
+      "direct_duration_s": 0.634,
       "worker_status": "FAIL",
       "worker_http_status": 400,
-      "worker_duration_s": 0.398,
+      "worker_duration_s": 0.734,
       "evidence": "API routing mismatch: {\"error\":\"Unknown study_type 'breaker_duty'\",\"valid_types\":[\"load_flow\",\"short_circuit\",\"harmonic_analysis\",\"optimal_power_flow\",\"protection_coordination\",\"motor_starting\",\"transient_stability\",\"arc_flash\",\"cable_sizing\",\"earth_grid\",\"renewable_integ"
     },
     {
@@ -367,9 +368,9 @@
       "study_type": null,
       "lifecycle_status": "production",
       "standards_scope": "ETAP Windows COM API Automation Interface",
-      "compliance_label": "Standard",
+      "compliance_label": "ETAP COM / Worker API Gateway",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.012,
+      "local_duration_s": 0.014,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -386,7 +387,7 @@
       "standards_scope": "Multi-Agent Assertion Validation Ruleset",
       "compliance_label": "Multi-Agent Assertion Ruleset",
       "local_status": "PASS",
-      "local_duration_s": 0.047,
+      "local_duration_s": 0.036,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -403,13 +404,13 @@
       "standards_scope": "ISO/IEC 25010 Engineering Report Compilation",
       "compliance_label": "ISO/IEC 25010",
       "local_status": "PASS",
-      "local_duration_s": 5.367,
+      "local_duration_s": 4.926,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 1.466,
+      "direct_duration_s": 1.375,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 1.515,
+      "worker_duration_s": 1.474,
       "evidence": "Export formats available: [{'id': 'pdf', 'name': 'PDF Report', 'mime_type': 'application/pdf', 'extension': '.pdf', 'description': 'Comprehensive formatted engineering report with tables and diagrams'}, {'id': 'excel', 'name': 'Excel Workbook', 'mime_type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'extension': '.xlsx', 'description': 'Structured study results and bus/branch matrices in XLSX format'}, {'id': 'csv', 'name': 'CSV Data', 'mime_type': 'text/csv', 'extension': '.csv', 'description': 'Raw bus and branch table exports in comma-separated values format'}, {'id': 'json', 'name': 'JSON Data', 'mime_type': 'application/json', 'extension': '.json', 'description': 'Full power system model and study results in JSON format'}]"
     },
     {
@@ -420,13 +421,13 @@
       "standards_scope": "Operational Anomaly Detection",
       "compliance_label": "Operational Anomaly Detection",
       "local_status": "PASS",
-      "local_duration_s": 0.015,
+      "local_duration_s": 0.016,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.653,
+      "direct_duration_s": 0.714,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.484,
+      "worker_duration_s": 0.793,
       "evidence": "Anomaly detection: 0 detected"
     },
     {
@@ -440,10 +441,10 @@
       "local_duration_s": 0.013,
       "direct_cloud_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "direct_http_status": 200,
-      "direct_duration_s": 0.37,
+      "direct_duration_s": 0.726,
       "worker_status": "BLOCKED_DEPLOYMENT_IDENTITY",
       "worker_http_status": 200,
-      "worker_duration_s": 0.451,
+      "worker_duration_s": 0.816,
       "evidence": "Forecast points: 4"
     },
     {
@@ -452,9 +453,9 @@
       "study_type": null,
       "lifecycle_status": "pilot",
       "standards_scope": "Meteorological Data Integration",
-      "compliance_label": "Meteorological Data",
+      "compliance_label": "IEC 60826 / IEEE 738",
       "local_status": "PASS",
-      "local_duration_s": 0.009,
+      "local_duration_s": 0.016,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -469,9 +470,9 @@
       "study_type": null,
       "lifecycle_status": "production",
       "standards_scope": "Structured JSON Engineering Goal Planning",
-      "compliance_label": "Goal Decomposition",
+      "compliance_label": "PMI PMBOK / CPM",
       "local_status": "PASS",
-      "local_duration_s": 0.01,
+      "local_duration_s": 0.016,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -488,7 +489,7 @@
       "standards_scope": "AST & Static Security Guardrail Validation",
       "compliance_label": "AST Static Security Guardrail",
       "local_status": "PASS",
-      "local_duration_s": 0.023,
+      "local_duration_s": 0.022,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
