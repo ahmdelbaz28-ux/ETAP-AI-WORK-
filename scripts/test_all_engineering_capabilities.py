@@ -37,6 +37,9 @@ import httpx
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("capability_matrix")
 
+STAGING_SUPABASE_PROJECT_REF: str = "guunodspzhcxpmdwwyjv"
+PROD_SUPABASE_PROJECT_REF: str = "qgyltwzbfebylvwqfgya"
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Benchmark & Synthetic Test Fixtures
 # ─────────────────────────────────────────────────────────────────────────────
@@ -420,7 +423,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": False, "reason": f"IEEE 9-bus tolerance exceeded: max error {max_err:.3f}% > 2.0%"}
         return {
             "valid": True,
-            "compliance": "IEEE 3002.7-2018",
+            "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
             "evidence_category": "REFERENCE_BENCHMARK_MATCH",
             "benchmark_error_pct": round(max_err, 3),
         }
@@ -1322,6 +1325,81 @@ def test_cloud_execution(
         }
 
 
+def probe_ingress_preflight(
+    client: httpx.Client,
+    base_url: str,
+    candidate_release_sha: str,
+    expected_project_ref: str = STAGING_SUPABASE_PROJECT_REF,
+) -> Dict[str, Any]:
+    """Probe an ingress route (/version, /healthz, /readyz) independently."""
+    res = {
+        "version": "unknown",
+        "deployed_sha": "unknown",
+        "environment": "unknown",
+        "db_backend": "unknown",
+        "project_ref": "unknown",
+        "is_postgres": False,
+        "identity_match": False,
+        "is_identity_blocked": True,
+        "is_db_blocked": True,
+        "error": None,
+    }
+    # 1. /version
+    try:
+        ver_resp = client.get(f"{base_url}/version", timeout=10.0)
+        if ver_resp.status_code == 200:
+            vd = ver_resp.json()
+            res["version"] = vd.get("version", "unknown")
+            sha = vd.get("commit_sha", "unknown")
+            res["deployed_sha"] = sha
+            res["identity_match"] = (
+                sha.lower() == candidate_release_sha.lower()
+                and len(candidate_release_sha) == 40
+            )
+            res["is_identity_blocked"] = not res["identity_match"]
+    except Exception as exc:
+        res["error"] = f"/version probe failed: {exc}"
+        logger.warning(f"Failed to fetch {base_url}/version: {exc}")
+
+    # 2. /healthz
+    try:
+        h_resp = client.get(f"{base_url}/healthz", timeout=10.0)
+        if h_resp.status_code == 200:
+            hd = h_resp.json()
+            res["environment"] = str(hd.get("environment") or "unknown").lower()
+    except Exception as exc:
+        logger.warning(f"Failed to fetch {base_url}/healthz: {exc}")
+
+    # 3. /readyz
+    try:
+        r_resp = client.get(f"{base_url}/readyz", timeout=10.0)
+        if r_resp.status_code == 200:
+            rd = r_resp.json()
+            checks = rd.get("checks") or {}
+            db_check = str(checks.get("db") or rd.get("database") or "").lower()
+            res["db_backend"] = db_check
+            is_pg = ("postgres" in db_check) and ("sqlite" not in db_check)
+            res["is_postgres"] = is_pg
+
+            pref = str(checks.get("project_ref") or rd.get("project_ref") or "").lower()
+            res["project_ref"] = pref or "unknown"
+
+            if pref == PROD_SUPABASE_PROJECT_REF:
+                res["is_db_blocked"] = True
+            elif not is_pg:
+                res["is_db_blocked"] = True
+            elif pref and pref != expected_project_ref.lower():
+                res["is_db_blocked"] = True
+            else:
+                res["is_db_blocked"] = False
+    except Exception as exc:
+        err_msg = f"/readyz probe failed: {exc}"
+        res["error"] = f"{res['error']}; {err_msg}" if res["error"] else err_msg
+        logger.warning(f"Failed to fetch {base_url}/readyz: {exc}")
+
+    return res
+
+
 def check_github_branch_protection_blocker() -> Optional[str]:
     """Dynamically probe whether GitHub Actions staging environment branch protection blocks secrets."""
     try:
@@ -1427,66 +1505,53 @@ def main():
     client = httpx.Client(timeout=25.0)
 
     # ─────────────────────────────────────────────────────────────────────────
-    # Phase 1: Query Deployment Identity & Runtime Environment
+    # Phase 1: Query Deployment Identity & Runtime Environment Independently
     # ─────────────────────────────────────────────────────────────────────────
-    direct_version = "unknown"
-    direct_deployed_sha = "unknown"
-    worker_version = "unknown"
-    worker_deployed_sha = "unknown"
+    direct_probe = probe_ingress_preflight(client, args.direct_url, candidate_release_sha)
+    worker_probe = probe_ingress_preflight(client, args.worker_url, candidate_release_sha)
 
-    try:
-        ver_resp = client.get(f"{args.direct_url}/version", timeout=10.0)
-        if ver_resp.status_code == 200:
-            vd = ver_resp.json()
-            direct_version = vd.get("version", "unknown")
-            direct_deployed_sha = vd.get("commit_sha", "unknown")
-    except Exception as exc:
-        logger.warning(f"Failed to fetch direct /version: {exc}")
+    direct_version = direct_probe["version"]
+    direct_deployed_sha = direct_probe["deployed_sha"]
+    direct_db_backend = direct_probe["db_backend"]
+    direct_project_ref = direct_probe["project_ref"]
+    direct_is_postgres = direct_probe["is_postgres"]
+    direct_identity_match = direct_probe["identity_match"]
+    direct_is_identity_blocked = direct_probe["is_identity_blocked"]
+    direct_is_db_blocked = direct_probe["is_db_blocked"]
 
-    try:
-        w_ver_resp = client.get(f"{args.worker_url}/version", timeout=10.0)
-        if w_ver_resp.status_code == 200:
-            w_vd = w_ver_resp.json()
-            worker_version = w_vd.get("version", "unknown")
-            worker_deployed_sha = w_vd.get("commit_sha", "unknown")
-    except Exception as exc:
-        logger.warning(f"Failed to fetch worker /version: {exc}")
+    worker_version = worker_probe["version"]
+    worker_deployed_sha = worker_probe["deployed_sha"]
+    worker_db_backend = worker_probe["db_backend"]
+    worker_project_ref = worker_probe["project_ref"]
+    worker_is_postgres = worker_probe["is_postgres"]
+    worker_identity_match = worker_probe["identity_match"]
+    worker_is_identity_blocked = worker_probe["is_identity_blocked"]
+    worker_is_db_blocked = worker_probe["is_db_blocked"]
 
-    # Check database readiness and backend
-    db_backend = "unknown"
-    is_postgres = False
-    try:
-        r_resp = client.get(f"{args.direct_url}/readyz", timeout=10.0)
-        if r_resp.status_code == 200:
-            rd = r_resp.json()
-            db_check = rd.get("checks", {}).get("db", "")
-            if "sqlite" in db_check:
-                db_backend = "sqlite"
-            elif "postgres" in db_check or "ok" in db_check:
-                db_backend = db_check
-                is_postgres = "postgres" in db_check
-    except Exception as exc:
-        logger.warning(f"Failed to fetch direct /readyz: {exc}")
+    identity_match = direct_identity_match and worker_identity_match
+    is_postgres = direct_is_postgres and worker_is_postgres
+    is_identity_blocked = direct_is_identity_blocked or worker_is_identity_blocked
+    is_db_blocked = direct_is_db_blocked or worker_is_db_blocked
 
-    identity_match = (
-        direct_deployed_sha == candidate_release_sha and worker_deployed_sha == candidate_release_sha
-    )
-    is_identity_blocked = not identity_match
-    is_db_blocked = not is_postgres
+    # Backward compatibility
+    db_backend = direct_db_backend
 
     print("\n[Identity & Infrastructure Audit]")
     print(f"  Candidate Release SHA:       {candidate_release_sha}")
     print(f"  Tested Source SHA:           {tested_source_sha}")
-    print(f"  Direct Runtime SHA:          {direct_deployed_sha} (Match: {direct_deployed_sha == candidate_release_sha})")
-    print(f"  Worker Runtime SHA:          {worker_deployed_sha} (Match: {worker_deployed_sha == candidate_release_sha})")
-    print(f"  Cloud Database Backend:       {db_backend} (Persistent PostgreSQL: {is_postgres})")
+    print(f"  Direct Runtime SHA:          {direct_deployed_sha} (Match: {direct_identity_match})")
+    print(f"  Worker Runtime SHA:          {worker_deployed_sha} (Match: {worker_identity_match})")
+    print(f"  Direct DB Backend:           {direct_db_backend} (Persistent PostgreSQL: {direct_is_postgres}, Project Ref: {direct_project_ref})")
+    print(f"  Worker DB Backend:           {worker_db_backend} (Persistent PostgreSQL: {worker_is_postgres}, Project Ref: {worker_project_ref})")
 
-    if is_identity_blocked:
-        print(f"  --> CLUSTER IDENTITY MISMATCH DETECTED: Deployed ({direct_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
-        print("  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_DEPLOYMENT_IDENTITY.")
-    if is_db_blocked:
-        print(f"  --> DATABASE GATE UNSATISFIED: Deployed DB is {db_backend}; persistent PostgreSQL required.")
-        print("  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_INFRASTRUCTURE.")
+    if direct_is_identity_blocked:
+        print(f"  --> DIRECT SPACE IDENTITY MISMATCH: Deployed ({direct_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
+    if worker_is_identity_blocked:
+        print(f"  --> WORKER PROXY IDENTITY MISMATCH: Deployed ({worker_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
+    if direct_is_db_blocked:
+        print(f"  --> DIRECT SPACE DATABASE GATE UNSATISFIED: Deployed DB is {direct_db_backend} (ref: {direct_project_ref}); persistent PostgreSQL required.")
+    if worker_is_db_blocked:
+        print(f"  --> WORKER PROXY DATABASE GATE UNSATISFIED: Deployed DB is {worker_db_backend} (ref: {worker_project_ref}); persistent PostgreSQL required.")
 
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 2: Matrix Execution across Local, Direct Cloud, and Worker Proxy
@@ -1506,11 +1571,11 @@ def main():
         print(f"    Local Engine: {local_res['status']} ({local_res['execution_status']}, {local_res['duration_sec']}s)")
 
         # 2. Direct Cloud Origin
-        direct_res = test_cloud_execution(client, args.direct_url, cid, cap_def, api_key, is_identity_blocked, is_db_blocked)
+        direct_res = test_cloud_execution(client, args.direct_url, cid, cap_def, api_key, direct_is_identity_blocked, direct_is_db_blocked)
         print(f"    Direct Space: {direct_res['status']} (HTTP {direct_res.get('http_status')}, {direct_res['duration_sec']}s)")
 
         # 3. Cloudflare Worker Proxy
-        worker_res = test_cloud_execution(client, args.worker_url, cid, cap_def, api_key, is_identity_blocked, is_db_blocked)
+        worker_res = test_cloud_execution(client, args.worker_url, cid, cap_def, api_key, worker_is_identity_blocked, worker_is_db_blocked)
         print(f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)")
 
         # Mandatory acceptance criteria evaluation (D1):
@@ -1579,14 +1644,24 @@ def main():
 
     # Dynamic Blocker Evaluation (D4)
     blockers: List[str] = []
-    if is_identity_blocked:
+    if direct_is_identity_blocked:
         blockers.append(
-            f"BLOCKED_DEPLOYMENT_IDENTITY: Live cloud runtime running stale revision {direct_deployed_sha[:10]} "
+            f"BLOCKED_DEPLOYMENT_IDENTITY: Direct Space runtime running stale revision {direct_deployed_sha[:10]} "
             f"instead of Candidate Release {candidate_release_sha[:10]}"
         )
-    if not is_postgres:
+    if worker_is_identity_blocked:
         blockers.append(
-            f"BLOCKED_INFRASTRUCTURE: DATABASE_NOT_PERSISTENT_POSTGRESQL (Live space reports {db_backend}; "
+            f"BLOCKED_DEPLOYMENT_IDENTITY: Worker Proxy runtime running stale revision {worker_deployed_sha[:10]} "
+            f"instead of Candidate Release {candidate_release_sha[:10]}"
+        )
+    if direct_is_db_blocked:
+        blockers.append(
+            f"BLOCKED_INFRASTRUCTURE: Direct Space DATABASE_NOT_PERSISTENT_POSTGRESQL (Reports {direct_db_backend}, project_ref={direct_project_ref}; "
+            f"persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required)"
+        )
+    if worker_is_db_blocked:
+        blockers.append(
+            f"BLOCKED_INFRASTRUCTURE: Worker Proxy DATABASE_NOT_PERSISTENT_POSTGRESQL (Reports {worker_db_backend}, project_ref={worker_project_ref}; "
             f"persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required)"
         )
     gh_blocker = check_github_branch_protection_blocker()
@@ -1594,7 +1669,7 @@ def main():
         blockers.append(gh_blocker)
 
     # If identity is blocked, database is not persistent postgres, or any blocker active, acceptance gate fails
-    if is_identity_blocked or not is_postgres or len(blockers) > 0:
+    if is_identity_blocked or is_db_blocked or not is_postgres or len(blockers) > 0:
         has_acceptance_failure = True
 
     acceptance_gate_passed = not has_acceptance_failure
@@ -1603,7 +1678,7 @@ def main():
         "STAGING CLOUD PATH VERIFIED"
         if acceptance_gate_passed
         else "STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED"
-        if (is_identity_blocked or not is_postgres)
+        if (is_identity_blocked or is_db_blocked or not is_postgres)
         else "STAGING CLOUD DEPLOYMENT BLOCKED"
     )
 
@@ -1628,8 +1703,16 @@ def main():
             "direct_deployed_sha": direct_deployed_sha,
             "worker_deployed_sha": worker_deployed_sha,
             "deployment_identity_matched": identity_match,
-            "database_backend": db_backend,
+            "direct_deployment_identity_matched": direct_identity_match,
+            "worker_deployment_identity_matched": worker_identity_match,
+            "database_backend": direct_db_backend,
+            "direct_database_backend": direct_db_backend,
+            "worker_database_backend": worker_db_backend,
+            "direct_project_ref": direct_project_ref,
+            "worker_project_ref": worker_project_ref,
             "database_persistent_postgres": is_postgres,
+            "direct_database_persistent_postgres": direct_is_postgres,
+            "worker_database_persistent_postgres": worker_is_postgres,
             "acceptance_gate_passed": acceptance_gate_passed,
             "release_verdict": verdict,
             "blockers": blockers,
@@ -1652,10 +1735,10 @@ def main():
         f"- **Tested Source Revision (SHA):** `{tested_source_sha}`",
         f"- **Report Generation Source SHA:** `{report_generation_source_sha}`",
         f"- **Report Artifact Commit SHA:** `{report_artifact_commit_sha or 'Pending final commit'}`",
-        f"- **Direct Space Origin:** `{args.direct_url}` (Deployed SHA: `{direct_deployed_sha}`)",
-        f"- **Cloudflare Worker Proxy:** `{args.worker_url}` (Deployed SHA: `{worker_deployed_sha}`)",
+        f"- **Direct Space Origin:** `{args.direct_url}` (Deployed SHA: `{direct_deployed_sha}`, DB: `{direct_db_backend}`, Ref: `{direct_project_ref}`)",
+        f"- **Cloudflare Worker Proxy:** `{args.worker_url}` (Deployed SHA: `{worker_deployed_sha}`, DB: `{worker_db_backend}`, Ref: `{worker_project_ref}`)",
         f"- **Deployment Identity Status:** `{'VERIFIED_MATCH' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY'}`",
-        f"- **Database Backend Status:** `{'VERIFIED_POSTGRESQL' if is_postgres else 'BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (running ' + db_backend + ')'}`",
+        f"- **Database Backend Status:** `{'VERIFIED_POSTGRESQL' if is_postgres else 'BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (Direct: ' + direct_db_backend + ', Worker: ' + worker_db_backend + ')'}`",
         f"- **Total Registry Capabilities:** `{total_count}`",
         f"- **Release Acceptance Verdict:** `{verdict}`",
         "",

@@ -82,7 +82,10 @@ async def root() -> Dict[str, str]:
 @router.get("/healthz")
 async def healthz() -> Dict[str, str]:
     """Lightweight liveness probe (no heavy initialization)."""
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "environment": os.getenv("ENVIRONMENT", "development"),
+    }
 
 
 def _deployment_topology_is_multi_replica() -> bool:
@@ -118,6 +121,22 @@ async def readyz() -> Dict[str, object]:
             checks["db"] = f"fail: {status}"
     except Exception as exc:
         checks["db"] = f"fail: {type(exc).__name__}: {exc}"
+
+    # Project ref extraction (sanitized, zero secret leakage)
+    try:
+        from urllib.parse import urlparse
+
+        from api.staging_guard import extract_project_ref
+
+        db_url = os.getenv("DATABASE_URL") or os.getenv("STAGING_DATABASE_URL") or ""
+        if db_url and not db_url.startswith("sqlite"):
+            parsed_db = urlparse(db_url)
+            proj_ref = extract_project_ref(parsed_db)
+            if proj_ref:
+                checks["project_ref"] = proj_ref
+    except Exception:
+        pass
+
     # Redis check
     try:
         get_redis_client = _get_redis_client_func()
