@@ -28,7 +28,7 @@ Usage:
     {
         "api_key": "sk-xxx",
         "base_url": "https://api.openai.com/v1",  // optional
-        "model_name": "gpt-4o"                     // optional
+        "model_name": "gpt-5.5"                     // optional
     }
 
     # Get all keys (masked)
@@ -40,7 +40,8 @@ Usage:
 
     # Test a key
     POST /api/v1/settings/keys/openai/test
-    → {"success": true, "message": "OpenAI API key is valid", "model": "gpt-4o"}
+    → {"success": true, "data": {"success": true, "message": "OpenAI API key is valid",
+       "provider": "openai", "latency_ms": 214, "reason": "ok"}}
 
     # Rotate an env-backed secret (no value transmitted)
     POST /api/v1/settings/rotate
@@ -110,7 +111,7 @@ class SaveKeyRequest(BaseModel):
     model_name: str | None = Field(
         default=None,
         max_length=100,
-        description="Model name override (e.g., gpt-4o)",
+        description="Model name override (e.g., gpt-5.5)",
     )
     is_active: bool = Field(
         default=True,
@@ -267,7 +268,10 @@ async def save_key(
             _sanitize_for_log(provider),
             _sanitize_for_log(str(exc)),
         )
-        raise HTTPException(status_code=400, detail="Invalid API key configuration") from exc
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid API key configuration: {exc}",
+        ) from exc
     except Exception:  # noqa: BLE001
         logger.exception("Failed to save API key")
         return JSONResponse(
@@ -436,17 +440,28 @@ async def test_key(
 ) -> (
     JSONResponse
 ):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-    """Test an API key by making a minimal API call.
+    """Test an API key by making a minimal upstream API call.
 
-    For OpenAI: lists models
-    For Gemini: lists models
-    For Anthropic: lists models
+    The probe strategy is NOT hard-coded per provider: it is derived from
+    the ``probe`` block of ``config/llm-provider-policy.json`` (see
+    ``services/provider_probe.py``). Every provider the key store supports
+    therefore has a real, reachable probe — no provider can answer with a
+    fabricated "unknown provider" string.
+
+    Response envelope:
+        ``{"success": <endpoint outcome>, "data": {...}}`` where the inner
+        ``data.success`` reflects the KEY outcome and ``data.reason`` carries
+        a machine-readable classification (``ok``, ``invalid_key``,
+        ``network``, ``rate_limited``, ``unsupported``, ``model_retired``).
     """
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
         raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
             status_code=400,
-            detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
+            detail=(
+                f"Unsupported provider '{provider}'. Must be one of: "
+                f"{sorted(APIKeyStore.SUPPORTED_PROVIDERS)}"
+            ),
         )
 
     inline_config = None
@@ -481,24 +496,18 @@ async def test_key(
                 },
             )
 
-    # Test the key by making a minimal API call
+    # Capability-driven probe — the registry comes from the policy document.
     try:
-        if provider == "openai":
-            result = _test_openai_key(config)
-        elif provider == "gemini":
-            result = _test_gemini_key(config)
-        elif provider == "anthropic":
-            result = _test_anthropic_key(config)
-        else:
-            result = {"success": False, "message": f"Unknown provider: {provider}"}
-
-        return JSONResponse(content={"success": True, "data": result})
-    except Exception:  # noqa: BLE001
+        result = test_provider_key(provider, config)
+    except Exception:  # noqa: BLE001 — never leak a stack trace to the client
         logger.exception("Key test failed")
         return JSONResponse(
             status_code=500,
             content={"success": False, "error": "test_failed", "message": "Failed to test API key"},
         )
+
+    # Outer flag = endpoint outcome (the probe ran). Inner flag = key outcome.
+    return JSONResponse(content={"success": True, "data": result})
 
 
 @router.get("/health")
@@ -511,94 +520,24 @@ async def settings_health(
     return JSONResponse(content={"success": True, "data": api_key_store.health_check()})
 
 
-# ─── Internal: key testing functions ───────────────────────────────────────
+# ─── Internal: key testing (single implementation) ──────────────────────────
 
 
-def _test_openai_key(config) -> dict[str, Any]:
-    """Test an OpenAI-compatible API key by listing models."""
-    import httpx
+def test_provider_key(provider: str, config) -> dict[str, Any]:
+    """Test a provider key and return the ``data`` half of the envelope.
 
-    base_url = (config.base_url or "https://api.openai.com/v1").rstrip("/")
-    url = f"{base_url}/models"
-    headers = {"Authorization": f"Bearer {config.api_key}"}
+    This is the ONE implementation of the key test. It is backed by
+    ``services.provider_probe``, whose registry is derived from the ``probe``
+    block of ``config/llm-provider-policy.json`` — so every provider the key
+    store supports is genuinely reachable, and none of them can answer with a
+    fabricated "unknown provider" string.
 
-    with httpx.Client(timeout=15) as client:
-        resp = client.get(url, headers=headers)
+    ``hf-space/app.py`` imports this function so the HF deployment and the
+    FastAPI deployment return byte-identical envelopes.
+    """
+    from services.provider_probe import probe_provider
 
-    if resp.status_code == 200:
-        data = resp.json()
-        models = data.get("data", [])
-        model_names = [m.get("id", "?") for m in models[:10]]
-        return {
-            "success": True,
-            "message": f"OpenAI API key is valid — {len(models)} models available",
-            "base_url": base_url,
-            "sample_models": model_names,
-        }
-    else:
-        return {
-            "success": False,
-            "message": f"OpenAI API returned HTTP {resp.status_code}: {resp.text[:200]}",
-            "base_url": base_url,
-        }
+    return probe_provider(provider, config)
 
 
-def _test_gemini_key(config) -> dict[str, Any]:
-    """Test a Gemini API key by listing models."""
-    import httpx
-
-    url = "https://generativelanguage.googleapis.com/v1beta/models"
-    params = {"key": config.api_key}
-
-    with httpx.Client(timeout=15) as client:
-        resp = client.get(url, params=params)
-
-    if resp.status_code == 200:
-        data = resp.json()
-        models = data.get("models", [])
-        model_names = [m.get("name", "?") for m in models[:10]]
-        return {
-            "success": True,
-            "message": f"Gemini API key is valid — {len(models)} models available",
-            "sample_models": model_names,
-        }
-    else:
-        return {
-            "success": False,
-            "message": f"Gemini API returned HTTP {resp.status_code}: {resp.text[:200]}",
-        }
-
-
-def _test_anthropic_key(config) -> dict[str, Any]:
-    """Test an Anthropic API key by making a minimal messages call."""
-    import httpx
-
-    url = "https://api.anthropic.com/v1/messages"
-    headers = {
-        "x-api-key": config.api_key,
-        "anthropic-version": "2023-06-01",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "model": config.model_name or "claude-3-haiku-20240307",
-        "max_tokens": 10,
-        "messages": [{"role": "user", "content": "Hi"}],
-    }
-
-    with httpx.Client(timeout=15) as client:
-        resp = client.post(url, headers=headers, json=payload)
-
-    if resp.status_code == 200:
-        return {
-            "success": True,
-            "message": "Anthropic API key is valid",
-            "model": config.model_name or "claude-3-haiku-20240307",
-        }
-    else:
-        return {
-            "success": False,
-            "message": f"Anthropic API returned HTTP {resp.status_code}: {resp.text[:200]}",
-        }
-
-
-__all__ = ["router"]
+__all__ = ["router", "test_provider_key"]

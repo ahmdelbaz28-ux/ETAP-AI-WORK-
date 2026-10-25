@@ -113,9 +113,8 @@ const SETTINGS_SCHEMA = {
   maxValueLength: 1000,
 };
 
-import { POPULAR_PROVIDERS } from "../lib/providers";
+import { useProviderCatalog } from "../lib/provider-catalog";
 
-export { POPULAR_PROVIDERS };
 export type { PopularProvider, ProviderModel, ProviderApiType } from "../lib/providers";
 
 function getDefaults(): Record<string, string> {
@@ -123,26 +122,26 @@ function getDefaults(): Record<string, string> {
     API_KEY_SECRET: "",
     JWT_SECRET_KEY: "",
     OPENAI_API_KEY: "",
-    OPENAI_MODEL: "gpt-4o-mini",
+    OPENAI_MODEL: "gpt-5.5",
     OPENAI_BASE_URL: "https://api.openai.com/v1",
     NVIDIA_API_KEY: "",
-    NVIDIA_MODEL: "meta/llama-3.1-8b-instruct",
+    NVIDIA_MODEL: "nvidia/nemotron-3-super-120b-a12b",
     NVIDIA_BASE_URL: "https://integrate.api.nvidia.com/v1",
     // Additional LLM providers (added 2026-07-07)
     RENDER_API_KEY: "",
-    RENDER_MODEL: "gpt-4o-mini",
+    RENDER_MODEL: "gpt-5.4-mini",
     RENDER_BASE_URL: "https://api.render.com/v1",
     ZENMUX_API_KEY: "",
-    ZENMUX_MODEL: "gpt-4o-mini",
+    ZENMUX_MODEL: "gpt-5.4-mini",
     ZENMUX_BASE_URL: "https://api.zenmux.ai/v1",
     FIREWORKS_API_KEY: "",
     FIREWORKS_MODEL: "accounts/fireworks/models/kimi-k2p7-code",
     FIREWORKS_BASE_URL: "https://api.fireworks.ai/inference/v1",
     GITHUB_MODELS_API_KEY: "",
-    GITHUB_MODELS_MODEL: "gpt-4o",
+    GITHUB_MODELS_MODEL: "gpt-5.4-mini",
     GITHUB_MODELS_BASE_URL: "https://models.inference.ai.azure.com/v1",
     OPENMODEL_API_KEY: "",
-    OPENMODEL_MODEL: "gpt-4o",
+    OPENMODEL_MODEL: "gpt-5.5",
     OPENMODEL_BASE_URL: "https://api.openmodel.ai/v1",
     MODAL_API_KEY: "",
     MODAL_MODEL: "zai-org/GLM-5.1-FP8",
@@ -219,11 +218,11 @@ function getDefaults(): Record<string, string> {
     KILOCODE_URL: "http://localhost:8090",
     // Popular Providers Configs
     PROVIDER_OPENAI_KEY: "",
-    PROVIDER_OPENAI_MODEL: "gpt-4o-mini",
+    PROVIDER_OPENAI_MODEL: "gpt-5.5",
     PROVIDER_ANTHROPIC_KEY: "",
-    PROVIDER_ANTHROPIC_MODEL: "claude-3-5-sonnet-latest",
+    PROVIDER_ANTHROPIC_MODEL: "claude-sonnet-5-5",
     PROVIDER_GEMINI_KEY: "",
-    PROVIDER_GEMINI_MODEL: "gemini-1.5-flash",
+    PROVIDER_GEMINI_MODEL: "gemini-3.8-flash",
     PROVIDER_DEEPSEEK_KEY: "",
     PROVIDER_DEEPSEEK_MODEL: "deepseek-chat",
     PROVIDER_GROQ_KEY: "",
@@ -450,6 +449,9 @@ function AISettingsPanelInline({ settings, setSettings, notify }: AISettingsPane
   // Quick Setup: which provider is being tested + status
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [providerStatus, setProviderStatus] = useState<Record<string, "ok" | "fail" | null>>({});
+  // The provider list is served by the backend catalog
+  // (config/llm-provider-policy.json) — never a hard-coded list in the UI.
+  const { providers: POPULAR_PROVIDERS } = useProviderCatalog();
 
   // Quick Setup: test a provider API key by making a REAL chat completion
   // request to the provider's endpoint. Returns detailed error info.
@@ -544,13 +546,13 @@ function AISettingsPanelInline({ settings, setSettings, notify }: AISettingsPane
     {
       name: "OpenRouter (Proxy)",
       url: "https://openrouter.ai/api/v1",
-      model: "openai/gpt-4o-mini",
+      model: "openai/gpt-5.4-mini",
       key: "",
     },
     {
       name: "OpenClaude (Proxy)",
       url: "https://api.openclaude.com/v1",
-      model: "claude-3-5-sonnet",
+      model: "claude-sonnet-5-5",
       key: "",
     },
   ];
@@ -943,7 +945,7 @@ function AISettingsPanelInline({ settings, setSettings, notify }: AISettingsPane
               const hasKey = !!settings[keyName];
               const status = providerStatus[p.id];
               const isTesting = testingProvider === p.id;
-              const cardClass = providerCardClass(hasKey, p.isFree);
+              const cardClass = providerCardClass(hasKey, p.isFree ?? false);
               const buttonClass = providerButtonClass(!!settings[keyName], isTesting, status);
               const buttonContent = providerButtonContent(isTesting, status);
               return (
@@ -1270,7 +1272,7 @@ const VISION_PROVIDERS = [
     label: "OpenAI-Compatible",
     description: "Works with OpenAI, Azure, Together AI, Groq, freemodel.dev, etc.",
     defaultBaseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-4o",
+    defaultModel: "gpt-5.5",
     placeholder: "sk-...",
     docsUrl: "https://platform.openai.com/api-keys",
   },
@@ -1279,16 +1281,16 @@ const VISION_PROVIDERS = [
     label: "Google Gemini",
     description: "Google AI Studio Gemini Vision API",
     defaultBaseUrl: "",
-    defaultModel: "gemini-2.0-flash-exp",
+    defaultModel: "gemini-3.8-flash",
     placeholder: "AIza...",
     docsUrl: "https://aistudio.google.com/app/apikey",
   },
   {
     id: "anthropic",
     label: "Anthropic Claude",
-    description: "Claude 3.5 Sonnet / Opus / Haiku Vision",
+    description: "Claude Sonnet / Opus / Haiku models",
     defaultBaseUrl: "https://api.anthropic.com",
-    defaultModel: "claude-3-5-sonnet-20241022",
+    defaultModel: "claude-sonnet-5-5",
     placeholder: "sk-ant-...",
     docsUrl: "https://console.anthropic.com/",
   },

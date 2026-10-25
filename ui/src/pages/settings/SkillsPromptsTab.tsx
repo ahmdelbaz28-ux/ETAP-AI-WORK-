@@ -47,7 +47,7 @@ function buildFallbackYaml(handle: string, filename: string): string {
 # Handle: ${handle}
 # File: prompts/${filename}
 
-model: gpt-4o
+model: gpt-5.5
 temperature: 0.2
 messages:
   - role: system

@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-10-21T12:42:48.149758+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-10-25T11:48:42.638712+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,19 +10,19 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 400 |
-| Python | Classes | 978 |
-| Python | Functions | 884 |
-| UI | Files (TSX/TS) | 240 |
-| Test | Files | 303 |
-| Total | Tests | 4222 |
+| Python | Files | 401 |
+| Python | Classes | 981 |
+| Python | Functions | 899 |
+| UI | Files (TSX/TS) | 241 |
+| Test | Files | 304 |
+| Total | Tests | 4240 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 459 |
-| Scripts | | 170 |
+| Environment | Variables | 471 |
+| Scripts | | 173 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
-| UI | Search Index Entries | 474 |
+| UI | Search Index Entries | 478 |
 
 ---
 
@@ -32,13 +32,13 @@
 |:---|:---|:---|:---|
 | **Ahmed Etap Orchestrator.Py** | `ahmed_etap_orchestrator.py` | — | agents/ahmed_etap_orchestrator.py — AhmedETAP Agent Orchestr |
 | **Anomaly** | `anomaly_agent.py` | — | AhmedETAP - Anomaly Detection Agent ======================== |
-| **Arc Flash** | `arc_flash_agent.py` | IEEE 1584, IEEE 1584-2018 | AhmedETAP - Arc Flash Analysis Agent ======================= |
+| **Arc Flash** | `arc_flash_agent.py` | IEEE 1584-2018, IEEE 1584 | AhmedETAP - Arc Flash Analysis Agent ======================= |
 | **Base.Py** | `base.py` | — | Base agent class for the multi-agent engineering orchestrati |
 | **Battery Storage** | `battery_storage_agent.py` | IEC 62933 | AhmedETAP - Battery Storage Agent ========================== |
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent (Sca |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -74,7 +74,7 @@
 - **`gemini_vision`** (10.0 KB) — classes: `GeminiVisionClient`
 - **`langfuse_evals`** (19.3 KB) — classes: _none_
 - **`langfuse_integration`** (20.7 KB) — classes: `LangfuseTracker`
-- **`langfuse_llm`** (26.7 KB) — classes: `PromptCacheStats`, `SafetyValidationError`
+- **`langfuse_llm`** (27.1 KB) — classes: `PromptCacheStats`, `SafetyValidationError`
 - **`langfuse_middleware`** (13.5 KB) — classes: `LangfuseMiddleware`
 - **`langfuse_sessions`** (13.2 KB) — classes: `EngineeringSession`
 - **`langwatch_integration`** (25.2 KB) — classes: `LangWatchTracker`
@@ -83,7 +83,7 @@
 - **`notion_client`** (14.6 KB) — classes: `NotionConfig`, `NotionError`, `NotionClient`
 - **`openai_vision`** (14.5 KB) — classes: `OpenAIVisionClient`
 - **`opencv_vision`** (19.5 KB) — classes: `OpenCVVisionClient`
-- **`provider_policy`** (11.6 KB) — classes: `ProviderPolicyError`
+- **`provider_policy`** (21.7 KB) — classes: `ProviderPolicyError`
 - **`resend_email`** (17.8 KB) — classes: `EmailParams`, `EmailResult`, `ResendError`, `_RateLimiter`, `ResendEmailClient`
 - **`resilience`** (17.0 KB) — classes: `CheckpointStore`, `HybridVisionRouter`, `ResumeManager`
 - **`siem_syslog`** (19.0 KB) — classes: `SIEMSyslogForwarder`
@@ -121,7 +121,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **459** variables
+Total: **471** variables
 
 ### General
 
@@ -403,6 +403,9 @@ Total: **459** variables
 - `OPENAI_API_BASE`
 - `OPENAI_API_KEY`
 - `OPENAI_BASE_URL`
+- `OPENAI_COMPATIBLE_API_KEY`
+- `OPENAI_COMPATIBLE_BASE_URL`
+- `OPENAI_COMPATIBLE_MODEL_ID`
 - `OPENAI_MAX_RETRIES`
 - `OPENAI_TIMEOUT`
 - `OPENAI_VISION_MODEL`
@@ -580,7 +583,16 @@ Total: **459** variables
 - `SMOKE_UI_URL`
 - `SONAR_PROJECT_KEY`
 - `SPACE_ID`
+- `STAGING_API_KEY`
 - `STAGING_BASE_URL`
+- `STAGING_DATABASE_URL`
+- `STAGING_ENGINEERING_SERVICE_API_KEY`
+- `STAGING_LLM_KEY`
+- `STAGING_LLM_PROVIDER`
+- `STAGING_TEST_EMAIL`
+- `STAGING_TEST_PASSWORD`
+- `STAGING_USER_TOKEN`
+- `STAGING_WORKER_URL`
 - `TEST_CI_API_KEY`
 - `TEST_FAKE_TOKEN`
 - `UPTIMEROBOT_API_KEY`
@@ -658,7 +670,7 @@ in
 - **Class** `BaseAgent` (line 25)
   - Methods: `system_prompt()`, `prompt_model()`, `prompt_temperature()`, `get_agent_info()`, `execute()`, `validate_result()`, `log_execution()`
 
-#### 📄 `agents/battery_storage_agent.py` _44.2 KB_
+#### 📄 `agents/battery_storage_agent.py` _44.3 KB_
 > AhmedETAP - Battery Storage Agent
 =====================================================
 Battery Energy Storage System (BESS) analysis per IEC 62933.
@@ -1347,21 +1359,21 @@ Handles CAD/BIM transformation to NVIDIA SimReady 3D OpenUSD presentation assets
   - `GET /presets`
   - `POST /convert`
 
-#### 📄 `api/chat_stream.py` _30.5 KB_
+#### 📄 `api/chat_stream.py` _38.6 KB_
 > api/chat_stream.py — Server-side LLM chat streaming (P4b & S1 BYOK).
 
 ``POST /api/v1/chat/stream`` accepts ``{session_id, messages[],
 provider?, model
 
-- **Class** `UpstreamProviderError` (line 120)
-- **Class** `ChatMessageIn` (line 130)
-- **Class** `ChatStreamRequest` (line 135)
-- **Class** `ProviderConfig` (line 155)
-- **def** `resolve_provider_config()` (line 164)
-- **def** `reset_chat_rate_limiter()` (line 241)
-- **def** `enforce_chat_rate_limit()` (line 246)
-- **def** `sanitize_error_text()` (line 270)
-- **async def** `chat_stream_endpoint()` (line 661)
+- **Class** `UpstreamProviderError` (line 140)
+- **Class** `ChatMessageIn` (line 150)
+- **Class** `ChatStreamRequest` (line 155)
+- **Class** `ProviderConfig` (line 198)
+- **def** `resolve_provider_config()` (line 294)
+- **def** `reset_chat_rate_limiter()` (line 408)
+- **def** `enforce_chat_rate_limit()` (line 413)
+- **def** `sanitize_error_text()` (line 437)
+- **async def** `chat_stream_endpoint()` (line 850)
 
 #### 📄 `api/cloudflare_protection.py` _13.0 KB_
 > api/cloudflare_protection.py — Cloudflare edge security integration for the origin.
@@ -1405,7 +1417,7 @@ Provides:
   - `POST /{id}/verify`
   - `POST /{id}/reject`
 
-#### 📄 `api/config_prod.py` _4.8 KB_
+#### 📄 `api/config_prod.py` _5.1 KB_
 > api/config_prod.py — Shared production configuration fail-closed validator.
 
 Centralises fail-closed validation for production and staging environment
@@ -1418,20 +1430,20 @@ Centralises fail-closed validation for production and staging environment
 - **async def** `analyze_impact()` (line 64)
 - **async def** `query_context_fabric()` (line 93)
 
-#### 📄 `api/copilot_config.py` _13.2 KB_
+#### 📄 `api/copilot_config.py` _13.3 KB_
 > api/copilot_config.py — Copilot Configuration API
 ===================================================
 
 Retrieve and update AI model parameters for the
 
-- **Class** `ModelCascadeInfo` (line 89)
-- **Class** `CopilotConfigResponse` (line 105)
-- **Class** `CopilotConfigUpdateRequest` (line 133)
-- **Class** `ReorderModelsRequest` (line 163)
-- **async def** `get_copilot_config()` (line 187)
-- **async def** `update_copilot_config()` (line 205)
-- **async def** `list_models()` (line 281)
-- **async def** `reorder_models()` (line 327)
+- **Class** `ModelCascadeInfo` (line 90)
+- **Class** `CopilotConfigResponse` (line 106)
+- **Class** `CopilotConfigUpdateRequest` (line 134)
+- **Class** `ReorderModelsRequest` (line 164)
+- **async def** `get_copilot_config()` (line 188)
+- **async def** `update_copilot_config()` (line 206)
+- **async def** `list_models()` (line 282)
+- **async def** `reorder_models()` (line 328)
 
   **API Routes:**
   - `GET /`
@@ -1761,25 +1773,25 @@ Provides:
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _20.6 KB_
+#### 📄 `api/feature_flags.py` _21.0 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
 for AhmedETAP modules
 
-- **Class** `FeatureFlagOut` (line 463)
-- **Class** `FeatureFlagListOut` (line 472)
-- **Class** `FeatureFlagPatch` (line 480)
+- **Class** `FeatureFlagOut` (line 480)
+- **Class** `FeatureFlagListOut` (line 489)
+- **Class** `FeatureFlagPatch` (line 497)
   - Methods: `validate_at_least_one_field()`
-- **def** `is_enabled()` (line 349)
-- **def** `is_feature_enabled()` (line 354)
-- **def** `is_strict_feature_enabled()` (line 374)
-- **def** `get_disabled_studies()` (line 394)
-- **def** `get_flag_metadata()` (line 411)
-- **def** `evaluate_flag_with_rollout()` (line 442)
-- **async def** `list_feature_flags()` (line 535)
-- **async def** `get_feature_flag()` (line 554)
-- **async def** `update_feature_flag()` (line 577)
+- **def** `is_enabled()` (line 366)
+- **def** `is_feature_enabled()` (line 371)
+- **def** `is_strict_feature_enabled()` (line 391)
+- **def** `get_disabled_studies()` (line 411)
+- **def** `get_flag_metadata()` (line 428)
+- **def** `evaluate_flag_with_rollout()` (line 459)
+- **async def** `list_feature_flags()` (line 552)
+- **async def** `get_feature_flag()` (line 571)
+- **async def** `update_feature_flag()` (line 594)
 
   **API Routes:**
   - `GET /{key}`
@@ -2127,25 +2139,25 @@ a risk level: low | medium | high | critical.
 - **def** `score_protection_coordination()` (line 131)
 - **def** `compute_risk()` (line 154)
 
-#### 📄 `api/routes.py` _55.0 KB_
+#### 📄 `api/routes.py` _55.2 KB_
 > API Routes module for the Engineering Service.
 Handles all API endpoints, request validation, and response formatting.
 
-- **Class** `_BodySizeLimitMiddleware` (line 335)
-- **Class** `_TraceMiddleware` (line 508)
-- **Class** `HealthResponse` (line 545)
-- **Class** `ReadyResponse` (line 550)
-- **Class** `CUARollbackRequest` (line 1251)
-- **def** `get_celery_components()` (line 572)
-- **async def** `websocket_scada_endpoint_handler()` (line 600)
-- **async def** `websocket_cua_confirmation_handler()` (line 617)
-- **async def** `global_exception_handler()` (line 782)
-- **async def** `etap_health_probe()` (line 892)
-- **async def** `gis_status_probe()` (line 904)
-- **async def** `websocket_session_stream_handler()` (line 919)
-- **async def** `websocket_notifications_handler()` (line 1004)
-- **async def** `audit_verify()` (line 1077)
-- **async def** `cua_kill_switch_status()` (line 1156)
+- **Class** `_BodySizeLimitMiddleware` (line 336)
+- **Class** `_TraceMiddleware` (line 509)
+- **Class** `HealthResponse` (line 546)
+- **Class** `ReadyResponse` (line 551)
+- **Class** `CUARollbackRequest` (line 1253)
+- **def** `get_celery_components()` (line 573)
+- **async def** `websocket_scada_endpoint_handler()` (line 601)
+- **async def** `websocket_cua_confirmation_handler()` (line 618)
+- **async def** `global_exception_handler()` (line 783)
+- **async def** `etap_health_probe()` (line 894)
+- **async def** `gis_status_probe()` (line 906)
+- **async def** `websocket_session_stream_handler()` (line 921)
+- **async def** `websocket_notifications_handler()` (line 1006)
+- **async def** `audit_verify()` (line 1079)
+- **async def** `cua_kill_switch_status()` (line 1158)
 
   **API Routes:**
   - `GET /api/v1/openapi.json`
@@ -2259,24 +2271,25 @@ Secure real-time event streaming per engineering ses
 - **async def** `create_ws_ticket()` (line 428)
 - **async def** `session_stream_ws()` (line 611)
 
-#### 📄 `api/settings.py` _21.2 KB_
+#### 📄 `api/settings.py` _19.8 KB_
 > api/settings.py — Settings API for user-supplied API keys
 
 Endpoints:
   GET  /api/v1/settings/keys           — list all keys (masked)
   GET  /api/v1/s
 
-- **Class** `SaveKeyRequest` (line 96)
-- **Class** `ActivateKeyRequest` (line 121)
-- **Class** `RotateKeyRequest` (line 127)
-- **async def** `list_keys()` (line 178)
-- **async def** `get_key()` (line 206)
-- **async def** `save_key()` (line 233)
-- **async def** `delete_key()` (line 280)
-- **async def** `activate_key()` (line 305)
-- **async def** `rotate_secret()` (line 328)
-- **async def** `test_key()` (line 434)
-- **async def** `settings_health()` (line 505)
+- **Class** `SaveKeyRequest` (line 97)
+- **Class** `ActivateKeyRequest` (line 122)
+- **Class** `RotateKeyRequest` (line 128)
+- **async def** `list_keys()` (line 179)
+- **async def** `get_key()` (line 207)
+- **async def** `save_key()` (line 234)
+- **async def** `delete_key()` (line 284)
+- **async def** `activate_key()` (line 309)
+- **async def** `rotate_secret()` (line 332)
+- **async def** `test_key()` (line 438)
+- **async def** `settings_health()` (line 514)
+- **def** `test_provider_key()` (line 526)
 
   **API Routes:**
   - `GET /keys`
@@ -2325,6 +2338,18 @@ control convergen
 - **async def** `update_global_parameters()` (line 181)
 - **async def** `fetch_project_parameters()` (line 210)
 - **async def** `update_project_parameters()` (line 224)
+
+#### 📄 `api/staging_guard.py` _5.7 KB_
+> api/staging_guard.py — Staging Database and Environment Identity Guards.
+
+Validates that Staging database targets are strictly isolated from productio
+
+- **Class** `DatabaseTargetInfo` (line 24)
+- **Class** `StagingGuardError` (line 33)
+- **def** `extract_project_ref()` (line 37)
+- **def** `parse_and_validate_staging_db_url()` (line 57)
+- **def** `validate_staging_runtime_env()` (line 138)
+- **def** `main()` (line 147)
 
 #### 📄 `api/storage_management.py` _23.8 KB_
 > api/storage_management.py — Storage management API for R2 object lifecycle.
@@ -3000,7 +3025,7 @@ load flow solving
   - Methods: `build_sparse_ybus()`, `sparse_newton_raphson()`, `compare_memory()`, `benchmark()`
 - **def** `create_ieee_test_system()` (line 1018)
 
-#### 📄 `engine/benchmarks/ieee_cases.py` _110.0 KB_
+#### 📄 `engine/benchmarks/ieee_cases.py` _110.2 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
 
 Provides standard test case models and analytical reference solutions:
@@ -3283,15 +3308,17 @@ Provides proactive alerting for critical infrastructure events:
   - Methods: `should_dispatch()`, `trigger_alert()`
 - **def** `get_alerting_service()` (line 135)
 
-#### 📄 `services/api_key_store.py` _15.3 KB_
+#### 📄 `services/api_key_store.py` _21.9 KB_
 > services/api_key_store.py — Encrypted API key storage for user-supplied keys
 
-Stores user-supplied API keys (OpenAI, Gemini, Anthropic) in SQLite with
+Stores user-supplied API keys (OpenAI, Gemini, Anthropic, …) in SQLite w
 
-- **Class** `APIKeyConfig` (line 87)
+- **Class** `KeyStorageNotConfiguredError` (line 96)
+- **Class** `APIKeyConfig` (line 215)
   - Methods: `to_masked_dict()`
-- **Class** `APIKeyStore` (line 127)
-  - Methods: `set_key()`, `get_key()`, `get_all_keys()`, `delete_key()`, `set_active()`, `health_check()`
+- **Class** `APIKeyStore` (line 255)
+  - Methods: `supported_providers()`, `set_key()`, `get_key()`, `get_all_keys()`, `delete_key()`, `set_active()`, `health_check()`
+- **def** `validate_provider_base_url()` (line 161)
 
 #### 📄 `services/cache_service.py` _8.6 KB_
 > Cache Service module for the Engineering Service.
@@ -3389,7 +3416,7 @@ Provides:
 - **Class** `_PinnedAddressBackend` (line 61)
   - Methods: `connect_tcp()`
 
-#### 📄 `services/memory_service.py` _21.0 KB_
+#### 📄 `services/memory_service.py` _21.1 KB_
 > services/memory_service.py — AI Memory Service (RAG & GraphRAG)
 ================================================================
 Handles vector-based 
@@ -4717,7 +4744,7 @@ Extracted from integrations/anthropic_vision.py and integrations/openai
 #### 📄 `integrations/anthropic_vision.py` _12.5 KB_
 > integrations/anthropic_vision.py — Anthropic Claude Vision API integration
 
-Provides visual perception via Anthropic's Claude API (claude-3.5-sonnet,
+Provides visual perception via Anthropic's Claude API (claude-sonnet-5-5,
 
 
 - **Class** `AnthropicVisionClient` (line 85)
@@ -4783,7 +4810,7 @@ Provides LLM observability,
 - **def** `track_llm_call()` (line 363)
 - **def** `get_prompt_from_langfuse()` (line 501)
 
-#### 📄 `integrations/langfuse_llm.py` _26.7 KB_
+#### 📄 `integrations/langfuse_llm.py` _27.1 KB_
 > Langfuse-enhanced LLM clients for AhmedETAP (Safety-Critical Edition)
 ====================================================================
 
@@ -4791,13 +4818,13 @@ This modul
 
 - **Class** `PromptCacheStats` (line 86)
   - Methods: `record()`, `snapshot()`, `reset()`
-- **Class** `SafetyValidationError` (line 254)
-- **def** `safe_openai_chat()` (line 424)
-- **def** `safe_anthropic_message()` (line 568)
-- **def** `estimate_cost_usd()` (line 670)
-- **def** `health_check()` (line 685)
-- **def** `get_untraced_llm_call_count()` (line 705)
-- **def** `increment_untraced_call()` (line 714)
+- **Class** `SafetyValidationError` (line 256)
+- **def** `safe_openai_chat()` (line 426)
+- **def** `safe_anthropic_message()` (line 570)
+- **def** `estimate_cost_usd()` (line 677)
+- **def** `health_check()` (line 692)
+- **def** `get_untraced_llm_call_count()` (line 712)
+- **def** `increment_untraced_call()` (line 721)
 
 #### 📄 `integrations/langfuse_middleware.py` _13.5 KB_
 > Langfuse FastAPI middleware for AhmedETAP
@@ -4836,11 +4863,11 @@ Provides LLM observability, tracing, an
 Intelligently routes LLM engineering requests across model tiers (Economy, S
 
 - **Class** `ModelTier` (line 62)
-- **Class** `ModelSelection` (line 109)
-- **Class** `ModelCascadeRouter` (line 162)
+- **Class** `ModelSelection` (line 111)
+- **Class** `ModelCascadeRouter` (line 164)
   - Methods: `assess_complexity()`, `select_model()`, `evaluate_and_escalate()`, `metrics()`
-- **def** `policy_tier_models()` (line 120)
-- **def** `resolve_model()` (line 132)
+- **def** `policy_tier_models()` (line 122)
+- **def** `resolve_model()` (line 134)
 
 #### 📄 `integrations/neo4j_integration.py` _8.8 KB_
 > Neo4j Integration for AhmedETAP
@@ -4893,22 +4920,22 @@ A LOCAL visual perception layer that uses OpenCV + Tesseract OCR to anal
 - **Class** `OpenCVVisionClient` (line 145)
   - Methods: `analyze_screenshot()`, `find_element_by_text()`, `health_check()`
 
-#### 📄 `integrations/provider_policy.py` _11.6 KB_
+#### 📄 `integrations/provider_policy.py` _21.7 KB_
 > integrations/provider_policy.py — Single-point LLM provider policy loader (M4.5).
 
 ``config/llm-provider-policy.json`` is THE provider/model policy de
 
-- **Class** `ProviderPolicyError` (line 54)
-- **def** `validate_provider_policy()` (line 62)
-- **def** `load_provider_policy()` (line 158)
-- **def** `get_provider_policy()` (line 202)
-- **def** `invalidate_policy_cache()` (line 207)
-- **def** `allowed_provider_ids()` (line 230)
-- **def** `provider_env_map()` (line 238)
-- **def** `provider_defaults()` (line 245)
-- **def** `tier_models()` (line 256)
-- **def** `declared_tiers()` (line 268)
-- **def** `cascade_enabled()` (line 272)
+- **Class** `ProviderPolicyError` (line 57)
+- **def** `validate_provider_policy()` (line 65)
+- **def** `load_provider_policy()` (line 232)
+- **def** `get_provider_policy()` (line 276)
+- **def** `invalidate_policy_cache()` (line 281)
+- **def** `allowed_provider_ids()` (line 304)
+- **def** `provider_env_map()` (line 312)
+- **def** `provider_defaults()` (line 319)
+- **def** `tier_models()` (line 330)
+- **def** `declared_tiers()` (line 342)
+- **def** `cascade_enabled()` (line 346)
 
 #### 📄 `integrations/resend_email.py` _17.8 KB_
 > integrations/resend_email.py — Resend Email Client for AhmedETAP
@@ -5733,7 +5760,7 @@ Provides
 - `ResultViewer.tsx` → Exports: `ResultViewer`
 - `payload.ts` → Exports: `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractDiagram`
 - `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
-- `ProviderKeysPanel.tsx` → Exports: `SERVER_KEY_STORE_PROVIDERS`, `ProviderKeysPanel`
+- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
 - `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
 - `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
 - `ProviderKeysPanel.test.tsx` → Exports: _none_
@@ -5885,12 +5912,12 @@ Provides
 - `chat-first-ui.ts` → Exports: `CHAT_FIRST_UI_KEY`, `enterChatFirst`, `useChatFirstUi`
 - `external-services.ts` → Exports: `EXTERNAL_SERVICES`
 - `format.ts` → Exports: `formatDate`, `formatPercent`, `formatSize`, `formatBytes`
-- `llm-chat.ts` → Exports: `getActiveProvider`, `getConfiguredProviders`, `isElectronRuntime`, `getChatSessionId`, `CHAT_STREAM_TIMEOUT_MS`
+- `llm-chat.ts` → Exports: `getActiveProvider`, `getConfiguredProviders`, `isElectronRuntime`, `getChatSessionId`, `CHAT_STREAM_TIMEOUT_MS`, `resetServerChatProviderCache`
 - `llm-utils.ts` → Exports: `isSecretKey`, `redactSecrets`, `redactSecrets`, `redactSecrets`
 - `logger.ts` → Exports: `logger`, `installTelemetry`
 - `power-file.ts` → Exports: `MAX_ATTACHMENT_BYTES`, `ALLOWED_EXTENSIONS`, `validatePowerFile`, `riskVariant`
 - `provider-keys.ts` → Exports: _none_
-- `providers.ts` → Exports: `POPULAR_PROVIDERS`
+- `providers.ts` → Exports: `POPULAR_PROVIDERS`, `subscribeProviderCatalog`, `applyProviderCatalog`, `mapCatalogEntry`, `findProvider`
 - `settings-cache.ts` → Exports: `getCachedSettings`
 - `settings-crypto.ts` → Exports: `SECRET_FIELDS`, `isSecretField`, `deobfuscateLegacy`
 - `studyCategories.ts` → Exports: `studyCategories`
@@ -5898,6 +5925,7 @@ Provides
 - `token-governance.ts` → Exports: `DEFAULT_SESSION_BUDGET`, `DEFAULT_MAX_HISTORY_TOKENS`, `WARNING_THRESHOLD_PERCENT`, `estimateTokens`, `estimateMessagesTokens`, `pruneMessagesForBudget`, `calculateTokenBudgetState`, `loadSessionTokenUsage`, `saveSessionTokenUsage`
 - `tokenStorage.ts` → Exports: `getAuthToken`, `setAuthToken`, `removeAuthToken`, `getRefreshToken`, `setRefreshToken`, `removeRefreshToken`, `clearAuthTokens`, `getCsrfToken`, `setCsrfToken`, `removeCsrfToken`
 - `advanced-routes.test.tsx` → Exports: _none_
+- `api-base-url.test.ts` → Exports: _none_
 - `llm-chat.test.ts` → Exports: _none_
 
 ### 🖥️ `help/`
@@ -5916,11 +5944,11 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-page | 61 |
-| ui-component | 280 |
 | api-route | 92 |
+| ui-page | 61 |
+| ui-component | 284 |
 | python-module | 41 |
-| **TOTAL** | **474** |
+| **TOTAL** | **478** |
 
 ---
 
@@ -6209,6 +6237,7 @@ Provides
 | `test_solver_parameter_cleanup.py` | 3 | 0 | **3** |
 | `test_solver_parameter_service.py` | 2 | 0 | **2** |
 | `test_sparse_solver.py` | 0 | 1 | **10** |
+| `test_staging_db_guards.py` | 0 | 2 | **18** |
 | `test_standards_compliance_audit.py` | 0 | 4 | **5** |
 | `test_storage_management.py` | 2 | 0 | **2** |
 | `test_stress_tests.py` | 0 | 3 | **11** |
@@ -6297,7 +6326,7 @@ Provides
 | `scripts/check_bundle_secrets.py` | py | 1.9 KB | scripts/check_bundle_secrets.py — Scan UI bundle for leaked  |
 | `scripts/check_bundle_size.js` | js | 2.9 KB |  |
 | `scripts/check_docker_drift.py` | py | 2.9 KB | check_docker_drift.py — verifies Dockerfile COPY sources mat |
-| `scripts/check_env_docs.py` | py | 6.0 KB | scripts/check_env_docs.py — Guard checking that all environm |
+| `scripts/check_env_docs.py` | py | 6.2 KB | scripts/check_env_docs.py — Guard checking that all environm |
 | `scripts/check_hf_status.py` | py | 0.3 KB |  |
 | `scripts/check_links.ps1` | ps1 | 3.8 KB |  |
 | `scripts/check_links.py` | py | 3.6 KB | Check Internal Markdown Link Integrity across AhmedETAP Docu |
@@ -6322,6 +6351,7 @@ Provides
 | `scripts/delete_vercel_webhook.sh` | sh | 1.4 KB | !/usr/bin/env bash |
 | `scripts/demo.sh` | sh | 3.6 KB | !/usr/bin/env bash |
 | `scripts/deploy-engineering-service.sh` | sh | 10.3 KB | !/usr/bin/env bash |
+| `scripts/deploy_staging_worker.py` | py | 4.6 KB | scripts/deploy_staging_worker.py — Deploy & Configure Dedica |
 | `scripts/deploy_to_hf_space.py` | py | 5.6 KB | scripts/deploy_to_hf_space.py — Deploy production build to H |
 | `scripts/dev/debug_run_via.py` | py | 0.3 KB |  |
 | `scripts/dev/debug_scada_ws.py` | py | 0.8 KB |  |
@@ -6390,6 +6420,7 @@ Provides
 | `scripts/run_local_static_analysis.py` | py | 12.0 KB | run_local_static_analysis.py — Local proxy for SonarQube sca |
 | `scripts/run_npm_audit_gate.cjs` | cjs | 3.2 KB |  |
 | `scripts/run_sonar_scan.sh` | sh | 4.6 KB | !/usr/bin/env bash |
+| `scripts/run_staging_quick_tunnel.py` | py | 4.6 KB | scripts/run_staging_quick_tunnel.py — Start Quick Tunnel & U |
 | `scripts/run_validation_matrix.sh` | sh | 6.0 KB | !/bin/bash |
 | `scripts/scada_etap_consumer.py` | py | 5.1 KB | SCADA ETAP Consumer |
 | `scripts/scenarios/run_scenario_1.py` | py | 26.7 KB | Scenario 1: ETAP → GIS |
@@ -6432,6 +6463,7 @@ Provides
 | `scripts/test_mcp.bat` | bat | 0.8 KB |  |
 | `scripts/test_mcp_config.js` | js | 1.2 KB |  |
 | `scripts/test_mcp_config.py` | py | 3.1 KB | Test script to verify MCP (Multi-Capability Protocol) server |
+| `scripts/test_staging_e2e_capabilities.py` | py | 14.6 KB | scripts/test_staging_e2e_capabilities.py — Real End-to-End S |
 | `scripts/ui_api_test.js` | js | 17.8 KB | UI and API Integration Test Report |
 | `scripts/uptimerobot_check.py` | py | 1.2 KB | Inspect and configure UptimeRobot monitors. |
 | `scripts/validate_dockerfile.py` | py | 5.5 KB | Dockerfile syntax validator (no Docker daemon required). |
@@ -6458,11 +6490,11 @@ Provides
 
 | File | Size (KB) | Hash |
 |:---|---:|:---|
-| `Dockerfile` | 6.0 KB | `78a47c5c20c1` |
+| `Dockerfile` | 6.0 KB | `e02a1850cc8e` |
 | `Dockerfile.engineering-service` | 4.7 KB | `8dfe9fd83701` |
-| `Dockerfile.hf` | 5.7 KB | `82973426f2c8` |
+| `Dockerfile.hf` | 5.7 KB | `0032b0f612cd` |
 | `Dockerfile.windows-worker` | 5.1 KB | `4c9794be2ff7` |
-| `docker-compose.yml` | 9.0 KB | `b8659d57e3be` |
+| `docker-compose.yml` | 9.3 KB | `ef0d2c3efccd` |
 | `docker-compose.monitoring.yml` | 9.2 KB | `2b4b5ce2be15` |
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
@@ -6483,7 +6515,7 @@ Provides
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
 | `ruff.toml` | 10.9 KB | `0a9d9bfe0e03` |
 | `nginx.conf` | 12.2 KB | `e4874229fcba` |
-| `hf-space/app.py` | 78.2 KB | `26c459c66193` |
+| `hf-space/app.py` | 80.6 KB | `559dcd072f0c` |
 | `ui/package.json` | 3.9 KB | `95d70e8a3179` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |

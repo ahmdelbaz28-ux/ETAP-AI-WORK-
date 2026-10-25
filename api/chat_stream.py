@@ -52,7 +52,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing_extensions import Annotated
 
 from api.dependencies import CurrentUser, get_current_user_from_header
@@ -88,6 +88,12 @@ from integrations.provider_policy import (
     allowed_provider_ids as _policy_allowed,
 )
 from integrations.provider_policy import (  # noqa: E402  (placed after config consts)
+    chat_capable_provider_ids as _policy_chat_capable,
+)
+from integrations.provider_policy import (  # noqa: E402  (placed after config consts)
+    provider_api_type as _policy_api_type,
+)
+from integrations.provider_policy import (  # noqa: E402  (placed after config consts)
     provider_defaults as _policy_defaults,
 )
 from integrations.provider_policy import (
@@ -96,8 +102,22 @@ from integrations.provider_policy import (
 
 _POLICY_ENV = _policy_env_map()                      # {pid: {api_key, base_url, model}}
 _POLICY_DEFAULTS = _policy_defaults("chat_stream")   # {pid: {base_url, default_model}}
+_POLICY_ALL_DEFAULTS = _policy_defaults(None)        # every enabled provider
 
 SUPPORTED_PROVIDERS: tuple[str, ...] = _policy_allowed("chat_stream")
+
+#: Providers the chat endpoint can serve: the ``chat_stream`` surface (server
+#: env keys) PLUS every ``byok`` provider whose wire type the chat adapters
+#: implement (encrypted key store + user-supplied base URL / model).
+CHAT_PROVIDER_IDS: tuple[str, ...] = _policy_chat_capable()
+
+
+def _api_type(provider_id: str) -> str:
+    """Wire protocol of ``provider_id`` (from the policy)."""
+    try:
+        return _policy_api_type(provider_id)
+    except Exception:  # noqa: BLE001 — unknown providers fall back to openai
+        return "openai"
 
 # Environment variables holding server-side provider configuration.
 # NAMES are safe to expose; VALUES never leave the box.
@@ -147,9 +167,32 @@ class ChatStreamRequest(BaseModel):
 
     session_id: str = Field(min_length=1, max_length=MAX_SESSION_ID_CHARS)
     messages: List[ChatMessageIn] = Field(min_length=1, max_length=MAX_MESSAGES)
-    provider: Optional[str] = Field(default=None, pattern="^(openai|anthropic|gemini)$")
+    provider: Optional[str] = Field(default=None, min_length=1, max_length=64)
     model: Optional[str] = Field(default=None, min_length=1, max_length=128)
     project_id: Optional[str] = Field(default=None, max_length=128)
+    max_tokens: Optional[int] = Field(default=None, ge=1, le=32_768)
+    stop: Optional[List[Annotated[str, Field(min_length=1, max_length=256)]]] = Field(
+        default=None,
+        max_length=8,
+    )
+
+    @field_validator("provider")
+    @classmethod
+    def _provider_must_be_chat_capable(cls, value: Optional[str]) -> Optional[str]:
+        """Reject providers the chat endpoint cannot serve (422).
+
+        The allow-list is derived from the policy document: the ``chat_stream``
+        surface (server env keys) plus every ``byok`` provider whose wire type
+        the chat adapters implement.
+        """
+        if value is None:
+            return None
+        pid = value.strip().lower()
+        if pid not in CHAT_PROVIDER_IDS:
+            raise ValueError(
+                f"provider '{pid}' is not available for chat streaming",
+            )
+        return pid
 
 
 class ProviderConfig(BaseModel):
@@ -159,6 +202,93 @@ class ProviderConfig(BaseModel):
     api_key: str
     base_url: str
     model: str
+    api_type: str = "openai"
+    #: Per-request overrides carried to the upstream adapter.
+    max_tokens: Optional[int] = None
+    stop: Optional[List[str]] = None
+
+
+def _env_provider_config(provider_id: str, model: Optional[str]) -> Optional[ProviderConfig]:
+    """Resolve a provider from the server environment (admin-configured key)."""
+    env_cfg = _POLICY_ENV.get(provider_id)
+    if not env_cfg:
+        return None
+    api_key = os.environ.get(env_cfg["api_key"], "").strip()
+    if not api_key:
+        return None
+    defaults = _POLICY_ALL_DEFAULTS.get(provider_id, {})
+    base_url = (
+        os.environ.get(env_cfg["base_url"], "").strip().rstrip("/")
+        or defaults.get("base_url", "").strip().rstrip("/")
+    )
+    resolved_model = (
+        (model or "").strip()
+        or os.environ.get(env_cfg["model"], "").strip()
+        or defaults.get("default_model", "").strip()
+    )
+    if not base_url or not resolved_model:
+        return None
+    return ProviderConfig(
+        id=provider_id,
+        api_key=api_key,
+        base_url=base_url,
+        model=resolved_model,
+        api_type=_api_type(provider_id),
+    )
+
+
+def _stored_provider_config(
+    provider_id: str,
+    model: Optional[str],
+) -> tuple[Optional[ProviderConfig], str]:
+    """Resolve a provider from the encrypted BYOK key store.
+
+    Returns ``(config, reason)`` where ``reason`` explains why no config could
+    be built (empty when a config was produced).
+    """
+    try:
+        from services.api_key_store import api_key_store
+
+        stored = api_key_store.get_key(provider_id)
+    except Exception as exc:  # noqa: BLE001 — an unreadable store is "not configured"
+        logger.warning("Provider key store unavailable for %s: %s", provider_id, exc)
+        return None, "the encrypted provider key store is unavailable"
+
+    if stored is None:
+        return None, "no key is stored for this provider"
+    if not stored.is_active:
+        return None, "the stored key is deactivated"
+    if not (stored.api_key or "").strip():
+        return None, "the stored key is empty"
+
+    env_cfg = _POLICY_ENV.get(provider_id, {})
+    defaults = _POLICY_ALL_DEFAULTS.get(provider_id, {})
+    base_url = (
+        (stored.base_url or "").strip().rstrip("/")
+        or os.environ.get(env_cfg.get("base_url", ""), "").strip().rstrip("/")
+        or defaults.get("base_url", "").strip().rstrip("/")
+    )
+    resolved_model = (
+        (model or "").strip()
+        or (stored.model_name or "").strip()
+        or os.environ.get(env_cfg.get("model", ""), "").strip()
+        or defaults.get("default_model", "").strip()
+    )
+    if not base_url:
+        return None, "no base URL is configured for this provider"
+    if not resolved_model:
+        return None, "no model is configured for this provider"
+
+    return (
+        ProviderConfig(
+            id=provider_id,
+            api_key=stored.api_key.strip(),
+            base_url=base_url,
+            model=resolved_model,
+            api_type=_api_type(provider_id),
+        ),
+        "",
+    )
 
 
 def resolve_provider_config(
@@ -169,60 +299,97 @@ def resolve_provider_config(
 ) -> ProviderConfig:
     """Build the provider config from SERVER-SIDE environment or authorized BYOK header.
 
-    If server environment variables lack an API key, an authorized client-provided
-    BYOK key (from header X-User-LLM-Key) is utilized securely without logging.
+    Resolution order per provider:
+      1. server environment key (providers on the ``chat_stream`` surface),
+      2. the encrypted BYOK key store (providers on the ``byok`` surface —
+         including the generic OpenAI/Anthropic compatible custom endpoints),
+      3. an authorized client BYOK key header (``X-User-LLM-Key``) combined
+         with the stored endpoint/model of the requested provider.
+
     Raises 503 when no provider can be configured.
     """
-    effective_provider = provider or user_provider
+    effective_provider = (provider or user_provider or "").strip().lower() or None
     candidates = (effective_provider,) if effective_provider else SUPPORTED_PROVIDERS
     chosen: Optional[ProviderConfig] = None
     missing: List[str] = []
+    reasons: dict[str, str] = {}
+
     for pid in candidates:
-        api_key = os.environ.get(PROVIDER_API_KEY_ENV[pid], "").strip()
-        if not api_key:
+        if pid not in CHAT_PROVIDER_IDS:
             missing.append(pid)
+            reasons[pid] = "the provider is not available for chat streaming"
             continue
-        chosen = ProviderConfig(
-            id=pid,
-            api_key=api_key,
-            base_url=(
-                os.environ.get(PROVIDER_BASE_URL_ENV[pid], "").strip().rstrip("/")
-                or PROVIDER_DEFAULT_BASE_URL[pid]
-            ),
-            model=(
-                (model or "").strip()
-                or os.environ.get(PROVIDER_MODEL_ENV[pid], "").strip()
-                or PROVIDER_DEFAULT_MODEL[pid]
-            ),
-        )
-        break
+
+        env_cfg = _env_provider_config(pid, model)
+        if env_cfg is not None:
+            chosen = env_cfg
+            break
+
+        # The encrypted key store is only consulted for an EXPLICITLY requested
+        # provider. Auto-selection stays deterministic (server env keys only),
+        # so an operator's stored key can never silently change which provider
+        # an un-targeted request uses.
+        if effective_provider:
+            stored_cfg, reason = _stored_provider_config(pid, model)
+            if stored_cfg is not None:
+                chosen = stored_cfg
+                break
+            if reason:
+                reasons[pid] = reason
+
+        missing.append(pid)
 
     # Fallback to BYOK user-supplied API key if server-side key is absent
     if chosen is None and user_api_key and user_api_key.strip():
-        target_pid = effective_provider if effective_provider in SUPPORTED_PROVIDERS else "openai"
-        chosen = ProviderConfig(
-            id=target_pid,
-            api_key=user_api_key.strip(),
-            base_url=(
-                os.environ.get(PROVIDER_BASE_URL_ENV[target_pid], "").strip().rstrip("/")
-                or PROVIDER_DEFAULT_BASE_URL[target_pid]
-            ),
-            model=(
-                (model or "").strip()
-                or os.environ.get(PROVIDER_MODEL_ENV[target_pid], "").strip()
-                or PROVIDER_DEFAULT_MODEL[target_pid]
-            ),
+        target_pid = (
+            effective_provider if effective_provider in CHAT_PROVIDER_IDS else "openai"
         )
+        stored_cfg, _ = _stored_provider_config(target_pid, model)
+        if stored_cfg is not None:
+            chosen = stored_cfg.model_copy(update={"api_key": user_api_key.strip()})
+        else:
+            env_cfg = _env_provider_config(target_pid, model)
+            if env_cfg is None:
+                defaults = _POLICY_ALL_DEFAULTS.get(target_pid, {})
+                base_url = (
+                    os.environ.get(
+                        PROVIDER_BASE_URL_ENV.get(target_pid, ""),
+                        "",
+                    ).strip().rstrip("/")
+                    or defaults.get("base_url", "").strip().rstrip("/")
+                )
+                resolved_model = (
+                    (model or "").strip()
+                    or os.environ.get(
+                        PROVIDER_MODEL_ENV.get(target_pid, ""),
+                        "",
+                    ).strip()
+                    or defaults.get("default_model", "").strip()
+                )
+                if base_url and resolved_model:
+                    env_cfg = ProviderConfig(
+                        id=target_pid,
+                        api_key=user_api_key.strip(),
+                        base_url=base_url,
+                        model=resolved_model,
+                        api_type=_api_type(target_pid),
+                    )
+            if env_cfg is not None:
+                chosen = env_cfg
 
     if chosen is None:
         if effective_provider:
             code = "PROVIDER_NOT_CONFIGURED"
+            detail = reasons.get(effective_provider, "")
             message = "Requested LLM provider is not configured on the server."
+            if detail:
+                message = f"Requested LLM provider is not configured: {detail}."
         else:
             code = "NO_LLM_PROVIDER_CONFIGURED"
             message = (
                 "No LLM provider is configured on the server. Set OPENAI_API_KEY "
-                "or ANTHROPIC_API_KEY in the server environment (admin action) or supply BYOK."
+                "or ANTHROPIC_API_KEY in the server environment (admin action), "
+                "store a key in Settings → AI Providers, or supply BYOK."
             )
         safe_code = re.sub(r"[^A-Za-z0-9_.-]", "", str(code or ""))[:32]
         safe_missing = ",".join(re.sub(r"[^A-Za-z0-9_.-]", "", str(m))[:32] for m in missing) or "-"
@@ -307,10 +474,12 @@ async def _openai_upstream_tokens(
     body = {
         "model": cfg.model,
         "messages": payload_body,
-        "max_tokens": 8192 if use_sys else 4096,
+        "max_tokens": cfg.max_tokens or (8192 if use_sys else 4096),
         "temperature": 0.2 if use_sys else 0.7,
         "stream": True,
     }
+    if cfg.stop:
+        body["stop"] = list(cfg.stop)
     headers = {"Content-Type": _CONTENT_TYPE_JSON, "Authorization": f"Bearer {cfg.api_key}"}
     async with client.stream("POST", url, json=body, headers=headers) as resp:
         if resp.status_code >= 400:
@@ -346,10 +515,12 @@ async def _anthropic_upstream_tokens(
     chat_messages = [m for m in payload_body if m["role"] != "system"]
     body: dict = {
         "model": cfg.model.replace("anthropic/", ""),
-        "max_tokens": 8192 if use_sys else 4096,
+        "max_tokens": cfg.max_tokens or (8192 if use_sys else 4096),
         "messages": chat_messages,
         "stream": True,
     }
+    if cfg.stop:
+        body["stop_sequences"] = list(cfg.stop)
     if use_sys:
         body["temperature"] = 0.2
     if system_parts:
@@ -385,7 +556,7 @@ async def _anthropic_upstream_tokens(
                 raise UpstreamProviderError(resp.status_code, msg)
 
 
-def _build_gemini_payload(payload_body: List[dict]) -> dict:
+def _build_gemini_payload(payload_body: List[dict], cfg: Optional[ProviderConfig] = None) -> dict:
     """Construct Google Gemini contents payload with systemInstruction."""
     from api.feature_flags import is_strict_feature_enabled
 
@@ -399,13 +570,22 @@ def _build_gemini_payload(payload_body: List[dict]) -> dict:
         }
         for m in chat_messages
     ]
+    max_output_tokens = 8192 if use_sys else 4096
+    stop_sequences: List[str] = []
+    if cfg is not None:
+        if cfg.max_tokens:
+            max_output_tokens = cfg.max_tokens
+        if cfg.stop:
+            stop_sequences = list(cfg.stop)
     body: dict = {
         "contents": contents,
         "generationConfig": {
             "temperature": 0.2 if use_sys else 0.7,
-            "maxOutputTokens": 8192 if use_sys else 4096,
+            "maxOutputTokens": max_output_tokens,
         },
     }
+    if stop_sequences:
+        body["generationConfig"]["stopSequences"] = stop_sequences
     if system_parts:
         body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
     return body
@@ -434,7 +614,7 @@ async def _gemini_upstream_tokens(
     client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
 ) -> AsyncIterator[str]:
     """Yield text deltas from Google Gemini streamGenerateContent SSE stream."""
-    body = _build_gemini_payload(payload_body)
+    body = _build_gemini_payload(payload_body, cfg)
     model_name = cfg.model.replace("gemini/", "").replace("google/", "")
     url = f"{cfg.base_url.rstrip('/')}/models/{model_name}:streamGenerateContent?alt=sse"
     headers = {
@@ -462,6 +642,10 @@ _UPSTREAM_ADAPTERS = {
     "anthropic": _anthropic_upstream_tokens,
     "gemini": _gemini_upstream_tokens,
 }
+
+#: Adapters are selected by the provider's WIRE TYPE (``api_type``) — never by
+#: the provider id — so every OpenAI-compatible provider (including the
+#: generic custom endpoint) is served by the OpenAI adapter.
 
 
 # ─── SSE envelope helpers ──────────────────────────────────────────────────
@@ -513,7 +697,12 @@ async def _chat_event_stream(
             body = budget_manager.prune_history(body, max_tokens=8000, keep_system=True)
 
         async with _build_http_client() as client:
-            adapter = _UPSTREAM_ADAPTERS[cfg.id]
+            adapter = _UPSTREAM_ADAPTERS.get(cfg.api_type)
+            if adapter is None:
+                raise UpstreamProviderError(
+                    400,
+                    f"the chat stream cannot drive the '{cfg.api_type}' wire type",
+                )
             from integrations.langfuse_integration import langfuse_tracker
             obs_cm = langfuse_tracker.get_context_manager(
                 name=f"chat_stream.{cfg.id}",
@@ -654,8 +843,8 @@ async def _chat_event_stream(
     summary="Server-side LLM chat stream (SSE) — P4b",
     description=(
         "Accepts {session_id, messages, provider?, model?} with NO API keys. "
-        "Keys are read from the server environment only. Responds with a "
-        "text/event-stream emitting token/done/error events."
+        "Keys are read from the server environment or the encrypted BYOK key "
+        "store. Responds with a text/event-stream emitting token/done/error events."
     ),
 )
 async def chat_stream_endpoint(
@@ -672,27 +861,38 @@ async def chat_stream_endpoint(
     user_api_key = request.headers.get("x-user-llm-key", "").strip() or None
     user_provider = request.headers.get("x-user-llm-provider", "").strip().lower() or None
 
+    # Provider resolution FIRST: the provider decides which model is valid
+    # (env key, stored BYOK model, policy default). The policy cascade is only
+    # applied afterwards, and only when the resolved provider actually serves
+    # the cascaded model — a cascade model must never leak into a custom
+    # endpoint or a provider-specific model list.
+    cfg = resolve_provider_config(
+        payload.provider, payload.model, user_api_key=user_api_key, user_provider=user_provider
+    )
+    if payload.max_tokens is not None or payload.stop is not None:
+        cfg = cfg.model_copy(
+            update={"max_tokens": payload.max_tokens, "stop": payload.stop},
+        )
+
     # M4.5 / R-5: Single-point model cascade resolution when model is not explicitly pinned
-    target_model = payload.model
-    if not target_model and payload.messages:
+    if not payload.model and payload.messages:
         try:
             from integrations.model_router import resolve_model
+            from integrations.provider_policy import provider_models
 
             prompt_content = " ".join(m.content for m in payload.messages if getattr(m, "content", None))
             selection = resolve_model(prompt_content)
             if selection is not None:
-                target_model = selection.model
-                logger.info(
-                    "chat stream resolved model via policy cascade: %s (tier: %s)",
-                    selection.model,
-                    selection.tier,
-                )
+                served_models = provider_models(cfg.id)
+                if selection.model in served_models:
+                    cfg = cfg.model_copy(update={"model": selection.model})
+                    logger.info(
+                        "chat stream resolved model via policy cascade: %s (tier: %s)",
+                        selection.model,
+                        selection.tier,
+                    )
         except Exception as exc:
             logger.debug("resolve_model skipped in chat stream: %s", exc)
-
-    cfg = resolve_provider_config(
-        payload.provider, target_model, user_api_key=user_api_key, user_provider=user_provider
-    )
     safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(payload.session_id or ""))[:32]
     safe_uid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(user.user_id or ""))[:32]
     is_byok = bool(user_api_key and cfg.api_key == user_api_key)

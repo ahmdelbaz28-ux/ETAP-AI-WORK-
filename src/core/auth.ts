@@ -29,7 +29,15 @@ export type AuthResult =
   | { valid: false; error: string; auditAction: string };
 
 export type RouteCategory =
-  | 'health' | 'agents-list' | 'chat' | 'studies' | 'providers-list' | 'audit' | 'metrics';
+  | 'health'
+  | 'agents-list'
+  | 'chat'
+  | 'studies'
+  | 'providers-list'
+  | 'providers-catalog'
+  | 'providers-test'
+  | 'audit'
+  | 'metrics';
 
 /*
  * Timing-safe string comparison.
@@ -137,6 +145,7 @@ export function scopePermitsRoute(scope: ApiKeyScope, routeCategory: RouteCatego
     case 'health':
     case 'agents-list':
     case 'providers-list':
+    case 'providers-catalog':
       return true; // All scopes can read public listings
 
     case 'chat':
@@ -144,6 +153,10 @@ export function scopePermitsRoute(scope: ApiKeyScope, routeCategory: RouteCatego
 
     case 'studies':
       return scope === 'studies';
+
+    case 'providers-test':
+      // Exercises a privileged server-side provider credential — full scope only.
+      return false;
 
     case 'audit':
     case 'metrics':

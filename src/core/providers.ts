@@ -11,7 +11,7 @@
  */
 import type { ModelMessage } from 'ai';
 import type { Env } from './types.js';
-import { CONFIG, BUILTIN_PROVIDERS } from './config.js';
+import { CONFIG, BUILTIN_PROVIDERS, BUILTIN_MODELS } from './config.js';
 import { isCircuitOpen, recordProviderFailure, recordProviderSuccess } from './circuitBreaker.js';
 import { recordTokenUsage } from './tokenStats.js';
 
@@ -35,6 +35,25 @@ export interface ProviderPolicyEntry {
   env: { api_key: string; base_url: string; model: string };
   extra_env?: string[];
   base_url_transform?: string;
+  /** Human-readable provider name (display metadata for the catalog). */
+  name?: string;
+  /** Wire protocol family: openai | anthropic | gemini | cloudflare | cohere. */
+  api_type?: string;
+  /** Current model ids offered by this provider. */
+  models?: string[];
+  /** How this provider's key is tested (auth scheme + endpoint + fallback). */
+  probe?: {
+    auth_scheme: 'bearer' | 'x_api_key' | 'query_key';
+    models_path: string;
+    chat_probe?: { path: string; model: string; max_tokens?: number } | null;
+    requires?: string[];
+  };
+  /** Where a user obtains this provider's API key. */
+  docs_url?: string;
+  /** True when the endpoint (and model) are supplied by the user. */
+  custom_endpoint?: boolean;
+  /** Configuration fields the user must supply (`base_url`, `model`, …). */
+  user_supplied?: string[];
 }
 
 /** Shape of config/llm-provider-policy.json (M4.5). */
@@ -42,6 +61,8 @@ export interface ProviderPolicy {
   version: number;
   policy_id: string;
   surfaces: string[];
+  /** Wire protocols the Python chat stream can drive. */
+  chat_wire_types?: string[];
   providers: ProviderPolicyEntry[];
   model_tiers: Record<string, string[]>;
   cascade: {
@@ -90,9 +111,87 @@ export function assertPolicyConsistency(policy: ProviderPolicy = PROVIDER_POLICY
         `config/llm-provider-policy.json is the single decision point.`,
     );
   }
+
+  // Model drift: the gateway's built-in default model per provider must be
+  // the model the policy declares. Without this check the gateway would keep
+  // serving a retired model id after the policy moved on.
+  const modelDrift: string[] = [];
+  for (const entry of policyProvidersFor(EDGE_GATEWAY_SURFACE, policy)) {
+    const builtin = BUILTIN_MODELS[entry.id];
+    if (builtin !== entry.default_model) {
+      modelDrift.push(`${entry.id}: config.ts=${builtin ?? '(missing)'} policy=${entry.default_model}`);
+    }
+  }
+  if (modelDrift.length) {
+    throw new Error(
+      `[M4.5] provider model drift between config/llm-provider-policy.json and ` +
+        `src/core/config.ts — ${modelDrift.join('; ')}. ` +
+        `config/llm-provider-policy.json is the single decision point.`,
+    );
+  }
 }
 
 assertPolicyConsistency();
+
+/** Surface whose providers may hold a user-supplied (BYOK) API key. */
+export const BYOK_SURFACE = 'byok';
+
+/**
+ * The provider catalog exposed to clients (UI + worker).
+ *
+ * Masked by construction: it carries names, endpoints and model ids only —
+ * never a credential.
+ */
+export interface ProviderCatalogEntry {
+  id: string;
+  name: string;
+  api_type: string;
+  base_url: string;
+  default_model: string;
+  models: string[];
+  probe: ProviderPolicyEntry['probe'] | null;
+  docs_url: string;
+  surfaces: string[];
+  /** True when the endpoint (and model) are supplied by the user. */
+  custom_endpoint: boolean;
+  /** Configuration fields the user must supply (`base_url`, `model`, …). */
+  user_supplied: string[];
+}
+
+/** Environment variable that holds a provider's server-side credential. */
+export function policyProviderEnvKey(
+  providerId: string,
+  policy: ProviderPolicy = PROVIDER_POLICY,
+): string {
+  const entry = (policy.providers ?? []).find((p) => p.id === providerId);
+  return entry?.env?.api_key ?? `${providerId.replace(/[^a-z0-9]+/gi, '_').toUpperCase()}_API_KEY`;
+}
+
+/** Catalog of the providers that may hold a user-supplied key. */
+export function policyProviderCatalog(
+  policy: ProviderPolicy = PROVIDER_POLICY,
+): ProviderCatalogEntry[] {
+  return (policy.providers ?? [])
+    .filter(
+      (p) =>
+        p.enabled === true &&
+        Array.isArray(p.surfaces) &&
+        p.surfaces.includes(BYOK_SURFACE),
+    )
+    .map((p) => ({
+      id: p.id,
+      name: p.name ?? p.id,
+      api_type: p.api_type ?? 'openai',
+      base_url: p.base_url ?? '',
+      default_model: p.default_model ?? '',
+      models: p.models ?? [],
+      probe: p.probe ?? null,
+      docs_url: p.docs_url ?? '',
+      surfaces: p.surfaces ?? [],
+      custom_endpoint: p.custom_endpoint === true,
+      user_supplied: p.user_supplied ?? [],
+    }));
+}
 
 export interface ProviderConfig {
   name: string;
@@ -111,7 +210,7 @@ export interface ChatResult {
   completionTokens?: number;
   /**
    * Portion of prompt_tokens served from the provider's prompt cache.
-   * OpenAI auto-caches prefixes >= 1024 tokens on gpt-4o* models and
+   * OpenAI auto-caches prefixes >= 1024 tokens on gpt-5.5* models and
    * reports it via ``usage.prompt_tokens_details.cached_tokens``.
    * Tracking this is what makes the cache-hit ratio observable.
    */

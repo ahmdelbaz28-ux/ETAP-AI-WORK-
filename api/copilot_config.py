@@ -17,7 +17,7 @@ Configuration parameters
 * **LLM_TEMPERATURE** — sampling temperature (0.0–1.0, default 0.7)
 * **MAX_TOKENS** — maximum response tokens (256–16384, default 4096)
 * **FALLBACK_NOTIFICATION_ENABLED** — whether to notify on fallback events
-* **PRIMARY_MODEL** — the first-choice model (default: "gpt-4o")
+* **PRIMARY_MODEL** — the first-choice model (default: "gpt-5.5")
 
 Author: ETAP Integration Team
 """
@@ -65,19 +65,20 @@ router = APIRouter(
 # ---------------------------------------------------------------------------
 
 _MODEL_CATALOG: dict[str, dict] = {
-    "gpt-4o": {"provider": "openai", "priority": 1},
-    "gpt-4o-mini": {"provider": "openai", "priority": 2},
-    "gpt-3.5-turbo": {"provider": "openai", "priority": 3},
-    "claude-3.5-sonnet": {"provider": "anthropic", "priority": 4},
-    "claude-3-haiku": {"provider": "anthropic", "priority": 5},
+    "gpt-5.5": {"provider": "openai", "priority": 1},
+    "gpt-5.4-mini": {"provider": "openai", "priority": 2},
+    "gpt-5.4-nano": {"provider": "openai", "priority": 3},
+    "claude-sonnet-5-5": {"provider": "anthropic", "priority": 4},
+    "claude-haiku-5-5": {"provider": "anthropic", "priority": 5},
+    "gemini-3.8-flash": {"provider": "gemini", "priority": 6},
 }
 
 _copilot_config: dict = {
-    "ai_model_fallback_chain": ["gpt-4o", "gpt-4o-mini", "gpt-3.5-turbo"],
+    "ai_model_fallback_chain": ["gpt-5.5", "gpt-5.4-mini", "gpt-5.4-nano"],
     "llm_temperature": 0.7,
     "max_tokens": 4096,
     "fallback_notification_enabled": True,
-    "primary_model": "gpt-4o",
+    "primary_model": "gpt-5.5",
 }
 
 
@@ -90,7 +91,7 @@ class ModelCascadeInfo(BaseModel):
     """Information about a single model in the fallback cascade.
 
     Attributes:
-        name: The model identifier (e.g., "gpt-4o").
+        name: The model identifier (e.g., "gpt-5.5").
         provider: The model provider (e.g., "openai", "anthropic").
         priority: The priority in the fallback chain (1 = highest).
     """

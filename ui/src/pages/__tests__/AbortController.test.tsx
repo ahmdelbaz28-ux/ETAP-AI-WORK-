@@ -54,7 +54,7 @@ const mockAgents = [
     name: "Power System Coordinator",
     description: "Main coordinator agent",
     capabilities: ["load_flow", "short_circuit"],
-    model: "gpt-4o-mini",
+    model: "gpt-5.4-mini",
     provider: "openai",
   },
 ];
@@ -79,7 +79,7 @@ describe("AIAssistant AbortController integration", () => {
     mockGetActiveProvider.mockReturnValue({
       id: "openai",
       name: "OpenAI",
-      model: "gpt-4o-mini",
+      model: "gpt-5.4-mini",
     });
     mockGetConfiguredProviders.mockReturnValue([{ id: "openai", name: "OpenAI" }]);
     mockChatWithLLMStream.mockImplementation(async function* () {
