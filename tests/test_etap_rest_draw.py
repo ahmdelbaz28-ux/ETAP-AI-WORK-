@@ -75,11 +75,14 @@ async def async_db() -> AsyncSession:
 @pytest.fixture
 def client(app: FastAPI, async_db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-api-key")
-    monkeypatch.setenv("FEATURE_FLAG_ETAP_REST_DRAW", "true")
     monkeypatch.setenv("ETAP_REST_ALLOWLIST", TENANT)
     import api.dependencies as deps
+    import api.feature_flags as ff
 
     monkeypatch.setattr(deps, "API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        ff, "_load_flags", lambda: {"etap_rest_draw": {"enabled": True}}
+    )
 
     async def _override_get_db():
         yield async_db
@@ -246,7 +249,9 @@ def test_provider_rest_missing_config_falls_back(monkeypatch: pytest.MonkeyPatch
 
 
 def test_flag_off_blocks_propose(client: TestClient, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("FEATURE_FLAG_ETAP_REST_DRAW", "false")
+    import api.feature_flags as ff
+
+    monkeypatch.setattr(ff, "_load_flags", lambda: {"etap_rest_draw": {"enabled": False}})
     assert is_draw_enabled() is False
     r = client.post("/api/v1/etap/draw/propose", json=_plan())
     assert r.status_code == 403
