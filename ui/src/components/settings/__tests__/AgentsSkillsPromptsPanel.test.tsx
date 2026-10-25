@@ -40,7 +40,7 @@ const FAKE_AGENT = {
   standard: "IEEE 3002.7",
   status: "active",
   capabilities: ["load_flow", "voltage_profile"],
-  model: "gpt-4o",
+  model: "gpt-5.5",
   provider: "openai",
 };
 
@@ -57,7 +57,7 @@ function backendResponses() {
           standard: "IEC 60909",
           status: "active",
           capabilities: ["short_circuit"],
-          model: "gpt-4o",
+          model: "gpt-5.5",
           provider: "openai",
         },
       ],

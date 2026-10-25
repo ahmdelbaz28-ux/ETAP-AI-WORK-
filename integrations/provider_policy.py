@@ -44,7 +44,10 @@ DEFAULT_POLICY_PATH = (
 POLICY_PATH_ENV = "LLM_PROVIDER_POLICY_PATH"
 
 #: Known surfaces a provider may be exposed on.
-KNOWN_SURFACES = frozenset({"chat_stream", "edge_gateway", "mastra"})
+KNOWN_SURFACES = frozenset({"chat_stream", "edge_gateway", "mastra", "byok"})
+
+#: Auth schemes a provider's ``probe`` block may declare.
+KNOWN_PROBE_AUTH_SCHEMES = frozenset({"bearer", "x_api_key", "query_key"})
 
 _lock = threading.RLock()
 _cache: dict[str, Any] | None = None
@@ -102,10 +105,81 @@ def validate_provider_policy(doc: Any) -> list[str]:
         ):
             problems.append(f"provider '{pid}': 'env' must define api_key/base_url/model")
 
-        if not isinstance(entry.get("default_model"), str) or not entry.get("default_model"):
+        custom_endpoint = bool(entry.get("custom_endpoint", False))
+
+        if not isinstance(entry.get("default_model"), str):
+            problems.append(f"provider '{pid}': 'default_model' must be a string")
+        elif not entry.get("default_model") and not custom_endpoint:
             problems.append(f"provider '{pid}': 'default_model' must be a non-empty string")
-        if not isinstance(entry.get("base_url"), str) or not entry.get("base_url"):
+        if not isinstance(entry.get("base_url"), str):
+            problems.append(f"provider '{pid}': 'base_url' must be a string")
+        elif not entry.get("base_url") and not custom_endpoint:
             problems.append(f"provider '{pid}': 'base_url' must be a non-empty string")
+
+        models = entry.get("models")
+        if custom_endpoint:
+            # A custom endpoint has no fixed base URL, no known model list and
+            # no default model — the user supplies all three. The probe then
+            # validates whatever the user entered.
+            if not isinstance(entry.get("user_supplied"), list):
+                problems.append(
+                    f"provider '{pid}': a custom endpoint must declare 'user_supplied'",
+                )
+        else:
+            if not isinstance(models, list) or not models:
+                problems.append(f"provider '{pid}': 'models' must be a non-empty list")
+            elif entry.get("default_model") not in models:
+                problems.append(
+                    f"provider '{pid}': 'default_model' {entry.get('default_model')!r} "
+                    "must be listed in 'models'",
+                )
+
+        # A provider that can hold a user-supplied key must also declare how
+        # that key is tested. Without a probe the "Test Connection" button
+        # could only ever answer "unknown" — which is exactly the defect this
+        # policy block removes.
+        if "byok" in (surfaces or []):
+            probe = entry.get("probe")
+            if not isinstance(probe, dict):
+                problems.append(f"provider '{pid}': 'probe' block is required for byok providers")
+            else:
+                scheme = probe.get("auth_scheme")
+                if scheme not in KNOWN_PROBE_AUTH_SCHEMES:
+                    problems.append(
+                        f"provider '{pid}': probe.auth_scheme {scheme!r} is not one of "
+                        f"{sorted(KNOWN_PROBE_AUTH_SCHEMES)}",
+                    )
+                if not isinstance(probe.get("models_path"), str) or not probe.get("models_path"):
+                    problems.append(f"provider '{pid}': probe.models_path must be a non-empty string")
+                chat_probe = probe.get("chat_probe")
+                if chat_probe is not None:
+                    if not isinstance(chat_probe, dict):
+                        problems.append(f"provider '{pid}': probe.chat_probe must be an object or null")
+                    else:
+                        if not chat_probe.get("path"):
+                            problems.append(f"provider '{pid}': probe.chat_probe.path is required")
+                        if not chat_probe.get("model") and not custom_endpoint:
+                            problems.append(f"provider '{pid}': probe.chat_probe.model is required")
+                requires = probe.get("requires")
+                if requires is not None and not isinstance(requires, list):
+                    problems.append(f"provider '{pid}': probe.requires must be a list")
+                if probe.get("models_listing_public"):
+                    # A public model listing ignores the credential, so it can
+                    # never validate a key — an authenticated chat probe is
+                    # mandatory, otherwise the Test button could only ever
+                    # report a meaningless success.
+                    if not chat_probe:
+                        problems.append(
+                            f"provider '{pid}': a public model listing requires a "
+                            "'probe.chat_probe' to validate the key",
+                        )
+
+    chat_wire_types = doc.get("chat_wire_types")
+    if chat_wire_types is not None:
+        if not isinstance(chat_wire_types, list) or not chat_wire_types:
+            problems.append("'chat_wire_types' must be a non-empty list when present")
+        elif not all(isinstance(w, str) and w for w in chat_wire_types):
+            problems.append("'chat_wire_types' entries must be non-empty strings")
 
     tiers = doc.get("model_tiers")
     if not isinstance(tiers, dict) or not tiers:
@@ -299,3 +373,154 @@ def iter_policy_providers(
     path: str | os.PathLike[str] | None = None,
 ) -> Iterable[dict[str, Any]]:
     return tuple(_enabled_on(get_provider_policy(path), surface))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Catalog views (used by the key store, the catalog endpoint and the probe
+# registry — every consumer of "which providers exist and how are they
+# tested" reads them from here, never from a duplicated constant).
+# ─────────────────────────────────────────────────────────────────────────────
+
+#: Surface whose providers may store a user-supplied (BYOK) API key.
+BYOK_SURFACE = "byok"
+
+
+def byok_provider_ids(
+    path: str | os.PathLike[str] | None = None,
+) -> tuple[str, ...]:
+    """Provider ids that may hold a user-supplied key in the encrypted store."""
+    return allowed_provider_ids(BYOK_SURFACE, path)
+
+
+def provider_models(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> list[str]:
+    """Model ids declared for ``provider_id`` by the policy."""
+    for entry in get_provider_policy(path).get("providers", []):
+        if entry.get("id") == provider_id:
+            return list(entry.get("models") or [])
+    raise ProviderPolicyError(f"provider '{provider_id}' is not declared in the policy")
+
+
+def provider_probe(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """The probe block declared for ``provider_id`` by the policy."""
+    for entry in get_provider_policy(path).get("providers", []):
+        if entry.get("id") == provider_id:
+            probe = entry.get("probe")
+            if not isinstance(probe, dict):
+                raise ProviderPolicyError(
+                    f"provider '{provider_id}' has no 'probe' block in the policy",
+                )
+            return dict(probe)
+    raise ProviderPolicyError(f"provider '{provider_id}' is not declared in the policy")
+
+
+def _provider_entry(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Return the raw policy entry for ``provider_id`` (fail closed)."""
+    for entry in get_provider_policy(path).get("providers", []):
+        if entry.get("id") == provider_id:
+            return entry
+    raise ProviderPolicyError(f"provider '{provider_id}' is not declared in the policy")
+
+
+def provider_api_type(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> str:
+    """The wire protocol of ``provider_id`` (``openai``, ``anthropic``, …)."""
+    entry = _provider_entry(provider_id, path)
+    return str(entry.get("api_type") or "openai")
+
+
+def provider_is_custom_endpoint(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> bool:
+    """True when the provider's endpoint (and model) is supplied by the user."""
+    return bool(_provider_entry(provider_id, path).get("custom_endpoint", False))
+
+
+def provider_user_supplied(
+    provider_id: str,
+    path: str | os.PathLike[str] | None = None,
+) -> tuple[str, ...]:
+    """The configuration fields the user must supply for this provider."""
+    entry = _provider_entry(provider_id, path)
+    supplied = entry.get("user_supplied") or []
+    if not isinstance(supplied, list):
+        raise ProviderPolicyError(
+            f"provider '{provider_id}': 'user_supplied' must be a list",
+        )
+    return tuple(str(field) for field in supplied)
+
+
+def chat_wire_types(path: str | os.PathLike[str] | None = None) -> tuple[str, ...]:
+    """Wire protocols the Python SSE chat endpoint can drive."""
+    declared = get_provider_policy(path).get("chat_wire_types") or []
+    return tuple(str(w) for w in declared)
+
+
+def chat_capable_provider_ids(
+    path: str | os.PathLike[str] | None = None,
+) -> tuple[str, ...]:
+    """Provider ids the chat stream endpoint can serve.
+
+    A provider qualifies when it is declared on the ``chat_stream`` surface
+    (server-side env key) **or** it is declared on the ``byok`` surface and
+    its ``api_type`` is one of the policy's ``chat_wire_types`` (encrypted
+    key store + user-supplied base URL / model).
+    """
+    doc = get_provider_policy(path)
+    wire_types = {str(w) for w in (doc.get("chat_wire_types") or [])}
+    ids: list[str] = []
+    for entry in doc.get("providers", []):
+        if not entry.get("enabled", False):
+            continue
+        surfaces = entry.get("surfaces") or []
+        if "chat_stream" in surfaces:
+            ids.append(entry["id"])
+            continue
+        if "byok" in surfaces and str(entry.get("api_type") or "openai") in wire_types:
+            ids.append(entry["id"])
+    return tuple(ids)
+
+
+def provider_catalog(
+    path: str | os.PathLike[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Masked, secret-free catalog of the BYOK providers.
+
+    Returns one dict per provider with the keys the UI needs to render a
+    provider card: ``id``, ``name``, ``api_type``, ``base_url``,
+    ``default_model``, ``models``, ``probe``, ``docs_url`` and ``surfaces``.
+    No credential ever appears here.
+    """
+    catalog: list[dict[str, Any]] = []
+    for entry in get_provider_policy(path).get("providers", []):
+        if not entry.get("enabled", False):
+            continue
+        if BYOK_SURFACE not in (entry.get("surfaces") or []):
+            continue
+        catalog.append(
+            {
+                "id": entry["id"],
+                "name": entry.get("name") or entry["id"],
+                "api_type": entry.get("api_type") or "openai",
+                "base_url": entry.get("base_url") or "",
+                "default_model": entry.get("default_model") or "",
+                "models": list(entry.get("models") or []),
+                "probe": dict(entry.get("probe") or {}),
+                "docs_url": entry.get("docs_url") or "",
+                "surfaces": list(entry.get("surfaces") or []),
+                "custom_endpoint": bool(entry.get("custom_endpoint", False)),
+                "user_supplied": list(entry.get("user_supplied") or []),
+            },
+        )
+    return catalog

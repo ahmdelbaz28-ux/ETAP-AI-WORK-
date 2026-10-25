@@ -29,6 +29,12 @@ interface PolicyProvider {
   default_model: string;
   base_url: string;
   env: { api_key: string; base_url: string; model: string };
+  probe?: {
+    auth_scheme: 'bearer' | 'x_api_key' | 'query_key';
+    models_path: string;
+    chat_probe?: { path: string; model: string; max_tokens?: number } | null;
+    requires?: string[];
+  };
 }
 
 const POLICY = rawPolicy as unknown as { providers: PolicyProvider[] };
@@ -63,7 +69,9 @@ export interface ProviderTestResult {
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY ?? '';
 const OPENAI_BASE_URL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
-const ACTIVE_MODEL_ID = process.env.OPENAI_MODEL_ID || process.env.OPENAI_MODEL || 'gpt-4o';
+// Default model id — must stay in sync with the policy document's default
+// model for the "mastra" surface (config/llm-provider-policy.json).
+const ACTIVE_MODEL_ID = process.env.OPENAI_MODEL_ID || process.env.OPENAI_MODEL || 'gpt-5.5';
 
 // Single shared OpenAI client. createOpenAI() does NOT throw if the API
 // key is missing — it only fails when an actual API call is made. This
@@ -120,9 +128,10 @@ export function getProviderStatus(): ProviderConfig[] {
  * Tests connectivity to a specific provider by ID.
  * Returns { success: true } on success, { success: false, error } on failure.
  *
- * The test is a no-op network call against the provider's /models
- * endpoint (OpenAI-compatible). If the API key is missing or invalid,
- * the test fails with a clear error message.
+ * The probe is a no-op network call against the provider's model-listing
+ * endpoint. The endpoint path and the auth scheme come from the policy
+ * document's ``probe`` block — the same strategy the Python service uses —
+ * so no provider is answered with a fabricated result.
  */
 export async function testProviderById(id: string): Promise<ProviderTestResult> {
   const providers = getProviderStatus();
@@ -130,20 +139,34 @@ export async function testProviderById(id: string): Promise<ProviderTestResult> 
   if (!provider) {
     return {
       success: false,
-      error: `Unknown provider: ${id}. Configured providers: ${
-        providers.map((p) => p.name).join(', ') || '(none)'
-      }`,
+      error:
+        `Provider '${id}' has no server-side API key configured. ` +
+        `Configured providers: ${providers.map((p) => p.name).join(', ') || '(none)'}. ` +
+        `Set the provider's API key environment variable and retry.`,
     };
   }
 
+  const entry = getPolicyProviders().find((p) => p.id === id);
+  const probe = entry?.probe;
+  const modelsPath = probe?.models_path ?? '/models';
+  const authScheme = probe?.auth_scheme ?? 'bearer';
+
   const t0 = Date.now();
   try {
-    const resp = await fetch(`${provider.baseURL}/models`, {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const url = new URL(`${provider.baseURL.replace(/\/$/, '')}${modelsPath}`);
+    if (authScheme === 'x_api_key') {
+      headers['x-api-key'] = provider.apiKey;
+      headers['anthropic-version'] = '2023-06-01';
+    } else if (authScheme === 'query_key') {
+      url.searchParams.set('key', provider.apiKey);
+    } else {
+      headers.Authorization = `Bearer ${provider.apiKey}`;
+    }
+
+    const resp = await fetch(url.toString(), {
       method: 'GET',
-      headers: {
-        Authorization: `Bearer ${provider.apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       // Hard 8s timeout to avoid hanging CI jobs.
       signal: AbortSignal.timeout(8_000),
     });

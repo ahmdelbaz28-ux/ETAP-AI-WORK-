@@ -26,7 +26,7 @@ Usage (OpenAI)::
     from integrations.langfuse_llm import openai
 
     response = openai.chat.completions.create(
-        model="gpt-4o",
+        model="gpt-5.5",
         messages=[{"role": "system", "content": system_prompt},
                   {"role": "user", "content": user_input}],
         user="engineer_id_123",
@@ -38,7 +38,7 @@ Usage (Anthropic)::
     from integrations.langfuse_llm import anthropic
 
     response = anthropic.messages.create(
-        model="claude-3-5-sonnet-20241022",
+        model="claude-sonnet-5-5",
         max_tokens=4096,
         messages=[{"role": "user", "content": user_input}],
         metadata={"agent": "ArcFlashAgent", "study_type": "arc_flash"},
@@ -71,7 +71,7 @@ logger = logging.getLogger(__name__)
 
 # ─── Prompt-cache statistics (P0 token-economy fix) ──────────────────────
 #
-# OpenAI gpt-4o* and Anthropic Claude 3.5+ both support prompt caching:
+# OpenAI gpt-5.5* and Anthropic Claude 5+ both support prompt caching:
 # repeated calls that share a long system-prompt prefix get the cached
 # portion billed at a steep discount (OpenAI ~50%, Anthropic ~90%).
 #
@@ -239,13 +239,15 @@ _LLM_REQUIRE_AGENT_TAG = os.environ.get("LLM_REQUIRE_AGENT_TAG", "true").lower()
 
 # Allowlist of approved models for safety-critical engineering work.
 # Using an unapproved model could produce wrong calculations.
+# NOTE (provider-subsystem repair): the default list tracks the current
+# (Oct 2026) model generations declared in config/llm-provider-policy.json.
 _APPROVED_MODELS = frozenset(
     m.strip()
     for m in os.environ.get(
         "LLM_APPROVED_MODELS",
-        "gpt-4o,gpt-4o-mini,gpt-4-turbo,gpt-4.1,gpt-4.1-mini,"
-        "claude-3-5-sonnet-20241022,claude-3-5-haiku-20241022,"
-        "claude-3-opus-20240229,gemini-2.0-flash-exp,gemini-1.5-pro",
+        "gpt-5.5,gpt-5.5-pro,gpt-5.4,gpt-5.4-mini,gpt-5.4-nano,"
+        "claude-sonnet-5-5,claude-opus-5-5,claude-haiku-5-5,claude-fable-5-1,"
+        "gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-pro-preview",
     ).split(",")
     if m.strip()
 )
@@ -651,19 +653,24 @@ def safe_anthropic_message(
 
 
 # ─── Cost estimation (per 1K tokens, in USD) ─────────────────────────────
-# Source: OpenAI / Anthropic public pricing as of 2025-01. Update as needed.
+# Source: OpenAI / Anthropic public pricing. Update as needed.
 
 _PRICING_USD_PER_1K = {
     # OpenAI
-    "gpt-4o": {"input": 0.0025, "output": 0.01},
-    "gpt-4o-mini": {"input": 0.00015, "output": 0.0006},
-    "gpt-4-turbo": {"input": 0.01, "output": 0.03},
-    "gpt-4.1": {"input": 0.002, "output": 0.008},
-    "gpt-4.1-mini": {"input": 0.0004, "output": 0.0016},
+    "gpt-5.5": {"input": 0.0025, "output": 0.01},
+    "gpt-5.5-pro": {"input": 0.015, "output": 0.06},
+    "gpt-5.4": {"input": 0.002, "output": 0.008},
+    "gpt-5.4-mini": {"input": 0.0004, "output": 0.0016},
+    "gpt-5.4-nano": {"input": 0.0001, "output": 0.0004},
     # Anthropic
-    "claude-3-5-sonnet-20241022": {"input": 0.003, "output": 0.015},
-    "claude-3-5-haiku-20241022": {"input": 0.0008, "output": 0.004},
-    "claude-3-opus-20240229": {"input": 0.015, "output": 0.075},
+    "claude-sonnet-5-5": {"input": 0.003, "output": 0.015},
+    "claude-opus-5-5": {"input": 0.015, "output": 0.075},
+    "claude-haiku-5-5": {"input": 0.0008, "output": 0.004},
+    "claude-fable-5-1": {"input": 0.004, "output": 0.02},
+    # Google
+    "gemini-3.8-flash": {"input": 0.0003, "output": 0.0025},
+    "gemini-3.5-flash": {"input": 0.0003, "output": 0.0025},
+    "gemini-3.1-pro-preview": {"input": 0.002, "output": 0.012},
 }
 
 

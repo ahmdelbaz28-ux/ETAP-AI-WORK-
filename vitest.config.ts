@@ -45,6 +45,7 @@ export default defineConfig({
       '**/*.test.cjs',
       '.agents/**',
       '.claude/**',
+      '.staging-wt/**',
       'data/skills/**',
     ],
   },

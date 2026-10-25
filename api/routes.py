@@ -68,6 +68,7 @@ from api.notification_config import router as notification_config_router
 from api.notifications import notification_websocket_endpoint
 from api.notifications import router as notifications_router
 from api.projects import router as projects_router
+from api.providers import router as providers_router
 from api.rate_limit import (
     RateLimitExceeded,
     SlowAPIMiddleware,
@@ -834,6 +835,7 @@ app.include_router(export_router)
 app.include_router(reports_router)
 app.include_router(exports_router)
 app.include_router(settings_router)
+app.include_router(providers_router)  # /api/v1/providers/catalog — SSOT provider list
 app.include_router(feature_flags_router)  # /api/v1/feature-flags/*
 # ─── Resend email integration routers ─────────────────────────────────────
 app.include_router(mfa_router)  # /api/v1/auth/mfa/* — Fix 15: TOTP/WebAuthn MFA endpoints

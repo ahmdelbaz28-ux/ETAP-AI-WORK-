@@ -60,9 +60,9 @@ logger = logging.getLogger(__name__)
 
 
 class ModelTier(str, Enum):
-    ECONOMY = "tier_1_economy"  # Low latency, minimal cost (e.g. gpt-4o-mini, claude-3-5-haiku)
-    STANDARD = "tier_2_standard"  # General engineering, high fluency (e.g. gpt-4o, claude-3-5-sonnet)
-    REASONING = "tier_3_reasoning"  # Deep multi-step proofs, complex protection grading (e.g. gpt-4.1, claude-3-opus)
+    ECONOMY = "tier_1_economy"  # Low latency, minimal cost (e.g. gpt-5.4-mini, claude-haiku-5-5)
+    STANDARD = "tier_2_standard"  # General engineering, high fluency (e.g. gpt-5.5, claude-sonnet-5-5)
+    REASONING = "tier_3_reasoning"  # Deep multi-step proofs (e.g. gpt-5.5-pro, claude-opus-5-5)
 
 
 # Default model candidates per tier in order of preference.
@@ -74,18 +74,20 @@ class ModelTier(str, Enum):
 # constant and the policy is detected by tests/test_llm_provider_policy.py.
 TIER_MODELS: Dict[ModelTier, List[str]] = {
     ModelTier.ECONOMY: [
-        "gpt-4o-mini",
-        "claude-3-5-haiku-20241022",
-        "gpt-4.1-mini",
+        "gpt-5.4-mini",
+        "claude-haiku-5-5",
+        "gemini-3.8-flash",
+        "gpt-5.4-nano",
     ],
     ModelTier.STANDARD: [
-        "gpt-4o",
-        "claude-3-5-sonnet-20241022",
-        "gpt-4-turbo",
+        "gpt-5.5",
+        "claude-sonnet-5-5",
+        "gemini-3.1-pro-preview",
     ],
     ModelTier.REASONING: [
-        "gpt-4.1",
-        "claude-3-opus-20240229",
+        "gpt-5.5-pro",
+        "claude-opus-5-5",
+        "claude-fable-5-1",
     ],
 }
 
@@ -208,7 +210,7 @@ class ModelCascadeRouter:
         else:
             active_candidates = candidates
 
-        chosen_model = active_candidates[0] if active_candidates else "gpt-4o-mini"
+        chosen_model = active_candidates[0] if active_candidates else "gpt-5.4-mini"
 
         # Determine escalation model if this tier fails validation.
         # M4.5: the escalation path comes from the policy, not code.
@@ -279,7 +281,7 @@ class ModelCascadeRouter:
 
         # Successfully accepted at current tier! Record financial savings compared to Tier 2/3
         if current_selection.tier == ModelTier.ECONOMY:
-            std_price = _PRICING_USD_PER_1K.get("gpt-4o", {"input": 0.0025, "output": 0.01})
+            std_price = _PRICING_USD_PER_1K.get("gpt-5.5", {"input": 0.0025, "output": 0.01})
             cur_price = _PRICING_USD_PER_1K.get(current_selection.model, {"input": 0.00015, "output": 0.0006})
             # Estimate savings on typical 500 in / 500 out interaction
             est_saving = ((500 / 1000) * (std_price["input"] - cur_price["input"]) +

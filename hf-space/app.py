@@ -224,6 +224,7 @@ from api.approvals import (
 )
 from api.assets import router as assets_router  # noqa: E402
 from api.auth import router as auth_router  # noqa: E402
+from api.chat_stream import router as chat_stream_router  # noqa: E402
 
 # Email integration routers (Resend integration v2 — added 2026-07-10)
 from api.csrf import CSRFMiddleware, csrf_router  # noqa: E402
@@ -251,6 +252,7 @@ from api.magic_links import router as magic_links_router  # noqa: E402
 from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
 from api.results_store import router as results_router  # noqa: E402
+from api.session_stream import router as session_stream_router  # noqa: E402
 from api.solver_parameters import router as solver_parameters_router  # noqa: E402
 from api.studies import StudyReRunRequest  # noqa: E402
 from api.study_versions import router as study_versions_router  # noqa: E402
@@ -295,6 +297,8 @@ app.include_router(magic_links_router)  # /api/v1/auth/magic-link/*
 app.include_router(email_digest_router)  # /api/v1/email-digest/*
 app.include_router(email_webhooks_router)  # /api/v1/email/webhooks/*
 app.include_router(email_dashboard_router)  # /api/v1/email-dashboard/*
+app.include_router(chat_stream_router)  # /api/v1/chat/stream (SSE streaming)
+app.include_router(session_stream_router)  # /api/v1/ws-ticket (session stream tickets)
 
 
 # -- Global JSON exception handler --------------------------------------------
@@ -382,7 +386,15 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
-    allow_headers=["x-api-key", "x-trace-id", "content-type", "authorization", "x-csrf-token"],
+    allow_headers=[
+        "x-api-key",
+        "x-trace-id",
+        "content-type",
+        "authorization",
+        "x-csrf-token",
+        "x-user-llm-key",
+        "x-user-llm-provider",
+    ],
 )
 
 
@@ -828,6 +840,21 @@ async def get_version():
                         break
                 except Exception:
                     pass
+    if not deploy_sha:
+        # Check live git repository if available
+        try:
+            import subprocess
+            res = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=Path(__file__).resolve().parent.parent,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                deploy_sha = res.stdout.strip()
+        except Exception:
+            pass
     if not deploy_sha:
         deploy_sha = (
             os.getenv("COMMIT_SHA")
@@ -1669,7 +1696,7 @@ async def knowledge_info():
 
 
 @app.get("/api/v1/settings/keys", tags=["Settings"])
-async def settings_list_keys():
+async def settings_list_keys(_: Annotated[str, Depends(get_api_key)]):
     """List all stored API keys (masked — never returns plaintext)."""
     from services.api_key_store import api_key_store
 
@@ -1683,7 +1710,7 @@ async def settings_list_keys():
 
 
 @app.get("/api/v1/settings/keys/{provider}", tags=["Settings"])
-async def settings_get_key(provider: str):
+async def settings_get_key(provider: str, _: Annotated[str, Depends(get_api_key)]):
     """Get a single API key (masked)."""
     from services.api_key_store import APIKeyStore, api_key_store
 
@@ -1703,12 +1730,19 @@ async def settings_get_key(provider: str):
 @app.post("/api/v1/settings/keys/{provider}", tags=["Settings"])
 async def settings_save_key(
     provider: str,
-    api_key: str,
+    request: Request,
+    api_key: str = "",
     base_url: str | None = None,
     model_name: str | None = None,
     is_active: bool = True,
+    _: Annotated[str, Depends(get_api_key)] = "",
 ):
-    """Save or update an API key (encrypted with AES-256)."""
+    """Save or update an API key (encrypted with AES-256).
+
+    The API key is read from the JSON BODY (never from the query string — a
+    key in a URL leaks into access logs, proxy logs and browser history).
+    The legacy query-parameter form is still accepted for older clients.
+    """
     import logging
 
     from services.api_key_store import APIKeyStore, api_key_store
@@ -1720,6 +1754,31 @@ async def settings_save_key(
             status_code=400,
             content={"success": False, "error": f"Unsupported provider: {provider}"},
         )
+
+    body: dict = {}
+    try:
+        parsed = await request.json()
+        if isinstance(parsed, dict):
+            body = parsed
+    except Exception:  # noqa: BLE001 — body is optional (legacy query form)
+        body = {}
+
+    if body.get("api_key"):
+        api_key = str(body.get("api_key") or "")
+        base_url = body.get("base_url", base_url)
+        model_name = body.get("model_name", model_name)
+        is_active = bool(body.get("is_active", is_active))
+
+    if not api_key:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "success": False,
+                "error": "api_key_required",
+                "message": "An 'api_key' is required (send it in the JSON body).",
+            },
+        )
+
     try:
         api_key_store.set_key(provider, api_key, base_url, model_name, is_active)
         config = api_key_store.get_key(provider)
@@ -1729,6 +1788,16 @@ async def settings_save_key(
             "data": masked,
             "message": f"API key for '{provider}' saved (encrypted)",
         }
+    except ValueError as exc:
+        logger.warning("Provider key configuration rejected: %s", exc)
+        return JSONResponse(
+            status_code=400,
+            content={
+                "success": False,
+                "error": "invalid_configuration",
+                "message": f"Invalid API key configuration: {exc}",
+            },
+        )
     except Exception as exc:  # noqa: BLE001
         logger.exception("Failed to save API key")
         return JSONResponse(
@@ -1738,7 +1807,7 @@ async def settings_save_key(
 
 
 @app.delete("/api/v1/settings/keys/{provider}", tags=["Settings"])
-async def settings_delete_key(provider: str):
+async def settings_delete_key(provider: str, _: Annotated[str, Depends(get_api_key)]):
     """Delete an API key permanently."""
     from services.api_key_store import api_key_store
 
@@ -1779,28 +1848,13 @@ def _classify_test_failure(msg: str) -> str:
     return "test_failed"
 
 
-def _run_provider_key_test(provider: str, config) -> dict:
-    """Dispatch to the right per-provider key tester."""
-    from api.settings import (  # noqa: PLC0415
-        _test_anthropic_key,
-        _test_gemini_key,
-        _test_openai_key,
-    )
-
-    testers = {
-        "openai": _test_openai_key,
-        "gemini": _test_gemini_key,
-        "anthropic": _test_anthropic_key,
-    }
-    tester = testers.get(provider)
-    if tester is None:
-        return {"success": False, "message": f"Unknown provider: {provider}"}
-    return tester(config)
-
-
 @app.post("/api/v1/settings/keys/{provider}/test", tags=["Settings"])
-async def settings_test_key(provider: str, request: Request):
-    """Test an API key by making a minimal API call.
+async def settings_test_key(
+    provider: str,
+    request: Request,
+    _: Annotated[str, Depends(get_api_key)] = "",
+):
+    """Test an API key by making a minimal upstream API call.
 
     Accepts an optional JSON body so callers can test a key BEFORE saving it:
 
@@ -1811,7 +1865,14 @@ async def settings_test_key(provider: str, request: Request):
     forcing the user to save first. When the body is absent or has no
     ``api_key`` field, the endpoint falls back to the previously saved
     key (original behavior).
+
+    The probe itself is delegated to ``api.settings.test_provider_key`` —
+    the single implementation shared with the FastAPI deployment. It is
+    backed by the policy document's ``probe`` block, so EVERY supported
+    provider has a real upstream test and none of them can answer with a
+    fabricated "unknown provider" string.
     """
+    from api.settings import test_provider_key  # noqa: PLC0415
     from services.api_key_store import APIKeyStore, api_key_store  # noqa: PLC0415
 
     provider = provider.lower().strip()
@@ -1863,7 +1924,7 @@ async def settings_test_key(provider: str, request: Request):
             )
 
     try:
-        result = _run_provider_key_test(provider, config)
+        result = test_provider_key(provider, config)
         # Surface which key was tested so callers can distinguish "the saved
         # key works" from "the inline key works" in their audit logs.
         result_with_source = dict(result)
@@ -1894,7 +1955,7 @@ async def settings_test_key(provider: str, request: Request):
 
 
 @app.get("/api/v1/settings/health", tags=["Settings"])
-async def settings_health():
+async def settings_health(_: Annotated[str, Depends(get_api_key)]):
     """Get the API key storage health status."""
     from services.api_key_store import api_key_store
 

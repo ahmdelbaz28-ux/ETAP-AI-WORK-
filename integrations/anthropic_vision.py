@@ -1,8 +1,8 @@
 """
 integrations/anthropic_vision.py — Anthropic Claude Vision API integration
 
-Provides visual perception via Anthropic's Claude API (claude-3.5-sonnet,
-claude-3-opus, etc.). Used as a fallback in the multi-vendor chain when
+Provides visual perception via Anthropic's Claude API (claude-sonnet-5-5,
+claude-opus-5-5, etc.). Used as a fallback in the multi-vendor chain when
 Gemini and OpenAI are unavailable.
 
 WHY THIS EXISTS:
@@ -11,14 +11,14 @@ WHY THIS EXISTS:
     and excellent vision capabilities.
 
 SUPPORTED MODELS:
-  - claude-3-5-sonnet-20241022 (latest, recommended)
-  - claude-3-opus-20240229
-  - claude-3-sonnet-20240229
-  - claude-3-haiku-20240307 (fastest, cheapest)
+  - claude-sonnet-5-5 (latest, recommended)
+  - claude-opus-5-5
+  - claude-sonnet-5
+  - claude-haiku-5-5 (fastest, cheapest)
 
 CONFIGURATION (env vars):
     ANTHROPIC_API_KEY      — API key (required)
-    ANTHROPIC_VISION_MODEL — Model name (default: claude-3-5-sonnet-20241022)
+    ANTHROPIC_VISION_MODEL — Model name (default: claude-sonnet-5-5)
     ANTHROPIC_TIMEOUT      — Per-request timeout in seconds (default: 30)
     ANTHROPIC_MAX_RETRIES  — Max retries on transient errors (default: 3)
     ANTHROPIC_BASE_URL     — Base URL (default: https://api.anthropic.com)
@@ -69,7 +69,7 @@ except ImportError:
 # ─── Constants ─────────────────────────────────────────────────────────────
 
 DEFAULT_BASE_URL = "https://api.anthropic.com"
-DEFAULT_MODEL = "claude-3-5-sonnet-20241022"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_TIMEOUT = 30
 DEFAULT_MAX_RETRIES = 3
 RETRY_BACKOFF_SECONDS = 2.0
