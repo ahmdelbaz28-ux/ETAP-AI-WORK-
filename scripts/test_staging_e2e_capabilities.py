@@ -291,7 +291,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                     "User login verification is mandatory for staging release gate, but no credentials were provided."
                 )
             print(
-                "  [6/7] /api/v1/auth/login: Skipped (no --email/--password or --token provided; using API key for chat)."
+                "  [6/7] /api/v1/auth/login: Skipped (no login credentials or user token provided; using API key for chat)."
             )
 
         # 7. Authenticated SSE Stream
