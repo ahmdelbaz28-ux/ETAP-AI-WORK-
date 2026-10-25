@@ -9,32 +9,22 @@
  */
 
 import { authHeaders } from "./admin-fetch";
-import { API_BASE_URL, getCachedSettings } from "./api-config";
+import { API_BASE_URL } from "./api-config";
 import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tokenStorage";
 
-// Forward user's active provider key/model to backend dynamically.
-// Extracted to a helper to keep request() below SonarCloud's cognitive
-// complexity threshold (S3776).
-function buildProviderHeaders(settings: Record<string, string>): Record<string, string> {
-  const headers: Record<string, string> = {};
-  const activeProviderId = settings.PROVIDER_ACTIVE_PROVIDER_ID || "openai";
-  headers["x-active-provider"] = activeProviderId;
-
-  if (activeProviderId === "custom_openai") {
-    if (settings.CUSTOM_OPENAI_API_KEY) headers["x-active-key"] = settings.CUSTOM_OPENAI_API_KEY;
-    if (settings.CUSTOM_OPENAI_BASE_URL) headers["x-active-url"] = settings.CUSTOM_OPENAI_BASE_URL;
-    if (settings.CUSTOM_OPENAI_MODEL_ID)
-      headers["x-active-model"] = settings.CUSTOM_OPENAI_MODEL_ID;
-    return headers;
-  }
-
-  const upper = activeProviderId.toUpperCase();
-  const keyName = `PROVIDER_${upper}_KEY`;
-  const modelName = `PROVIDER_${upper}_MODEL`;
-  if (settings[keyName]) headers["x-active-key"] = settings[keyName];
-  if (settings[modelName]) headers["x-active-model"] = settings[modelName];
-  return headers;
-}
+// SECURITY (provider-key hardening):
+// The plaintext provider key used to be attached to EVERY backend request via
+// the `x-active-key` header. That leaked the credential into access logs,
+// proxies and browser history for no benefit: the backend never consumed
+// `x-active-key` / `x-active-provider` / `x-active-model`.
+//
+// Provider credentials now travel ONLY on the endpoints that need them:
+//   * chat  → the dedicated BYOK headers `X-User-LLM-Key` / `X-User-LLM-Provider`
+//             (see ui/src/lib/llm-chat.ts)
+//   * keys  → the server-side encrypted key store (POST /api/v1/settings/keys)
+//
+// The backend still READS the legacy `x-active-*` headers into the ASGI scope
+// state, so older clients keep working unchanged.
 
 // Extract a user-facing error detail from a non-OK HTTP response.
 // Tries JSON first (structured backend error), then plain text, then a
@@ -118,9 +108,8 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     headers.Authorization = `Bearer ${token}`;
   }
 
-  // Use a cached settings snapshot to avoid async overhead on every request.
-  // The cache is populated on first call and refreshed periodically.
-  Object.assign(headers, buildProviderHeaders(getCachedSettings()));
+  // NOTE: the active provider key/model is deliberately NOT attached here —
+  // see the SECURITY note at the top of this file.
 
   const method = (options?.method ?? "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD" && !headers["X-CSRF-Token"]) {
@@ -384,15 +373,17 @@ export async function saveVisionKey(
   modelName?: string,
   isActive = true,
 ): Promise<{ success: boolean; data: VisionKeyConfig | null; message: string }> {
-  const params = new URLSearchParams({
-    api_key: apiKey,
-    is_active: String(isActive),
-  });
-  if (baseUrl) params.set("base_url", baseUrl);
-  if (modelName) params.set("model_name", modelName);
-
-  return request(`/api/v1/settings/keys/${provider}?${params.toString()}`, {
+  // SECURITY: the API key travels in the JSON BODY, never in the query
+  // string — query strings end up in access logs, proxy logs and browser
+  // history. Mirrors saveProviderKey() in ui/src/lib/provider-keys.ts.
+  return request(`/api/v1/settings/keys/${provider}`, {
     method: "POST",
+    body: JSON.stringify({
+      api_key: apiKey,
+      base_url: baseUrl ?? null,
+      model_name: modelName ?? null,
+      is_active: isActive,
+    }),
   });
 }
 
@@ -1091,7 +1082,8 @@ export async function executeStudyReRun(payload: StudyReRunPayload): Promise<Stu
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  Object.assign(headers, buildProviderHeaders(getCachedSettings()));
+  // NOTE: the active provider key is deliberately NOT attached here — see the
+  // SECURITY note at the top of this file.
 
   const res = await fetch(url, {
     method: "POST",

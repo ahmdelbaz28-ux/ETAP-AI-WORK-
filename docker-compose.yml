@@ -22,6 +22,9 @@ services:
       - ENGINEERING_SERVICE_CORS_ORIGINS=${ENGINEERING_SERVICE_CORS_ORIGINS:-${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8000}}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set (no default)}
       - FERNET_ENCRYPTION_KEY=${FERNET_ENCRYPTION_KEY:?FERNET_ENCRYPTION_KEY must be set (no default)}
+      # Master key for the encrypted provider key store (Settings -> Providers & API Keys).
+      # When unset the store REFUSES to persist provider keys (fail closed).
+      - API_KEY_ENCRYPTION_KEY=${API_KEY_ENCRYPTION_KEY:?API_KEY_ENCRYPTION_KEY must be set (no default)}
     # HEALTHCHECK: python urllib is used instead of curl because the
     # engineering-service image (python slim) does not bundle curl/wget.
     healthcheck:

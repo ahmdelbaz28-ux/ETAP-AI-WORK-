@@ -192,7 +192,7 @@ async def get_agents_list(
                     "standard": a.get("standard", ""),
                     "status": a.get("status", "active"),
                     "capabilities": capability_map.get(a["id"], []),
-                    "model": "gpt-4o",
+                    "model": "gpt-5.5",
                     "provider": "openai",
                 }
             )
@@ -349,7 +349,7 @@ async def get_agent_by_id(
                     "standard": agent.get("standard", ""),
                     "status": agent.get("status", "active"),
                     "capabilities": capability_map.get(agent["id"], []),
-                    "model": "gpt-4o",
+                    "model": "gpt-5.5",
                     "provider": "openai",
                 },
                 "trace_id": trace_id,

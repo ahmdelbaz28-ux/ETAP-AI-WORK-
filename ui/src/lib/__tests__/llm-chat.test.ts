@@ -18,12 +18,18 @@ vi.mock("../providers", () => ({
       id: "openai",
       name: "OpenAI",
       defaultBaseUrl: "https://api.openai.com/v1",
-      defaultModel: "gpt-4o-mini",
+      defaultModel: "gpt-5.4-mini",
       apiType: "openai",
       apiKeyUrl: "https://platform.openai.com/api-keys",
-      models: [{ id: "gpt-4o-mini", name: "GPT-4o Mini", isFree: false }],
+      models: [{ id: "gpt-5.4-mini", name: "GPT-5.5 Mini", isFree: false }],
     },
   ],
+}));
+
+// Mock the backend provider catalog (llm-chat asks for it before use).
+vi.mock("../provider-catalog", () => ({
+  ensureProviderCatalog: vi.fn().mockResolvedValue([]),
+  loadProviderCatalog: vi.fn().mockResolvedValue([]),
 }));
 
 // Mock api-config so getCachedSettings returns predictable values
@@ -31,7 +37,7 @@ vi.mock("../api-config", () => ({
   getCachedSettings: () => ({
     PROVIDER_ACTIVE_PROVIDER_ID: "openai",
     PROVIDER_OPENAI_KEY: "sk-test-key-1234567890abcdef",
-    PROVIDER_OPENAI_MODEL: "gpt-4o-mini",
+    PROVIDER_OPENAI_MODEL: "gpt-5.4-mini",
   }),
   API_BASE_URL: "http://localhost:8000",
 }));

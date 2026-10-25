@@ -147,7 +147,7 @@ class AIMemoryService:
         # LLM Provider settings (Modal custom endpoint by default if specified)
         self.openai_base_url = os.environ.get("OPENAI_API_BASE", "https://api.openai.com/v1")
         self.openai_api_key = os.environ.get("OPENAI_API_KEY", "")
-        self.llm_model = os.environ.get("LLM_MODEL", "gpt-4o")
+        self.llm_model = os.environ.get("LLM_MODEL", "gpt-5.5")
 
         # Embeddings provider settings
         self.embedding_base_url = os.environ.get("EMBEDDING_API_BASE", self.openai_base_url)
