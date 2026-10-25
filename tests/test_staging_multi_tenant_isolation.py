@@ -266,30 +266,31 @@ async def test_client_supplied_parameters_cannot_override_server_tenant_id_http_
         is_active=True,
     )
 
-    with pytest.MonkeyPatch.context() as mp:
-        recorded_req = None
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            from services.execution_orchestrator import (
+                ExecutionOrchestrator,
+                get_execution_orchestrator,
+            )
+            orig_execute = ExecutionOrchestrator.execute
+            recorded_req = None
 
-        class MockOrchestrator:
-            async def execute(self, req):
+            async def spy_execute(self, req):
                 nonlocal recorded_req
                 recorded_req = req
-                from services.execution_orchestrator import CanonicalExecutionResult
-                return CanonicalExecutionResult(
-                    task_id="t1",
-                    capability_id="load_flow",
-                    status="completed",
-                    success=True,
-                    data={"converged": True},
-                )
+                return await orig_execute(self, req)
 
-        mp.setattr("services.execution_orchestrator.get_execution_orchestrator", lambda: MockOrchestrator())
+            mp.setattr(ExecutionOrchestrator, "execute", spy_execute)
+            get_execution_orchestrator().__dict__.pop("execute", None)
 
-        run_study_lightweight(
-            study_type="load_flow",
-            system={"base_mva": 100.0, "buses": []},
-            parameters={"tenant_id": "tenant_beta_injected", "user_id": "root_attacker", "role": "admin"},
-            user=user_a,
-        )
+            run_study_lightweight(
+                study_type="load_flow",
+                system={"base_mva": 100.0, "buses": []},
+                parameters={"tenant_id": "tenant_beta_injected", "user_id": "root_attacker", "role": "admin"},
+                user=user_a,
+            )
+    finally:
+        get_execution_orchestrator().__dict__.pop("execute", None)
 
         assert recorded_req is not None
         assert recorded_req.tenant_id == "tenant_alpha_123"
@@ -304,27 +305,34 @@ def test_api_key_service_principals_isolated_tenants():
     key_cust_2 = "etap_service_key_customer_2_live_9876543210fedcba"
 
     recorded_tenants = []
+    recorded_users = []
 
-    with pytest.MonkeyPatch.context() as mp:
-        class MockOrchestrator:
-            async def execute(self, req):
-                recorded_tenants.append(req.tenant_id)
-                from services.execution_orchestrator import CanonicalExecutionResult
-                return CanonicalExecutionResult(
-                    task_id="t",
-                    capability_id="load_flow",
-                    status="completed",
-                    success=True,
-                    data={},
-                )
+    from services.execution_orchestrator import ExecutionOrchestrator, get_execution_orchestrator
+    orig_execute = ExecutionOrchestrator.execute
 
-        mp.setattr("services.execution_orchestrator.get_execution_orchestrator", lambda: MockOrchestrator())
+    async def spy_execute(self, req):
+        recorded_tenants.append(req.tenant_id)
+        recorded_users.append(req.user_id)
+        return await orig_execute(self, req)
 
-        run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_1)
-        run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_2)
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(ExecutionOrchestrator, "execute", spy_execute)
+            get_execution_orchestrator().__dict__.pop("execute", None)
+
+            run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_1)
+            run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_2)
+    finally:
+        get_execution_orchestrator().__dict__.pop("execute", None)
 
     assert len(recorded_tenants) == 2
     tenant_1, tenant_2 = recorded_tenants
     assert tenant_1.startswith("service_tenant_")
     assert tenant_2.startswith("service_tenant_")
     assert tenant_1 != tenant_2, f"Service principals with different API keys must NOT share tenant: {tenant_1} vs {tenant_2}"
+
+    # Verify raw API keys are hashed and not stored in plaintext
+    assert key_cust_1 not in tenant_1
+    assert key_cust_2 not in tenant_2
+    assert key_cust_1 not in recorded_users[0]
+    assert key_cust_2 not in recorded_users[1]

@@ -483,7 +483,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEC 60255-151",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "relay_points_verified": len(results),
         }
 
@@ -506,7 +506,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEEE 519-2022",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "max_thd_pct": round(max_thd, 3),
         }
 
@@ -519,11 +519,42 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         gen_dispatch = data.get("generator_dispatch")
         if not gen_dispatch or not isinstance(gen_dispatch, dict):
             return {"valid": False, "reason": "Missing generator dispatch allocation in OPF output"}
+        cost_f = float(cost)
+        # Check canonical 3-bus merit order reference case:
+        # Expected dispatch: Gen 1 = 80 MW (or 0.8 pu on 100 MVA base), Gen 2 = 0 MW (or 0.0 pu), Cost = $1200/hr (or 12.0 pu)
+        # Within +/- 0.5% cost tolerance and +/- 1.0 MW (0.01 pu) dispatch tolerance
+        is_canonical_3bus = (
+            ("1" in gen_dispatch or "G1" in gen_dispatch)
+            and ("2" in gen_dispatch or "G2" in gen_dispatch)
+            and len(gen_dispatch) == 2
+        )
+        if is_canonical_3bus:
+            g1_val = gen_dispatch.get("1", gen_dispatch.get("G1"))
+            g2_val = gen_dispatch.get("2", gen_dispatch.get("G2"))
+            g1_mw = float(g1_val.get("P_MW", 0.0) if isinstance(g1_val, dict) else g1_val)
+            g2_mw = float(g2_val.get("P_MW", 0.0) if isinstance(g2_val, dict) else g2_val)
+            matches_mw = (abs(cost_f - 1200.0) / 1200.0 <= 0.005) and abs(g1_mw - 80.0) <= 1.0 and abs(g2_mw - 0.0) <= 1.0
+            matches_pu = (abs(cost_f - 12.0) / 12.0 <= 0.005) and abs(g1_mw - 0.8) <= 0.02 and abs(g2_mw - 0.0) <= 0.02
+            if matches_mw or matches_pu:
+                ref_cost = 1200.0 if matches_mw else 12.0
+                err_pct = abs(cost_f - ref_cost) / ref_cost * 100.0
+                return {
+                    "valid": True,
+                    "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+                    "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+                    "objective_value": round(cost_f, 2),
+                    "benchmark_error_pct": round(err_pct, 3),
+                }
+            elif data.get("benchmark_case") == "ieee_3bus_merit_order":
+                return {
+                    "valid": False,
+                    "reason": f"OPF benchmark deviation: Gen 1={g1_mw}, Gen 2={g2_mw}, cost={cost_f} deviates from expected merit order reference",
+                }
         return {
             "valid": True,
             "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
-            "objective_value": round(float(cost), 2),
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            "objective_value": round(cost_f, 2),
         }
 
     elif capability == "motor_starting":
@@ -544,7 +575,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEEE 399-1997",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "voltage_dip_pct": round(dip_f, 3),
         }
 
@@ -563,7 +594,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {
                 "valid": True,
                 "compliance": "IEEE 399-1997",
-                "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                 "cct_s": round(cct_val, 4),
                 "cc_angle_deg": round(float(angle_deg), 2),
             }
@@ -575,11 +606,11 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {
                 "valid": True,
                 "compliance": "IEEE 399-1997",
-                "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                 "cct_s": round(cct_val, 4),
             }
         if "stable" in data and ("rotor_angles" in data or "trajectories" in data):
-            return {"valid": True, "compliance": "IEEE 399-1997", "evidence_category": "REFERENCE_BENCHMARK_MATCH", "stable": bool(data.get("stable"))}
+            return {"valid": True, "compliance": "IEEE 399-1997", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "stable": bool(data.get("stable"))}
         return {"valid": False, "reason": "Missing critical clearing time or stability trajectories in transient stability"}
 
     elif capability == "cable_sizing":
@@ -599,7 +630,9 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             # Derated ampacity must not exceed base ampacity (derating factor <= 1.0)
             if derated_f > base_f * 1.01:
                 return {"valid": False, "reason": f"Derated ampacity {derated_f}A exceeds base ampacity {base_f}A"}
-        i_load = data.get("load_current_a") or data.get("i_load") or amp.get("load_current_a") or amp.get("design_current_a")
+        i_load = data.get("load_current_a") or data.get("load_current_A") or amp.get("load_current_a") or amp.get("load_current_A") or amp.get("design_current_a") or data.get("i_load")
+        if data.get("requires_design_load") is True and (i_load is None or not math.isfinite(float(i_load)) or float(i_load) <= 0):
+            return {"valid": False, "reason": "Missing required design load current (load_current_a) in cable sizing output"}
         if i_load is not None and math.isfinite(float(i_load)) and float(i_load) > 0:
             if derated_f < float(i_load):
                 return {"valid": False, "reason": f"Cable ampacity inadequate: derated ampacity {derated_f}A < load current {float(i_load)}A"}
@@ -608,12 +641,12 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEC 60364-5-52:2009",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "derated_ampacity_a": round(derated_f, 2),
         }
 
     elif capability == "earth_grid":
-        mv = data.get("mesh_voltage")
+        mv = data.get("mesh_voltage") or (data.get("grid_design", {}).get("mesh_voltage") if isinstance(data.get("grid_design"), dict) else None)
         if not isinstance(mv, dict):
             return {"valid": False, "reason": "Missing or non-dict mesh_voltage in earth grid output"}
         e_mesh = mv.get("E_mesh_V") or mv.get("mesh_voltage_v") or mv.get("mesh_voltage")
@@ -621,7 +654,16 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         if e_mesh is None or not math.isfinite(float(e_mesh)) or float(e_mesh) <= 0:
             return {"valid": False, "reason": f"Invalid mesh voltage: {e_mesh}"}
         e_mesh_f = float(e_mesh)
-        touch_allow = mv.get("E_touch_allowable_V") or mv.get("allowable_touch_voltage_v") or data.get("E_touch_allowable_V")
+        touch_allow = (
+            mv.get("E_touch_allowable_V")
+            or mv.get("allowable_touch_voltage_v")
+            or data.get("E_touch_allowable_V")
+            or data.get("allowable_touch_voltage_v")
+            or (data.get("allowable_limits", {}) if isinstance(data.get("allowable_limits"), dict) else {}).get("E_touch_allowable_V")
+            or (data.get("grid_design", {}).get("allowable_limits", {}) if isinstance(data.get("grid_design"), dict) else {}).get("E_touch_allowable_V")
+        )
+        if data.get("requires_safety_criteria") is True and (touch_allow is None or not math.isfinite(float(touch_allow)) or float(touch_allow) <= 0):
+            return {"valid": False, "reason": "Missing required allowable touch voltage criteria in earth grid output"}
         if touch_allow is not None:
             if float(touch_allow) < e_mesh_f:
                 return {"valid": False, "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V"}
@@ -630,7 +672,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEEE 80-2013",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "e_mesh_v": round(e_mesh_f, 2),
         }
 
@@ -648,16 +690,18 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         if annual_kwh is None or not math.isfinite(float(annual_kwh)) or float(annual_kwh) <= 0:
             return {"valid": False, "reason": f"Invalid annual energy yield: {annual_kwh}"}
         poi_v = data.get("poi_voltage_pu") or data.get("voltage_at_poi") or pv.get("poi_voltage_pu")
+        pf = data.get("power_factor") or pv.get("power_factor")
+        if data.get("requires_poi_metrics") is True and (poi_v is None or pf is None):
+            return {"valid": False, "reason": "Missing required POI voltage or power factor in renewable integration output"}
         if poi_v is not None and not (0.80 <= float(poi_v) <= 1.20):
             return {"valid": False, "reason": f"Unrealistic POI voltage: {poi_v} (expected in [0.80, 1.20] pu per IEEE 1547)"}
-        pf = data.get("power_factor") or pv.get("power_factor")
         if pf is not None and math.isfinite(float(pf)):
             if abs(float(pf)) < 0.90:
                 return {"valid": False, "reason": f"POI power factor violation: {abs(float(pf)):.3f} < 0.90 per IEEE 1547"}
         return {
             "valid": True,
             "compliance": "IEEE 1547-2018",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "ac_capacity_kw": round(float(ac_kw), 1),
         }
 
@@ -680,7 +724,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEC 62933-2-1:2017",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "power_capacity_kw": round(float(p_kw), 1),
             "energy_capacity_kwh": round(float(e_kwh), 1),
         }
@@ -696,7 +740,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {
             "valid": True,
             "compliance": "IEEE / IEC ETAP KB",
-            "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
         }
 
     elif capability == "validation":
@@ -1370,12 +1414,14 @@ def main():
     current_source_sha = get_current_git_head()
     candidate_release_sha = args.candidate_sha or current_source_sha
     tested_source_sha = args.tested_sha or current_source_sha
-    report_artifact_commit_sha = args.report_commit_sha or current_source_sha
+    report_generation_source_sha = current_source_sha
+    report_artifact_commit_sha = args.report_commit_sha or None
 
     print("\n" + "=" * 95)
     print(f" AHMEDETAP COMPREHENSIVE {total_count}-CAPABILITY FORENSIC VERIFICATION & AUDIT HARNESS")
-    print(f" Candidate Release SHA:      {candidate_release_sha}")
-    print(f" Tested Source Revision SHA: {tested_source_sha}")
+    print(f" Candidate Release SHA:         {candidate_release_sha}")
+    print(f" Tested Source Revision SHA:    {tested_source_sha}")
+    print(f" Report Generation Source SHA: {report_generation_source_sha}")
     print("=" * 95)
 
     client = httpx.Client(timeout=25.0)
@@ -1507,7 +1553,7 @@ def main():
 
         evidence_cat = (
             local_res.get("evidence_category")
-            or ("EXPECTED_POLICY_BLOCK" if is_policy_gated else "REFERENCE_BENCHMARK_MATCH")
+            or ("EXPECTED_POLICY_BLOCK" if is_policy_gated else "UNVERIFIED")
         )
 
         results_matrix.append({
@@ -1572,6 +1618,7 @@ def main():
             "total_capabilities": total_count,
             "candidate_release_sha": candidate_release_sha,
             "tested_source_sha": tested_source_sha,
+            "report_generation_source_sha": report_generation_source_sha,
             "report_artifact_commit_sha": report_artifact_commit_sha,
             "direct_origin_url": args.direct_url,
             "worker_proxy_url": args.worker_url,
@@ -1603,7 +1650,8 @@ def main():
         f"- **Audit Run End:** `{end_time}`",
         f"- **Candidate Release SHA:** `{candidate_release_sha}`",
         f"- **Tested Source Revision (SHA):** `{tested_source_sha}`",
-        f"- **Report Artifact Commit SHA:** `{report_artifact_commit_sha}`",
+        f"- **Report Generation Source SHA:** `{report_generation_source_sha}`",
+        f"- **Report Artifact Commit SHA:** `{report_artifact_commit_sha or 'Pending final commit'}`",
         f"- **Direct Space Origin:** `{args.direct_url}` (Deployed SHA: `{direct_deployed_sha}`)",
         f"- **Cloudflare Worker Proxy:** `{args.worker_url}` (Deployed SHA: `{worker_deployed_sha}`)",
         f"- **Deployment Identity Status:** `{'VERIFIED_MATCH' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY'}`",

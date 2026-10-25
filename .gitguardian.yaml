@@ -2,8 +2,6 @@ version: 2
 secret:
   ignored_paths:
     - 'scripts/seed_e2e_user.py'
-    - 'scripts/test_staging_e2e_capabilities.py'
-    - 'scripts/test_all_engineering_capabilities.py'
     - 'testsprite_tests/**'
     - 'testsprite_tests/**/*'
     - 'tests/**'
