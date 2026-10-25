@@ -20,7 +20,7 @@
     
     
       
-        <title>AhmedETAP — Staging & Production Deployment Operational Guide - AhmedETAP Documentation</title>
+        <title>AhmedETAP Isolated Staging Environment Architecture & Deployment Guide - AhmedETAP Documentation</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#ahmedetap-staging-production-deployment-operational-guide" class="md-skip">
+        <a href="#ahmedetap-isolated-staging-environment-architecture-deployment-guide" class="md-skip">
           Skip to content
         </a>
       
@@ -104,7 +104,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              AhmedETAP — Staging &amp; Production Deployment Operational Guide
+              AhmedETAP Isolated Staging Environment Architecture & Deployment Guide
             
           </span>
         </div>
@@ -544,28 +544,73 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-system-architecture-dual-runtime-model" class="md-nav__link">
+  <a href="#table-of-contents" class="md-nav__link">
     <span class="md-ellipsis">
-      1. System Architecture &amp; Dual-Runtime Model
+      📋 Table of Contents
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-pre-deployment-environment-checklist" class="md-nav__link">
+  <a href="#1-executive-summary-purpose" class="md-nav__link">
     <span class="md-ellipsis">
-      2. Pre-Deployment Environment Checklist
+      1. Executive Summary &amp; Purpose
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="2. Pre-Deployment Environment Checklist">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-component-separation-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Component Separation Matrix
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-staging-infrastructure-components-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Staging Infrastructure Components Status
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Staging Infrastructure Components Status">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#21-database-connection-pool-budgeting-formula" class="md-nav__link">
+  <a href="#31-frontend-vercel" class="md-nav__link">
     <span class="md-ellipsis">
-      2.1 Database Connection Pool Budgeting Formula
+      3.1 Frontend (Vercel)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-dedicated-staging-postgresql-database-supabase" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.2 Dedicated Staging PostgreSQL Database (Supabase)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-github-actions-cicd" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.3 GitHub Actions CI/CD
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-backend-runtime-ingress-ephemeral-vs-persistent-hosting" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.4 Backend Runtime &amp; Ingress (Ephemeral vs. Persistent Hosting)
     </span>
   </a>
   
@@ -577,73 +622,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-database-migration-rollout-procedure" class="md-nav__link">
+  <a href="#4-engineering-capability-verification-feature-flag-isolation" class="md-nav__link">
     <span class="md-ellipsis">
-      3. Database Migration Rollout Procedure
+      4. Engineering Capability Verification &amp; Feature Flag Isolation
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-verification-staging-readiness-gate" class="md-nav__link">
+  <a href="#5-operational-safety-rollback-procedures" class="md-nav__link">
     <span class="md-ellipsis">
-      4. Verification &amp; Staging Readiness Gate
+      5. Operational Safety &amp; Rollback Procedures
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-feature-flags-canary-rollout-strategy-chat-first-v30" class="md-nav__link">
+  <a href="#6-domainless-cloudflare-free-staging-architecture-selected-verified" class="md-nav__link">
     <span class="md-ellipsis">
-      5. Feature Flags &amp; Canary Rollout Strategy (Chat-First v3.0)
+      6. Domainless Cloudflare Free Staging Architecture (Selected &amp; Verified)
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#4-automated-staging-verification-drill" class="md-nav__link">
-    <span class="md-ellipsis">
-      4. Automated Staging Verification Drill
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#5-canary-rollout-strategy-chat-first-v30" class="md-nav__link">
-    <span class="md-ellipsis">
-      5. Canary Rollout Strategy (Chat-First v3.0)
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="5. Canary Rollout Strategy (Chat-First v3.0)">
+    <nav class="md-nav" aria-label="6. Domainless Cloudflare Free Staging Architecture (Selected &amp; Verified)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#phase-1-internal-canary-admin-only" class="md-nav__link">
+  <a href="#61-topology-request-routing" class="md-nav__link">
     <span class="md-ellipsis">
-      Phase 1: Internal Canary (Admin Only)
+      6.1 Topology &amp; Request Routing
     </span>
   </a>
   
 </li>
         
           <li class="md-nav__item">
-  <a href="#phase-2-canary-10-general-user-cohort" class="md-nav__link">
+  <a href="#62-key-operational-safeguards" class="md-nav__link">
     <span class="md-ellipsis">
-      Phase 2: Canary 10% (General User Cohort)
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#phase-3-full-production-100-rollout" class="md-nav__link">
-    <span class="md-ellipsis">
-      Phase 3: Full Production (100% Rollout)
+      6.2 Key Operational Safeguards
     </span>
   </a>
   
@@ -651,57 +669,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#6-disaster-recovery-emergency-rollback-runbook" class="md-nav__link">
-    <span class="md-ellipsis">
-      6. Disaster Recovery &amp; Emergency Rollback Runbook
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="6. Disaster Recovery &amp; Emergency Rollback Runbook">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#scenario-a-rollback-canary-to-classic-ui" class="md-nav__link">
-    <span class="md-ellipsis">
-      Scenario A: Rollback Canary to Classic UI
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#scenario-b-database-migration-reversal" class="md-nav__link">
-    <span class="md-ellipsis">
-      Scenario B: Database Migration Reversal
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#scenario-c-redis-outage-restart" class="md-nav__link">
-    <span class="md-ellipsis">
-      Scenario C: Redis Outage / Restart
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#7-observability-telemetry-thresholds" class="md-nav__link">
-    <span class="md-ellipsis">
-      7. Observability &amp; Telemetry Thresholds
-    </span>
-  </a>
   
 </li>
       
@@ -724,232 +691,254 @@
   
 
 
-<h1 id="ahmedetap-staging-production-deployment-operational-guide">AhmedETAP — Staging &amp; Production Deployment Operational Guide</h1>
-<p>This document defines the operational runbook and deployment standards for deploying AhmedETAP to staging and production environments.</p>
+<h1 id="ahmedetap-isolated-staging-environment-architecture-deployment-guide">🛡️ AhmedETAP Isolated Staging Environment Architecture &amp; Deployment Guide</h1>
+<h2 id="table-of-contents">📋 Table of Contents</h2>
+<ul>
+<li><a href="#1-executive-summary--purpose">1. Executive Summary &amp; Purpose</a></li>
+<li><a href="#2-component-separation-matrix">2. Component Separation Matrix</a></li>
+<li><a href="#3-staging-infrastructure-components-status">3. Staging Infrastructure Components Status</a></li>
+<li><a href="#31-frontend-vercel">3.1 Frontend (Vercel)</a></li>
+<li><a href="#32-dedicated-staging-postgresql-database-supabase">3.2 Dedicated Staging PostgreSQL Database (Supabase)</a></li>
+<li><a href="#33-github-actions-cicd">3.3 GitHub Actions CI/CD</a></li>
+<li><a href="#34-backend-runtime--ingress-ephemeral-vs-persistent-hosting">3.4 Backend Runtime &amp; Ingress (Ephemeral vs. Persistent Hosting)</a></li>
+<li><a href="#4-engineering-capability-verification--feature-flag-isolation">4. Engineering Capability Verification &amp; Feature Flag Isolation</a></li>
+<li><a href="#5-operational-safety--rollback-procedures">5. Operational Safety &amp; Rollback Procedures</a></li>
+<li><a href="#6-owner-decision-points--persistent-hosting-options">6. Owner Decision Points &amp; Persistent Hosting Options</a></li>
+</ul>
 <hr />
-<h2 id="1-system-architecture-dual-runtime-model">1. System Architecture &amp; Dual-Runtime Model</h2>
-<p>AhmedETAP operates on a dual-runtime architecture:
-1. <strong>Frontend &amp; Orchestration Gateway</strong>: React / TypeScript Chat-First v3.0 interface with Mastra TypeScript agent workflows.
-2. <strong>Authoritative Engineering Backend</strong>: FastAPI application running on Python with validated computational solvers (Newton-Raphson load flow, IEC 60909 short circuit, IEEE 1584 arc flash, IEEE 399 motor starting).
-3. <strong>Shared Distributed State</strong>:
-   - <strong>PostgreSQL 16</strong>: Relational storage for users, projects, revisions, component libraries, and audit logs.
-   - <strong>Redis 7</strong>: Distributed session persistence (<code>RedisSessionStore</code>), distributed resource locking (<code>LockManager</code>), and asynchronous job queueing (<code>RedisTaskQueue</code>).</p>
+<h2 id="1-executive-summary-purpose">1. Executive Summary &amp; Purpose</h2>
+<p>In alignment with the <strong>AhmedETAP Zero-Fabrication Rule (R3)</strong> and the <strong>Owner Safety Remediation Mandate</strong>, this document defines the verified Staging deployment architecture for AhmedETAP (<code>ahmdelbaz28-ux/ETAP-AI-WORK-</code>).</p>
+<p>The Staging environment provides an isolated, sandboxed platform allowing engineers to test and verify new capabilities (such as <code>harmonic_analysis</code>, <code>cable_sizing</code>, <code>motor_starting</code>, <code>transient_stability</code>, <code>optimal_power_flow</code>, <code>earth_grid</code>, <code>renewable_integration</code>, and <code>battery_storage</code>) without cross-contamination with live production customers or physical electrical systems.</p>
+<p><strong>Non-Negotiable Safety Invariants:</strong>
+1. Staging <strong>MUST NOT</strong> share database tables, schemas, or credentials with Production (<code>kuqwgxzkscqqftcrcuqe</code>).
+2. Staging <strong>MUST NOT</strong> use SQLite or ephemeral storage (<code>ALLOW_SQLITE_IN_PROD</code> is strictly banned in Staging).
+3. Staging workflows <strong>MUST NOT</strong> have automatic push triggers and <strong>MUST NOT</strong> fall back to production repository secrets.
+4. Production feature flag defaults in <code>api/feature_flags.py</code> <strong>MUST REMAIN</strong> fail-closed (<code>enabled: False, rollout_percentage: 0</code>).
+5. Quick Tunnels (<code>trycloudflare.com</code>) are recognized as temporary, ephemeral smoke-test utilities and are <strong>NOT</strong> persistent production-grade hosting.</p>
 <hr />
-<h2 id="2-pre-deployment-environment-checklist">2. Pre-Deployment Environment Checklist</h2>
-<p>All production and staging environments must supply the following environment variables. In staging and production (<code>ENV=production</code> or <code>ENV=staging</code>), any missing or weak variable triggers a <strong>Fail-Closed</strong> process termination at startup.</p>
+<h2 id="2-component-separation-matrix">2. Component Separation Matrix</h2>
 <table>
 <thead>
 <tr>
-<th>Variable</th>
-<th>Description</th>
-<th>Security Requirement</th>
+<th style="text-align: left;">Component</th>
+<th style="text-align: left;">Production Instance</th>
+<th style="text-align: left;">Staging Target</th>
+<th style="text-align: left;">Proof of Strict Isolation</th>
+<th style="text-align: left;">Status</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>DATABASE_URL</code></td>
-<td>PostgreSQL async connection string</td>
-<td>Must use <code>postgresql+asyncpg://</code>, SSL enabled in prod.</td>
+<td style="text-align: left;"><strong>Frontend / UI</strong></td>
+<td style="text-align: left;"><code>etap-ai-work</code> (<code>prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I</code>)</td>
+<td style="text-align: left;"><code>etap-ai-work-staging</code> (<code>prj_XHvIpATc0SF11QBeCNPatRe5t8Af</code>)</td>
+<td style="text-align: left;">Separate Vercel Project ID, distinct build environment, <code>VITE_API_URL</code> bound exclusively to Staging Backend</td>
+<td style="text-align: left;"><strong>OPERATIONAL (HTTP 200)</strong></td>
 </tr>
 <tr>
-<td><code>REDIS_URL</code></td>
-<td>Redis distributed state connection</td>
-<td>Must use <code>rediss://</code> (TLS) in public production.</td>
+<td style="text-align: left;"><strong>Database</strong></td>
+<td style="text-align: left;">Supabase PostgreSQL (<code>kuqwgxzkscqqftcrcuqe</code>)</td>
+<td style="text-align: left;">Dedicated Supabase Project <code>guunodspzhcxpmdwwyjv</code></td>
+<td style="text-align: left;">Distinct project ref, isolated credentials, enforced by <code>api/staging_guard.py</code>; SQLite strictly banned</td>
+<td style="text-align: left;"><strong>OPERATIONAL (PostgreSQL 17)</strong></td>
 </tr>
 <tr>
-<td><code>JWT_SECRET_KEY</code></td>
-<td>Key for signing and verifying JWTs</td>
-<td>Minimum 32 bytes of cryptographic randomness (<code>secrets.token_hex(32)</code>). Known samples permanently banned.</td>
+<td style="text-align: left;"><strong>Backend API</strong></td>
+<td style="text-align: left;"><code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code></td>
+<td style="text-align: left;">Isolated Staging Service</td>
+<td style="text-align: left;">Independent container process, dedicated ports and credentials</td>
+<td style="text-align: left;"><strong>SMOKE-TESTED (Temporary Tunnel)</strong></td>
 </tr>
 <tr>
-<td><code>ENGINEERING_SERVICE_API_KEY</code></td>
-<td>Admin / service-to-service authentication</td>
-<td>Cryptographically strong token. Banned samples cause startup crash.</td>
+<td style="text-align: left;"><strong>Authentication</strong></td>
+<td style="text-align: left;">Production <code>JWT_SECRET_KEY</code> &amp; <code>ENGINEERING_SERVICE_API_KEY</code></td>
+<td style="text-align: left;">Dedicated Staging signing keys (<code>STAGING_JWT_SECRET_KEY</code>, <code>STAGING_ENGINEERING_SERVICE_API_KEY</code>)</td>
+<td style="text-align: left;">Tokens issued in Staging cannot authenticate against Production</td>
+<td style="text-align: left;"><strong>CONFIGURED</strong></td>
 </tr>
 <tr>
-<td><code>CRON_SECRET</code></td>
-<td>Secret token for Vercel/external cron jobs</td>
-<td>Mandatory Bearer token for triggering <code>/api/cron/digest</code>.</td>
+<td style="text-align: left;"><strong>Feature Flags</strong></td>
+<td style="text-align: left;">Code defaults (<code>DEFAULT_FEATURE_FLAGS</code>)</td>
+<td style="text-align: left;">In-memory / untracked local <code>.feature-flags.json</code></td>
+<td style="text-align: left;">Flags activated in Staging do not modify code defaults; production remains fail-closed</td>
+<td style="text-align: left;"><strong>ISOLATED</strong></td>
 </tr>
 <tr>
-<td><code>CSRF_SECRET</code></td>
-<td>Secret for signing anti-CSRF tokens</td>
-<td>Minimum 32 bytes random string.</td>
-</tr>
-<tr>
-<td><code>DB_POOL_SIZE</code></td>
-<td>Connection pool size per worker (default: 5)</td>
-<td>Sized with workers to prevent pool exhaustion.</td>
-</tr>
-<tr>
-<td><code>DB_MAX_OVERFLOW</code></td>
-<td>Max overflow connections per worker (default: 10)</td>
-<td>Total per worker = pool + overflow (default: 15).</td>
-</tr>
-<tr>
-<td><code>DB_MAX_CONNECTIONS</code></td>
-<td>Expected database max_connections (default: 100)</td>
-<td>Enforced via startup sizing check.</td>
+<td style="text-align: left;"><strong>Grid / SCADA</strong></td>
+<td style="text-align: left;">Fail-closed production interlocks</td>
+<td style="text-align: left;">Synthetic fixtures &amp; mock adapters only</td>
+<td style="text-align: left;">Zero live Modbus/OPC-UA/IEC 61850 network packets to physical devices</td>
+<td style="text-align: left;"><strong>VERIFIED</strong></td>
 </tr>
 </tbody>
 </table>
-<h3 id="21-database-connection-pool-budgeting-formula">2.1 Database Connection Pool Budgeting Formula</h3>
-<p>To prevent PostgreSQL connection exhaustion across multi-worker deployments (e.g. 4 Gunicorn workers):
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Total Connections = Workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW) &lt;= DB_MAX_CONNECTIONS
-</code></pre></div>
-With default settings:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>4 workers × (5 pool + 10 overflow) = 60 connections &lt;= 100 max_connections
-</code></pre></div>
-If the calculated total exceeds <code>DB_MAX_CONNECTIONS</code>, the application logs a warning on startup.</p>
 <hr />
-<h2 id="3-database-migration-rollout-procedure">3. Database Migration Rollout Procedure</h2>
-<p>AhmedETAP enforces an automatic <strong>Fail-Closed Startup Migration Gate</strong> (<code>api/database_migrations.py</code>):
-1. Upon container startup during the FastAPI <code>lifespan</code>, the service automatically attempts to execute:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>alembic<span class="w"> </span>upgrade<span class="w"> </span>head
-</code></pre></div>
-2. <strong>Distributed Migration Lock</strong>: In multi-worker / multi-replica environments, migration is coordinated via a Redis distributed lock (<code>LockManager.lock("alembic-migration", ttl_seconds=300, timeout_ms=120000)</code>).</p>
-<blockquote>
-<p>[!WARNING]
-Running multi-replica deployments without <code>REDIS_URL</code> falls back to uncoordinated execution and risks concurrent DDL migration collisions. Multi-replica environments MUST configure <code>REDIS_URL</code>.
-3. In production or staging, if the migration fails or database schema diverges from <code>head_revision</code>, the process exits with a non-zero exit code to prevent dirty writes or split-brain schema state.
-4. To inspect schema synchronization status at any time:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;ADMIN_TOKEN&gt;"</span><span class="w"> </span>http://localhost:8000/api/v1/health/schema
-</code></pre></div></p>
-</blockquote>
-<hr />
-<h2 id="4-verification-staging-readiness-gate">4. Verification &amp; Staging Readiness Gate</h2>
-<p>Run the staging readiness verification script:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>scripts/verify_staging_readiness.py<span class="w"> </span>--url<span class="w"> </span>https://staging.ahmedetap.internal<span class="w"> </span>--api-key<span class="w"> </span>&lt;KEY&gt;
-</code></pre></div></p>
-<blockquote>
-<p>[!NOTE]
-When using <code>python scripts/verify_staging_readiness.py --local</code>, execution is performed within an in-process FastAPI <code>TestClient</code>. While suitable for fast CI route verification, it does NOT test real network latency, socket buffer sizes, physical PostgreSQL connection pools, real Redis cluster failovers, or TLS certificates. Full staging drills must execute against a running HTTP/TLS service endpoint.</p>
-</blockquote>
-<hr />
-<h2 id="5-feature-flags-canary-rollout-strategy-chat-first-v30">5. Feature Flags &amp; Canary Rollout Strategy (Chat-First v3.0)</h2>
-<p><strong>Expected Response:</strong>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synchronized"</span><span class="p">,</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"head_revision"</span><span class="p">:</span><span class="w"> </span><span class="s2">"011_add_hardening_tables"</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
-</code></pre></div></p>
-<hr />
-<h2 id="4-automated-staging-verification-drill">4. Automated Staging Verification Drill</h2>
-<p>Before cutting over real traffic, execute the automated readiness drill against the staging URL:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>scripts/verify_staging_readiness.py<span class="w"> </span>--base-url<span class="w"> </span>https://staging.ahmedetap.internal<span class="w"> </span>--api-key<span class="w"> </span><span class="s2">"</span><span class="nv">$ENGINEERING_SERVICE_API_KEY</span><span class="s2">"</span>
-</code></pre></div>
-<p>The script automatically tests and reports all 6 production gates:
-- <strong>Gate 1</strong>: Liveness &amp; Readiness probes (<code>/health</code>, <code>/ready</code>, <code>/healthz</code>).
-- <strong>Gate 2</strong>: Database migration synchronization at Head (<code>/api/v1/health/schema</code>).
-- <strong>Gate 3</strong>: Security Headers &amp; CSP (<code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: SAMEORIGIN</code>, CSP).
-- <strong>Gate 4</strong>: Fail-closed authentication enforcement (rejection of unauthorized calls).
-- <strong>Gate 5</strong>: End-to-End Newton-Raphson study calculation with provenance validation (<code>POST /api/v1/studies/run</code>).
-- <strong>Gate 6</strong>: Feature Flags registry integrity.</p>
-<hr />
-<h2 id="5-canary-rollout-strategy-chat-first-v30">5. Canary Rollout Strategy (Chat-First v3.0)</h2>
-<p>As documented in <code>AGENTS.md</code>, traffic to Chat-First v3.0 is managed via gradual rollout:</p>
-<h3 id="phase-1-internal-canary-admin-only">Phase 1: Internal Canary (Admin Only)</h3>
+<h2 id="3-staging-infrastructure-components-status">3. Staging Infrastructure Components Status</h2>
+<h3 id="31-frontend-vercel">3.1 Frontend (Vercel)</h3>
 <ul>
-<li>Configuration in <code>.feature-flags.json</code>:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">"chat_first_ui"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"allow_list"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"admin"</span><span class="p">],</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"rollout_percentage"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="p">}</span>
-</code></pre></div></li>
-<li>Only administrators access Chat-First; all other engineers use the classic UI.</li>
+<li><strong>Project Name:</strong> <code>etap-ai-work-staging</code></li>
+<li><strong>Project ID:</strong> <code>prj_XHvIpATc0SF11QBeCNPatRe5t8Af</code> (Created &amp; Verified via Vercel API; completely separated from production <code>prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I</code>).</li>
+<li><strong>Framework:</strong> <code>vite</code></li>
+<li><strong>Build Command:</strong> <code>bash vercel-build.sh</code></li>
+<li><strong>Output Directory:</strong> <code>ui/dist</code></li>
+<li><strong>Live URL:</strong> <code>https://etap-ai-work-staging.vercel.app</code> (Verified HTTP 200).</li>
+<li><strong>Anti-Production Guard:</strong> <code>ui/src/lib/api-base-url.ts</code> contains explicit guards preventing fallback to production Hugging Face Spaces on Staging hosts.</li>
 </ul>
-<h3 id="phase-2-canary-10-general-user-cohort">Phase 2: Canary 10% (General User Cohort)</h3>
+<h3 id="32-dedicated-staging-postgresql-database-supabase">3.2 Dedicated Staging PostgreSQL Database (Supabase)</h3>
 <ul>
-<li>Configuration:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">"chat_first_ui"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">"allow_list"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"admin"</span><span class="p">],</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">"rollout_percentage"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
-</code></pre></div></li>
-<li>Deterministic SHA-256 bucketing routes 10% of users to Chat-First.</li>
-<li>Monitor error rates, token latency, and Redis lock contention for 48 hours.</li>
+<li><strong>Project Name:</strong> <code>AhmedETAP-Platform-Staging</code></li>
+<li><strong>Project Ref:</strong> <code>guunodspzhcxpmdwwyjv</code> (Dedicated, separate project in organization <code>AHMED ETAP</code>).</li>
+<li><strong>Host / Pooler:</strong> <code>aws-1-eu-central-1.pooler.supabase.com:5432</code> (Frankfurt / <code>eu-central-1</code>).</li>
+<li><strong>Engine:</strong> PostgreSQL 17.11 (Active &amp; Healthy).</li>
+<li><strong>Isolation Verification:</strong> Enforced by <code>api/staging_guard.py</code> (which validates project ref <code>guunodspzhcxpmdwwyjv</code> and rejects <code>kuqwgxzkscqqftcrcuqe</code>). Tested with 15/15 unit tests in <code>tests/test_staging_db_guards.py</code>.</li>
+<li><strong>Schema Status:</strong> All 21 ORM tables verified; Alembic stamped at head revision <code>016_snapshot_components</code>.</li>
+<li><strong>SQLite Ban:</strong> Enforced fail-closed via <code>api/config_prod.py</code> (<code>ALLOW_SQLITE_IN_PROD</code> forbidden in Staging).</li>
 </ul>
-<h3 id="phase-3-full-production-100-rollout">Phase 3: Full Production (100% Rollout)</h3>
+<h3 id="33-github-actions-cicd">3.3 GitHub Actions CI/CD</h3>
 <ul>
-<li>Configuration:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">"chat_first_ui"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="nt">"rollout_percentage"</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="p">}</span>
-</code></pre></div></li>
-<li>The "استخدم الواجهة الكلاسيكية" (<code>onExitToLegacy</code>) emergency fallback button remains accessible for operational safety.</li>
+<li><strong>Workflow File:</strong> <code>.github/workflows/cd-staging.yml</code></li>
+<li><strong>Trigger:</strong> Strict manual <code>workflow_dispatch</code> only (with required 40-character <code>ref_sha</code>). Automated <code>push</code> triggers are completely disabled.</li>
+<li><strong>Environment Target:</strong> <code>staging</code></li>
+<li><strong>Fail-Closed Safety Guards:</strong></li>
+<li>Validates commit SHA length and repository name.</li>
+<li>Verifies target <code>VERCEL_PROJECT_ID</code> is <code>prj_XHvIpATc0SF11QBeCNPatRe5t8Af</code>.</li>
+<li>Executes <code>python3 -m api.staging_guard</code> against <code>STAGING_DATABASE_URL</code> prior to build.</li>
+<li>Performs comprehensive health and smoke checks on backend endpoints (<code>/healthz</code>, <code>/readyz</code>, <code>/version</code>, <code>/api/v1/studies/run</code>, <code>/api/v1/chat/stream</code>).</li>
+</ul>
+<h3 id="34-backend-runtime-ingress-ephemeral-vs-persistent-hosting">3.4 Backend Runtime &amp; Ingress (Ephemeral vs. Persistent Hosting)</h3>
+<ul>
+<li><strong>Current Runtime Status:</strong> The isolated Staging backend runs <code>hf-space/app.py</code> bound to dedicated Staging Supabase PostgreSQL 17.</li>
+<li><strong>Ingress Mechanism (Temporary):</strong> Cloudflare Quick Tunnels (<code>trycloudflare.com</code>) provide temporary ingress for automated validation and smoke testing.</li>
+<li><strong>Limitation:</strong> Quick tunnels expire after 12-24 hours or when the tunnel process stops. They do not constitute permanent cloud hosting.</li>
+<li><strong>Status Gate:</strong> <strong>PERSISTENT BACKEND HOSTING IS BLOCKED</strong> pending Owner infrastructure selection (see Section 6).</li>
 </ul>
 <hr />
-<h2 id="6-disaster-recovery-emergency-rollback-runbook">6. Disaster Recovery &amp; Emergency Rollback Runbook</h2>
-<h3 id="scenario-a-rollback-canary-to-classic-ui">Scenario A: Rollback Canary to Classic UI</h3>
-<p>If a critical frontend or streaming regression occurs in Chat-First:
-1. Update feature flag via Admin API:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PATCH<span class="w"> </span>http://localhost:8000/api/v1/feature-flags/chat_first_ui<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;ADMIN_TOKEN&gt;"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"X-CSRF-Token: &lt;CSRF_TOKEN&gt;"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"enabled": false}'</span>
-</code></pre></div>
-2. Instantly drops all non-admin traffic back to the classic UI without container restarts.</p>
-<h3 id="scenario-b-database-migration-reversal">Scenario B: Database Migration Reversal</h3>
-<p>If a newly deployed migration causes SQL locking or incompatibility:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>alembic<span class="w"> </span>downgrade<span class="w"> </span>-1
-</code></pre></div>
-Verify schema health:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer &lt;ADMIN_TOKEN&gt;"</span><span class="w"> </span>http://localhost:8000/api/v1/health/schema
-</code></pre></div></p>
-<h3 id="scenario-c-redis-outage-restart">Scenario C: Redis Outage / Restart</h3>
-<p>If Redis restarts or becomes temporarily unavailable:
-1. In development, the platform continues in single-process in-memory mode.
-2. In production, <code>LockManager.acquire()</code> propagates a <code>ConnectionError</code> (or <code>RuntimeError</code>), failing closed immediately and aborting critical operations before state corruption occurs. The release mechanism safely no-ops (<code>release()</code> catches exceptions cleanly). At the API layer, the global exception handler catches unhandled exceptions and returns a sanitized HTTP 500 error envelope without exposing internal paths (<code>C:\</code>, <code>/home/</code>, <code>/app/</code>), Python tracebacks, or secret credentials (<code>password</code>, <code>secret</code>, <code>api_key</code>).
-3. Once Redis is reachable again, clients re-establish connection automatically without process restart.</p>
-<hr />
-<h2 id="7-observability-telemetry-thresholds">7. Observability &amp; Telemetry Thresholds</h2>
-<p>AhmedETAP exposes Prometheus metrics at <code>/metrics</code> and <code>/prometheus/metrics</code>. Monitor these thresholds:</p>
+<h2 id="4-engineering-capability-verification-feature-flag-isolation">4. Engineering Capability Verification &amp; Feature Flag Isolation</h2>
+<p>All eight candidate engineering capabilities have been verified with deterministic solvers and independent IEEE/IEC standard benchmarks:</p>
 <table>
 <thead>
 <tr>
-<th>Metric</th>
-<th>Normal Target</th>
-<th>Alert Threshold</th>
-<th>Action</th>
+<th style="text-align: left;">Capability</th>
+<th style="text-align: left;">Standard</th>
+<th style="text-align: left;">Acceptance &amp; Simulation Tests</th>
+<th style="text-align: left;">Benchmark Status</th>
+<th style="text-align: left;">Staging Runtime Flag</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>http_req_duration</code> (p95)</td>
-<td>&lt; 250ms</td>
-<td>&gt; 500ms for 3m</td>
-<td>Inspect Redis connection pool and database slow query log.</td>
+<td style="text-align: left;"><code>harmonic_analysis</code></td>
+<td style="text-align: left;">IEEE 519-2022</td>
+<td style="text-align: left;">6/6 passed (<code>test_harmonic_analysis_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (3 IEEE 519 benchmarks)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
 </tr>
 <tr>
-<td><code>http_req_failed</code></td>
-<td>&lt; 0.1%</td>
-<td>&gt; 1.0%</td>
-<td>Check application logs for 5xx unhandled exceptions.</td>
+<td style="text-align: left;"><code>cable_sizing</code></td>
+<td style="text-align: left;">IEC 60364-5-52</td>
+<td style="text-align: left;">7/7 passed (<code>test_cable_sizing_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (4 Prysmian/IEC benchmarks)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
 </tr>
 <tr>
-<td><code>redis_task_queue_size</code></td>
-<td>&lt; 50 jobs</td>
-<td>&gt; 200 jobs</td>
-<td>Scale out Celery / background calculation worker replicas.</td>
+<td style="text-align: left;"><code>motor_starting</code></td>
+<td style="text-align: left;">IEEE 399-1997</td>
+<td style="text-align: left;">12/12 passed (acceptance + dynamic simulation)</td>
+<td style="text-align: left;">Verified (DOL, Star-Delta, Soft-Starter)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
 </tr>
 <tr>
-<td><code>token_budget_exceeded</code></td>
-<td>0</td>
-<td>&gt; 10 / hour</td>
-<td>Investigate potential prompt injection or recursive tool loop.</td>
+<td style="text-align: left;"><code>transient_stability</code></td>
+<td style="text-align: left;">IEEE 399</td>
+<td style="text-align: left;">7/7 passed (<code>test_transient_stability_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (SMIB &amp; Multi-machine RK4)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>optimal_power_flow</code></td>
+<td style="text-align: left;">IEEE 3002</td>
+<td style="text-align: left;">9/9 passed (<code>test_opf_correctness.py</code>, <code>test_pso_opf.py</code>)</td>
+<td style="text-align: left;">Verified (DC-OPF PTDF &amp; AC-OPF PSO)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>earth_grid</code></td>
+<td style="text-align: left;">IEEE 80-2013</td>
+<td style="text-align: left;">7/7 passed (<code>test_earth_grid_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (Sverak/Schwarz potentials)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>renewable_integration</code></td>
+<td style="text-align: left;">IEEE 1547-2018</td>
+<td style="text-align: left;">7/7 passed (<code>test_renewable_integration_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (PVWatts &amp; Hosting Capacity)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>battery_storage</code></td>
+<td style="text-align: left;">IEC 62933</td>
+<td style="text-align: left;">7/7 passed (<code>test_battery_storage_acceptance.py</code>)</td>
+<td style="text-align: left;">Verified (4 IEC 62933 benchmarks)</td>
+<td style="text-align: left;"><code>enabled: true</code></td>
 </tr>
 </tbody>
 </table>
+<p><strong>Total Capability Test Suite:</strong> 62 passed tests in <code>pytest</code>.
+<strong>Production Isolation:</strong> In <code>api/feature_flags.py</code>, <code>DEFAULT_FEATURE_FLAGS</code> sets all 8 capabilities to <code>enabled: False, rollout_percentage: 0</code>. Flags are toggled exclusively in Staging runtime without modifying repository defaults.</p>
+<hr />
+<h2 id="5-operational-safety-rollback-procedures">5. Operational Safety &amp; Rollback Procedures</h2>
+<ol>
+<li><strong>Staging Rollback Trigger:</strong>
+   If a Staging deployment experiences health probe failures, numerical errors, or unexpected crashes:</li>
+<li>Trigger <code>.github/workflows/cd-staging.yml</code> via <code>workflow_dispatch</code> with the previous known green commit SHA.</li>
+<li>Or roll back to the previous deployment via the Vercel dashboard for <code>etap-ai-work-staging</code>.</li>
+<li><strong>Feature Flag Isolation:</strong></li>
+<li>All 8 candidate capabilities remain strictly <code>enabled: False</code> in repository defaults.</li>
+<li>Staging flag activation is isolated from production.</li>
+<li><strong>No Cross-Contamination:</strong></li>
+<li>Under no circumstances will staging credentials, tokens, or endpoints be merged into <code>main</code> or deployed to <code>production</code>.</li>
+</ol>
+<hr />
+<h2 id="6-domainless-cloudflare-free-staging-architecture-selected-verified">6. Domainless Cloudflare Free Staging Architecture (Selected &amp; Verified)</h2>
+<p>In accordance with the Owner Decision:
+- <strong>No custom domain required or requested</strong> (zero DNS zones needed).
+- <strong>Free Cloudflare tier only</strong> (<code>*.workers.dev</code> subdomain + free Quick Tunnels).
+- <strong>Zero paid plans</strong> (no Cloudflare paid tier, no Hugging Face PRO).
+- <strong>Production completely untouched</strong> (<code>ahmedetap-proxy</code> and production Vercel project isolated).</p>
+<h3 id="61-topology-request-routing">6.1 Topology &amp; Request Routing</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>[Client / Staging Frontend] ──HTTPS──&gt; [Cloudflare Worker: ahmedetap-staging-proxy.ahmedetap.workers.dev]
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>                                                      │
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>                                                      ▼ (Authenticated Dynamic Origin)
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                                       [Cloudflare Quick Tunnel: https://*.trycloudflare.com]
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>                                                      │
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>                                                      ▼ (Multiplexed Local Ingress)
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>                                       [Local Staging API Container / Service :7860]
+</code></pre></div>
+<h3 id="62-key-operational-safeguards">6.2 Key Operational Safeguards</h3>
+<ol>
+<li><strong>Stable Public Entrypoint:</strong>
+   The frontend (<code>etap-ai-work-staging.vercel.app</code>) communicates exclusively with <code>https://ahmedetap-staging-proxy.ahmedetap.workers.dev</code>. Even if the local backend restarts and acquires a new <code>trycloudflare.com</code> URL, the frontend API endpoint remains constant.</li>
+<li><strong>Dynamic Origin Synchronization:</strong>
+   When the staging backend starts, <code>scripts/run_staging_quick_tunnel.py</code> captures the generated Quick Tunnel URL and immediately updates <code>ORIGIN_URL</code> on <code>ahmedetap-staging-proxy</code> using <code>scripts/deploy_staging_worker.py</code>.</li>
+<li><strong>Fail-Closed Origin Validation:</strong>
+   If <code>ORIGIN_URL</code> is unconfigured, malformed, or points to the production Hugging Face Space (<code>ahmdelbaz28-ahmedetap-platform.hf.space</code>), the staging worker strictly returns <code>HTTP 503 STAGING_ORIGIN_NOT_CONFIGURED</code>.</li>
+<li><strong>SSE Streaming Transport Limitation (Quick Tunnel Blocker):</strong>
+   Cloudflare official documentation explicitly states that Quick Tunnels (<code>trycloudflare.com</code>) do not support WebSockets or unbuffered Server-Sent Events (SSE). While the Cloudflare Worker forwards streaming headers, the upstream Quick Tunnel buffers or disconnects real-time chunk streams. Consequently, Quick Tunnels cannot provide genuine real-time incremental SSE streaming.</li>
+<li><strong>Runtime Operational Status &amp; Gate Constraints:</strong></li>
+<li><strong>Local Container Runtime:</strong> Operates on WSL2 Docker (<code>Dockerfile.staging</code>, <code>docker-compose.staging.yml</code>) bound to dedicated Staging PostgreSQL 17 (<code>guunodspzhcxpmdwwyjv</code>).</li>
+<li><strong>Public Ingress Status:</strong> The Cloudflare Worker proxy (<code>ahmedetap-staging-proxy.ahmedetap.workers.dev</code>) returns HTTP 530 when origin is offline.</li>
+<li><strong>SSE Ingress Blocker:</strong> Real-time incremental SSE delivery across public ingress remains <strong>BLOCKED</strong> until an owner-controlled domain (for Named Tunnel) or an empirical zero-cost ingress that satisfies unbuffered streaming is verified.</li>
+</ol>
 
 
 
 
 
 
+
+  
+  
 
 
 
