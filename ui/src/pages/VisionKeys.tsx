@@ -331,7 +331,7 @@ export default function VisionKeys() {
             label="Model Name (optional)"
             value={form.modelName}
             onChange={(e) => setForm((p) => ({ ...p, modelName: e.target.value }))}
-            placeholder="gpt-4o, claude-3-5-sonnet, etc."
+            placeholder="gpt-5.5, claude-sonnet-5-5, etc."
           />
           <div className="flex items-center gap-2">
             <input

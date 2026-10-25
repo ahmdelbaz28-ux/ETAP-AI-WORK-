@@ -17,7 +17,7 @@ Usage:
 
 Environment variables:
     GEMINI_API_KEY       — Google AI Studio API key (required)
-    GEMINI_MODEL         — Model name (default: gemini-2.0-flash-exp)
+    GEMINI_MODEL         — Model name (default: gemini-3.8-flash)
     GEMINI_MAX_RETRIES   — Max retries on transient errors (default: 3)
     GEMINI_TIMEOUT       — Per-request timeout in seconds (default: 30)
 
@@ -60,7 +60,7 @@ if not PIL_AVAILABLE:
 
 # ─── Constants ──────────────────────────────────────────────────────────────
 
-DEFAULT_MODEL = "gemini-2.0-flash-exp"
+DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_TIMEOUT = 30
 DEFAULT_MAX_RETRIES = 3
 RETRY_BACKOFF_SECONDS = 2.0  # exponential: 2s, 4s, 8s

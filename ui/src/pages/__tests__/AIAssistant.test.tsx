@@ -63,7 +63,7 @@ const mockAgents = [
     name: "Power System Coordinator",
     description: "Main coordinator agent",
     capabilities: ["load_flow", "short_circuit", "arc_flash"],
-    model: "gpt-4o-mini",
+    model: "gpt-5.4-mini",
     provider: "openai",
   },
   {
@@ -71,7 +71,7 @@ const mockAgents = [
     name: "Protection Agent",
     description: "Relay coordination agent",
     capabilities: ["protection_coordination"],
-    model: "gpt-4o",
+    model: "gpt-5.5",
     provider: "openai",
   },
 ];
@@ -97,7 +97,7 @@ describe("AIAssistant", () => {
     mockGetActiveProvider.mockReturnValue({
       id: "openai",
       name: "OpenAI",
-      model: "gpt-4o-mini",
+      model: "gpt-5.4-mini",
     });
     mockGetConfiguredProviders.mockReturnValue([{ id: "openai", name: "OpenAI" }]);
     // By default, make the stream yield one chunk then complete.

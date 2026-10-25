@@ -116,14 +116,14 @@ export const BUILTIN_BASE_URLS: Readonly<Record<string, string>> = Object.freeze
 });
 
 export const BUILTIN_MODELS: Readonly<Record<string, string>> = Object.freeze({
-  openai: 'gpt-4o-mini',
-  nvidia: 'meta/llama-3.1-8b-instruct',
+  openai: 'gpt-5.5',
+  nvidia: 'nvidia/nemotron-3-super-120b-a12b',
   fireworks: 'accounts/fireworks/models/kimi-k2p7-code',
-  'github-models': 'gpt-4o',
+  'github-models': 'gpt-5.4-mini',
   modal: 'zai-org/GLM-5.1-FP8',
-  openmodel: 'gpt-4o',
-  render: 'gpt-4o-mini',
-  zenmux: 'gpt-4o-mini',
+  openmodel: 'gpt-5.5',
+  render: 'gpt-5.4-mini',
+  zenmux: 'openai/gpt-5.4-mini',
   bynara: 'mimo-v2.5',
   cloudflare: '@cf/moonshotai/kimi-k2.6',
 });
