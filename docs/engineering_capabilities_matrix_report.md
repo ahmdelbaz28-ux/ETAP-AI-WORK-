@@ -1,11 +1,11 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-25T11:35:53.699161+00:00`
-- **Audit Run End:** `2026-10-25T11:37:43.484794+00:00`
-- **Candidate Release SHA:** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
-- **Tested Source Revision (SHA):** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
-- **Report Generation Source SHA:** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
-- **Report Artifact Commit SHA:** `Pending final commit`
+- **Audit Run Start:** `2026-10-25T11:44:26.603070+00:00`
+- **Audit Run End:** `2026-10-25T11:46:16.420991+00:00`
+- **Candidate Release SHA:** `3b3ccb17e`
+- **Tested Source Revision (SHA):** `3b3ccb17e`
+- **Report Generation Source SHA:** `3b3ccb17e477032a8aa5571cc4e2b704f5dee702`
+- **Report Artifact Commit SHA:** `3b3ccb17e`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Deployment Identity Status:** `BLOCKED_DEPLOYMENT_IDENTITY`
@@ -53,6 +53,6 @@
 
 ## Mandatory Acceptance Gates & Blockers
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
-- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (5936e7826f)
+- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (3b3ccb17e)
 - **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports sqlite; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
 - **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)`
