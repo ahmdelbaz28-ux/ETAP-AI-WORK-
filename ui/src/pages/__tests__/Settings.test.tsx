@@ -22,6 +22,31 @@ vi.mock("../../lib/api", () => ({
   fetchHealth: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
+// The provider list is served by the backend catalog
+// (GET /api/v1/providers/catalog) — the Settings page renders what the
+// backend offers, so the test must provide a catalog.
+vi.mock("../../lib/provider-catalog", () => ({
+  useProviderCatalog: vi.fn().mockReturnValue({
+    providers: [
+      {
+        id: "openai",
+        name: "OpenAI",
+        apiType: "openai",
+        defaultBaseUrl: "https://api.openai.com/v1",
+        defaultModel: "gpt-5.5",
+        models: [{ id: "gpt-5.5", name: "gpt-5.5", isFree: false }],
+        docsUrl: "https://platform.openai.com/api-keys",
+        apiKeyUrl: "https://platform.openai.com/api-keys",
+        color: "#6366f1",
+        isFree: false,
+      },
+    ],
+    loading: false,
+    error: null,
+    reload: vi.fn(),
+  }),
+}));
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function renderSettings() {

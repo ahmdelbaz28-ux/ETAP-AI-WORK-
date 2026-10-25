@@ -17,9 +17,12 @@
  *     contacts provider APIs directly.
  *   - No secrets in URLs, logs, data-testid values, or error messages.
  *
- * The provider registry below MUST stay in sync with
- * `services/api_key_store.py :: APIKeyStore.SUPPORTED_PROVIDERS` (the
- * backend is the authority — unsupported providers are never offered).
+ * PROVIDER CATALOG (P7a → provider-subsystem repair):
+ *   The provider list is NOT hard-coded in this file anymore. It is served
+ *   by the backend from `config/llm-provider-policy.json` via
+ *   `GET /api/v1/providers/catalog`, which is the same document the key
+ *   store and the connection-test probe read. A provider the backend does
+ *   not support can therefore never be offered here.
  */
 
 import {
@@ -35,6 +38,8 @@ import {
   Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useProviderCatalog } from "../../lib/provider-catalog";
+import type { PopularProvider } from "../../lib/providers";
 import {
   type ProviderKeyConfig,
   activateProviderKey,
@@ -58,135 +63,50 @@ interface ProviderMeta {
   defaultBaseUrl: string;
   defaultModel: string;
   docsUrl: string;
+  /** True when the endpoint (and model) must be supplied by the user. */
+  customEndpoint: boolean;
+  /** Configuration fields the user must supply (`base_url`, `model`, …). */
+  userSupplied: string[];
 }
 
 /**
- * Mirror of APIKeyStore.SUPPORTED_PROVIDERS (backend authority) with display
- * metadata. Keep in sync — providers absent from the backend set must NOT
- * be added here.
+ * Human-readable blurb per wire protocol. This is display copy, NOT a
+ * provider registry — the provider list itself comes from the backend
+ * catalog.
  */
-export const SERVER_KEY_STORE_PROVIDERS: readonly ProviderMeta[] = [
-  {
-    id: "openai",
-    name: "OpenAI",
-    description: "OpenAI and OpenAI-compatible endpoints (Azure, Together AI, Groq, ...).",
-    defaultBaseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-4o",
-    docsUrl: "https://platform.openai.com/api-keys",
-  },
-  {
-    id: "anthropic",
-    name: "Anthropic",
-    description: "Claude models via the Anthropic API.",
-    defaultBaseUrl: "https://api.anthropic.com",
-    defaultModel: "claude-sonnet-4-5",
-    docsUrl: "https://console.anthropic.com/settings/keys",
-  },
-  {
-    id: "gemini",
-    name: "Google Gemini",
-    description: "Google AI Studio Gemini models.",
-    defaultBaseUrl: "",
-    defaultModel: "gemini-2.0-flash",
-    docsUrl: "https://aistudio.google.com/app/apikey",
-  },
-  {
-    id: "opencode",
-    name: "OpenCode Zen",
-    description: "OpenCode Zen coding-agent platform (OpenAI-compatible).",
-    defaultBaseUrl: "https://opencode.ai/zen/v1",
-    defaultModel: "deepseek-v4-flash-free",
-    docsUrl: "https://opencode.ai/auth",
-  },
-  {
-    id: "kilocode",
-    name: "KiloCode",
-    description: "KiloCode coding-agent platform (OpenAI-compatible).",
-    defaultBaseUrl: "https://api.kilocode.ai/v1",
-    defaultModel: "kilocode-coder-v1",
-    docsUrl: "https://kilocode.ai/keys",
-  },
-  {
-    id: "claudecode",
-    name: "Claude Code",
-    description: "Claude Code platform via the Anthropic API.",
-    defaultBaseUrl: "https://api.anthropic.com/v1",
-    defaultModel: "claude-3-5-sonnet-latest",
-    docsUrl: "https://console.anthropic.com/settings/keys",
-  },
-  {
-    id: "deepseek",
-    name: "DeepSeek",
-    description: "DeepSeek API (OpenAI-compatible).",
-    defaultBaseUrl: "https://api.deepseek.com/v1",
-    defaultModel: "deepseek-chat",
-    docsUrl: "https://platform.deepseek.com/api_keys",
-  },
-  {
-    id: "groq",
-    name: "Groq",
-    description: "Groq fast-inference API (OpenAI-compatible).",
-    defaultBaseUrl: "https://api.groq.com/openai/v1",
-    defaultModel: "llama-3.3-70b-versatile",
-    docsUrl: "https://console.groq.com/keys",
-  },
-  {
-    id: "fireworks",
-    name: "Fireworks AI",
-    description: "Fireworks AI inference platform (OpenAI-compatible).",
-    defaultBaseUrl: "https://api.fireworks.ai/inference/v1",
-    defaultModel: "",
-    docsUrl: "https://fireworks.ai/account/api-keys",
-  },
-  {
-    id: "cloudflare",
-    name: "Cloudflare Workers AI",
-    description: "Cloudflare Workers AI models.",
-    defaultBaseUrl: "",
-    defaultModel: "",
-    docsUrl: "https://developers.cloudflare.com/workers-ai/",
-  },
-  {
-    id: "zhipu",
-    name: "Zhipu (GLM)",
-    description: "Zhipu AI GLM models (OpenAI-compatible).",
-    defaultBaseUrl: "https://open.bigmodel.cn/api/paas/v4",
-    defaultModel: "glm-4-plus",
-    docsUrl: "https://open.bigmodel.cn/usercenter/apikeys",
-  },
-  {
-    id: "cohere",
-    name: "Cohere",
-    description: "Cohere Command models.",
-    defaultBaseUrl: "https://api.cohere.com/compatibility/v1",
-    defaultModel: "command-r-plus",
-    docsUrl: "https://dashboard.cohere.com/api-keys",
-  },
-  {
-    id: "huggingface",
-    name: "Hugging Face",
-    description: "Hugging Face Inference API.",
-    defaultBaseUrl: "https://router.huggingface.co/v1",
-    defaultModel: "",
-    docsUrl: "https://huggingface.co/settings/tokens",
-  },
-  {
-    id: "nvidia",
-    name: "NVIDIA NIM",
-    description: "NVIDIA NIM microservices (OpenAI-compatible).",
-    defaultBaseUrl: "https://integrate.api.nvidia.com/v1",
-    defaultModel: "",
-    docsUrl: "https://build.nvidia.com/",
-  },
-  {
-    id: "qwen",
-    name: "Qwen (DashScope)",
-    description: "Alibaba Qwen models via DashScope (OpenAI-compatible).",
-    defaultBaseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    defaultModel: "qwen-plus",
-    docsUrl: "https://dashscope.console.aliyun.com/apiKey",
-  },
-];
+const API_TYPE_DESCRIPTIONS: Record<string, string> = {
+  openai: "OpenAI-compatible API endpoint.",
+  anthropic: "Anthropic Messages API.",
+  gemini: "Google Generative Language API.",
+  cloudflare: "Cloudflare Workers AI (OpenAI-compatible edge endpoint).",
+  cohere: "Cohere API (OpenAI-compatible compatibility layer).",
+};
+
+/** Build the display metadata for one catalog entry. */
+function toProviderMeta(entry: PopularProvider): ProviderMeta {
+  return {
+    id: entry.id,
+    name: entry.name || entry.id,
+    description: API_TYPE_DESCRIPTIONS[entry.apiType] ?? "Provider API endpoint.",
+    defaultBaseUrl: entry.defaultBaseUrl || "",
+    defaultModel: entry.defaultModel || "",
+    docsUrl: entry.docsUrl || "",
+    customEndpoint: entry.customEndpoint === true,
+    userSupplied: entry.userSupplied || [],
+  };
+}
+
+/** True when a base URL is a syntactically usable http(s) endpoint. */
+function isValidBaseUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 interface EditState {
   apiKey: string;
@@ -213,8 +133,16 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
   const [activatingProvider, setActivatingProvider] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<
-    Record<string, { success: boolean; message: string }>
+    Record<string, { success: boolean; message: string; sampleModels?: string[] }>
   >({});
+
+  // The provider list comes from the backend catalog (the policy document).
+  const {
+    providers: catalog,
+    loading: catalogLoading,
+    error: catalogError,
+  } = useProviderCatalog();
+  const providerList: ProviderMeta[] = catalog.map(toProviderMeta);
 
   const loadKeys = useCallback(async () => {
     setLoading(true);
@@ -238,19 +166,14 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
       delete next[providerId];
       return next;
     });
+    const meta = providerList.find((p) => p.id === providerId);
     setEditing((prev) => ({
       ...prev,
       [providerId]: {
         // The stored (masked) value is never reused — a fresh key must be typed.
         apiKey: "",
-        baseUrl:
-          existing?.base_url ||
-          SERVER_KEY_STORE_PROVIDERS.find((p) => p.id === providerId)?.defaultBaseUrl ||
-          "",
-        modelName:
-          existing?.model_name ||
-          SERVER_KEY_STORE_PROVIDERS.find((p) => p.id === providerId)?.defaultModel ||
-          "",
+        baseUrl: existing?.base_url || meta?.defaultBaseUrl || "",
+        modelName: existing?.model_name || meta?.defaultModel || "",
       },
     }));
   };
@@ -269,6 +192,17 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
     if (!edit?.apiKey.trim()) {
       notify("error", "Please enter an API key");
       return;
+    }
+    const meta = providerList.find((p) => p.id === providerId);
+    if (meta?.customEndpoint) {
+      if (!edit.baseUrl.trim()) {
+        notify("error", `${meta.name} requires a base URL (for example https://api.example.com/v1)`);
+        return;
+      }
+      if (!isValidBaseUrl(edit.baseUrl)) {
+        notify("error", "The base URL must be a valid http:// or https:// address");
+        return;
+      }
     }
     setSavingProvider(providerId);
     try {
@@ -290,18 +224,25 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
     }
   };
 
-  const handleTest = async (providerId: string) => {
+  const handleTest = async (
+    providerId: string,
+    inline?: { api_key?: string; base_url?: string; model_name?: string },
+  ) => {
     setTestingProvider(providerId);
     setTestResults((prev) => ({
       ...prev,
       [providerId]: { success: false, message: "Testing..." },
     }));
     try {
-      const resp = await testProviderKey(providerId);
+      const resp = await testProviderKey(providerId, inline);
       const result = resp.data;
       setTestResults((prev) => ({
         ...prev,
-        [providerId]: { success: result.success, message: result.message },
+        [providerId]: {
+          success: result.success,
+          message: result.message,
+          sampleModels: result.sample_models || [],
+        },
       }));
       notify(result.success ? "success" : "warning", result.message);
     } catch (err) {
@@ -337,12 +278,28 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
     }
   };
 
-  if (loading) {
+  if (loading || catalogLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-[var(--accent-primary)]" />
         <span className="ml-3 text-[var(--text-muted)]">Loading provider keys...</span>
       </div>
+    );
+  }
+
+  if (catalogError) {
+    return (
+      <Card padding="md">
+        <CardHeader
+          title="Providers & API Keys"
+          subtitle="Provider configuration is unavailable."
+          icon={<KeyRound className="w-5 h-5" />}
+        />
+        <div className="mt-4 flex items-start gap-2 text-sm text-[var(--text-secondary)]">
+          <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
+          <span>{catalogError}</span>
+        </div>
+      </Card>
     );
   }
 
@@ -382,11 +339,12 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
         </div>
       </Card>
 
-      {SERVER_KEY_STORE_PROVIDERS.map((provider) => {
+      {providerList.map((provider) => {
         const existing = keys[provider.id];
         const isEditing = !!editing[provider.id];
         const edit = editing[provider.id];
         const testResult = testResults[provider.id];
+        const discoveredModels = testResult?.sampleModels ?? [];
         const isSaving = savingProvider === provider.id;
         const isTesting = testingProvider === provider.id;
         const isActivating = activatingProvider === provider.id;
@@ -541,7 +499,7 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
                         htmlFor={`provider-${provider.id}-baseurl`}
                         className="text-xs text-[var(--text-muted)] mb-1 block"
                       >
-                        Base URL (optional)
+                        Base URL{provider.customEndpoint ? " (required)" : " (optional)"}
                       </label>
                       <input
                         id={`provider-${provider.id}-baseurl`}
@@ -554,9 +512,22 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
                             [provider.id]: { ...edit, baseUrl: e.target.value },
                           }))
                         }
-                        placeholder={provider.defaultBaseUrl || "Default endpoint"}
+                        placeholder={
+                          provider.defaultBaseUrl || "https://api.example.com/v1"
+                        }
                         className="w-full px-3 py-2 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent-primary)]"
+                        data-testid={`provider-baseurl-input-${provider.id}`}
                       />
+                      {provider.customEndpoint && (
+                        <p
+                          className="text-[11px] text-[var(--text-muted)] mt-1"
+                          data-testid={`provider-baseurl-hint-${provider.id}`}
+                        >
+                          This provider has no fixed endpoint — enter the provider&apos;s
+                          OpenAI-compatible base URL (the server fetches it, so it must be
+                          reachable from the backend).
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label
@@ -569,6 +540,7 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
                         id={`provider-${provider.id}-model`}
                         type="text"
                         autoComplete="off"
+                        list={`provider-${provider.id}-models`}
                         value={edit.modelName}
                         onChange={(e) =>
                           setEditing((prev) => ({
@@ -578,10 +550,49 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
                         }
                         placeholder={provider.defaultModel || "Provider default"}
                         className="w-full px-3 py-2 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent-primary)]"
+                        data-testid={`provider-model-input-${provider.id}`}
                       />
+                      {discoveredModels.length > 0 && (
+                        <>
+                          <datalist id={`provider-${provider.id}-models`}>
+                            {discoveredModels.map((modelId) => (
+                              <option key={modelId} value={modelId} />
+                            ))}
+                          </datalist>
+                          <p
+                            className="text-[11px] text-[var(--text-muted)] mt-1"
+                            data-testid={`provider-model-suggestions-${provider.id}`}
+                          >
+                            Discovered models: {discoveredModels.join(", ")}
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={isTesting ? Loader2 : Zap}
+                      onClick={() =>
+                        handleTest(
+                          provider.id,
+                          edit.apiKey.trim()
+                            ? {
+                                api_key: edit.apiKey.trim(),
+                                ...(edit.baseUrl.trim() ? { base_url: edit.baseUrl.trim() } : {}),
+                                ...(edit.modelName.trim()
+                                  ? { model_name: edit.modelName.trim() }
+                                  : {}),
+                              }
+                            : undefined,
+                        )
+                      }
+                      disabled={isTesting}
+                      data-testid={`provider-test-inline-${provider.id}`}
+                    >
+                      {isTesting ? "Testing..." : "Test"}
+                    </Button>
                     <Button
                       variant="primary"
                       size="sm"
@@ -609,6 +620,25 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
                       Get API key <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
+                  {testResult && (
+                    <div
+                      className={`flex items-center gap-2 text-xs px-3 py-2 rounded-md border ${
+                        testResult.success
+                          ? "bg-green-500/10 border-green-500/20 text-green-300"
+                          : "bg-red-500/10 border-red-500/20 text-red-300"
+                      }`}
+                      data-testid={`provider-test-result-inline-${provider.id}`}
+                    >
+                      {testResult.success ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                      )}
+                      <span className={testResult.success ? "" : "break-all"}>
+                        {testResult.message}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 

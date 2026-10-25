@@ -8,7 +8,13 @@ import pytest
 
 from agents.models import StudyType
 from agents.optimizers.bandit_router import ContextualBanditRouter
-from integrations.model_router import ModelCascadeRouter, ModelSelection, ModelTier
+from integrations.model_router import (
+    ModelCascadeRouter,
+    ModelSelection,
+    ModelTier,
+    policy_tier_models,
+)
+from integrations.provider_policy import escalation_target
 
 
 def test_contextual_bandit_bootstrap_routing():
@@ -74,7 +80,11 @@ def test_model_cascade_validation_and_escalation():
         sel,
     )
     assert rejected is False
-    assert escalation_model == "gpt-4o"
+    # The escalation target comes from config/llm-provider-policy.json — the
+    # single policy point — so this assertion must not hard-code a model id.
+    expected_tier = escalation_target(ModelTier.ECONOMY.value)
+    assert expected_tier
+    assert escalation_model == policy_tier_models(expected_tier)[0]
 
     metrics = cascade.metrics
     assert metrics["total_requests"] == 1

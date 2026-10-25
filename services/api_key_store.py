@@ -1,7 +1,7 @@
 """
 services/api_key_store.py — Encrypted API key storage for user-supplied keys
 
-Stores user-supplied API keys (OpenAI, Gemini, Anthropic) in SQLite with
+Stores user-supplied API keys (OpenAI, Gemini, Anthropic, …) in SQLite with
 AES-256 encryption. Keys are NEVER stored in plaintext — only encrypted.
 
 WHY THIS EXISTS:
@@ -10,15 +10,24 @@ WHY THIS EXISTS:
     admin could change them. This module allows END USERS to enter their
     own keys via the Settings UI, stored securely in the backend.
 
+SINGLE SOURCE OF TRUTH:
+    The set of supported providers is NOT hard-coded here — it is derived
+    from ``config/llm-provider-policy.json`` (the ``byok`` surface), the same
+    document every other runtime reads. See
+    :func:`_policy_supported_providers`.
+
 SECURITY:
     - Keys encrypted with AES-256-GCM using a master key
-    - Master key from API_KEY_ENCRYPTION_KEY env var (or auto-generated)
+    - Master key MUST come from the API_KEY_ENCRYPTION_KEY env var. When it
+      is absent (or ``cryptography`` is not installed) the store REFUSES to
+      persist anything — it never falls back to an ephemeral key (which would
+      silently lose every key on restart) nor to base64 obfuscation.
     - Decrypted only in-memory, never logged, never sent to frontend
     - Frontend sees only masked keys (sk-***...***)
 
 SCHEMA (SQLite table: api_keys):
     id INTEGER PRIMARY KEY
-    provider TEXT UNIQUE  -- Union['openai', 'gemini'] | 'anthropic'
+    provider TEXT UNIQUE  -- a provider id declared by the policy
     encrypted_key TEXT    -- AES-256-GCM ciphertext (base64)
     base_url TEXT         -- optional custom endpoint
     model_name TEXT       -- optional model override
@@ -30,7 +39,7 @@ Usage:
     from services.api_key_store import api_key_store
 
     # Save a key (from Settings UI)
-    api_key_store.set_key('openai', 'sk-xxx', base_url='https://...', model='gpt-4o')
+    api_key_store.set_key('openai', 'sk-xxx', base_url='https://...', model='gpt-5.5')
 
     # Retrieve a key (decrypted) — used by vision clients
     config = api_key_store.get_key('openai')
@@ -45,12 +54,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import logging
 import os
 import sqlite3
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 UTC = timezone.utc  # noqa: UP017
 from pathlib import Path
@@ -75,9 +86,126 @@ try:
     CRYPTO_AVAILABLE = True
 except ImportError:
     CRYPTO_AVAILABLE = False
+    Fernet = None  # type: ignore[assignment]
     logger.warning(
-        "cryptography not installed — API keys will be stored with basic obfuscation only",
+        "cryptography not installed — the API key store will REFUSE to persist keys "
+        "(install cryptography: pip install cryptography)",
     )
+
+
+class KeyStorageNotConfiguredError(RuntimeError):
+    """Raised when the store cannot encrypt a key with a persistent key.
+
+    Fail closed: the caller must surface this to the user instead of silently
+    storing an obfuscated (or undecryptable) secret.
+    """
+
+
+# ─── Provider catalog (policy-derived, fail closed) ─────────────────────────
+
+
+def _policy_supported_providers() -> tuple[str, ...]:
+    """Provider ids that may hold a user-supplied key, read from the policy.
+
+    The provider set lives in ``config/llm-provider-policy.json`` (the
+    ``byok`` surface) — this module never duplicates it. If the policy
+    cannot be read the set is EMPTY, which disables the key store entirely
+    (fail closed) instead of silently accepting providers the deployment
+    does not support.
+    """
+    try:
+        from integrations.provider_policy import byok_provider_ids
+
+        return tuple(byok_provider_ids())
+    except Exception as exc:  # noqa: BLE001 — any failure must fail closed
+        logger.error(
+            "Provider policy is unreadable (%s) — the API key store is disabled. "
+            "config/llm-provider-policy.json is the single policy point and MUST "
+            "ship with the deployment.",
+            exc,
+        )
+        return ()
+
+
+#: Providers the policy declares on the ``byok`` surface (computed once).
+POLICY_SUPPORTED_PROVIDERS: frozenset[str] = frozenset(_policy_supported_providers())
+
+
+def _policy_is_custom_endpoint(provider: str) -> bool:
+    """True when the policy declares ``provider`` as a user-supplied endpoint."""
+    try:
+        from integrations.provider_policy import provider_is_custom_endpoint
+
+        return provider_is_custom_endpoint(provider)
+    except Exception:  # noqa: BLE001 — the caller already checked the provider
+        return False
+
+
+# ─── Endpoint validation (SSRF guard) ───────────────────────────────────────
+
+#: Hostnames a user-supplied provider endpoint must never point at.
+BLOCKED_PROVIDER_HOSTS: frozenset[str] = frozenset(
+    {
+        "localhost",
+        "localhost.localdomain",
+        "metadata",
+        "metadata.google.internal",
+        "instance-data",
+    },
+)
+
+#: Escape hatch for deployments whose LLM gateway lives on a private network.
+ALLOW_PRIVATE_PROVIDER_BASE_URLS_ENV = "PROVIDER_BASE_URL_ALLOW_PRIVATE"
+
+
+def validate_provider_base_url(base_url: str) -> str:
+    """Validate a user-supplied provider endpoint and return it normalized.
+
+    The endpoint is fetched by the SERVER (key probe + chat stream), so an
+    unchecked URL is a server-side request forgery vector. This rejects
+    non-HTTP schemes, hostless URLs, loopback / metadata hosts and — unless
+    ``PROVIDER_BASE_URL_ALLOW_PRIVATE`` is explicitly enabled — private,
+    loopback, link-local, reserved and multicast IP literals.
+
+    Raises:
+        ValueError: when the URL is unusable or points at a blocked host.
+    """
+    url = (base_url or "").strip()
+    if not url:
+        raise ValueError("A base URL is required for a custom-endpoint provider.")
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("The base URL must start with http:// or https://.")
+
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        raise ValueError("The base URL must contain a host name.")
+    if hostname in BLOCKED_PROVIDER_HOSTS or hostname.endswith(".localhost"):
+        raise ValueError("The base URL must not point at a local or metadata host.")
+
+    allow_private = os.environ.get(
+        ALLOW_PRIVATE_PROVIDER_BASE_URLS_ENV,
+        "",
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        ip = None
+    if ip is not None and not allow_private:
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise ValueError(
+                "The base URL must not point at a private, loopback or link-local address.",
+            )
+
+    return url.rstrip("/")
 
 
 # ─── Data class ────────────────────────────────────────────────────────────
@@ -127,34 +255,18 @@ class APIKeyConfig:
 class APIKeyStore:
     """SQLite-backed encrypted API key store.
 
-    Thread-safe via a lock. Uses AES-256-GCM (Fernet) if cryptography is
-    available, otherwise falls back to base64 obfuscation (NOT secure —
-    install cryptography: pip install cryptography).
+    Thread-safe via a lock. Encryption is AES-256 (Fernet) with a master key
+    taken from ``API_KEY_ENCRYPTION_KEY``.
+
+    The store FAILS CLOSED: when no persistent master key is configured (or
+    ``cryptography`` is unavailable) it refuses to persist a key instead of
+    falling back to an ephemeral key or to base64 obfuscation.
     """
 
-    # All supported AI providers. Keys are stored per-provider in the
-    # api_keys SQLite table. The frontend Quick Setup section in
-    # Settings.tsx (POPULAR_PROVIDERS) MUST stay in sync with this set.
-    SUPPORTED_PROVIDERS = {
-        # Coding agent platforms
-        "opencode",
-        "kilocode",
-        "claudecode",
-        # Major cloud providers
-        "openai",
-        "anthropic",
-        "gemini",
-        "nvidia",
-        "qwen",
-        # Specialized / open source providers
-        "deepseek",
-        "groq",
-        "fireworks",
-        "cloudflare",
-        "zhipu",
-        "cohere",
-        "huggingface",
-    }
+    # All supported AI providers — derived from config/llm-provider-policy.json
+    # (the "byok" surface). The frontend provider catalog is served from the
+    # same document, so the two can never drift.
+    SUPPORTED_PROVIDERS: frozenset[str] = POLICY_SUPPORTED_PROVIDERS
 
     def __init__(
         self, db_path: str = str(_DATA_DIR / "api_keys.db")
@@ -171,58 +283,85 @@ class APIKeyStore:
             # Best-effort: chmod can fail on Windows or read-only filesystems.
             pass
         self._lock = threading.Lock()
-        self._cipher = self._init_cipher()
+        self._cipher, self._cipher_error = self._init_cipher()
         self._init_db()
+
+    # ─── Provider catalog ──────────────────────────────────────────────────
+
+    @classmethod
+    def supported_providers(cls) -> frozenset[str]:
+        """Providers the policy currently declares (re-read, fail closed)."""
+        return frozenset(_policy_supported_providers())
 
     # ─── Encryption setup ──────────────────────────────────────────────────
 
     def _init_cipher(self):
-        """Initialize the Fernet cipher for AES-256 encryption."""
+        """Initialize the Fernet cipher for AES-256 encryption.
+
+        Returns ``(cipher, error)``. ``cipher`` is ``None`` when the store is
+        not configured for encrypted key storage; ``error`` then explains why
+        in user-facing terms.
+        """
         if not CRYPTO_AVAILABLE:
-            logger.warning("API keys will be stored with base64 obfuscation only — NOT secure")
-            return None
+            return None, (
+                "Server is not configured for encrypted key storage: the "
+                "'cryptography' package is not installed. Install it "
+                "(pip install cryptography) to enable the provider key store."
+            )
 
-        # Get or generate master key
-        master_key_env = os.getenv("API_KEY_ENCRYPTION_KEY", "")
-        if master_key_env:
-            # Use provided key (must be 32 url-safe base64 bytes for Fernet)
-            try:
-                # Derive a Fernet key from the env var via SHA-256
-                derived = hashlib.sha256(master_key_env.encode()).digest()
-                fernet_key = base64.urlsafe_b64encode(derived)
-                return Fernet(fernet_key)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "Failed to init cipher from env var: %s — generating random key",
-                    exc,
-                )
+        master_key_env = os.getenv("API_KEY_ENCRYPTION_KEY", "").strip()
+        if not master_key_env:
+            # Fail closed: an ephemeral key would silently lose every stored
+            # key on restart, and base64 is not encryption at all.
+            logger.error(
+                "API_KEY_ENCRYPTION_KEY is not set — the API key store will REFUSE to "
+                "persist provider keys. Set API_KEY_ENCRYPTION_KEY to a stable secret "
+                "(any string; it is hashed to a Fernet key) and restart the service.",
+            )
+            return None, (
+                "Server is not configured for encrypted key storage: "
+                "API_KEY_ENCRYPTION_KEY is not set. Ask an administrator to set it "
+                "and restart the service."
+            )
 
-        # Generate a random key (persists in memory only — keys lost on restart)
-        # For production, set API_KEY_ENCRYPTION_KEY env var
-        logger.warning(
-            "API_KEY_ENCRYPTION_KEY not set — generating random key. "
-            "Stored API keys will be LOST on process restart. "
-            "Set API_KEY_ENCRYPTION_KEY env var for persistence.",
-        )
-        return Fernet(Fernet.generate_key())
+        try:
+            # Derive a Fernet key from the env var via SHA-256
+            derived = hashlib.sha256(master_key_env.encode()).digest()
+            fernet_key = base64.urlsafe_b64encode(derived)
+            return Fernet(fernet_key), None
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Failed to initialise the key-encryption cipher: %s", exc)
+            return None, (
+                "Server is not configured for encrypted key storage: the configured "
+                "API_KEY_ENCRYPTION_KEY could not be used to derive an encryption key."
+            )
+
+    def _require_cipher(self):
+        """Return the cipher or raise :class:`KeyStorageNotConfiguredError`."""
+        if self._cipher is None:
+            raise KeyStorageNotConfiguredError(
+                self._cipher_error
+                or "Server is not configured for encrypted key storage."
+            )
+        return self._cipher
 
     def _encrypt(self, plaintext: str) -> str:
-        """Encrypt plaintext → base64 ciphertext."""
+        """Encrypt plaintext → base64 ciphertext (fail closed)."""
         if not plaintext:
             return ""
-        if self._cipher:
-            return self._cipher.encrypt(plaintext.encode()).decode()
-        # Fallback: base64 (NOT secure)
-        return base64.b64encode(plaintext.encode()).decode()
+        return self._require_cipher().encrypt(plaintext.encode()).decode()
 
     def _decrypt(self, ciphertext: str) -> str:
         """Decrypt base64 ciphertext → plaintext."""
         if not ciphertext:
             return ""
+        if not self._cipher:
+            # Nothing can have been written without a cipher, so this can only
+            # be legacy/undecryptable data. Report it as unreadable.
+            logger.warning("Decryption skipped — the key store has no encryption key")
+            return ""
         try:
-            if self._cipher:
-                return self._cipher.decrypt(ciphertext.encode()).decode()
-            return base64.b64decode(ciphertext.encode()).decode()
+            return self._cipher.decrypt(ciphertext.encode()).decode()
         except Exception as exc:  # noqa: BLE001
             logger.warning("Decryption failed: %s", exc)
             return ""
@@ -273,10 +412,21 @@ class APIKeyStore:
             True if saved successfully.
         """
         provider = provider.lower().strip()
-        if provider not in self.SUPPORTED_PROVIDERS:
+        supported = self.supported_providers()
+        if provider not in supported:
             raise ValueError(
-                f"Unsupported provider '{provider}'. Must be one of: {self.SUPPORTED_PROVIDERS}",
+                f"Unsupported provider '{provider}'. Must be one of: {sorted(supported)}",
             )
+
+        normalized_base_url = (base_url or "").strip()
+        if normalized_base_url:
+            normalized_base_url = validate_provider_base_url(normalized_base_url)
+        elif _policy_is_custom_endpoint(provider):
+            raise ValueError(
+                f"Provider '{provider}' uses a custom endpoint: a base URL is required.",
+            )
+        else:
+            normalized_base_url = ""
 
         encrypted = self._encrypt(api_key)
         now = datetime.now(UTC).isoformat()
@@ -294,7 +444,7 @@ class APIKeyStore:
                     is_active = excluded.is_active,
                     updated_at = excluded.updated_at
                 """,
-                (provider, encrypted, base_url, model_name, is_active, now, now),
+                (provider, encrypted, normalized_base_url or None, model_name, is_active, now, now),
             )
             conn.commit()
             conn.close()
@@ -411,9 +561,10 @@ class APIKeyStore:
             "db_path": str(self.db_path),
             "crypto_available": CRYPTO_AVAILABLE,
             "encryption_active": self._cipher is not None,
+            "encryption_error": self._cipher_error,
             "stored_providers": list(all_keys.keys()),
             "active_providers": [p for p, c in all_keys.items() if c.get("is_active")],
-            "supported_providers": list(self.SUPPORTED_PROVIDERS),
+            "supported_providers": sorted(self.supported_providers()),
         }
 
 
@@ -422,4 +573,11 @@ class APIKeyStore:
 api_key_store = APIKeyStore()
 
 
-__all__ = ["APIKeyConfig", "APIKeyStore", "api_key_store"]
+__all__ = [
+    "APIKeyConfig",
+    "APIKeyStore",
+    "CRYPTO_AVAILABLE",
+    "KeyStorageNotConfiguredError",
+    "POLICY_SUPPORTED_PROVIDERS",
+    "api_key_store",
+]
