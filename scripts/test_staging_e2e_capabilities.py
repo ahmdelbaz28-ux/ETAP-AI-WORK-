@@ -44,9 +44,14 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import httpx
 
-from scripts.verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
+try:
+    from scripts.verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
+except ImportError:
+    from verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
 
 _HEX_40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 PROD_SUPABASE_PROJECT_REF = "kuqwgxzkscqqftcrcuqe"
