@@ -260,6 +260,25 @@ jobs:
           }
           echo "Readyz response: $READY_BODY"
 
+          printf '%s' "$READY_BODY" | python3 -c '
+          import json, sys
+          try:
+              data = json.load(sys.stdin)
+          except Exception as e:
+              sys.exit(f"::error::Failed to parse /readyz response as JSON: {e}")
+
+          if not (data.get("ready") is True or data.get("status") == "ready"):
+              sys.exit(f"::error::Staging Backend readyz reported unready: {data}")
+
+          checks = data.get("checks") or {}
+          db = str(checks.get("db") or data.get("database") or "").lower()
+          if "sqlite" in db:
+              sys.exit(f"::error::Staging Backend readiness reported SQLite backend ({db}). Persistent PostgreSQL 17 is mandatory!")
+          if "postgres" not in db:
+              sys.exit(f"::error::Staging Backend readiness did not confirm PostgreSQL backend: {data}")
+          print("Staging Backend readiness strictly verified: persistent PostgreSQL confirmed.")
+          '
+
           echo "Verifying Staging Backend Deployment Version at $STAGING_API/version..."
           VER_BODY=$(curl -sf "$STAGING_API/version") || {
             echo "::error::Staging Backend version endpoint unreachable."
@@ -453,8 +472,26 @@ jobs:
           echo "Backend liveness OK."
 
           echo "3. Checking Staging Backend Readiness..."
-          curl -sf "$STAGING_API/readyz" > /dev/null
-          echo "Backend readiness OK."
+          READY_RESP=$(curl -sf "$STAGING_API/readyz") || {
+            echo "::error::Backend readiness probe /readyz failed."
+            exit 1
+          }
+          printf '%s' "$READY_RESP" | python3 -c '
+          import json, sys
+          try:
+              data = json.load(sys.stdin)
+          except Exception as e:
+              sys.exit(f"::error::Failed to parse /readyz response as JSON: {e}")
+          if not (data.get("ready") is True or data.get("status") == "ready"):
+              sys.exit(f"::error::Backend readiness reported unready: {data}")
+          checks = data.get("checks") or {}
+          db = str(checks.get("db") or data.get("database") or "").lower()
+          if "sqlite" in db:
+              sys.exit(f"::error::Backend readiness returned SQLite backend ({db}). Persistent PostgreSQL 17 is required!")
+          if "postgres" not in db:
+              sys.exit(f"::error::Backend readiness did not confirm PostgreSQL backend: {data}")
+          print("Backend readiness OK (verified persistent PostgreSQL).")
+          '
 
           echo "4. Executing Authenticated Engineering Calculation..."
           STUDY_PAYLOAD='{"study_type": "arc_flash", "parameters": {"voltage_kv": 13.8, "bolted_fault_current_ka": 25.0, "arc_duration_sec": 0.1, "working_distance_mm": 914.0, "gap_mm": 152.0, "electrode_config": "VCB", "enclosure_type": "box", "enclosure_width_mm": 508.0, "enclosure_height_mm": 508.0, "enclosure_depth_mm": 508.0}}'
@@ -530,56 +567,65 @@ jobs:
             echo "::error::STAGING_ENGINEERING_SERVICE_API_KEY is required to test authenticated endpoints. Aborting!"
             exit 1
           fi
-          AUTH_HEADER="X-API-Key: $API_KEY"
-
-          AUTH_PAYLOAD='{"session_id": "staging-smoke-session", "messages": [{"role": "user", "content": "ping"}]}'
-          CURL_TMP=$(mktemp)
-          HTTP_INFO=$(curl -s --max-time 30 -X POST "$STAGING_API/api/v1/chat/stream" \
-            -H "Content-Type: application/json" \
-            -H "$AUTH_HEADER" \
-            -d "$AUTH_PAYLOAD" \
-            -w "%{http_code} %{content_type}" \
-            -o "$CURL_TMP") || CURL_EXIT=$?
-
-          if [ "${CURL_EXIT:-0}" -ne 0 ]; then
-            echo "::error::Transport failure during authenticated SSE probe (curl exit code: ${CURL_EXIT:-0})."
-            rm -f "$CURL_TMP"
-            exit 1
-          fi
-
-          HTTP_CODE=$(echo "$HTTP_INFO" | awk '{print $1}')
-          CONTENT_TYPE=$(echo "$HTTP_INFO" | cut -d' ' -f2-)
 
           python3 -c '
-          import json, sys
+          import json, sys, time, urllib.error, urllib.request
 
-          http_code = "'"$HTTP_CODE"'"
-          content_type = "'"$CONTENT_TYPE"'".lower()
-          with open("'"$CURL_TMP"'", "r", encoding="utf-8", errors="replace") as f:
-              raw = f.read().strip()
+          staging_api = "${STAGING_API}".rstrip("/")
+          api_key = "${API_KEY}"
+          url = f"{staging_api}/api/v1/chat/stream"
+          headers = {
+              "Content-Type": "application/json",
+              "Accept": "text/event-stream",
+              "X-API-Key": api_key,
+          }
+          payload = json.dumps({
+              "session_id": "staging-smoke-session",
+              "messages": [{"role": "user", "content": "ping"}],
+          }).encode("utf-8")
 
-          if http_code == "200":
-              if "text/event-stream" not in content_type:
-                  sys.exit(f"::error::Authenticated SSE probe returned HTTP 200 but incorrect Content-Type: {content_type}")
-              lines = raw.splitlines()
-              has_event_or_data = any(line.startswith("event:") or line.startswith("data:") for line in lines)
-              if not has_event_or_data:
-                  sys.exit(f"::error::Authenticated SSE probe returned 200 text/event-stream without valid SSE event/data framing. Response: {raw[:200]}")
-              print("SSE streaming response verified with valid text/event-stream framing.")
-          elif http_code == "503":
-              try:
-                  data = json.loads(raw)
-                  code = data.get("detail", {}).get("code") if isinstance(data.get("detail"), dict) else data.get("detail")
-                  if code in ("NO_LLM_PROVIDER_CONFIGURED", "PROVIDER_NOT_CONFIGURED"):
-                      print("::warning::LLM provider is not configured on staging (HTTP 503: NO_LLM_PROVIDER_CONFIGURED). Capability is unavailable as expected without server API keys or BYOK.")
-                  else:
-                      sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unexpected detail: {raw[:200]}")
-              except Exception as exc:
-                  sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unparseable payload: {raw[:200]} ({exc})")
-          else:
-              sys.exit(f"::error::Authenticated chat probe returned unexpected HTTP {http_code}. Response: {raw[:300]}")
+          req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+          t0 = time.monotonic()
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  code = resp.status
+                  content_type = resp.headers.get("Content-Type", "").lower()
+                  if "text/event-stream" not in content_type:
+                      sys.exit(f"::error::Authenticated SSE probe returned HTTP {code} but incorrect Content-Type: {content_type}")
+
+                  timings = []
+                  chunks = []
+                  for line in resp:
+                      if line.strip():
+                          now = time.monotonic()
+                          timings.append(now - t0)
+                          chunks.append(line.decode("utf-8", errors="replace"))
+
+                  body = "".join(chunks)
+                  if "event: token" not in body:
+                      sys.exit(f"::error::Authenticated SSE probe missing event: token framing: {body[:200]}")
+                  if "event: done" not in body and "[DONE]" not in body:
+                      sys.exit(f"::error::Authenticated SSE probe missing terminal framing: {body[-200:]}")
+
+                  span = timings[-1] - timings[0] if len(timings) > 1 else 0.0
+                  print(f"SSE streaming response verified with valid text/event-stream framing ({len(timings)} chunks over {span:.3f}s).")
+          except urllib.error.HTTPError as exc:
+              raw = exc.read().decode("utf-8", errors="replace")
+              if exc.code == 503:
+                  try:
+                      data = json.loads(raw)
+                      code = data.get("detail", {}).get("code") if isinstance(data.get("detail"), dict) else data.get("detail")
+                      if code in ("NO_LLM_PROVIDER_CONFIGURED", "PROVIDER_NOT_CONFIGURED"):
+                          print("::warning::LLM provider is not configured on staging (HTTP 503: NO_LLM_PROVIDER_CONFIGURED). Capability is unavailable as expected without server API keys or BYOK.")
+                      else:
+                          sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unexpected detail: {raw[:200]}")
+                  except Exception as e:
+                      sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unparseable payload: {raw[:200]} ({e})")
+              else:
+                  sys.exit(f"::error::Authenticated chat probe returned unexpected HTTP {exc.code}: {raw[:300]}")
+          except Exception as exc:
+              sys.exit(f"::error::Transport failure during authenticated SSE probe: {exc}")
           '
-          rm -f "$CURL_TMP"
           echo "SSE streaming probe completed."
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="
