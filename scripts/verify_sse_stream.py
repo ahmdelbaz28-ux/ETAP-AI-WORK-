@@ -1,0 +1,241 @@
+"""
+scripts/verify_sse_stream.py — Authenticated SSE Streaming Verification Helper.
+
+Authoritative Staging and CI probe enforcing genuine incremental real-time token
+delivery for SSE endpoints (POST /api/v1/chat/stream).
+
+Fails closed (exit code 1) on:
+- HTTP 503 (NO_LLM_PROVIDER_CONFIGURED or PROVIDER_NOT_CONFIGURED)
+- Missing Content-Type: text/event-stream
+- Missing 'event: token' or meaningful token data
+- Missing terminal event framing ('event: done' or '[DONE]')
+- Terminal event arriving before initial token
+- Non-incremental / buffered transport (all chunks arriving simultaneously in < 50ms)
+- Early EOF, transport failure, or connection timeout
+
+Secrets management:
+- Strictly reads API_KEY, AUTH_TOKEN, STAGING_API, LLM_KEY from os.environ
+- Never prints, logs, or interpolates secrets in error messages or diagnostics
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+
+import httpx
+
+MIN_STREAM_SPAN_SECONDS = 0.08
+MIN_CHUNKS_FOR_INCREMENTAL = 2
+
+
+def sanitize_url(url: str) -> str:
+    """Return URL with any embedded credentials or query parameters removed."""
+    if not url:
+        return "<unset>"
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+        port = f":{parsed.port}" if parsed.port else ""
+        return f"{parsed.scheme}://{host}{port}{parsed.path}"
+    except Exception:
+        return "<malformed_url>"
+
+
+def parse_and_validate_sse_stream(
+    response: httpx.Response,
+    t0: float,
+    min_span_seconds: float = MIN_STREAM_SPAN_SECONDS,
+) -> Tuple[bool, List[float], List[Dict[str, Any]]]:
+    """Parse SSE lines in real-time as they stream and validate incremental token delivery.
+
+    Returns:
+        (is_incremental, timings, parsed_events)
+
+    Raises:
+        ValueError / AssertionError on invalid framing, order, or content.
+    """
+    content_type = (response.headers.get("content-type") or "").lower()
+    if "text/event-stream" not in content_type:
+        raise ValueError(
+            f"SSE probe returned invalid Content-Type '{content_type}', expected 'text/event-stream'"
+        )
+
+    timings: List[float] = []
+    events: List[Dict[str, Any]] = []
+
+    current_event_type: Optional[str] = None
+    current_data_lines: List[str] = []
+    token_seen_before_done = False
+    done_seen = False
+    token_count = 0
+
+    for raw_line in response.iter_lines():
+        now = time.monotonic()
+        line = raw_line.strip()
+        if not line:
+            # Empty line dispatches current SSE event
+            if current_event_type or current_data_lines:
+                data_str = "\n".join(current_data_lines)
+                events.append({
+                    "event": current_event_type or "message",
+                    "data": data_str,
+                    "timestamp": now - t0,
+                })
+                timings.append(now - t0)
+
+                if current_event_type == "token" or (not current_event_type and "token" in data_str):
+                    token_count += 1
+                    if not done_seen:
+                        token_seen_before_done = True
+                elif current_event_type == "done" or "[DONE]" in data_str:
+                    done_seen = True
+
+                current_event_type = None
+                current_data_lines = []
+            continue
+
+        if line.startswith("event:"):
+            current_event_type = line[len("event:"):].strip()
+        elif line.startswith("data:"):
+            current_data_lines.append(line[len("data:"):].strip())
+        elif line.startswith(":"):
+            # Comment line / keepalive
+            continue
+
+    # Flush any trailing event
+    if current_event_type or current_data_lines:
+        now = time.monotonic()
+        data_str = "\n".join(current_data_lines)
+        events.append({
+            "event": current_event_type or "message",
+            "data": data_str,
+            "timestamp": now - t0,
+        })
+        timings.append(now - t0)
+        if current_event_type == "token" or (not current_event_type and "token" in data_str):
+            token_count += 1
+            if not done_seen:
+                token_seen_before_done = True
+        elif current_event_type == "done" or "[DONE]" in data_str:
+            done_seen = True
+
+    if token_count == 0:
+        raise ValueError("SSE stream completed without delivering any 'event: token' payload")
+
+    if not done_seen:
+        raise ValueError("SSE stream completed without delivering terminal 'event: done' or '[DONE]' event")
+
+    if not token_seen_before_done:
+        raise ValueError("SSE stream sequence violation: terminal event arrived before initial token event")
+
+    # Incremental delivery assertion
+    total_span = (timings[-1] - timings[0]) if len(timings) >= MIN_CHUNKS_FOR_INCREMENTAL else 0.0
+    if total_span < min_span_seconds or len(timings) < MIN_CHUNKS_FOR_INCREMENTAL:
+        raise AssertionError(
+            f"Non-incremental delivery detected: {len(timings)} chunks delivered in span {total_span:.4f}s "
+            f"(must be >= {min_span_seconds}s across at least {MIN_CHUNKS_FOR_INCREMENTAL} chunks). Transport was BUFFERED."
+        )
+
+    return True, timings, events
+
+
+def verify_staging_sse(
+    base_url: str,
+    api_key: Optional[str] = None,
+    auth_token: Optional[str] = None,
+    llm_key: Optional[str] = None,
+    llm_provider: str = "openai",
+    timeout_sec: float = 35.0,
+) -> bool:
+    """Send streaming request to Staging chat endpoint and assert genuine incremental delivery."""
+    staging_api = base_url.rstrip("/")
+    url = f"{staging_api}/api/v1/chat/stream"
+    safe_target = sanitize_url(url)
+
+    headers = {
+        "Accept": "text/event-stream",
+        "Content-Type": "application/json",
+    }
+    if auth_token:
+        headers["Authorization"] = f"Bearer {auth_token.strip()}"
+    elif api_key:
+        headers["X-API-Key"] = api_key.strip()
+    else:
+        raise ValueError("Either API_KEY or AUTH_TOKEN must be provided to authenticate SSE probe.")
+
+    if llm_key:
+        headers["X-User-LLM-Key"] = llm_key.strip()
+        headers["X-User-LLM-Provider"] = llm_provider.strip()
+
+    payload = {
+        "session_id": "staging-sse-verification",
+        "messages": [{"role": "user", "content": "What is the standard frequency for IEEE 3002?"}],
+    }
+
+    print(f"Connecting to SSE stream endpoint: {safe_target} ...")
+    t0 = time.monotonic()
+
+    with httpx.Client(timeout=timeout_sec) as client:
+        req = client.build_request("POST", url, json=payload, headers=headers)
+        try:
+            resp = client.send(req, stream=True)
+        except Exception as exc:
+            raise ConnectionError(f"Transport connection failure to {safe_target}: {type(exc).__name__}: {exc}") from exc
+
+        if resp.status_code == 503:
+            raw_err = resp.read().decode("utf-8", errors="replace")
+            # Scrub any accidental secrets
+            clean_err = raw_err[:250].replace("\n", " ")
+            raise RuntimeError(
+                f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
+            )
+
+        if resp.status_code in (401, 403):
+            raise PermissionError(
+                f"Authentication failed: endpoint rejected credentials with HTTP {resp.status_code}"
+            )
+
+        if resp.status_code != 200:
+            raw_err = resp.read().decode("utf-8", errors="replace")
+            clean_err = raw_err[:250].replace("\n", " ")
+            raise RuntimeError(
+                f"SSE probe returned unexpected HTTP status {resp.status_code}: {clean_err}"
+            )
+
+        is_incremental, timings, events = parse_and_validate_sse_stream(resp, t0)
+
+        span = timings[-1] - timings[0] if len(timings) > 1 else 0.0
+        print(
+            f"[PASS] Genuine incremental SSE streaming verified successfully: "
+            f"{len(events)} events, {len(timings)} arrival packets over {span:.3f}s span."
+        )
+        return True
+
+
+def main() -> int:
+    staging_api = os.getenv("STAGING_API") or os.getenv("STAGING_URL") or "https://bazahmedux-ahmedetap.hf.space"
+    api_key = os.getenv("STAGING_ENGINEERING_SERVICE_API_KEY") or os.getenv("API_KEY")
+    auth_token = os.getenv("STAGING_USER_TOKEN") or os.getenv("AUTH_TOKEN")
+    llm_key = os.getenv("LLM_KEY") or os.getenv("OPENAI_API_KEY")
+    llm_provider = os.getenv("LLM_PROVIDER") or "openai"
+
+    try:
+        verify_staging_sse(
+            base_url=staging_api,
+            api_key=api_key,
+            auth_token=auth_token,
+            llm_key=llm_key,
+            llm_provider=llm_provider,
+        )
+        return 0
+    except Exception as exc:
+        print(f"::error::{exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

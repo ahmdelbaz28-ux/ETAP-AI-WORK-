@@ -266,22 +266,25 @@ async def test_client_supplied_parameters_cannot_override_server_tenant_id_http_
         is_active=True,
     )
 
+    from services.execution_orchestrator import (
+        ExecutionOrchestrator,
+        get_execution_orchestrator,
+    )
+    orch = get_execution_orchestrator()
+    orig_has_instance_exec = "execute" in orch.__dict__
+    orig_instance_exec = orch.__dict__.get("execute")
+    orig_execute = ExecutionOrchestrator.execute
+    recorded_req = None
+
+    async def spy_execute(self, req):
+        nonlocal recorded_req
+        recorded_req = req
+        return await orig_execute(self, req)
+
     try:
         with pytest.MonkeyPatch.context() as mp:
-            from services.execution_orchestrator import (
-                ExecutionOrchestrator,
-                get_execution_orchestrator,
-            )
-            orig_execute = ExecutionOrchestrator.execute
-            recorded_req = None
-
-            async def spy_execute(self, req):
-                nonlocal recorded_req
-                recorded_req = req
-                return await orig_execute(self, req)
-
             mp.setattr(ExecutionOrchestrator, "execute", spy_execute)
-            get_execution_orchestrator().__dict__.pop("execute", None)
+            orch.__dict__.pop("execute", None)
 
             run_study_lightweight(
                 study_type="load_flow",
@@ -290,17 +293,30 @@ async def test_client_supplied_parameters_cannot_override_server_tenant_id_http_
                 user=user_a,
             )
     finally:
-        get_execution_orchestrator().__dict__.pop("execute", None)
+        if orig_has_instance_exec:
+            orch.__dict__["execute"] = orig_instance_exec
+        else:
+            orch.__dict__.pop("execute", None)
 
-        assert recorded_req is not None
-        assert recorded_req.tenant_id == "tenant_alpha_123"
-        assert recorded_req.user_id == "user_a_001"
-        assert recorded_req.user_role == "engineer"
-        assert recorded_req.tenant_id != "tenant_beta_injected"
+    assert recorded_req is not None
+    assert recorded_req.tenant_id == "tenant_alpha_123"
+    assert recorded_req.user_id == "user_a_001"
+    assert recorded_req.user_role == "engineer"
+    assert recorded_req.tenant_id != "tenant_beta_injected"
 
 
-def test_api_key_service_principals_isolated_tenants():
-    # Two distinct API keys for separate external integrations
+def test_api_key_service_principals_isolated_tenants(caplog):
+    """Verify that service principals with distinct API keys map to distinct isolated tenants.
+
+    Note on Product Design:
+    The platform does NOT store raw API keys in the database. Instead, it deterministically
+    derives tenant identity using SHA-256 (f'service_tenant_{hashlib.sha256(key)[:8]}').
+    This test verifies that:
+    1. Different API keys derive different, isolated tenant IDs.
+    2. Raw API keys never appear in derived tenant IDs or user IDs.
+    3. Raw API keys are never leaked to application logs.
+    4. Singleton orchestrator overrides are restored cleanly even on exception.
+    """
     key_cust_1 = "etap_service_key_customer_1_live_abcdef1234567890"
     key_cust_2 = "etap_service_key_customer_2_live_9876543210fedcba"
 
@@ -308,6 +324,10 @@ def test_api_key_service_principals_isolated_tenants():
     recorded_users = []
 
     from services.execution_orchestrator import ExecutionOrchestrator, get_execution_orchestrator
+
+    orch = get_execution_orchestrator()
+    orig_has_instance_exec = "execute" in orch.__dict__
+    orig_instance_exec = orch.__dict__.get("execute")
     orig_execute = ExecutionOrchestrator.execute
 
     async def spy_execute(self, req):
@@ -318,12 +338,15 @@ def test_api_key_service_principals_isolated_tenants():
     try:
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(ExecutionOrchestrator, "execute", spy_execute)
-            get_execution_orchestrator().__dict__.pop("execute", None)
+            orch.__dict__.pop("execute", None)
 
             run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_1)
             run_study_lightweight("load_flow", {"base_mva": 100}, {}, api_key=key_cust_2)
     finally:
-        get_execution_orchestrator().__dict__.pop("execute", None)
+        if orig_has_instance_exec:
+            orch.__dict__["execute"] = orig_instance_exec
+        else:
+            orch.__dict__.pop("execute", None)
 
     assert len(recorded_tenants) == 2
     tenant_1, tenant_2 = recorded_tenants
@@ -336,3 +359,17 @@ def test_api_key_service_principals_isolated_tenants():
     assert key_cust_2 not in tenant_2
     assert key_cust_1 not in recorded_users[0]
     assert key_cust_2 not in recorded_users[1]
+
+    # Verify raw keys never appear in log records
+    for record in caplog.records:
+        msg = record.getMessage()
+        assert key_cust_1 not in msg, "Raw synthetic key 1 leaked to logs!"
+        assert key_cust_2 not in msg, "Raw synthetic key 2 leaked to logs!"
+
+
+def test_singleton_orchestrator_clean_after_tests():
+    """Verify that singleton execution orchestrator has no lingering monkeypatched method."""
+    from services.execution_orchestrator import get_execution_orchestrator
+
+    orch = get_execution_orchestrator()
+    assert "execute" not in orch.__dict__, "Lingering 'execute' instance override found on singleton!"

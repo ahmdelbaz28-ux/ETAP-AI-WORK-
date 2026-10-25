@@ -55,7 +55,7 @@ def test_load_flow_falsification_fixtures():
     res = validate_engineering_output("load_flow", {"buses": valid_buses})
     assert res["valid"] is True
     assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
-    assert res["compliance"] == "IEEE 3002.7-2018"
+    assert res["compliance"] == "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)"
 
 
 def test_short_circuit_falsification_fixtures():

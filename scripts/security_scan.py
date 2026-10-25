@@ -99,7 +99,6 @@ EXCLUDED_PATHS = {
     "scripts/e2e_test.py",
     "tests/test_new_features.py",
     "infra/02-redis-cluster/redis-password-secret.yaml",
-    "config/llm-provider-policy.json",
 }
 
 # Inline annotations that mark a line as intentionally containing a test secret
@@ -130,6 +129,8 @@ def scan_file(  # NOSONAR
                         if any(x in line for x in ["os.environ", "getenv", "get("]):
                             continue
                         if "example" in line.lower() or "placeholder" in line.lower():
+                            continue
+                        if "auth_scheme" in line and "<key>" in line:
                             continue
                         issues.append(f"{filepath}:{i}, {desc}: {line.strip()[:60]}")
     except Exception:

@@ -84,5 +84,5 @@ def test_require_login_fails_when_unauthenticated(m_live, m_ready, m_ver, m_unau
         require_login=True,
     )
 
-    with pytest.raises(AssertionError, match="User login verification is mandatory"):
+    with pytest.raises(AssertionError, match="BLOCKED_OWNER_ACTION: Mandatory Staging user login credentials not provided"):
         run_full_capability_suite(args)

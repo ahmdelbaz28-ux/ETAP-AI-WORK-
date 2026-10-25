@@ -451,11 +451,25 @@ jobs:
     timeout-minutes: 15
     environment: staging
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install verification dependencies
+        run: pip install httpx
+
       - name: Verify Staging Endpoints, Frontend Availability, and Real API Comm
         env:
           STAGING_API: "${{ vars.STAGING_BACKEND_URL }}"
           STAGING_UI: "${{ vars.STAGING_UI_URL || 'https://etap-ai-work-staging.vercel.app' }}"
           API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
+          STAGING_ENGINEERING_SERVICE_API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
           JWT_SECRET_KEY: "${{ secrets.STAGING_JWT_SECRET_KEY || '' }}"
         run: |
           set -euo pipefail
@@ -568,64 +582,7 @@ jobs:
             exit 1
           fi
 
-          python3 -c '
-          import json, sys, time, urllib.error, urllib.request
-
-          staging_api = "${STAGING_API}".rstrip("/")
-          api_key = "${API_KEY}"
-          url = f"{staging_api}/api/v1/chat/stream"
-          headers = {
-              "Content-Type": "application/json",
-              "Accept": "text/event-stream",
-              "X-API-Key": api_key,
-          }
-          payload = json.dumps({
-              "session_id": "staging-smoke-session",
-              "messages": [{"role": "user", "content": "ping"}],
-          }).encode("utf-8")
-
-          req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
-          t0 = time.monotonic()
-          try:
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  code = resp.status
-                  content_type = resp.headers.get("Content-Type", "").lower()
-                  if "text/event-stream" not in content_type:
-                      sys.exit(f"::error::Authenticated SSE probe returned HTTP {code} but incorrect Content-Type: {content_type}")
-
-                  timings = []
-                  chunks = []
-                  for line in resp:
-                      if line.strip():
-                          now = time.monotonic()
-                          timings.append(now - t0)
-                          chunks.append(line.decode("utf-8", errors="replace"))
-
-                  body = "".join(chunks)
-                  if "event: token" not in body:
-                      sys.exit(f"::error::Authenticated SSE probe missing event: token framing: {body[:200]}")
-                  if "event: done" not in body and "[DONE]" not in body:
-                      sys.exit(f"::error::Authenticated SSE probe missing terminal framing: {body[-200:]}")
-
-                  span = timings[-1] - timings[0] if len(timings) > 1 else 0.0
-                  print(f"SSE streaming response verified with valid text/event-stream framing ({len(timings)} chunks over {span:.3f}s).")
-          except urllib.error.HTTPError as exc:
-              raw = exc.read().decode("utf-8", errors="replace")
-              if exc.code == 503:
-                  try:
-                      data = json.loads(raw)
-                      code = data.get("detail", {}).get("code") if isinstance(data.get("detail"), dict) else data.get("detail")
-                      if code in ("NO_LLM_PROVIDER_CONFIGURED", "PROVIDER_NOT_CONFIGURED"):
-                          print("::warning::LLM provider is not configured on staging (HTTP 503: NO_LLM_PROVIDER_CONFIGURED). Capability is unavailable as expected without server API keys or BYOK.")
-                      else:
-                          sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unexpected detail: {raw[:200]}")
-                  except Exception as e:
-                      sys.exit(f"::error::Authenticated chat probe returned HTTP 503 with unparseable payload: {raw[:200]} ({e})")
-              else:
-                  sys.exit(f"::error::Authenticated chat probe returned unexpected HTTP {exc.code}: {raw[:300]}")
-          except Exception as exc:
-              sys.exit(f"::error::Transport failure during authenticated SSE probe: {exc}")
-          '
+          python3 scripts/verify_sse_stream.py
           echo "SSE streaming probe completed."
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="
