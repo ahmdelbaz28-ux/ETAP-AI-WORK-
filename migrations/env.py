@@ -65,7 +65,17 @@ target_metadata = Base.metadata
 # so that the migration environment never fails to start.
 # ---------------------------------------------------------------------------
 _DEFAULT_DB_URL = "sqlite+aiosqlite:///./data/etap_platform.db"
-_raw_db_url: str = os.getenv("DATABASE_URL", _DEFAULT_DB_URL)
+_env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
+_raw_db_url: str = (
+    os.getenv("DATABASE_URL")
+    or (os.getenv("STAGING_DATABASE_URL") if _env_name == "staging" else None)
+    or _DEFAULT_DB_URL
+)
+
+if _env_name == "staging":
+    from api.staging_guard import parse_and_validate_staging_db_url
+
+    parse_and_validate_staging_db_url(_raw_db_url)
 
 try:
     make_url(_raw_db_url)

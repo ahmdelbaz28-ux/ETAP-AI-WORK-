@@ -140,6 +140,44 @@ class TestStagingDatabaseGuards:
         monkeypatch.setenv("ALLOW_SQLITE_IN_PROD", "false")
         validate_staging_runtime_env()
 
+    def test_validate_production_config_accepts_staging_db_url(self, monkeypatch):
+        """validate_production_config must accept valid STAGING_DATABASE_URL in staging environment."""
+        from api.config_prod import validate_production_config
+
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        monkeypatch.setenv(
+            "STAGING_DATABASE_URL",
+            f"postgresql+asyncpg://postgres.{DEFAULT_STAGING_PROJECT_REF}:secret"
+            f"@db.{DEFAULT_STAGING_PROJECT_REF}.supabase.co:5432/postgres",
+        )
+        monkeypatch.setenv("ALLOW_SQLITE_IN_PROD", "false")
+
+        missing = validate_production_config(require_auth_keys=False)
+        assert missing == []
+
+    def test_validate_production_config_rejects_prod_collision_in_staging(self, monkeypatch):
+        """validate_production_config in staging must reject production database identity."""
+        from api.config_prod import validate_production_config
+
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.setenv(
+            "DATABASE_URL",
+            f"postgresql+asyncpg://postgres.{PROD_SUPABASE_PROJECT_REF}:secret"
+            f"@db.{PROD_SUPABASE_PROJECT_REF}.supabase.co:5432/postgres",
+        )
+        with pytest.raises(RuntimeError, match="targets production Supabase instance"):
+            validate_production_config(require_auth_keys=False)
+
+    def test_validate_production_config_rejects_sqlite_in_staging(self, monkeypatch):
+        """validate_production_config in staging must fail closed if SQLite is used."""
+        from api.config_prod import validate_production_config
+
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///./data/test.db")
+        with pytest.raises(RuntimeError, match="Persistent PostgreSQL required"):
+            validate_production_config(require_auth_keys=False)
+
 
 class TestStagingDockerContract:
     """Verifies Docker revision identity contract for Staging."""

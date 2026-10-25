@@ -63,14 +63,17 @@ def validate_production_config(
 
     # 1. Database validation (Fail-Closed)
     allow_sqlite = os.getenv("ALLOW_SQLITE_IN_PROD", "").strip().lower() in ("1", "true", "yes")
-    db_url = os.environ.get("DATABASE_URL", "").strip()
+    effective_db_url = (
+        os.environ.get("DATABASE_URL", "").strip()
+        or (os.environ.get("STAGING_DATABASE_URL", "").strip() if env == "staging" else "")
+    )
 
     if env == "staging" and allow_sqlite:
         missing_vars.append(
             "ALLOW_SQLITE_IN_PROD is strictly forbidden in Staging. Staging requires persistent PostgreSQL."
         )
 
-    if not db_url or db_url.startswith("sqlite"):
+    if not effective_db_url or effective_db_url.startswith("sqlite"):
         if env == "staging" or not allow_sqlite:
             missing_vars.append(
                 f"DATABASE_URL (Persistent PostgreSQL required; SQLite is forbidden in {env}"
@@ -83,6 +86,13 @@ def validate_production_config(
                 "ALLOW_SQLITE_IN_PROD=true is set. Ephemeral storage warning: data will be lost upon Space rebuild!",
                 env,
             )
+    elif env == "staging":
+        from api.staging_guard import StagingGuardError, parse_and_validate_staging_db_url
+
+        try:
+            parse_and_validate_staging_db_url(effective_db_url)
+        except StagingGuardError as exc:
+            missing_vars.append(f"STAGING_DATABASE_URL validation error: {exc}")
 
     # 2. Authentication keys validation (optional per caller)
     if require_auth_keys:
