@@ -40,5 +40,6 @@ def test_capability_script_fails_closed_without_api_key():
     assert "api key must be provided" in err_out
 
     # Must not contain any leaked secret patterns
-    assert "etap_staging_sec_99b7c12f45ea08139d6728e1c4a5b6c7" not in err_out
+    assert "synthetic_test_secret_abc123" not in err_out
+    assert "etap_staging_sec_" not in err_out
     assert "password=" not in err_out
