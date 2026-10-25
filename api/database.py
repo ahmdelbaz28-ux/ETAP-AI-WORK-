@@ -55,6 +55,9 @@ _DEFAULT_DB_URL = (
 _raw_db_url: str = os.getenv("DATABASE_URL") or _DEFAULT_DB_URL
 
 
+import re
+from urllib.parse import urlparse
+
 # Normalise plain postgres:// / postgresql:// → asyncpg driver, sqlite:// → aiosqlite
 def _normalise_url(raw: str) -> str:
     """Convert bare database URLs to the correct async driver string."""
@@ -65,6 +68,32 @@ def _normalise_url(raw: str) -> str:
     elif raw.startswith("sqlite://") and "+aiosqlite" not in raw:
         raw = "sqlite+aiosqlite://" + raw[len("sqlite://") :]
     return raw
+
+
+def sanitize_database_url_for_logging(url: str | None) -> str:
+    """Return safe diagnostic representation of database URL without credentials or secrets.
+
+    Examples:
+        postgresql+asyncpg://user:pass@host:5432/db -> postgresql+asyncpg://[user:***]@host:5432/db
+        sqlite+aiosqlite:///./data/app.db -> sqlite+aiosqlite:///./data/app.db
+    """
+    if not url:
+        return "<unset>"
+    try:
+        parsed = urlparse(url)
+        scheme = parsed.scheme or "unknown"
+        if "sqlite" in scheme:
+            return f"{scheme}://{parsed.path}"
+        host = parsed.hostname or "unknown"
+        port = f":{parsed.port}" if parsed.port else ""
+        db_name = (parsed.path or "").lstrip("/")
+        user_info = ""
+        if parsed.username:
+            user_part = parsed.username.split(".")[0]
+            user_info = f"[{user_part}:***]@"
+        return f"{scheme}://{user_info}{host}{port}/{db_name}"
+    except Exception:
+        return "<malformed_url>"
 
 
 try:
@@ -265,7 +294,7 @@ if _IS_POSTGRES:
     )
 else:
     engine = _build_sqlite_engine(DATABASE_URL)
-    logger.info("SQLite engine created at %s", DATABASE_URL)
+    logger.info("SQLite engine created at %s", sanitize_database_url_for_logging(DATABASE_URL))
 
 # ---------------------------------------------------------------------------
 # Async session factory
@@ -474,13 +503,19 @@ async def init_db() -> None:
     except Exception as exc:
         # No silent fallback. Re-raise so the failure is visible in the
         # startup log and the /healthz endpoint reports unhealthy.
-        logger.exception(
-            "Database init FAILED for %s: %s. "
+        safe_url = sanitize_database_url_for_logging(DATABASE_URL)
+        exc_category = type(exc).__name__
+        safe_exc_msg = re.sub(r"://[^@]+@", r"://[REDACTED]@", str(exc))
+        safe_exc_msg = re.sub(r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        safe_exc_msg = re.sub(r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        logger.error(
+            "Database init FAILED for %s: %s: %s. "
             "No silent fallback is available — fix DATABASE_URL and restart. "
             "Previous versions silently fell back to /tmp SQLite, which caused "
             "permanent data loss on container restarts.",
-            DATABASE_URL,
-            exc,
+            safe_url,
+            exc_category,
+            safe_exc_msg,
         )
         raise
 
