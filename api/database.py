@@ -52,7 +52,12 @@ _DEFAULT_DB_URL = (
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
-_raw_db_url: str = os.getenv("DATABASE_URL") or _DEFAULT_DB_URL
+_env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
+_raw_db_url: str = (
+    os.getenv("DATABASE_URL")
+    or (os.getenv("STAGING_DATABASE_URL") if _env_name == "staging" else None)
+    or _DEFAULT_DB_URL
+)
 
 
 import re
@@ -106,12 +111,14 @@ except Exception:
 _IS_POSTGRES = DATABASE_URL.startswith("postgresql+asyncpg")
 _IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
+from api.config_prod import validate_production_config
+
+if _env_name in ("production", "staging", "prod") or _IS_SQLITE:
+    validate_production_config(require_auth_keys=False)
+
 if _IS_SQLITE:
     _sqlite_prefix = "sqlite+aiosqlite:///"
     _db_path = DATABASE_URL[len(_sqlite_prefix) :]
-    from api.config_prod import validate_production_config
-
-    validate_production_config(require_auth_keys=False)
     logger.warning(
         "Using SQLite database (%s). "
         "This is suitable for local development but NOT for production. "
