@@ -124,7 +124,7 @@ def test_protection_coordination_falsification_fixtures():
     assert res["valid"] is False
     assert "margin violation" in res["reason"]
 
-    # 5. Valid coordination results meeting CTI >= 0.20s
+    # 5. Valid coordination results meeting CTI >= 0.20s (establishes invariant, NOT independent benchmark match)
     valid_coord = {
         "results": [
             {"upstream_time": 0.50, "downstream_time": 0.20, "margin": 0.30},
@@ -133,7 +133,8 @@ def test_protection_coordination_falsification_fixtures():
     }
     res = validate_engineering_output("protection_coordination", valid_coord)
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEC 60255-151"
 
 
@@ -150,10 +151,11 @@ def test_harmonic_analysis_falsification_fixtures():
     assert res["valid"] is False
     assert "THD limit exceeded" in res["reason"]
 
-    # 4. Valid THD <= 5.0%
+    # 4. Valid THD <= 5.0% (establishes invariant bound, NOT independent spectrum benchmark match)
     res = validate_engineering_output("harmonic_analysis", {"thd_voltage": 2.45})
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEEE 519-2022"
 
 
@@ -170,14 +172,44 @@ def test_optimal_power_flow_falsification_fixtures():
     assert res["valid"] is False
     assert "Missing generator dispatch" in res["reason"]
 
-    # 4. Valid OPF
+    # 4. Arbitrary plausible OPF that does NOT match canonical benchmark -> ENGINEERING_INVARIANTS_PASS
     res = validate_engineering_output("optimal_power_flow", {
         "success": True,
         "objective_value": 5420.5,
         "generator_dispatch": {"G1": 89.2, "G2": 134.1},
     })
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
+
+    # 5. Canonical 3-bus merit order case matching reference dispatch ($1200, Gen 1 = 80 MW, Gen 2 = 0 MW) -> REFERENCE_BENCHMARK_MATCH
+    res_bench_mw = validate_engineering_output("optimal_power_flow", {
+        "success": True,
+        "objective_value": 1200.0,
+        "generator_dispatch": {"1": {"P_MW": 80.0, "Q_MVAR": 0.0}, "2": {"P_MW": 0.0, "Q_MVAR": 0.0}},
+    })
+    assert res_bench_mw["valid"] is True
+    assert res_bench_mw["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res_bench_mw.get("benchmark_error_pct", 0) <= 0.5
+
+    # 6. Canonical 3-bus merit order case in PU (cost 12.0 pu, Gen 1 = 0.8 pu, Gen 2 = 0.0 pu)
+    res_bench_pu = validate_engineering_output("optimal_power_flow", {
+        "success": True,
+        "objective_value": 12.0,
+        "generator_dispatch": {"1": {"P_MW": 0.8, "Q_MVAR": 0.0}, "2": {"P_MW": 0.0, "Q_MVAR": 0.0}},
+    })
+    assert res_bench_pu["valid"] is True
+    assert res_bench_pu["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+
+    # 7. Plausible-but-wrong dispatch when claiming canonical benchmark fails closed
+    res_wrong_dispatch = validate_engineering_output("optimal_power_flow", {
+        "success": True,
+        "objective_value": 1200.0,
+        "generator_dispatch": {"1": {"P_MW": 40.0, "Q_MVAR": 0.0}, "2": {"P_MW": 40.0, "Q_MVAR": 0.0}},
+        "benchmark_case": "ieee_3bus_merit_order",
+    })
+    assert res_wrong_dispatch["valid"] is False
+    assert "benchmark deviation" in res_wrong_dispatch["reason"]
 
 
 def test_motor_starting_falsification_fixtures():
@@ -189,10 +221,11 @@ def test_motor_starting_falsification_fixtures():
     assert validate_engineering_output("motor_starting", {"voltage_dip_percent": 35.0})["valid"] is False
     assert validate_engineering_output("motor_starting", {"voltage_dip_percent": float("nan")})["valid"] is False
 
-    # 3. Valid dynamic motor starting voltage dip in (0, 25]%
+    # 3. Dynamic motor starting voltage dip in (0, 25]% is an invariant check, NOT benchmark match
     res = validate_engineering_output("motor_starting", {"voltage_dip_percent": 14.2})
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEEE 399-1997"
 
 
@@ -206,10 +239,11 @@ def test_transient_stability_falsification_fixtures():
     assert res["valid"] is False
     assert "CCT out of benchmark range" in res["reason"]
 
-    # 2. Valid CCT in [0.10, 0.40]s
+    # 2. Valid CCT in [0.10, 0.40]s is an invariant check, NOT benchmark match
     res = validate_engineering_output("transient_stability", {"critical_clearing_time_s": 0.22})
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEEE 399-1997"
 
 
@@ -225,19 +259,28 @@ def test_cable_sizing_falsification_fixtures():
     assert res["valid"] is False
     assert "exceeds base ampacity" in res["reason"]
 
-    # 3. Derated ampacity less than load current
+    # 3. Missing required design load when case requires it
+    res = validate_engineering_output("cable_sizing", {
+        "ampacity": {"derated_ampacity_A": 180.0, "base_ampacity_A": 220.0},
+        "requires_design_load": True,
+    })
+    assert res["valid"] is False
+    assert "Missing required design load current" in res["reason"]
+
+    # 4. Derated ampacity less than load current
     res = validate_engineering_output("cable_sizing", {
         "ampacity": {"derated_ampacity_A": 120.0, "base_ampacity_A": 150.0, "load_current_a": 140.0}
     })
     assert res["valid"] is False
     assert "Cable ampacity inadequate" in res["reason"]
 
-    # 4. Valid cable sizing
+    # 5. Valid cable sizing verifies safety invariants, NOT benchmark match
     res = validate_engineering_output("cable_sizing", {
         "ampacity": {"derated_ampacity_A": 180.0, "base_ampacity_A": 220.0, "load_current_a": 140.0, "cross_section_mm2": 50.0}
     })
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEC 60364-5-52:2009"
 
 
@@ -249,12 +292,21 @@ def test_earth_grid_falsification_fixtures():
     assert res["valid"] is False
     assert "criteria failure" in res["reason"]
 
-    # 2. Valid earth grid mesh voltage <= allowable touch voltage
+    # 2. Missing required allowable touch criteria when case requires it
+    res = validate_engineering_output("earth_grid", {
+        "mesh_voltage": {"mesh_voltage_v": 450.0},
+        "requires_safety_criteria": True,
+    })
+    assert res["valid"] is False
+    assert "Missing required allowable touch voltage criteria" in res["reason"]
+
+    # 3. Valid earth grid mesh voltage <= allowable touch voltage is an invariant check
     res = validate_engineering_output("earth_grid", {
         "mesh_voltage": {"mesh_voltage_v": 450.0, "allowable_touch_voltage_v": 600.0}
     })
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEEE 80-2013"
 
 
@@ -275,15 +327,68 @@ def test_renewable_integration_falsification_fixtures():
     assert res["valid"] is False
     assert "power factor violation" in res["reason"]
 
-    # 3. Valid renewable integration
+    # 3. Missing required POI metrics when case requires them
+    res = validate_engineering_output("renewable_integration", {
+        "solar_pv": {"dc_capacity_kw": 500.0, "ac_capacity_kw": 450.0, "annual_energy_kwh": 750000.0},
+        "requires_poi_metrics": True,
+    })
+    assert res["valid"] is False
+    assert "Missing required POI voltage" in res["reason"]
+
+    # 4. Valid renewable integration is an invariant check
     res = validate_engineering_output("renewable_integration", {
         "solar_pv": {"dc_capacity_kw": 500.0, "ac_capacity_kw": 450.0, "annual_energy_kwh": 750000.0},
         "poi_voltage_pu": 1.02,
         "power_factor": 0.95,
     })
     assert res["valid"] is True
-    assert res["evidence_category"] == "REFERENCE_BENCHMARK_MATCH"
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
     assert res["compliance"] == "IEEE 1547-2018"
+
+
+def test_battery_storage_falsification_fixtures():
+    # 1. Missing sizing or non-dict
+    assert validate_engineering_output("battery_storage", {})["valid"] is False
+
+    # 2. Negative capacity
+    res = validate_engineering_output("battery_storage", {
+        "sizing": {"power_capacity_kw": -50.0, "energy_capacity_kwh": 200.0},
+        "dispatch": {"schedule": [10.0]},
+    })
+    assert res["valid"] is False
+
+    # 3. Missing dispatch
+    res = validate_engineering_output("battery_storage", {
+        "sizing": {"power_capacity_kw": 500.0, "energy_capacity_kwh": 2000.0},
+    })
+    assert res["valid"] is False
+
+    # 4. Valid battery storage is an invariant check
+    res = validate_engineering_output("battery_storage", {
+        "sizing": {"power_capacity_kw": 500.0, "energy_capacity_kwh": 2000.0, "usable_soc_range": [0.1, 0.9]},
+        "dispatch": {"schedule": [100.0, -100.0]},
+    })
+    assert res["valid"] is True
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
+    assert res["compliance"] == "IEC 62933-2-1:2017"
+
+
+def test_etap_expert_falsification_fixtures():
+    # 1. Truncated or empty answer
+    assert validate_engineering_output("etap_expert", {"response": "short"})["valid"] is False
+
+    # 2. Missing standard references
+    assert validate_engineering_output("etap_expert", {"response": "This is a generic answer without any electrical standards mentioned at all."})["valid"] is False
+
+    # 3. Valid structured answer is an invariant check
+    res = validate_engineering_output("etap_expert", {
+        "response": "Per IEEE 1584-2018, the procedure for arc flash calculation in ETAP requires specifying system voltage, bolted fault current, and clearing time.",
+    })
+    assert res["valid"] is True
+    assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
+    assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
 
 
 def test_arc_flash_invariants_and_classification():

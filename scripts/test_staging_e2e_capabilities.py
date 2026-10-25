@@ -63,13 +63,26 @@ def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
 
 
 def probe_public_ready(client: httpx.Client, base_url: str) -> Dict[str, Any]:
-    """Probe public /readyz endpoint."""
+    """Probe public /readyz endpoint and enforce persistent PostgreSQL backend."""
     resp = client.get(f"{base_url}/readyz")
     assert resp.status_code == 200, (
         f"/readyz failed with HTTP {resp.status_code}: {resp.text[:200]}"
     )
     data = resp.json()
-    assert data.get("status") == "ready", f"Expected status 'ready', got: {data}"
+    is_ready = data.get("ready") is True or data.get("status") == "ready"
+    assert is_ready, f"Expected readiness probe to be ready, got: {data}"
+
+    checks = data.get("checks") or {}
+    db_check = str(checks.get("db") or data.get("database") or "").lower()
+    if "sqlite" in db_check:
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Staging readiness returned SQLite backend ('{db_check}'), "
+            "but dedicated Staging PostgreSQL (Supabase guunodspzhcxpmdwwyjv) is mandatory."
+        )
+    if "postgres" not in db_check:
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Staging readiness did not verify PostgreSQL backend ('{db_check}'): {data}"
+        )
     return data
 
 
@@ -81,9 +94,10 @@ def probe_public_version(client: httpx.Client, base_url: str, expected_sha: str)
     )
     data = resp.json()
     sha = data.get("commit_sha") or ""
-    assert sha.lower() == expected_sha.lower(), (
-        f"Build identity mismatch: expected commit_sha '{expected_sha}', got '{sha}'"
-    )
+    if sha.lower() != expected_sha.lower():
+        raise AssertionError(
+            f"BLOCKED_DEPLOYMENT_IDENTITY: Build identity mismatch: expected commit_sha '{expected_sha}', got '{sha}'"
+        )
     return sha
 
 
@@ -191,13 +205,13 @@ def probe_authenticated_sse(
     received_chunks: List[str] = []
 
     req = client.build_request("POST", url, json=payload, headers=headers)
-    t0 = time.time()
+    t0 = time.monotonic()
     resp = client.send(req, stream=True)
 
     if resp.status_code == 503:
         error_text = resp.read().decode("utf-8", errors="replace")
         raise RuntimeError(
-            f"SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {error_text[:200]}"
+            f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {error_text[:200]}"
         )
 
     assert resp.status_code == 200, (
@@ -210,7 +224,7 @@ def probe_authenticated_sse(
 
     for chunk in resp.iter_text():
         if chunk:
-            now = time.time()
+            now = time.monotonic()
             chunk_arrival_times.append(now - t0)
             received_chunks.append(chunk)
 
@@ -248,18 +262,24 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
     print(f"Expected Commit SHA: {expected_sha}")
 
     with httpx.Client(timeout=45.0) as client:
-        # 1. Healthz
+        # Preflight Check 0: Version & Readiness & Health verification
+        # Fail-closed: Must abort and issue ZERO functional requests if identity or DB is blocked.
+        print("  [0/7] Preflight: Verifying build identity, readiness, and PostgreSQL backend...")
+        sha = probe_public_version(client, base_url, expected_sha)
+        r_data = probe_public_ready(client, base_url)
         h_data = probe_public_health(client, base_url)
+        db_desc = str(r_data.get("checks", {}).get("db") or r_data.get("database") or "postgresql")
+        print(f"        Preflight passed: SHA={sha[:10]}, DB={db_desc}")
+
+        # 1. Healthz
         print(
             f"  [1/7] /healthz: PASS (status={h_data.get('status')}, env={h_data.get('environment')})"
         )
 
         # 2. Readyz
-        r_data = probe_public_ready(client, base_url)
-        print(f"  [2/7] /readyz: PASS (status={r_data.get('status')}, db={r_data.get('database')})")
+        print(f"  [2/7] /readyz: PASS (status=ready, db={db_desc})")
 
         # 3. Version
-        sha = probe_public_version(client, base_url, expected_sha)
         print(f"  [3/7] /version: PASS (commit_sha={sha})")
 
         # 4. Engineering Study
@@ -288,7 +308,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
         else:
             if getattr(args, "require_login", False):
                 raise AssertionError(
-                    "User login verification is mandatory for staging release gate, but no credentials were provided."
+                    "BLOCKED_OWNER_ACTION: Mandatory Staging user login credentials not provided"
                 )
             print(
                 "  [6/7] /api/v1/auth/login: Skipped (no login credentials or user token provided; using API key for chat)."

@@ -1,10 +1,11 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-25T09:59:11.135956+00:00`
-- **Audit Run End:** `2026-10-25T10:01:00.627828+00:00`
-- **Candidate Release SHA:** `ff277870875d7ed107a3fe6426842e172c777938`
-- **Tested Source Revision (SHA):** `ff277870875d7ed107a3fe6426842e172c777938`
-- **Report Artifact Commit SHA:** `ff277870875d7ed107a3fe6426842e172c777938`
+- **Audit Run Start:** `2026-10-25T11:35:53.699161+00:00`
+- **Audit Run End:** `2026-10-25T11:37:43.484794+00:00`
+- **Candidate Release SHA:** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
+- **Tested Source Revision (SHA):** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
+- **Report Generation Source SHA:** `5936e7826f82620d63f507e5e69e5488bb11f3ad`
+- **Report Artifact Commit SHA:** `Pending final commit`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Deployment Identity Status:** `BLOCKED_DEPLOYMENT_IDENTITY`
@@ -19,18 +20,18 @@
 | 1 | `load_flow` | `production_study` | IEEE 3002.7-2018 (AC/DC Newton-Raph (IEEE 3002.7-2018) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 2 | `short_circuit` | `production_study` | IEC 60909-0:2016 Initial Symmetrica (IEC 60909-0:2016) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 3 | `arc_flash` | `production_study` | IEEE 1584-2018 Annex D Parametric H (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 4 | `protection_coordination` | `production_study` | IEC 60255-151 (Standard Inverse, Ve (IEC 60255-151) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 5 | `harmonic_analysis` | `production_study` | IEEE 519-2022 Table 1 & Table 2 (Ha (IEEE 519-2022) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 4 | `protection_coordination` | `production_study` | IEC 60255-151 (Standard Inverse, Ve (IEC 60255-151) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 5 | `harmonic_analysis` | `production_study` | IEEE 519-2022 Table 1 & Table 2 (Ha (IEEE 519-2022) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 6 | `optimal_power_flow` | `production_study` | IEEE 3002.7 & Alsac-Stott IEEE 30-b (IEEE 3002.7-2018 / Alsac-Stott) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (IEEE 80-2013) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 11 | `renewable_integration` | `production_study` | IEEE 1547-2018 Clause 5 & 6 / IEEE  (IEEE 1547-2018) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 12 | `battery_storage` | `production_study` | IEC 62933-1:2018 / IEC 62933-2-1:20 (IEC 62933-2-1:2017) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (IEEE 80-2013) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 11 | `renewable_integration` | `production_study` | IEEE 1547-2018 Clause 5 & 6 / IEEE  (IEEE 1547-2018) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 12 | `battery_storage` | `production_study` | IEC 62933-1:2018 / IEC 62933-2-1:20 (IEC 62933-2-1:2017) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 13 | `scada` | `policy_gated` | IEC 61850 (SCADA data mapping and s (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 14 | `digital_twin` | `policy_gated` | Platform Digital Twin Synchronizati (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
-| 15 | `etap_expert` | `production_study` | IEEE / IEC ETAP Engineering Knowled (IEEE / IEC ETAP KB) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 15 | `etap_expert` | `production_study` | IEEE / IEC ETAP Engineering Knowled (IEEE / IEC ETAP KB) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 16 | `etap_gui` | `policy_gated` | ETAP Graphical Interface Computer-U (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 17 | `generative_design` | `policy_gated` | Parametric Single-Line Diagram Topo (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 18 | `ahmed_etap_orchestration` | `policy_gated` | Autonomous Multi-Agent Power System (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
@@ -52,6 +53,6 @@
 
 ## Mandatory Acceptance Gates & Blockers
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
-- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (ff27787087)
+- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (5936e7826f)
 - **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports sqlite; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
 - **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)`
