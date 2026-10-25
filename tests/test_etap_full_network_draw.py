@@ -319,13 +319,17 @@ async def full_draw_db() -> AsyncSession:
 
 @pytest.fixture
 def draw_test_client(full_draw_db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setenv("FEATURE_FLAG_ETAP_REST_DRAW", "true")
-    monkeypatch.setenv("FEATURE_FLAG_ETAP_DRAW_FULL_NETWORK", "true")
     monkeypatch.setenv("ETAP_REST_ALLOWLIST", TENANT_ID)
-
     import api.dependencies as deps
+    import api.feature_flags as ff
 
     monkeypatch.setattr(deps, "API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        ff, "_load_flags", lambda: {
+            "etap_rest_draw": {"enabled": True},
+            "etap_draw_full_network": {"enabled": True},
+        }
+    )
 
     test_app = FastAPI()
     test_app.include_router(etap_draw_router)
@@ -353,7 +357,14 @@ class TestEtapDrawFromProjectEndpoint:
     def test_flag_disabled_returns_403(
         self, draw_test_client: TestClient, monkeypatch: pytest.MonkeyPatch
     ):
-        monkeypatch.setenv("FEATURE_FLAG_ETAP_DRAW_FULL_NETWORK", "false")
+        import api.feature_flags as ff
+
+        monkeypatch.setattr(
+            ff, "_load_flags", lambda: {
+                "etap_rest_draw": {"enabled": True},
+                "etap_draw_full_network": {"enabled": False},
+            }
+        )
         resp = draw_test_client.post(
             "/api/v1/etap/draw/from-project",
             json={"project_id": "PROJ_LIVE_1", "reason": "Deploy live drawing to ETAP"},
