@@ -12,13 +12,13 @@ Authoritative regression test suite validating:
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
+
 import pytest
 from fastapi import HTTPException
 
 from api.shared_handlers import run_study_lightweight
 from core_model.specs import BusSpec, SystemSpec
 from services.execution_orchestrator import CanonicalExecutionResult
-
 
 _MOCK_SYSTEM = {
     "base_mva": 100.0,
@@ -152,8 +152,9 @@ def test_shared_handler_server_exception_returns_http_500_not_policy_denial():
 
 @pytest.mark.asyncio
 async def test_api_studies_pilot_returns_http_403():
-    from api.studies import StudyRequest, run_study
     from fastapi import Request
+
+    from api.studies import StudyRequest, run_study
 
     payload = StudyRequest(
         study_type="digital_twin",
@@ -177,8 +178,9 @@ async def test_api_studies_pilot_returns_http_403():
 
 @pytest.mark.asyncio
 async def test_api_studies_disabled_returns_http_403():
-    from api.studies import StudyRequest, run_study
     from fastapi import Request
+
+    from api.studies import StudyRequest, run_study
 
     payload = StudyRequest(
         study_type="generative_design",
@@ -206,8 +208,8 @@ async def test_api_studies_disabled_returns_http_403():
 
 def test_harness_policy_classification_logic():
     """Verify that only structured policy denial reasons yield EXPECTED_POLICY_BLOCK."""
-    from scripts.test_all_engineering_capabilities import test_canonical_local_execution
     from engine.capability_registry import get_capability_definition
+    from scripts.test_all_engineering_capabilities import test_canonical_local_execution
 
     cap_def = get_capability_definition("digital_twin")
     res = test_canonical_local_execution("digital_twin", cap_def)

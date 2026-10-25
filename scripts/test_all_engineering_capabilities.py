@@ -28,7 +28,7 @@ import os
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -372,7 +372,7 @@ def get_current_git_head() -> str:
 
 def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
     """Validate numerical output constraints and physical invariants per capability.
-    
+
     Checks exact invariants and compare against gold-standard IEEE/IEC benchmarks.
     Never defaults to True for unknown or unverified capabilities.
     """
@@ -383,7 +383,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         buses = data.get("bus_voltages") or data.get("buses") or data.get("bus_results")
         if not buses:
             return {"valid": False, "reason": "Missing bus results"}
-        
+
         # Verify physical bounds on each bus voltage
         voltages_dict: dict[int, float] = {}
         for b_id, b in (buses.items() if isinstance(buses, dict) else enumerate(buses, start=1)):
@@ -599,6 +599,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             # Derated ampacity must not exceed base ampacity (derating factor <= 1.0)
             if derated_f > base_f * 1.01:
                 return {"valid": False, "reason": f"Derated ampacity {derated_f}A exceeds base ampacity {base_f}A"}
+        i_load = data.get("load_current_a") or data.get("i_load") or amp.get("load_current_a") or amp.get("design_current_a")
+        if i_load is not None and math.isfinite(float(i_load)) and float(i_load) > 0:
+            if derated_f < float(i_load):
+                return {"valid": False, "reason": f"Cable ampacity inadequate: derated ampacity {derated_f}A < load current {float(i_load)}A"}
         if c_sec is not None and (not math.isfinite(float(c_sec)) or float(c_sec) < 1.5):
             return {"valid": False, "reason": f"Invalid cable cross section: {c_sec}"}
         return {
@@ -646,6 +650,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         poi_v = data.get("poi_voltage_pu") or data.get("voltage_at_poi") or pv.get("poi_voltage_pu")
         if poi_v is not None and not (0.80 <= float(poi_v) <= 1.20):
             return {"valid": False, "reason": f"Unrealistic POI voltage: {poi_v} (expected in [0.80, 1.20] pu per IEEE 1547)"}
+        pf = data.get("power_factor") or pv.get("power_factor")
+        if pf is not None and math.isfinite(float(pf)):
+            if abs(float(pf)) < 0.90:
+                return {"valid": False, "reason": f"POI power factor violation: {abs(float(pf)):.3f} < 0.90 per IEEE 1547"}
         return {
             "valid": True,
             "compliance": "IEEE 1547-2018",
@@ -693,22 +701,22 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
 
     elif capability == "validation":
         if "overall_valid" in data or "validation_summary" in data:
-            return {"valid": True, "compliance": "Multi-Agent Assertion Ruleset"}
+            return {"valid": True, "compliance": "Multi-Agent Assertion Ruleset", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
         return {"valid": False, "reason": "Missing validation summary in validation output"}
 
     elif capability == "report":
         if data.get("report_generated") or "file_path" in data or "sections" in data or "formats" in data:
-            return {"valid": True, "compliance": "ISO/IEC 25010"}
+            return {"valid": True, "compliance": "ISO/IEC 25010", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
         return {"valid": False, "reason": "Missing report generation artifact"}
 
     elif capability == "anomaly":
         if "overall_severity" in data or "spc" in data or "anomalies" in data or "anomaly_count" in data:
-            return {"valid": True, "compliance": "Operational Anomaly Detection"}
+            return {"valid": True, "compliance": "Operational Anomaly Detection", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
         return {"valid": False, "reason": "Missing anomaly detection indicators"}
 
     elif capability == "predictive":
         if "short_term_forecast" in data or "forecast_mw" in data or "forecast" in data or "schedule" in data:
-            return {"valid": True, "compliance": "Predictive Maintenance"}
+            return {"valid": True, "compliance": "Predictive Maintenance", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
         return {"valid": False, "reason": "Missing predictive forecast data"}
 
     elif capability == "weather":
@@ -722,7 +730,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         dyn_a = wind_imp.get("dynamic_rating_a")
         if dyn_a is None or not math.isfinite(float(dyn_a)) or float(dyn_a) <= 0:
             return {"valid": False, "reason": f"Invalid conductor dynamic rating: {dyn_a}"}
-        return {"valid": True, "compliance": "IEC 60826 / IEEE 738", "rating_factor": round(float(rf), 4)}
+        return {"valid": True, "compliance": "IEC 60826 / IEEE 738", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "rating_factor": round(float(rf), 4)}
 
     elif capability == "goal_planner":
         extraction = data.get("task_extraction")
@@ -733,11 +741,11 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": False, "reason": "Goal planner failed to extract tasks from input"}
         if not prioritization.get("critical_path"):
             return {"valid": False, "reason": "Goal planner failed to compute critical path schedule"}
-        return {"valid": True, "compliance": "PMI PMBOK / CPM", "tasks_scheduled": len(prioritization.get("scheduled_tasks", []))}
+        return {"valid": True, "compliance": "PMI PMBOK / CPM", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "tasks_scheduled": len(prioritization.get("scheduled_tasks", []))}
 
     elif capability == "code_guard":
         if "all_passed" in data or "guard_results" in data or "policy_allowed" in data:
-            return {"valid": True, "compliance": "AST Static Security Guardrail"}
+            return {"valid": True, "compliance": "AST Static Security Guardrail", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
         return {"valid": False, "reason": "Missing code guardrail verification result"}
 
     # Fail closed: never default an unknown or unhandled capability to valid!
@@ -780,7 +788,13 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 return {"status": "FAIL", "execution_status": "assertion_failure", "duration_sec": round(dt, 3), "evidence": f"Validation behavior check failed: valid_accepted={valid_accepted}, invalid_rejected={invalid_rejected}"}
 
             elif capability == "report":
-                from agents.orchestrator import AgentResult, AgentStatus, EngineeringTask, ReportGenerationAgent, StudyType
+                from agents.orchestrator import (
+                    AgentResult,
+                    AgentStatus,
+                    EngineeringTask,
+                    ReportGenerationAgent,
+                    StudyType,
+                )
                 agent = ReportGenerationAgent()
                 lf_res = AgentResult(agent_name="LoadFlowAgent", study_type=StudyType.LOAD_FLOW, status=AgentStatus.COMPLETED, data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}})
                 task = EngineeringTask(task_id="rep-matrix", description="Report", study_types=[], parameters={"results": [lf_res], "format": "pdf"})
@@ -852,8 +866,8 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "weather":
-                from agents.weather_agent import WeatherAgent
                 from agents.orchestrator import EngineeringTask
+                from agents.weather_agent import WeatherAgent
                 agent = WeatherAgent()
                 payload = CAPABILITY_PAYLOADS.get("weather", {}).get("parameters", {})
                 task = EngineeringTask(task_id="weather-matrix", description="Weather Analysis", study_types=[], parameters=payload)
@@ -896,7 +910,7 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "etap_execution":
-                from agents.orchestrator import ETAPExecutionAgent, EngineeringTask, StudyType
+                from agents.orchestrator import EngineeringTask, ETAPExecutionAgent, StudyType
                 agent = ETAPExecutionAgent()
                 task = EngineeringTask(task_id="etap-matrix", description="ETAP Execution Gate", study_types=[StudyType.LOAD_FLOW], parameters={"project_path": "benchmark.oti", "study_type": "LOAD_FLOW"})
                 res = _run_async(agent.execute(task))
@@ -997,7 +1011,7 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 "execution_status": res.status,
                 "duration_sec": round(dt, 3),
                 "compliance": val.get("compliance", "Standard"),
-                "evidence_category": val.get("evidence_category", "REFERENCE_BENCHMARK_MATCH"),
+                "evidence_category": val.get("evidence_category", "ENGINEERING_INVARIANTS_PASS"),
                 "evidence": f"{len(res.data) if isinstance(res.data, dict) else 1} valid output fields",
             }
         else:
@@ -1289,7 +1303,11 @@ def check_github_branch_protection_blocker() -> Optional[str]:
                 f"candidate branch '{branch}' is protected=false; secret release blocked)"
             )
     except Exception as exc:
-        logger.debug(f"Branch protection check skipped: {exc}")
+        logger.warning(f"Branch protection check probe failed: {exc}")
+        return (
+            f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY_PROBE_FAILED "
+            f"(Unable to probe GitHub branch protection policy: {exc}; failing closed)"
+        )
     return None
 
 
@@ -1410,7 +1428,7 @@ def main():
     is_identity_blocked = not identity_match
     is_db_blocked = not is_postgres
 
-    print(f"\n[Identity & Infrastructure Audit]")
+    print("\n[Identity & Infrastructure Audit]")
     print(f"  Candidate Release SHA:       {candidate_release_sha}")
     print(f"  Tested Source SHA:           {tested_source_sha}")
     print(f"  Direct Runtime SHA:          {direct_deployed_sha} (Match: {direct_deployed_sha == candidate_release_sha})")
@@ -1419,10 +1437,10 @@ def main():
 
     if is_identity_blocked:
         print(f"  --> CLUSTER IDENTITY MISMATCH DETECTED: Deployed ({direct_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
-        print(f"  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_DEPLOYMENT_IDENTITY.")
+        print("  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_DEPLOYMENT_IDENTITY.")
     if is_db_blocked:
         print(f"  --> DATABASE GATE UNSATISFIED: Deployed DB is {db_backend}; persistent PostgreSQL required.")
-        print(f"  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_INFRASTRUCTURE.")
+        print("  --> Zero functional HTTP requests will be issued to cloud endpoints; classified as BLOCKED_INFRASTRUCTURE.")
 
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 2: Matrix Execution across Local, Direct Cloud, and Worker Proxy
@@ -1558,6 +1576,8 @@ def main():
             "direct_origin_url": args.direct_url,
             "worker_proxy_url": args.worker_url,
             "runtime_version": direct_version,
+            "direct_runtime_version": direct_version,
+            "worker_runtime_version": worker_version,
             "direct_deployed_sha": direct_deployed_sha,
             "worker_deployed_sha": worker_deployed_sha,
             "deployment_identity_matched": identity_match,

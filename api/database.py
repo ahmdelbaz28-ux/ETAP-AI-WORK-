@@ -58,6 +58,7 @@ _raw_db_url: str = os.getenv("DATABASE_URL") or _DEFAULT_DB_URL
 import re
 from urllib.parse import urlparse
 
+
 # Normalise plain postgres:// / postgresql:// → asyncpg driver, sqlite:// → aiosqlite
 def _normalise_url(raw: str) -> str:
     """Convert bare database URLs to the correct async driver string."""

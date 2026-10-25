@@ -143,3 +143,16 @@ GHSA-6qxp-vccf-f47h
 # Decision: accept on grounds of optional desktop dev-tooling scope and unreachability in production.
 GHSA-hp3w-g68c-fv3c
 
+# GHSA-mrhx-c7xc-m3w5 — zod: uncontrolled resource consumption via array validation (CVE-2023-54404)
+# Affects: zod <4.6.6 (transitive dependency of @ai-sdk/anthropic, @mastra/core, openai, langchain).
+# Status: Patched only in zod >=4.6.6. Zod 4.x instances in this workspace have been upgraded to 4.6.7 via overrides.
+# However, Zod 3 (3.25.76) is strictly required by the LLM SDK ecosystem (@ai-sdk, @mastra/core)
+# due to breaking TypeScript/runtime API changes in Zod 4.
+# Practical exploitability in THIS repo:
+#   - Array inputs to engineering studies (buses, lines, loads) and chat endpoints are
+#     bounded by strict HTTP body limits (10MB in FastAPI/middleware) and input validation caps.
+#   - Memory exhaustion via unbound collections is mitigated by request sizing and gateway limits.
+# Decision: accept for Zod 3 transitive usage; Zod 4 instances pinned to ^4.6.7.
+# Re-review trigger: @ai-sdk and @mastra upstream upgrade to Zod 4.6.6+, or Zod 3.x backport patch.
+GHSA-mrhx-c7xc-m3w5
+
