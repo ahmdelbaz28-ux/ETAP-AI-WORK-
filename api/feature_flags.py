@@ -319,6 +319,7 @@ def _save_flags(flags: dict[str, dict[str, Any]]) -> None:
         tmp.replace(path)
     except Exception as e:
         logger.error("Failed to persist feature flags to %s: %s", path, e)
+        raise RuntimeError(f"Failed to persist feature flags to {path}: {e}") from e
 
 
 def _check_env_override(key: str) -> bool | None:
@@ -604,7 +605,14 @@ async def update_feature_flag(
                 detail=f"Feature flag '{key}' not found",
             )
         old_value = _apply_flag_patch(flags, key, payload)
-        _save_flags(flags)
+        try:
+            _save_flags(flags)
+        except Exception as e:
+            logger.error("Failed to persist feature flag update: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to persist feature flag update: {e}",
+            )
 
     audit_logger = logging.getLogger("audit")
     safe_key = re.sub(r"[\x00-\x1f\x7f]", "", str(key))[:64]
