@@ -3,27 +3,35 @@
 scripts/test_staging_e2e_capabilities.py — Real End-to-End Staging Capability & SSE Probe.
 
 Probes the authentic Staging public ingress and Docker backend:
-  Default URL: https://ahmedetap-staging-proxy.ahmedetap.workers.dev
+  Default Worker URL: https://ahmedetap-staging-proxy.ahmedetap.workers.dev
+  Default Direct URL: https://bazahmedux-ahmedetap.hf.space
 
 Validates:
-1. Public /healthz (HTTP 200, status="ok")
-2. Public /readyz (HTTP 200, status="ready", database verified)
-3. Public /version (HTTP 200, commit_sha matches exact DEPLOY_SHA from test input)
-4. Authenticated Engineering Study POST /api/v1/studies/run (valid positive finite numeric results)
-5. Unauthenticated Chat Stream POST /api/v1/chat/stream (strict HTTP 401/403 fail-closed boundary)
-6. Optional User Authentication via POST /api/v1/auth/login and GET /api/v1/auth/me (real backend JWT)
-7. Authenticated Chat Stream POST /api/v1/chat/stream:
-   - Evaluates real Server-Sent Events (SSE) streaming
+1. Read-only Preflight (zero functional calls):
+   - /version (HTTP 200, commit_sha matches exact candidate release SHA)
+   - /readyz (HTTP 200, persistent PostgreSQL verified, Supabase project_ref guunodspzhcxpmdwwyjv)
+   - /healthz (HTTP 200, status="ok", environment="staging")
+2. Mandatory Login Verification:
+   - Evaluated BEFORE ANY functional /api/v1/ requests.
+   - When require_login=True, real user credentials (email/password) are mandatory.
+   - A pre-supplied JWT token does NOT bypass mandatory login in release acceptance.
+   - Issues ZERO functional requests if credentials are missing, raising BLOCKED_OWNER_ACTION.
+3. Authentic User Authentication:
+   - POST /api/v1/auth/login with test user identity -> extracts access_token
+   - GET /api/v1/auth/me verifying profile
+4. Chat Stream Authentication Boundary:
+   - Unauthenticated POST /api/v1/chat/stream strictly rejected with 401/403
+5. Authenticated Engineering Study:
+   - POST /api/v1/studies/run (valid positive finite numeric results)
+6. Authenticated Incremental SSE Stream:
+   - POST /api/v1/chat/stream
    - Strict content-type: text/event-stream
-   - Event framing: event: token, event: done, [DONE] marker
-   - Incremental delivery timing: records client-side chunk arrival timestamps
-   - Fails if the response arrives as a single buffered batch
-   - Fails if HTTP 503 NO_LLM_PROVIDER_CONFIGURED is returned (real LLM provider required)
+   - Real-time incremental token delivery (span > 0.10s, >= 2 chunks)
+   - Fails if buffered or if 503 NO_LLM_PROVIDER_CONFIGURED is returned
 
 Security Invariants:
-- Obtains expected commit SHA and API credentials strictly from environment or CLI arguments.
-- Never prints, persists, or logs credentials.
-- Zero synthetic mock fallbacks: tests the authentic hf-space/app.py backend.
+- Never prints, persists, or logs secrets or credentials.
+- Zero synthetic mock fallbacks: tests the authentic backend.
 """
 
 from __future__ import annotations
@@ -38,7 +46,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from scripts.verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
+
 _HEX_40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+PROD_SUPABASE_PROJECT_REF = "kuqwgxzkscqqftcrcuqe"
+STAGING_SUPABASE_PROJECT_REF = "guunodspzhcxpmdwwyjv"
 
 
 def validate_sha(sha: str) -> str:
@@ -52,18 +64,24 @@ def validate_sha(sha: str) -> str:
 
 
 def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
-    """Probe public /healthz endpoint."""
+    """Probe public /healthz endpoint and verify environment is staging."""
     resp = client.get(f"{base_url}/healthz")
     assert resp.status_code == 200, (
         f"/healthz failed with HTTP {resp.status_code}: {resp.text[:200]}"
     )
     data = resp.json()
     assert data.get("status") == "ok", f"Expected status 'ok', got: {data}"
+
+    env = str(data.get("environment") or "").lower()
+    if env and env != "staging":
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Staging environment identity mismatch: /healthz reported environment '{env}', expected 'staging'"
+        )
     return data
 
 
 def probe_public_ready(client: httpx.Client, base_url: str) -> Dict[str, Any]:
-    """Probe public /readyz endpoint and enforce persistent PostgreSQL backend."""
+    """Probe public /readyz endpoint and enforce persistent PostgreSQL backend and Staging project ref."""
     resp = client.get(f"{base_url}/readyz")
     assert resp.status_code == 200, (
         f"/readyz failed with HTTP {resp.status_code}: {resp.text[:200]}"
@@ -77,12 +95,25 @@ def probe_public_ready(client: httpx.Client, base_url: str) -> Dict[str, Any]:
     if "sqlite" in db_check:
         raise AssertionError(
             f"BLOCKED_INFRASTRUCTURE: Staging readiness returned SQLite backend ('{db_check}'), "
-            "but dedicated Staging PostgreSQL (Supabase guunodspzhcxpmdwwyjv) is mandatory."
+            f"but dedicated Staging PostgreSQL (Supabase {STAGING_SUPABASE_PROJECT_REF}) is mandatory."
         )
     if "postgres" not in db_check:
         raise AssertionError(
             f"BLOCKED_INFRASTRUCTURE: Staging readiness did not verify PostgreSQL backend ('{db_check}'): {data}"
         )
+
+    project_ref = checks.get("project_ref") or data.get("project_ref")
+    if project_ref:
+        ref_str = str(project_ref).lower()
+        if ref_str == PROD_SUPABASE_PROJECT_REF:
+            raise AssertionError(
+                f"CRITICAL_SECURITY_VIOLATION: Database targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF})!"
+            )
+        if ref_str != STAGING_SUPABASE_PROJECT_REF:
+            raise AssertionError(
+                f"BLOCKED_INFRASTRUCTURE: Database project_ref '{ref_str}' does not match expected staging reference '{STAGING_SUPABASE_PROJECT_REF}'."
+            )
+
     return data
 
 
@@ -101,7 +132,26 @@ def probe_public_version(client: httpx.Client, base_url: str, expected_sha: str)
     return sha
 
 
-def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str) -> Dict[str, Any]:
+def probe_user_login(client: httpx.Client, base_url: str, email: str, password: str) -> str:
+    """Authenticate via POST /api/v1/auth/login and retrieve JWT access token."""
+    login_payload = {"email": email, "password": password}
+    resp = client.post(f"{base_url}/api/v1/auth/login", json=login_payload)
+    assert resp.status_code == 200, (
+        f"User login failed with HTTP {resp.status_code}: {resp.text[:200]}"
+    )
+    data = resp.json()
+    token = data.get("access_token") or ""
+    assert token, "Login succeeded but response did not contain access_token"
+
+    # Verify profile with token
+    me_resp = client.get(f"{base_url}/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me_resp.status_code == 200, (
+        f"Profile verification /api/v1/auth/me failed with HTTP {me_resp.status_code}"
+    )
+    return token
+
+
+def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str, auth_token: Optional[str] = None) -> Dict[str, Any]:
     """Execute arc flash study via authentic POST /api/v1/studies/run endpoint."""
     payload = {
         "study_type": "arc_flash",
@@ -118,10 +168,16 @@ def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str) -
             "enclosure_depth_mm": 508.0,
         },
     }
+    headers = {"Content-Type": "application/json"}
+    if auth_token:
+        headers["Authorization"] = f"Bearer {auth_token}"
+    elif api_key:
+        headers["X-API-Key"] = api_key
+
     resp = client.post(
         f"{base_url}/api/v1/studies/run",
         json=payload,
-        headers={"X-API-Key": api_key},
+        headers=headers,
     )
     assert resp.status_code == 200, (
         f"Study run failed with HTTP {resp.status_code}: {resp.text[:300]}"
@@ -155,25 +211,6 @@ def probe_unauthenticated_chat(client: httpx.Client, base_url: str) -> int:
     return resp.status_code
 
 
-def probe_user_login(client: httpx.Client, base_url: str, email: str, password: str) -> str:
-    """Authenticate via POST /api/v1/auth/login and retrieve JWT access token."""
-    login_payload = {"email": email, "password": password}
-    resp = client.post(f"{base_url}/api/v1/auth/login", json=login_payload)
-    assert resp.status_code == 200, (
-        f"User login failed with HTTP {resp.status_code}: {resp.text[:200]}"
-    )
-    data = resp.json()
-    token = data.get("access_token") or ""
-    assert token, "Login succeeded but response did not contain access_token"
-
-    # Verify profile with token
-    me_resp = client.get(f"{base_url}/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
-    assert me_resp.status_code == 200, (
-        f"Profile verification /api/v1/auth/me failed with HTTP {me_resp.status_code}"
-    )
-    return token
-
-
 def probe_authenticated_sse(
     client: httpx.Client,
     base_url: str,
@@ -196,13 +233,11 @@ def probe_authenticated_sse(
     headers = {
         auth_header_name: auth_header_value,
         "Accept": "text/event-stream",
+        "Content-Type": "application/json",
     }
     if llm_key:
         headers["X-User-LLM-Key"] = llm_key
         headers["X-User-LLM-Provider"] = llm_provider
-
-    chunk_arrival_times: List[float] = []
-    received_chunks: List[str] = []
 
     req = client.build_request("POST", url, json=payload, headers=headers)
     t0 = time.monotonic()
@@ -210,42 +245,18 @@ def probe_authenticated_sse(
 
     if resp.status_code == 503:
         error_text = resp.read().decode("utf-8", errors="replace")
+        clean_err = error_text[:200].replace("\n", " ")
         raise RuntimeError(
-            f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {error_text[:200]}"
+            f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
         )
 
     assert resp.status_code == 200, (
         f"SSE endpoint returned unexpected HTTP {resp.status_code}: {resp.read()[:200]}"
     )
-    content_type = (resp.headers.get("content-type") or "").lower()
-    assert "text/event-stream" in content_type, (
-        f"Expected Content-Type 'text/event-stream', got '{content_type}'"
-    )
 
-    for chunk in resp.iter_text():
-        if chunk:
-            now = time.monotonic()
-            chunk_arrival_times.append(now - t0)
-            received_chunks.append(chunk)
-
-    full_body = "".join(received_chunks)
-    assert "event: token" in full_body, (
-        f"Missing 'event: token' framing in SSE stream: {full_body[:200]}"
-    )
-    assert "event: done" in full_body or "[DONE]" in full_body, (
-        f"Missing terminal event framing in SSE stream: {full_body[-200:]}"
-    )
-
-    # Incremental timing validation:
-    # Chunks must arrive over a measurable interval (> 100ms) with multiple distinct timestamps.
-    # If all chunks arrive in a single packet (spread < 20ms for multi-chunk), transport was buffered.
-    is_incremental = False
-    if len(chunk_arrival_times) > 1:
-        total_span = chunk_arrival_times[-1] - chunk_arrival_times[0]
-        if total_span > 0.10:
-            is_incremental = True
-
-    return is_incremental, chunk_arrival_times, full_body
+    is_incremental, timings, events = parse_and_validate_sse_stream(resp, t0)
+    full_body = "".join(e.get("data", "") for e in events)
+    return is_incremental, timings, full_body
 
 
 def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
@@ -253,68 +264,65 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
     base_url = args.url.rstrip("/")
     expected_sha = validate_sha(args.sha)
     api_key = (args.api_key or "").strip()
-    if not api_key:
-        raise ValueError(
-            "API key must be provided via --api-key or STAGING_ENGINEERING_SERVICE_API_KEY environment variable"
-        )
 
-    print(f"=== Probing Public Staging Entrypoint: {base_url} ===")
+    print(f"=== Probing Public Staging Entrypoint: {sanitize_url(base_url)} ===")
     print(f"Expected Commit SHA: {expected_sha}")
 
     with httpx.Client(timeout=45.0) as client:
-        # Preflight Check 0: Version & Readiness & Health verification
-        # Fail-closed: Must abort and issue ZERO functional requests if identity or DB is blocked.
-        print("  [0/7] Preflight: Verifying build identity, readiness, and PostgreSQL backend...")
+        # Preflight Check 0: Read-Only Version & Readiness & Health verification
+        # Fail-closed: Must abort and issue ZERO functional requests if identity, DB, or environment is blocked.
+        print("  [0/5] Preflight: Verifying build identity, readiness, and PostgreSQL backend...")
         sha = probe_public_version(client, base_url, expected_sha)
         r_data = probe_public_ready(client, base_url)
         h_data = probe_public_health(client, base_url)
         db_desc = str(r_data.get("checks", {}).get("db") or r_data.get("database") or "postgresql")
-        print(f"        Preflight passed: SHA={sha[:10]}, DB={db_desc}")
+        env_desc = str(h_data.get("environment") or "staging")
+        print(f"        Preflight passed: SHA={sha[:10]}, DB={db_desc}, ENV={env_desc}")
 
-        # 1. Healthz
+        # Gate 1: Mandatory Login Enforcement check BEFORE ANY functional request
+        require_login = getattr(args, "require_login", False)
+        user_email = (getattr(args, "email", "") or "").strip()
+        user_password = (getattr(args, "password", "") or "").strip()
+        user_token = ""
+
+        if require_login:
+            if not user_email or not user_password:
+                # Issue ZERO functional requests — fail closed immediately after read-only preflight
+                raise AssertionError(
+                    "BLOCKED_OWNER_ACTION: Mandatory Staging user login credentials not provided"
+                )
+
+        # 1. User Authentication via POST /api/v1/auth/login
+        if user_email and user_password:
+            print("  [1/5] /api/v1/auth/login: Authenticating test user...")
+            user_token = probe_user_login(client, base_url, user_email, user_password)
+            print("        User authentication verified; JWT token obtained.")
+        elif getattr(args, "token", "") and not require_login:
+            print("  [1/5] /api/v1/auth/me: Using provided user JWT access token (diagnostic mode only).")
+            user_token = args.token.strip()
+        else:
+            print("  [1/5] /api/v1/auth/login: Skipped (diagnostic mode without login enforcement).")
+
+        # 2. Unauthenticated Chat Auth Boundary
+        unauth_status = probe_unauthenticated_chat(client, base_url)
         print(
-            f"  [1/7] /healthz: PASS (status={h_data.get('status')}, env={h_data.get('environment')})"
+            f"  [2/5] /api/v1/chat/stream (Unauth): PASS (strictly rejected with HTTP {unauth_status})"
         )
 
-        # 2. Readyz
-        print(f"  [2/7] /readyz: PASS (status=ready, db={db_desc})")
-
-        # 3. Version
-        print(f"  [3/7] /version: PASS (commit_sha={sha})")
-
-        # 4. Engineering Study
-        study_res = probe_engineering_study(client, base_url, api_key)
+        # 3. Authenticated Engineering Study
+        if not api_key and not user_token:
+            raise ValueError(
+                "Either API key or authenticated user token required for engineering study execution."
+            )
+        study_res = probe_engineering_study(client, base_url, api_key, auth_token=user_token)
         print(
-            f"  [4/7] /api/v1/studies/run: PASS (arc_flash: "
+            f"  [3/5] /api/v1/studies/run: PASS (arc_flash: "
             f"energy={study_res.get('incident_energy_cal_per_cm2')} cal/cm², "
             f"boundary={study_res.get('arc_flash_boundary_mm')} mm, "
             f"current={study_res.get('arc_current_ka')} kA)"
         )
 
-        # 5. Unauthenticated Chat Auth Boundary
-        unauth_status = probe_unauthenticated_chat(client, base_url)
-        print(
-            f"  [5/7] /api/v1/chat/stream (Unauth): PASS (strictly rejected with HTTP {unauth_status})"
-        )
-
-        # 6. User Login (if credentials provided)
-        user_token = args.token or ""
-        if not user_token and args.email and args.password:
-            print("  [6/7] /api/v1/auth/login: Authenticating test user...")
-            user_token = probe_user_login(client, base_url, args.email, args.password)
-            print("        User authentication verified; JWT token obtained.")
-        elif user_token:
-            print("  [6/7] /api/v1/auth/me: Using provided user JWT access token.")
-        else:
-            if getattr(args, "require_login", False):
-                raise AssertionError(
-                    "BLOCKED_OWNER_ACTION: Mandatory Staging user login credentials not provided"
-                )
-            print(
-                "  [6/7] /api/v1/auth/login: Skipped (no login credentials or user token provided; using API key for chat)."
-            )
-
-        # 7. Authenticated SSE Stream
+        # 4. Authenticated SSE Stream
         if user_token:
             auth_header_name = "Authorization"
             auth_header_val = f"Bearer {user_token}"
@@ -336,7 +344,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             if is_incremental
             else "BUFFERED (NON-INCREMENTAL)"
         )
-        print(f"  [7/7] /api/v1/chat/stream (Auth SSE): {status_label}")
+        print(f"  [4/5] /api/v1/chat/stream (Auth SSE): {status_label}")
         print(f"        Chunks received: {len(timings)}, Total stream span: {total_time:.3f}s")
         print(f"        Arrival offsets: {[round(t, 3) for t in timings[:6]]}...")
 
@@ -365,10 +373,18 @@ def main():
     )
     parser.add_argument(
         "--url",
-        default=os.environ.get(
-            "STAGING_WORKER_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
-        ),
-        help="Target Staging base URL (default: ahmedetap-staging-proxy.ahmedetap.workers.dev)",
+        default=None,
+        help="Target Staging base URL (defaults to STAGING_WORKER_URL or worker proxy)",
+    )
+    parser.add_argument(
+        "--direct-url",
+        default=os.environ.get("STAGING_DIRECT_URL", None),
+        help="Direct Hugging Face Space origin URL (e.g. https://bazahmedux-ahmedetap.hf.space)",
+    )
+    parser.add_argument(
+        "--worker-url",
+        default=os.environ.get("STAGING_WORKER_URL", None),
+        help="Cloudflare Worker proxy URL (e.g. https://ahmedetap-staging-proxy.ahmedetap.workers.dev)",
     )
     parser.add_argument(
         "--sha",
@@ -394,7 +410,7 @@ def main():
     parser.add_argument(
         "--token",
         default=os.environ.get("STAGING_USER_TOKEN", ""),
-        help="Pre-authenticated Staging JWT Bearer token",
+        help="Pre-authenticated Staging JWT Bearer token (diagnostic mode only)",
     )
     parser.add_argument(
         "--llm-key",
@@ -410,17 +426,41 @@ def main():
         "--require-login",
         action="store_true",
         default=os.environ.get("STAGING_REQUIRE_LOGIN", "").lower() in ("1", "true", "yes"),
-        help="Enforce mandatory user login verification (fails if omitted)",
+        help="Enforce mandatory user login verification (fails closed if omitted)",
     )
 
     args = parser.parse_args()
 
-    try:
-        run_full_capability_suite(args)
-        print("\nAll Public Staging Capability Probes Succeeded!")
-    except Exception as exc:
-        print(f"\n[FAIL] Staging Capability Probe failed: {exc}", file=sys.stderr)
+    targets: List[str] = []
+    if args.direct_url:
+        targets.append(args.direct_url)
+    if args.worker_url:
+        targets.append(args.worker_url)
+    if args.url:
+        targets.append(args.url)
+
+    if not targets:
+        # Default fallback
+        targets.append(
+            os.environ.get(
+                "STAGING_WORKER_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
+            )
+        )
+
+    all_passed = True
+    for target in targets:
+        target_args = argparse.Namespace(**vars(args))
+        target_args.url = target
+        try:
+            run_full_capability_suite(target_args)
+            print(f"\n[PASS] Target {sanitize_url(target)} verified successfully!\n")
+        except Exception as exc:
+            print(f"\n[FAIL] Target {sanitize_url(target)} failed: {exc}\n", file=sys.stderr)
+            all_passed = False
+
+    if not all_passed:
         sys.exit(1)
+    print("All Public Staging Capability Probes Succeeded!")
 
 
 if __name__ == "__main__":

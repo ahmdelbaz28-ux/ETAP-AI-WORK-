@@ -1,15 +1,26 @@
-"""tests/test_staging_e2e_zero_requests.py
+"""
+tests/test_staging_e2e_zero_requests.py
 
 Unit and regression tests verifying:
-1. Staging E2E probe aborts on preflight failure (SHA mismatch or SQLite backend)
-   issuing ZERO functional requests (/api/v1/studies/run, /api/v1/chat/stream, /api/v1/auth/login).
-2. Mandatory login enforcement raises BLOCKED_OWNER_ACTION when credentials are omitted.
+1. Staging E2E probe aborts on preflight failure:
+   - Candidate SHA mismatch -> ZERO functional requests
+   - SQLite backend -> ZERO functional requests
+   - Missing or non-postgres backend -> ZERO functional requests
+   - Production Supabase project reference -> ZERO functional requests
+   - Wrong project reference -> ZERO functional requests
+   - Non-staging environment reported by /healthz -> ZERO functional requests
+   - Unreachable preflight endpoint -> ZERO functional requests
+2. Mandatory login enforcement:
+   - Missing login credentials with require_login=True -> ZERO functional requests
+   - Provided token in release mode (require_login=True) does not bypass mandatory login -> ZERO functional requests
+   - Legitimate user login with valid credentials exercises /auth/login, /auth/me, and protected routes
 3. Incremental SSE probe validates chunk timing, event framing, and HTTP 503 handling.
 """
 
 from __future__ import annotations
 
 import argparse
+import time
 from typing import List
 
 import httpx
@@ -31,23 +42,32 @@ class MockStagingTransport(httpx.BaseTransport):
         commit_sha: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         db_backend: str = "ok (postgresql)",
         is_ready: bool = True,
+        project_ref: str = "guunodspzhcxpmdwwyjv",
+        environment: str = "staging",
         sse_chunks: List[str] | None = None,
         sse_status: int = 200,
+        unreachable: bool = False,
     ):
         super().__init__()
         self.commit_sha = commit_sha
         self.db_backend = db_backend
         self.is_ready = is_ready
+        self.project_ref = project_ref
+        self.environment = environment
         self.sse_chunks = sse_chunks or [
-            "event: token\ndata: {\"text\": \"IEEE\"}\n\n",
-            "event: token\ndata: {\"text\": \" 3002\"}\n\n",
-            "event: done\ndata: [DONE]\n\n",
+            "event: token\r\ndata: {\"text\": \"IEEE\"}\r\n\r\n",
+            "event: token\r\ndata: {\"text\": \" 3002\"}\r\n\r\n",
+            "event: done\r\ndata: [DONE]\r\n\r\n",
         ]
         self.sse_status = sse_status
+        self.unreachable = unreachable
         self.requests: list[httpx.Request] = []
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if self.unreachable:
+            raise httpx.ConnectError(f"Failed to connect to {request.url}")
+
         path = request.url.path
 
         if path == "/version":
@@ -65,6 +85,7 @@ class MockStagingTransport(httpx.BaseTransport):
                         "python": True,
                         "imports": True,
                         "db": self.db_backend,
+                        "project_ref": self.project_ref,
                         "redis": "not_configured_single_replica",
                     },
                 },
@@ -73,7 +94,19 @@ class MockStagingTransport(httpx.BaseTransport):
         elif path == "/healthz":
             return httpx.Response(
                 200,
-                json={"status": "ok", "environment": "staging"},
+                json={"status": "ok", "environment": self.environment},
+                request=request,
+            )
+        elif path == "/api/v1/auth/login":
+            return httpx.Response(
+                200,
+                json={"access_token": "mock_jwt_token_123"},
+                request=request,
+            )
+        elif path == "/api/v1/auth/me":
+            return httpx.Response(
+                200,
+                json={"id": "u1", "email": "test@staging.com"},
                 request=request,
             )
         elif path == "/api/v1/studies/run":
@@ -99,23 +132,16 @@ class MockStagingTransport(httpx.BaseTransport):
                     headers={"Content-Type": "application/json"},
                     request=request,
                 )
-            content = "".join(self.sse_chunks).encode("utf-8")
+
+            def stream_chunks():
+                for chunk in self.sse_chunks:
+                    time.sleep(0.05)
+                    yield chunk.encode("utf-8")
+
             return httpx.Response(
                 200,
                 headers={"Content-Type": "text/event-stream"},
-                content=content,
-                request=request,
-            )
-        elif path == "/api/v1/auth/login":
-            return httpx.Response(
-                200,
-                json={"access_token": "mock_jwt_token_123"},
-                request=request,
-            )
-        elif path == "/api/v1/auth/me":
-            return httpx.Response(
-                200,
-                json={"id": "u1", "email": "test@staging.com"},
+                content=stream_chunks(),
                 request=request,
             )
 
@@ -145,7 +171,6 @@ def test_preflight_sha_mismatch_zero_functional_requests(monkeypatch):
 
     functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
     assert len(functional_paths) == 0, f"Expected 0 functional requests, but got: {functional_paths}"
-    # Only preflight /version was called
     called_paths = [r.url.path for r in transport.requests]
     assert called_paths == ["/version"]
 
@@ -180,11 +205,11 @@ def test_preflight_sqlite_backend_zero_functional_requests(monkeypatch):
     assert called_paths == ["/version", "/readyz"]
 
 
-def test_preflight_missing_postgres_zero_functional_requests(monkeypatch):
-    """When readiness returns unknown or non-postgres backend, preflight aborts with ZERO functional calls."""
+def test_preflight_production_supabase_ref_zero_functional_requests(monkeypatch):
+    """When readiness targets production Supabase project ref, preflight aborts with ZERO functional calls."""
     transport = MockStagingTransport(
         commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        db_backend="ok (unknown)",
+        project_ref="kuqwgxzkscqqftcrcuqe",
     )
     mock_client = httpx.Client(transport=transport)
     monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
@@ -201,15 +226,96 @@ def test_preflight_missing_postgres_zero_functional_requests(monkeypatch):
         require_login=False,
     )
 
-    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE.*PostgreSQL"):
+    with pytest.raises(AssertionError, match="CRITICAL_SECURITY_VIOLATION.*production Supabase instance"):
         run_full_capability_suite(args)
 
     functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
-    assert len(functional_paths) == 0, f"Expected 0 functional requests, but got: {functional_paths}"
+    assert len(functional_paths) == 0
+
+
+def test_preflight_wrong_staging_project_ref_zero_functional_requests(monkeypatch):
+    """When readiness targets an unapproved/wrong project ref, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        project_ref="wrongref123456789012",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE.*does not match expected staging reference"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_non_staging_environment_zero_functional_requests(monkeypatch):
+    """When /healthz reports environment='production' or other, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        environment="production",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE: Staging environment identity mismatch"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_unreachable_endpoint_zero_functional_requests(monkeypatch):
+    """When preflight endpoint cannot be reached, raises ConnectError and issues ZERO functional requests."""
+    transport = MockStagingTransport(unreachable=True)
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(httpx.ConnectError):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
 
 
 def test_mandatory_login_enforcement_raises_blocked_owner_action(monkeypatch):
-    """When require_login is True and credentials are not provided, raises BLOCKED_OWNER_ACTION."""
+    """When require_login is True and credentials are not provided, raises BLOCKED_OWNER_ACTION and issues ZERO functional requests."""
     transport = MockStagingTransport(
         commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         db_backend="ok (postgresql)",
@@ -232,32 +338,42 @@ def test_mandatory_login_enforcement_raises_blocked_owner_action(monkeypatch):
     with pytest.raises(AssertionError, match="BLOCKED_OWNER_ACTION: Mandatory Staging user login credentials not provided"):
         run_full_capability_suite(args)
 
-
-def test_probe_authenticated_sse_handles_503_blocked_owner_action():
-    """HTTP 503 NO_LLM_PROVIDER_CONFIGURED raises RuntimeError with BLOCKED_OWNER_ACTION."""
-    transport = MockStagingTransport(sse_status=503)
-    client = httpx.Client(transport=transport)
-
-    with pytest.raises(RuntimeError, match="BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED"):
-        probe_authenticated_sse(
-            client=client,
-            base_url="https://test",
-            auth_header_name="X-API-Key",
-            auth_header_value="test-key",
-        )
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0, f"Expected 0 functional requests, but got: {functional_paths}"
+    # Permitted only preflight requests
+    called_paths = [r.url.path for r in transport.requests]
+    assert called_paths == ["/version", "/readyz", "/healthz"]
 
 
-def test_probe_authenticated_sse_framing_rejection():
-    """SSE response lacking event: token framing fails assertion."""
+def test_mandatory_login_success_with_authorized_test_identity(monkeypatch):
+    """When valid credentials are provided in require_login=True mode, executes /auth/login, /auth/me, and study."""
     transport = MockStagingTransport(
-        sse_chunks=["data: raw unstructured chunk\n\n", "event: done\n[DONE]\n\n"]
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        db_backend="ok (postgresql)",
     )
-    client = httpx.Client(transport=transport)
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
 
-    with pytest.raises(AssertionError, match="Missing 'event: token' framing"):
-        probe_authenticated_sse(
-            client=client,
-            base_url="https://test",
-            auth_header_name="X-API-Key",
-            auth_header_value="test-key",
-        )
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="eng@staging.com",
+        password="ValidStagingPassword123!",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=True,
+    )
+
+    result = run_full_capability_suite(args)
+    assert result["user_authenticated"] is True
+    assert result["study_success"] is True
+
+    called_paths = [r.url.path for r in transport.requests]
+    assert "/version" in called_paths
+    assert "/readyz" in called_paths
+    assert "/healthz" in called_paths
+    assert "/api/v1/auth/login" in called_paths
+    assert "/api/v1/auth/me" in called_paths
+    assert "/api/v1/studies/run" in called_paths

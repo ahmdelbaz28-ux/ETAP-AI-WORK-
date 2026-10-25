@@ -1,15 +1,15 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-25T11:44:26.603070+00:00`
-- **Audit Run End:** `2026-10-25T11:46:16.420991+00:00`
-- **Candidate Release SHA:** `3b3ccb17e`
-- **Tested Source Revision (SHA):** `3b3ccb17e`
-- **Report Generation Source SHA:** `3b3ccb17e477032a8aa5571cc4e2b704f5dee702`
-- **Report Artifact Commit SHA:** `3b3ccb17e`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
+- **Audit Run Start:** `2026-10-25T13:40:18.375691+00:00`
+- **Audit Run End:** `2026-10-25T13:42:08.846624+00:00`
+- **Candidate Release SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
+- **Tested Source Revision (SHA):** `388d4270eeed395629d4749ac12fb2275113d71c`
+- **Report Generation Source SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
+- **Report Artifact Commit SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `d566a2e0b17e9fac531cd1cddb5f6b0f9b335dad`, DB: `ok (sqlite)`, Ref: `unknown`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `d566a2e0b17e9fac531cd1cddb5f6b0f9b335dad`, DB: `ok (sqlite)`, Ref: `unknown`)
 - **Deployment Identity Status:** `BLOCKED_DEPLOYMENT_IDENTITY`
-- **Database Backend Status:** `BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (running sqlite)`
+- **Database Backend Status:** `BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (Direct: ok (sqlite), Worker: ok (sqlite))`
 - **Total Registry Capabilities:** `28`
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
 
@@ -17,7 +17,7 @@
 
 | # | Capability ID | Category | Standard Scope & Compliance | Evidence Category | Local Engine | Direct Space | Worker Proxy | Result Status |
 |---|---------------|----------|-----------------------------|-------------------|--------------|--------------|--------------|---------------|
-| 1 | `load_flow` | `production_study` | IEEE 3002.7-2018 (AC/DC Newton-Raph (IEEE 3002.7-2018) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
+| 1 | `load_flow` | `production_study` | IEEE 3002.7-2018 (AC/DC Newton-Raph (IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 2 | `short_circuit` | `production_study` | IEC 60909-0:2016 Initial Symmetrica (IEC 60909-0:2016) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 3 | `arc_flash` | `production_study` | IEEE 1584-2018 Annex D Parametric H (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
 | 4 | `protection_coordination` | `production_study` | IEC 60255-151 (Standard Inverse, Ve (IEC 60255-151) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | **BLOCKED_DEPLOYMENT_IDENTITY** (HTTP N/A) | `BLOCKED_DEPLOYMENT_IDENTITY` |
@@ -53,6 +53,6 @@
 
 ## Mandatory Acceptance Gates & Blockers
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
-- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (3b3ccb17e)
-- **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports sqlite; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
+- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (d566a2e0b1) differs from Candidate Release (388d4270ee)
+- **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports ok (sqlite); persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
 - **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)`
