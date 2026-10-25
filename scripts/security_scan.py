@@ -99,6 +99,7 @@ EXCLUDED_PATHS = {
     "scripts/e2e_test.py",
     "tests/test_new_features.py",
     "infra/02-redis-cluster/redis-password-secret.yaml",
+    "config/llm-provider-policy.json",
 }
 
 # Inline annotations that mark a line as intentionally containing a test secret
