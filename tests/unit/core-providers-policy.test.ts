@@ -11,6 +11,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { BUILTIN_MODELS } from '../../src/core/config.js';
 import {
   POLICY_PROVIDERS,
   PROVIDER_POLICY,
@@ -48,6 +49,25 @@ describe('M4.5: provider policy is the single decision point', () => {
 
   it('passes the startup drift check against src/core/config.ts', () => {
     expect(() => assertPolicyConsistency()).not.toThrow();
+  });
+
+  it('keeps BUILTIN_MODELS in step with the policy default model', () => {
+    const edgeProviders = (PROVIDER_POLICY.providers ?? []).filter(
+      (p) => p.enabled && (p.surfaces ?? []).includes(EDGE_SURFACE),
+    );
+    expect(edgeProviders.length).toBeGreaterThan(0);
+
+    for (const entry of edgeProviders) {
+      expect(BUILTIN_MODELS[entry.id]).toBe(entry.default_model);
+    }
+  });
+
+  it('fails the drift check when the policy moves a provider to a new model', () => {
+    const drifted = clonePolicy();
+    const openai = drifted.providers.find((p) => p.id === 'openai')!;
+    openai.default_model = 'policy-chosen-model';
+
+    expect(() => assertPolicyConsistency(drifted)).toThrowError(/provider model drift/);
   });
 
   it('fails the drift check when the policy declares an unknown provider', () => {

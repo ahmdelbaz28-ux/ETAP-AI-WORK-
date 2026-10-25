@@ -48,6 +48,11 @@ export interface ProviderKeyTestResult {
   success: boolean;
   message: string;
   model?: string;
+  provider?: string;
+  /** Machine-readable outcome (`ok`, `invalid_key`, `network`, …). */
+  reason?: string;
+  /** Model ids discovered by the probe — offered as suggestions in the UI. */
+  sample_models?: string[];
 }
 
 export interface SaveProviderKeyInput {
@@ -103,13 +108,18 @@ export async function deleteProviderKey(
 /**
  * Test a stored key. The backend performs the minimal provider API call —
  * no provider request is made from the browser.
+ *
+ * When `input` carries an unsaved key (and, for custom endpoints, the base
+ * URL / model), the backend probes that configuration WITHOUT storing it, so
+ * a user can validate a new endpoint before saving it.
  */
 export async function testProviderKey(
   provider: string,
+  input?: { api_key?: string; base_url?: string; model_name?: string },
 ): Promise<{ success: boolean; data: ProviderKeyTestResult }> {
   return request<{ success: boolean; data: ProviderKeyTestResult }>(
     `/api/v1/settings/keys/${encodeURIComponent(provider)}/test`,
-    { method: "POST", body: JSON.stringify({}) },
+    { method: "POST", body: JSON.stringify(input ?? {}) },
   );
 }
 

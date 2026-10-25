@@ -61,8 +61,8 @@ import {
   setEncryptedSettings,
 } from "../../lib/api-config";
 import { isElectronRuntime, testProviderConnection } from "../../lib/llm-chat";
+import { useProviderCatalog } from "../../lib/provider-catalog";
 import { type ProviderKeyConfig, listProviderKeys, testProviderKey } from "../../lib/provider-keys";
-import { POPULAR_PROVIDERS } from "../../lib/providers";
 
 export interface ProvidersTabProps {
   readonly children?: ReactNode;
@@ -111,6 +111,10 @@ export function ProvidersTab({ children, notify: notifyProp }: Readonly<Provider
 
   const isElectron = isElectronRuntime();
   const [activeSubTab, setActiveSubTab] = useState<"llm" | "vision">("llm");
+
+  // The provider list is served by the backend catalog
+  // (config/llm-provider-policy.json) — never a hard-coded list in the UI.
+  const { providers: POPULAR_PROVIDERS } = useProviderCatalog();
 
   // Server-side LLM keys (fetched from backend)
   const [serverKeys, setServerKeys] = useState<Record<string, ProviderKeyConfig>>({});
@@ -991,7 +995,7 @@ export function ProvidersTab({ children, notify: notifyProp }: Readonly<Provider
                   </label>
                   <Input
                     id="vision-model-input"
-                    placeholder="e.g. gpt-4o, vit-base"
+                    placeholder="e.g. gpt-5.5, vit-base"
                     value={visionForm.modelName}
                     onChange={(e) =>
                       setVisionForm((prev) => ({ ...prev, modelName: e.target.value }))

@@ -15,9 +15,10 @@
  */
 
 import { POPULAR_PROVIDERS } from "./providers";
+import { ensureProviderCatalog } from "./provider-catalog";
 import { redactSecrets } from "./llm-utils";
 import { apiUrl, getCachedSettings } from "./api-config";
-import { testProviderKey } from "./provider-keys";
+import { listProviderKeys, testProviderKey } from "./provider-keys";
 import { getAuthToken, getCsrfToken } from "./tokenStorage";
 import { ensureCsrfToken } from "./api";
 
@@ -170,6 +171,8 @@ export async function chatWithLLM(
   config?: Partial<ProviderConfig>,
   signal?: AbortSignal,
 ): Promise<ChatResult> {
+  // The provider list comes from the backend catalog — make sure it is loaded.
+  await ensureProviderCatalog().catch(() => undefined);
   // SonarCloud typescript:S6582: use optional chain for cleaner null-safe access.
   const activeProvider = getActiveProvider();
   const provider = config && activeProvider ? { ...activeProvider, ...config } : activeProvider;
@@ -427,6 +430,8 @@ async function testCustomOpenAi(settings: Record<string, any>): Promise<TestResu
 }
 
 export async function testProviderConnection(providerId: string): Promise<TestResult> {
+  // The provider list comes from the backend catalog — make sure it is loaded.
+  await ensureProviderCatalog().catch(() => undefined);
   if (!isElectronRuntime() && (await isServerChatStreamEnabled())) {
     try {
       const res = await testProviderKey(providerId);
@@ -453,8 +458,10 @@ export async function testProviderConnection(providerId: string): Promise<TestRe
   if (!providerDef) {
     return {
       success: false,
-      message: `Unknown provider: ${providerId}`,
-      errorCode: "UNKNOWN_PROVIDER",
+      message:
+        `Provider '${providerId}' is not part of the deployed provider catalog. ` +
+        `Configured providers: ${POPULAR_PROVIDERS.map((p) => p.id).join(", ") || "(none)"}.`,
+      errorCode: "PROVIDER_NOT_IN_CATALOG",
     };
   }
 
@@ -1152,6 +1159,8 @@ export const CHAT_STREAM_TIMEOUT_MS = 15000;
  * securely by api/chat_stream.py without server logging.
  */
 async function createServerChatHeaders(): Promise<Record<string, string>> {
+  // The provider list comes from the backend catalog — make sure it is loaded.
+  await ensureProviderCatalog().catch(() => undefined);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -1206,6 +1215,45 @@ export interface ServerChatStreamOptions {
   stopSequences?: string[];
 }
 
+// ── Server-side provider selection ───────────────────────────────────────────
+// The server resolves the credential (server env key or the encrypted BYOK
+// store). The browser only tells it WHICH provider to use — never a key.
+const SERVER_PROVIDER_CACHE_MS = 30_000;
+let _serverProviderCache: { id: string; at: number } | null = null;
+
+/**
+ * Resolve the provider id the server should use for a chat stream.
+ *
+ * Order: the locally configured active provider (Electron legacy), then the
+ * server's active stored key (web mode — the browser never sees the key).
+ */
+export async function resolveServerChatProviderId(): Promise<string | undefined> {
+  const configured = getSettings().PROVIDER_ACTIVE_PROVIDER_ID;
+  if (configured) return configured;
+
+  const now = Date.now();
+  if (_serverProviderCache && now - _serverProviderCache.at < SERVER_PROVIDER_CACHE_MS) {
+    return _serverProviderCache.id || undefined;
+  }
+
+  try {
+    const resp = await listProviderKeys();
+    const active = Object.values(resp.data || {})
+      .filter((entry) => entry.is_active)
+      .sort((a, b) => a.provider.localeCompare(b.provider));
+    const id = active[0]?.provider || "";
+    _serverProviderCache = { id, at: now };
+    return id || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Clear the cached server provider selection (used by tests). */
+export function resetServerChatProviderCache(): void {
+  _serverProviderCache = null;
+}
+
 async function prepareServerChatRequest(
   messages: ChatMessage[],
   signalOrOptions?: AbortSignal | ServerChatStreamOptions,
@@ -1222,10 +1270,13 @@ async function prepareServerChatRequest(
   const headers = await createServerChatHeaders();
   const { controller, cleanup } = createTimeoutController(signal);
 
+  const provider = await resolveServerChatProviderId();
+
   const body = JSON.stringify({
     session_id: getChatSessionId(),
     messages,
     project_id: resolvedProjectId || undefined,
+    provider: provider || undefined,
     max_tokens: maxTokens,
     stop: stopSequences,
   });
