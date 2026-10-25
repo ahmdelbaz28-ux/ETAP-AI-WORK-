@@ -35,7 +35,7 @@ Environment variables:
     LANGFUSE_PUBLIC_KEY         pk-lf-...
     LANGFUSE_SECRET_KEY         sk-lf-...
     LANGFUSE_BASE_URL           https://cloud.langfuse.com (default)
-    LANGFUSE_DEFAULT_MODEL      gpt-4o (default)
+    LANGFUSE_DEFAULT_MODEL      gpt-5.5 (default)
     LANGFUSE_ENABLED            "false" to explicitly disable
     LANGFUSE_TIMEOUT            per-call timeout seconds (default 5.0)
     LANGFUSE_MAX_CAPTURE_CHARS  max chars of input/output to capture
@@ -98,7 +98,7 @@ class LangfuseTracker:
         self.public_key = os.getenv("LANGFUSE_PUBLIC_KEY", "")
         self.secret_key = os.getenv("LANGFUSE_SECRET_KEY", "")
         self.base_url = os.getenv("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
-        self.default_model = os.getenv("LANGFUSE_DEFAULT_MODEL", "gpt-4o")
+        self.default_model = os.getenv("LANGFUSE_DEFAULT_MODEL", "gpt-5.5")
         # Handle float strings (e.g. "5.0") — HF Space sets LANGFUSE_TIMEOUT="5.0"
         # int("5.0") raises ValueError; int(float("5.0")) returns 5.
         self.timeout = int(float(os.getenv("LANGFUSE_TIMEOUT", "5")))
