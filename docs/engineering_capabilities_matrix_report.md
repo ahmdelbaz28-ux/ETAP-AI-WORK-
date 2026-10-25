@@ -1,10 +1,10 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-25T09:10:28.866346+00:00`
-- **Audit Run End:** `2026-10-25T09:12:18.227850+00:00`
-- **Candidate Release SHA:** `879573209f7b672ebf7823c3cd2256d08f7365fe`
-- **Tested Source Revision (SHA):** `879573209f7b672ebf7823c3cd2256d08f7365fe`
-- **Report Artifact Commit SHA:** `879573209f7b672ebf7823c3cd2256d08f7365fe`
+- **Audit Run Start:** `2026-10-25T09:59:11.135956+00:00`
+- **Audit Run End:** `2026-10-25T10:01:00.627828+00:00`
+- **Candidate Release SHA:** `ff277870875d7ed107a3fe6426842e172c777938`
+- **Tested Source Revision (SHA):** `ff277870875d7ed107a3fe6426842e172c777938`
+- **Report Artifact Commit SHA:** `ff277870875d7ed107a3fe6426842e172c777938`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `ee64fba9d342e2f0bd22cab82f0146727309cee9`)
 - **Deployment Identity Status:** `BLOCKED_DEPLOYMENT_IDENTITY`
@@ -52,6 +52,6 @@
 
 ## Mandatory Acceptance Gates & Blockers
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
-- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (879573209f)
+- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (ee64fba9d3) differs from Candidate Release (ff27787087)
 - **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports sqlite; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
 - **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)`
