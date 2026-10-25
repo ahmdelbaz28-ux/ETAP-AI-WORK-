@@ -17,10 +17,10 @@ from api.database import init_db, sanitize_database_url_for_logging
 
 def test_sanitize_database_url_masks_password_and_token():
     # 1. PostgreSQL pooler URL with password
-    raw_pg = "postgresql+asyncpg://postgres.guunodspzhcxpmdwwyjv:SuperSecretPass999!@aws-0-eu-central-1.pooler.supabase.com:6543/postgres"
+    raw_pg = "postgresql+asyncpg://postgres.test_project:SyntheticPass123!@mock-db-pooler.example.internal:6543/postgres"
     sanitized = sanitize_database_url_for_logging(raw_pg)
-    assert "SuperSecretPass999!" not in sanitized
-    assert "aws-0-eu-central-1.pooler.supabase.com:6543/postgres" in sanitized
+    assert "SyntheticPass123!" not in sanitized
+    assert "mock-db-pooler.example.internal:6543/postgres" in sanitized
     assert "[postgres:***]@" in sanitized
 
     # 2. SQLite URL with query params or tokens
