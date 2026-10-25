@@ -19,7 +19,6 @@ Security & Compliance:
 from __future__ import annotations
 
 import logging
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -77,19 +76,16 @@ router = APIRouter(
 TOOL_NAME = "etap_draw"
 RISK_CLASS = "high"
 FLAG_KEY = "etap_rest_draw"
-ENV_FLAG_OVERRIDE = "FEATURE_FLAG_ETAP_REST_DRAW"
+
 
 
 def is_draw_enabled() -> bool:
-    """Stored-flag gate with env override. Default deny in EVERY environment.
-
-    NOTE: deliberately NOT using ``is_feature_enabled`` — that helper returns
-    True in dev/test regardless of the stored value, which would leave this
-    high-risk draw path open wherever tests run.
+    """Stored-flag gate. Default deny in EVERY environment.
+    
+    Only the stored feature flag status is checked — no environment variable
+    override. This ensures the high-risk ETAP draw path can only be enabled
+    through the proper administrative flag management interface.
     """
-    override = os.getenv(ENV_FLAG_OVERRIDE)
-    if override is not None:
-        return override.strip().lower() in ("1", "true", "yes", "on")
     try:
         from api.feature_flags import _load_flags
 
@@ -640,14 +636,15 @@ async def get_draw_status(
 # ---------------------------------------------------------------------------
 
 FLAG_FULL_NETWORK = "etap_draw_full_network"
-ENV_FLAG_FULL_NETWORK_OVERRIDE = "FEATURE_FLAG_ETAP_DRAW_FULL_NETWORK"
 
 
 def is_full_network_draw_enabled() -> bool:
-    """Stored-flag gate with env override. Default deny in EVERY environment."""
-    override = os.getenv(ENV_FLAG_FULL_NETWORK_OVERRIDE)
-    if override is not None:
-        return override.strip().lower() in ("1", "true", "yes", "on")
+    """Stored-flag gate. Default deny in EVERY environment.
+
+    Only the stored feature flag status is checked — no environment variable
+    override. This ensures the high-risk ETAP draw path can only be enabled
+    through the proper administrative flag management interface.
+    """
     try:
         from api.feature_flags import _load_flags
 
