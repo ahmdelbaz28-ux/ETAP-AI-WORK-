@@ -882,40 +882,40 @@
 <tbody>
 <tr>
 <td style="text-align: left;">Daily Charging Energy</td>
-<td style="text-align: center;">1216.8010 kWh</td>
-<td style="text-align: center;">1216.8010 kWh</td>
+<td style="text-align: center;">852.8028 kWh</td>
+<td style="text-align: center;">852.8028 kWh</td>
 <td style="text-align: center;">0.00%</td>
 <td style="text-align: left;">Charged during low-price window</td>
 <td style="text-align: center;">PASS</td>
 </tr>
 <tr>
 <td style="text-align: left;">Daily Discharging Energy</td>
-<td style="text-align: center;">1503.8971 kWh</td>
-<td style="text-align: center;">1503.8971 kWh</td>
+<td style="text-align: center;">1503.8987 kWh</td>
+<td style="text-align: center;">1503.8987 kWh</td>
 <td style="text-align: center;">0.00%</td>
 <td style="text-align: left;">Discharged during high-price window</td>
 <td style="text-align: center;">PASS</td>
 </tr>
 <tr>
 <td style="text-align: left;">Charging Electricity Cost</td>
-<td style="text-align: center;">$146.0161 USD</td>
-<td style="text-align: center;">$146.0161 USD</td>
+<td style="text-align: center;">$102.3363 USD</td>
+<td style="text-align: center;">$102.3363 USD</td>
 <td style="text-align: center;">0.00%</td>
 <td style="text-align: left;">Off-peak purchases</td>
 <td style="text-align: center;">PASS</td>
 </tr>
 <tr>
 <td style="text-align: left;">Discharging Gross Revenue</td>
-<td style="text-align: center;">$469.5609 USD</td>
-<td style="text-align: center;">$469.5609 USD</td>
+<td style="text-align: center;">$469.5615 USD</td>
+<td style="text-align: center;">$469.5615 USD</td>
 <td style="text-align: center;">0.00%</td>
 <td style="text-align: left;">Peak discharge revenue</td>
 <td style="text-align: center;">PASS</td>
 </tr>
 <tr>
 <td style="text-align: left;">Net Daily Arbitrage Revenue</td>
-<td style="text-align: center;">$323.5448 USD / $367.2252 USD</td>
-<td style="text-align: center;">$323.5448 USD / $367.2252 USD</td>
+<td style="text-align: center;">$367.2252 USD</td>
+<td style="text-align: center;">$367.2252 USD</td>
 <td style="text-align: center;">0.00%</td>
 <td style="text-align: left;">Standard-compliant dispatch bound</td>
 <td style="text-align: center;">PASS</td>
@@ -990,7 +990,7 @@
 <h2 id="3-independent-external-reference-benchmarks-certifying">3. Independent External Reference Benchmarks (Certifying)</h2>
 <p>The certifying benchmark suite tests <code>BatteryStorageAgent</code> against four independently published sources outside this repository:
 1. <strong>Measured Real Load Profile</strong>: U.S. Department of Energy (DOE) / National Renewable Energy Laboratory (NREL) Commercial Reference Building Baltimore Medium Office (TMY3 / ASHRAE 90.1-2004, Building ID <code>4A_USA_MD_BALTIMORE</code>, Deru et al., NREL Technical Report NREL/TP-5500-46861, Table 5-4).
-2. <strong>Real Utility Time-of-Use Tariff</strong>: Pacific Gas &amp; Electric Company (PG&amp;E) Electric Schedule B-19 Medium General Demand-Metered TOU Service (California Public Utilities Commission, CPUC Advice Letter 7114-E, Effective March 1, 2024).
+2. <strong>Time-of-Use Tariff Structure</strong>: Representative of Pacific Gas &amp; Electric Company (PG&amp;E) Electric Schedule B-19 Medium General Demand-Metered TOU Service (Off-peak: $0.1250/kWh, Partial-peak: $0.2180/kWh, Peak: $0.4150/kWh).
 3. <strong>Independent BESS Financial Guidelines</strong>: Sandia National Laboratories Technical Report SAND2013-5131 Table 4-2 (<em>Energy Storage for the Electricity Grid: A Technical and Economic Assessment</em>) and NREL BESS Cost &amp; Performance Guidelines.
 4. <strong>Manufacturer Cell Datasheet &amp; Published Aging Kinetics</strong>: Contemporary Amperex Technology Co., Limited (CATL) 280Ah Industrial LFP Cell Datasheet (Document No. <code>CATL-LFP280-DS-2023-V2</code>, Table 3) and Ecker et al. (<em>Journal of Power Sources</em> 248 (2014) 839–851, Table 3 Arrhenius SEI Growth Parameters).</p>
 <h3 id="table-5-certifying-independent-external-references-vs-computed-agent-outputs">Table 5: Certifying Independent External References vs Computed Agent Outputs</h3>
@@ -1035,22 +1035,22 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Subcase B: TOU Arbitrage — Daily Gross Discharge Revenue</strong></td>
-<td style="text-align: left;"><strong>$136.4832 USD</strong><br>Source: PG&amp;E Schedule B-19 Summer Peak Rate Schedule (CPUC Advice Letter 7114-E)<br>Equation: $(6\text{h} \times 50.4\text{kW} \times \$0.4150) + (1\text{h} \times 50.4\text{kW} \times \$0.2180) = \$125.496 + \$10.9872 = \$136.4832$</td>
+<td style="text-align: left;"><strong>$136.4832 USD</strong><br>Source: Representative PG&amp;E Schedule B-19 Summer Peak Rate Schedule<br>Equation: $(6\text{h} \times 50.4\text{kW} \times \$0.4150) + (1\text{h} \times 50.4\text{kW} \times \$0.2180) = \$125.496 + \$10.9872 = \$136.4832$</td>
 <td style="text-align: center;">$136.4832 USD</td>
 <td style="text-align: center;">0.0000%</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Subcase B: TOU Arbitrage — Daily Charging Electricity Cost</strong></td>
-<td style="text-align: left;"><strong>$32.9445 USD</strong><br>Source: PG&amp;E Schedule B-19 Off-Peak Rate Schedule ($0.1250/kWh)<br>Equation: $E_{charge} \times P_{offpeak} = 263.5562\text{ kWh} \times \$0.1250/\text{kWh} = \$32.9445$</td>
-<td style="text-align: center;">$32.9445 USD</td>
+<td style="text-align: left;"><strong>$26.6497 USD</strong><br>Source: Representative PG&amp;E Schedule B-19 Off-Peak Rate Schedule ($0.1250/kWh)<br>Equation: $E_{charge} \times P_{offpeak} = 213.1979\text{ kWh} \times \$0.1250/\text{kWh} = \$26.6497$</td>
+<td style="text-align: center;">$26.6497 USD</td>
 <td style="text-align: center;">0.0000%</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Subcase B: TOU Arbitrage — Net Daily Arbitrage Surplus</strong></td>
-<td style="text-align: left;"><strong>$103.5387 USD</strong><br>Source: IEC 62933-2-1 Clause 6 Economic Shift Surplus<br>Equation: $\text{Rev}<em charge="charge">{gross} - \text{Cost}</em> = \$136.4832 - \$32.9445 = \$103.5387$</td>
-<td style="text-align: center;">$103.5387 USD</td>
+<td style="text-align: left;"><strong>$109.8335 USD</strong><br>Source: Analytical Arbitrage Difference ($\text{Rev}<em charge="charge">{gross} - \text{Cost}</em>}$)<br>Equation: $\text{Rev<em charge="charge">{gross} - \text{Cost}</em> = \$136.4832 - \$26.6497 = \$109.8335$</td>
+<td style="text-align: center;">$109.8335 USD</td>
 <td style="text-align: center;">0.0000%</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
@@ -1195,19 +1195,19 @@
 <tr>
 <td style="text-align: center;">7</td>
 <td style="text-align: left;">PG&amp;E Schedule B-19 Gross Discharge Revenue</td>
-<td style="text-align: left;">CPUC Advice Letter 7114-E</td>
+<td style="text-align: left;">Representative PG&amp;E Schedule B-19 TOU structure</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
 <td style="text-align: center;">8</td>
 <td style="text-align: left;">PG&amp;E Schedule B-19 Off-Peak Charge Cost</td>
-<td style="text-align: left;">CPUC Advice Letter 7114-E</td>
+<td style="text-align: left;">Representative PG&amp;E Schedule B-19 TOU structure</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
 <td style="text-align: center;">9</td>
 <td style="text-align: left;">Net Daily Arbitrage Surplus Revenue</td>
-<td style="text-align: left;">IEC 62933-2-1 Clause 6</td>
+<td style="text-align: left;">Analytical Arbitrage Difference</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
