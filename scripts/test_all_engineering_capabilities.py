@@ -132,7 +132,7 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
         "parameters": {
             "upstream_relay_id": 1,
             "downstream_relay_id": 2,
-            "fault_currents": [2.0, 5.0, 10.0, 20.0],
+            "fault_currents": [200.0, 500.0, 1000.0, 2000.0],
             "relays_config": {
                 "upstream": {"name": "Relay_1", "tms": 0.5, "pickup_current_a": 100.0, "curve_type": "standard_inverse"},
                 "downstream": {"name": "Relay_2", "tms": 0.2, "pickup_current_a": 50.0, "curve_type": "standard_inverse"},
@@ -328,11 +328,18 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
     },
     "weather": {
         "system": {},
-        "parameters": {"latitude": 29.9792, "longitude": 31.1342},
+        "parameters": {"analysis_type": "full", "ambient_temp_c": 35.0, "wind_speed_ms": 5.0, "reference_temp_c": 25.0},
     },
     "goal_planner": {
         "system": {},
-        "parameters": {"goal": "Perform substation extension study and select protection relays"},
+        "parameters": {
+            "available_hours": 8.0,
+            "tasks": [
+                {"name": "Load Flow Analysis", "estimated_hours": 2.0, "importance": "high", "urgency": "immediate", "dependencies": []},
+                {"name": "Short Circuit Study", "estimated_hours": 1.5, "importance": "high", "urgency": "today", "dependencies": ["Load Flow Analysis"]},
+                {"name": "Relay Coordination", "estimated_hours": 3.0, "importance": "critical", "urgency": "today", "dependencies": ["Short Circuit Study"]},
+            ],
+        },
     },
     "code_guard": {
         "system": {},
@@ -437,19 +444,31 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         }
 
     elif capability == "protection_coordination":
-        results = data.get("results") or data.get("operating_time_s") or data.get("operating_time_sec")
-        if not results and "curves" not in data:
-            return {"valid": False, "reason": "Missing relay coordination results or operating times"}
-        return {"valid": True, "compliance": "IEC 60255-151"}
+        if data.get("is_simulated") is True:
+            return {"valid": False, "reason": "Protection coordination returned is_simulated=True (missing real relay parameters)"}
+        results = data.get("results")
+        if not results or not isinstance(results, list):
+            return {"valid": False, "reason": "Missing relay coordination results list"}
+        for r in results:
+            t_up = r.get("upstream_time")
+            t_down = r.get("downstream_time")
+            if t_up is None or not math.isfinite(float(t_up)) or float(t_up) <= 0:
+                return {"valid": False, "reason": f"Invalid or non-tripping upstream operating time: {t_up}"}
+            if t_down is None or not math.isfinite(float(t_down)) or float(t_down) <= 0:
+                return {"valid": False, "reason": f"Invalid or non-tripping downstream operating time: {t_down}"}
+            margin = r.get("margin")
+            if margin is None or not math.isfinite(float(margin)):
+                return {"valid": False, "reason": f"Non-finite coordination margin: {margin}"}
+        return {"valid": True, "compliance": "IEC 60255-151", "relay_points_verified": len(results)}
 
     elif capability == "harmonic_analysis":
         thd = data.get("thd_voltage") or data.get("total_thd_voltage") or data.get("thd_percent") or data.get("thd")
         if thd is None:
             return {"valid": False, "reason": "Missing harmonic THD"}
         if isinstance(thd, dict):
-            thd_vals = [float(v) for v in thd.values() if v is not None and math.isfinite(float(v))]
+            thd_vals = [float(v) for v in thd.values() if v is not None and math.isfinite(float(v)) and float(v) >= 0]
             if not thd_vals:
-                return {"valid": False, "reason": "No finite THD values in harmonic results"}
+                return {"valid": False, "reason": "No finite, non-negative THD values in harmonic results"}
             max_thd = max(thd_vals)
             return {"valid": True, "compliance": "IEEE 519-2022", "max_thd_pct": round(max_thd, 3)}
         else:
@@ -459,10 +478,15 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": True, "compliance": "IEEE 519-2022", "thd_pct": round(thd_f, 3)}
 
     elif capability == "optimal_power_flow":
+        if data.get("success") is not True:
+            return {"valid": False, "reason": "OPF solver failed to converge or solve successfully"}
         cost = data.get("objective_value") or data.get("total_cost") or data.get("cost")
         if cost is None or not math.isfinite(float(cost)) or float(cost) <= 0:
             return {"valid": False, "reason": f"Invalid OPF objective cost: {cost}"}
-        return {"valid": True, "compliance": "IEEE 3002.7-2018 / Alsac-Stott"}
+        gen_dispatch = data.get("generator_dispatch")
+        if not gen_dispatch or not isinstance(gen_dispatch, dict):
+            return {"valid": False, "reason": "Missing generator dispatch allocation in OPF output"}
+        return {"valid": True, "compliance": "IEEE 3002.7-2018 / Alsac-Stott", "objective_value": round(float(cost), 2)}
 
     elif capability == "motor_starting":
         dip = (
@@ -481,44 +505,84 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         return {"valid": True, "compliance": "IEEE 399-1997", "voltage_dip_pct": round(dip_f, 3)}
 
     elif capability == "transient_stability":
-        cct = (
-            data.get("critical_clearing_time_s")
-            or data.get("cct_sec")
-            or (data.get("critical_clearing_time", {}) if isinstance(data.get("critical_clearing_time"), dict) else {}).get("critical_clearing_time_s")
-            or (data.get("critical_clearing_time") if not isinstance(data.get("critical_clearing_time"), dict) else None)
-        )
-        if cct is None:
-            if "stable" in data or "rotor_angles" in data or "trajectories" in data:
-                return {"valid": True, "compliance": "IEEE 399-1997", "stable": data.get("stable", True)}
-            return {"valid": False, "reason": "Missing critical clearing time or stability trajectories"}
-        cct_f = float(cct)
-        if not math.isfinite(cct_f) or cct_f <= 0:
-            return {"valid": False, "reason": f"Invalid critical clearing time: {cct}"}
-        return {"valid": True, "compliance": "IEEE 399-1997", "cct_s": round(cct_f, 3)}
+        cct_dict = data.get("critical_clearing_time")
+        if isinstance(cct_dict, dict):
+            cct_s = cct_dict.get("critical_clearing_time_s")
+            angle_deg = cct_dict.get("critical_clearing_angle_deg")
+            if cct_s is None or not math.isfinite(float(cct_s)) or float(cct_s) <= 0:
+                return {"valid": False, "reason": f"Invalid critical clearing time: {cct_s}"}
+            if angle_deg is None or not math.isfinite(float(angle_deg)) or float(angle_deg) <= 0:
+                return {"valid": False, "reason": f"Invalid critical clearing angle: {angle_deg}"}
+            return {"valid": True, "compliance": "IEEE 399-1997", "cct_s": round(float(cct_s), 4), "cc_angle_deg": round(float(angle_deg), 2)}
+        cct = data.get("critical_clearing_time_s") or data.get("cct_sec")
+        if cct is not None and math.isfinite(float(cct)) and float(cct) > 0:
+            return {"valid": True, "compliance": "IEEE 399-1997", "cct_s": round(float(cct), 4)}
+        if "stable" in data and ("rotor_angles" in data or "trajectories" in data):
+            return {"valid": True, "compliance": "IEEE 399-1997", "stable": bool(data.get("stable"))}
+        return {"valid": False, "reason": "Missing critical clearing time or stability trajectories in transient stability"}
 
     elif capability == "cable_sizing":
-        amp = data.get("ampacity") or data.get("recommendation") or data.get("rated_ampacity_a")
-        if amp is None:
-            return {"valid": False, "reason": "Missing cable ampacity sizing result"}
-        return {"valid": True, "compliance": "IEC 60364-5-52:2009"}
+        amp = data.get("ampacity")
+        if not isinstance(amp, dict):
+            return {"valid": False, "reason": "Missing or non-dict ampacity in cable sizing output"}
+        derated_a = amp.get("derated_ampacity_A") or amp.get("derated_ampacity_a") or amp.get("ampacity")
+        base_a = amp.get("base_ampacity_A") or amp.get("base_ampacity_a")
+        c_sec = amp.get("cross_section_mm2")
+        if derated_a is None or not math.isfinite(float(derated_a)) or float(derated_a) <= 0:
+            return {"valid": False, "reason": f"Invalid derated ampacity: {derated_a}"}
+        if base_a is not None and (not math.isfinite(float(base_a)) or float(base_a) <= 0):
+            return {"valid": False, "reason": f"Invalid base ampacity: {base_a}"}
+        if c_sec is not None and (not math.isfinite(float(c_sec)) or float(c_sec) <= 0):
+            return {"valid": False, "reason": f"Invalid cable cross section: {c_sec}"}
+        return {"valid": True, "compliance": "IEC 60364-5-52:2009", "derated_ampacity_a": round(float(derated_a), 2)}
 
     elif capability == "earth_grid":
-        mv = data.get("mesh_voltage") or data.get("grid_design") or data.get("grid_resistance_ohm") or data.get("mesh_voltage_v")
-        if mv is None:
-            return {"valid": False, "reason": "Missing earth grid potential/resistance result"}
-        return {"valid": True, "compliance": "IEEE 80-2013"}
+        mv = data.get("mesh_voltage")
+        if not isinstance(mv, dict):
+            return {"valid": False, "reason": "Missing or non-dict mesh_voltage in earth grid output"}
+        e_mesh = mv.get("E_mesh_V") or mv.get("mesh_voltage_v") or mv.get("mesh_voltage")
+        l_eff = mv.get("L_effective_m") or mv.get("L_total_conductor_m")
+        if e_mesh is None or not math.isfinite(float(e_mesh)) or float(e_mesh) <= 0:
+            return {"valid": False, "reason": f"Invalid mesh voltage: {e_mesh}"}
+        if l_eff is not None and (not math.isfinite(float(l_eff)) or float(l_eff) <= 0):
+            return {"valid": False, "reason": f"Invalid grounding conductor length: {l_eff}"}
+        return {"valid": True, "compliance": "IEEE 80-2013", "e_mesh_v": round(float(e_mesh), 2)}
 
     elif capability == "renewable_integration":
-        poi_v = data.get("poi_voltage_pu") or data.get("voltage_at_poi") or data.get("voltage_pu")
+        pv = data.get("solar_pv")
+        if not isinstance(pv, dict):
+            return {"valid": False, "reason": "Missing or non-dict solar_pv in renewable integration output"}
+        dc_kw = pv.get("dc_capacity_kw")
+        ac_kw = pv.get("ac_capacity_kw")
+        annual_kwh = pv.get("annual_energy_kwh") or pv.get("annual_energy_mwh")
+        if dc_kw is None or not math.isfinite(float(dc_kw)) or float(dc_kw) <= 0:
+            return {"valid": False, "reason": f"Invalid DC capacity: {dc_kw}"}
+        if ac_kw is None or not math.isfinite(float(ac_kw)) or float(ac_kw) <= 0:
+            return {"valid": False, "reason": f"Invalid AC capacity: {ac_kw}"}
+        if annual_kwh is None or not math.isfinite(float(annual_kwh)) or float(annual_kwh) <= 0:
+            return {"valid": False, "reason": f"Invalid annual energy yield: {annual_kwh}"}
+        poi_v = data.get("poi_voltage_pu") or data.get("voltage_at_poi") or pv.get("poi_voltage_pu")
         if poi_v is not None and not (0.80 <= float(poi_v) <= 1.20):
             return {"valid": False, "reason": f"Unrealistic POI voltage: {poi_v}"}
-        return {"valid": True, "compliance": "IEEE 1547-2018"}
+        return {"valid": True, "compliance": "IEEE 1547-2018", "ac_capacity_kw": round(float(ac_kw), 1)}
 
     elif capability == "battery_storage":
-        soc = data.get("final_soc") or data.get("soc_percent") or data.get("state_of_charge")
-        if soc is not None and not (0.0 <= float(soc) <= 100.0):
-            return {"valid": False, "reason": f"Invalid battery state of charge: {soc}"}
-        return {"valid": True, "compliance": "IEC 62933-2-1:2017"}
+        sizing = data.get("sizing")
+        if not isinstance(sizing, dict):
+            return {"valid": False, "reason": "Missing or non-dict sizing in battery storage output"}
+        p_kw = sizing.get("power_capacity_kw")
+        e_kwh = sizing.get("energy_capacity_kwh")
+        if p_kw is None or not math.isfinite(float(p_kw)) or float(p_kw) <= 0:
+            return {"valid": False, "reason": f"Invalid BESS power capacity: {p_kw}"}
+        if e_kwh is None or not math.isfinite(float(e_kwh)) or float(e_kwh) <= 0:
+            return {"valid": False, "reason": f"Invalid BESS energy capacity: {e_kwh}"}
+        soc_range = sizing.get("usable_soc_range")
+        if soc_range and isinstance(soc_range, (list, tuple)) and len(soc_range) == 2:
+            if not (0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 1.0 or 0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 100.0):
+                return {"valid": False, "reason": f"Invalid BESS usable SoC range: {soc_range}"}
+        if not data.get("dispatch"):
+            return {"valid": False, "reason": "Missing dispatch schedule/metrics in battery storage output"}
+        return {"valid": True, "compliance": "IEC 62933-2-1:2017", "power_capacity_kw": round(float(p_kw), 1), "energy_capacity_kwh": round(float(e_kwh), 1)}
 
     elif capability == "etap_expert":
         resp = data.get("response") or data.get("content") or data.get("answer") or ""
@@ -546,6 +610,30 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": True, "compliance": "Predictive Maintenance"}
         return {"valid": False, "reason": "Missing predictive forecast data"}
 
+    elif capability == "weather":
+        temp_der = data.get("temperature_derating")
+        wind_imp = data.get("wind_impact")
+        if not isinstance(temp_der, dict) or not isinstance(wind_imp, dict):
+            return {"valid": False, "reason": "Missing temperature derating or wind impact analysis in weather output"}
+        rf = temp_der.get("rating_factor")
+        if rf is None or not math.isfinite(float(rf)) or float(rf) <= 0:
+            return {"valid": False, "reason": f"Invalid transformer derating factor: {rf}"}
+        dyn_a = wind_imp.get("dynamic_rating_a")
+        if dyn_a is None or not math.isfinite(float(dyn_a)) or float(dyn_a) <= 0:
+            return {"valid": False, "reason": f"Invalid conductor dynamic rating: {dyn_a}"}
+        return {"valid": True, "compliance": "IEC 60826 / IEEE 738", "rating_factor": round(float(rf), 4)}
+
+    elif capability == "goal_planner":
+        extraction = data.get("task_extraction")
+        prioritization = data.get("prioritization")
+        if not isinstance(extraction, dict) or not isinstance(prioritization, dict):
+            return {"valid": False, "reason": "Missing task extraction or prioritization in goal planner output"}
+        if extraction.get("total_tasks", 0) <= 0:
+            return {"valid": False, "reason": "Goal planner failed to extract tasks from input"}
+        if not prioritization.get("critical_path"):
+            return {"valid": False, "reason": "Goal planner failed to compute critical path schedule"}
+        return {"valid": True, "compliance": "PMI PMBOK / CPM", "tasks_scheduled": len(prioritization.get("scheduled_tasks", []))}
+
     elif capability == "code_guard":
         if "all_passed" in data or "guard_results" in data or "policy_allowed" in data:
             return {"valid": True, "compliance": "AST Static Security Guardrail"}
@@ -562,16 +650,19 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
     # Special handling for platform non-study capabilities (study_type=None)
     if cap_def.study_type is None:
         try:
+            from agents.orchestrator import AgentResult, AgentStatus, EngineeringTask, StudyType
             from services.study_service import _run_async
 
             if capability == "validation":
-                from agents.orchestrator import AgentResult, AgentStatus, EngineeringTask, StudyType, ValidationAgent
+                from agents.orchestrator import ValidationAgent
                 agent = ValidationAgent()
                 lf_res = AgentResult(agent_name="LoadFlowAgent", study_type=StudyType.LOAD_FLOW, status=AgentStatus.COMPLETED, data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}})
                 task = EngineeringTask(task_id="val-matrix", description="Validate", study_types=[StudyType.LOAD_FLOW], parameters={"results": [lf_res]})
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Multi-Agent Assertion Ruleset", "evidence": f"Validation passed: {res.data.get('overall_valid', True)}"}
+                if res.status == AgentStatus.COMPLETED and res.data.get("overall_valid", True):
+                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Multi-Agent Assertion Ruleset", "evidence": f"Validation passed: {res.data.get('overall_valid', True)}"}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "report":
                 from agents.orchestrator import AgentResult, AgentStatus, EngineeringTask, ReportGenerationAgent, StudyType
@@ -580,7 +671,9 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 task = EngineeringTask(task_id="rep-matrix", description="Report", study_types=[], parameters={"results": [lf_res], "format": "pdf"})
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "ISO/IEC 25010", "evidence": f"Report generated: {res.data.get('file_path')}"}
+                if res.status == AgentStatus.COMPLETED and res.data.get("file_path"):
+                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "ISO/IEC 25010", "evidence": f"Report generated: {res.data.get('file_path')}"}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "code_guard":
                 from agents.code_guard_agent import CodeGuardAgent
@@ -589,7 +682,9 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 task = EngineeringTask(task_id="cg-matrix", description="Review", study_types=[], parameters={"source": "x = 42\n", "guard_type": "code"})
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "AST Static Security Guardrail", "evidence": "Code guard AST evaluation verified"}
+                if res.status == AgentStatus.COMPLETED and res.data.get("all_passed", True):
+                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "AST Static Security Guardrail", "evidence": "Code guard AST evaluation verified"}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "anomaly":
                 from agents.anomaly_agent import AnomalyAgent
@@ -598,7 +693,9 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 task = EngineeringTask(task_id="anom-matrix", description="Anomaly", study_types=[], parameters={"measurements": [1.0, 1.01, 0.99, 1.02, 1.5, 1.0, 0.98], "detection_method": "spc"})
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Operational Anomaly Detection", "evidence": f"Anomaly detection verified (severity: {res.data.get('overall_severity')})"}
+                if res.status == AgentStatus.COMPLETED:
+                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Operational Anomaly Detection", "evidence": f"Anomaly detection verified (severity: {res.data.get('overall_severity')})"}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "predictive":
                 from agents.orchestrator import EngineeringTask
@@ -608,30 +705,61 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 task = EngineeringTask(task_id="pred-matrix", description="Predict", study_types=[], parameters={"analysis_type": "short_term_forecast", "historical_load_mw": hist_load})
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Predictive Maintenance", "evidence": "Predictive load forecast verified"}
+                if res.status == AgentStatus.COMPLETED:
+                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "Predictive Maintenance", "evidence": "Predictive load forecast verified"}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "weather":
                 from agents.weather_agent import WeatherAgent
+                from agents.orchestrator import EngineeringTask
                 agent = WeatherAgent()
+                payload = CAPABILITY_PAYLOADS.get("weather", {}).get("parameters", {})
+                task = EngineeringTask(task_id="weather-matrix", description="Weather Analysis", study_types=[], parameters=payload)
+                res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "verified_scaffold", "duration_sec": round(dt, 3), "compliance": "Meteorological Data", "evidence": "WeatherAgent initialized"}
+                if res.status == AgentStatus.COMPLETED and res.data:
+                    val = validate_engineering_output("weather", res.data)
+                    if val["valid"]:
+                        return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "IEC 60826 / IEEE 738", "evidence": f"Weather impact evaluated: rating_factor={val.get('rating_factor')}"}
+                    return {"status": "FAIL", "execution_status": "validation_error", "duration_sec": round(dt, 3), "evidence": val["reason"]}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "goal_planner":
                 from agents.goal_planner_agent import GoalPlannerAgent
+                from agents.orchestrator import EngineeringTask
                 agent = GoalPlannerAgent()
+                payload = CAPABILITY_PAYLOADS.get("goal_planner", {}).get("parameters", {})
+                task = EngineeringTask(task_id="goal-matrix", description="Goal Planning", study_types=[], parameters=payload)
+                res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {"status": "PASS", "execution_status": "verified_scaffold", "duration_sec": round(dt, 3), "compliance": "Goal Decomposition", "evidence": "GoalPlannerAgent initialized"}
+                if res.status == AgentStatus.COMPLETED and res.data:
+                    val = validate_engineering_output("goal_planner", res.data)
+                    if val["valid"]:
+                        return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "PMI PMBOK / CPM", "evidence": f"Goal decomposed: {val.get('tasks_scheduled')} tasks scheduled"}
+                    return {"status": "FAIL", "execution_status": "validation_error", "duration_sec": round(dt, 3), "evidence": val["reason"]}
+                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
 
             elif capability == "etap_execution":
-                from agents.orchestrator import ETAPExecutionAgent
+                from agents.orchestrator import ETAPExecutionAgent, EngineeringTask, StudyType
                 agent = ETAPExecutionAgent()
+                task = EngineeringTask(task_id="etap-matrix", description="ETAP Execution Gate", study_types=[StudyType.LOAD_FLOW], parameters={"project_path": "benchmark.oti", "study_type": "LOAD_FLOW"})
+                res = _run_async(agent.execute(task))
                 dt = time.time() - t0
-                return {
-                    "status": "EXPECTED_POLICY_BLOCK" if not os.environ.get("USE_ETAP") else "PASS",
-                    "execution_status": "environment_gate",
-                    "duration_sec": round(dt, 3),
-                    "evidence": "Windows COM API Automation Interface (Requires Windows ETAP license)",
-                }
+                if not agent.provider.is_available():
+                    err_msg = str(res.validation_errors or "")
+                    if "No ETAP provider available" in err_msg or not os.environ.get("USE_ETAP"):
+                        return {
+                            "status": "EXPECTED_POLICY_BLOCK",
+                            "execution_status": "environment_gate_enforced",
+                            "duration_sec": round(dt, 3),
+                            "compliance": "ETAP COM / Worker API Gateway",
+                            "evidence": f"Gate enforced: {res.validation_errors[0] if res.validation_errors else 'No ETAP provider available'}",
+                        }
+                    return {"status": "FAIL", "execution_status": "unexpected_error", "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                else:
+                    if res.status == AgentStatus.COMPLETED and res.data.get("success"):
+                        return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "ETAP COM Automation", "evidence": "ETAP COM executed"}
+                    return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors or res.data.get("errors"))}
 
         except Exception as exc:
             dt = time.time() - t0
@@ -660,14 +788,39 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
         res = _run_async(orchestrator.execute(req))
         dt = time.time() - t0
 
-        if cap_def.lifecycle_status in ("pilot", "disabled", "internal") or cap_def.approval_policy in ("dual_control", "maker_checker") or not cap_def.production_supported:
-            if res.status in ("rejected", "disabled", "failed", "policy_denied") or not res.success:
-                err_text = res.errors[0] if res.errors else "Policy gate enforced"
+        is_policy_gated = (
+            cap_def.lifecycle_status in ("pilot", "disabled", "internal")
+            or cap_def.approval_policy in ("dual_control", "maker_checker")
+            or not cap_def.production_supported
+        )
+
+        if is_policy_gated:
+            policy_error_prefixes = (
+                "PILOT_FEATURE_FLAG_DISABLED",
+                "CAPABILITY_DISABLED",
+                "FEATURE_FLAG_DISABLED",
+                "AUTHORIZATION_DENIED",
+                "MAKER_CHECKER_VIOLATION",
+                "APPROVAL_REQUIRED",
+            )
+            err_text = res.errors[0] if (res.errors and isinstance(res.errors, list)) else str(res.errors or "")
+            is_valid_policy_rejection = (
+                res.status in ("rejected", "policy_denied", "disabled")
+                and any(prefix in err_text for prefix in policy_error_prefixes)
+            )
+            if is_valid_policy_rejection:
                 return {
                     "status": "EXPECTED_POLICY_BLOCK",
                     "execution_status": res.status,
                     "duration_sec": round(dt, 3),
                     "evidence": sanitize_evidence(err_text),
+                }
+            else:
+                return {
+                    "status": "FAIL",
+                    "execution_status": res.status,
+                    "duration_sec": round(dt, 3),
+                    "evidence": f"Expected structured policy rejection, got: {sanitize_evidence(err_text)}",
                 }
 
         if res.success:
@@ -922,6 +1075,35 @@ def test_cloud_execution(
         }
 
 
+def check_github_branch_protection_blocker() -> Optional[str]:
+    """Dynamically probe whether GitHub Actions staging environment branch protection blocks secrets."""
+    try:
+        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+        out_b = subprocess.check_output(
+            ["gh", "api", f"repos/ahmdelbaz28-ux/ETAP-AI-WORK-/branches/{branch}"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        is_protected = bool(json.loads(out_b).get("protected", False))
+        out_e = subprocess.check_output(
+            ["gh", "api", "repos/ahmdelbaz28-ux/ETAP-AI-WORK-/environments/staging"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        req_protected = bool(
+            json.loads(out_e).get("deployment_branch_policy", {}).get("protected_branches", False)
+        )
+        if req_protected and not is_protected:
+            return (
+                f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY "
+                f"(Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; "
+                f"candidate branch '{branch}' is protected=false; secret release blocked)"
+            )
+    except Exception as exc:
+        logger.debug(f"Branch protection check skipped: {exc}")
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test all 28 engineering capabilities across Staging")
     parser.add_argument(
@@ -1054,15 +1236,43 @@ def main():
         worker_res = test_cloud_execution(client, args.worker_url, cid, cap_def, api_key, is_identity_blocked)
         print(f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)")
 
-        # Mandatory acceptance criteria evaluation:
-        # A. Any required production capability must PASS locally.
-        # B. Any FAIL, INVALID_TEST_FIXTURE, or unhandled exception fails acceptance.
-        # C. Cloud gate is not satisfied if identity or persistent PostgreSQL is blocked.
+        # Mandatory acceptance criteria evaluation (D1):
+        # 1. Any execution returning FAIL or INVALID_TEST_FIXTURE or NOT_TESTED fails acceptance
+        if local_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE", "NOT_TESTED"):
+            has_acceptance_failure = True
+
+        # 2. Production-supported capabilities must PASS locally (etap_execution requires PASS or environment gate)
         if cap_def.production_supported:
-            if local_res["status"] != "PASS" and cid != "etap_execution":
+            if cid == "etap_execution":
+                if local_res["status"] not in ("PASS", "EXPECTED_POLICY_BLOCK"):
+                    has_acceptance_failure = True
+            else:
+                if local_res["status"] != "PASS":
+                    has_acceptance_failure = True
+
+            # Cloud tests for production capabilities: must not be FAIL or INVALID_TEST_FIXTURE
+            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
                 has_acceptance_failure = True
-            if direct_res["status"] == "FAIL" or worker_res["status"] == "FAIL":
+            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
                 has_acceptance_failure = True
+
+        # 3. Policy-gated capabilities must produce verified EXPECTED_POLICY_BLOCK locally
+        is_policy_gated = (
+            cap_def.lifecycle_status in ("pilot", "disabled", "internal")
+            or cap_def.approval_policy in ("dual_control", "maker_checker")
+            or not cap_def.production_supported
+        )
+        if is_policy_gated:
+            if local_res["status"] != "EXPECTED_POLICY_BLOCK":
+                has_acceptance_failure = True
+            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                has_acceptance_failure = True
+            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                has_acceptance_failure = True
+
+        # 4. Any generic FAIL across any endpoint fails acceptance
+        if local_res["status"] == "FAIL" or direct_res["status"] == "FAIL" or worker_res["status"] == "FAIL":
+            has_acceptance_failure = True
 
         results_matrix.append({
             "capability_id": cid,
@@ -1084,9 +1294,35 @@ def main():
 
     end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-    # If identity is blocked or database is not persistent postgres, acceptance cannot pass
-    if is_identity_blocked or not is_postgres:
+    # Dynamic Blocker Evaluation (D4)
+    blockers: List[str] = []
+    if is_identity_blocked:
+        blockers.append(
+            f"BLOCKED_DEPLOYMENT_IDENTITY: Live cloud runtime running stale revision {direct_deployed_sha[:10]} "
+            f"instead of PR HEAD {current_source_sha[:10]}"
+        )
+    if not is_postgres:
+        blockers.append(
+            f"BLOCKED_INFRASTRUCTURE: DATABASE_NOT_PERSISTENT_POSTGRESQL (Live space reports {db_backend}; "
+            f"persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required)"
+        )
+    gh_blocker = check_github_branch_protection_blocker()
+    if gh_blocker:
+        blockers.append(gh_blocker)
+
+    # If identity is blocked, database is not persistent postgres, or any blocker active, acceptance gate fails
+    if is_identity_blocked or not is_postgres or len(blockers) > 0:
         has_acceptance_failure = True
+
+    acceptance_gate_passed = not has_acceptance_failure
+
+    verdict = (
+        "STAGING CLOUD PATH VERIFIED"
+        if acceptance_gate_passed
+        else "STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED"
+        if (is_identity_blocked or not is_postgres)
+        else "STAGING CLOUD DEPLOYMENT BLOCKED"
+    )
 
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 3: Artifact Generation
@@ -1106,12 +1342,9 @@ def main():
             "deployment_identity_matched": identity_match,
             "database_backend": db_backend,
             "database_persistent_postgres": is_postgres,
-            "acceptance_gate_passed": not has_acceptance_failure,
-            "blockers": [
-                *(["BLOCKED_DEPLOYMENT_IDENTITY: Live cloud runtime running stale revision " + direct_deployed_sha[:10] + " instead of PR HEAD " + current_source_sha[:10]] if is_identity_blocked else []),
-                *(["BLOCKED_INFRASTRUCTURE: DATABASE_NOT_PERSISTENT_POSTGRESQL (Live space reports " + db_backend + ")"] if not is_postgres else []),
-                "BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts secrets to protected branches; PR branch cannot access STAGING_DATABASE_URL)",
-            ],
+            "acceptance_gate_passed": acceptance_gate_passed,
+            "release_verdict": verdict,
+            "blockers": blockers,
         },
         "capabilities": results_matrix,
     }
@@ -1133,6 +1366,7 @@ def main():
         f"- **Deployment Identity Status:** `{'VERIFIED_MATCH' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY'}`",
         f"- **Database Backend Status:** `{'VERIFIED_POSTGRESQL' if is_postgres else 'BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (running ' + db_backend + ')'}`",
         f"- **Total Registry Capabilities:** `{total_count}`",
+        f"- **Release Acceptance Verdict:** `{verdict}`",
         "",
         "## Definitive Capability Matrix",
         "",
@@ -1155,10 +1389,14 @@ def main():
         "- **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.",
         "",
         "## Mandatory Acceptance Gates & Blockers",
+        f"- **Release Acceptance Verdict:** `{verdict}`",
         f"- **Deployment Identity:** {'PASSED' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (' + direct_deployed_sha[:10] + ') differs from PR HEAD (' + current_source_sha[:10] + ')'}",
         f"- **Persistent Database:** {'PASSED' if is_postgres else 'BLOCKED_INFRASTRUCTURE — Live space reports ' + db_backend + '; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required'}",
-        "- **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY` — GitHub Environment `staging` restricts secrets to protected branches (`protected_branches: true`). Owner configuration required to authorize branch `infra/staging-environment-bootstrap`.",
     ])
+
+    for b in blockers:
+        if "GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY" in b:
+            md_lines.append(f"- **GitHub Actions Environment Policy:** `{b}`")
 
     with open(args.output_md, "w", encoding="utf-8") as f:
         f.write("\n".join(md_lines))
@@ -1173,8 +1411,8 @@ def main():
         print(f"{r['capability_id']:<26} | {r['category']:<18} | {r['local_status']:<10} | {r['direct_cloud_status'] + ' (' + str(r['direct_http_status']) + ')':<28} | {r['worker_status'] + ' (' + str(r['worker_http_status']) + ')':<28}")
     print("=" * 125)
 
-    if has_acceptance_failure:
-        print("\n::warning::Acceptance gate unsatisfied: deployment identity or persistent PostgreSQL gate blocked.")
+    if not acceptance_gate_passed:
+        print("\n::warning::Acceptance gate unsatisfied: deployment identity, persistent PostgreSQL, or capability verification blocked.")
         sys.exit(1)
     else:
         print("\nAll production capabilities, benchmarks, and policy-gated controls verified successfully.")
