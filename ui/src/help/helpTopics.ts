@@ -1475,28 +1475,28 @@ A digital twin is a real-time virtual replica of your physical power system. It 
       ar: "اتصل بـ OpenAI و Anthropic و Gemini و DeepSeek و Groq و Cohere و Hugging Face و OpenRouter",
     },
     content: {
-      en: `**The AI Providers tab lets you connect to 17+ popular LLM providers:**
+      en: `**The AI Providers tab lets you connect to 20+ popular LLM providers:**
 
 **Built-in Providers (one-click):**
-- **OpenAI** — GPT-4o, GPT-4o-mini, o1-mini, o1-preview
-- **Anthropic** — Claude 3.5 Sonnet, Claude 3 Opus, Claude 3.5 Haiku
-- **Google Gemini** — Gemini 1.5 Pro/Flash, Gemini 2.0 Flash
+- **OpenAI** — GPT-5.5, GPT-5.5 Pro, GPT-5.4 / Mini / Nano
+- **Anthropic** — Claude Sonnet 5.5, Claude Opus 5.5, Claude Haiku 5.5, Claude Fable 5.1
+- **Google Gemini** — Gemini 3.8 Flash, Gemini 3.5 Flash, Gemini 3.1 Pro Preview
 - **DeepSeek** — DeepSeek Chat, DeepSeek Coder, DeepSeek Reasoner
-- **Groq** — Llama 3.3 70B, Mixtral 8x7B, Gemma 2 9B (free tier)
-- **Cohere** — Command R+, Command R
-- **Hugging Face** — Llama 3.3 70B, Mixtral 8x7B (free tier)
-- **NVIDIA NIM** — Llama 3.1 8B/70B/405B (free tier)
-- **OpenRouter** — 340+ models including GPT-OSS, Llama, Claude (26 free)
+- **Groq** — GPT-OSS 120B / 20B, Qwen 3.8 27B, MiniMax M2.7
+- **Cohere** — Command A+ (2026), Command A 03-2025, Command R7B
+- **Hugging Face** — Llama 3.3 70B, GLM-5.3, DeepSeek V4.1 Flash
+- **NVIDIA NIM** — Nemotron 3 Super / Lightning / Ultra
+- **OpenRouter** — 400+ models including GPT-OSS, Llama, Claude (free tier)
 - **Fireworks AI** — Llama, Mixtral, Qwen Coder
-- **Cloudflare Workers AI** — Llama, Mistral, Gemma (free tier)
-- **Zhipu AI (GLM)** — GLM-4 Flash/Plus (free tier)
-- **GitHub Models** — GPT-4o, Phi-3.5, Llama 3.1 (free tier)
-- **OpenModel** — GPT-4o, GPT-5.4, Claude 3.5 Sonnet
+- **Cloudflare Workers AI** — Kimi K2.6, Llama, Mistral, Gemma (free tier)
+- **Zhipu AI (GLM)** — GLM-5.3 / 5.2 / 5.1 (free tier)
+- **GitHub Models** — GPT-5.5, GPT-5.4 Mini (free tier)
+- **OpenModel** — GPT-5.5, GPT-5.4, Claude Sonnet 5.5
 - **Modal** — GLM-5.1, GLM-4.5 (free research)
-- **Bynara Router** — Kimi K2.6, GPT-5.4, Claude Sonnet 5
+- **Bynara Router** — Kimi K2.6, GPT-5.5, Claude Sonnet 5
 - **KiloCode** — KiloCode Coder (free), Standard
-- **OpenCode Zen** — DeepSeek V4 Flash (free), GPT-5.4, Claude Sonnet 5
-- **OpenClaude** — Claude 3.5 Sonnet (free, proxy)
+- **OpenCode Zen** — DeepSeek V4 Flash (free), GPT-5.5, Claude Sonnet 5
+- **OpenClaude** — Claude Sonnet 5.5 (proxy)
 - **Claude Code** — Anthropic direct API
 
 **How to Connect:**
@@ -1516,28 +1516,28 @@ A digital twin is a real-time virtual replica of your physical power system. It 
 - You can configure multiple providers simultaneously
 - The AI Assistant page lets you select which provider to use per chat
 - Free tier providers are marked with "(free)" in the model list`,
-      ar: `**تبويب مزودي الذكاء الاصطناعي يتيح لك الاتصال بـ 17+ مزودين LLM شائعين:**
+      ar: `**تبويب مزودي الذكاء الاصطناعي يتيح لك الاتصال بـ 20+ مزودين LLM شائعين:**
 
 **المزودون المدمجون (بنقرة واحدة):**
-- **OpenAI** — GPT-4o، GPT-4o-mini، o1-mini، o1-preview
-- **Anthropic** — Claude 3.5 Sonnet، Claude 3 Opus، Claude 3.5 Haiku
-- **Google Gemini** — Gemini 1.5 Pro/Flash، Gemini 2.0 Flash
+- **OpenAI** — GPT-5.5، GPT-5.5 Pro، GPT-5.4 / Mini / Nano
+- **Anthropic** — Claude Sonnet 5.5، Claude Opus 5.5، Claude Haiku 5.5، Claude Fable 5.1
+- **Google Gemini** — Gemini 3.8 Flash، Gemini 3.5 Flash، Gemini 3.1 Pro Preview
 - **DeepSeek** — DeepSeek Chat، DeepSeek Coder، DeepSeek Reasoner
-- **Groq** — Llama 3.3 70B، Mixtral 8x7B، Gemma 2 9B (مجاني)
-- **Cohere** — Command R+، Command R
-- **Hugging Face** — Llama 3.3 70B، Mixtral 8x7B (مجاني)
-- **NVIDIA NIM** — Llama 3.1 8B/70B/405B (مجاني)
-- **OpenRouter** — 340+ نموذج包括 GPT-OSS و Llama و Claude (26 مجاني)
+- **Groq** — GPT-OSS 120B / 20B، Qwen 3.8 27B، MiniMax M2.7
+- **Cohere** — Command A+ (2026)، Command A 03-2025، Command R7B
+- **Hugging Face** — Llama 3.3 70B، GLM-5.3، DeepSeek V4.1 Flash (مجاني)
+- **NVIDIA NIM** — Nemotron 3 Super / Lightning / Ultra
+- **OpenRouter** — 400+ نموذج包括 GPT-OSS و Llama و Claude (مجاني)
 - **Fireworks AI** — Llama، Mixtral، Qwen Coder
-- **Cloudflare Workers AI** — Llama، Mistral، Gemma (مجاني)
-- **Zhipu AI (GLM)** — GLM-4 Flash/Plus (مجاني)
-- **GitHub Models** — GPT-4o، Phi-3.5، Llama 3.1 (مجاني)
-- **OpenModel** — GPT-4o، GPT-5.4، Claude 3.5 Sonnet
+- **Cloudflare Workers AI** — Kimi K2.6، Llama، Mistral، Gemma (مجاني)
+- **Zhipu AI (GLM)** — GLM-5.3 / 5.2 / 5.1 (مجاني)
+- **GitHub Models** — GPT-5.5، GPT-5.4 Mini (مجاني)
+- **OpenModel** — GPT-5.5، GPT-5.4، Claude Sonnet 5.5
 - **Modal** — GLM-5.1، GLM-4.5 (بحث مجاني)
-- **Bynara Router** — Kimi K2.6، GPT-5.4، Claude Sonnet 5
+- **Bynara Router** — Kimi K2.6، GPT-5.5، Claude Sonnet 5
 - **KiloCode** — KiloCode Coder (مجاني)، Standard
 - **OpenCode Zen** — DeepSeek V4 Flash (مجاني)، GPT-5.4، Claude Sonnet 5
-- **OpenClaude** — Claude 3.5 Sonnet (مجاني، بروكسي)
+- **OpenClaude** — Claude Sonnet 5.5 (بروكسي)
 - **Claude Code** — Anthropic API مباشر
 
 **كيفية الاتصال:**
@@ -2022,8 +2022,8 @@ The Performance tab configures observability, rate limiting, circuit breaker, an
 The Vision API Keys tab configures API keys for LLM providers that support image/multimodal inputs. These are used by features like "snap-to-analyze" in the Grid Editor and asset photo recognition.
 
 **Supported Vision Providers:**
-- **OpenAI** — GPT-4o, GPT-4o-mini (vision enabled by default)
-- **Anthropic** — Claude 3.5 Sonnet, Claude 3 Opus (vision enabled)
+- **OpenAI** — GPT-5.5, GPT-5.4 Mini (vision enabled by default)
+- **Anthropic** — Claude Sonnet 5.5, Claude Opus 5.5 (vision enabled)
 - **Google Gemini** — Gemini 1.5 Pro/Flash (vision enabled)
 - **Groq** — Llama 3.3 70B (vision via Groq)
 - **OpenRouter** — Models with vision capabilities
@@ -2048,8 +2048,8 @@ The Vision API Keys tab configures API keys for LLM providers that support image
 تبويب مفاتيح API الرؤية يكوّن مفاتيح API لمزودي LLM الذين يدعمون المدخلات متعددة الوسائط (صور). تُستخدم هذه الميزات مثل "التقاط للتحليل" في محرر الشبكة والتعرف على صور الأصول.
 
 **مزودو الرؤية المدعومون:**
-- **OpenAI** — GPT-4o، GPT-4o-mini (الرؤية مفعلة افتراضياً)
-- **Anthropic** — Claude 3.5 Sonnet، Claude 3 Opus (الرؤية مفعلة)
+- **OpenAI** — GPT-5.5، GPT-5.4 Mini (الرؤية مفعلة افتراضياً)
+- **Anthropic** — Claude Sonnet 5.5، Claude Opus 5.5 (الرؤية مفعلة)
 - **Google Gemini** — Gemini 1.5 Pro/Flash (الرؤية مفعلة)
 - **Groq** — Llama 3.3 70B (رؤية عبر Groq)
 - **OpenRouter** — النماذج ذات قدرات الرؤية
@@ -2071,7 +2071,7 @@ The Vision API Keys tab configures API keys for LLM providers that support image
 - الصور لا تُخزن على خوادمنا
 - راجع سياسة الخصوصية لمزودك`,
     },
-    tags: ["vision", "image", "multimodal", "gpt-4o", "claude", "gemini", "رؤية", "صورة"],
+    tags: ["vision", "image", "multimodal", "gpt-5.5", "claude", "gemini", "رؤية", "صورة"],
     navigateTo: "/settings",
     relatedTopics: ["settings.ai-providers", "grid-editor.overview"],
   },

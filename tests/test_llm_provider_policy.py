@@ -123,6 +123,7 @@ def test_changing_the_policy_document_changes_every_consumer(tmp_path, monkeypat
     baseline_chat = provider_policy.allowed_provider_ids("chat_stream", POLICY_PATH)
     baseline_edge = provider_policy.allowed_provider_ids("edge_gateway", POLICY_PATH)
     baseline_model = resolve_model(_GEMINI_SHORT).model
+    baseline_openai_default = _load_committed()["providers"][0]["default_model"]
     assert "gemini" in baseline_chat
     assert baseline_edge == tuple(
         p["id"] for p in _load_committed()["providers"] if "edge_gateway" in p["surfaces"]
@@ -137,7 +138,7 @@ def test_changing_the_policy_document_changes_every_consumer(tmp_path, monkeypat
         # (b) change the economy tier's first choice
         doc["model_tiers"]["tier_1_economy"] = [
             "policy-chosen-model",
-            "gpt-4o-mini",
+            "gpt-5.4-mini",
         ]
 
     modified = _write_modified_policy(tmp_path, mutate)
@@ -164,7 +165,7 @@ def test_changing_the_policy_document_changes_every_consumer(tmp_path, monkeypat
         assert chat_stream.SUPPORTED_PROVIDERS == ("openai", "anthropic")
         assert "gemini" not in chat_stream.SUPPORTED_PROVIDERS
         assert "GEMINI_API_KEY" not in chat_stream.PROVIDER_API_KEY_ENV
-        assert chat_stream.PROVIDER_DEFAULT_MODEL["openai"] == "gpt-4o-mini"
+        assert chat_stream.PROVIDER_DEFAULT_MODEL["openai"] == baseline_openai_default
     finally:
         # Restore the committed policy for every later test.
         os.environ.pop(provider_policy.POLICY_PATH_ENV, None)
