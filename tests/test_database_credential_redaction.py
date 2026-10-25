@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from unittest.mock import AsyncMock, patch
+
 import pytest
 
 from api.database import init_db, sanitize_database_url_for_logging
@@ -36,27 +37,39 @@ def test_sanitize_database_url_masks_password_and_token():
 
 @pytest.mark.asyncio
 async def test_init_db_failure_redacts_credentials_from_logs(caplog):
+    import io
+
     synthetic_pass = "SyntheticSuperSecretPassword_456XYZ!"
     synthetic_url = f"postgresql+asyncpg://postgres.test_project:{synthetic_pass}@db.test_project.supabase.co:5432/postgres"
 
+    log_stream = io.StringIO()
+    stream_handler = logging.StreamHandler(log_stream)
+    db_logger = logging.getLogger("api.database")
+    original_level = db_logger.level
+    db_logger.setLevel(logging.ERROR)
+    db_logger.addHandler(stream_handler)
     caplog.set_level(logging.ERROR, logger="api.database")
 
-    with patch("api.database.DATABASE_URL", synthetic_url), \
-         patch("api.database._IS_POSTGRES", True), \
-         patch("api.database.engine") as mock_engine:
-        # Simulate connection/engine failure containing exception with synthetic password
-        mock_conn = AsyncMock()
-        mock_conn.run_sync.side_effect = Exception(
-            f"connection failed for postgresql+asyncpg://postgres.test_project:{synthetic_pass}@db.test_project.supabase.co:5432/postgres password={synthetic_pass}"
-        )
-        mock_engine.connect.return_value.__aenter__.return_value = mock_conn
+    try:
+        with patch("api.database.DATABASE_URL", synthetic_url), \
+             patch("api.database._IS_POSTGRES", True), \
+             patch("api.database.engine") as mock_engine:
+            # Simulate connection/engine failure containing exception with synthetic password
+            mock_conn = AsyncMock()
+            mock_conn.run_sync.side_effect = Exception(
+                f"connection failed for postgresql+asyncpg://postgres.test_project:{synthetic_pass}@db.test_project.supabase.co:5432/postgres password={synthetic_pass}"
+            )
+            mock_engine.connect.return_value.__aenter__.return_value = mock_conn
 
-        with pytest.raises(Exception):
-            await init_db()
+            with pytest.raises(Exception):
+                await init_db()
 
-    captured_logs = caplog.text
-    # Strict assertions: synthetic password and credential tokens MUST NEVER appear in captured logs
-    assert synthetic_pass not in captured_logs, "Synthetic database password leaked in init_db error log!"
-    assert f":{synthetic_pass}@" not in captured_logs
-    assert f"password={synthetic_pass}" not in captured_logs
-    assert "[REDACTED]" in captured_logs
+        captured_logs = log_stream.getvalue() + "\n" + caplog.text
+        # Strict assertions: synthetic password and credential tokens MUST NEVER appear in captured logs
+        assert synthetic_pass not in captured_logs, "Synthetic database password leaked in init_db error log!"
+        assert f":{synthetic_pass}@" not in captured_logs
+        assert f"password={synthetic_pass}" not in captured_logs
+        assert "[REDACTED]" in captured_logs
+    finally:
+        db_logger.removeHandler(stream_handler)
+        db_logger.setLevel(original_level)

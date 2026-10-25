@@ -1,197 +1,270 @@
 """
 tests/test_staging_multi_tenant_isolation.py
 
-Real integration test suite verifying multi-tenant isolation across:
+Real integration test suite verifying multi-tenant isolation across the actual
+FastAPI HTTP boundary:
 1. Two distinct staging tenants and users (Tenant Alpha vs Tenant Beta).
-2. Project and study persistence and retrieval in api/projects.py.
-3. IDOR rejection on cross-tenant read, update, delete, and study execution (HTTP 404).
-4. Inability of client-supplied metadata or parameters to override server-side tenant identity.
+2. Project and study persistence and retrieval through real HTTP requests (POST, GET, PUT, DELETE).
+3. IDOR rejection on cross-tenant read, update, delete, and study execution returning HTTP 404.
+4. Inability of client-supplied headers, metadata, or body parameters to override server-side tenant identity.
 5. Service-principal API key isolation ensuring separate tenants per key.
 """
 
 from __future__ import annotations
 
 import uuid
+
+import httpx
 import pytest
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from api.database import Base
-from api.dependencies import CurrentUser, PaginationParams
-from api.projects import (
-    Project,
-    ProjectCreateRequest,
-    ProjectUpdateRequest,
-    StudyResult,
-    StudyRunRequest,
-    StudyType,
-    create_project,
-    delete_project,
-    get_project,
-    list_project_studies,
-    list_projects,
-    run_project_study,
-    update_project,
-)
+from api.auth import AuthService, User
+from api.csrf import generate_csrf_token
+from api.database import Base, get_db
+from api.dependencies import CurrentUser
+from api.routes import app
 from api.shared_handlers import run_study_lightweight
 from api.tenants import Tenant
 
 
 @pytest.fixture
-async def isolated_db_session():
-    """Create a completely isolated in-memory SQLite database session for tenant testing."""
+async def http_tenant_harness():
+    """Create isolated SQLite database, seed tenants and users, and wire httpx.AsyncClient to FastAPI app."""
+    db_name = f"sqlite+aiosqlite:///:memory:?cache=shared_{uuid.uuid4().hex}"
     engine = create_async_engine(
-        f"sqlite+aiosqlite:///:memory:?cache=shared_{uuid.uuid4().hex}",
+        db_name,
         connect_args={"check_same_thread": False},
     )
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
     session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
     async with session_maker() as session:
-        # Seed Tenant A and Tenant B
+        # Seed Tenants
         t_a = Tenant(id="tenant_alpha_123", name="Tenant Alpha", slug="tenant-alpha", is_active=True)
         t_b = Tenant(id="tenant_beta_456", name="Tenant Beta", slug="tenant-beta", is_active=True)
         session.add_all([t_a, t_b])
-        await session.commit()
-        yield session
 
+        # Seed Users
+        pwd_hash = AuthService.hash_password("ComplexPass_123!")
+        user_a = User(
+            id="user_a_001",
+            username="engineer_alpha",
+            email="eng@alpha.com",
+            password_hash=pwd_hash,
+            role="engineer",
+            tenant_id="tenant_alpha_123",
+            is_active=True,
+        )
+        user_b = User(
+            id="user_b_002",
+            username="engineer_beta",
+            email="eng@beta.com",
+            password_hash=pwd_hash,
+            role="engineer",
+            tenant_id="tenant_beta_456",
+            is_active=True,
+        )
+        admin_b = User(
+            id="admin_b_003",
+            username="admin_beta",
+            email="admin@beta.com",
+            password_hash=pwd_hash,
+            role="admin",
+            tenant_id="tenant_beta_456",
+            is_active=True,
+        )
+        session.add_all([user_a, user_b, admin_b])
+        await session.commit()
+
+    token_a = AuthService.create_access_token("user_a_001", "engineer", "tenant_alpha_123")
+    token_b = AuthService.create_access_token("user_b_002", "engineer", "tenant_beta_456")
+    token_admin_b = AuthService.create_access_token("admin_b_003", "admin", "tenant_beta_456")
+
+    async def override_get_db():
+        async with session_maker() as s:
+            try:
+                yield s
+                await s.commit()
+            except Exception:
+                await s.rollback()
+                raise
+            finally:
+                await s.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    csrf_token = generate_csrf_token()
+
+    headers_a = {
+        "Authorization": f"Bearer {token_a}",
+        "X-CSRF-Token": csrf_token,
+    }
+    headers_b = {
+        "Authorization": f"Bearer {token_b}",
+        "X-CSRF-Token": csrf_token,
+    }
+    headers_admin_b = {
+        "Authorization": f"Bearer {token_admin_b}",
+        "X-CSRF-Token": csrf_token,
+    }
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield {
+            "client": client,
+            "headers_a": headers_a,
+            "headers_b": headers_b,
+            "headers_admin_b": headers_admin_b,
+            "csrf_token": csrf_token,
+        }
+
+    app.dependency_overrides.pop(get_db, None)
     await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_two_tenant_isolation_and_cross_tenant_rejection(isolated_db_session: AsyncSession):
-    session = isolated_db_session
+async def test_two_tenant_isolation_and_cross_tenant_rejection_http_boundary(http_tenant_harness):
+    client: httpx.AsyncClient = http_tenant_harness["client"]
+    h_a = http_tenant_harness["headers_a"]
+    h_b = http_tenant_harness["headers_b"]
+    h_admin_b = http_tenant_harness["headers_admin_b"]
 
-    user_a = CurrentUser(
-        user_id="user_a_001",
-        username="engineer_alpha",
-        email="eng@alpha.com",
-        role="engineer",
-        tenant_id="tenant_alpha_123",
-        is_active=True,
+    # 1. Tenant A creates Project A via HTTP POST /api/v1/projects
+    create_a_resp = await client.post(
+        "/api/v1/projects",
+        json={"name": "Alpha 132kV Substation", "description": "Main grid connection"},
+        headers=h_a,
     )
+    assert create_a_resp.status_code == 201, f"Failed to create Project A: {create_a_resp.text}"
+    proj_a_data = create_a_resp.json()
+    proj_a_id = proj_a_data["id"]
+    assert proj_a_data["tenant_id"] == "tenant_alpha_123"
 
-    user_b = CurrentUser(
-        user_id="user_b_002",
-        username="engineer_beta",
-        email="eng@beta.com",
-        role="engineer",
-        tenant_id="tenant_beta_456",
-        is_active=True,
+    # Tenant A runs a study on Project A via HTTP POST /api/v1/projects/{project_id}/studies
+    study_a_resp = await client.post(
+        f"/api/v1/projects/{proj_a_id}/studies",
+        json={"study_type": "load_flow", "config": {"tolerance": 0.001}},
+        headers=h_a,
     )
-
-    admin_b = CurrentUser(
-        user_id="admin_b_003",
-        username="admin_beta",
-        email="admin@beta.com",
-        role="admin",
-        tenant_id="tenant_beta_456",
-        is_active=True,
-    )
-
-    # 1. Tenant A creates Project A and runs a study
-    req_a = ProjectCreateRequest(name="Alpha 132kV Substation", description="Main grid connection")
-    proj_a_resp = await create_project(body=req_a, db=session, user=user_a)
-    proj_a_id = proj_a_resp.id
-    assert proj_a_resp.tenant_id == "tenant_alpha_123"
-
-    study_a_req = StudyRunRequest(study_type=StudyType.LOAD_FLOW, config={"tolerance": 0.001})
-    study_a_resp = await run_project_study(project_id=proj_a_id, body=study_a_req, db=session, user=user_a)
-    assert study_a_resp.tenant_id == "tenant_alpha_123"
-    assert study_a_resp.project_id == proj_a_id
+    assert study_a_resp.status_code == 201, f"Failed to run study on Project A: {study_a_resp.text}"
+    study_a_data = study_a_resp.json()
+    assert study_a_data["tenant_id"] == "tenant_alpha_123"
+    assert study_a_data["project_id"] == proj_a_id
 
     # Tenant A can read its own project and studies
-    fetched_a = await get_project(project_id=proj_a_id, db=session, user=user_a)
-    assert fetched_a.id == proj_a_id
+    get_a_resp = await client.get(f"/api/v1/projects/{proj_a_id}", headers=h_a)
+    assert get_a_resp.status_code == 200
+    assert get_a_resp.json()["id"] == proj_a_id
 
-    studies_a_list = await list_project_studies(
-        project_id=proj_a_id,
-        db=session,
-        user=user_a,
-        pagination=PaginationParams(page=1, page_size=10),
-    )
-    assert studies_a_list.total == 1
-    assert studies_a_list.studies[0].id == study_a_resp.id
+    studies_a_resp = await client.get(f"/api/v1/projects/{proj_a_id}/studies", headers=h_a)
+    assert studies_a_resp.status_code == 200
+    assert studies_a_resp.json()["total"] == 1
+    assert studies_a_resp.json()["studies"][0]["id"] == study_a_data["id"]
 
     # 2. Tenant B creates Project B and runs a study
-    req_b = ProjectCreateRequest(name="Beta 33kV Distribution Feeder", description="Industrial park")
-    proj_b_resp = await create_project(body=req_b, db=session, user=user_b)
-    proj_b_id = proj_b_resp.id
-    assert proj_b_resp.tenant_id == "tenant_beta_456"
+    create_b_resp = await client.post(
+        "/api/v1/projects",
+        json={"name": "Beta 33kV Distribution Feeder", "description": "Industrial park"},
+        headers=h_b,
+    )
+    assert create_b_resp.status_code == 201, f"Failed to create Project B: {create_b_resp.text}"
+    proj_b_data = create_b_resp.json()
+    proj_b_id = proj_b_data["id"]
+    assert proj_b_data["tenant_id"] == "tenant_beta_456"
 
-    study_b_req = StudyRunRequest(study_type=StudyType.SHORT_CIRCUIT, config={"fault_type": "3phase"})
-    study_b_resp = await run_project_study(project_id=proj_b_id, body=study_b_req, db=session, user=user_b)
-    assert study_b_resp.tenant_id == "tenant_beta_456"
+    study_b_resp = await client.post(
+        f"/api/v1/projects/{proj_b_id}/studies",
+        json={"study_type": "short_circuit", "config": {"fault_type": "3phase"}},
+        headers=h_b,
+    )
+    assert study_b_resp.status_code == 201
+    assert study_b_resp.json()["tenant_id"] == "tenant_beta_456"
 
-    # 3. Cross-Tenant IDOR Rejection: User B attempts to access Tenant A's resources
-    with pytest.raises(HTTPException) as exc_info:
-        await get_project(project_id=proj_a_id, db=session, user=user_b)
-    assert exc_info.value.status_code == 404, "Cross-tenant project read must return 404 (IDOR prevention)"
+    # 3. Cross-Tenant IDOR Rejection: User B attempts to access Tenant A's resources over HTTP
+    idor_read = await client.get(f"/api/v1/projects/{proj_a_id}", headers=h_b)
+    assert idor_read.status_code == 404, "Cross-tenant project read must return 404 (IDOR prevention)"
 
     # Admin B (admin role in Tenant B) also CANNOT access Tenant A's project
-    with pytest.raises(HTTPException) as exc_info:
-        await get_project(project_id=proj_a_id, db=session, user=admin_b)
-    assert exc_info.value.status_code == 404, "Cross-tenant project read by external admin must return 404"
+    idor_admin_read = await client.get(f"/api/v1/projects/{proj_a_id}", headers=h_admin_b)
+    assert idor_admin_read.status_code == 404, "Cross-tenant project read by external admin must return 404"
 
     # User B attempts to update Tenant A's project
-    with pytest.raises(HTTPException) as exc_info:
-        await update_project(
-            project_id=proj_a_id,
-            body=ProjectUpdateRequest(name="Compromised Substation"),
-            db=session,
-            user=user_b,
-        )
-    assert exc_info.value.status_code == 404, "Cross-tenant project update must return 404"
+    idor_update = await client.put(
+        f"/api/v1/projects/{proj_a_id}",
+        json={"name": "Compromised Substation"},
+        headers=h_b,
+    )
+    assert idor_update.status_code == 404, "Cross-tenant project update must return 404"
 
     # User B attempts to delete Tenant A's project
-    with pytest.raises(HTTPException) as exc_info:
-        await delete_project(project_id=proj_a_id, db=session, user=user_b)
-    assert exc_info.value.status_code == 404, "Cross-tenant project deletion must return 404"
+    idor_delete = await client.delete(f"/api/v1/projects/{proj_a_id}", headers=h_b)
+    assert idor_delete.status_code == 404, "Cross-tenant project deletion must return 404"
 
     # User B attempts to run a study on Tenant A's project
-    with pytest.raises(HTTPException) as exc_info:
-        await run_project_study(project_id=proj_a_id, body=study_b_req, db=session, user=user_b)
-    assert exc_info.value.status_code == 404, "Cross-tenant study run must return 404"
+    idor_run = await client.post(
+        f"/api/v1/projects/{proj_a_id}/studies",
+        json={"study_type": "short_circuit", "config": {}},
+        headers=h_b,
+    )
+    assert idor_run.status_code == 404, "Cross-tenant study run must return 404"
 
     # User B attempts to list Tenant A's studies
-    with pytest.raises(HTTPException) as exc_info:
-        await list_project_studies(
-            project_id=proj_a_id,
-            db=session,
-            user=user_b,
-            pagination=PaginationParams(page=1, page_size=10),
-        )
-    assert exc_info.value.status_code == 404, "Cross-tenant study list must return 404"
+    idor_list_studies = await client.get(f"/api/v1/projects/{proj_a_id}/studies", headers=h_b)
+    assert idor_list_studies.status_code == 404, "Cross-tenant study list must return 404"
 
     # 4. Listing projects: User B sees ONLY Project B
-    list_resp_b = await list_projects(
-        pagination=PaginationParams(page=1, page_size=10),
-        db=session,
-        user=user_b,
-    )
-    assert list_resp_b.total == 1
-    assert list_resp_b.projects[0].id == proj_b_id
-    assert all(p.id != proj_a_id for p in list_resp_b.projects), "Tenant A's project leaked in Tenant B's listing!"
+    list_b_resp = await client.get("/api/v1/projects", headers=h_b)
+    assert list_b_resp.status_code == 200
+    b_projects = list_b_resp.json()["projects"]
+    assert len(b_projects) == 1
+    assert b_projects[0]["id"] == proj_b_id
+    assert all(p["id"] != proj_a_id for p in b_projects), "Tenant A's project leaked in Tenant B's listing!"
+
+    # Listing projects: User A sees ONLY Project A
+    list_a_resp = await client.get("/api/v1/projects", headers=h_a)
+    assert list_a_resp.status_code == 200
+    a_projects = list_a_resp.json()["projects"]
+    assert len(a_projects) == 1
+    assert a_projects[0]["id"] == proj_a_id
+    assert all(p["id"] != proj_b_id for p in a_projects), "Tenant B's project leaked in Tenant A's listing!"
 
 
-def test_client_supplied_parameters_cannot_override_server_tenant_id():
-    user_a = CurrentUser(
-        user_id="user_a_001",
-        username="engineer_alpha",
-        email="eng@alpha.com",
-        role="engineer",
-        tenant_id="tenant_alpha_123",
-        is_active=True,
-    )
+@pytest.mark.asyncio
+async def test_client_supplied_parameters_cannot_override_server_tenant_id_http_boundary(http_tenant_harness):
+    client: httpx.AsyncClient = http_tenant_harness["client"]
+    h_a = dict(http_tenant_harness["headers_a"])
+    # Client injects malicious tenant override headers
+    h_a["X-Tenant-ID"] = "tenant_beta_injected"
+    h_a["tenant_id"] = "tenant_beta_injected"
 
-    # Client attempts to pass a malicious tenant override in parameters and system payload
-    forged_parameters = {
+    # Client also injects tenant_id and unauthorized fields in body
+    forged_body = {
+        "name": "Tamper Test Substation",
+        "description": "Attempting tenant injection",
         "tenant_id": "tenant_beta_injected",
         "user_id": "root_attacker",
         "role": "admin",
     }
-    mock_system = {"base_mva": 100.0, "buses": []}
+
+    resp = await client.post("/api/v1/projects", json=forged_body, headers=h_a)
+    assert resp.status_code == 201
+    created_proj = resp.json()
+
+    # The server MUST strictly enforce the authenticated user's tenant_id and ignore client forgery
+    assert created_proj["tenant_id"] == "tenant_alpha_123"
+    assert created_proj["tenant_id"] != "tenant_beta_injected"
+
+    # Defense in depth: Verify lightweight study runner parameter isolation
+    user_a = CurrentUser(
+        user_id="user_a_001",
+        username="engineer_alpha",
+        email="eng@alpha.com",
+        role="engineer",
+        tenant_id="tenant_alpha_123",
+        is_active=True,
+    )
 
     with pytest.MonkeyPatch.context() as mp:
         recorded_req = None
@@ -211,15 +284,14 @@ def test_client_supplied_parameters_cannot_override_server_tenant_id():
 
         mp.setattr("services.execution_orchestrator.get_execution_orchestrator", lambda: MockOrchestrator())
 
-        res = run_study_lightweight(
+        run_study_lightweight(
             study_type="load_flow",
-            system=mock_system,
-            parameters=forged_parameters,
+            system={"base_mva": 100.0, "buses": []},
+            parameters={"tenant_id": "tenant_beta_injected", "user_id": "root_attacker", "role": "admin"},
             user=user_a,
         )
 
         assert recorded_req is not None
-        # Must strictly preserve trusted server identity and reject client forgery
         assert recorded_req.tenant_id == "tenant_alpha_123"
         assert recorded_req.user_id == "user_a_001"
         assert recorded_req.user_role == "engineer"
