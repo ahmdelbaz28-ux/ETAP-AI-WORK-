@@ -33,7 +33,8 @@
     "ahmed_etap_agent": "prompts/ahmed_etap_agent.prompt.yaml",
     "design_agent": "prompts/design_agent.prompt.yaml",
     "fallback_agent": "prompts/fallback_agent.prompt.yaml",
-    "qgis_agent": "prompts/qgis_agent.prompt.yaml"
+    "qgis_agent": "prompts/qgis_agent.prompt.yaml",
+    "agent_continuation_prompt": "prompts/agent_continuation_prompt.yaml"
   },
   "_aliases": {
     "arcflash_agent_prompt": "Alias for arcflash_agent (kept for back-compat with src/mastra/agents/arcflash-agent.ts and tests).",

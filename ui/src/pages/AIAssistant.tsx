@@ -415,10 +415,10 @@ export default function AIAssistant() {
                   title="Change model"
                 >
                   {(POPULAR_PROVIDERS.find((p) => p.id === activeProvider.id)?.models || []).map(
-                    (m: { id: string; name: string; isFree: boolean }) => (
+                    (m) => (
                       <option key={m.id} value={m.id} className="dark:bg-gray-800">
                         {m.isFree ? "🆓 " : ""}
-                        {m.name} ({m.id})
+                        {m.name ?? m.id} ({m.id})
                       </option>
                     ),
                   )}

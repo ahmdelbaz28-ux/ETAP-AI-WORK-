@@ -328,7 +328,7 @@ def _check_env_override(key: str) -> bool | None:
     return None
 
 
-def _get_current_env() -> str:
+
     """Return normalized environment name.
 
     If ENV is explicitly set (e.g. in test suites using monkeypatch.setenv('ENV', ...)),
@@ -343,8 +343,11 @@ def _get_current_env() -> str:
 
 
 def _is_dev_test_env() -> bool:
-    env = _get_current_env()
+    env = os.getenv("ENV") or os.getenv("ENVIRONMENT") or os.getenv("APP_ENV") or "development"
     return env in ("development", "dev", "test")
+
+
+env = os.getenv("ENV") or os.getenv("ENVIRONMENT") or os.getenv("APP_ENV") or "development"
 
 
 def _format_flag_item(key: str, cfg: dict[str, Any], env: str) -> dict[str, Any]:

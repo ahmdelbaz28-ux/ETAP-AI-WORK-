@@ -27,7 +27,7 @@ import { CONFIG } from './core/config.js';
 import { handleRoot, handleHealth, handleMetrics } from './routes/health.js';
 import { handleListAgents, handleChat } from './routes/agents.js';
 import { handleStudyRun, handleStudyStatus } from './routes/studies.js';
-import { handleListProviders, handleRegisterProvider } from './routes/providers.js';
+import { handleListProviders, handleProviderCatalog, handleRegisterProvider, handleTestProvider } from './routes/providers.js';
 import { handleAuditLogs } from './routes/audit.js';
 
 let _metricsLoaded = false;
@@ -260,6 +260,8 @@ async function dispatchRoute(
   if (agentIdMatch && method === 'POST') return handleChat(request, env, ctx, auth.keyId, auth.scope, agentIdMatch[1], traceId);
   if (path === '/api/v1/providers' && method === 'GET') return handleListProviders(request, env, ctx, auth.keyId, auth.scope, traceId);
   if (path === '/api/v1/providers' && method === 'POST') return handleRegisterProvider(request, env, ctx, auth.keyId, auth.scope, traceId);
+  if (path === '/api/v1/providers/catalog' && method === 'GET') return handleProviderCatalog(request, env, ctx, auth.keyId, auth.scope, traceId);
+  if (path === '/api/v1/providers/test' && method === 'POST') return handleTestProvider(request, env, ctx, auth.keyId, auth.scope, traceId);
   if (path === '/api/v1/studies/run' && method === 'POST') return handleStudyRun(request, env, ctx, auth.keyId, auth.scope, traceId);
   const studyStatusMatch = /^\/api\/v1\/studies\/status\/([^/]+)$/.exec(path);
   if (studyStatusMatch && method === 'GET') return handleStudyStatus(request, env, ctx, auth.keyId, auth.scope, traceId, studyStatusMatch[1]);
@@ -359,6 +361,9 @@ function categorize(path: string, method: string): RouteCategory {
   if (path === '/metrics') return 'metrics';
   if (path === '/api/v1/agents' && method === 'GET') return 'agents-list';
   if (path === '/api/v1/providers' && method === 'GET') return 'providers-list';
+  // Explicit categories — never rely on the 'health' fallback for a new route.
+  if (path === '/api/v1/providers/catalog' && method === 'GET') return 'providers-catalog';
+  if (path === '/api/v1/providers/test' && method === 'POST') return 'providers-test';
   if (/^\/api\/v1\/agents\/[^/]+\/chat$/.test(path) && method === 'POST') return 'chat';
   if (path.startsWith('/api/v1/studies/')) return 'studies';
   if (path === '/api/v1/audit/logs') return 'audit';

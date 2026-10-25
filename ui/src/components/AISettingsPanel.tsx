@@ -20,17 +20,17 @@ interface AIConfig {
 const MODEL_CASCADES = [
   {
     id: "fast-cheap",
-    label: "Fast & Cheap (GPT-4o-mini → Haiku)",
+    label: "Fast & Cheap (GPT-5.4 Mini → Haiku)",
     description: "Optimized for speed and cost",
   },
   {
     id: "balanced",
-    label: "Balanced (GPT-4o → Sonnet)",
+    label: "Balanced (GPT-5.5 → Sonnet)",
     description: "Best trade-off of quality and speed",
   },
   {
     id: "premium",
-    label: "Premium (GPT-4o → Claude Opus)",
+    label: "Premium (GPT-5.5 → Claude Opus)",
     description: "Highest quality, highest cost",
   },
   {

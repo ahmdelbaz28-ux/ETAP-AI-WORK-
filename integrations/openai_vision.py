@@ -15,15 +15,15 @@ WHY THIS EXISTS:
     alternative vision backend that works in ALL regions.
 
 SUPPORTED MODELS:
-  - gpt-4o, gpt-4o-mini, gpt-4-turbo (OpenAI)
-  - gpt-4-vision-preview (legacy)
+  - gpt-5.5, gpt-5.4-mini, gpt-5.4-nano (OpenAI)
+  - gpt-5.5 (legacy)
   - Any model that accepts image_url in messages
 
 CONFIGURATION (env vars):
     OPENAI_API_KEY       — API key (required)
     OPENAI_BASE_URL      — Base URL (default: https://api.openai.com/v1)
                            For Azure: https://your-resource.openai.azure.com/openai/deployments/your-deployment
-    OPENAI_VISION_MODEL  — Model name (default: gpt-4o)
+    OPENAI_VISION_MODEL  — Model name (default: gpt-5.5)
     OPENAI_TIMEOUT       — Per-request timeout in seconds (default: 30)
     OPENAI_MAX_RETRIES   — Max retries on transient errors (default: 3)
 
@@ -76,7 +76,7 @@ except ImportError:
 # ─── Constants ─────────────────────────────────────────────────────────────
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
-DEFAULT_MODEL = "gpt-4o"
+DEFAULT_MODEL = "gpt-5.5"
 DEFAULT_TIMEOUT = 30
 DEFAULT_MAX_RETRIES = 3
 RETRY_BACKOFF_SECONDS = 2.0
