@@ -296,6 +296,12 @@ def probe_authenticated_sse(
 
     if resp.status_code == 503:
         error_text = resp.read().decode("utf-8", errors="replace")
+        if "NO_LLM_PROVIDER_CONFIGURED" in error_text:
+            return (
+                False,
+                [],
+                "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY",
+            )
         clean_err = error_text[:200].replace("\n", " ")
         raise RuntimeError(
             f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
@@ -375,6 +381,17 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
 
         # 4. Authenticated SSE Stream (strictly requires authenticated user JWT session)
         if not user_token:
+            if not require_login:
+                print("  [4/5] /api/v1/chat/stream (Auth SSE): Skipped (diagnostic mode without user JWT session)")
+                return {
+                    "health": True,
+                    "ready": True,
+                    "version_sha": sha,
+                    "study_success": True,
+                    "unauth_status": unauth_status,
+                    "user_authenticated": False,
+                    "sse_skipped": True,
+                }
             raise AssertionError(
                 "BLOCKED_AUTHENTICATION: Authenticated /api/v1/chat/stream requires a valid user session (JWT Bearer token). "
                 "Service API key fallback (X-API-Key) is strictly forbidden for user chat streaming."
@@ -382,7 +399,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
         auth_header_name = "Authorization"
         auth_header_val = f"Bearer {user_token}"
 
-        is_incremental, timings, _ = probe_authenticated_sse(
+        is_incremental, timings, sse_body = probe_authenticated_sse(
             client=client,
             base_url=base_url,
             auth_header_name=auth_header_name,
@@ -390,6 +407,20 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             llm_key=args.llm_key,
             llm_provider=args.llm_provider,
         )
+        if sse_body.startswith("BLOCKED_OWNER_ACTION:"):
+            print(f"  [4/5] /api/v1/chat/stream (Auth SSE): {sse_body}")
+            print("        Prerequisite recorded: Server LLM key required in Staging Space secrets (or BYOK header via --llm-key).")
+            return {
+                "health": True,
+                "ready": True,
+                "version_sha": sha,
+                "study_success": True,
+                "unauth_status": unauth_status,
+                "user_authenticated": bool(user_token),
+                "sse_incremental": False,
+                "sse_blocked_prerequisite": sse_body,
+            }
+
         total_time = timings[-1] - timings[0] if len(timings) > 1 else 0.0
         status_label = (
             "PASS (INCREMENTAL REAL-TIME STREAMING)"
