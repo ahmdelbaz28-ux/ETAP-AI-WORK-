@@ -125,9 +125,46 @@ def test_runner_allocation_failure_fails_closed():
     check_runs = [
         _make_check("Lint", 300, status="completed", conclusion="failure", workflow_name="CI"),
     ]
+    check_runs[0]["runner_id"] = 0
+    check_runs[0]["steps"] = []
     passed, details = evaluate_ci_checks(check_runs, required_checks=["Lint"])
     assert passed is False
     assert any("Lint" in f for f in details["failed_checks"])
+    assert any("runner allocation failure" in e for e in details["errors"])
+
+
+def test_skipped_required_check_fails_closed():
+    """Skipped mandatory check must fail closed."""
+    check_runs = [
+        _make_check("Unit Tests", 400, status="completed", conclusion="skipped", workflow_name="CI"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Unit Tests"])
+    assert passed is False
+    assert any("Unit Tests" in f for f in details["failed_checks"])
+    assert any("conclusion is 'skipped'" in e for e in details["errors"])
+
+
+def test_neutral_required_check_fails_closed():
+    """Neutral mandatory check must fail closed."""
+    check_runs = [
+        _make_check("Security Audit", 401, status="completed", conclusion="neutral", workflow_name="CI"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Security Audit"])
+    assert passed is False
+    assert any("Security Audit" in f for f in details["failed_checks"])
+    assert any("conclusion is 'neutral'" in e for e in details["errors"])
+
+
+def test_cancelled_or_timed_out_check_fails_closed():
+    """Cancelled or timed-out checks must fail closed."""
+    check_runs = [
+        _make_check("Build", 402, status="completed", conclusion="cancelled", workflow_name="CI"),
+        _make_check("Build UI", 403, status="completed", conclusion="timed_out", workflow_name="CI"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Build", "Build UI"])
+    assert passed is False
+    assert any("Build" in f for f in details["failed_checks"])
+    assert any("Build UI" in f for f in details["failed_checks"])
 
 
 def test_empty_check_runs_fails_closed():
