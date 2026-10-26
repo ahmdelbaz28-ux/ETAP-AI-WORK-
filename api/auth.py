@@ -1063,6 +1063,9 @@ async def _reset_rate_limit(username: str) -> None:
             pass
     with _LOGIN_ATTEMPTS_LOCK:
         _LOGIN_ATTEMPTS.pop(username, None)
+    if hasattr(_check_rate_limit, "_limiter"):
+        _check_rate_limit._limiter.reset_key(username)
+
 
 
 # ---------------------------------------------------------------------------

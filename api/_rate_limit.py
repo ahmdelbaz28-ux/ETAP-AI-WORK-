@@ -153,6 +153,12 @@ class RateLimiter:
             self._store.clear()
             self._last_cleanup = 0.0
 
+    def reset_key(self, key: str) -> None:
+        """Clear stored entries for a specific key."""
+        with self._lock:
+            self._store.pop(key, None)
+
+
 
 # ---------------------------------------------------------------------------
 # Module-level rate limiter instances
