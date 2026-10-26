@@ -57,6 +57,28 @@ class TestStagingDatabaseGuards:
         assert info.host == f"db.{DEFAULT_STAGING_PROJECT_REF}.supabase.co"
         assert info.is_staging is True
 
+    def test_valid_staging_quoted_url(self):
+        """Quoted connection URLs must be stripped and accepted."""
+        raw_url = (
+            f"postgresql://postgres:secretpassword"
+            f"@db.{DEFAULT_STAGING_PROJECT_REF}.supabase.co:5432/postgres"
+        )
+        quoted_url = f'"{raw_url}"'
+        info = parse_and_validate_staging_db_url(quoted_url)
+        assert info.project_ref == DEFAULT_STAGING_PROJECT_REF
+        assert info.host == f"db.{DEFAULT_STAGING_PROJECT_REF}.supabase.co"
+
+    def test_valid_staging_schemeless_url(self):
+        """Supabase connection URLs missing postgresql:// prefix must auto-prefix and be accepted."""
+        schemeless = (
+            f"postgres.{DEFAULT_STAGING_PROJECT_REF}:secretpassword"
+            "@aws-1-eu-central-1.pooler.supabase.com:6543/postgres"
+        )
+        info = parse_and_validate_staging_db_url(schemeless)
+        assert info.project_ref == DEFAULT_STAGING_PROJECT_REF
+        assert info.scheme == "postgresql"
+        assert info.port == 6543
+
     def test_reject_sqlite_plain(self):
         """sqlite:/// must be rejected."""
         with pytest.raises(StagingGuardError, match="SQLite is strictly forbidden"):

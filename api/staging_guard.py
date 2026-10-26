@@ -70,10 +70,12 @@ def parse_and_validate_staging_db_url(
     6. Verifies that the URL matches the expected staging project reference (fail-closed if ambiguous).
     7. Never logs or prints passwords or credentials.
     """
-    if not db_url or not str(db_url).strip():
+    if db_url is None or not str(db_url).strip():
         raise StagingGuardError("Missing database configuration: database URL is not set.")
 
-    cleaned_url = str(db_url).strip()
+    cleaned_url = str(db_url).strip().strip("\"'").strip()
+    if not cleaned_url:
+        raise StagingGuardError("Missing database configuration: database URL is not set.")
 
     # Pre-parse check for SQLite
     lower_url = cleaned_url.lower()
@@ -81,6 +83,11 @@ def parse_and_validate_staging_db_url(
         raise StagingGuardError(
             "SQLite is strictly forbidden in Staging. A persistent PostgreSQL database is required."
         )
+
+    # Auto-prefix postgresql:// if scheme is absent for recognized PostgreSQL hosts
+    if "://" not in cleaned_url:
+        if "supabase.co" in cleaned_url or "pooler.supabase.com" in cleaned_url:
+            cleaned_url = f"postgresql://{cleaned_url}"
 
     try:
         parsed = urlparse(cleaned_url)
