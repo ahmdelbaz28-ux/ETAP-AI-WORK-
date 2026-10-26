@@ -1,11 +1,11 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-25T13:40:18.375691+00:00`
-- **Audit Run End:** `2026-10-25T13:42:08.846624+00:00`
-- **Candidate Release SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
-- **Tested Source Revision (SHA):** `388d4270eeed395629d4749ac12fb2275113d71c`
-- **Report Generation Source SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
-- **Report Artifact Commit SHA:** `388d4270eeed395629d4749ac12fb2275113d71c`
+- **Audit Run Start:** `2026-10-26T07:43:02.064133+00:00`
+- **Audit Run End:** `2026-10-26T07:44:52.314281+00:00`
+- **Candidate Release SHA:** `f037560ce803529264d28d4ebaa17b4ed6d52c22`
+- **Tested Source Revision (SHA):** `f037560ce803529264d28d4ebaa17b4ed6d52c22`
+- **Report Generation Source SHA:** `f037560ce803529264d28d4ebaa17b4ed6d52c22`
+- **Report Artifact Commit SHA:** `Pending final commit`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `d566a2e0b17e9fac531cd1cddb5f6b0f9b335dad`, DB: `ok (sqlite)`, Ref: `unknown`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `d566a2e0b17e9fac531cd1cddb5f6b0f9b335dad`, DB: `ok (sqlite)`, Ref: `unknown`)
 - **Deployment Identity Status:** `BLOCKED_DEPLOYMENT_IDENTITY`
@@ -53,6 +53,6 @@
 
 ## Mandatory Acceptance Gates & Blockers
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED`
-- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (d566a2e0b1) differs from Candidate Release (388d4270ee)
+- **Deployment Identity:** BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (d566a2e0b1) differs from Candidate Release (f037560ce8)
 - **Persistent Database:** BLOCKED_INFRASTRUCTURE — Live space reports ok (sqlite); persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required
 - **GitHub Actions Environment Policy:** `BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY (Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; candidate branch 'infra/staging-environment-bootstrap' is protected=false; secret release blocked)`
