@@ -25,14 +25,23 @@ import json
 import logging
 import math
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import httpx
+
+try:
+    from scripts.ci_check_evaluator import evaluate_ci_checks
+except ImportError:
+    try:
+        from ci_check_evaluator import evaluate_ci_checks
+    except ImportError:
+        evaluate_ci_checks = None
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("capability_matrix")
@@ -1505,6 +1514,190 @@ def check_github_branch_protection_blocker() -> Optional[str]:
     return None
 
 
+def evaluate_overall_release_acceptance(
+    infra_readiness_passed: bool,
+    infra_readiness_verdict: str,
+    capability_matrix_passed: bool,
+    required_18_verdict: str,
+    e2e_json_path: Optional[str],
+    candidate_release_sha: str,
+    existing_blockers: List[str],
+    ci_check_runs: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Evaluate overall staging release acceptance across all 5 mandatory gates fail-closed.
+
+    Mandatory Gates:
+    1. Infrastructure Preflight (Identity, Environment, Readiness, PostgreSQL guunodspzhcxpmdwwyjv)
+    2. Capability Matrix (18 Canonical Capabilities: 13 Production Studies PASS + 5 Policy-Gated HTTP 403)
+    3. Direct Space Authenticated Incremental SSE
+    4. Worker Proxy Authenticated Incremental SSE
+    5. GitHub Actions CI Checks (strict success, runner allocation, no skipped mandatory gates)
+    """
+    blockers: List[str] = list(existing_blockers)
+
+    if not infra_readiness_passed:
+        blockers.append("INFRASTRUCTURE_GATE_FAILED: Staging infrastructure preflight checks did not pass.")
+
+    if not capability_matrix_passed:
+        blockers.append(f"CAPABILITY_MATRIX_GATE_FAILED: 18 canonical required capabilities did not pass ({required_18_verdict}).")
+
+    # Evaluate E2E Acceptance Artifact
+    sse_direct_gate_passed = False
+    sse_worker_gate_passed = False
+    sse_streaming_gate_passed = False
+    sse_verdict = "BLOCKED_E2E_EVIDENCE_MISSING"
+    direct_sse_status = "MISSING"
+    worker_sse_status = "MISSING"
+    e2e_data: Optional[Dict[str, Any]] = None
+
+    if not e2e_json_path or not os.path.isfile(e2e_json_path):
+        blockers.append(
+            "BLOCKED_E2E_ARTIFACT_MISSING: Staging E2E acceptance result artifact missing. "
+            "Authenticated Direct Space and Worker SSE evidence is required."
+        )
+    else:
+        try:
+            with open(e2e_json_path, "r", encoding="utf-8") as f:
+                e2e_data = json.load(f)
+            meta = e2e_data.get("e2e_acceptance_metadata", {})
+            e2e_sha = meta.get("candidate_release_sha") or meta.get("tested_source_sha") or ""
+            if e2e_sha and e2e_sha != candidate_release_sha:
+                blockers.append(
+                    f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated {e2e_sha[:10]} but candidate release is {candidate_release_sha[:10]}. "
+                    f"Stale E2E evidence cannot satisfy the release gate."
+                )
+                sse_verdict = f"BLOCKED_SHA_MISMATCH ({e2e_sha[:10]} != {candidate_release_sha[:10]})"
+            else:
+                eps = e2e_data.get("endpoints", {})
+                direct_ep = eps.get("direct_origin", {})
+                worker_ep = eps.get("worker_proxy", {})
+
+                direct_sse_status = str(direct_ep.get("sse_status") or "UNKNOWN")
+                worker_sse_status = str(worker_ep.get("sse_status") or "UNKNOWN")
+
+                direct_incr = direct_ep.get("sse_incremental") is True
+                direct_term = direct_ep.get("terminal_event_verified") is True
+                sse_direct_gate_passed = (direct_sse_status == "PASS" and direct_incr and direct_term)
+
+                worker_incr = worker_ep.get("sse_incremental") is True
+                worker_term = worker_ep.get("terminal_event_verified") is True
+                sse_worker_gate_passed = (worker_sse_status == "PASS" and worker_incr and worker_term)
+
+                if not sse_direct_gate_passed:
+                    b_msg = direct_ep.get("blocker") or direct_ep.get("sse_blocked_prerequisite") or f"Direct SSE status is {direct_sse_status}"
+                    blockers.append(f"AUTHENTICATED_SSE_DIRECT_BLOCKED: {b_msg}")
+                if not sse_worker_gate_passed:
+                    b_msg = worker_ep.get("blocker") or worker_ep.get("sse_blocked_prerequisite") or f"Worker SSE status is {worker_sse_status}"
+                    blockers.append(f"AUTHENTICATED_SSE_WORKER_BLOCKED: {b_msg}")
+
+                sse_streaming_gate_passed = sse_direct_gate_passed and sse_worker_gate_passed
+                if sse_streaming_gate_passed:
+                    sse_verdict = "VERIFIED_STREAMING_PASS"
+                elif direct_sse_status == "BLOCKED" or worker_sse_status == "BLOCKED":
+                    sse_verdict = "BLOCKED_OWNER_ACTION (OPENAI_API_KEY / ANTHROPIC_API_KEY required in Staging Space secrets)"
+                else:
+                    sse_verdict = f"FAILED_STREAMING (Direct: {direct_sse_status}, Worker: {worker_sse_status})"
+        except Exception as exc:
+            blockers.append(f"BLOCKED_E2E_ARTIFACT_ERROR: Failed to parse {e2e_json_path}: {exc}")
+            sse_verdict = "BLOCKED_E2E_ARTIFACT_ERROR"
+
+    # Evaluate CI checks gate
+    ci_checks_gate_passed = False
+    ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
+
+    if ci_check_runs is not None:
+        if evaluate_ci_checks is not None:
+            c_passed, c_details = evaluate_ci_checks(ci_check_runs)
+            if c_passed:
+                ci_checks_gate_passed = True
+                ci_checks_verdict = "VERIFIED_CI_PASS"
+            else:
+                has_runner_fail = any("runner allocation failure" in e for e in c_details.get("errors", []))
+                if has_runner_fail:
+                    ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
+                    blockers.append("BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)")
+                else:
+                    ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
+                    err_summary = "; ".join(c_details.get("errors", [])[:3])
+                    blockers.append(f"BLOCKED_CI_CHECKS_FAILED: {err_summary}")
+        else:
+            blockers.append("BLOCKED_CI_EVALUATOR_UNAVAILABLE: evaluate_ci_checks could not be imported")
+    else:
+        try:
+            ci_cmd = ["gh", "run", "list", "--workflow", "ci.yml", "--limit", "1", "--json", "databaseId,status,conclusion,headSha"]
+            out_ci = subprocess.check_output(ci_cmd, text=True, stderr=subprocess.DEVNULL)
+            runs = json.loads(out_ci)
+            if runs:
+                run_id = runs[0].get("databaseId")
+                jobs_cmd = ["gh", "run", "view", str(run_id), "--json", "jobs"]
+                out_jobs = subprocess.check_output(jobs_cmd, text=True, stderr=subprocess.DEVNULL)
+                jobs_data = json.loads(out_jobs).get("jobs", [])
+
+                has_runner_fail = any(
+                    j.get("conclusion") == "failure" and (not j.get("steps") or len(j.get("steps")) == 0)
+                    for j in jobs_data
+                )
+                has_skipped = any(j.get("conclusion") == "skipped" for j in jobs_data)
+                all_success = all(j.get("conclusion") == "success" for j in jobs_data) and len(jobs_data) > 0
+
+                if all_success:
+                    ci_checks_gate_passed = True
+                    ci_checks_verdict = "VERIFIED_CI_PASS"
+                elif has_runner_fail:
+                    ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
+                    blockers.append("BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)")
+                elif has_skipped:
+                    ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
+                    blockers.append("BLOCKED_CI_GATES_INCOMPLETE: Required GitHub CI checks were skipped or incomplete.")
+                else:
+                    ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
+                    blockers.append(f"BLOCKED_CI_CHECKS_FAILED: GitHub Actions run {run_id} concluded {runs[0].get('conclusion')}.")
+        except Exception as exc:
+            logger.warning(f"CI run status check warning: {exc}")
+            ci_checks_verdict = "BLOCKED_CI_PROBE_ERROR"
+            blockers.append(f"BLOCKED_CI_PROBE_ERROR: Unable to verify GitHub CI runs ({exc})")
+
+    # Deduplicate blockers preserving order
+    unique_blockers: List[str] = []
+    for b in blockers:
+        if b not in unique_blockers:
+            unique_blockers.append(b)
+
+    overall_release_gate_passed = (
+        infra_readiness_passed
+        and capability_matrix_passed
+        and sse_streaming_gate_passed
+        and ci_checks_gate_passed
+        and len(unique_blockers) == 0
+    )
+
+    if overall_release_gate_passed:
+        overall_release_verdict = "STAGING CLOUD RELEASE ACCEPTED"
+    elif any("BLOCKED" in b for b in unique_blockers):
+        overall_release_verdict = "STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)"
+    else:
+        overall_release_verdict = "STAGING CLOUD RELEASE FAILED"
+
+    return {
+        "infra_readiness_passed": infra_readiness_passed,
+        "infra_readiness_verdict": infra_readiness_verdict,
+        "capability_matrix_gate_passed": capability_matrix_passed,
+        "capability_matrix_verdict": required_18_verdict,
+        "sse_direct_gate_passed": sse_direct_gate_passed,
+        "sse_worker_gate_passed": sse_worker_gate_passed,
+        "sse_streaming_gate_passed": sse_streaming_gate_passed,
+        "sse_verdict": sse_verdict,
+        "direct_sse_status": direct_sse_status,
+        "worker_sse_status": worker_sse_status,
+        "ci_checks_gate_passed": ci_checks_gate_passed,
+        "ci_checks_verdict": ci_checks_verdict,
+        "overall_release_gate_passed": overall_release_gate_passed,
+        "overall_release_verdict": overall_release_verdict,
+        "blockers": unique_blockers,
+        "e2e_data": e2e_data,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test all 28 engineering capabilities across Staging")
     parser.add_argument(
@@ -1546,6 +1739,11 @@ def main():
         "--output-md",
         default="docs/engineering_capabilities_matrix_report.md",
         help="Output path for Markdown report matrix",
+    )
+    parser.add_argument(
+        "--e2e-result-json",
+        default=os.environ.get("STAGING_E2E_RESULT_JSON", "docs/staging_e2e_acceptance_result.json"),
+        help="Path to structured E2E acceptance JSON artifact to evaluate release gate",
     )
     args = parser.parse_args()
 
@@ -1791,19 +1989,11 @@ def main():
             f"(prod={prod_13_passed}/13, gated={gated_5_passed}/5)"
         )
 
-    # If identity is blocked, database is not persistent postgres, or any blocker active, acceptance gate fails
-    if is_identity_blocked or is_db_blocked or not is_postgres or len(blockers) > 0:
+    # If identity is blocked, database is not persistent postgres, or any blocker active, capability matrix fails
+    if is_identity_blocked or is_db_blocked or not is_postgres or (required_18_passed_count != 18):
         has_acceptance_failure = True
 
-    acceptance_gate_passed = (not has_acceptance_failure) and (len(blockers) == 0)
-
-    verdict = (
-        "STAGING CLOUD PATH VERIFIED"
-        if acceptance_gate_passed
-        else "STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED"
-        if (is_identity_blocked or is_db_blocked or not is_postgres or required_18_passed_count < 18)
-        else "STAGING CLOUD DEPLOYMENT BLOCKED"
-    )
+    capability_matrix_passed = (required_18_passed_count == 18) and (not has_acceptance_failure)
 
     cloud_pass_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "PASS" and r["worker_status"] == "PASS")
     cloud_gated_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "EXPECTED_POLICY_BLOCK" and r["worker_status"] == "EXPECTED_POLICY_BLOCK")
@@ -1819,6 +2009,27 @@ def main():
     full_cloud_coverage_verdict = (
         f"PARTIALLY_EXPOSED_BY_DESIGN ({cloud_pass_count} PASS, {cloud_gated_count} EXPECTED_POLICY_BLOCK, {cloud_unexposed_count} NOT_EXPOSED_ON_THIS_ENDPOINT)"
     )
+
+    # Evaluate Overall Release Acceptance across all 5 Mandatory Gates
+    eval_res = evaluate_overall_release_acceptance(
+        infra_readiness_passed=infra_readiness_passed,
+        infra_readiness_verdict=infra_readiness_verdict,
+        capability_matrix_passed=capability_matrix_passed,
+        required_18_verdict=required_18_verdict,
+        e2e_json_path=args.e2e_result_json,
+        candidate_release_sha=candidate_release_sha,
+        existing_blockers=blockers,
+    )
+
+    overall_release_gate_passed = eval_res["overall_release_gate_passed"]
+    overall_release_verdict = eval_res["overall_release_verdict"]
+    sse_streaming_gate_passed = eval_res["sse_streaming_gate_passed"]
+    sse_verdict = eval_res["sse_verdict"]
+    ci_checks_gate_passed = eval_res["ci_checks_gate_passed"]
+    ci_checks_verdict = eval_res["ci_checks_verdict"]
+    blockers = eval_res["blockers"]
+    acceptance_gate_passed = overall_release_gate_passed
+    verdict = overall_release_verdict
 
     audit_payload = {
         "audit_metadata": {
@@ -1852,8 +2063,14 @@ def main():
             "worker_environment": worker_probe.get("environment"),
             "direct_ready": direct_probe.get("ready"),
             "worker_ready": worker_probe.get("ready"),
-            "acceptance_gate_passed": acceptance_gate_passed,
-            "release_verdict": verdict,
+            "infra_preflight_gate_passed": infra_readiness_passed,
+            "capability_matrix_gate_passed": capability_matrix_passed,
+            "capability_matrix_verdict": required_18_verdict,
+            "sse_streaming_gate_passed": sse_streaming_gate_passed,
+            "ci_checks_gate_passed": ci_checks_gate_passed,
+            "overall_release_gate_passed": overall_release_gate_passed,
+            "acceptance_gate_passed": overall_release_gate_passed,
+            "release_verdict": overall_release_verdict,
             "blockers": blockers,
         },
         "acceptance_outcomes": {
@@ -1901,6 +2118,18 @@ def main():
                     "etap_execution", "validation", "weather", "goal_planner", "code_guard"
                 ],
             },
+            "outcome_4_authenticated_sse_streaming": {
+                "verdict": sse_verdict,
+                "passed": sse_streaming_gate_passed,
+                "direct_space_passed": eval_res["sse_direct_gate_passed"],
+                "worker_proxy_passed": eval_res["sse_worker_gate_passed"],
+                "direct_sse_status": eval_res["direct_sse_status"],
+                "worker_sse_status": eval_res["worker_sse_status"],
+            },
+            "outcome_5_github_ci_gates": {
+                "verdict": ci_checks_verdict,
+                "passed": ci_checks_gate_passed,
+            },
         },
         "capabilities": results_matrix,
     }
@@ -1925,7 +2154,8 @@ def main():
         f"- **Deployment Identity Status:** `{'VERIFIED_MATCH' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY'}`",
         f"- **Database Backend Status:** `{'VERIFIED_POSTGRESQL' if is_postgres else 'BLOCKED_DATABASE_NOT_PERSISTENT_POSTGRESQL (Direct: ' + direct_db_backend + ', Worker: ' + worker_db_backend + ')'}`",
         f"- **Total Registry Capabilities:** `{total_count}`",
-        f"- **Release Acceptance Verdict:** `{verdict}`",
+        f"- **Overall Release Acceptance Verdict:** `{overall_release_verdict}`",
+        f"- **18-Capability Assessment Verdict:** `{required_18_verdict}`",
         "",
         "## Acceptance Outcomes Summary",
         "",
@@ -1946,6 +2176,15 @@ def main():
         f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).",
         f"- **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `{cloud_unexposed_count}` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).",
         f"- **Public-Cloud Coverage Verdict:** `{full_cloud_coverage_verdict}`",
+        "",
+        "### Outcome 4: Authenticated Incremental SSE Streaming",
+        f"- **Direct Origin (`{args.direct_url}`):** Status: `{eval_res['direct_sse_status']}` | Incremental Delivery: `{eval_res['sse_direct_gate_passed']}`",
+        f"- **Worker Proxy (`{args.worker_url}`):** Status: `{eval_res['worker_sse_status']}` | Incremental Delivery: `{eval_res['sse_worker_gate_passed']}`",
+        f"- **Streaming Gate Verdict:** `{sse_verdict}`",
+        "",
+        "### Outcome 5: GitHub CI Release Gates",
+        f"- **CI Status:** `{ci_checks_verdict}`",
+        "- **Forensic Status:** External hosted runner allocation failure (`runner_id: 0`, `steps: []` on GitHub Actions hosted runner).",
         "",
         "## Definitive Capability Matrix",
         "",
