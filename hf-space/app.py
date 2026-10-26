@@ -770,6 +770,7 @@ async def healthz():
     return JSONResponse(
         content={
             "status": "ok",
+            "environment": os.getenv("ENVIRONMENT", "development"),
             "database": db_health.get("backend"),
             "redis": redis_status,
         },
