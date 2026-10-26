@@ -85,8 +85,71 @@ def test_zero_requests_when_db_blocked():
     assert res["status"] == "BLOCKED_INFRASTRUCTURE"
     assert res["http_status"] == "N/A"
     assert res["duration_sec"] == 0.0
-    assert "database is not persistent PostgreSQL" in res["evidence"]
+    assert "zero functional HTTP requests issued" in res["evidence"]
     assert transport.call_count == 0, f"Expected 0 requests, but got {transport.call_count}: {transport.requested_urls}"
+
+
+@pytest.mark.parametrize("failing_preflight_scenario", [
+    {"desc": "missing_env", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "non_staging_env", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "production"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "missing_project_ref", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)"}})}},
+    {"desc": "wrong_project_ref", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "other_ref"}})}},
+    {"desc": "prod_project_ref", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "kuqwgxzkscqqftcrcuqe"}})}},
+    {"desc": "sqlite_db", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (sqlite)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "ready_false", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": False, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "missing_commit_sha", "responses": {"/version": (200, {"version": "3.1.0"}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "sha_mismatch", "responses": {"/version": (200, {"commit_sha": "b" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "version_500", "responses": {"/version": (500, {"error": "down"}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "guunodspzhcxpmdwwyjv"}})}},
+    {"desc": "readyz_503", "responses": {"/version": (200, {"commit_sha": "a" * 40}), "/healthz": (200, {"status": "ok", "environment": "staging"}), "/readyz": (503, {"error": "unhealthy"})}},
+])
+def test_preflight_failures_prevent_functional_requests(failing_preflight_scenario):
+    """Proves that missing env, missing project_ref, ready=false, sqlite, wrong ref,
+
+    missing/mismatched SHA, and HTTP errors all fail preflight and guarantee ZERO functional requests.
+    """
+    from scripts.test_all_engineering_capabilities import probe_ingress_preflight
+
+    candidate_sha = "a" * 40
+    responses = failing_preflight_scenario["responses"]
+
+    class MockPreflightTransport(httpx.BaseTransport):
+        def __init__(self):
+            super().__init__()
+            self.functional_calls = 0
+
+        def handle_request(self, request: httpx.Request) -> httpx.Response:
+            path = request.url.path
+            if path in responses:
+                status, json_data = responses[path]
+                return httpx.Response(status, json=json_data, request=request)
+            # Any functional request (/api/v1/studies/run, /api/v1/chat/stream, etc.)
+            self.functional_calls += 1
+            return httpx.Response(500, json={"error": "Unexpected functional request"}, request=request)
+
+    transport = MockPreflightTransport()
+    client = httpx.Client(transport=transport)
+
+    probe = probe_ingress_preflight(client, "https://mock-staging", candidate_sha)
+    assert probe["is_blocked"] is True
+
+    registry = get_capability_registry()
+    lf_cap = registry.get_capability_definition("load_flow")
+    assert lf_cap is not None
+
+    res = run_cloud_execution(
+        client=client,
+        base_url="https://mock-staging",
+        capability="load_flow",
+        cap_def=lf_cap,
+        api_key="test-key",
+        is_identity_blocked=probe["is_identity_blocked"],
+        is_db_blocked=probe["is_db_blocked"],
+        is_infra_blocked=probe["is_infra_blocked"],
+    )
+
+    assert res["status"] in ("BLOCKED_DEPLOYMENT_IDENTITY", "BLOCKED_INFRASTRUCTURE")
+    assert res["http_status"] == "N/A"
+    assert transport.functional_calls == 0
 
 
 def test_zero_requests_for_platform_capabilities_when_blocked():

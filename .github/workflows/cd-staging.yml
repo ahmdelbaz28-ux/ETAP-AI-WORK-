@@ -70,65 +70,8 @@ jobs:
 
           # Fail-Closed: Verify that this commit has passed all mandatory CI checks
           echo "Verifying CI check-runs for commit $SHA..."
-          python3 -c "
-          import json, subprocess, sys
-
-          sha = '$SHA'
-          repo = '${{ github.repository }}'
-
-          cmd = ['gh', 'api', f'repos/{repo}/commits/{sha}/check-runs', '--paginate']
-          res = subprocess.run(cmd, capture_output=True, text=True)
-          if res.returncode != 0:
-              print(f'::error::Failed to query GitHub Checks API (exit code {res.returncode}):', file=sys.stderr)
-              for line in res.stderr.strip().splitlines():
-                  print(f'::error::{line}', file=sys.stderr)
-              sys.exit(1)
-
-          raw = res.stdout.strip()
-          check_runs = []
-          decoder = json.JSONDecoder()
-          pos = 0
-          while pos < len(raw):
-              raw_slice = raw[pos:].lstrip()
-              if not raw_slice:
-                  break
-              try:
-                  obj, idx = decoder.raw_decode(raw_slice)
-                  pos += (len(raw) - len(raw_slice)) + idx
-                  if isinstance(obj, dict) and 'check_runs' in obj:
-                      check_runs.extend(obj['check_runs'])
-              except Exception as e:
-                  print(f'::error::Error decoding JSON from checks API: {e}', file=sys.stderr)
-                  sys.exit(1)
-
-          if not check_runs:
-              print(f'::error::Commit {sha} has zero registered CI check runs. Refusing to deploy unvalidated commit.', file=sys.stderr)
-              sys.exit(1)
-
-          failed = []
-          pending = []
-          for c in check_runs:
-              name = c.get('name', 'unknown')
-              status = c.get('status')
-              conclusion = c.get('conclusion')
-              if status != 'completed':
-                  pending.append(f'{name} (status={status})')
-              elif conclusion not in ('success', 'skipped', 'neutral'):
-                  failed.append(f'{name} (conclusion={conclusion})')
-
-          if failed or pending:
-              if failed:
-                  print(f'::error::Commit {sha} has {len(failed)} failing checks:', file=sys.stderr)
-                  for f in failed:
-                      print(f'  - {f}', file=sys.stderr)
-              if pending:
-                  print(f'::error::Commit {sha} has {len(pending)} in-progress/pending checks:', file=sys.stderr)
-                  for p in pending:
-                      print(f'  - {p}', file=sys.stderr)
-              sys.exit(1)
-
-          print(f'CI check runs verified: {len(check_runs)} checks completed with zero failures.')
-          "
+          RAW_CHECKS=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" --paginate)
+          echo "$RAW_CHECKS" | python3 scripts/ci_check_evaluator.py
 
           # Fail-Closed: Verify that this workflow runs strictly against the staging environment
           echo "Target Environment: staging (verified)"

@@ -160,12 +160,12 @@ def verify_staging_sse(
         "Accept": "text/event-stream",
         "Content-Type": "application/json",
     }
-    if auth_token:
-        headers["Authorization"] = f"Bearer {auth_token.strip()}"
-    elif api_key:
-        headers["X-API-Key"] = api_key.strip()
-    else:
-        raise ValueError("Either API_KEY or AUTH_TOKEN must be provided to authenticate SSE probe.")
+    if not auth_token or not auth_token.strip():
+        raise ValueError(
+            "AUTH_TOKEN (user JWT Bearer token) is mandatory to authenticate the chat SSE stream. "
+            "Service API keys (X-API-Key) are not permitted as a substitute for an authentic user session."
+        )
+    headers["Authorization"] = f"Bearer {auth_token.strip()}"
 
     if llm_key:
         headers["X-User-LLM-Key"] = llm_key.strip()

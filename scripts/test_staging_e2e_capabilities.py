@@ -373,13 +373,14 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             f"current={study_res.get('arc_current_ka')} kA)"
         )
 
-        # 4. Authenticated SSE Stream
-        if user_token:
-            auth_header_name = "Authorization"
-            auth_header_val = f"Bearer {user_token}"
-        else:
-            auth_header_name = "X-API-Key"
-            auth_header_val = api_key
+        # 4. Authenticated SSE Stream (strictly requires authenticated user JWT session)
+        if not user_token:
+            raise AssertionError(
+                "BLOCKED_AUTHENTICATION: Authenticated /api/v1/chat/stream requires a valid user session (JWT Bearer token). "
+                "Service API key fallback (X-API-Key) is strictly forbidden for user chat streaming."
+            )
+        auth_header_name = "Authorization"
+        auth_header_val = f"Bearer {user_token}"
 
         is_incremental, timings, _ = probe_authenticated_sse(
             client=client,

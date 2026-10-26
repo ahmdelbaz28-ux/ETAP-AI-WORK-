@@ -39,6 +39,10 @@ def test_probe_ingress_preflight_success():
     assert res["is_identity_blocked"] is False
     assert res["is_postgres"] is True
     assert res["is_db_blocked"] is False
+    assert res["is_env_blocked"] is False
+    assert res["is_ready_blocked"] is False
+    assert res["is_infra_blocked"] is False
+    assert res["is_blocked"] is False
     assert res["deployed_sha"] == candidate_sha
     assert res["project_ref"] == STAGING_SUPABASE_PROJECT_REF
 
@@ -56,8 +60,113 @@ def test_probe_ingress_preflight_sha_mismatch():
 
     assert res["identity_match"] is False
     assert res["is_identity_blocked"] is True
-    assert res["is_postgres"] is True
-    assert res["is_db_blocked"] is False
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_missing_commit_sha():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0"}),  # missing commit_sha
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["identity_match"] is False
+    assert res["is_identity_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_malformed_commit_sha():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": "not_40_hex"}),
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["identity_match"] is False
+    assert res["is_identity_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_missing_environment():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
+        "/healthz": (200, {"status": "ok"}),  # missing environment field
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["is_env_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_non_staging_environment():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
+        "/healthz": (200, {"status": "ok", "environment": "production"}),  # rejected environment
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["is_env_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_missing_project_ref():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)"}}),  # missing project_ref
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["is_db_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_wrong_project_ref():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": "some_other_project"}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["is_db_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
+
+
+def test_probe_ingress_preflight_ready_false():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": False, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["ready"] is False
+    assert res["is_ready_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
 
 
 def test_probe_ingress_preflight_sqlite_rejected():
@@ -65,15 +174,16 @@ def test_probe_ingress_preflight_sqlite_rejected():
     responses = {
         "/version": (200, {"version": "3.1.0", "commit_sha": candidate_sha}),
         "/healthz": (200, {"status": "ok", "environment": "staging"}),
-        "/readyz": (200, {"ready": True, "checks": {"db": "ok (sqlite)"}}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (sqlite)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
     }
     client = httpx.Client(transport=MockTransport(responses))
     res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
 
     assert res["identity_match"] is True
-    assert res["is_identity_blocked"] is False
     assert res["is_postgres"] is False
     assert res["is_db_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
 
 
 def test_probe_ingress_preflight_prod_ref_rejected():
@@ -87,6 +197,8 @@ def test_probe_ingress_preflight_prod_ref_rejected():
     res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
 
     assert res["is_db_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
 
 
 def test_probe_ingress_preflight_unreachable():
@@ -101,4 +213,20 @@ def test_probe_ingress_preflight_unreachable():
     assert res["is_identity_blocked"] is True
     assert res["is_postgres"] is False
     assert res["is_db_blocked"] is True
+    assert res["is_infra_blocked"] is True
+    assert res["is_blocked"] is True
     assert res["error"] is not None
+
+
+def test_probe_ingress_preflight_endpoint_http_error():
+    candidate_sha = "a" * 40
+    responses = {
+        "/version": (500, {"error": "Internal Error"}),
+        "/healthz": (200, {"status": "ok", "environment": "staging"}),
+        "/readyz": (200, {"ready": True, "checks": {"db": "ok (postgres)", "project_ref": STAGING_SUPABASE_PROJECT_REF}}),
+    }
+    client = httpx.Client(transport=MockTransport(responses))
+    res = probe_ingress_preflight(client, "https://mock-ingress", candidate_sha)
+
+    assert res["is_identity_blocked"] is True
+    assert res["is_blocked"] is True

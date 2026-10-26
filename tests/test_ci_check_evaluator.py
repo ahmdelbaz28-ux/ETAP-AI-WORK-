@@ -1,0 +1,137 @@
+"""tests/test_ci_check_evaluator.py — Unit tests for deterministic CI check evaluation.
+
+Verifies:
+1. All required CI checks completed with success -> PASS.
+2. Prior failed attempt followed by successful retry -> PASS (does not permanently block).
+3. Missing required check -> FAIL CLOSED.
+4. Pending/in-progress required check -> FAIL CLOSED.
+5. Failed latest attempt -> FAIL CLOSED.
+6. Current deployment workflow's own in-progress checks (guard, etc.) are excluded and do not self-block.
+7. Runner-allocation failure (failure conclusion) -> FAIL CLOSED.
+8. Empty check runs -> FAIL CLOSED.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from scripts.ci_check_evaluator import (
+    DEFAULT_REQUIRED_CI_CHECKS,
+    evaluate_ci_checks,
+    get_latest_check_runs_by_name,
+)
+
+
+def _make_check(
+    name: str,
+    id: int,
+    status: str = "completed",
+    conclusion: str = "success",
+    workflow_name: str = "CI",
+    started_at: str = "2026-10-26T09:00:00Z",
+    completed_at: str = "2026-10-26T09:05:00Z",
+) -> dict:
+    return {
+        "id": id,
+        "name": name,
+        "status": status,
+        "conclusion": conclusion,
+        "workflow_name": workflow_name,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "html_url": f"https://github.com/org/repo/runs/{id}",
+    }
+
+
+def test_all_required_checks_success():
+    """All required CI gates completed with success result in PASS."""
+    check_runs = [
+        _make_check(name, idx + 100, status="completed", conclusion="success")
+        for idx, name in enumerate(DEFAULT_REQUIRED_CI_CHECKS)
+    ]
+    passed, details = evaluate_ci_checks(check_runs)
+    assert passed is True
+    assert len(details["successful_checks"]) == len(DEFAULT_REQUIRED_CI_CHECKS)
+    assert len(details["errors"]) == 0
+
+
+def test_retry_after_failure_does_not_block():
+    """An older failed attempt followed by a successful retry should PASS."""
+    check_runs = [
+        _make_check("Unit Tests", 101, status="completed", conclusion="failure", completed_at="2026-10-26T09:01:00Z"),
+        _make_check("Unit Tests", 102, status="completed", conclusion="success", completed_at="2026-10-26T09:05:00Z"),
+    ]
+    # For a subset check
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Unit Tests"])
+    assert passed is True
+    assert "Unit Tests" in details["successful_checks"]
+    assert details["latest_checks"]["Unit Tests"]["id"] == 102
+    assert details["latest_checks"]["Unit Tests"]["conclusion"] == "success"
+
+
+def test_missing_required_check_fails_closed():
+    """Missing required check must fail closed."""
+    check_runs = [
+        _make_check("Lint", 100, status="completed", conclusion="success"),
+        _make_check("Type Check", 101, status="completed", conclusion="success"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Lint", "Type Check", "Unit Tests"])
+    assert passed is False
+    assert "Unit Tests" in details["missing_checks"]
+    assert any("MISSING" in e for e in details["errors"])
+
+
+def test_pending_required_check_fails_closed():
+    """In-progress or queued required check must fail closed."""
+    check_runs = [
+        _make_check("Lint", 100, status="completed", conclusion="success"),
+        _make_check("Integration Tests", 101, status="in_progress", conclusion=None),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Lint", "Integration Tests"])
+    assert passed is False
+    assert any("Integration Tests" in p for p in details["pending_checks"])
+    assert any("INCOMPLETE" in e for e in details["errors"])
+
+
+def test_failing_latest_check_fails_closed():
+    """Failing latest required check must fail closed."""
+    check_runs = [
+        _make_check("Lint", 100, status="completed", conclusion="success"),
+        _make_check("Security Audit", 101, status="completed", conclusion="failure"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Lint", "Security Audit"])
+    assert passed is False
+    assert any("Security Audit" in f for f in details["failed_checks"])
+    assert any("FAILED" in e for e in details["errors"])
+
+
+def test_cd_workflow_guard_job_excluded():
+    """The current CD Staging workflow's own in-progress checks must not self-block deployment."""
+    check_runs = [
+        # Required CI gate
+        _make_check("CI Success", 200, status="completed", conclusion="success", workflow_name="CI"),
+        # CD staging workflow's own in-progress guard job
+        _make_check("guard", 201, status="in_progress", conclusion=None, workflow_name="CD — Deploy Staging (Isolated)"),
+        _make_check("validate-staging-environment", 202, status="queued", conclusion=None, workflow_name="CD — Deploy Staging (Isolated)"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["CI Success"], exclude_cd_jobs=True)
+    assert passed is True
+    assert "guard" not in details["pending_checks"]
+    assert "validate-staging-environment" not in details["pending_checks"]
+
+
+def test_runner_allocation_failure_fails_closed():
+    """A check that failed due to runner allocation failure has conclusion='failure' and fails closed."""
+    check_runs = [
+        _make_check("Lint", 300, status="completed", conclusion="failure", workflow_name="CI"),
+    ]
+    passed, details = evaluate_ci_checks(check_runs, required_checks=["Lint"])
+    assert passed is False
+    assert any("Lint" in f for f in details["failed_checks"])
+
+
+def test_empty_check_runs_fails_closed():
+    """Empty check runs list fails closed."""
+    passed, details = evaluate_ci_checks([], required_checks=["Lint"])
+    assert passed is False
+    assert any("zero registered CI check runs" in e for e in details["errors"])
