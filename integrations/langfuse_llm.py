@@ -245,7 +245,7 @@ _APPROVED_MODELS = frozenset(
     m.strip()
     for m in os.environ.get(
         "LLM_APPROVED_MODELS",
-        "gpt-5.5,gpt-5.5-pro,gpt-5.4,gpt-5.4-mini,gpt-5.4-nano,"
+        "gpt-4o,gpt-5.5,gpt-5.5-pro,gpt-5.4,gpt-5.4-mini,gpt-5.4-nano,"
         "claude-sonnet-5-5,claude-opus-5-5,claude-haiku-5-5,claude-fable-5-1,"
         "gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-pro-preview",
     ).split(",")
@@ -657,6 +657,7 @@ def safe_anthropic_message(
 
 _PRICING_USD_PER_1K = {
     # OpenAI
+    "gpt-4o": {"input": 0.0025, "output": 0.01},
     "gpt-5.5": {"input": 0.0025, "output": 0.01},
     "gpt-5.5-pro": {"input": 0.015, "output": 0.06},
     "gpt-5.4": {"input": 0.002, "output": 0.008},
