@@ -225,8 +225,204 @@ jobs:
           STAGING_VERCEL_TOKEN: ${{ secrets.STAGING_VERCEL_TOKEN }}
           ALLOW_SQLITE_IN_PROD: ${{ vars.ALLOW_SQLITE_IN_PROD || '' }}
 
-  verify-staging-backend:
+  build-ui:
     needs: [guard, validate-staging-environment]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          ref: "${{ needs.guard.outputs.sha }}"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build UI for Staging (authoritatively bound to Staging API)
+        env:
+          VITE_API_URL: "${{ vars.STAGING_BACKEND_URL }}"
+        run: |
+          echo "Building UI with VITE_API_URL=$VITE_API_URL"
+          pnpm --filter ui run build
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: staging-ui-dist
+          path: ui/dist
+
+  deploy-staging-backend:
+    needs: [guard, validate-staging-environment, build-ui]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: staging
+    outputs:
+      hf_sha: ${{ steps.push.outputs.hf_sha }}
+    steps:
+      - name: Verify Staging Destination Identity and Space Authorization
+        run: |
+          set -euo pipefail
+          TARGET_SPACE="bazahmedux/AHMEDETAP"
+          PROD_SPACE="ahmdelbaz28/AhmedETAP-Platform"
+
+          echo "Target Staging Space: $TARGET_SPACE"
+          if [ "$TARGET_SPACE" = "$PROD_SPACE" ]; then
+            echo "::error::CRITICAL: Deployment targets production Space ($PROD_SPACE)! Aborting (Fail-Closed)."
+            exit 1
+          fi
+
+          if [ -z "${STAGING_HF_TOKEN:-}" ]; then
+            echo "::error::BLOCKED_OWNER_ACTION: Missing STAGING_HF_TOKEN in GitHub Actions 'staging' environment secrets."
+            echo "::error::To unblock Staging backend deployment, add secret STAGING_HF_TOKEN to the 'staging' environment in GitHub repository settings."
+            exit 1
+          fi
+          echo "Destination Space identity and staging token presence verified."
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          ref: "${{ needs.guard.outputs.sha }}"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.1
+        with:
+          name: staging-ui-dist
+          path: ui-dist
+
+      - name: Stage root Docker build context for dedicated Staging Space
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          test -f README.hf.md    || { echo "README.hf.md missing"; exit 1; }
+          test -f Dockerfile      || { echo "Dockerfile missing"; exit 1; }
+          test -f hf-space/app.py || { echo "hf-space/app.py missing"; exit 1; }
+          test -f ui-dist/index.html || { echo "ui-dist/index.html missing — UI build artifact missing"; exit 1; }
+
+          # 1) Space README
+          cp README.hf.md stage/README.md
+
+          # 2) Root files matching Dockerfile COPY statements
+          cp -r Dockerfile .dockerignore VERSION prompts.json compat.py alembic.ini migrations stage/
+          echo "${{ needs.guard.outputs.sha }}" > stage/DEPLOY_SHA
+
+          # 3) Hugging Face runtime directory
+          cp -r hf-space stage/
+
+          # 4) Runtime modules and directories
+          cp -r agents prompts core_model core engine stage/
+          cp -r load_flow fault_analysis coordination relays contingency motor_starting stage/
+          cp -r network_solver services api utils ai_context_engine stage/
+          cp -r integrations ml stage/
+          cp -r curves visualization reporting digital_twin security gis_integration adms_control stage/
+          cp -r contracts etap_integration scripts scada_model scada_protocols copilot config stage/
+
+          # 5) data directory minus databases
+          cp -r data stage/
+          rm -f stage/data/*.db* 2>/dev/null
+
+          # 6) Fresh UI build from candidate SHA
+          cp -r ui-dist stage/
+
+          # 7) Strip sensitive artifacts, .env files, git credentials
+          rm -f stage/.env* stage/*secret* stage/*credentials* 2>/dev/null
+          find stage -name "*.pyc" -delete
+          find stage -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+
+      - name: Drift-check — verify every Dockerfile COPY source is staged
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import re, os, sys
+
+          with open("Dockerfile", encoding="utf-8") as f:
+              content = f.read()
+
+          sources = set()
+          for line in content.splitlines():
+              line = line.strip()
+              if not line.upper().startswith("COPY"):
+                  continue
+              cleaned = re.sub(r'--\S+', '', line).split()
+              if len(cleaned) >= 3:
+                  for src in cleaned[1:-1]:
+                      src = src.rstrip('/')
+                      if not src.startswith('/'):
+                          sources.add(os.path.basename(src))
+
+          exempt = {'requirements.hf.txt', 'app.py', 'ui-dist', 'DEPLOY_SHA', 'DEPLOY_SHA*'}
+          missing = []
+          for base in sorted(sources):
+              clean_base = base.rstrip('*')
+              if base in exempt or clean_base in exempt:
+                  continue
+              if not os.path.exists(f"stage/{base}") and not os.path.exists(f"stage/{clean_base}"):
+                  missing.append(base)
+                  print(f"::error::Dockerfile COPY source '{base}' missing from staging build context")
+
+          if missing:
+              sys.exit(1)
+          print(f"Drift check passed — all {len(sources)} Dockerfile COPY sources verified in stage/")
+          PYEOF
+
+      - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
+        id: push
+        run: |
+          set -euo pipefail
+          trap 'rm -f /tmp/.git-credentials-staging-hf' EXIT ERR
+          echo "https://user:${STAGING_HF_TOKEN}@huggingface.co" > /tmp/.git-credentials-staging-hf
+          git config --global credential.helper "store --file=/tmp/.git-credentials-staging-hf"
+
+          TARGET_SPACE="bazahmedux/AHMEDETAP"
+          echo "Cloning dedicated staging Space repository: https://huggingface.co/spaces/$TARGET_SPACE ..."
+          git clone "https://huggingface.co/spaces/$TARGET_SPACE" space-repo 2>&1 | tail -3
+          cd space-repo
+
+          # Verify remote origin URL is strictly the staging Space
+          REMOTE_URL=$(git remote get-url origin)
+          if echo "$REMOTE_URL" | grep -qi "ahmdelbaz28/AhmedETAP-Platform"; then
+            echo "::error::CRITICAL: Remote URL points to production Space ($REMOTE_URL)! Aborting (Fail-Closed)."
+            exit 1
+          fi
+          if ! echo "$REMOTE_URL" | grep -qi "bazahmedux/AHMEDETAP"; then
+            echo "::error::Remote URL does not point to bazahmedux/AHMEDETAP ($REMOTE_URL)! Aborting."
+            exit 1
+          fi
+
+          # Clean worktree preserving git metadata
+          find . -mindepth 1 -maxdepth 1 -not -name '.git' -not -name '.gitattributes' -exec rm -rf {} +
+          cp -r ../stage/. ./
+
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy candidate ${{ needs.guard.outputs.sha }} to staging (ENVIRONMENT=staging)"
+            git push origin main 2>&1 | tee /tmp/hf-staging-push.log
+            if grep -q "remote rejected\|failed to push" /tmp/hf-staging-push.log; then
+              echo "::error::Staging HF Space push FAILED"
+              exit 1
+            fi
+            echo "Staging HF Space updated and pushed successfully."
+          else
+            echo "No changes detected — Staging HF Space is already at candidate SHA."
+          fi
+
+          HF_COMMIT=$(git rev-parse HEAD)
+          echo "hf_sha=$HF_COMMIT" >> "$GITHUB_OUTPUT"
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+
+  verify-staging-backend:
+    needs: [guard, validate-staging-environment, deploy-staging-backend]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: staging
@@ -238,7 +434,7 @@ jobs:
           set -euo pipefail
           echo "Probing Staging Backend Liveness at $STAGING_API/healthz..."
           HEALTHY=0
-          for i in $(seq 1 20); do
+          for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$STAGING_API/healthz") || code="000"
             if [ "$code" = "200" ]; then
               echo "Staging Backend healthz OK (attempt $i)"
@@ -276,7 +472,16 @@ jobs:
               sys.exit(f"::error::Staging Backend readiness reported SQLite backend ({db}). Persistent PostgreSQL 17 is mandatory!")
           if "postgres" not in db:
               sys.exit(f"::error::Staging Backend readiness did not confirm PostgreSQL backend: {data}")
-          print("Staging Backend readiness strictly verified: persistent PostgreSQL confirmed.")
+
+          ref = str(checks.get("project_ref") or data.get("project_ref") or "").lower()
+          if not ref:
+              sys.exit("::error::Staging Backend readiness missing project_ref!")
+          if ref == "kuqwgxzkscqqftcrcuqe":
+              sys.exit("::error::CRITICAL: Staging Backend targets production Supabase instance (kuqwgxzkscqqftcrcuqe)!")
+          if ref != "guunodspzhcxpmdwwyjv":
+              sys.exit(f"::error::Staging Backend project_ref {ref} does not match expected staging reference guunodspzhcxpmdwwyjv!")
+
+          print("Staging Backend readiness strictly verified: persistent PostgreSQL guunodspzhcxpmdwwyjv confirmed.")
           '
 
           echo "Verifying Staging Backend Deployment Version at $STAGING_API/version..."
@@ -307,42 +512,8 @@ jobs:
           fi
           echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"
 
-  build-ui:
-    needs: [guard, validate-staging-environment, verify-staging-backend]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: staging
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
-        with:
-          ref: "${{ needs.guard.outputs.sha }}"
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        with:
-          version: 9.15.4
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: '22'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Build UI for Staging (authoritatively bound to Staging API)
-        env:
-          VITE_API_URL: "${{ vars.STAGING_BACKEND_URL }}"
-        run: |
-          echo "Building UI with VITE_API_URL=$VITE_API_URL"
-          pnpm --filter ui run build
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        with:
-          name: staging-ui-dist
-          path: ui/dist
-
   deploy-vercel-staging:
-    needs: [guard, validate-staging-environment, build-ui]
+    needs: [guard, verify-staging-backend, build-ui]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: staging
@@ -471,6 +642,8 @@ jobs:
           API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
           STAGING_ENGINEERING_SERVICE_API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
           JWT_SECRET_KEY: "${{ secrets.STAGING_JWT_SECRET_KEY || '' }}"
+          STAGING_TEST_EMAIL: "${{ secrets.STAGING_TEST_EMAIL || '' }}"
+          STAGING_TEST_PASSWORD: "${{ secrets.STAGING_TEST_PASSWORD || '' }}"
         run: |
           set -euo pipefail
           echo "1. Checking Frontend Availability at $STAGING_UI..."
@@ -582,7 +755,13 @@ jobs:
             exit 1
           fi
 
+          CMD_ARGS=(--url "$STAGING_API" --sha "${{ needs.guard.outputs.sha }}" --api-key "$API_KEY")
+          if [ -n "${STAGING_TEST_EMAIL:-}" ] && [ -n "${STAGING_TEST_PASSWORD:-}" ]; then
+            CMD_ARGS+=(--email "$STAGING_TEST_EMAIL" --password "$STAGING_TEST_PASSWORD")
+          fi
+          python3 scripts/test_staging_e2e_capabilities.py "${CMD_ARGS[@]}"
+
           python3 scripts/verify_sse_stream.py
-          echo "SSE streaming probe completed."
+          echo "SSE streaming and capability probes completed."
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="

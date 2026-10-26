@@ -126,9 +126,10 @@ async def readyz() -> Dict[str, object]:
     try:
         from urllib.parse import urlparse
 
+        from api.database import get_raw_canonical_database_url
         from api.staging_guard import extract_project_ref
 
-        db_url = os.getenv("DATABASE_URL") or os.getenv("STAGING_DATABASE_URL") or ""
+        db_url = get_raw_canonical_database_url(validate_staging=False)
         if db_url and not db_url.startswith("sqlite"):
             parsed_db = urlparse(db_url)
             proj_ref = extract_project_ref(parsed_db)
@@ -177,6 +178,21 @@ async def readyz() -> Dict[str, object]:
     redis_failed = str(checks["redis"]).startswith("fail")
     redis_ok = checks["redis"] == "ok"
     all_ready = db_ok and not redis_failed and (redis_ok or not redis_required)
+
+    # In staging, readiness strictly requires persistent PostgreSQL and approved staging project ref
+    if _env == "staging":
+        from api.staging_guard import DEFAULT_STAGING_PROJECT_REF, PROD_SUPABASE_PROJECT_REF
+
+        db_backend = str(checks.get("db", "")).lower()
+        proj_ref = checks.get("project_ref")
+        if (
+            "sqlite" in db_backend
+            or "postgres" not in db_backend
+            or proj_ref == PROD_SUPABASE_PROJECT_REF
+            or proj_ref != DEFAULT_STAGING_PROJECT_REF
+        ):
+            all_ready = False
+
     # SECURITY (LB-2): Return HTTP 503 when not ready — K8s/HF readiness
     # probes check the HTTP status code, not the JSON body. Previously
     # this always returned 200, so the probe would route traffic to a

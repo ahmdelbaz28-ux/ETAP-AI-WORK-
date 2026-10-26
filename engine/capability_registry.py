@@ -197,6 +197,17 @@ class CapabilityRegistry:
         if cap.agent_key:
             self._agent_key_index[cap.agent_key] = cap.capability_id
 
+    def unregister(self, capability_id: str) -> bool:
+        """Unregister a capability definition (useful for test isolation)."""
+        cap = self._capabilities.pop(capability_id, None)
+        if cap is None:
+            return False
+        if cap.study_type and self._study_type_index.get(cap.study_type) == capability_id:
+            del self._study_type_index[cap.study_type]
+        if cap.agent_key and self._agent_key_index.get(cap.agent_key) == capability_id:
+            del self._agent_key_index[cap.agent_key]
+        return True
+
     def get_capability_definition(self, capability_id: str) -> CapabilityDefinition:
         """Lookup capability definition by capability_id (or alias)."""
         if capability_id in self._capabilities:
@@ -924,6 +935,18 @@ def get_capability_registry() -> CapabilityRegistry:
         reg = CapabilityRegistry()
         _populate_canonical_registry(reg)
         _DEFAULT_REGISTRY = reg
+    return _DEFAULT_REGISTRY
+
+
+def reset_capability_registry() -> CapabilityRegistry:
+    """Reset the global singleton canonical capability registry to its default pristine state.
+
+    Enforces test isolation and prevents test pollution from transient registrations.
+    """
+    global _DEFAULT_REGISTRY
+    reg = CapabilityRegistry()
+    _populate_canonical_registry(reg)
+    _DEFAULT_REGISTRY = reg
     return _DEFAULT_REGISTRY
 
 

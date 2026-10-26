@@ -135,9 +135,21 @@ async def lifespan(_app: FastAPI):
         from core.redis_state import LockManager, get_redis_state_client
 
         redis_client = await get_redis_state_client()
-        db_url = os.getenv("DATABASE_URL", "").strip()
-        if not db_url or db_url.startswith("sqlite"):
-            logger.info("DATABASE_URL is SQLite or unset on HF Space. Skipping database migrations.")
+        env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
+        is_staging = env == "staging"
+
+        from api.database import get_canonical_database_url
+
+        canonical_db_url = get_canonical_database_url(validate_staging=is_staging)
+        is_sqlite = canonical_db_url.startswith("sqlite")
+
+        if is_staging and is_sqlite:
+            raise RuntimeError(
+                "SQLite is strictly forbidden in Staging. A persistent PostgreSQL database is required for migrations."
+            )
+
+        if not is_staging and is_sqlite:
+            logger.info("DATABASE_URL is SQLite on HF Space. Skipping database migrations.")
         elif redis_client:
             lock_mgr = LockManager(client=redis_client)
             # ttl_seconds=300: 5 min lease gives ample time for DDL transactions on cloud databases.

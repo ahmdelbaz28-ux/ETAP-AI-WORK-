@@ -38,7 +38,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("capability_matrix")
 
 STAGING_SUPABASE_PROJECT_REF: str = "guunodspzhcxpmdwwyjv"
-PROD_SUPABASE_PROJECT_REF: str = "qgyltwzbfebylvwqfgya"
+PROD_SUPABASE_PROJECT_REF: str = "kuqwgxzkscqqftcrcuqe"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Benchmark & Synthetic Test Fixtures

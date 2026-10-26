@@ -29,7 +29,9 @@ def get_alembic_config() -> Config:
     if not ini_path.exists():
         raise FileNotFoundError(f"alembic.ini not found at {ini_path}")
     cfg = Config(str(ini_path))
-    db_url = os.getenv("DATABASE_URL", "").strip()
+    from api.database import get_canonical_database_url
+
+    db_url = get_canonical_database_url(validate_staging=True)
     if db_url:
         cfg.set_main_option("sqlalchemy.url", db_url)
     return cfg
