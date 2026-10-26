@@ -37,8 +37,11 @@ Security Invariants:
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
 import math
 import os
+from pathlib import Path
 import re
 import sys
 import time
@@ -435,11 +438,16 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 "health": True,
                 "ready": True,
                 "version_sha": sha,
+                "environment": env_desc,
+                "database": db_desc,
                 "study_success": True,
                 "unauth_status": unauth_status,
                 "user_authenticated": bool(user_token),
                 "sse_incremental": False,
                 "sse_status": "BLOCKED",
+                "sse_chunks": 0,
+                "sse_duration_sec": 0.0,
+                "terminal_event_verified": False,
                 "blocker": sse_body,
                 "sse_blocked_prerequisite": sse_body,
             }
@@ -466,6 +474,8 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             "health": True,
             "ready": True,
             "version_sha": sha,
+            "environment": env_desc,
+            "database": db_desc,
             "study_success": True,
             "unauth_status": unauth_status,
             "user_authenticated": bool(user_token),
@@ -473,6 +483,8 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             "sse_status": "PASS",
             "sse_chunks": len(timings),
             "sse_duration_sec": total_time,
+            "terminal_event_verified": True,
+            "blocker": None,
         }
 
 
@@ -537,6 +549,11 @@ def main():
         default=os.environ.get("STAGING_REQUIRE_LOGIN", "").lower() in ("1", "true", "yes"),
         help="Enforce mandatory user login verification (fails closed if omitted)",
     )
+    parser.add_argument(
+        "--output-json",
+        default=os.environ.get("STAGING_E2E_OUTPUT_JSON", "docs/staging_e2e_acceptance_result.json"),
+        help="Path to write structured E2E acceptance JSON artifact",
+    )
 
     args = parser.parse_args()
 
@@ -549,21 +566,31 @@ def main():
         targets.append(args.url)
 
     if not targets:
-        # Default fallback
         targets.append(
             os.environ.get(
                 "STAGING_WORKER_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
             )
         )
 
+    endpoint_results: Dict[str, Any] = {}
     all_passed = True
     any_blocked = False
+    all_blockers: List[str] = []
+
     for target in targets:
         target_args = argparse.Namespace(**vars(args))
         target_args.url = target
+        key_name = (
+            "direct_origin"
+            if (args.direct_url and target == args.direct_url) or "hf.space" in target
+            else "worker_proxy"
+            if (args.worker_url and target == args.worker_url) or "workers.dev" in target
+            else target
+        )
         try:
             res = run_full_capability_suite(target_args)
             status = res.get("status") if isinstance(res, dict) else None
+            endpoint_results[key_name] = res
             if status == "PASS":
                 print(f"\n[PASS] Target {sanitize_url(target)} verified successfully!\n")
             elif status == "BLOCKED":
@@ -571,14 +598,55 @@ def main():
                 print(f"\n[BLOCKED] Target {sanitize_url(target)} BLOCKED on prerequisite: {blocker}\n", file=sys.stderr)
                 any_blocked = True
                 all_passed = False
+                all_blockers.append(f"{key_name}: {blocker}")
             elif status == "DIAGNOSTIC_PASS":
                 print(f"\n[PASS-DIAGNOSTIC] Target {sanitize_url(target)} verified in diagnostic mode (login/SSE not enforced).\n")
+                all_passed = False
+                all_blockers.append(f"{key_name}: Diagnostic mode (login/SSE not enforced)")
             else:
                 print(f"\n[FAIL] Target {sanitize_url(target)} failed acceptance gate (status={status})!\n", file=sys.stderr)
                 all_passed = False
+                all_blockers.append(f"{key_name}: Acceptance gate failed (status={status})")
         except Exception as exc:
             print(f"\n[FAIL] Target {sanitize_url(target)} failed: {exc}\n", file=sys.stderr)
             all_passed = False
+            endpoint_results[key_name] = {
+                "target": target,
+                "status": "FAIL",
+                "error": str(exc),
+            }
+            all_blockers.append(f"{key_name}: {exc}")
+
+    overall_status = "PASS" if all_passed else ("BLOCKED" if any_blocked else "FAIL")
+    overall_e2e_gate_passed = all_passed
+    exit_code = 0 if all_passed else (2 if any_blocked else 1)
+
+    structured_payload = {
+        "e2e_acceptance_metadata": {
+            "test_suite": "AhmedETAP Staging Capability & SSE Verification Probe",
+            "execution_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "candidate_release_sha": getattr(args, "sha", ""),
+            "tested_source_sha": getattr(args, "sha", ""),
+            "require_login": getattr(args, "require_login", False),
+            "overall_status": overall_status,
+            "overall_e2e_gate_passed": overall_e2e_gate_passed,
+            "direct_sse_passed": endpoint_results.get("direct_origin", {}).get("sse_status") == "PASS",
+            "worker_sse_passed": endpoint_results.get("worker_proxy", {}).get("sse_status") == "PASS",
+            "exit_code": exit_code,
+            "blockers": all_blockers,
+        },
+        "endpoints": endpoint_results,
+    }
+
+    if args.output_json:
+        try:
+            out_path = Path(args.output_json)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, "w", encoding="utf-8") as f:
+                json.dump(structured_payload, f, indent=2)
+            print(f"Structured E2E acceptance artifact written to: {out_path}")
+        except Exception as e:
+            print(f"Warning: Failed to write output JSON to {args.output_json}: {e}", file=sys.stderr)
 
     if not all_passed:
         if any_blocked:

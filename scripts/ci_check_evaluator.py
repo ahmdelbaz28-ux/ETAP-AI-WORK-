@@ -175,11 +175,30 @@ def evaluate_ci_checks(
         if status != "completed":
             details["pending_checks"].append(f"{req} (status={status})")
             details["errors"].append(f"Required check '{req}' is INCOMPLETE (status={status}).")
-        elif conclusion in ("success", "skipped", "neutral"):
-            details["successful_checks"].append(req)
-        else:
+        elif conclusion == "success":
+            runner_id = cr.get("runner_id")
+            steps = cr.get("steps")
+            if runner_id == 0 and steps is not None and len(steps) == 0:
+                details["failed_checks"].append(f"{req} (runner_allocation_failure)")
+                details["errors"].append(f"Required check '{req}' failed due to runner allocation failure (runner_id=0 / steps: []).")
+            else:
+                details["successful_checks"].append(req)
+        elif conclusion in ("skipped", "neutral"):
             details["failed_checks"].append(f"{req} (conclusion={conclusion})")
-            details["errors"].append(f"Required check '{req}' FAILED (conclusion={conclusion}).")
+            details["errors"].append(
+                f"Required check '{req}' did not pass: conclusion is '{conclusion}'. "
+                f"Mandatory CI checks must complete with 'success'."
+            )
+        else:
+            runner_id = cr.get("runner_id")
+            steps = cr.get("steps")
+            is_runner_fail = (runner_id == 0 and (steps is None or len(steps) == 0))
+            if is_runner_fail:
+                details["failed_checks"].append(f"{req} (runner_allocation_failure)")
+                details["errors"].append(f"Required check '{req}' failed due to runner allocation failure (runner_id=0 / steps: []).")
+            else:
+                details["failed_checks"].append(f"{req} (conclusion={conclusion})")
+                details["errors"].append(f"Required check '{req}' FAILED (conclusion={conclusion}).")
 
     if details["missing_checks"] or details["pending_checks"] or details["failed_checks"]:
         details["passed"] = False
