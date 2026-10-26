@@ -5,7 +5,7 @@
 - **Candidate Release SHA:** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
 - **Tested Source Revision (SHA):** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
 - **Report Generation Source SHA:** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
-- **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
+- **Report Artifact Commit SHA:** `54b8d02fd9269b251de0bf6b986c5372f710c2b6`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
