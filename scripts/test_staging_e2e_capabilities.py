@@ -582,13 +582,13 @@ def main():
 
     if not all_passed:
         if any_blocked:
-            print("\n❌ Staging Release Gate Verdict: BLOCKED (external owner prerequisites unresolved).", file=sys.stderr)
+            print("\n[BLOCKED] Staging Release Gate Verdict: BLOCKED (external owner prerequisites unresolved).", file=sys.stderr)
             sys.exit(2)
         else:
-            print("\n❌ Staging Release Gate Verdict: FAIL (acceptance checks failed).", file=sys.stderr)
+            print("\n[FAIL] Staging Release Gate Verdict: FAIL (acceptance checks failed).", file=sys.stderr)
             sys.exit(1)
 
-    print("\n✅ Staging Release Gate Verdict: PASS (all required checks genuinely verified).")
+    print("\n[PASS] Staging Release Gate Verdict: PASS (all required checks genuinely verified).")
     sys.exit(0)
 
 
