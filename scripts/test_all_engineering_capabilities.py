@@ -1578,33 +1578,25 @@ def main():
         worker_res = test_cloud_execution(client, args.worker_url, cid, cap_def, api_key, worker_is_identity_blocked, worker_is_db_blocked)
         print(f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)")
 
+        category = "production_study" if cap_def.production_supported and cap_def.study_type else ("policy_gated" if cap_def.study_type else "platform_capability")
+        is_policy_gated = (category == "policy_gated")
+
         # Mandatory acceptance criteria evaluation (D1):
         # 1. Any execution returning FAIL or INVALID_TEST_FIXTURE or NOT_TESTED fails acceptance
         if local_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE", "NOT_TESTED"):
             has_acceptance_failure = True
 
-        # 2. Production-supported capabilities must PASS locally (etap_execution requires PASS or environment gate)
-        if cap_def.production_supported:
-            if cid == "etap_execution":
-                if local_res["status"] not in ("PASS", "EXPECTED_POLICY_BLOCK"):
-                    has_acceptance_failure = True
-            else:
-                if local_res["status"] != "PASS":
-                    has_acceptance_failure = True
-
-            # Cloud tests for production capabilities: must not be FAIL or INVALID_TEST_FIXTURE
+        # 2. Production-supported capabilities must PASS locally
+        if category == "production_study":
+            if local_res["status"] != "PASS":
+                has_acceptance_failure = True
             if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
                 has_acceptance_failure = True
             if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
                 has_acceptance_failure = True
 
         # 3. Policy-gated capabilities must produce verified EXPECTED_POLICY_BLOCK locally
-        is_policy_gated = (
-            cap_def.lifecycle_status in ("pilot", "disabled", "internal")
-            or cap_def.approval_policy in ("dual_control", "maker_checker")
-            or not cap_def.production_supported
-        )
-        if is_policy_gated:
+        elif category == "policy_gated":
             if local_res["status"] != "EXPECTED_POLICY_BLOCK":
                 has_acceptance_failure = True
             if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
@@ -1612,9 +1604,23 @@ def main():
             if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
                 has_acceptance_failure = True
 
-        # 4. Any generic FAIL across any endpoint fails acceptance
+        # 4. Platform capabilities must PASS locally (or EXPECTED_POLICY_BLOCK for environment gated like etap_execution)
+        elif category == "platform_capability":
+            if cid == "etap_execution":
+                if local_res["status"] not in ("PASS", "EXPECTED_POLICY_BLOCK"):
+                    has_acceptance_failure = True
+            else:
+                if local_res["status"] != "PASS":
+                    has_acceptance_failure = True
+            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                has_acceptance_failure = True
+            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                has_acceptance_failure = True
+
+        # 5. Any generic FAIL across any endpoint fails acceptance
         if local_res["status"] == "FAIL" or direct_res["status"] == "FAIL" or worker_res["status"] == "FAIL":
             has_acceptance_failure = True
+
 
         evidence_cat = (
             local_res.get("evidence_category")
