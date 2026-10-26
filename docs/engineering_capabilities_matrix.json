@@ -7,7 +7,7 @@
     "candidate_release_sha": "2b148c7f23f3fdd33f96e2250c00c1e98ab018a1",
     "tested_source_sha": "2b148c7f23f3fdd33f96e2250c00c1e98ab018a1",
     "report_generation_source_sha": "2b148c7f23f3fdd33f96e2250c00c1e98ab018a1",
-    "report_artifact_commit_sha": null,
+    "report_artifact_commit_sha": "54b8d02fd9269b251de0bf6b986c5372f710c2b6",
     "direct_origin_url": "https://bazahmedux-ahmedetap.hf.space",
     "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
     "runtime_version": "2.1.0",
