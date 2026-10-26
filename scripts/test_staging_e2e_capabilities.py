@@ -307,9 +307,25 @@ def probe_authenticated_sse(
             f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
         )
 
-    assert resp.status_code == 200, (
-        f"SSE endpoint returned unexpected HTTP {resp.status_code}: {resp.read()[:200]}"
-    )
+    if resp.status_code in (401, 403):
+        error_text = resp.read().decode("utf-8", errors="replace")
+        clean_err = error_text[:200].replace("\n", " ")
+        raise AssertionError(
+            f"SSE endpoint returned HTTP {resp.status_code} Unauthorized/Forbidden: {clean_err}"
+        )
+
+    if resp.status_code != 200:
+        error_text = resp.read().decode("utf-8", errors="replace")
+        clean_err = error_text[:200].replace("\n", " ")
+        raise AssertionError(
+            f"SSE endpoint returned unexpected HTTP {resp.status_code}: {clean_err}"
+        )
+
+    content_type = str(resp.headers.get("content-type") or "")
+    if "text/event-stream" not in content_type.lower():
+        raise AssertionError(
+            f"SSE response returned Content-Type '{content_type}', expected 'text/event-stream'"
+        )
 
     is_incremental, timings, events = parse_and_validate_sse_stream(resp, t0)
     full_body = "".join(e.get("data", "") for e in events)
@@ -384,6 +400,8 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             if not require_login:
                 print("  [4/5] /api/v1/chat/stream (Auth SSE): Skipped (diagnostic mode without user JWT session)")
                 return {
+                    "target": base_url,
+                    "status": "DIAGNOSTIC_PASS",
                     "health": True,
                     "ready": True,
                     "version_sha": sha,
@@ -391,6 +409,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                     "unauth_status": unauth_status,
                     "user_authenticated": False,
                     "sse_skipped": True,
+                    "sse_status": "SKIPPED",
                 }
             raise AssertionError(
                 "BLOCKED_AUTHENTICATION: Authenticated /api/v1/chat/stream requires a valid user session (JWT Bearer token). "
@@ -408,9 +427,11 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             llm_provider=args.llm_provider,
         )
         if sse_body.startswith("BLOCKED_OWNER_ACTION:"):
-            print(f"  [4/5] /api/v1/chat/stream (Auth SSE): {sse_body}")
+            print(f"  [4/5] /api/v1/chat/stream (Auth SSE): BLOCKED ({sse_body})")
             print("        Prerequisite recorded: Server LLM key required in Staging Space secrets (or BYOK header via --llm-key).")
             return {
+                "target": base_url,
+                "status": "BLOCKED",
                 "health": True,
                 "ready": True,
                 "version_sha": sha,
@@ -418,6 +439,8 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 "unauth_status": unauth_status,
                 "user_authenticated": bool(user_token),
                 "sse_incremental": False,
+                "sse_status": "BLOCKED",
+                "blocker": sse_body,
                 "sse_blocked_prerequisite": sse_body,
             }
 
@@ -438,6 +461,8 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             )
 
         return {
+            "target": base_url,
+            "status": "PASS",
             "health": True,
             "ready": True,
             "version_sha": sha,
@@ -445,6 +470,7 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             "unauth_status": unauth_status,
             "user_authenticated": bool(user_token),
             "sse_incremental": is_incremental,
+            "sse_status": "PASS",
             "sse_chunks": len(timings),
             "sse_duration_sec": total_time,
         }
@@ -531,19 +557,39 @@ def main():
         )
 
     all_passed = True
+    any_blocked = False
     for target in targets:
         target_args = argparse.Namespace(**vars(args))
         target_args.url = target
         try:
-            run_full_capability_suite(target_args)
-            print(f"\n[PASS] Target {sanitize_url(target)} verified successfully!\n")
+            res = run_full_capability_suite(target_args)
+            status = res.get("status") if isinstance(res, dict) else None
+            if status == "PASS":
+                print(f"\n[PASS] Target {sanitize_url(target)} verified successfully!\n")
+            elif status == "BLOCKED":
+                blocker = res.get("blocker") or res.get("sse_blocked_prerequisite") or "Required prerequisite missing"
+                print(f"\n[BLOCKED] Target {sanitize_url(target)} BLOCKED on prerequisite: {blocker}\n", file=sys.stderr)
+                any_blocked = True
+                all_passed = False
+            elif status == "DIAGNOSTIC_PASS":
+                print(f"\n[PASS-DIAGNOSTIC] Target {sanitize_url(target)} verified in diagnostic mode (login/SSE not enforced).\n")
+            else:
+                print(f"\n[FAIL] Target {sanitize_url(target)} failed acceptance gate (status={status})!\n", file=sys.stderr)
+                all_passed = False
         except Exception as exc:
             print(f"\n[FAIL] Target {sanitize_url(target)} failed: {exc}\n", file=sys.stderr)
             all_passed = False
 
     if not all_passed:
-        sys.exit(1)
-    print("All Public Staging Capability Probes Succeeded!")
+        if any_blocked:
+            print("\n❌ Staging Release Gate Verdict: BLOCKED (external owner prerequisites unresolved).", file=sys.stderr)
+            sys.exit(2)
+        else:
+            print("\n❌ Staging Release Gate Verdict: FAIL (acceptance checks failed).", file=sys.stderr)
+            sys.exit(1)
+
+    print("\n✅ Staging Release Gate Verdict: PASS (all required checks genuinely verified).")
+    sys.exit(0)
 
 
 if __name__ == "__main__":
