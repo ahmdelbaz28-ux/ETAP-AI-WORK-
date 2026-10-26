@@ -40,6 +40,33 @@ logger = logging.getLogger("capability_matrix")
 STAGING_SUPABASE_PROJECT_REF: str = "guunodspzhcxpmdwwyjv"
 PROD_SUPABASE_PROJECT_REF: str = "kuqwgxzkscqqftcrcuqe"
 
+# Owner-Approved Canonical Required 18 Engineering Capabilities Contract
+CANONICAL_PROD_13_KEYS: List[str] = [
+    "load_flow",
+    "short_circuit",
+    "arc_flash",
+    "protection_coordination",
+    "harmonic_analysis",
+    "optimal_power_flow",
+    "motor_starting",
+    "transient_stability",
+    "cable_sizing",
+    "earth_grid",
+    "renewable_integration",
+    "battery_storage",
+    "etap_expert",
+]
+
+CANONICAL_POLICY_GATED_5_KEYS: List[str] = [
+    "scada",
+    "digital_twin",
+    "etap_gui",
+    "generative_design",
+    "ahmed_etap_orchestration",
+]
+
+CANONICAL_REQUIRED_18_KEYS: List[str] = CANONICAL_PROD_13_KEYS + CANONICAL_POLICY_GATED_5_KEYS
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Benchmark & Synthetic Test Fixtures
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1611,6 +1638,7 @@ def main():
     start_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     has_acceptance_failure = False
+    blockers: List[str] = []
 
     for cid, cap_def in all_caps.items():
         std = cap_def.standards_scope or "Standard"
@@ -1636,42 +1664,37 @@ def main():
         # 1. Any execution returning FAIL or INVALID_TEST_FIXTURE or NOT_TESTED fails acceptance
         if local_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE", "NOT_TESTED"):
             has_acceptance_failure = True
+            blockers.append(f"CAPABILITY_LOCAL_FAIL: {cid} returned {local_res['status']}")
 
-        # 2. Production-supported capabilities must PASS locally
-        if category == "production_study":
-            if local_res["status"] != "PASS":
+        # 2. Required production studies must strictly PASS across Local, Direct Space (HTTP 200), and Worker (HTTP 200)
+        if cid in CANONICAL_PROD_13_KEYS:
+            if local_res.get("status") != "PASS":
                 has_acceptance_failure = True
-            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} local status {local_res.get('status')} != PASS")
+            if direct_res.get("status") != "PASS" or direct_res.get("http_status") != 200:
                 has_acceptance_failure = True
-            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != PASS (200)")
+            if worker_res.get("status") != "PASS" or worker_res.get("http_status") != 200:
                 has_acceptance_failure = True
+                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != PASS (200)")
 
-        # 3. Policy-gated capabilities must produce verified EXPECTED_POLICY_BLOCK locally
-        elif category == "policy_gated":
-            if local_res["status"] != "EXPECTED_POLICY_BLOCK":
+        # 3. Required policy-gated capabilities must strictly produce EXPECTED_POLICY_BLOCK across Local, Direct (HTTP 403), and Worker (HTTP 403)
+        elif cid in CANONICAL_POLICY_GATED_5_KEYS:
+            if local_res.get("status") != "EXPECTED_POLICY_BLOCK":
                 has_acceptance_failure = True
-            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} local status {local_res.get('status')} != EXPECTED_POLICY_BLOCK")
+            if direct_res.get("status") != "EXPECTED_POLICY_BLOCK" or direct_res.get("http_status") != 403:
                 has_acceptance_failure = True
-            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)")
+            if worker_res.get("status") != "EXPECTED_POLICY_BLOCK" or worker_res.get("http_status") != 403:
                 has_acceptance_failure = True
+                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)")
 
-        # 4. Platform capabilities must PASS locally (or EXPECTED_POLICY_BLOCK for environment gated like etap_execution)
-        elif category == "platform_capability":
-            if cid == "etap_execution":
-                if local_res["status"] not in ("PASS", "EXPECTED_POLICY_BLOCK"):
-                    has_acceptance_failure = True
-            else:
-                if local_res["status"] != "PASS":
-                    has_acceptance_failure = True
-            if direct_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
+        # 4. Other capabilities in broader 28 registry
+        else:
+            if local_res.get("status") == "FAIL" or direct_res.get("status") == "FAIL" or worker_res.get("status") == "FAIL":
                 has_acceptance_failure = True
-            if worker_res["status"] in ("FAIL", "INVALID_TEST_FIXTURE"):
-                has_acceptance_failure = True
-
-        # 5. Any generic FAIL across any endpoint fails acceptance
-        if local_res["status"] == "FAIL" or direct_res["status"] == "FAIL" or worker_res["status"] == "FAIL":
-            has_acceptance_failure = True
-
+                blockers.append(f"BROADER_REGISTRY_FAILURE: {cid} returned FAIL")
 
         evidence_cat = (
             local_res.get("evidence_category")
@@ -1700,7 +1723,6 @@ def main():
     end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     # Dynamic Blocker Evaluation (D4)
-    blockers: List[str] = []
     if direct_is_identity_blocked:
         blockers.append(
             f"BLOCKED_DEPLOYMENT_IDENTITY: Direct Space runtime running stale revision {direct_deployed_sha[:10]} "
@@ -1725,32 +1747,15 @@ def main():
     if gh_blocker:
         blockers.append(gh_blocker)
 
-    # If identity is blocked, database is not persistent postgres, or any blocker active, acceptance gate fails
-    if is_identity_blocked or is_db_blocked or not is_postgres or len(blockers) > 0:
-        has_acceptance_failure = True
-
-    acceptance_gate_passed = not has_acceptance_failure
-
-    verdict = (
-        "STAGING CLOUD PATH VERIFIED"
-        if acceptance_gate_passed
-        else "STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED"
-        if (is_identity_blocked or is_db_blocked or not is_postgres)
-        else "STAGING CLOUD DEPLOYMENT BLOCKED"
-    )
-
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 3: Artifact Generation & Three-Tier Outcome Separation
     # ─────────────────────────────────────────────────────────────────────────
-    required_18_keys = [
-        "load_flow", "short_circuit", "arc_flash", "protection_coordination",
-        "harmonic_analysis", "optimal_power_flow", "motor_starting", "transient_stability",
-        "cable_sizing", "earth_grid", "renewable_integration", "battery_storage",
-        "etap_expert", "scada", "digital_twin", "etap_gui", "ahmed_etap_orchestration", "optimization",
-    ]
+    required_18_keys = list(CANONICAL_REQUIRED_18_KEYS)
+    assert len(required_18_keys) == 18, f"Expected 18 required keys, got {len(required_18_keys)}"
+    assert set(required_18_keys) == set(CANONICAL_REQUIRED_18_KEYS), "Canonical 18 keys set mismatch"
 
-    prod_13_keys = [k for k in required_18_keys[:13]]
-    gated_5_keys = [k for k in required_18_keys[13:]]
+    prod_13_keys = list(CANONICAL_PROD_13_KEYS)
+    gated_5_keys = list(CANONICAL_POLICY_GATED_5_KEYS)
 
     results_by_id = {r["capability_id"]: r for r in results_matrix}
 
@@ -1758,14 +1763,18 @@ def main():
         1 for k in prod_13_keys
         if results_by_id.get(k, {}).get("local_status") == "PASS"
         and results_by_id.get(k, {}).get("direct_cloud_status") == "PASS"
+        and results_by_id.get(k, {}).get("direct_http_status") == 200
         and results_by_id.get(k, {}).get("worker_status") == "PASS"
+        and results_by_id.get(k, {}).get("worker_http_status") == 200
     )
 
     gated_5_passed = sum(
         1 for k in gated_5_keys
         if results_by_id.get(k, {}).get("local_status") == "EXPECTED_POLICY_BLOCK"
         and results_by_id.get(k, {}).get("direct_cloud_status") == "EXPECTED_POLICY_BLOCK"
+        and results_by_id.get(k, {}).get("direct_http_status") == 403
         and results_by_id.get(k, {}).get("worker_status") == "EXPECTED_POLICY_BLOCK"
+        and results_by_id.get(k, {}).get("worker_http_status") == 403
     )
 
     required_18_passed_count = prod_13_passed + gated_5_passed
@@ -1773,6 +1782,27 @@ def main():
         "18_CAPABILITIES_VERIFIED"
         if required_18_passed_count == 18
         else f"18_CAPABILITIES_PARTIAL ({required_18_passed_count}/18 verified)"
+    )
+
+    if required_18_passed_count != 18:
+        has_acceptance_failure = True
+        blockers.append(
+            f"REQUIRED_18_INCOMPLETE: only {required_18_passed_count}/18 verified "
+            f"(prod={prod_13_passed}/13, gated={gated_5_passed}/5)"
+        )
+
+    # If identity is blocked, database is not persistent postgres, or any blocker active, acceptance gate fails
+    if is_identity_blocked or is_db_blocked or not is_postgres or len(blockers) > 0:
+        has_acceptance_failure = True
+
+    acceptance_gate_passed = (not has_acceptance_failure) and (len(blockers) == 0)
+
+    verdict = (
+        "STAGING CLOUD PATH VERIFIED"
+        if acceptance_gate_passed
+        else "STAGING CLOUD PATH PARTIALLY VERIFIED — SPECIFIC GATES BLOCKED"
+        if (is_identity_blocked or is_db_blocked or not is_postgres or required_18_passed_count < 18)
+        else "STAGING CLOUD DEPLOYMENT BLOCKED"
     )
 
     cloud_pass_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "PASS" and r["worker_status"] == "PASS")
@@ -1889,7 +1919,7 @@ def main():
         f"- **Candidate Release SHA:** `{candidate_release_sha}`",
         f"- **Tested Source Revision (SHA):** `{tested_source_sha}`",
         f"- **Report Generation Source SHA:** `{report_generation_source_sha}`",
-        f"- **Report Artifact Commit SHA:** `{report_artifact_commit_sha or 'Pending final commit'}`",
+        f"- **Report Artifact Commit SHA:** `{report_artifact_commit_sha if report_artifact_commit_sha else 'null (N/A — containing commit identified via Git HEAD / PR branch)'}`",
         f"- **Direct Space Origin:** `{args.direct_url}` (Deployed SHA: `{direct_deployed_sha}`, DB: `{direct_db_backend}`, Ref: `{direct_project_ref}`)",
         f"- **Cloudflare Worker Proxy:** `{args.worker_url}` (Deployed SHA: `{worker_deployed_sha}`, DB: `{worker_db_backend}`, Ref: `{worker_project_ref}`)",
         f"- **Deployment Identity Status:** `{'VERIFIED_MATCH' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY'}`",
@@ -1907,7 +1937,7 @@ def main():
         "### Outcome 2: Required 18-Capability Engineering Assessment",
         f"- **Total Required Engineering Capabilities:** 18 (13 Production Studies + 5 Gated Studies)",
         f"- **Production Studies Verified (13/13):** `{prod_13_passed}/13` PASS with verified numerical benchmarks and invariants (`load_flow`, `short_circuit`, `arc_flash`, `protection_coordination`, `harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`, `renewable_integration`, `battery_storage`, `etap_expert`).",
-        f"- **Policy-Gated Studies Verified (5/5):** `{gated_5_passed}/5` EXPECTED_POLICY_BLOCK (HTTP 403 on cloud ingress; `scada`, `digital_twin`, `etap_gui`, `ahmed_etap_orchestration`, `optimization`).",
+        f"- **Policy-Gated Studies Verified (5/5):** `{gated_5_passed}/5` EXPECTED_POLICY_BLOCK (HTTP 403 on cloud ingress; `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`).",
         f"- **18-Capability Assessment Verdict:** `{required_18_verdict}`",
         "",
         "### Outcome 3: Full 28-Capability Public-Cloud Coverage",
@@ -1944,9 +1974,11 @@ def main():
         f"- **Persistent Database:** {'PASSED' if is_postgres else 'BLOCKED_INFRASTRUCTURE — Live space reports ' + db_backend + '; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required'}",
     ])
 
-    for b in blockers:
-        if "GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY" in b:
-            md_lines.append(f"- **GitHub Actions Environment Policy:** `{b}`")
+    if blockers:
+        md_lines.append("")
+        md_lines.append("### Active Acceptance Blockers")
+        for b in blockers:
+            md_lines.append(f"- `{b}`")
 
     with open(args.output_md, "w", encoding="utf-8") as f:
         f.write("\n".join(md_lines))
