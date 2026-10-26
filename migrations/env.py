@@ -22,7 +22,6 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 # ---------------------------------------------------------------------------
@@ -50,38 +49,17 @@ if config.config_file_name is not None:
 # Import the shared declarative base so that ``autogenerate`` can detect
 # model changes.  This must happen *after* the project root is on the path.
 # ---------------------------------------------------------------------------
-from api.database import Base  # noqa: E402
+from api.database import Base, get_canonical_database_url  # noqa: E402
 
 target_metadata = Base.metadata
 
 # ---------------------------------------------------------------------------
-# Override the ``sqlalchemy.url`` from ``alembic.ini`` with the value from
-# the ``DATABASE_URL`` environment variable, if set.  This allows the same
-# ``alembic.ini`` to be used across environments (dev / CI / prod) without
-# modification.
-#
-# If ``DATABASE_URL`` contains a non-SQLAlchemy URL (e.g. a ``file:`` URL
-# intended for another system), we fall back to the default aiosqlite path
-# so that the migration environment never fails to start.
+# Override the ``sqlalchemy.url`` from ``alembic.ini`` with the canonical
+# database URL for the active environment (supporting STAGING_DATABASE_URL
+# in staging and validating via api.staging_guard).
 # ---------------------------------------------------------------------------
-_DEFAULT_DB_URL = "sqlite+aiosqlite:///./data/etap_platform.db"
 _env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
-_raw_db_url: str = (
-    os.getenv("DATABASE_URL")
-    or (os.getenv("STAGING_DATABASE_URL") if _env_name == "staging" else None)
-    or _DEFAULT_DB_URL
-)
-
-if _env_name == "staging":
-    from api.staging_guard import parse_and_validate_staging_db_url
-
-    parse_and_validate_staging_db_url(_raw_db_url)
-
-try:
-    make_url(_raw_db_url)
-    _database_url: str = _raw_db_url
-except Exception:
-    _database_url = _DEFAULT_DB_URL
+_database_url: str = get_canonical_database_url(validate_staging=(_env_name == "staging"))
 
 config.set_main_option("sqlalchemy.url", _database_url)
 
