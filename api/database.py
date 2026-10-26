@@ -61,6 +61,9 @@ from urllib.parse import urlparse
 # Normalise plain postgres:// / postgresql:// → asyncpg driver, sqlite:// → aiosqlite
 def _normalise_url(raw: str) -> str:
     """Convert bare database URLs to the correct async driver string."""
+    raw = str(raw).strip().strip("\"'").strip()
+    if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+        raw = "postgresql://" + raw
     if raw.startswith("postgres://"):
         raw = "postgresql+asyncpg://" + raw[len("postgres://") :]
     elif raw.startswith("postgresql://") and "+asyncpg" not in raw:
@@ -79,12 +82,15 @@ def get_raw_canonical_database_url(validate_staging: bool = True) -> str:
     api.staging_guard.parse_and_validate_staging_db_url.
     """
     env = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
-    raw = os.getenv("DATABASE_URL", "").strip()
+    raw = os.getenv("DATABASE_URL", "").strip().strip("\"'").strip()
     if env == "staging":
-        staging_url = os.getenv("STAGING_DATABASE_URL", "").strip()
-        if not raw or raw.startswith("sqlite"):
+        staging_url = os.getenv("STAGING_DATABASE_URL", "").strip().strip("\"'").strip()
+        if not raw or raw.startswith("sqlite") or ("guunodspzhcxpmdwwyjv" in staging_url and "guunodspzhcxpmdwwyjv" not in raw):
             if staging_url:
                 raw = staging_url
+
+    if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+        raw = "postgresql://" + raw
 
     if env == "staging" and validate_staging:
         from api.staging_guard import parse_and_validate_staging_db_url
@@ -226,6 +232,8 @@ def _build_postgres_engine(url: str):
             connect_args={
                 "server_settings": {"application_name": "etap-engineering-service"},
                 "timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
+                "statement_cache_size": 0,
+                "prepared_statement_cache_size": 0,
             },
         )
 
@@ -245,6 +253,8 @@ def _build_postgres_engine(url: str):
             # register/login endpoints to hang for the default 60s before
             # returning 500 — far too long for a usable UX.
             "timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
         },
     )
 

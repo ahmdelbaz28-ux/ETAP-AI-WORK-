@@ -78,10 +78,21 @@ def run_migrations_online() -> None:
     event loop via ``asyncio.run``.
     """
 
+    section = config.get_section(config.config_ini_section, {})
+    url = str(section.get("sqlalchemy.url", "")).lower()
+    engine_kwargs = {
+        "prefix": "sqlalchemy.",
+        "poolclass": pool.NullPool,
+    }
+    if "postgres" in url or "asyncpg" in url:
+        engine_kwargs["connect_args"] = {
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+        }
+
     connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
+        section,
+        **engine_kwargs,
     )
 
     asyncio.run(_run_async(connectable))
