@@ -1,17 +1,37 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-26T09:20:39.567448+00:00`
-- **Audit Run End:** `2026-10-26T09:22:58.130281+00:00`
-- **Candidate Release SHA:** `b248a36a2504f40cf665ea4dd9825915caa5e574`
-- **Tested Source Revision (SHA):** `b248a36a2504f40cf665ea4dd9825915caa5e574`
-- **Report Generation Source SHA:** `b248a36a2504f40cf665ea4dd9825915caa5e574`
+- **Audit Run Start:** `2026-10-26T10:39:45.156709+00:00`
+- **Audit Run End:** `2026-10-26T10:41:58.135351+00:00`
+- **Candidate Release SHA:** `97becfcadf0bc8dd152233bd7f498810ad87c3fb`
+- **Tested Source Revision (SHA):** `97becfcadf0bc8dd152233bd7f498810ad87c3fb`
+- **Report Generation Source SHA:** `97becfcadf0bc8dd152233bd7f498810ad87c3fb`
 - **Report Artifact Commit SHA:** `Pending final commit`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `b248a36a2504f40cf665ea4dd9825915caa5e574`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `b248a36a2504f40cf665ea4dd9825915caa5e574`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `97becfcadf0bc8dd152233bd7f498810ad87c3fb`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `97becfcadf0bc8dd152233bd7f498810ad87c3fb`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
 - **Release Acceptance Verdict:** `STAGING CLOUD PATH VERIFIED`
+
+## Acceptance Outcomes Summary
+
+### Outcome 1: Staging Infrastructure Readiness
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `97becfcadf0bc8dd152233bd7f498810ad87c3fb` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `97becfcadf0bc8dd152233bd7f498810ad87c3fb` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Infrastructure Gate Status:** `VERIFIED_READY`
+
+### Outcome 2: Required 18-Capability Engineering Assessment
+- **Total Required Engineering Capabilities:** 18 (13 Production Studies + 5 Gated Studies)
+- **Production Studies Verified (13/13):** `13/13` PASS with verified numerical benchmarks and invariants (`load_flow`, `short_circuit`, `arc_flash`, `protection_coordination`, `harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`, `renewable_integration`, `battery_storage`, `etap_expert`).
+- **Policy-Gated Studies Verified (5/5):** `5/5` EXPECTED_POLICY_BLOCK (HTTP 403 on cloud ingress; `scada`, `digital_twin`, `etap_gui`, `ahmed_etap_orchestration`, `optimization`).
+- **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
+
+### Outcome 3: Full 28-Capability Public-Cloud Coverage
+- **Total Registry Capabilities:** 28
+- **Cloud PASS (Functional Public Execution):** `16` capabilities (13 production studies + `report`, `anomaly`, `predictive`).
+- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `7` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).
+- **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `5` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).
+- **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (16 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT)`
 
 ## Definitive Capability Matrix
 

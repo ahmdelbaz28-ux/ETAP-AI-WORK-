@@ -1563,6 +1563,8 @@ def main():
     direct_identity_match = direct_probe["identity_match"]
     direct_is_identity_blocked = direct_probe["is_identity_blocked"]
     direct_is_db_blocked = direct_probe["is_db_blocked"]
+    direct_is_env_blocked = direct_probe.get("is_env_blocked", False)
+    direct_is_ready_blocked = direct_probe.get("is_ready_blocked", False)
 
     worker_version = worker_probe["version"]
     worker_deployed_sha = worker_probe["deployed_sha"]
@@ -1572,11 +1574,15 @@ def main():
     worker_identity_match = worker_probe["identity_match"]
     worker_is_identity_blocked = worker_probe["is_identity_blocked"]
     worker_is_db_blocked = worker_probe["is_db_blocked"]
+    worker_is_env_blocked = worker_probe.get("is_env_blocked", False)
+    worker_is_ready_blocked = worker_probe.get("is_ready_blocked", False)
 
     identity_match = direct_identity_match and worker_identity_match
     is_postgres = direct_is_postgres and worker_is_postgres
     is_identity_blocked = direct_is_identity_blocked or worker_is_identity_blocked
     is_db_blocked = direct_is_db_blocked or worker_is_db_blocked
+    is_env_blocked = direct_is_env_blocked or worker_is_env_blocked
+    is_ready_blocked = direct_is_ready_blocked or worker_is_ready_blocked
 
     # Backward compatibility
     db_backend = direct_db_backend
