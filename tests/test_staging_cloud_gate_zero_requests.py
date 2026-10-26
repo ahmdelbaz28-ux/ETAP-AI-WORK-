@@ -13,7 +13,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from engine.capability_registry import get_capability_registry
+from engine.capability_registry import get_capability_registry, reset_capability_registry
 from scripts.test_all_engineering_capabilities import (
     test_cloud_execution as run_cloud_execution,
 )
@@ -144,7 +144,8 @@ def test_all_28_capabilities_issue_zero_requests_when_identity_blocked():
     transport = RequestCountingTransport()
     client = httpx.Client(transport=transport)
 
-    registry = get_capability_registry()
+    # Reset registry to canonical state in case prior test suites registered transient test caps
+    registry = reset_capability_registry()
     all_caps = registry.all_capabilities()
     assert len(all_caps) == 28
 

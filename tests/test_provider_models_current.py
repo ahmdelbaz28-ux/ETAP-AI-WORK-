@@ -84,8 +84,8 @@ def _scanned_files() -> list[Path]:
         for path in root.rglob("*"):
             if not path.is_file() or path.suffix.lower() not in SCANNED_SUFFIXES:
                 continue
-            parts = path.parts
-            if "node_modules" in parts or ".staging-wt" in parts or "dist" in parts:
+            rel_parts = path.relative_to(REPO_ROOT).parts
+            if any(part in ("node_modules", ".staging-wt", "dist") for part in rel_parts):
                 continue
             files.append(path)
     return files

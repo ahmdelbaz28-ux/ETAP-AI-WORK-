@@ -38,6 +38,15 @@ _MOCK_SYSTEM_SPEC = {
 
 
 
+@pytest.fixture(autouse=True)
+def _isolate_capability_registry():
+    """Ensure capability registry is restored to canonical state after each test."""
+    yield
+    from engine.capability_registry import reset_capability_registry
+
+    reset_capability_registry()
+
+
 @pytest.mark.asyncio
 async def test_canonical_executor_is_gateway():
     """Test that ExecutionOrchestrator is the gateway for engineering execution."""

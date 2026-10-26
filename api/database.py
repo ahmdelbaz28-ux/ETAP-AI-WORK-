@@ -53,12 +53,6 @@ _DEFAULT_DB_URL = (
 )
 
 _env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
-_raw_db_url: str = (
-    os.getenv("DATABASE_URL")
-    or (os.getenv("STAGING_DATABASE_URL") if _env_name == "staging" else None)
-    or _DEFAULT_DB_URL
-)
-
 
 import re
 from urllib.parse import urlparse
@@ -74,6 +68,45 @@ def _normalise_url(raw: str) -> str:
     elif raw.startswith("sqlite://") and "+aiosqlite" not in raw:
         raw = "sqlite+aiosqlite://" + raw[len("sqlite://") :]
     return raw
+
+
+def get_raw_canonical_database_url(validate_staging: bool = True) -> str:
+    """Return the raw canonical database URL based on environment.
+
+    In staging (ENVIRONMENT=staging), STAGING_DATABASE_URL is supported when
+    DATABASE_URL is unset or contains SQLite.
+    If validate_staging=True and environment is staging, confirms the URL passes
+    api.staging_guard.parse_and_validate_staging_db_url.
+    """
+    env = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
+    raw = os.getenv("DATABASE_URL", "").strip()
+    if env == "staging":
+        staging_url = os.getenv("STAGING_DATABASE_URL", "").strip()
+        if not raw or raw.startswith("sqlite"):
+            if staging_url:
+                raw = staging_url
+
+    if env == "staging" and validate_staging:
+        from api.staging_guard import parse_and_validate_staging_db_url
+
+        parse_and_validate_staging_db_url(raw)
+
+    return raw or _DEFAULT_DB_URL
+
+
+def get_canonical_database_url(validate_staging: bool = True) -> str:
+    """Resolve the canonical normalized database URL with proper async driver.
+
+    In staging (ENVIRONMENT=staging), STAGING_DATABASE_URL is supported when
+    DATABASE_URL is unset.
+    If validate_staging=True and environment is staging, confirms the URL passes
+    api.staging_guard.parse_and_validate_staging_db_url before returning.
+    """
+    raw = get_raw_canonical_database_url(validate_staging=validate_staging)
+    return _normalise_url(raw)
+
+
+_raw_db_url: str = get_raw_canonical_database_url(validate_staging=(_env_name == "staging"))
 
 
 def sanitize_database_url_for_logging(url: str | None) -> str:

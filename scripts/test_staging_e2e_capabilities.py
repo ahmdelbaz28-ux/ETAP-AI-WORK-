@@ -69,7 +69,7 @@ def validate_sha(sha: str) -> str:
 
 
 def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
-    """Probe public /healthz endpoint and verify environment is staging."""
+    """Probe public /healthz endpoint and verify environment is explicitly present and exactly staging."""
     resp = client.get(f"{base_url}/healthz")
     assert resp.status_code == 200, (
         f"/healthz failed with HTTP {resp.status_code}: {resp.text[:200]}"
@@ -77,10 +77,15 @@ def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
     data = resp.json()
     assert data.get("status") == "ok", f"Expected status 'ok', got: {data}"
 
-    env = str(data.get("environment") or "").lower()
-    if env and env != "staging":
+    raw_env = data.get("environment")
+    if raw_env is None or not str(raw_env).strip():
         raise AssertionError(
-            f"BLOCKED_INFRASTRUCTURE: Staging environment identity mismatch: /healthz reported environment '{env}', expected 'staging'"
+            "BLOCKED_INFRASTRUCTURE: Staging environment identity missing: /healthz did not report an 'environment' field"
+        )
+    env = str(raw_env).strip().lower()
+    if env != "staging":
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Staging environment identity mismatch: /healthz reported environment '{env}', expected exactly 'staging'"
         )
     return data
 
@@ -108,31 +113,41 @@ def probe_public_ready(client: httpx.Client, base_url: str) -> Dict[str, Any]:
         )
 
     project_ref = checks.get("project_ref") or data.get("project_ref")
-    if project_ref:
-        ref_str = str(project_ref).lower()
-        if ref_str == PROD_SUPABASE_PROJECT_REF:
-            raise AssertionError(
-                f"CRITICAL_SECURITY_VIOLATION: Database targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF})!"
-            )
-        if ref_str != STAGING_SUPABASE_PROJECT_REF:
-            raise AssertionError(
-                f"BLOCKED_INFRASTRUCTURE: Database project_ref '{ref_str}' does not match expected staging reference '{STAGING_SUPABASE_PROJECT_REF}'."
-            )
+    if not project_ref or not str(project_ref).strip():
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Staging readiness did not report a database project_ref. "
+            f"Dedicated Staging PostgreSQL (Supabase {STAGING_SUPABASE_PROJECT_REF}) is mandatory."
+        )
+
+    ref_str = str(project_ref).strip().lower()
+    if ref_str == PROD_SUPABASE_PROJECT_REF:
+        raise AssertionError(
+            f"CRITICAL_SECURITY_VIOLATION: Database targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF})!"
+        )
+    if ref_str != STAGING_SUPABASE_PROJECT_REF:
+        raise AssertionError(
+            f"BLOCKED_INFRASTRUCTURE: Database project_ref '{ref_str}' does not match expected staging reference '{STAGING_SUPABASE_PROJECT_REF}'."
+        )
 
     return data
 
 
 def probe_public_version(client: httpx.Client, base_url: str, expected_sha: str) -> str:
     """Probe public /version endpoint and verify exact build identity."""
+    expected = validate_sha(expected_sha)
     resp = client.get(f"{base_url}/version")
     assert resp.status_code == 200, (
         f"/version failed with HTTP {resp.status_code}: {resp.text[:200]}"
     )
     data = resp.json()
-    sha = data.get("commit_sha") or ""
-    if sha.lower() != expected_sha.lower():
+    sha = (data.get("commit_sha") or "").strip()
+    if not sha:
         raise AssertionError(
-            f"BLOCKED_DEPLOYMENT_IDENTITY: Build identity mismatch: expected commit_sha '{expected_sha}', got '{sha}'"
+            "BLOCKED_DEPLOYMENT_IDENTITY: /version endpoint did not return a commit_sha"
+        )
+    if sha.lower() != expected.lower():
+        raise AssertionError(
+            f"BLOCKED_DEPLOYMENT_IDENTITY: Build identity mismatch: expected commit_sha '{expected}', got '{sha}'"
         )
     return sha
 

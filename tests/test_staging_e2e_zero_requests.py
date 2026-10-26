@@ -77,24 +77,29 @@ class MockStagingTransport(httpx.BaseTransport):
                 request=request,
             )
         elif path == "/readyz":
+            checks = {
+                "python": True,
+                "imports": True,
+                "db": self.db_backend,
+                "redis": "not_configured_single_replica",
+            }
+            if self.project_ref is not None:
+                checks["project_ref"] = self.project_ref
             return httpx.Response(
                 200 if self.is_ready else 503,
                 json={
                     "ready": self.is_ready,
-                    "checks": {
-                        "python": True,
-                        "imports": True,
-                        "db": self.db_backend,
-                        "project_ref": self.project_ref,
-                        "redis": "not_configured_single_replica",
-                    },
+                    "checks": checks,
                 },
                 request=request,
             )
         elif path == "/healthz":
+            resp_body = {"status": "ok"}
+            if self.environment is not None:
+                resp_body["environment"] = self.environment
             return httpx.Response(
                 200,
-                json={"status": "ok", "environment": self.environment},
+                json=resp_body,
                 request=request,
             )
         elif path == "/api/v1/auth/login":
@@ -377,3 +382,174 @@ def test_mandatory_login_success_with_authorized_test_identity(monkeypatch):
     assert "/api/v1/auth/login" in called_paths
     assert "/api/v1/auth/me" in called_paths
     assert "/api/v1/studies/run" in called_paths
+
+
+def test_preflight_missing_environment_zero_functional_requests(monkeypatch):
+    """When /healthz omits the environment field completely, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        environment=None,
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE: Staging environment identity missing"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_empty_environment_zero_functional_requests(monkeypatch):
+    """When /healthz reports an empty string environment, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        environment="   ",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE: Staging environment identity missing"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_missing_sha_zero_functional_requests(monkeypatch):
+    """When /version returns an empty commit_sha, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_DEPLOYMENT_IDENTITY"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_missing_project_ref_zero_functional_requests(monkeypatch):
+    """When /readyz omits the project_ref field, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        project_ref=None,
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE: Staging readiness did not report a database project_ref"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_empty_project_ref_zero_functional_requests(monkeypatch):
+    """When /readyz returns empty string project_ref, preflight aborts with ZERO functional calls."""
+    transport = MockStagingTransport(
+        commit_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        project_ref="  ",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    with pytest.raises(AssertionError, match="BLOCKED_INFRASTRUCTURE: Staging readiness did not report a database project_ref"):
+        run_full_capability_suite(args)
+
+    functional_paths = [r.url.path for r in transport.requests if r.url.path.startswith("/api/v1/")]
+    assert len(functional_paths) == 0
+
+
+def test_preflight_exact_valid_staging_identity_proceeds(monkeypatch):
+    """When exact candidate SHA, staging environment, and PostgreSQL project ref are present, preflight succeeds."""
+    valid_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    transport = MockStagingTransport(
+        commit_sha=valid_sha,
+        db_backend="ok (postgresql)",
+        is_ready=True,
+        project_ref="guunodspzhcxpmdwwyjv",
+        environment="staging",
+    )
+    mock_client = httpx.Client(transport=transport)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: mock_client)
+
+    args = argparse.Namespace(
+        url="https://test-staging.workers.dev",
+        sha=valid_sha,
+        api_key="test-api-key",
+        email="",
+        password="",
+        token="",
+        llm_key="",
+        llm_provider="openai",
+        require_login=False,
+    )
+
+    res = run_full_capability_suite(args)
+    assert res["health"] is True
+    assert res["ready"] is True
+    assert res["version_sha"] == valid_sha
+
