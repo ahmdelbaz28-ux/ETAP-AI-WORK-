@@ -297,6 +297,27 @@ class TestLogin:
         with _LOGIN_ATTEMPTS_LOCK:
             _LOGIN_ATTEMPTS.clear()
 
+    def test_login_rate_limiting_resets_on_success(self, client):
+        """A user logging in repeatedly with valid credentials is NOT locked out."""
+        username = "multiloginuser"
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": username,
+                "email": "multilogin@example.com",
+                "password": TEST_USER_PASSWORD,
+            },
+        )
+        for i in range(6):
+            resp = client.post(
+                "/api/v1/auth/login",
+                json={"username": username, "password": TEST_USER_PASSWORD},
+            )
+            assert resp.status_code == 200, (
+                f"Login {i + 1} with valid credentials failed with HTTP {resp.status_code}: {resp.text}"
+            )
+
+
 
 # ===========================================================================
 # 3. POST /api/v1/auth/refresh

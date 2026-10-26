@@ -154,8 +154,19 @@ def probe_public_version(client: httpx.Client, base_url: str, expected_sha: str)
 
 def probe_user_login(client: httpx.Client, base_url: str, email: str, password: str) -> str:
     """Authenticate via POST /api/v1/auth/login and retrieve JWT access token."""
+    login_headers = {}
+    try:
+        csrf_resp = client.get(f"{base_url}/api/v1/csrf/token")
+        if csrf_resp.status_code == 200:
+            csrf_data = csrf_resp.json()
+            csrf_val = csrf_data.get("csrf_token") or csrf_data.get("token")
+            if csrf_val:
+                login_headers["X-CSRF-Token"] = str(csrf_val)
+    except Exception:
+        pass
+
     login_payload = {"email": email, "password": password}
-    resp = client.post(f"{base_url}/api/v1/auth/login", json=login_payload)
+    resp = client.post(f"{base_url}/api/v1/auth/login", json=login_payload, headers=login_headers)
     assert resp.status_code == 200, (
         f"User login failed with HTTP {resp.status_code}: {resp.text[:200]}"
     )
@@ -189,6 +200,16 @@ def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str, a
         },
     }
     headers = {"Content-Type": "application/json"}
+    try:
+        csrf_resp = client.get(f"{base_url}/api/v1/csrf/token")
+        if csrf_resp.status_code == 200:
+            csrf_data = csrf_resp.json()
+            csrf_val = csrf_data.get("csrf_token") or csrf_data.get("token")
+            if csrf_val:
+                headers["X-CSRF-Token"] = str(csrf_val)
+    except Exception:
+        pass
+
     if auth_token:
         headers["Authorization"] = f"Bearer {auth_token}"
     elif api_key:
@@ -255,6 +276,16 @@ def probe_authenticated_sse(
         "Accept": "text/event-stream",
         "Content-Type": "application/json",
     }
+    try:
+        csrf_resp = client.get(f"{base_url}/api/v1/csrf/token")
+        if csrf_resp.status_code == 200:
+            csrf_data = csrf_resp.json()
+            csrf_val = csrf_data.get("csrf_token") or csrf_data.get("token")
+            if csrf_val:
+                headers["X-CSRF-Token"] = str(csrf_val)
+    except Exception:
+        pass
+
     if llm_key:
         headers["X-User-LLM-Key"] = llm_key
         headers["X-User-LLM-Provider"] = llm_provider
