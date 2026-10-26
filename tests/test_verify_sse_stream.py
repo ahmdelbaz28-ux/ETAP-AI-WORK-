@@ -156,17 +156,26 @@ def test_503_no_llm_provider_fails_acceptance_gate(monkeypatch):
     orig_client = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kwargs: orig_client(transport=transport))
 
-    secret_key = "super_secret_staging_api_key_xyz123"
+    secret_key = "super_secret_staging_jwt_xyz123"
     with pytest.raises(RuntimeError) as exc_info:
         verify_staging_sse(
             base_url="https://test-staging",
-            api_key=secret_key,
+            auth_token=secret_key,
         )
 
     err_str = str(exc_info.value)
     assert "BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED" in err_str
     # Secret key must NEVER appear in diagnostics
     assert secret_key not in err_str
+
+
+def test_api_key_fallback_disallowed_without_user_token():
+    """Attempting to use api_key without auth_token raises ValueError."""
+    with pytest.raises(ValueError, match="AUTH_TOKEN.*mandatory"):
+        verify_staging_sse(
+            base_url="https://test-staging",
+            api_key="service_api_key_123",
+        )
 
 
 def test_secret_redaction_in_diagnostics():
