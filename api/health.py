@@ -216,6 +216,8 @@ async def schema_health() -> Dict[str, object]:
 @router.get("/health")
 @router.head("/api/health")
 @router.get("/api/health")
+@router.head("/api/v1/health")
+@router.get("/api/v1/health")
 async def health_check(request: Request) -> HealthResponse:
     return HealthResponse(
         status="healthy",
@@ -225,6 +227,7 @@ async def health_check(request: Request) -> HealthResponse:
     )
 
 
+@router.get("/info")
 @router.get("/api/v1/info")
 async def platform_info(request: Request) -> Dict[str, object]:
     """Platform information endpoint — returns version, agent count, and module list.

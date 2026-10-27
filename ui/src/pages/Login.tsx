@@ -118,10 +118,15 @@ export default function Login() {
 
         // Lazy fetch platform details once online
         try {
-          const infoRes = await fetch(`${API_BASE_URL}/info`, {
+          let infoRes = await fetch(`${API_BASE_URL}/api/v1/info`, {
             signal: AbortSignal.timeout(3000),
-          });
-          if (infoRes.ok) {
+          }).catch(() => null);
+          if (!infoRes || !infoRes.ok) {
+            infoRes = await fetch(`${API_BASE_URL}/info`, {
+              signal: AbortSignal.timeout(3000),
+            }).catch(() => null);
+          }
+          if (infoRes && infoRes.ok && (infoRes.headers.get("content-type") || "").includes("application/json")) {
             const data = await infoRes.json();
             if (data.version) setBackendVersion(data.version);
             if (data.agent_count) setActiveAgents(data.agent_count);
