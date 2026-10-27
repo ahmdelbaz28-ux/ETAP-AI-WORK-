@@ -804,6 +804,10 @@ async def readyz():
 
 @app.get("/health", tags=["Health"])
 @app.head("/health", tags=["Health"])
+@app.get("/api/health", tags=["Health"])
+@app.head("/api/health", tags=["Health"])
+@app.get("/api/v1/health", tags=["Health"])
+@app.head("/api/v1/health", tags=["Health"])
 async def health():
     return build_health_response(platform="huggingface-spaces")
 
@@ -833,6 +837,7 @@ async def prometheus_metrics() -> Response:
 
 
 # -- Platform Info ------------------------------------------------------------
+@app.get("/info", tags=["Platform"])
 @app.get("/api/v1/info", tags=["Platform"])
 async def platform_info():
     return build_platform_info()
