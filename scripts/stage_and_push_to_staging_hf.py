@@ -58,8 +58,11 @@ def verify_clean_working_tree(repo_root: Path) -> None:
         )
 
 
+ALLOWED_DEPLOY_BRANCHES = frozenset({"infra/staging-environment-bootstrap"})
+
+
 def verify_staging_branch_context(repo_root: Path) -> str:
-    """Ensure deployment is executed from allowed staging branch and never main."""
+    """Ensure deployment is executed from allowed staging branch and never main or arbitrary branches."""
     res = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
         cwd=str(repo_root),
@@ -72,6 +75,11 @@ def verify_staging_branch_context(repo_root: Path) -> str:
         raise RuntimeError(
             "CRITICAL: Staging deployment directly from 'main' branch is prohibited. "
             "Deployments must originate from dedicated staging feature branch."
+        )
+    if branch not in ALLOWED_DEPLOY_BRANCHES:
+        raise RuntimeError(
+            f"CRITICAL: Branch '{branch}' is not authorized for staging deployment. "
+            f"Allowed branch(es): {sorted(ALLOWED_DEPLOY_BRANCHES)}"
         )
     return branch
 
