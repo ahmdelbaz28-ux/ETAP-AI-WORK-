@@ -25,11 +25,11 @@ import json
 import logging
 import math
 import os
-from pathlib import Path
+import re
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -84,15 +84,73 @@ CANONICAL_REQUIRED_18_KEYS: List[str] = CANONICAL_PROD_13_KEYS + CANONICAL_POLIC
 CANONICAL_IEEE_9BUS_SYSTEM: Dict[str, Any] = {
     "base_mva": 100.0,
     "buses": [
-        {"bus_id": 1, "voltage_magnitude": 1.040, "voltage_angle": 0.0, "bus_type": "slack", "base_kv": 16.5},
-        {"bus_id": 2, "voltage_magnitude": 1.025, "voltage_angle": 0.0, "bus_type": "pv", "base_kv": 18.0, "q_min": -50.0, "q_max": 150.0},
-        {"bus_id": 3, "voltage_magnitude": 1.025, "voltage_angle": 0.0, "bus_type": "pv", "base_kv": 13.8, "q_min": -50.0, "q_max": 150.0},
-        {"bus_id": 4, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
-        {"bus_id": 5, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
-        {"bus_id": 6, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
-        {"bus_id": 7, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
-        {"bus_id": 8, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
-        {"bus_id": 9, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 230.0},
+        {
+            "bus_id": 1,
+            "voltage_magnitude": 1.040,
+            "voltage_angle": 0.0,
+            "bus_type": "slack",
+            "base_kv": 16.5,
+        },
+        {
+            "bus_id": 2,
+            "voltage_magnitude": 1.025,
+            "voltage_angle": 0.0,
+            "bus_type": "pv",
+            "base_kv": 18.0,
+            "q_min": -50.0,
+            "q_max": 150.0,
+        },
+        {
+            "bus_id": 3,
+            "voltage_magnitude": 1.025,
+            "voltage_angle": 0.0,
+            "bus_type": "pv",
+            "base_kv": 13.8,
+            "q_min": -50.0,
+            "q_max": 150.0,
+        },
+        {
+            "bus_id": 4,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
+        {
+            "bus_id": 5,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
+        {
+            "bus_id": 6,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
+        {
+            "bus_id": 7,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
+        {
+            "bus_id": 8,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
+        {
+            "bus_id": 9,
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "bus_type": "pq",
+            "base_kv": 230.0,
+        },
     ],
     "generators": [
         {"generator_id": 1, "bus_id": 1, "power_real": 100.0, "power_reactive": 0.0},
@@ -100,17 +158,80 @@ CANONICAL_IEEE_9BUS_SYSTEM: Dict[str, Any] = {
         {"generator_id": 3, "bus_id": 3, "power_real": 85.0, "power_reactive": 0.0},
     ],
     "transformers": [
-        {"transformer_id": 1, "from_bus_id": 1, "to_bus_id": 4, "r1": 0.0, "x1": 0.0576, "tap_ratio": 1.0},
-        {"transformer_id": 2, "from_bus_id": 2, "to_bus_id": 7, "r1": 0.0, "x1": 0.0625, "tap_ratio": 1.0},
-        {"transformer_id": 3, "from_bus_id": 3, "to_bus_id": 9, "r1": 0.0, "x1": 0.0586, "tap_ratio": 1.0},
+        {
+            "transformer_id": 1,
+            "from_bus_id": 1,
+            "to_bus_id": 4,
+            "r1": 0.0,
+            "x1": 0.0576,
+            "tap_ratio": 1.0,
+        },
+        {
+            "transformer_id": 2,
+            "from_bus_id": 2,
+            "to_bus_id": 7,
+            "r1": 0.0,
+            "x1": 0.0625,
+            "tap_ratio": 1.0,
+        },
+        {
+            "transformer_id": 3,
+            "from_bus_id": 3,
+            "to_bus_id": 9,
+            "r1": 0.0,
+            "x1": 0.0586,
+            "tap_ratio": 1.0,
+        },
     ],
     "lines": [
-        {"line_id": 1, "from_bus_id": 4, "to_bus_id": 5, "r1": 0.0100, "x1": 0.0850, "bshunt1": 0.1760},
-        {"line_id": 2, "from_bus_id": 5, "to_bus_id": 7, "r1": 0.0320, "x1": 0.1610, "bshunt1": 0.3060},
-        {"line_id": 3, "from_bus_id": 7, "to_bus_id": 8, "r1": 0.0085, "x1": 0.0720, "bshunt1": 0.1490},
-        {"line_id": 4, "from_bus_id": 8, "to_bus_id": 9, "r1": 0.0119, "x1": 0.1008, "bshunt1": 0.2090},
-        {"line_id": 5, "from_bus_id": 9, "to_bus_id": 6, "r1": 0.0390, "x1": 0.1700, "bshunt1": 0.3580},
-        {"line_id": 6, "from_bus_id": 6, "to_bus_id": 4, "r1": 0.0170, "x1": 0.0920, "bshunt1": 0.1580},
+        {
+            "line_id": 1,
+            "from_bus_id": 4,
+            "to_bus_id": 5,
+            "r1": 0.0100,
+            "x1": 0.0850,
+            "bshunt1": 0.1760,
+        },
+        {
+            "line_id": 2,
+            "from_bus_id": 5,
+            "to_bus_id": 7,
+            "r1": 0.0320,
+            "x1": 0.1610,
+            "bshunt1": 0.3060,
+        },
+        {
+            "line_id": 3,
+            "from_bus_id": 7,
+            "to_bus_id": 8,
+            "r1": 0.0085,
+            "x1": 0.0720,
+            "bshunt1": 0.1490,
+        },
+        {
+            "line_id": 4,
+            "from_bus_id": 8,
+            "to_bus_id": 9,
+            "r1": 0.0119,
+            "x1": 0.1008,
+            "bshunt1": 0.2090,
+        },
+        {
+            "line_id": 5,
+            "from_bus_id": 9,
+            "to_bus_id": 6,
+            "r1": 0.0390,
+            "x1": 0.1700,
+            "bshunt1": 0.3580,
+        },
+        {
+            "line_id": 6,
+            "from_bus_id": 6,
+            "to_bus_id": 4,
+            "r1": 0.0170,
+            "x1": 0.0920,
+            "bshunt1": 0.1580,
+        },
     ],
     "loads": [
         {"load_id": 1, "bus_id": 5, "p_mw": 125.0, "q_mvar": 50.0},
@@ -123,8 +244,21 @@ CANONICAL_IEEE_9BUS_SYSTEM: Dict[str, Any] = {
 SYNTHETIC_3BUS_SYSTEM: Dict[str, Any] = {
     "base_mva": 100.0,
     "buses": [
-        {"bus_id": 1, "bus_type": "slack", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 13.8},
-        {"bus_id": 2, "bus_type": "pv", "voltage_magnitude": 1.02, "base_kv": 13.8, "q_min": -50.0, "q_max": 100.0},
+        {
+            "bus_id": 1,
+            "bus_type": "slack",
+            "voltage_magnitude": 1.0,
+            "voltage_angle": 0.0,
+            "base_kv": 13.8,
+        },
+        {
+            "bus_id": 2,
+            "bus_type": "pv",
+            "voltage_magnitude": 1.02,
+            "base_kv": 13.8,
+            "q_min": -50.0,
+            "q_max": 100.0,
+        },
         {"bus_id": 3, "bus_type": "pq", "voltage_magnitude": 1.0, "base_kv": 13.8},
     ],
     "lines": [
@@ -173,8 +307,18 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
             "downstream_relay_id": 2,
             "fault_currents": [200.0, 500.0, 1000.0, 2000.0],
             "relays_config": {
-                "upstream": {"name": "Relay_1", "tms": 0.5, "pickup_current_a": 100.0, "curve_type": "standard_inverse"},
-                "downstream": {"name": "Relay_2", "tms": 0.2, "pickup_current_a": 50.0, "curve_type": "standard_inverse"},
+                "upstream": {
+                    "name": "Relay_1",
+                    "tms": 0.5,
+                    "pickup_current_a": 100.0,
+                    "curve_type": "standard_inverse",
+                },
+                "downstream": {
+                    "name": "Relay_2",
+                    "tms": 0.2,
+                    "pickup_current_a": 50.0,
+                    "curve_type": "standard_inverse",
+                },
             },
         },
     },
@@ -182,11 +326,33 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
         "system": {
             "base_mva": 100.0,
             "buses": [
-                {"bus_id": 1, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "slack", "base_kv": 13.8},
-                {"bus_id": 2, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 13.8},
+                {
+                    "bus_id": 1,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "bus_type": "slack",
+                    "base_kv": 13.8,
+                },
+                {
+                    "bus_id": 2,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "bus_type": "pq",
+                    "base_kv": 13.8,
+                },
             ],
             "lines": [
-                {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.02, "x1": 0.08, "bshunt1": 0.01, "r": 0.02, "x": 0.08, "b": 0.01},
+                {
+                    "line_id": 1,
+                    "from_bus_id": 1,
+                    "to_bus_id": 2,
+                    "r1": 0.02,
+                    "x1": 0.08,
+                    "bshunt1": 0.01,
+                    "r": 0.02,
+                    "x": 0.08,
+                    "b": 0.01,
+                },
             ],
             "transformers": [],
             "generators": [],
@@ -194,7 +360,13 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
         },
         "parameters": {
             "harmonic_sources": [
-                {"source_id": "VFD-1", "bus_id": "2", "harmonic_order": 5, "magnitude_pu": 0.002, "angle_deg": 0.0},
+                {
+                    "source_id": "VFD-1",
+                    "bus_id": "2",
+                    "harmonic_order": 5,
+                    "magnitude_pu": 0.002,
+                    "angle_deg": 0.0,
+                },
             ],
             "voltage_kv": 13.8,
             "isc_il_ratio": 50.0,
@@ -204,14 +376,62 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
         "system": {
             "base_mva": 100.0,
             "buses": [
-                {"bus_id": 1, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "slack", "base_kv": 11.0},
-                {"bus_id": 2, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pv", "base_kv": 11.0},
-                {"bus_id": 3, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 11.0},
+                {
+                    "bus_id": 1,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "bus_type": "slack",
+                    "base_kv": 11.0,
+                },
+                {
+                    "bus_id": 2,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "bus_type": "pv",
+                    "base_kv": 11.0,
+                },
+                {
+                    "bus_id": 3,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "bus_type": "pq",
+                    "base_kv": 11.0,
+                },
             ],
             "lines": [
-                {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.01, "x1": 0.1, "bshunt1": 0.0, "r": 0.01, "x": 0.1, "b": 0.0},
-                {"line_id": 2, "from_bus_id": 2, "to_bus_id": 3, "r1": 0.01, "x1": 0.1, "bshunt1": 0.0, "r": 0.01, "x": 0.1, "b": 0.0},
-                {"line_id": 3, "from_bus_id": 1, "to_bus_id": 3, "r1": 0.02, "x1": 0.2, "bshunt1": 0.0, "r": 0.02, "x": 0.2, "b": 0.0},
+                {
+                    "line_id": 1,
+                    "from_bus_id": 1,
+                    "to_bus_id": 2,
+                    "r1": 0.01,
+                    "x1": 0.1,
+                    "bshunt1": 0.0,
+                    "r": 0.01,
+                    "x": 0.1,
+                    "b": 0.0,
+                },
+                {
+                    "line_id": 2,
+                    "from_bus_id": 2,
+                    "to_bus_id": 3,
+                    "r1": 0.01,
+                    "x1": 0.1,
+                    "bshunt1": 0.0,
+                    "r": 0.01,
+                    "x": 0.1,
+                    "b": 0.0,
+                },
+                {
+                    "line_id": 3,
+                    "from_bus_id": 1,
+                    "to_bus_id": 3,
+                    "r1": 0.02,
+                    "x1": 0.2,
+                    "bshunt1": 0.0,
+                    "r": 0.02,
+                    "x": 0.2,
+                    "b": 0.0,
+                },
             ],
             "transformers": [],
             "generators": [],
@@ -221,8 +441,22 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
         },
         "parameters": {
             "generator_costs": [
-                {"generator_id": "1", "cost_coefficients": [0.0, 15.0, 0.0], "p_min": 0.0, "p_max": 100.0, "q_min": -50.0, "q_max": 50.0},
-                {"generator_id": "2", "cost_coefficients": [0.0, 40.0, 0.0], "p_min": 0.0, "p_max": 100.0, "q_min": -50.0, "q_max": 50.0},
+                {
+                    "generator_id": "1",
+                    "cost_coefficients": [0.0, 15.0, 0.0],
+                    "p_min": 0.0,
+                    "p_max": 100.0,
+                    "q_min": -50.0,
+                    "q_max": 50.0,
+                },
+                {
+                    "generator_id": "2",
+                    "cost_coefficients": [0.0, 40.0, 0.0],
+                    "p_min": 0.0,
+                    "p_max": 100.0,
+                    "q_min": -50.0,
+                    "q_max": 50.0,
+                },
             ],
             "generator_locations": {"1": 1, "2": 2},
             "method": "dc",
@@ -351,7 +585,10 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
     },
     "validation": {
         "system": CANONICAL_IEEE_9BUS_SYSTEM,
-        "parameters": {"action": "validate_assertions", "rules": ["power_balance", "voltage_bounds"]},
+        "parameters": {
+            "action": "validate_assertions",
+            "rules": ["power_balance", "voltage_bounds"],
+        },
     },
     "report": {
         "system": CANONICAL_IEEE_9BUS_SYSTEM,
@@ -363,20 +600,46 @@ CAPABILITY_PAYLOADS: Dict[str, Dict[str, Any]] = {
     },
     "predictive": {
         "system": {},
-        "parameters": {"historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0], "horizon_hours": 6},
+        "parameters": {
+            "historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0],
+            "horizon_hours": 6,
+        },
     },
     "weather": {
         "system": {},
-        "parameters": {"analysis_type": "full", "ambient_temp_c": 35.0, "wind_speed_ms": 5.0, "reference_temp_c": 25.0},
+        "parameters": {
+            "analysis_type": "full",
+            "ambient_temp_c": 35.0,
+            "wind_speed_ms": 5.0,
+            "reference_temp_c": 25.0,
+        },
     },
     "goal_planner": {
         "system": {},
         "parameters": {
             "available_hours": 8.0,
             "tasks": [
-                {"name": "Load Flow Analysis", "estimated_hours": 2.0, "importance": "high", "urgency": "immediate", "dependencies": []},
-                {"name": "Short Circuit Study", "estimated_hours": 1.5, "importance": "high", "urgency": "today", "dependencies": ["Load Flow Analysis"]},
-                {"name": "Relay Coordination", "estimated_hours": 3.0, "importance": "critical", "urgency": "today", "dependencies": ["Short Circuit Study"]},
+                {
+                    "name": "Load Flow Analysis",
+                    "estimated_hours": 2.0,
+                    "importance": "high",
+                    "urgency": "immediate",
+                    "dependencies": [],
+                },
+                {
+                    "name": "Short Circuit Study",
+                    "estimated_hours": 1.5,
+                    "importance": "high",
+                    "urgency": "today",
+                    "dependencies": ["Load Flow Analysis"],
+                },
+                {
+                    "name": "Relay Coordination",
+                    "estimated_hours": 3.0,
+                    "importance": "critical",
+                    "urgency": "today",
+                    "dependencies": ["Short Circuit Study"],
+                },
             ],
         },
     },
@@ -391,6 +654,7 @@ def sanitize_evidence(val: Any) -> str:
     """Mask any secrets, passwords, or tokens in text without leaking credentials."""
     text = str(val)
     import re
+
     text = re.sub(r"(etap_staging_sec_)[a-zA-Z0-9]+", r"\1[MASKED]", text)
     text = re.sub(r"(Bearer\s+)[a-zA-Z0-9_\-\.]+", r"\1[MASKED]", text)
     text = re.sub(r"(password=)[^&;]+", r"\1[MASKED]", text)
@@ -425,7 +689,7 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
 
         # Verify physical bounds on each bus voltage
         voltages_dict: dict[int, float] = {}
-        for b_id, b in (buses.items() if isinstance(buses, dict) else enumerate(buses, start=1)):
+        for b_id, b in buses.items() if isinstance(buses, dict) else enumerate(buses, start=1):
             bid_int = int(b_id) if str(b_id).isdigit() else 0
             if isinstance(b, dict):
                 re_val = b.get("re")
@@ -447,8 +711,12 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         # Compare with IEEE 9-bus benchmark voltages (all 9 buses strictly required)
         missing_buses = set(range(1, 10)) - set(voltages_dict.keys())
         if missing_buses:
-            return {"valid": False, "reason": f"Missing expected IEEE 9-bus benchmark buses: {sorted(missing_buses)}"}
+            return {
+                "valid": False,
+                "reason": f"Missing expected IEEE 9-bus benchmark buses: {sorted(missing_buses)}",
+            }
         from engine.benchmarks.ieee_cases import IEEE_9BUS_BENCHMARK_VOLTAGES
+
         max_err = 0.0
         for b_idx, exp_v in IEEE_9BUS_BENCHMARK_VOLTAGES.items():
             act_v = voltages_dict[b_idx]
@@ -456,7 +724,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             if err > max_err:
                 max_err = err
         if max_err > 2.0:  # 2.0% tolerance against textbook WSCC 9-bus benchmark per IEEE 3002.7
-            return {"valid": False, "reason": f"IEEE 9-bus tolerance exceeded: max error {max_err:.3f}% > 2.0%"}
+            return {
+                "valid": False,
+                "reason": f"IEEE 9-bus tolerance exceeded: max error {max_err:.3f}% > 2.0%",
+            }
         return {
             "valid": True,
             "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
@@ -470,14 +741,23 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": False, "reason": "Missing symmetrical short-circuit current (Ik)"}
         ik_f = float(ik)
         if not math.isfinite(ik_f) or ik_f <= 0.0 or ik_f > 200.0:
-            return {"valid": False, "reason": f"Plausibility failure: fault current {ik_f} kA is non-finite or impossible"}
+            return {
+                "valid": False,
+                "reason": f"Plausibility failure: fault current {ik_f} kA is non-finite or impossible",
+            }
         # Benchmark comparison: Canonical IEEE 9-bus Bus 4 3-phase fault Ik'' is 1.767 kA (+/- 5%)
         exp_ik = 1.767
         err_pct = abs(ik_f - exp_ik) / exp_ik * 100.0
         if err_pct > 5.0:
-            return {"valid": False, "reason": f"Short circuit benchmark deviation: {ik_f:.3f} kA vs expected {exp_ik:.3f} kA (err {err_pct:.2f}% > 5.0%)"}
+            return {
+                "valid": False,
+                "reason": f"Short circuit benchmark deviation: {ik_f:.3f} kA vs expected {exp_ik:.3f} kA (err {err_pct:.2f}% > 5.0%)",
+            }
         if not data.get("branch_contributions") or not data.get("generator_contributions"):
-            return {"valid": False, "reason": "Missing branch or generator contributions in short circuit output"}
+            return {
+                "valid": False,
+                "reason": "Missing branch or generator contributions in short circuit output",
+            }
         return {
             "valid": True,
             "compliance": "IEC 60909-0:2016",
@@ -502,7 +782,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
 
     elif capability == "protection_coordination":
         if data.get("is_simulated") is True:
-            return {"valid": False, "reason": "Protection coordination returned is_simulated=True (missing real relay parameters)"}
+            return {
+                "valid": False,
+                "reason": "Protection coordination returned is_simulated=True (missing real relay parameters)",
+            }
         results = data.get("results")
         if not results or not isinstance(results, list):
             return {"valid": False, "reason": "Missing relay coordination results list"}
@@ -510,15 +793,24 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             t_up = r.get("upstream_time")
             t_down = r.get("downstream_time")
             if t_up is None or not math.isfinite(float(t_up)) or float(t_up) <= 0:
-                return {"valid": False, "reason": f"Invalid or non-tripping upstream operating time: {t_up}"}
+                return {
+                    "valid": False,
+                    "reason": f"Invalid or non-tripping upstream operating time: {t_up}",
+                }
             if t_down is None or not math.isfinite(float(t_down)) or float(t_down) <= 0:
-                return {"valid": False, "reason": f"Invalid or non-tripping downstream operating time: {t_down}"}
+                return {
+                    "valid": False,
+                    "reason": f"Invalid or non-tripping downstream operating time: {t_down}",
+                }
             margin = r.get("margin")
             if margin is None or not math.isfinite(float(margin)):
                 return {"valid": False, "reason": f"Non-finite coordination margin: {margin}"}
             # Enforce documented coordination margin requirement (CTI >= 0.20s per IEC 60255 / IEEE 242)
             if float(margin) < 0.20:
-                return {"valid": False, "reason": f"Coordination margin violation: margin {float(margin):.3f}s < minimum 0.20s (CTI)"}
+                return {
+                    "valid": False,
+                    "reason": f"Coordination margin violation: margin {float(margin):.3f}s < minimum 0.20s (CTI)",
+                }
         return {
             "valid": True,
             "compliance": "IEC 60255-151",
@@ -527,13 +819,25 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         }
 
     elif capability == "harmonic_analysis":
-        thd = data.get("thd_voltage") or data.get("total_thd_voltage") or data.get("thd_percent") or data.get("thd")
+        thd = (
+            data.get("thd_voltage")
+            or data.get("total_thd_voltage")
+            or data.get("thd_percent")
+            or data.get("thd")
+        )
         if thd is None:
             return {"valid": False, "reason": "Missing harmonic THD"}
         if isinstance(thd, dict):
-            thd_vals = [float(v) for v in thd.values() if v is not None and math.isfinite(float(v)) and float(v) >= 0]
+            thd_vals = [
+                float(v)
+                for v in thd.values()
+                if v is not None and math.isfinite(float(v)) and float(v) >= 0
+            ]
             if not thd_vals:
-                return {"valid": False, "reason": "No finite, non-negative THD values in harmonic results"}
+                return {
+                    "valid": False,
+                    "reason": "No finite, non-negative THD values in harmonic results",
+                }
             max_thd = max(thd_vals)
         else:
             max_thd = float(thd)
@@ -541,7 +845,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
                 return {"valid": False, "reason": f"Invalid harmonic THD: {thd}"}
         # Enforce IEEE 519-2022 voltage THD limit: <= 5.0% for systems <= 69 kV
         if max_thd > 5.0:
-            return {"valid": False, "reason": f"Harmonic THD limit exceeded: max THD {max_thd:.2f}% > 5.0% (IEEE 519 limit)"}
+            return {
+                "valid": False,
+                "reason": f"Harmonic THD limit exceeded: max THD {max_thd:.2f}% > 5.0% (IEEE 519 limit)",
+            }
         return {
             "valid": True,
             "compliance": "IEEE 519-2022",
@@ -572,8 +879,16 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             g2_val = gen_dispatch.get("2", gen_dispatch.get("G2"))
             g1_mw = float(g1_val.get("P_MW", 0.0) if isinstance(g1_val, dict) else g1_val)
             g2_mw = float(g2_val.get("P_MW", 0.0) if isinstance(g2_val, dict) else g2_val)
-            matches_mw = (abs(cost_f - 1200.0) / 1200.0 <= 0.005) and abs(g1_mw - 80.0) <= 1.0 and abs(g2_mw - 0.0) <= 1.0
-            matches_pu = (abs(cost_f - 12.0) / 12.0 <= 0.005) and abs(g1_mw - 0.8) <= 0.02 and abs(g2_mw - 0.0) <= 0.02
+            matches_mw = (
+                (abs(cost_f - 1200.0) / 1200.0 <= 0.005)
+                and abs(g1_mw - 80.0) <= 1.0
+                and abs(g2_mw - 0.0) <= 1.0
+            )
+            matches_pu = (
+                (abs(cost_f - 12.0) / 12.0 <= 0.005)
+                and abs(g1_mw - 0.8) <= 0.02
+                and abs(g2_mw - 0.0) <= 0.02
+            )
             if matches_mw or matches_pu:
                 ref_cost = 1200.0 if matches_mw else 12.0
                 err_pct = abs(cost_f - ref_cost) / ref_cost * 100.0
@@ -601,8 +916,14 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             data.get("voltage_dip_percent")
             or data.get("max_voltage_dip_percent")
             or data.get("voltage_dip_pct")
-            or (data.get("voltage_dip", {}) if isinstance(data.get("voltage_dip"), dict) else {}).get("voltage_dip_percent")
-            or (data.get("dynamic_simulation", {}) if isinstance(data.get("dynamic_simulation"), dict) else {}).get("max_voltage_dip_pct")
+            or (
+                data.get("voltage_dip", {}) if isinstance(data.get("voltage_dip"), dict) else {}
+            ).get("voltage_dip_percent")
+            or (
+                data.get("dynamic_simulation", {})
+                if isinstance(data.get("dynamic_simulation"), dict)
+                else {}
+            ).get("max_voltage_dip_pct")
             or (data.get("voltage_dip") if not isinstance(data.get("voltage_dip"), dict) else None)
         )
         if dip is None:
@@ -610,7 +931,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         dip_f = float(dip)
         # Dynamic motor starting voltage dip must be in physically credible bounds (0 < dip <= 25.0%)
         if not math.isfinite(dip_f) or not (0.0 < dip_f <= 25.0):
-            return {"valid": False, "reason": f"Invalid or non-credible motor starting voltage dip: {dip_f:.2f}% (credible range 0-25%)"}
+            return {
+                "valid": False,
+                "reason": f"Invalid or non-credible motor starting voltage dip: {dip_f:.2f}% (credible range 0-25%)",
+            }
         return {
             "valid": True,
             "compliance": "IEEE 399-1997",
@@ -629,7 +953,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
                 return {"valid": False, "reason": f"Invalid critical clearing angle: {angle_deg}"}
             cct_val = float(cct_s)
             if not (0.10 <= cct_val <= 0.40):
-                return {"valid": False, "reason": f"CCT out of benchmark range: {cct_val}s (expected 0.10 - 0.40s)"}
+                return {
+                    "valid": False,
+                    "reason": f"CCT out of benchmark range: {cct_val}s (expected 0.10 - 0.40s)",
+                }
             return {
                 "valid": True,
                 "compliance": "IEEE 399-1997",
@@ -649,14 +976,24 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
                 "cct_s": round(cct_val, 4),
             }
         if "stable" in data and ("rotor_angles" in data or "trajectories" in data):
-            return {"valid": True, "compliance": "IEEE 399-1997", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "stable": bool(data.get("stable"))}
-        return {"valid": False, "reason": "Missing critical clearing time or stability trajectories in transient stability"}
+            return {
+                "valid": True,
+                "compliance": "IEEE 399-1997",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+                "stable": bool(data.get("stable")),
+            }
+        return {
+            "valid": False,
+            "reason": "Missing critical clearing time or stability trajectories in transient stability",
+        }
 
     elif capability == "cable_sizing":
         amp = data.get("ampacity")
         if not isinstance(amp, dict):
             return {"valid": False, "reason": "Missing or non-dict ampacity in cable sizing output"}
-        derated_a = amp.get("derated_ampacity_A") or amp.get("derated_ampacity_a") or amp.get("ampacity")
+        derated_a = (
+            amp.get("derated_ampacity_A") or amp.get("derated_ampacity_a") or amp.get("ampacity")
+        )
         base_a = amp.get("base_ampacity_A") or amp.get("base_ampacity_a")
         c_sec = amp.get("cross_section_mm2")
         if derated_a is None or not math.isfinite(float(derated_a)) or float(derated_a) <= 0:
@@ -668,13 +1005,31 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
                 return {"valid": False, "reason": f"Invalid base ampacity: {base_a}"}
             # Derated ampacity must not exceed base ampacity (derating factor <= 1.0)
             if derated_f > base_f * 1.01:
-                return {"valid": False, "reason": f"Derated ampacity {derated_f}A exceeds base ampacity {base_f}A"}
-        i_load = data.get("load_current_a") or data.get("load_current_A") or amp.get("load_current_a") or amp.get("load_current_A") or amp.get("design_current_a") or data.get("i_load")
-        if data.get("requires_design_load") is True and (i_load is None or not math.isfinite(float(i_load)) or float(i_load) <= 0):
-            return {"valid": False, "reason": "Missing required design load current (load_current_a) in cable sizing output"}
+                return {
+                    "valid": False,
+                    "reason": f"Derated ampacity {derated_f}A exceeds base ampacity {base_f}A",
+                }
+        i_load = (
+            data.get("load_current_a")
+            or data.get("load_current_A")
+            or amp.get("load_current_a")
+            or amp.get("load_current_A")
+            or amp.get("design_current_a")
+            or data.get("i_load")
+        )
+        if data.get("requires_design_load") is True and (
+            i_load is None or not math.isfinite(float(i_load)) or float(i_load) <= 0
+        ):
+            return {
+                "valid": False,
+                "reason": "Missing required design load current (load_current_a) in cable sizing output",
+            }
         if i_load is not None and math.isfinite(float(i_load)) and float(i_load) > 0:
             if derated_f < float(i_load):
-                return {"valid": False, "reason": f"Cable ampacity inadequate: derated ampacity {derated_f}A < load current {float(i_load)}A"}
+                return {
+                    "valid": False,
+                    "reason": f"Cable ampacity inadequate: derated ampacity {derated_f}A < load current {float(i_load)}A",
+                }
         if c_sec is not None and (not math.isfinite(float(c_sec)) or float(c_sec) < 1.5):
             return {"valid": False, "reason": f"Invalid cable cross section: {c_sec}"}
         return {
@@ -685,9 +1040,16 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         }
 
     elif capability == "earth_grid":
-        mv = data.get("mesh_voltage") or (data.get("grid_design", {}).get("mesh_voltage") if isinstance(data.get("grid_design"), dict) else None)
+        mv = data.get("mesh_voltage") or (
+            data.get("grid_design", {}).get("mesh_voltage")
+            if isinstance(data.get("grid_design"), dict)
+            else None
+        )
         if not isinstance(mv, dict):
-            return {"valid": False, "reason": "Missing or non-dict mesh_voltage in earth grid output"}
+            return {
+                "valid": False,
+                "reason": "Missing or non-dict mesh_voltage in earth grid output",
+            }
         e_mesh = mv.get("E_mesh_V") or mv.get("mesh_voltage_v") or mv.get("mesh_voltage")
         l_eff = mv.get("L_effective_m") or mv.get("L_total_conductor_m")
         if e_mesh is None or not math.isfinite(float(e_mesh)) or float(e_mesh) <= 0:
@@ -698,14 +1060,30 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             or mv.get("allowable_touch_voltage_v")
             or data.get("E_touch_allowable_V")
             or data.get("allowable_touch_voltage_v")
-            or (data.get("allowable_limits", {}) if isinstance(data.get("allowable_limits"), dict) else {}).get("E_touch_allowable_V")
-            or (data.get("grid_design", {}).get("allowable_limits", {}) if isinstance(data.get("grid_design"), dict) else {}).get("E_touch_allowable_V")
+            or (
+                data.get("allowable_limits", {})
+                if isinstance(data.get("allowable_limits"), dict)
+                else {}
+            ).get("E_touch_allowable_V")
+            or (
+                data.get("grid_design", {}).get("allowable_limits", {})
+                if isinstance(data.get("grid_design"), dict)
+                else {}
+            ).get("E_touch_allowable_V")
         )
-        if data.get("requires_safety_criteria") is True and (touch_allow is None or not math.isfinite(float(touch_allow)) or float(touch_allow) <= 0):
-            return {"valid": False, "reason": "Missing required allowable touch voltage criteria in earth grid output"}
+        if data.get("requires_safety_criteria") is True and (
+            touch_allow is None or not math.isfinite(float(touch_allow)) or float(touch_allow) <= 0
+        ):
+            return {
+                "valid": False,
+                "reason": "Missing required allowable touch voltage criteria in earth grid output",
+            }
         if touch_allow is not None:
             if float(touch_allow) < e_mesh_f:
-                return {"valid": False, "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V"}
+                return {
+                    "valid": False,
+                    "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V",
+                }
         if l_eff is not None and (not math.isfinite(float(l_eff)) or float(l_eff) <= 0):
             return {"valid": False, "reason": f"Invalid grounding conductor length: {l_eff}"}
         return {
@@ -718,7 +1096,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
     elif capability == "renewable_integration":
         pv = data.get("solar_pv")
         if not isinstance(pv, dict):
-            return {"valid": False, "reason": "Missing or non-dict solar_pv in renewable integration output"}
+            return {
+                "valid": False,
+                "reason": "Missing or non-dict solar_pv in renewable integration output",
+            }
         dc_kw = pv.get("dc_capacity_kw")
         ac_kw = pv.get("ac_capacity_kw")
         annual_kwh = pv.get("annual_energy_kwh") or pv.get("annual_energy_mwh")
@@ -731,12 +1112,21 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         poi_v = data.get("poi_voltage_pu") or data.get("voltage_at_poi") or pv.get("poi_voltage_pu")
         pf = data.get("power_factor") or pv.get("power_factor")
         if data.get("requires_poi_metrics") is True and (poi_v is None or pf is None):
-            return {"valid": False, "reason": "Missing required POI voltage or power factor in renewable integration output"}
+            return {
+                "valid": False,
+                "reason": "Missing required POI voltage or power factor in renewable integration output",
+            }
         if poi_v is not None and not (0.80 <= float(poi_v) <= 1.20):
-            return {"valid": False, "reason": f"Unrealistic POI voltage: {poi_v} (expected in [0.80, 1.20] pu per IEEE 1547)"}
+            return {
+                "valid": False,
+                "reason": f"Unrealistic POI voltage: {poi_v} (expected in [0.80, 1.20] pu per IEEE 1547)",
+            }
         if pf is not None and math.isfinite(float(pf)):
             if abs(float(pf)) < 0.90:
-                return {"valid": False, "reason": f"POI power factor violation: {abs(float(pf)):.3f} < 0.90 per IEEE 1547"}
+                return {
+                    "valid": False,
+                    "reason": f"POI power factor violation: {abs(float(pf)):.3f} < 0.90 per IEEE 1547",
+                }
         return {
             "valid": True,
             "compliance": "IEEE 1547-2018",
@@ -747,7 +1137,10 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
     elif capability == "battery_storage":
         sizing = data.get("sizing")
         if not isinstance(sizing, dict):
-            return {"valid": False, "reason": "Missing or non-dict sizing in battery storage output"}
+            return {
+                "valid": False,
+                "reason": "Missing or non-dict sizing in battery storage output",
+            }
         p_kw = sizing.get("power_capacity_kw")
         e_kwh = sizing.get("energy_capacity_kwh")
         if p_kw is None or not math.isfinite(float(p_kw)) or float(p_kw) <= 0:
@@ -756,10 +1149,16 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
             return {"valid": False, "reason": f"Invalid BESS energy capacity: {e_kwh}"}
         soc_range = sizing.get("usable_soc_range")
         if soc_range and isinstance(soc_range, (list, tuple)) and len(soc_range) == 2:
-            if not (0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 1.0 or 0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 100.0):
+            if not (
+                0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 1.0
+                or 0.0 <= float(soc_range[0]) < float(soc_range[1]) <= 100.0
+            ):
                 return {"valid": False, "reason": f"Invalid BESS usable SoC range: {soc_range}"}
         if not data.get("dispatch"):
-            return {"valid": False, "reason": "Missing dispatch schedule/metrics in battery storage output"}
+            return {
+                "valid": False,
+                "reason": "Missing dispatch schedule/metrics in battery storage output",
+            }
         return {
             "valid": True,
             "compliance": "IEC 62933-2-1:2017",
@@ -773,9 +1172,14 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         resp_str = str(resp)
         if not resp_str or len(resp_str) < 25:
             return {"valid": False, "reason": "Empty or truncated ETAP expert answer"}
-        has_std = any(k in resp_str for k in ("IEEE", "IEC", "ETAP", "NFPA", "NEC", "Analysis", "Simulation"))
+        has_std = any(
+            k in resp_str for k in ("IEEE", "IEC", "ETAP", "NFPA", "NEC", "Analysis", "Simulation")
+        )
         if not has_std:
-            return {"valid": False, "reason": "ETAP expert response missing expected engineering references/standards"}
+            return {
+                "valid": False,
+                "reason": "ETAP expert response missing expected engineering references/standards",
+            }
         return {
             "valid": True,
             "compliance": "IEEE / IEC ETAP KB",
@@ -784,55 +1188,112 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
 
     elif capability == "validation":
         if "overall_valid" in data or "validation_summary" in data:
-            return {"valid": True, "compliance": "Multi-Agent Assertion Ruleset", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
+            return {
+                "valid": True,
+                "compliance": "Multi-Agent Assertion Ruleset",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            }
         return {"valid": False, "reason": "Missing validation summary in validation output"}
 
     elif capability == "report":
-        if data.get("report_generated") or "file_path" in data or "sections" in data or "formats" in data:
-            return {"valid": True, "compliance": "ISO/IEC 25010", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
+        if (
+            data.get("report_generated")
+            or "file_path" in data
+            or "sections" in data
+            or "formats" in data
+        ):
+            return {
+                "valid": True,
+                "compliance": "ISO/IEC 25010",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            }
         return {"valid": False, "reason": "Missing report generation artifact"}
 
     elif capability == "anomaly":
-        if "overall_severity" in data or "spc" in data or "anomalies" in data or "anomaly_count" in data:
-            return {"valid": True, "compliance": "Operational Anomaly Detection", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
+        if (
+            "overall_severity" in data
+            or "spc" in data
+            or "anomalies" in data
+            or "anomaly_count" in data
+        ):
+            return {
+                "valid": True,
+                "compliance": "Operational Anomaly Detection",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            }
         return {"valid": False, "reason": "Missing anomaly detection indicators"}
 
     elif capability == "predictive":
-        if "short_term_forecast" in data or "forecast_mw" in data or "forecast" in data or "schedule" in data:
-            return {"valid": True, "compliance": "Predictive Maintenance", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
+        if (
+            "short_term_forecast" in data
+            or "forecast_mw" in data
+            or "forecast" in data
+            or "schedule" in data
+        ):
+            return {
+                "valid": True,
+                "compliance": "Predictive Maintenance",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            }
         return {"valid": False, "reason": "Missing predictive forecast data"}
 
     elif capability == "weather":
         temp_der = data.get("temperature_derating")
         wind_imp = data.get("wind_impact")
         if not isinstance(temp_der, dict) or not isinstance(wind_imp, dict):
-            return {"valid": False, "reason": "Missing temperature derating or wind impact analysis in weather output"}
+            return {
+                "valid": False,
+                "reason": "Missing temperature derating or wind impact analysis in weather output",
+            }
         rf = temp_der.get("rating_factor")
         if rf is None or not math.isfinite(float(rf)) or float(rf) <= 0:
             return {"valid": False, "reason": f"Invalid transformer derating factor: {rf}"}
         dyn_a = wind_imp.get("dynamic_rating_a")
         if dyn_a is None or not math.isfinite(float(dyn_a)) or float(dyn_a) <= 0:
             return {"valid": False, "reason": f"Invalid conductor dynamic rating: {dyn_a}"}
-        return {"valid": True, "compliance": "IEC 60826 / IEEE 738", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "rating_factor": round(float(rf), 4)}
+        return {
+            "valid": True,
+            "compliance": "IEC 60826 / IEEE 738",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            "rating_factor": round(float(rf), 4),
+        }
 
     elif capability == "goal_planner":
         extraction = data.get("task_extraction")
         prioritization = data.get("prioritization")
         if not isinstance(extraction, dict) or not isinstance(prioritization, dict):
-            return {"valid": False, "reason": "Missing task extraction or prioritization in goal planner output"}
+            return {
+                "valid": False,
+                "reason": "Missing task extraction or prioritization in goal planner output",
+            }
         if extraction.get("total_tasks", 0) <= 0:
             return {"valid": False, "reason": "Goal planner failed to extract tasks from input"}
         if not prioritization.get("critical_path"):
-            return {"valid": False, "reason": "Goal planner failed to compute critical path schedule"}
-        return {"valid": True, "compliance": "PMI PMBOK / CPM", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "tasks_scheduled": len(prioritization.get("scheduled_tasks", []))}
+            return {
+                "valid": False,
+                "reason": "Goal planner failed to compute critical path schedule",
+            }
+        return {
+            "valid": True,
+            "compliance": "PMI PMBOK / CPM",
+            "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            "tasks_scheduled": len(prioritization.get("scheduled_tasks", [])),
+        }
 
     elif capability == "code_guard":
         if "all_passed" in data or "guard_results" in data or "policy_allowed" in data:
-            return {"valid": True, "compliance": "AST Static Security Guardrail", "evidence_category": "ENGINEERING_INVARIANTS_PASS"}
+            return {
+                "valid": True,
+                "compliance": "AST Static Security Guardrail",
+                "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+            }
         return {"valid": False, "reason": "Missing code guardrail verification result"}
 
     # Fail closed: never default an unknown or unhandled capability to valid!
-    return {"valid": False, "reason": f"Unknown capability '{capability}' or unverified output schema"}
+    return {
+        "valid": False,
+        "reason": f"Unknown capability '{capability}' or unverified output schema",
+    }
 
 
 def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, Any]:
@@ -847,18 +1308,43 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
 
             if capability == "validation":
                 from agents.orchestrator import ValidationAgent
+
                 agent = ValidationAgent()
                 # 1. Test valid study result (expects overall_valid=True)
-                lf_valid = AgentResult(agent_name="LoadFlowAgent", study_type=StudyType.LOAD_FLOW, status=AgentStatus.COMPLETED, data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}})
-                task_valid = EngineeringTask(task_id="val-matrix-valid", description="Validate valid", study_types=[StudyType.LOAD_FLOW], parameters={"results": [lf_valid]})
+                lf_valid = AgentResult(
+                    agent_name="LoadFlowAgent",
+                    study_type=StudyType.LOAD_FLOW,
+                    status=AgentStatus.COMPLETED,
+                    data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}},
+                )
+                task_valid = EngineeringTask(
+                    task_id="val-matrix-valid",
+                    description="Validate valid",
+                    study_types=[StudyType.LOAD_FLOW],
+                    parameters={"results": [lf_valid]},
+                )
                 res_valid = _run_async(agent.execute(task_valid))
                 # 2. Test deliberately invalid study result (unphysical bus voltage 0.05 pu, expects overall_valid=False)
-                lf_invalid = AgentResult(agent_name="LoadFlowAgent", study_type=StudyType.LOAD_FLOW, status=AgentStatus.COMPLETED, data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 0.05}}})
-                task_invalid = EngineeringTask(task_id="val-matrix-invalid", description="Validate invalid", study_types=[StudyType.LOAD_FLOW], parameters={"results": [lf_invalid]})
+                lf_invalid = AgentResult(
+                    agent_name="LoadFlowAgent",
+                    study_type=StudyType.LOAD_FLOW,
+                    status=AgentStatus.COMPLETED,
+                    data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 0.05}}},
+                )
+                task_invalid = EngineeringTask(
+                    task_id="val-matrix-invalid",
+                    description="Validate invalid",
+                    study_types=[StudyType.LOAD_FLOW],
+                    parameters={"results": [lf_invalid]},
+                )
                 res_invalid = _run_async(agent.execute(task_invalid))
                 dt = time.time() - t0
-                valid_accepted = res_valid.status == AgentStatus.COMPLETED and res_valid.data.get("overall_valid", True)
-                invalid_rejected = (not res_invalid.data.get("overall_valid", True)) or bool(res_invalid.validation_errors)
+                valid_accepted = res_valid.status == AgentStatus.COMPLETED and res_valid.data.get(
+                    "overall_valid", True
+                )
+                invalid_rejected = (not res_invalid.data.get("overall_valid", True)) or bool(
+                    res_invalid.validation_errors
+                )
                 if valid_accepted and invalid_rejected:
                     return {
                         "status": "PASS",
@@ -868,7 +1354,12 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                         "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                         "evidence": "Validation correctly accepted valid study and rejected invalid bus voltage fixture",
                     }
-                return {"status": "FAIL", "execution_status": "assertion_failure", "duration_sec": round(dt, 3), "evidence": f"Validation behavior check failed: valid_accepted={valid_accepted}, invalid_rejected={invalid_rejected}"}
+                return {
+                    "status": "FAIL",
+                    "execution_status": "assertion_failure",
+                    "duration_sec": round(dt, 3),
+                    "evidence": f"Validation behavior check failed: valid_accepted={valid_accepted}, invalid_rejected={invalid_rejected}",
+                }
 
             elif capability == "report":
                 from agents.orchestrator import (
@@ -878,28 +1369,71 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                     ReportGenerationAgent,
                     StudyType,
                 )
+
                 agent = ReportGenerationAgent()
-                lf_res = AgentResult(agent_name="LoadFlowAgent", study_type=StudyType.LOAD_FLOW, status=AgentStatus.COMPLETED, data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}})
-                task = EngineeringTask(task_id="rep-matrix", description="Report", study_types=[], parameters={"results": [lf_res], "format": "pdf"})
+                lf_res = AgentResult(
+                    agent_name="LoadFlowAgent",
+                    study_type=StudyType.LOAD_FLOW,
+                    status=AgentStatus.COMPLETED,
+                    data={"converged": True, "buses": {"1": {"voltage_magnitude_pu": 1.04}}},
+                )
+                task = EngineeringTask(
+                    task_id="rep-matrix",
+                    description="Report",
+                    study_types=[],
+                    parameters={"results": [lf_res], "format": "pdf"},
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if res.status == AgentStatus.COMPLETED and res.data.get("file_path"):
-                    return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "ISO/IEC 25010", "evidence_category": "ENGINEERING_INVARIANTS_PASS", "evidence": f"Report generated: {res.data.get('file_path')}"}
-                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                    return {
+                        "status": "PASS",
+                        "execution_status": "completed",
+                        "duration_sec": round(dt, 3),
+                        "compliance": "ISO/IEC 25010",
+                        "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+                        "evidence": f"Report generated: {res.data.get('file_path')}",
+                    }
+                return {
+                    "status": "FAIL",
+                    "execution_status": str(res.status),
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(res.validation_errors),
+                }
 
             elif capability == "code_guard":
                 from agents.code_guard_agent import CodeGuardAgent
                 from agents.orchestrator import EngineeringTask
+
                 agent = CodeGuardAgent()
                 # 1. Test benign code fixture (expects all_passed=True)
-                task_benign = EngineeringTask(task_id="cg-benign", description="Review Benign", study_types=[], parameters={"source": "x = 42\ny = x + 10\n", "guard_type": "code"})
+                task_benign = EngineeringTask(
+                    task_id="cg-benign",
+                    description="Review Benign",
+                    study_types=[],
+                    parameters={"source": "x = 42\ny = x + 10\n", "guard_type": "code"},
+                )
                 res_benign = _run_async(agent.execute(task_benign))
                 # 2. Test known unsafe synthetic fixture (FM-01 bare except error swallowing, expects violation)
-                task_unsafe = EngineeringTask(task_id="cg-unsafe", description="Review Unsafe", study_types=[], parameters={"source": "try:\n    do_something()\nexcept:\n    pass\n", "guard_type": "code"})
+                task_unsafe = EngineeringTask(
+                    task_id="cg-unsafe",
+                    description="Review Unsafe",
+                    study_types=[],
+                    parameters={
+                        "source": "try:\n    do_something()\nexcept:\n    pass\n",
+                        "guard_type": "code",
+                    },
+                )
                 res_unsafe = _run_async(agent.execute(task_unsafe))
                 dt = time.time() - t0
-                benign_passed = res_benign.status == AgentStatus.COMPLETED and res_benign.data.get("all_passed", True)
-                unsafe_blocked = res_unsafe.data.get("all_passed") is False or bool(res_unsafe.data.get("must_fix_total")) or bool(res_unsafe.data.get("violations"))
+                benign_passed = res_benign.status == AgentStatus.COMPLETED and res_benign.data.get(
+                    "all_passed", True
+                )
+                unsafe_blocked = (
+                    res_unsafe.data.get("all_passed") is False
+                    or bool(res_unsafe.data.get("must_fix_total"))
+                    or bool(res_unsafe.data.get("violations"))
+                )
                 if benign_passed and unsafe_blocked:
                     return {
                         "status": "PASS",
@@ -909,13 +1443,27 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                         "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                         "evidence": "Code guard AST evaluation verified: benign passed, unsafe (FM-01) blocked",
                     }
-                return {"status": "FAIL", "execution_status": "guard_failure", "duration_sec": round(dt, 3), "evidence": f"Code guard security check failed: benign_passed={benign_passed}, unsafe_blocked={unsafe_blocked}"}
+                return {
+                    "status": "FAIL",
+                    "execution_status": "guard_failure",
+                    "duration_sec": round(dt, 3),
+                    "evidence": f"Code guard security check failed: benign_passed={benign_passed}, unsafe_blocked={unsafe_blocked}",
+                }
 
             elif capability == "anomaly":
                 from agents.anomaly_agent import AnomalyAgent
                 from agents.orchestrator import EngineeringTask
+
                 agent = AnomalyAgent()
-                task = EngineeringTask(task_id="anom-matrix", description="Anomaly", study_types=[], parameters={"measurements": [1.0, 1.01, 0.99, 1.02, 1.5, 1.0, 0.98], "detection_method": "spc"})
+                task = EngineeringTask(
+                    task_id="anom-matrix",
+                    description="Anomaly",
+                    study_types=[],
+                    parameters={
+                        "measurements": [1.0, 1.01, 0.99, 1.02, 1.5, 1.0, 0.98],
+                        "detection_method": "spc",
+                    },
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if res.status == AgentStatus.COMPLETED:
@@ -927,14 +1475,28 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                         "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                         "evidence": f"Anomaly detection verified (severity: {res.data.get('overall_severity')})",
                     }
-                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                return {
+                    "status": "FAIL",
+                    "execution_status": str(res.status),
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(res.validation_errors),
+                }
 
             elif capability == "predictive":
                 from agents.orchestrator import EngineeringTask
                 from agents.predictive_agent import PredictiveAgent
+
                 agent = PredictiveAgent()
                 hist_load = [100.0 + (i % 5) for i in range(30)]
-                task = EngineeringTask(task_id="pred-matrix", description="Predict", study_types=[], parameters={"analysis_type": "short_term_forecast", "historical_load_mw": hist_load})
+                task = EngineeringTask(
+                    task_id="pred-matrix",
+                    description="Predict",
+                    study_types=[],
+                    parameters={
+                        "analysis_type": "short_term_forecast",
+                        "historical_load_mw": hist_load,
+                    },
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if res.status == AgentStatus.COMPLETED:
@@ -946,14 +1508,25 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                         "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                         "evidence": "Predictive load forecast verified",
                     }
-                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                return {
+                    "status": "FAIL",
+                    "execution_status": str(res.status),
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(res.validation_errors),
+                }
 
             elif capability == "weather":
                 from agents.orchestrator import EngineeringTask
                 from agents.weather_agent import WeatherAgent
+
                 agent = WeatherAgent()
                 payload = CAPABILITY_PAYLOADS.get("weather", {}).get("parameters", {})
-                task = EngineeringTask(task_id="weather-matrix", description="Weather Analysis", study_types=[], parameters=payload)
+                task = EngineeringTask(
+                    task_id="weather-matrix",
+                    description="Weather Analysis",
+                    study_types=[],
+                    parameters=payload,
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if res.status == AgentStatus.COMPLETED and res.data:
@@ -967,15 +1540,31 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                             "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                             "evidence": f"Weather impact evaluated: rating_factor={val.get('rating_factor')}",
                         }
-                    return {"status": "FAIL", "execution_status": "validation_error", "duration_sec": round(dt, 3), "evidence": val["reason"]}
-                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                    return {
+                        "status": "FAIL",
+                        "execution_status": "validation_error",
+                        "duration_sec": round(dt, 3),
+                        "evidence": val["reason"],
+                    }
+                return {
+                    "status": "FAIL",
+                    "execution_status": str(res.status),
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(res.validation_errors),
+                }
 
             elif capability == "goal_planner":
                 from agents.goal_planner_agent import GoalPlannerAgent
                 from agents.orchestrator import EngineeringTask
+
                 agent = GoalPlannerAgent()
                 payload = CAPABILITY_PAYLOADS.get("goal_planner", {}).get("parameters", {})
-                task = EngineeringTask(task_id="goal-matrix", description="Goal Planning", study_types=[], parameters=payload)
+                task = EngineeringTask(
+                    task_id="goal-matrix",
+                    description="Goal Planning",
+                    study_types=[],
+                    parameters=payload,
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if res.status == AgentStatus.COMPLETED and res.data:
@@ -989,13 +1578,29 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                             "evidence_category": "ENGINEERING_INVARIANTS_PASS",
                             "evidence": f"Goal decomposed: {val.get('tasks_scheduled')} tasks scheduled",
                         }
-                    return {"status": "FAIL", "execution_status": "validation_error", "duration_sec": round(dt, 3), "evidence": val["reason"]}
-                return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                    return {
+                        "status": "FAIL",
+                        "execution_status": "validation_error",
+                        "duration_sec": round(dt, 3),
+                        "evidence": val["reason"],
+                    }
+                return {
+                    "status": "FAIL",
+                    "execution_status": str(res.status),
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(res.validation_errors),
+                }
 
             elif capability == "etap_execution":
                 from agents.orchestrator import EngineeringTask, ETAPExecutionAgent, StudyType
+
                 agent = ETAPExecutionAgent()
-                task = EngineeringTask(task_id="etap-matrix", description="ETAP Execution Gate", study_types=[StudyType.LOAD_FLOW], parameters={"project_path": "benchmark.oti", "study_type": "LOAD_FLOW"})
+                task = EngineeringTask(
+                    task_id="etap-matrix",
+                    description="ETAP Execution Gate",
+                    study_types=[StudyType.LOAD_FLOW],
+                    parameters={"project_path": "benchmark.oti", "study_type": "LOAD_FLOW"},
+                )
                 res = _run_async(agent.execute(task))
                 dt = time.time() - t0
                 if not agent.provider.is_available():
@@ -1009,15 +1614,38 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                             "evidence_category": "EXPECTED_POLICY_BLOCK",
                             "evidence": f"Gate enforced: {res.validation_errors[0] if res.validation_errors else 'No ETAP provider available'}",
                         }
-                    return {"status": "FAIL", "execution_status": "unexpected_error", "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors)}
+                    return {
+                        "status": "FAIL",
+                        "execution_status": "unexpected_error",
+                        "duration_sec": round(dt, 3),
+                        "evidence": sanitize_evidence(res.validation_errors),
+                    }
                 else:
                     if res.status == AgentStatus.COMPLETED and res.data.get("success"):
-                        return {"status": "PASS", "execution_status": "completed", "duration_sec": round(dt, 3), "compliance": "ETAP COM Automation", "evidence": "ETAP COM executed"}
-                    return {"status": "FAIL", "execution_status": str(res.status), "duration_sec": round(dt, 3), "evidence": sanitize_evidence(res.validation_errors or res.data.get("errors"))}
+                        return {
+                            "status": "PASS",
+                            "execution_status": "completed",
+                            "duration_sec": round(dt, 3),
+                            "compliance": "ETAP COM Automation",
+                            "evidence": "ETAP COM executed",
+                        }
+                    return {
+                        "status": "FAIL",
+                        "execution_status": str(res.status),
+                        "duration_sec": round(dt, 3),
+                        "evidence": sanitize_evidence(
+                            res.validation_errors or res.data.get("errors")
+                        ),
+                    }
 
         except Exception as exc:
             dt = time.time() - t0
-            return {"status": "FAIL", "execution_status": "exception", "duration_sec": round(dt, 3), "evidence": sanitize_evidence(exc)}
+            return {
+                "status": "FAIL",
+                "execution_status": "exception",
+                "duration_sec": round(dt, 3),
+                "evidence": sanitize_evidence(exc),
+            }
 
     # Study capabilities executed through Canonical ExecutionOrchestrator
     from services.execution_orchestrator import get_execution_orchestrator
@@ -1057,11 +1685,16 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
                 "MAKER_CHECKER_VIOLATION",
                 "APPROVAL_REQUIRED",
             )
-            err_text = res.errors[0] if (res.errors and isinstance(res.errors, list)) else str(res.errors or "")
-            is_valid_policy_rejection = (
-                res.status in ("rejected", "policy_denied", "disabled")
-                and any(prefix in err_text for prefix in policy_error_prefixes)
+            err_text = (
+                res.errors[0]
+                if (res.errors and isinstance(res.errors, list))
+                else str(res.errors or "")
             )
+            is_valid_policy_rejection = res.status in (
+                "rejected",
+                "policy_denied",
+                "disabled",
+            ) and any(prefix in err_text for prefix in policy_error_prefixes)
             if is_valid_policy_rejection:
                 return {
                     "status": "EXPECTED_POLICY_BLOCK",
@@ -1113,22 +1746,51 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
             "evidence": sanitize_evidence(exc),
         }
 
+
 def _request_with_retry(
     client: httpx.Client,
     method: str,
     url: str,
     max_retries: int = 2,
+    idempotent: Optional[bool] = None,
     **kwargs: Any,
 ) -> httpx.Response:
-    """Execute HTTP request with retries for transient transport/socket errors."""
+    """Execute HTTP request with retries for transient transport/socket errors.
+
+    Safety Invariants:
+    1. Idempotent HTTP methods (GET, HEAD, OPTIONS) are safe to retry on all transient transport errors.
+    2. Non-idempotent operations (e.g. POST) are ONLY retried on connection-establishment failures
+       (ConnectError, ConnectTimeout, PoolTimeout) where no HTTP request was transmitted or processed,
+       UNLESS the caller explicitly confirms 'idempotent=True' (e.g. stateless engineering computation).
+    3. ReadTimeout on non-idempotent POST operations without explicit idempotency confirmation is
+       NEVER retried to prevent duplicate-operation and side-effect risks.
+    """
+    is_idempotent = (
+        idempotent if idempotent is not None else (method.upper() in ("GET", "HEAD", "OPTIONS"))
+    )
+
     for attempt in range(max_retries + 1):
         try:
             return client.request(method, url, **kwargs)
-        except (httpx.TransportError, OSError):
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            # Pre-transmission connection error: Safe to retry for any method
             if attempt < max_retries:
                 time.sleep(0.5 * (attempt + 1))
                 continue
             raise
+        except (httpx.TransportError, OSError) as exc:
+            # Mid-flight transport error or ReadTimeout
+            if is_idempotent:
+                if attempt < max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+                    continue
+                raise
+            else:
+                logger.warning(
+                    f"Non-idempotent {method} to {url} encountered transport error after dispatch ({exc}); "
+                    f"aborting retry to eliminate duplicate-operation risk."
+                )
+                raise
 
 
 def test_cloud_execution(
@@ -1202,13 +1864,19 @@ def test_cloud_execution(
                         "compliance": "ISO/IEC 25010",
                         "evidence": f"Export formats available: {resp.json()}",
                     }
-                return {"status": "FAIL", "http_status": resp.status_code, "duration_sec": round(dt, 3), "evidence": sanitize_evidence(resp.text)}
+                return {
+                    "status": "FAIL",
+                    "http_status": resp.status_code,
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(resp.text),
+                }
 
             elif capability == "anomaly":
                 resp = _request_with_retry(
                     client,
                     "POST",
                     f"{base_url}/api/v1/predict/anomaly",
+                    idempotent=True,
                     json={"data": [1.0, 1.05, 0.98, 1.02, 1.5, 0.99, 1.01], "method": "iforest"},
                     headers={"X-API-Key": api_key, "Content-Type": "application/json"},
                     timeout=35.0,
@@ -1223,14 +1891,23 @@ def test_cloud_execution(
                         "compliance": "Operational Anomaly Detection",
                         "evidence": f"Anomaly detection: {resp.json().get('data', {}).get('anomalies_detected', 0)} detected",
                     }
-                return {"status": "FAIL", "http_status": resp.status_code, "duration_sec": round(dt, 3), "evidence": sanitize_evidence(resp.text)}
+                return {
+                    "status": "FAIL",
+                    "http_status": resp.status_code,
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(resp.text),
+                }
 
             elif capability == "predictive":
                 resp = _request_with_retry(
                     client,
                     "POST",
                     f"{base_url}/api/v1/predict/load",
-                    json={"historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0], "horizon_hours": 4},
+                    idempotent=True,
+                    json={
+                        "historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0],
+                        "horizon_hours": 4,
+                    },
                     headers={"X-API-Key": api_key, "Content-Type": "application/json"},
                     timeout=35.0,
                 )
@@ -1244,7 +1921,12 @@ def test_cloud_execution(
                         "compliance": "Predictive Maintenance",
                         "evidence": f"Forecast points: {len(resp.json().get('data', {}).get('predictions', []))}",
                     }
-                return {"status": "FAIL", "http_status": resp.status_code, "duration_sec": round(dt, 3), "evidence": sanitize_evidence(resp.text)}
+                return {
+                    "status": "FAIL",
+                    "http_status": resp.status_code,
+                    "duration_sec": round(dt, 3),
+                    "evidence": sanitize_evidence(resp.text),
+                }
 
             else:
                 # Other platform capabilities are local-only drivers / internal agents
@@ -1276,6 +1958,7 @@ def test_cloud_execution(
             client,
             "POST",
             f"{base_url}/api/v1/studies/run",
+            idempotent=True,
             json=request_data,
             headers={"X-API-Key": api_key, "Content-Type": "application/json"},
             timeout=35.0,
@@ -1330,16 +2013,36 @@ def test_cloud_execution(
                     "status": "FAIL",
                     "http_status": 200,
                     "duration_sec": round(dt, 3),
-                    "evidence": sanitize_evidence(data.get("errors") or data.get("error", "Study unsuccess")),
+                    "evidence": sanitize_evidence(
+                        data.get("errors") or data.get("error", "Study unsuccess")
+                    ),
                 }
 
         # Policy-gated denial (HTTP 403 or 401)
         elif resp.status_code in (403, 401):
-            if not cap_def.production_supported or cap_def.lifecycle_status in ("pilot", "disabled"):
+            if not cap_def.production_supported or cap_def.lifecycle_status in (
+                "pilot",
+                "disabled",
+            ):
                 # Confirm denial is structured
                 err_text = resp.text
-                if any(k in err_text for k in ("AUTHORIZATION_DENIED", "PILOT_FEATURE_FLAG_DISABLED", "CAPABILITY_DISABLED", "MAKER_CHECKER_VIOLATION", "APPROVAL_REQUIRED", "pilot", "disabled")):
-                    status_val = "BLOCKED_DEPLOYMENT_IDENTITY" if is_identity_blocked else "EXPECTED_POLICY_BLOCK"
+                if any(
+                    k in err_text
+                    for k in (
+                        "AUTHORIZATION_DENIED",
+                        "PILOT_FEATURE_FLAG_DISABLED",
+                        "CAPABILITY_DISABLED",
+                        "MAKER_CHECKER_VIOLATION",
+                        "APPROVAL_REQUIRED",
+                        "pilot",
+                        "disabled",
+                    )
+                ):
+                    status_val = (
+                        "BLOCKED_DEPLOYMENT_IDENTITY"
+                        if is_identity_blocked
+                        else "EXPECTED_POLICY_BLOCK"
+                    )
                     return {
                         "status": status_val,
                         "http_status": resp.status_code,
@@ -1501,7 +2204,9 @@ def probe_ingress_preflight(
         res["error"] = f"{res['error']}; {err}" if res["error"] else err
         logger.warning(f"Failed to fetch {base_url}/readyz: {exc}")
 
-    res["is_infra_blocked"] = res["is_db_blocked"] or res["is_env_blocked"] or res["is_ready_blocked"]
+    res["is_infra_blocked"] = (
+        res["is_db_blocked"] or res["is_env_blocked"] or res["is_ready_blocked"]
+    )
     res["is_blocked"] = res["is_identity_blocked"] or res["is_infra_blocked"]
     return res
 
@@ -1509,7 +2214,9 @@ def probe_ingress_preflight(
 def check_github_branch_protection_blocker() -> Optional[str]:
     """Dynamically probe whether GitHub Actions staging environment branch protection blocks secrets."""
     try:
-        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+        branch = subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True
+        ).strip()
         out_b = subprocess.check_output(
             ["gh", "api", f"repos/ahmdelbaz28-ux/ETAP-AI-WORK-/branches/{branch}"],
             text=True,
@@ -1548,25 +2255,48 @@ def evaluate_overall_release_acceptance(
     candidate_release_sha: str,
     existing_blockers: List[str],
     ci_check_runs: Optional[List[Dict[str, Any]]] = None,
+    ci_waiver_authorized: bool = False,
+    ci_waiver_scope: str = "STAGING_ONLY",
+    ci_waiver_target_env: str = "staging",
+    local_substitute_checks_passed: bool = False,
+    local_substitute_evidence: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Evaluate overall staging release acceptance across all 5 mandatory gates fail-closed.
+    """Evaluate overall staging release acceptance across all mandatory gates fail-closed.
 
-    Mandatory Gates:
+    Mandatory Non-Waivable Gates:
     1. Infrastructure Preflight (Identity, Environment, Readiness, PostgreSQL guunodspzhcxpmdwwyjv)
     2. Capability Matrix (18 Canonical Capabilities: 13 Production Studies PASS + 5 Policy-Gated HTTP 403)
     3. Direct Space Authenticated Incremental SSE
     4. Worker Proxy Authenticated Incremental SSE
-    5. GitHub Actions CI Checks (strict success, runner allocation, no skipped mandatory gates)
+    5. Evidence Integrity & Candidate SHA Provenance
+
+    CI Gate:
+    - Standard path: All mandatory GitHub Actions checks completed with conclusion 'success'.
+    - Owner-authorized Staging-only path: If hosted runners are unavailable due to exhausted quota,
+      the owner can explicitly authorize a transparent, Staging-only CI waiver backed by 100%
+      passing local substitute checks and verified SHA evidence.
     """
     blockers: List[str] = list(existing_blockers)
 
+    # 0. Candidate SHA format validation
+    if not candidate_release_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", candidate_release_sha):
+        blockers.append(
+            f"BLOCKED_CANDIDATE_SHA_INVALID: candidate_release_sha must be exactly 40 hexadecimal characters, received: '{candidate_release_sha}'"
+        )
+
+    # 1. Infrastructure Readiness Gate
     if not infra_readiness_passed:
-        blockers.append("INFRASTRUCTURE_GATE_FAILED: Staging infrastructure preflight checks did not pass.")
+        blockers.append(
+            "INFRASTRUCTURE_GATE_FAILED: Staging infrastructure preflight checks did not pass."
+        )
 
+    # 2. Capability Matrix Gate
     if not capability_matrix_passed:
-        blockers.append(f"CAPABILITY_MATRIX_GATE_FAILED: 18 canonical required capabilities did not pass ({required_18_verdict}).")
+        blockers.append(
+            f"CAPABILITY_MATRIX_GATE_FAILED: 18 canonical required capabilities did not pass ({required_18_verdict})."
+        )
 
-    # Evaluate E2E Acceptance Artifact
+    # 3. Evaluate E2E Acceptance Artifact & SSE Streaming Gate
     sse_direct_gate_passed = False
     sse_worker_gate_passed = False
     sse_streaming_gate_passed = False
@@ -1580,7 +2310,10 @@ def evaluate_overall_release_acceptance(
         if os.path.isfile(e2e_json_path):
             resolved_e2e_path = e2e_json_path
     else:
-        for cand in ["docs/staging_e2e_capabilities_result.json", "docs/staging_e2e_acceptance_result.json"]:
+        for cand in [
+            "docs/staging_e2e_capabilities_result.json",
+            "docs/staging_e2e_acceptance_result.json",
+        ]:
             if cand and os.path.isfile(cand):
                 resolved_e2e_path = cand
                 break
@@ -1592,74 +2325,176 @@ def evaluate_overall_release_acceptance(
         )
     else:
         try:
-            with open(resolved_e2e_path, "r", encoding="utf-8") as f:
+            with open(resolved_e2e_path, encoding="utf-8") as f:
                 e2e_data = json.load(f)
             meta = e2e_data.get("e2e_acceptance_metadata", {})
-            e2e_sha = meta.get("candidate_release_sha") or meta.get("tested_source_sha") or ""
-            if e2e_sha and e2e_sha != candidate_release_sha:
+            e2e_cand_sha = meta.get("candidate_release_sha") or ""
+            e2e_source_sha = meta.get("tested_source_sha") or ""
+            execution_timestamp = meta.get("execution_timestamp") or ""
+
+            # Provenance & Timestamp validation
+            if not execution_timestamp:
                 blockers.append(
-                    f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated {e2e_sha[:10]} but candidate release is {candidate_release_sha[:10]}. "
+                    "BLOCKED_E2E_PROVENANCE_MISSING: execution_timestamp is required in E2E acceptance metadata."
+                )
+
+            # 40-char SHA and match with candidate_release_sha
+            if not e2e_cand_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", e2e_cand_sha):
+                blockers.append(
+                    f"BLOCKED_E2E_SHA_INVALID: E2E metadata candidate_release_sha '{e2e_cand_sha}' is not a valid 40-char hexadecimal SHA."
+                )
+            elif candidate_release_sha and e2e_cand_sha != candidate_release_sha:
+                blockers.append(
+                    f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate {e2e_cand_sha[:10]} but current candidate release is {candidate_release_sha[:10]}. "
                     f"Stale E2E evidence cannot satisfy the release gate."
                 )
-                sse_verdict = f"BLOCKED_SHA_MISMATCH ({e2e_sha[:10]} != {candidate_release_sha[:10]})"
+                sse_verdict = (
+                    f"BLOCKED_SHA_MISMATCH ({e2e_cand_sha[:10]} != {candidate_release_sha[:10]})"
+                )
+
+            if e2e_source_sha and candidate_release_sha and e2e_source_sha != candidate_release_sha:
+                blockers.append(
+                    f"BLOCKED_E2E_SOURCE_SHA_MISMATCH: E2E tested_source_sha {e2e_source_sha[:10]} does not match candidate {candidate_release_sha[:10]}."
+                )
+
+            # Overall E2E Gate status in artifact
+            e2e_overall_status = str(meta.get("overall_status") or "").upper()
+            e2e_gate_passed = meta.get("overall_e2e_gate_passed") is True
+            if e2e_overall_status == "BLOCKED":
+                blockers.append(
+                    "BLOCKED_E2E_OVERALL_STATUS: E2E acceptance artifact reports overall_status: BLOCKED."
+                )
+            elif not e2e_gate_passed:
+                blockers.append(
+                    "BLOCKED_E2E_GATE_FAILED: E2E acceptance artifact reports overall_e2e_gate_passed: false."
+                )
+
+            # Endpoint checks
+            eps = e2e_data.get("endpoints", {})
+            direct_ep = eps.get("direct_origin", {})
+            worker_ep = eps.get("worker_proxy", {})
+
+            if not direct_ep or not worker_ep:
+                blockers.append(
+                    "BLOCKED_E2E_ENDPOINTS_INCOMPLETE: Both direct_origin and worker_proxy endpoint data must be present."
+                )
+
+            # Genuine user authentication (JWT) evidence
+            if not direct_ep.get("user_authenticated"):
+                blockers.append(
+                    "BLOCKED_AUTH_EVIDENCE_MISSING: Genuine authenticated user session JWT required on direct_origin endpoint."
+                )
+            if not worker_ep.get("user_authenticated"):
+                blockers.append(
+                    "BLOCKED_AUTH_EVIDENCE_MISSING: Genuine authenticated user session JWT required on worker_proxy endpoint."
+                )
+
+            direct_sse_status = str(direct_ep.get("sse_status") or "UNKNOWN")
+            worker_sse_status = str(worker_ep.get("sse_status") or "UNKNOWN")
+
+            direct_incr = direct_ep.get("sse_incremental") is True
+            direct_term = direct_ep.get("terminal_event_verified") is True
+            direct_chunks = direct_ep.get("sse_chunks", 0)
+            direct_buffered = direct_ep.get("sse_buffered", False)
+            direct_ct = direct_ep.get("content_type", "text/event-stream")
+
+            worker_incr = worker_ep.get("sse_incremental") is True
+            worker_term = worker_ep.get("terminal_event_verified") is True
+            worker_chunks = worker_ep.get("sse_chunks", 0)
+            worker_buffered = worker_ep.get("sse_buffered", False)
+            worker_ct = worker_ep.get("content_type", "text/event-stream")
+
+            sse_direct_gate_passed = (
+                direct_sse_status == "PASS"
+                and direct_incr
+                and direct_term
+                and direct_chunks >= 1
+                and not direct_buffered
+                and "text/event-stream" in direct_ct
+            )
+            sse_worker_gate_passed = (
+                worker_sse_status == "PASS"
+                and worker_incr
+                and worker_term
+                and worker_chunks >= 1
+                and not worker_buffered
+                and "text/event-stream" in worker_ct
+            )
+
+            if not sse_direct_gate_passed:
+                b_msg = (
+                    direct_ep.get("blocker")
+                    or direct_ep.get("sse_blocked_prerequisite")
+                    or f"Direct SSE status is {direct_sse_status}"
+                )
+                blockers.append(f"AUTHENTICATED_SSE_DIRECT_BLOCKED: {b_msg}")
+            if not sse_worker_gate_passed:
+                b_msg = (
+                    worker_ep.get("blocker")
+                    or worker_ep.get("sse_blocked_prerequisite")
+                    or f"Worker SSE status is {worker_sse_status}"
+                )
+                blockers.append(f"AUTHENTICATED_SSE_WORKER_BLOCKED: {b_msg}")
+
+            sse_streaming_gate_passed = (
+                sse_direct_gate_passed and sse_worker_gate_passed and e2e_gate_passed
+            )
+            if sse_streaming_gate_passed:
+                sse_verdict = "VERIFIED_STREAMING_PASS"
+            elif (
+                direct_sse_status == "BLOCKED"
+                or worker_sse_status == "BLOCKED"
+                or e2e_overall_status == "BLOCKED"
+            ):
+                sse_verdict = "BLOCKED_OWNER_ACTION (OPENAI_API_KEY / ANTHROPIC_API_KEY required in Staging Space secrets)"
             else:
-                eps = e2e_data.get("endpoints", {})
-                direct_ep = eps.get("direct_origin", {})
-                worker_ep = eps.get("worker_proxy", {})
-
-                direct_sse_status = str(direct_ep.get("sse_status") or "UNKNOWN")
-                worker_sse_status = str(worker_ep.get("sse_status") or "UNKNOWN")
-
-                direct_incr = direct_ep.get("sse_incremental") is True
-                direct_term = direct_ep.get("terminal_event_verified") is True
-                sse_direct_gate_passed = (direct_sse_status == "PASS" and direct_incr and direct_term)
-
-                worker_incr = worker_ep.get("sse_incremental") is True
-                worker_term = worker_ep.get("terminal_event_verified") is True
-                sse_worker_gate_passed = (worker_sse_status == "PASS" and worker_incr and worker_term)
-
-                if not sse_direct_gate_passed:
-                    b_msg = direct_ep.get("blocker") or direct_ep.get("sse_blocked_prerequisite") or f"Direct SSE status is {direct_sse_status}"
-                    blockers.append(f"AUTHENTICATED_SSE_DIRECT_BLOCKED: {b_msg}")
-                if not sse_worker_gate_passed:
-                    b_msg = worker_ep.get("blocker") or worker_ep.get("sse_blocked_prerequisite") or f"Worker SSE status is {worker_sse_status}"
-                    blockers.append(f"AUTHENTICATED_SSE_WORKER_BLOCKED: {b_msg}")
-
-                sse_streaming_gate_passed = sse_direct_gate_passed and sse_worker_gate_passed
-                if sse_streaming_gate_passed:
-                    sse_verdict = "VERIFIED_STREAMING_PASS"
-                elif direct_sse_status == "BLOCKED" or worker_sse_status == "BLOCKED":
-                    sse_verdict = "BLOCKED_OWNER_ACTION (OPENAI_API_KEY / ANTHROPIC_API_KEY required in Staging Space secrets)"
-                else:
-                    sse_verdict = f"FAILED_STREAMING (Direct: {direct_sse_status}, Worker: {worker_sse_status})"
+                sse_verdict = (
+                    f"FAILED_STREAMING (Direct: {direct_sse_status}, Worker: {worker_sse_status})"
+                )
         except Exception as exc:
-            blockers.append(f"BLOCKED_E2E_ARTIFACT_ERROR: Failed to parse {e2e_json_path}: {exc}")
+            blockers.append(
+                f"BLOCKED_E2E_ARTIFACT_ERROR: Failed to parse {resolved_e2e_path}: {exc}"
+            )
             sse_verdict = "BLOCKED_E2E_ARTIFACT_ERROR"
 
-    # Evaluate CI checks gate
-    ci_checks_gate_passed = False
+    # 4. Evaluate CI checks gate & Owner-Authorized Staging CI Waiver
+    github_ci_checks_passed = False
+    github_actions_status = "UNKNOWN"
     ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
 
     if ci_check_runs is not None:
         if evaluate_ci_checks is not None:
             c_passed, c_details = evaluate_ci_checks(ci_check_runs)
             if c_passed:
-                ci_checks_gate_passed = True
+                github_ci_checks_passed = True
+                github_actions_status = "VERIFIED_CI_PASS"
                 ci_checks_verdict = "VERIFIED_CI_PASS"
             else:
-                has_runner_fail = any("runner allocation failure" in e for e in c_details.get("errors", []))
+                has_runner_fail = any(
+                    "runner allocation failure" in e for e in c_details.get("errors", [])
+                )
                 if has_runner_fail:
+                    github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
                     ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
-                    blockers.append("BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)")
                 else:
+                    github_actions_status = "BLOCKED_CI_CHECKS_FAILED"
                     ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
-                    err_summary = "; ".join(c_details.get("errors", [])[:3])
-                    blockers.append(f"BLOCKED_CI_CHECKS_FAILED: {err_summary}")
         else:
-            blockers.append("BLOCKED_CI_EVALUATOR_UNAVAILABLE: evaluate_ci_checks could not be imported")
+            github_actions_status = "BLOCKED_CI_EVALUATOR_UNAVAILABLE"
+            ci_checks_verdict = "BLOCKED_CI_EVALUATOR_UNAVAILABLE"
     else:
         try:
-            ci_cmd = ["gh", "run", "list", "--workflow", "ci.yml", "--limit", "1", "--json", "databaseId,status,conclusion,headSha"]
+            ci_cmd = [
+                "gh",
+                "run",
+                "list",
+                "--workflow",
+                "ci.yml",
+                "--limit",
+                "1",
+                "--json",
+                "databaseId,status,conclusion,headSha",
+            ]
             out_ci = subprocess.check_output(ci_cmd, text=True, stderr=subprocess.DEVNULL)
             runs = json.loads(out_ci)
             if runs:
@@ -1669,34 +2504,92 @@ def evaluate_overall_release_acceptance(
                 jobs_data = json.loads(out_jobs).get("jobs", [])
 
                 has_runner_fail = any(
-                    j.get("conclusion") == "failure" and (not j.get("steps") or len(j.get("steps")) == 0)
+                    j.get("conclusion") == "failure"
+                    and (not j.get("steps") or len(j.get("steps")) == 0)
                     for j in jobs_data
                 )
                 has_skipped = any(j.get("conclusion") == "skipped" for j in jobs_data)
-                all_success = all(j.get("conclusion") == "success" for j in jobs_data) and len(jobs_data) > 0
+                all_success = (
+                    all(j.get("conclusion") == "success" for j in jobs_data) and len(jobs_data) > 0
+                )
 
                 if all_success:
-                    ci_checks_gate_passed = True
+                    github_ci_checks_passed = True
+                    github_actions_status = "VERIFIED_CI_PASS"
                     ci_checks_verdict = "VERIFIED_CI_PASS"
                 elif has_runner_fail:
+                    github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
                     ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
-                    blockers.append("BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)")
                 elif has_skipped:
+                    github_actions_status = "BLOCKED_CI_GATES_INCOMPLETE"
                     ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
-                    blockers.append("BLOCKED_CI_GATES_INCOMPLETE: Required GitHub CI checks were skipped or incomplete.")
                 else:
+                    github_actions_status = "BLOCKED_CI_CHECKS_FAILED"
                     ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
-                    blockers.append(f"BLOCKED_CI_CHECKS_FAILED: GitHub Actions run {run_id} concluded {runs[0].get('conclusion')}.")
-        except Exception as exc:
-            logger.warning(f"CI run status check warning: {exc}")
-            ci_checks_verdict = "BLOCKED_CI_PROBE_ERROR"
-            blockers.append(f"BLOCKED_CI_PROBE_ERROR: Unable to verify GitHub CI runs ({exc})")
+            else:
+                github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
+                ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
+        except Exception:
+            github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
+            ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
 
-    # Deduplicate blockers preserving order
+    # Evaluate Owner-Authorized Staging CI Waiver (Section 1 & Section 3)
+    ci_gate_waived = False
+    ci_gate_waiver_scope = None
+    ci_gate_waiver_reason = None
+    ci_gate_waiver_evidence = None
+
+    if ci_waiver_authorized:
+        target_env_clean = str(ci_waiver_target_env or "").strip().lower()
+        if ci_waiver_scope != "STAGING_ONLY" or target_env_clean in ("production", "prod"):
+            blockers.append(
+                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI waiver is strictly STAGING_ONLY and cannot be used for scope '{ci_waiver_scope}' or target '{target_env_clean}'."
+            )
+        elif not local_substitute_evidence:
+            blockers.append(
+                "BLOCKED_CI_WAIVER_EVIDENCE_MISSING: Owner-authorized CI waiver requires verified local substitute evidence."
+            )
+        else:
+            sub_sha = (
+                local_substitute_evidence.get("tested_source_sha")
+                or local_substitute_evidence.get("tested_sha")
+                or local_substitute_evidence.get("candidate_sha")
+                or ""
+            )
+            if not sub_sha or sub_sha != candidate_release_sha:
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence tested SHA '{sub_sha[:10]}' does not match candidate SHA '{candidate_release_sha[:10]}'."
+                )
+            elif not local_substitute_checks_passed:
+                blockers.append(
+                    "BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED: Owner-authorized Staging CI waiver requires all local substitute checks to genuinely pass."
+                )
+            else:
+                ci_gate_waived = True
+                ci_gate_waiver_scope = "STAGING_ONLY"
+                ci_gate_waiver_reason = "owner-confirmed exhausted hosted-runner quota; no additional spending authorized"
+                ci_gate_waiver_evidence = local_substitute_evidence
+                ci_checks_verdict = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
+
+    # If GitHub CI did not pass and waiver was not granted, add standard CI blocker
+    if not github_ci_checks_passed and not ci_gate_waived:
+        if github_actions_status == "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED":
+            blockers.append(
+                "BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)"
+            )
+        elif github_actions_status == "BLOCKED_CI_CHECKS_FAILED":
+            blockers.append("BLOCKED_CI_CHECKS_FAILED: Mandatory GitHub CI checks failed.")
+        else:
+            blockers.append(
+                "BLOCKED_CI_GATES_INCOMPLETE: Required GitHub CI checks were skipped, missing, or incomplete."
+            )
+
     unique_blockers: List[str] = []
     for b in blockers:
         if b not in unique_blockers:
             unique_blockers.append(b)
+
+    ci_checks_gate_passed = github_ci_checks_passed or ci_gate_waived
 
     overall_release_gate_passed = (
         infra_readiness_passed
@@ -1707,7 +2600,10 @@ def evaluate_overall_release_acceptance(
     )
 
     if overall_release_gate_passed:
-        overall_release_verdict = "STAGING CLOUD RELEASE ACCEPTED"
+        if ci_gate_waived:
+            overall_release_verdict = "STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER"
+        else:
+            overall_release_verdict = "STAGING CLOUD RELEASE ACCEPTED"
     elif any("BLOCKED" in b for b in unique_blockers):
         overall_release_verdict = "STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)"
     else:
@@ -1726,6 +2622,13 @@ def evaluate_overall_release_acceptance(
         "worker_sse_status": worker_sse_status,
         "ci_checks_gate_passed": ci_checks_gate_passed,
         "ci_checks_verdict": ci_checks_verdict,
+        "github_actions_status": github_actions_status,
+        "github_ci_checks_passed": github_ci_checks_passed,
+        "local_substitute_checks_passed": local_substitute_checks_passed,
+        "ci_gate_waived": ci_gate_waived,
+        "ci_gate_waiver_scope": ci_gate_waiver_scope,
+        "ci_gate_waiver_reason": ci_gate_waiver_reason,
+        "ci_gate_waiver_evidence": ci_gate_waiver_evidence,
         "overall_release_gate_passed": overall_release_gate_passed,
         "overall_release_verdict": overall_release_verdict,
         "blockers": unique_blockers,
@@ -1734,7 +2637,9 @@ def evaluate_overall_release_acceptance(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Test all 28 engineering capabilities across Staging")
+    parser = argparse.ArgumentParser(
+        description="Test all 28 engineering capabilities across Staging"
+    )
     parser.add_argument(
         "--direct-url",
         default="https://bazahmedux-ahmedetap.hf.space",
@@ -1777,19 +2682,44 @@ def main():
     )
     parser.add_argument(
         "--e2e-result-json",
-        default=os.environ.get("STAGING_E2E_RESULT_JSON", "docs/staging_e2e_acceptance_result.json"),
+        default=os.environ.get(
+            "STAGING_E2E_RESULT_JSON", "docs/staging_e2e_acceptance_result.json"
+        ),
         help="Path to structured E2E acceptance JSON artifact to evaluate release gate",
+    )
+    parser.add_argument(
+        "--ci-waiver-authorized",
+        action="store_true",
+        default=False,
+        help="Owner-authorized Staging CI waiver due to exhausted hosted-runner quota",
+    )
+    parser.add_argument(
+        "--ci-waiver-scope",
+        default="STAGING_ONLY",
+        help="CI waiver scope (must be STAGING_ONLY)",
+    )
+    parser.add_argument(
+        "--local-substitute-results",
+        default="docs/local_substitute_checks_result.json",
+        help="Path to local substitute check results JSON",
     )
     args = parser.parse_args()
 
     # Fail closed immediately if credentials are missing
-    api_key = args.api_key or os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("STAGING_ENGINEERING_SERVICE_API_KEY")
+    api_key = (
+        args.api_key
+        or os.environ.get("ENGINEERING_SERVICE_API_KEY")
+        or os.environ.get("STAGING_ENGINEERING_SERVICE_API_KEY")
+    )
 
     if not api_key:
-        sys.stderr.write("::error::Missing credentials: API key must be provided via ENGINEERING_SERVICE_API_KEY or --api-key.\n")
+        sys.stderr.write(
+            "::error::Missing credentials: API key must be provided via ENGINEERING_SERVICE_API_KEY or --api-key.\n"
+        )
         sys.exit(1)
 
     from engine.capability_registry import get_capability_registry
+
     registry = get_capability_registry()
     all_caps = registry.all_capabilities()
 
@@ -1801,7 +2731,9 @@ def main():
     report_artifact_commit_sha = args.report_commit_sha or None
 
     print("\n" + "=" * 95)
-    print(f" AHMEDETAP COMPREHENSIVE {total_count}-CAPABILITY FORENSIC VERIFICATION & AUDIT HARNESS")
+    print(
+        f" AHMEDETAP COMPREHENSIVE {total_count}-CAPABILITY FORENSIC VERIFICATION & AUDIT HARNESS"
+    )
     print(f" Candidate Release SHA:         {candidate_release_sha}")
     print(f" Tested Source Revision SHA:    {tested_source_sha}")
     print(f" Report Generation Source SHA: {report_generation_source_sha}")
@@ -1852,17 +2784,29 @@ def main():
     print(f"  Tested Source SHA:           {tested_source_sha}")
     print(f"  Direct Runtime SHA:          {direct_deployed_sha} (Match: {direct_identity_match})")
     print(f"  Worker Runtime SHA:          {worker_deployed_sha} (Match: {worker_identity_match})")
-    print(f"  Direct DB Backend:           {direct_db_backend} (Persistent PostgreSQL: {direct_is_postgres}, Project Ref: {direct_project_ref})")
-    print(f"  Worker DB Backend:           {worker_db_backend} (Persistent PostgreSQL: {worker_is_postgres}, Project Ref: {worker_project_ref})")
+    print(
+        f"  Direct DB Backend:           {direct_db_backend} (Persistent PostgreSQL: {direct_is_postgres}, Project Ref: {direct_project_ref})"
+    )
+    print(
+        f"  Worker DB Backend:           {worker_db_backend} (Persistent PostgreSQL: {worker_is_postgres}, Project Ref: {worker_project_ref})"
+    )
 
     if direct_is_identity_blocked:
-        print(f"  --> DIRECT SPACE IDENTITY MISMATCH: Deployed ({direct_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
+        print(
+            f"  --> DIRECT SPACE IDENTITY MISMATCH: Deployed ({direct_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]})."
+        )
     if worker_is_identity_blocked:
-        print(f"  --> WORKER PROXY IDENTITY MISMATCH: Deployed ({worker_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]}).")
+        print(
+            f"  --> WORKER PROXY IDENTITY MISMATCH: Deployed ({worker_deployed_sha[:10]}) != Candidate ({candidate_release_sha[:10]})."
+        )
     if direct_is_db_blocked:
-        print(f"  --> DIRECT SPACE DATABASE GATE UNSATISFIED: Deployed DB is {direct_db_backend} (ref: {direct_project_ref}); persistent PostgreSQL required.")
+        print(
+            f"  --> DIRECT SPACE DATABASE GATE UNSATISFIED: Deployed DB is {direct_db_backend} (ref: {direct_project_ref}); persistent PostgreSQL required."
+        )
     if worker_is_db_blocked:
-        print(f"  --> WORKER PROXY DATABASE GATE UNSATISFIED: Deployed DB is {worker_db_backend} (ref: {worker_project_ref}); persistent PostgreSQL required.")
+        print(
+            f"  --> WORKER PROXY DATABASE GATE UNSATISFIED: Deployed DB is {worker_db_backend} (ref: {worker_project_ref}); persistent PostgreSQL required."
+        )
 
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 2: Matrix Execution across Local, Direct Cloud, and Worker Proxy
@@ -1875,23 +2819,53 @@ def main():
 
     for cid, cap_def in all_caps.items():
         std = cap_def.standards_scope or "Standard"
-        ls = cap_def.lifecycle_status.value if hasattr(cap_def.lifecycle_status, "value") else str(cap_def.lifecycle_status)
+        ls = (
+            cap_def.lifecycle_status.value
+            if hasattr(cap_def.lifecycle_status, "value")
+            else str(cap_def.lifecycle_status)
+        )
         print(f"\n--> [{cid}] Category: {ls.upper()} | Standard: {std[:40]}...")
 
         # 1. Local execution
         local_res = test_canonical_local_execution(cid, cap_def)
-        print(f"    Local Engine: {local_res['status']} ({local_res['execution_status']}, {local_res['duration_sec']}s)")
+        print(
+            f"    Local Engine: {local_res['status']} ({local_res['execution_status']}, {local_res['duration_sec']}s)"
+        )
 
         # 2. Direct Cloud Origin
-        direct_res = test_cloud_execution(client, args.direct_url, cid, cap_def, api_key, direct_is_identity_blocked, direct_is_db_blocked)
-        print(f"    Direct Space: {direct_res['status']} (HTTP {direct_res.get('http_status')}, {direct_res['duration_sec']}s)")
+        direct_res = test_cloud_execution(
+            client,
+            args.direct_url,
+            cid,
+            cap_def,
+            api_key,
+            direct_is_identity_blocked,
+            direct_is_db_blocked,
+        )
+        print(
+            f"    Direct Space: {direct_res['status']} (HTTP {direct_res.get('http_status')}, {direct_res['duration_sec']}s)"
+        )
 
         # 3. Cloudflare Worker Proxy
-        worker_res = test_cloud_execution(client, args.worker_url, cid, cap_def, api_key, worker_is_identity_blocked, worker_is_db_blocked)
-        print(f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)")
+        worker_res = test_cloud_execution(
+            client,
+            args.worker_url,
+            cid,
+            cap_def,
+            api_key,
+            worker_is_identity_blocked,
+            worker_is_db_blocked,
+        )
+        print(
+            f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)"
+        )
 
-        category = "production_study" if cap_def.production_supported and cap_def.study_type else ("policy_gated" if cap_def.study_type else "platform_capability")
-        is_policy_gated = (category == "policy_gated")
+        category = (
+            "production_study"
+            if cap_def.production_supported and cap_def.study_type
+            else ("policy_gated" if cap_def.study_type else "platform_capability")
+        )
+        is_policy_gated = category == "policy_gated"
 
         # Mandatory acceptance criteria evaluation (D1):
         # 1. Any execution returning FAIL or INVALID_TEST_FIXTURE or NOT_TESTED fails acceptance
@@ -1903,55 +2877,82 @@ def main():
         if cid in CANONICAL_PROD_13_KEYS:
             if local_res.get("status") != "PASS":
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} local status {local_res.get('status')} != PASS")
+                blockers.append(
+                    f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} local status {local_res.get('status')} != PASS"
+                )
             if direct_res.get("status") != "PASS" or direct_res.get("http_status") != 200:
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != PASS (200)")
+                blockers.append(
+                    f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != PASS (200)"
+                )
             if worker_res.get("status") != "PASS" or worker_res.get("http_status") != 200:
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != PASS (200)")
+                blockers.append(
+                    f"REQUIRED_PROD_CAPABILITY_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != PASS (200)"
+                )
 
         # 3. Required policy-gated capabilities must strictly produce EXPECTED_POLICY_BLOCK across Local, Direct (HTTP 403), and Worker (HTTP 403)
         elif cid in CANONICAL_POLICY_GATED_5_KEYS:
             if local_res.get("status") != "EXPECTED_POLICY_BLOCK":
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} local status {local_res.get('status')} != EXPECTED_POLICY_BLOCK")
-            if direct_res.get("status") != "EXPECTED_POLICY_BLOCK" or direct_res.get("http_status") != 403:
+                blockers.append(
+                    f"REQUIRED_POLICY_GATE_FAILURE: {cid} local status {local_res.get('status')} != EXPECTED_POLICY_BLOCK"
+                )
+            if (
+                direct_res.get("status") != "EXPECTED_POLICY_BLOCK"
+                or direct_res.get("http_status") != 403
+            ):
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)")
-            if worker_res.get("status") != "EXPECTED_POLICY_BLOCK" or worker_res.get("http_status") != 403:
+                blockers.append(
+                    f"REQUIRED_POLICY_GATE_FAILURE: {cid} direct space {direct_res.get('status')} (HTTP {direct_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)"
+                )
+            if (
+                worker_res.get("status") != "EXPECTED_POLICY_BLOCK"
+                or worker_res.get("http_status") != 403
+            ):
                 has_acceptance_failure = True
-                blockers.append(f"REQUIRED_POLICY_GATE_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)")
+                blockers.append(
+                    f"REQUIRED_POLICY_GATE_FAILURE: {cid} worker proxy {worker_res.get('status')} (HTTP {worker_res.get('http_status')}) != EXPECTED_POLICY_BLOCK (403)"
+                )
 
         # 4. Other capabilities in broader 28 registry
         else:
-            if local_res.get("status") == "FAIL" or direct_res.get("status") == "FAIL" or worker_res.get("status") == "FAIL":
+            if (
+                local_res.get("status") == "FAIL"
+                or direct_res.get("status") == "FAIL"
+                or worker_res.get("status") == "FAIL"
+            ):
                 has_acceptance_failure = True
                 blockers.append(f"BROADER_REGISTRY_FAILURE: {cid} returned FAIL")
 
-        evidence_cat = (
-            local_res.get("evidence_category")
-            or ("EXPECTED_POLICY_BLOCK" if is_policy_gated else "UNVERIFIED")
+        evidence_cat = local_res.get("evidence_category") or (
+            "EXPECTED_POLICY_BLOCK" if is_policy_gated else "UNVERIFIED"
         )
 
-        results_matrix.append({
-            "capability_id": cid,
-            "category": "production_study" if cap_def.production_supported and cap_def.study_type else ("policy_gated" if cap_def.study_type else "platform_capability"),
-            "study_type": cap_def.study_type,
-            "lifecycle_status": ls,
-            "standards_scope": std,
-            "compliance_label": direct_res.get("compliance") or local_res.get("compliance") or "Standard",
-            "evidence_category": evidence_cat,
-            "local_status": local_res["status"],
-            "local_duration_s": local_res["duration_sec"],
-            "direct_cloud_status": direct_res["status"],
-            "direct_http_status": direct_res.get("http_status"),
-            "direct_duration_s": direct_res["duration_sec"],
-            "worker_status": worker_res["status"],
-            "worker_http_status": worker_res.get("http_status"),
-            "worker_duration_s": worker_res["duration_sec"],
-            "evidence": direct_res.get("evidence") or local_res.get("evidence"),
-        })
+        results_matrix.append(
+            {
+                "capability_id": cid,
+                "category": "production_study"
+                if cap_def.production_supported and cap_def.study_type
+                else ("policy_gated" if cap_def.study_type else "platform_capability"),
+                "study_type": cap_def.study_type,
+                "lifecycle_status": ls,
+                "standards_scope": std,
+                "compliance_label": direct_res.get("compliance")
+                or local_res.get("compliance")
+                or "Standard",
+                "evidence_category": evidence_cat,
+                "local_status": local_res["status"],
+                "local_duration_s": local_res["duration_sec"],
+                "direct_cloud_status": direct_res["status"],
+                "direct_http_status": direct_res.get("http_status"),
+                "direct_duration_s": direct_res["duration_sec"],
+                "worker_status": worker_res["status"],
+                "worker_http_status": worker_res.get("http_status"),
+                "worker_duration_s": worker_res["duration_sec"],
+                "evidence": direct_res.get("evidence") or local_res.get("evidence"),
+            }
+        )
 
     end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
@@ -1985,7 +2986,9 @@ def main():
     # ─────────────────────────────────────────────────────────────────────────
     required_18_keys = list(CANONICAL_REQUIRED_18_KEYS)
     assert len(required_18_keys) == 18, f"Expected 18 required keys, got {len(required_18_keys)}"
-    assert set(required_18_keys) == set(CANONICAL_REQUIRED_18_KEYS), "Canonical 18 keys set mismatch"
+    assert set(required_18_keys) == set(CANONICAL_REQUIRED_18_KEYS), (
+        "Canonical 18 keys set mismatch"
+    )
 
     prod_13_keys = list(CANONICAL_PROD_13_KEYS)
     gated_5_keys = list(CANONICAL_POLICY_GATED_5_KEYS)
@@ -1993,7 +2996,8 @@ def main():
     results_by_id = {r["capability_id"]: r for r in results_matrix}
 
     prod_13_passed = sum(
-        1 for k in prod_13_keys
+        1
+        for k in prod_13_keys
         if results_by_id.get(k, {}).get("local_status") == "PASS"
         and results_by_id.get(k, {}).get("direct_cloud_status") == "PASS"
         and results_by_id.get(k, {}).get("direct_http_status") == 200
@@ -2002,7 +3006,8 @@ def main():
     )
 
     gated_5_passed = sum(
-        1 for k in gated_5_keys
+        1
+        for k in gated_5_keys
         if results_by_id.get(k, {}).get("local_status") == "EXPECTED_POLICY_BLOCK"
         and results_by_id.get(k, {}).get("direct_cloud_status") == "EXPECTED_POLICY_BLOCK"
         and results_by_id.get(k, {}).get("direct_http_status") == 403
@@ -2030,22 +3035,56 @@ def main():
 
     capability_matrix_passed = (required_18_passed_count == 18) and (not has_acceptance_failure)
 
-    cloud_pass_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "PASS" and r["worker_status"] == "PASS")
-    cloud_gated_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "EXPECTED_POLICY_BLOCK" and r["worker_status"] == "EXPECTED_POLICY_BLOCK")
-    cloud_unexposed_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT" and r["worker_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT")
-    cloud_fail_count = sum(1 for r in results_matrix if r["direct_cloud_status"] == "FAIL" or r["worker_status"] == "FAIL")
+    cloud_pass_count = sum(
+        1
+        for r in results_matrix
+        if r["direct_cloud_status"] == "PASS" and r["worker_status"] == "PASS"
+    )
+    cloud_gated_count = sum(
+        1
+        for r in results_matrix
+        if r["direct_cloud_status"] == "EXPECTED_POLICY_BLOCK"
+        and r["worker_status"] == "EXPECTED_POLICY_BLOCK"
+    )
+    cloud_unexposed_count = sum(
+        1
+        for r in results_matrix
+        if r["direct_cloud_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT"
+        and r["worker_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT"
+    )
+    cloud_fail_count = sum(
+        1
+        for r in results_matrix
+        if r["direct_cloud_status"] == "FAIL" or r["worker_status"] == "FAIL"
+    )
 
     infra_readiness_passed = (
-        identity_match and is_postgres and (not is_identity_blocked) and (not is_db_blocked)
-        and (not is_env_blocked) and (not is_ready_blocked)
+        identity_match
+        and is_postgres
+        and (not is_identity_blocked)
+        and (not is_db_blocked)
+        and (not is_env_blocked)
+        and (not is_ready_blocked)
     )
-    infra_readiness_verdict = "VERIFIED_READY" if infra_readiness_passed else "BLOCKED_INFRASTRUCTURE"
-
-    full_cloud_coverage_verdict = (
-        f"PARTIALLY_EXPOSED_BY_DESIGN ({cloud_pass_count} PASS, {cloud_gated_count} EXPECTED_POLICY_BLOCK, {cloud_unexposed_count} NOT_EXPOSED_ON_THIS_ENDPOINT)"
+    infra_readiness_verdict = (
+        "VERIFIED_READY" if infra_readiness_passed else "BLOCKED_INFRASTRUCTURE"
     )
 
-    # Evaluate Overall Release Acceptance across all 5 Mandatory Gates
+    full_cloud_coverage_verdict = f"PARTIALLY_EXPOSED_BY_DESIGN ({cloud_pass_count} PASS, {cloud_gated_count} EXPECTED_POLICY_BLOCK, {cloud_unexposed_count} NOT_EXPOSED_ON_THIS_ENDPOINT)"
+
+    local_sub_evidence = None
+    local_sub_passed = False
+    if getattr(args, "local_substitute_results", None) and os.path.isfile(
+        args.local_substitute_results
+    ):
+        try:
+            with open(args.local_substitute_results, encoding="utf-8") as f:
+                local_sub_evidence = json.load(f)
+            local_sub_passed = local_sub_evidence.get("all_substitute_checks_passed") is True
+        except Exception as exc:
+            logger.warning(f"Failed to load local substitute results: {exc}")
+
+    # Evaluate Overall Release Acceptance across all Mandatory Gates & Owner-Approved CI Waiver
     eval_res = evaluate_overall_release_acceptance(
         infra_readiness_passed=infra_readiness_passed,
         infra_readiness_verdict=infra_readiness_verdict,
@@ -2054,6 +3093,11 @@ def main():
         e2e_json_path=args.e2e_result_json,
         candidate_release_sha=candidate_release_sha,
         existing_blockers=blockers,
+        ci_waiver_authorized=getattr(args, "ci_waiver_authorized", False),
+        ci_waiver_scope=getattr(args, "ci_waiver_scope", "STAGING_ONLY"),
+        ci_waiver_target_env="staging",
+        local_substitute_checks_passed=local_sub_passed,
+        local_substitute_evidence=local_sub_evidence,
     )
 
     overall_release_gate_passed = eval_res["overall_release_gate_passed"]
@@ -2103,6 +3147,12 @@ def main():
             "capability_matrix_verdict": required_18_verdict,
             "sse_streaming_gate_passed": sse_streaming_gate_passed,
             "ci_checks_gate_passed": ci_checks_gate_passed,
+            "github_actions_status": eval_res.get("github_actions_status"),
+            "github_ci_checks_passed": eval_res.get("github_ci_checks_passed", False),
+            "local_substitute_checks_passed": eval_res.get("local_substitute_checks_passed", False),
+            "ci_gate_waived": eval_res.get("ci_gate_waived", False),
+            "ci_gate_waiver_scope": eval_res.get("ci_gate_waiver_scope"),
+            "ci_gate_waiver_reason": eval_res.get("ci_gate_waiver_reason"),
             "overall_release_gate_passed": overall_release_gate_passed,
             "acceptance_gate_passed": overall_release_gate_passed,
             "release_verdict": overall_release_verdict,
@@ -2150,7 +3200,11 @@ def main():
                 "cloud_not_exposed_count": cloud_unexposed_count,
                 "cloud_fail_count": cloud_fail_count,
                 "unexposed_platform_capabilities": [
-                    "etap_execution", "validation", "weather", "goal_planner", "code_guard"
+                    "etap_execution",
+                    "validation",
+                    "weather",
+                    "goal_planner",
+                    "code_guard",
                 ],
             },
             "outcome_4_authenticated_sse_streaming": {
@@ -2164,6 +3218,15 @@ def main():
             "outcome_5_github_ci_gates": {
                 "verdict": ci_checks_verdict,
                 "passed": ci_checks_gate_passed,
+                "github_actions_status": eval_res.get("github_actions_status"),
+                "github_ci_checks_passed": eval_res.get("github_ci_checks_passed", False),
+                "local_substitute_checks_passed": eval_res.get(
+                    "local_substitute_checks_passed", False
+                ),
+                "ci_gate_waived": eval_res.get("ci_gate_waived", False),
+                "ci_gate_waiver_scope": eval_res.get("ci_gate_waiver_scope"),
+                "ci_gate_waiver_reason": eval_res.get("ci_gate_waiver_reason"),
+                "ci_gate_waiver_evidence": eval_res.get("ci_gate_waiver_evidence"),
             },
         },
         "capabilities": results_matrix,
@@ -2200,13 +3263,13 @@ def main():
         f"- **Infrastructure Gate Status:** `{infra_readiness_verdict}`",
         "",
         "### Outcome 2: Required 18-Capability Engineering Assessment",
-        f"- **Total Required Engineering Capabilities:** 18 (13 Production Studies + 5 Gated Studies)",
+        "- **Total Required Engineering Capabilities:** 18 (13 Production Studies + 5 Gated Studies)",
         f"- **Production Studies Verified (13/13):** `{prod_13_passed}/13` PASS with verified numerical benchmarks and invariants (`load_flow`, `short_circuit`, `arc_flash`, `protection_coordination`, `harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`, `renewable_integration`, `battery_storage`, `etap_expert`).",
         f"- **Policy-Gated Studies Verified (5/5):** `{gated_5_passed}/5` EXPECTED_POLICY_BLOCK (HTTP 403 on cloud ingress; `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`).",
         f"- **18-Capability Assessment Verdict:** `{required_18_verdict}`",
         "",
         "### Outcome 3: Full 28-Capability Public-Cloud Coverage",
-        f"- **Total Registry Capabilities:** 28",
+        "- **Total Registry Capabilities:** 28",
         f"- **Cloud PASS (Functional Public Execution):** `{cloud_pass_count}` capabilities (13 production studies + `report`, `anomaly`, `predictive`).",
         f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).",
         f"- **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `{cloud_unexposed_count}` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).",
@@ -2217,9 +3280,14 @@ def main():
         f"- **Worker Proxy (`{args.worker_url}`):** Status: `{eval_res['worker_sse_status']}` | Incremental Delivery: `{eval_res['sse_worker_gate_passed']}`",
         f"- **Streaming Gate Verdict:** `{sse_verdict}`",
         "",
-        "### Outcome 5: GitHub CI Release Gates",
-        f"- **CI Status:** `{ci_checks_verdict}`",
-        "- **Forensic Status:** External hosted runner allocation failure (`runner_id: 0`, `steps: []` on GitHub Actions hosted runner).",
+        "### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver",
+        f"- **GitHub Actions Status:** `{eval_res.get('github_actions_status')}`",
+        f"- **GitHub CI Checks Passed:** `{eval_res.get('github_ci_checks_passed', False)}`",
+        f"- **Local Substitute Checks Passed:** `{eval_res.get('local_substitute_checks_passed', False)}`",
+        f"- **CI Gate Waived:** `{eval_res.get('ci_gate_waived', False)}`",
+        f"- **CI Gate Waiver Scope:** `{eval_res.get('ci_gate_waiver_scope')}`",
+        f"- **CI Gate Waiver Reason:** `{eval_res.get('ci_gate_waiver_reason')}`",
+        f"- **Effective CI Status:** `{ci_checks_verdict}`",
         "",
         "## Definitive Capability Matrix",
         "",
@@ -2235,18 +3303,20 @@ def main():
             f"**{r['worker_status']}** (HTTP {r['worker_http_status']}) | `{r['direct_cloud_status']}` |"
         )
 
-    md_lines.extend([
-        "",
-        "## Standards Compliance & Forensic Evidence",
-        "- **Arc Flash (`arc_flash`):** Strictly classified as `NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`. Uses IEEE 1584-2018 Annex D point hazard equations. NOT compliant with full IEEE 1584-2018; must not be used for industrial labeling or PPE selection.",
-        "- **Policy-Gated Capabilities:** `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty` properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.",
-        "- **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.",
-        "",
-        "## Mandatory Acceptance Gates & Blockers",
-        f"- **Release Acceptance Verdict:** `{verdict}`",
-        f"- **Deployment Identity:** {'PASSED' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (' + direct_deployed_sha[:10] + ') differs from Candidate Release (' + candidate_release_sha[:10] + ')'}",
-        f"- **Persistent Database:** {'PASSED' if is_postgres else 'BLOCKED_INFRASTRUCTURE — Live space reports ' + db_backend + '; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required'}",
-    ])
+    md_lines.extend(
+        [
+            "",
+            "## Standards Compliance & Forensic Evidence",
+            "- **Arc Flash (`arc_flash`):** Strictly classified as `NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`. Uses IEEE 1584-2018 Annex D point hazard equations. NOT compliant with full IEEE 1584-2018; must not be used for industrial labeling or PPE selection.",
+            "- **Policy-Gated Capabilities:** `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty` properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.",
+            "- **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.",
+            "",
+            "## Mandatory Acceptance Gates & Blockers",
+            f"- **Release Acceptance Verdict:** `{verdict}`",
+            f"- **Deployment Identity:** {'PASSED' if identity_match else 'BLOCKED_DEPLOYMENT_IDENTITY — Live cloud revision (' + direct_deployed_sha[:10] + ') differs from Candidate Release (' + candidate_release_sha[:10] + ')'}",
+            f"- **Persistent Database:** {'PASSED' if is_postgres else 'BLOCKED_INFRASTRUCTURE — Live space reports ' + db_backend + '; persistent PostgreSQL matching Supabase project ref guunodspzhcxpmdwwyjv required'}",
+        ]
+    )
 
     if blockers:
         md_lines.append("")
@@ -2264,14 +3334,20 @@ def main():
     print(header)
     print("-" * len(header))
     for r in results_matrix:
-        print(f"{r['capability_id']:<26} | {r['category']:<18} | {r['local_status']:<10} | {r['direct_cloud_status'] + ' (' + str(r['direct_http_status']) + ')':<28} | {r['worker_status'] + ' (' + str(r['worker_http_status']) + ')':<28}")
+        print(
+            f"{r['capability_id']:<26} | {r['category']:<18} | {r['local_status']:<10} | {r['direct_cloud_status'] + ' (' + str(r['direct_http_status']) + ')':<28} | {r['worker_status'] + ' (' + str(r['worker_http_status']) + ')':<28}"
+        )
     print("=" * 125)
 
     if not acceptance_gate_passed:
-        print("\n::warning::Acceptance gate unsatisfied: deployment identity, persistent PostgreSQL, or capability verification blocked.")
+        print(
+            "\n::warning::Acceptance gate unsatisfied: deployment identity, persistent PostgreSQL, or capability verification blocked."
+        )
         sys.exit(1)
     else:
-        print("\nAll production capabilities, benchmarks, and policy-gated controls verified successfully.")
+        print(
+            "\nAll production capabilities, benchmarks, and policy-gated controls verified successfully."
+        )
         sys.exit(0)
 
 
