@@ -71,6 +71,22 @@ def validate_sha(sha: str) -> str:
     return sha
 
 
+def get_current_git_head() -> str:
+    """Retrieve full 40-character commit SHA of local git HEAD."""
+    try:
+        import subprocess
+        res = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=str(Path(__file__).resolve().parent.parent),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
 def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
     """Probe public /healthz endpoint and verify environment is explicitly present and exactly staging."""
     resp = client.get(f"{base_url}/healthz")
@@ -405,14 +421,28 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 return {
                     "target": base_url,
                     "status": "DIAGNOSTIC_PASS",
+                    "http_status": 200,
+                    "content_type": "",
                     "health": True,
                     "ready": True,
                     "version_sha": sha,
+                    "tested_runtime_sha": sha,
+                    "runtime_candidate_sha": sha,
+                    "verification_harness_sha": get_current_git_head(),
+                    "environment": env_desc,
+                    "database": db_desc,
                     "study_success": True,
                     "unauth_status": unauth_status,
                     "user_authenticated": False,
                     "sse_skipped": True,
                     "sse_status": "SKIPPED",
+                    "sse_incremental": False,
+                    "sse_chunks": 0,
+                    "sse_duration_sec": 0.0,
+                    "arrival_offsets_sec": [],
+                    "sse_buffered": False,
+                    "terminal_event_verified": False,
+                    "blocker": "Diagnostic mode without user JWT session",
                 }
             raise AssertionError(
                 "BLOCKED_AUTHENTICATION: Authenticated /api/v1/chat/stream requires a valid user session (JWT Bearer token). "
@@ -435,9 +465,14 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
             return {
                 "target": base_url,
                 "status": "BLOCKED",
+                "http_status": 503,
+                "content_type": "application/json",
                 "health": True,
                 "ready": True,
                 "version_sha": sha,
+                "tested_runtime_sha": sha,
+                "runtime_candidate_sha": sha,
+                "verification_harness_sha": get_current_git_head(),
                 "environment": env_desc,
                 "database": db_desc,
                 "study_success": True,
@@ -447,42 +482,73 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
                 "sse_status": "BLOCKED",
                 "sse_chunks": 0,
                 "sse_duration_sec": 0.0,
+                "arrival_offsets_sec": [],
+                "sse_buffered": False,
                 "terminal_event_verified": False,
                 "blocker": sse_body,
                 "sse_blocked_prerequisite": sse_body,
             }
 
         total_time = timings[-1] - timings[0] if len(timings) > 1 else 0.0
+        is_incremental_valid = is_incremental and len(timings) >= 2 and total_time >= 0.10
         status_label = (
             "PASS (INCREMENTAL REAL-TIME STREAMING)"
-            if is_incremental
+            if is_incremental_valid
             else "BUFFERED (NON-INCREMENTAL)"
         )
         print(f"  [4/5] /api/v1/chat/stream (Auth SSE): {status_label}")
         print(f"        Chunks received: {len(timings)}, Total stream span: {total_time:.3f}s")
         print(f"        Arrival offsets: {[round(t, 3) for t in timings[:6]]}...")
 
-        if not is_incremental:
-            raise AssertionError(
-                f"SSE acceptance test defect detected: stream was BUFFERED (total span {total_time:.3f}s < 0.10s, "
-                f"chunks={len(timings)}). Non-incremental or buffered responses cannot pass the staging release gate."
-            )
+        if not is_incremental_valid:
+            return {
+                "target": base_url,
+                "status": "FAIL",
+                "http_status": 200,
+                "content_type": "text/event-stream",
+                "health": True,
+                "ready": True,
+                "version_sha": sha,
+                "tested_runtime_sha": sha,
+                "runtime_candidate_sha": sha,
+                "verification_harness_sha": get_current_git_head(),
+                "environment": env_desc,
+                "database": db_desc,
+                "study_success": True,
+                "unauth_status": unauth_status,
+                "user_authenticated": bool(user_token),
+                "sse_incremental": False,
+                "sse_status": "FAIL",
+                "sse_chunks": len(timings),
+                "sse_duration_sec": round(total_time, 4),
+                "arrival_offsets_sec": [round(t, 4) for t in timings],
+                "sse_buffered": True,
+                "terminal_event_verified": True,
+                "blocker": f"SSE stream was BUFFERED (total span {total_time:.3f}s < 0.10s, chunks={len(timings)})",
+            }
 
         return {
             "target": base_url,
             "status": "PASS",
+            "http_status": 200,
+            "content_type": "text/event-stream",
             "health": True,
             "ready": True,
             "version_sha": sha,
+            "tested_runtime_sha": sha,
+            "runtime_candidate_sha": sha,
+            "verification_harness_sha": get_current_git_head(),
             "environment": env_desc,
             "database": db_desc,
             "study_success": True,
             "unauth_status": unauth_status,
             "user_authenticated": bool(user_token),
-            "sse_incremental": is_incremental,
+            "sse_incremental": True,
             "sse_status": "PASS",
             "sse_chunks": len(timings),
-            "sse_duration_sec": total_time,
+            "sse_duration_sec": round(total_time, 4),
+            "arrival_offsets_sec": [round(t, 4) for t in timings],
+            "sse_buffered": False,
             "terminal_event_verified": True,
             "blocker": None,
         }
@@ -511,6 +577,16 @@ def main():
         "--sha",
         default=os.environ.get("DEPLOY_SHA", ""),
         help="Expected commit SHA (defaults to DEPLOY_SHA env var)",
+    )
+    parser.add_argument(
+        "--runtime-sha",
+        default=None,
+        help="Expected runtime commit SHA running on the remote instance (defaults to --sha)",
+    )
+    parser.add_argument(
+        "--harness-sha",
+        default=None,
+        help="Commit SHA of verification harness test suite (defaults to git rev-parse HEAD)",
     )
     parser.add_argument(
         "--api-key",
@@ -556,6 +632,13 @@ def main():
     )
 
     args = parser.parse_args()
+
+    harness_sha = getattr(args, "harness_sha", None) or get_current_git_head()
+    runtime_sha = getattr(args, "runtime_sha", None) or getattr(args, "sha", "")
+    if getattr(args, "runtime_sha", None) and not getattr(args, "sha", None):
+        args.sha = args.runtime_sha
+    elif not getattr(args, "sha", None):
+        args.sha = runtime_sha
 
     targets: List[str] = []
     if args.direct_url:
@@ -613,7 +696,24 @@ def main():
             endpoint_results[key_name] = {
                 "target": target,
                 "status": "FAIL",
+                "http_status": None,
+                "content_type": None,
+                "health": False,
+                "ready": False,
+                "version_sha": None,
+                "tested_runtime_sha": None,
+                "runtime_candidate_sha": runtime_sha,
+                "verification_harness_sha": harness_sha,
+                "user_authenticated": False,
+                "sse_status": "FAIL",
+                "sse_incremental": False,
+                "sse_chunks": 0,
+                "sse_duration_sec": 0.0,
+                "arrival_offsets_sec": [],
+                "sse_buffered": False,
+                "terminal_event_verified": False,
                 "error": str(exc),
+                "blocker": str(exc),
             }
             all_blockers.append(f"{key_name}: {exc}")
 
@@ -625,8 +725,11 @@ def main():
         "e2e_acceptance_metadata": {
             "test_suite": "AhmedETAP Staging Capability & SSE Verification Probe",
             "execution_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "candidate_release_sha": getattr(args, "sha", ""),
-            "tested_source_sha": getattr(args, "sha", ""),
+            "candidate_release_sha": runtime_sha,
+            "runtime_candidate_sha": runtime_sha,
+            "tested_runtime_sha": runtime_sha,
+            "tested_source_sha": runtime_sha,
+            "verification_harness_sha": harness_sha,
             "require_login": getattr(args, "require_login", False),
             "overall_status": overall_status,
             "overall_e2e_gate_passed": overall_e2e_gate_passed,
