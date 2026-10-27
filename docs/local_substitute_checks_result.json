@@ -7,20 +7,20 @@
   "candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
   "tested_runtime_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
   "tested_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-  "tested_source_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-  "verification_harness_sha": "ceecbc20bad073614d28b2bb1cbeb7760a7a4ab3",
-  "execution_timestamp": "2026-10-27T09:56:57.484713+00:00",
-  "start_time": "2026-10-27T09:56:57.484713+00:00",
-  "end_time": "2026-10-27T10:03:40.997373+00:00",
+  "tested_source_sha": "61651bdbf0d85b926643e8f9ca61d6c5cc09356b",
+  "verification_harness_sha": "61651bdbf0d85b926643e8f9ca61d6c5cc09356b",
+  "execution_timestamp": "2026-10-27T11:11:28.643676+00:00",
+  "start_time": "2026-10-27T11:11:28.643676+00:00",
+  "end_time": "2026-10-27T11:15:47.257678+00:00",
   "all_substitute_checks_passed": true,
-  "total_tests": 143,
-  "passed_tests": 143,
+  "total_tests": 158,
+  "passed_tests": 158,
   "failed_tests": 0,
   "skipped_tests": 0,
   "exit_code": 0,
   "summary": {
-    "total_tests": 143,
-    "passed": 143,
+    "total_tests": 158,
+    "passed": 158,
     "failed": 0,
     "skipped": 0,
     "exit_code": 0
@@ -30,72 +30,84 @@
       "count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_overall_release_acceptance.py": {
-      "count": 27,
-      "passed": 27,
+      "count": 41,
+      "passed": 41,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_ci_check_evaluator.py": {
       "count": 11,
       "passed": 11,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_capabilities_matrix_acceptance_gate.py": {
       "count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_ingress_preflight_independent.py": {
       "count": 13,
       "passed": 13,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_staging_cloud_gate_zero_requests.py": {
       "count": 16,
       "passed": 16,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_verify_sse_stream.py": {
       "count": 9,
       "passed": 9,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_staging_e2e_zero_requests.py": {
       "count": 14,
       "passed": 14,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_staging_multi_tenant_isolation.py": {
       "count": 4,
       "passed": 4,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_staging_db_guards.py": {
       "count": 23,
       "passed": 23,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_staging_database_resolution.py": {
       "count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     "tests/test_hf_staging_deploy_guard.py": {
-      "count": 8,
-      "passed": 8,
+      "count": 9,
+      "passed": 9,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     }
   },
@@ -105,13 +117,15 @@
       "tests_count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
       "file": "tests/test_overall_release_acceptance.py",
-      "tests_count": 27,
-      "passed": 27,
+      "tests_count": 41,
+      "passed": 41,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -119,6 +133,7 @@
       "tests_count": 11,
       "passed": 11,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -126,6 +141,7 @@
       "tests_count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -133,6 +149,7 @@
       "tests_count": 13,
       "passed": 13,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -140,6 +157,7 @@
       "tests_count": 16,
       "passed": 16,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -147,6 +165,7 @@
       "tests_count": 9,
       "passed": 9,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -154,6 +173,7 @@
       "tests_count": 14,
       "passed": 14,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -161,6 +181,7 @@
       "tests_count": 4,
       "passed": 4,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -168,6 +189,7 @@
       "tests_count": 23,
       "passed": 23,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
@@ -175,18 +197,21 @@
       "tests_count": 6,
       "passed": 6,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
       "file": "tests/test_hf_staging_deploy_guard.py",
-      "tests_count": 8,
-      "passed": 8,
+      "tests_count": 9,
+      "passed": 9,
       "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     }
   ],
   "commands_run": [
-    "pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v"
+    "C:\\Users\\EWS-01\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
   ],
+  "violations": [],
   "reason": "GitHub Actions hosted-runner quota exhausted on account; owner authorized transparent local substitute verification for Staging gate."
 }

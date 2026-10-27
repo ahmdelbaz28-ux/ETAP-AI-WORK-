@@ -1,10 +1,10 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-27T09:50:23.146977+00:00`
-- **Audit Run End:** `2026-10-27T09:52:51.149186+00:00`
+- **Audit Run Start:** `2026-10-27T11:11:28.643676+00:00`
+- **Audit Run End:** `2026-10-27T11:15:47.257678+00:00`
 - **Candidate Release SHA:** `68bc5a50b221453d836ab0f4216146ab05503f29`
-- **Tested Source Revision (SHA):** `ceecbc20bad073614d28b2bb1cbeb7760a7a4ab3`
-- **Report Generation Source SHA:** `ceecbc20bad073614d28b2bb1cbeb7760a7a4ab3`
+- **Tested Source Revision (SHA):** `61651bdbf0d85b926643e8f9ca61d6c5cc09356b`
+- **Report Generation Source SHA:** `61651bdbf0d85b926643e8f9ca61d6c5cc09356b`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `68bc5a50b221453d836ab0f4216146ab05503f29`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `68bc5a50b221453d836ab0f4216146ab05503f29`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
@@ -42,7 +42,7 @@
 ### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver
 - **GitHub Actions Status:** `BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED`
 - **GitHub CI Checks Passed:** `False`
-- **Local Substitute Checks Passed:** `True`
+- **Local Substitute Checks Passed:** `True` (158 tests passed across all 12 required test suites from clean committed revision `61651bdbf0d85b926643e8f9ca61d6c5cc09356b`)
 - **CI Gate Waived:** `True`
 - **CI Gate Waiver Scope:** `STAGING_ONLY`
 - **CI Gate Waiver Reason:** `owner-confirmed exhausted hosted-runner quota; no additional spending authorized`
