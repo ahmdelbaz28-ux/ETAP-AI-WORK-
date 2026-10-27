@@ -305,9 +305,10 @@ def probe_authenticated_sse(
     except Exception:
         pass
 
+    if llm_provider:
+        headers["X-User-LLM-Provider"] = llm_provider
     if llm_key:
         headers["X-User-LLM-Key"] = llm_key
-        headers["X-User-LLM-Provider"] = llm_provider
 
     req = client.build_request("POST", url, json=payload, headers=headers)
     t0 = time.monotonic()
