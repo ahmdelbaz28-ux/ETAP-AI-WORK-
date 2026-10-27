@@ -30,6 +30,72 @@ def _on_rm_error(func, path, exc_info):
         pass
 
 
+_HEX_40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+
+
+def verify_target_space(space_name: str) -> None:
+    """Ensure target space is strictly the staging space and not production or invalid."""
+    s = (space_name or "").strip()
+    if PROD_SPACE.lower() in s.lower():
+        raise RuntimeError(f"CRITICAL: Prohibited target space! Cannot deploy to production Space: {space_name}")
+    if s.lower() != TARGET_SPACE.lower():
+        raise RuntimeError(f"CRITICAL: Target Space must be strictly '{TARGET_SPACE}', received: '{space_name}'")
+
+
+def verify_clean_working_tree(repo_root: Path) -> None:
+    """Ensure working tree is completely clean before staging or deployment."""
+    res = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if res.stdout.strip():
+        raise RuntimeError(
+            "Refusing to stage/deploy: working tree has uncommitted or untracked changes. "
+            "Working tree must be 100% clean."
+        )
+
+
+def verify_staging_branch_context(repo_root: Path) -> str:
+    """Ensure deployment is executed from allowed staging branch and never main."""
+    res = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    branch = res.stdout.strip()
+    if branch == "main":
+        raise RuntimeError(
+            "CRITICAL: Staging deployment directly from 'main' branch is prohibited. "
+            "Deployments must originate from dedicated staging feature branch."
+        )
+    return branch
+
+
+def verify_candidate_sha_matches_head(repo_root: Path, requested_sha: str | None) -> str:
+    """Ensure candidate SHA matches actual git HEAD exactly and is valid 40-char hex."""
+    head_sha = get_current_git_head(repo_root)
+    if not _HEX_40_RE.match(head_sha):
+        raise ValueError(f"git HEAD SHA '{head_sha}' is not a valid 40-character hexadecimal string")
+
+    if requested_sha and requested_sha.strip():
+        req_clean = requested_sha.strip().lower()
+        if not _HEX_40_RE.match(req_clean):
+            raise ValueError(
+                f"Requested candidate SHA '{requested_sha}' is not a valid 40-character hexadecimal string"
+            )
+        if req_clean != head_sha.lower():
+            raise RuntimeError(
+                f"Candidate SHA mismatch! Requested SHA '{req_clean}' does not match "
+                f"actual git HEAD '{head_sha.lower()}'. Staging context must strictly match the tree at candidate SHA."
+            )
+    return head_sha
+
+
 def get_current_git_head(repo_root: Path) -> str:
     """Retrieve full 40-character commit SHA of git HEAD."""
     res = subprocess.run(
@@ -167,6 +233,7 @@ def push_to_staging_space(repo_root: Path, stage_dir: Path, candidate_sha: str, 
         commit_msg = f"deploy(staging): candidate release {candidate_sha}"
         subprocess.run(["git", "-C", str(clone_dir), "commit", "-m", commit_msg], check=True)
 
+        verify_target_space(TARGET_SPACE)
         print(f"Pushing candidate release {candidate_sha[:10]} to dedicated Space {TARGET_SPACE}...")
         push_res = subprocess.run(["git", "-C", str(clone_dir), "push", "origin", "main"], capture_output=True, text=True)
         if push_res.returncode != 0:
@@ -184,10 +251,17 @@ def main() -> int:
     parser.add_argument("--sha", default=None, help="Explicit candidate commit SHA (defaults to git rev-parse HEAD)")
     parser.add_argument("--token", default=None, help="Staging HF write token (defaults to STAGING_HF_TOKEN env var)")
     parser.add_argument("--dry-run", action="store_true", help="Stage build context and verify drift without pushing")
+    parser.add_argument("--allow-dirty", action="store_true", help="Allow uncommitted changes in dry-run mode")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
-    candidate_sha = args.sha or get_current_git_head(repo_root)
+
+    # Enforce staging guards
+    if not (args.dry_run and args.allow_dirty):
+        verify_clean_working_tree(repo_root)
+
+    verify_staging_branch_context(repo_root)
+    candidate_sha = verify_candidate_sha_matches_head(repo_root, args.sha)
 
     token = args.token or os.environ.get("STAGING_HF_TOKEN", "").strip()
     if not token and not args.dry_run:

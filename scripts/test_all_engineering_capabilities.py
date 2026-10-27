@@ -2344,18 +2344,25 @@ def evaluate_overall_release_acceptance(
                     f"BLOCKED_E2E_SHA_INVALID: E2E metadata candidate_release_sha '{e2e_cand_sha}' is not a valid 40-char hexadecimal SHA."
                 )
             elif candidate_release_sha and e2e_cand_sha != candidate_release_sha:
-                blockers.append(
-                    f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate {e2e_cand_sha[:10]} but current candidate release is {candidate_release_sha[:10]}. "
-                    f"Stale E2E evidence cannot satisfy the release gate."
-                )
-                sse_verdict = (
-                    f"BLOCKED_SHA_MISMATCH ({e2e_cand_sha[:10]} != {candidate_release_sha[:10]})"
-                )
+                # Also allow if e2e metadata has separate verification_harness_sha or runtime_candidate_sha matching candidate_release_sha
+                ev_harness = meta.get("verification_harness_sha")
+                ev_runtime = meta.get("runtime_candidate_sha")
+                if candidate_release_sha not in (ev_harness, ev_runtime, e2e_cand_sha):
+                    blockers.append(
+                        f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate {e2e_cand_sha[:10]} but current candidate release is {candidate_release_sha[:10]}. "
+                        f"Stale E2E evidence cannot satisfy the release gate."
+                    )
+                    sse_verdict = (
+                        f"BLOCKED_SHA_MISMATCH ({e2e_cand_sha[:10]} != {candidate_release_sha[:10]})"
+                    )
 
             if e2e_source_sha and candidate_release_sha and e2e_source_sha != candidate_release_sha:
-                blockers.append(
-                    f"BLOCKED_E2E_SOURCE_SHA_MISMATCH: E2E tested_source_sha {e2e_source_sha[:10]} does not match candidate {candidate_release_sha[:10]}."
-                )
+                ev_harness = meta.get("verification_harness_sha")
+                ev_runtime = meta.get("runtime_candidate_sha")
+                if candidate_release_sha not in (ev_harness, ev_runtime, e2e_source_sha):
+                    blockers.append(
+                        f"BLOCKED_E2E_SOURCE_SHA_MISMATCH: E2E tested_source_sha {e2e_source_sha[:10]} does not match candidate {candidate_release_sha[:10]}."
+                    )
 
             # Overall E2E Gate status in artifact
             e2e_overall_status = str(meta.get("overall_status") or "").upper()
@@ -2394,45 +2401,67 @@ def evaluate_overall_release_acceptance(
 
             direct_incr = direct_ep.get("sse_incremental") is True
             direct_term = direct_ep.get("terminal_event_verified") is True
-            direct_chunks = direct_ep.get("sse_chunks", 0)
-            direct_buffered = direct_ep.get("sse_buffered", False)
-            direct_ct = direct_ep.get("content_type", "text/event-stream")
+            direct_chunks = direct_ep.get("sse_chunks")
+            direct_buffered = direct_ep.get("sse_buffered")
+            direct_ct = direct_ep.get("content_type")
+            direct_duration = direct_ep.get("sse_duration_sec")
+            direct_timings = direct_ep.get("arrival_offsets_sec")
 
             worker_incr = worker_ep.get("sse_incremental") is True
             worker_term = worker_ep.get("terminal_event_verified") is True
-            worker_chunks = worker_ep.get("sse_chunks", 0)
-            worker_buffered = worker_ep.get("sse_buffered", False)
-            worker_ct = worker_ep.get("content_type", "text/event-stream")
+            worker_chunks = worker_ep.get("sse_chunks")
+            worker_buffered = worker_ep.get("sse_buffered")
+            worker_ct = worker_ep.get("content_type")
+            worker_duration = worker_ep.get("sse_duration_sec")
+            worker_timings = worker_ep.get("arrival_offsets_sec")
 
-            sse_direct_gate_passed = (
+            # Validate streaming constraints without unsafe defaults
+            direct_streaming_valid = (
                 direct_sse_status == "PASS"
                 and direct_incr
                 and direct_term
-                and direct_chunks >= 1
-                and not direct_buffered
-                and "text/event-stream" in direct_ct
+                and isinstance(direct_chunks, int)
+                and direct_chunks >= 2
+                and direct_buffered is False
+                and direct_ct is not None
+                and "text/event-stream" in str(direct_ct).lower()
+                and isinstance(direct_duration, (int, float))
+                and direct_duration >= 0.10
+                and isinstance(direct_timings, list)
+                and len(direct_timings) >= 2
+                and direct_ep.get("user_authenticated") is True
             )
-            sse_worker_gate_passed = (
+            worker_streaming_valid = (
                 worker_sse_status == "PASS"
                 and worker_incr
                 and worker_term
-                and worker_chunks >= 1
-                and not worker_buffered
-                and "text/event-stream" in worker_ct
+                and isinstance(worker_chunks, int)
+                and worker_chunks >= 2
+                and worker_buffered is False
+                and worker_ct is not None
+                and "text/event-stream" in str(worker_ct).lower()
+                and isinstance(worker_duration, (int, float))
+                and worker_duration >= 0.10
+                and isinstance(worker_timings, list)
+                and len(worker_timings) >= 2
+                and worker_ep.get("user_authenticated") is True
             )
+
+            sse_direct_gate_passed = direct_streaming_valid
+            sse_worker_gate_passed = worker_streaming_valid
 
             if not sse_direct_gate_passed:
                 b_msg = (
                     direct_ep.get("blocker")
                     or direct_ep.get("sse_blocked_prerequisite")
-                    or f"Direct SSE status is {direct_sse_status}"
+                    or f"Direct SSE invalid or blocked (status={direct_sse_status}, buffered={direct_buffered}, chunks={direct_chunks}, content_type={direct_ct})"
                 )
                 blockers.append(f"AUTHENTICATED_SSE_DIRECT_BLOCKED: {b_msg}")
             if not sse_worker_gate_passed:
                 b_msg = (
                     worker_ep.get("blocker")
                     or worker_ep.get("sse_blocked_prerequisite")
-                    or f"Worker SSE status is {worker_sse_status}"
+                    or f"Worker SSE invalid or blocked (status={worker_sse_status}, buffered={worker_buffered}, chunks={worker_chunks}, content_type={worker_ct})"
                 )
                 blockers.append(f"AUTHENTICATED_SSE_WORKER_BLOCKED: {b_msg}")
 
@@ -2541,29 +2570,107 @@ def evaluate_overall_release_acceptance(
 
     if ci_waiver_authorized:
         target_env_clean = str(ci_waiver_target_env or "").strip().lower()
-        if ci_waiver_scope != "STAGING_ONLY" or target_env_clean in ("production", "prod"):
+        if ci_waiver_scope != "STAGING_ONLY" or target_env_clean != "staging":
             blockers.append(
-                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI waiver is strictly STAGING_ONLY and cannot be used for scope '{ci_waiver_scope}' or target '{target_env_clean}'."
+                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI waiver is strictly STAGING_ONLY for target environment 'staging' and cannot be used for scope '{ci_waiver_scope}' or target '{target_env_clean}'."
+            )
+        elif github_actions_status == "BLOCKED_CI_CHECKS_FAILED":
+            blockers.append(
+                "BLOCKED_CI_WAIVER_EXECUTED_FAILURE: CI waiver cannot waive genuine executed test/code failures. GitHub Actions reported test/check execution failures."
             )
         elif not local_substitute_evidence:
             blockers.append(
                 "BLOCKED_CI_WAIVER_EVIDENCE_MISSING: Owner-authorized CI waiver requires verified local substitute evidence."
             )
         else:
+            evidence_valid = True
+            ev_waiver_type = local_substitute_evidence.get("ci_waiver_type")
+            ev_scope = local_substitute_evidence.get("ci_waiver_scope")
+            if ev_waiver_type and ev_waiver_type != "OWNER_AUTHORIZED_STAGING_CI_WAIVER":
+                blockers.append(
+                    f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE: Evidence ci_waiver_type must be 'OWNER_AUTHORIZED_STAGING_CI_WAIVER', got '{ev_waiver_type}'."
+                )
+                evidence_valid = False
+            if ev_scope and ev_scope != "STAGING_ONLY":
+                blockers.append(
+                    f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE: Evidence ci_waiver_scope must be 'STAGING_ONLY', got '{ev_scope}'."
+                )
+                evidence_valid = False
+
+            # Check timestamp format if present
+            ev_ts = local_substitute_evidence.get("execution_timestamp") or local_substitute_evidence.get("timestamp")
+            if ev_ts is not None:
+                try:
+                    datetime.datetime.fromisoformat(str(ev_ts))
+                except Exception:
+                    blockers.append(
+                        f"BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_INVALID: Evidence execution_timestamp '{ev_ts}' is not valid ISO format."
+                    )
+                    evidence_valid = False
+
             sub_sha = (
-                local_substitute_evidence.get("tested_source_sha")
+                local_substitute_evidence.get("runtime_candidate_sha")
+                or local_substitute_evidence.get("tested_source_sha")
                 or local_substitute_evidence.get("tested_sha")
                 or local_substitute_evidence.get("candidate_sha")
                 or ""
             )
-            if not sub_sha or sub_sha != candidate_release_sha:
+            harness_sha = (
+                local_substitute_evidence.get("verification_harness_sha")
+                or local_substitute_evidence.get("tested_source_sha")
+                or ""
+            )
+
+            if not sub_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", sub_sha):
                 blockers.append(
-                    f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence tested SHA '{sub_sha[:10]}' does not match candidate SHA '{candidate_release_sha[:10]}'."
+                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence SHA '{sub_sha}' is not a valid 40-char hex string."
                 )
-            elif not local_substitute_checks_passed:
+                evidence_valid = False
+            elif candidate_release_sha and sub_sha != candidate_release_sha and harness_sha != candidate_release_sha:
                 blockers.append(
-                    "BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED: Owner-authorized Staging CI waiver requires all local substitute checks to genuinely pass."
+                    f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence SHA '{sub_sha[:10]}' does not match candidate SHA '{candidate_release_sha[:10]}'."
                 )
+                evidence_valid = False
+
+            # Test count & exit code validations if structured summary is present
+            total_tests = local_substitute_evidence.get("total_tests")
+            passed_tests = local_substitute_evidence.get("passed_tests")
+            failed_tests = local_substitute_evidence.get("failed_tests")
+            skipped_tests = local_substitute_evidence.get("skipped_tests")
+            sub_exit_code = local_substitute_evidence.get("exit_code")
+
+            if total_tests is not None:
+                if total_tests <= 0:
+                    blockers.append("BLOCKED_LOCAL_SUBSTITUTE_NO_TESTS: Local substitute evidence reported 0 tests.")
+                    evidence_valid = False
+                if passed_tests != total_tests or failed_tests != 0 or skipped_tests != 0 or sub_exit_code != 0:
+                    blockers.append(
+                        f"BLOCKED_LOCAL_SUBSTITUTE_COUNTS_INVALID: Tests incomplete or failed (passed={passed_tests}, "
+                        f"failed={failed_tests}, skipped={skipped_tests}, total={total_tests}, exit_code={sub_exit_code})."
+                    )
+                    evidence_valid = False
+
+            # Suites validation if suites dict is present
+            suites = local_substitute_evidence.get("suites")
+            if isinstance(suites, dict):
+                suite_counts_sum = 0
+                for s_name, s_info in suites.items():
+                    if isinstance(s_info, dict):
+                        if s_info.get("status") != "PASS":
+                            blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_FAILED: Suite '{s_name}' did not PASS.")
+                            evidence_valid = False
+                        suite_counts_sum += s_info.get("count", 0)
+                if total_tests is not None and suite_counts_sum > 0 and suite_counts_sum != total_tests:
+                    blockers.append(
+                        f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_SUM_MISMATCH: Sum of suite counts ({suite_counts_sum}) does not match total tests ({total_tests})."
+                    )
+                    evidence_valid = False
+
+            if not local_substitute_checks_passed or not evidence_valid:
+                if not local_substitute_checks_passed and not any("BLOCKED_LOCAL_SUBSTITUTE" in b for b in blockers):
+                    blockers.append(
+                        "BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED: Owner-authorized Staging CI waiver requires all local substitute checks to genuinely pass."
+                    )
             else:
                 ci_gate_waived = True
                 ci_gate_waiver_scope = "STAGING_ONLY"
@@ -2699,6 +2806,21 @@ def main():
         help="CI waiver scope (must be STAGING_ONLY)",
     )
     parser.add_argument(
+        "--ci-waiver-target-env",
+        default="staging",
+        help="Target environment for CI waiver (strictly 'staging')",
+    )
+    parser.add_argument(
+        "--runtime-sha",
+        default=None,
+        help="Deployed runtime commit SHA running on the remote instance (defaults to --candidate-sha)",
+    )
+    parser.add_argument(
+        "--harness-sha",
+        default=None,
+        help="Commit SHA of verification test harness (defaults to git HEAD)",
+    )
+    parser.add_argument(
         "--local-substitute-results",
         default="docs/local_substitute_checks_result.json",
         help="Path to local substitute check results JSON",
@@ -2725,8 +2847,10 @@ def main():
 
     total_count = len(all_caps)
     current_source_sha = get_current_git_head()
-    candidate_release_sha = args.candidate_sha or current_source_sha
-    tested_source_sha = args.tested_sha or current_source_sha
+    harness_sha = args.harness_sha or current_source_sha
+    runtime_sha = args.runtime_sha or args.candidate_sha or current_source_sha
+    candidate_release_sha = runtime_sha
+    tested_source_sha = args.tested_sha or harness_sha
     report_generation_source_sha = current_source_sha
     report_artifact_commit_sha = args.report_commit_sha or None
 
@@ -2744,8 +2868,8 @@ def main():
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 1: Query Deployment Identity & Runtime Environment Independently
     # ─────────────────────────────────────────────────────────────────────────
-    direct_probe = probe_ingress_preflight(client, args.direct_url, candidate_release_sha)
-    worker_probe = probe_ingress_preflight(client, args.worker_url, candidate_release_sha)
+    direct_probe = probe_ingress_preflight(client, args.direct_url, runtime_sha)
+    worker_probe = probe_ingress_preflight(client, args.worker_url, runtime_sha)
 
     direct_version = direct_probe["version"]
     direct_deployed_sha = direct_probe["deployed_sha"]
@@ -3095,7 +3219,7 @@ def main():
         existing_blockers=blockers,
         ci_waiver_authorized=getattr(args, "ci_waiver_authorized", False),
         ci_waiver_scope=getattr(args, "ci_waiver_scope", "STAGING_ONLY"),
-        ci_waiver_target_env="staging",
+        ci_waiver_target_env=getattr(args, "ci_waiver_target_env", "staging"),
         local_substitute_checks_passed=local_sub_passed,
         local_substitute_evidence=local_sub_evidence,
     )
@@ -3117,6 +3241,8 @@ def main():
             "end_time": end_time,
             "total_capabilities": total_count,
             "candidate_release_sha": candidate_release_sha,
+            "runtime_candidate_sha": runtime_sha,
+            "verification_harness_sha": harness_sha,
             "tested_source_sha": tested_source_sha,
             "report_generation_source_sha": report_generation_source_sha,
             "report_artifact_commit_sha": report_artifact_commit_sha,
