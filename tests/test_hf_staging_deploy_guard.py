@@ -71,6 +71,18 @@ def test_verify_staging_branch_context_rejects_main():
             verify_staging_branch_context(Path("."))
 
 
+def test_verify_staging_branch_context_rejects_unauthorized_non_main():
+    with patch("subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            returncode=0,
+            stdout="feature/unauthorized-branch\n",
+            stderr="",
+        )
+        with pytest.raises(RuntimeError, match="is not authorized for staging deployment"):
+            verify_staging_branch_context(Path("."))
+
+
 def test_verify_candidate_sha_matches_head_success():
     valid_sha = "0123456789abcdef0123456789abcdef01234567"
     with patch("scripts.stage_and_push_to_staging_hf.get_current_git_head", return_value=valid_sha):
