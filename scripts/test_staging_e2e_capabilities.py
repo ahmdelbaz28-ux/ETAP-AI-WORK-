@@ -728,7 +728,7 @@ def main():
             "candidate_release_sha": runtime_sha,
             "runtime_candidate_sha": runtime_sha,
             "tested_runtime_sha": runtime_sha,
-            "tested_source_sha": runtime_sha,
+            "tested_source_sha": harness_sha,
             "verification_harness_sha": harness_sha,
             "require_login": getattr(args, "require_login", False),
             "overall_status": overall_status,
