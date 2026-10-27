@@ -117,7 +117,7 @@ def make_valid_e2e_json(
         "worker_sse_passed": final_worker_sse_passed,
     }
     if include_tested_source_sha:
-        meta["tested_source_sha"] = tested_source_sha or sha
+        meta["tested_source_sha"] = tested_source_sha or verification_harness_sha or sha
     if include_timestamp:
         meta["execution_timestamp"] = "2026-10-27T08:00:00+00:00"
 
@@ -1287,5 +1287,230 @@ def test_ci_waiver_rejects_missing_mandatory_keys(tmp_path):
     )
     assert res2["ci_gate_waived"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_SUITE_MISSING" in b for b in res2["blockers"])
+
+
+def test_ci_waiver_rejects_missing_or_corrupt_each_sha_field_independently(tmp_path):
+    """Provenance hardening: every required SHA field in local evidence fails closed when missing or malformed."""
+    sha = "a" * 40
+    e2e_path = make_valid_e2e_json(tmp_path, sha, direct_pass=True, worker_pass=True)
+    ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
+
+    required_sha_fields = [
+        "runtime_candidate_sha",
+        "candidate_sha",
+        "tested_runtime_sha",
+        "tested_sha",
+        "tested_source_sha",
+        "verification_harness_sha",
+    ]
+
+    for field in required_sha_fields:
+        # Case A: Field is deleted (missing)
+        ev_missing = make_valid_local_substitute_evidence(sha)
+        del ev_missing[field]
+        res_missing = evaluate_overall_release_acceptance(
+            infra_readiness_passed=True,
+            infra_readiness_verdict="VERIFIED_READY",
+            capability_matrix_passed=True,
+            required_18_verdict="18_CAPABILITIES_VERIFIED",
+            e2e_json_path=e2e_path,
+            candidate_release_sha=sha,
+            existing_blockers=[],
+            ci_check_runs=ci_runs,
+            ci_waiver_authorized=True,
+            ci_waiver_scope="STAGING_ONLY",
+            ci_waiver_target_env="staging",
+            local_substitute_checks_passed=True,
+            local_substitute_evidence=ev_missing,
+        )
+        assert res_missing["ci_gate_waived"] is False
+        assert any("BLOCKED_CI_WAIVER_SHA_INVALID" in b and field in b for b in res_missing["blockers"])
+
+        # Case B: Field is corrupt (not 40-char hex)
+        ev_corrupt = make_valid_local_substitute_evidence(sha)
+        ev_corrupt[field] = "bad_sha_123"
+        res_corrupt = evaluate_overall_release_acceptance(
+            infra_readiness_passed=True,
+            infra_readiness_verdict="VERIFIED_READY",
+            capability_matrix_passed=True,
+            required_18_verdict="18_CAPABILITIES_VERIFIED",
+            e2e_json_path=e2e_path,
+            candidate_release_sha=sha,
+            existing_blockers=[],
+            ci_check_runs=ci_runs,
+            ci_waiver_authorized=True,
+            ci_waiver_scope="STAGING_ONLY",
+            ci_waiver_target_env="staging",
+            local_substitute_checks_passed=True,
+            local_substitute_evidence=ev_corrupt,
+        )
+        assert res_corrupt["ci_gate_waived"] is False
+        assert any("BLOCKED_CI_WAIVER_SHA_INVALID" in b and field in b for b in res_corrupt["blockers"])
+
+
+def test_ci_waiver_rejects_inconsistent_runtime_shas(tmp_path):
+    """Provenance hardening: inconsistent runtime candidate SHA fields fail closed."""
+    sha = "a" * 40
+    mismatch_sha = "b" * 40
+    e2e_path = make_valid_e2e_json(tmp_path, sha, direct_pass=True, worker_pass=True)
+    ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
+
+    runtime_fields = ["candidate_sha", "tested_runtime_sha", "tested_sha"]
+    for rf in runtime_fields:
+        ev = make_valid_local_substitute_evidence(sha)
+        ev[rf] = mismatch_sha
+        res = evaluate_overall_release_acceptance(
+            infra_readiness_passed=True,
+            infra_readiness_verdict="VERIFIED_READY",
+            capability_matrix_passed=True,
+            required_18_verdict="18_CAPABILITIES_VERIFIED",
+            e2e_json_path=e2e_path,
+            candidate_release_sha=sha,
+            existing_blockers=[],
+            ci_check_runs=ci_runs,
+            ci_waiver_authorized=True,
+            ci_waiver_scope="STAGING_ONLY",
+            ci_waiver_target_env="staging",
+            local_substitute_checks_passed=True,
+            local_substitute_evidence=ev,
+        )
+        assert res["ci_gate_waived"] is False
+        assert any("BLOCKED_CI_WAIVER_RUNTIME_SHA_INCONSISTENT" in b for b in res["blockers"])
+
+
+def test_ci_waiver_rejects_inconsistent_source_harness_shas(tmp_path):
+    """Provenance hardening: tested_source_sha != verification_harness_sha fails closed."""
+    sha = "a" * 40
+    harness_sha = "b" * 40
+    other_harness = "c" * 40
+    e2e_path = make_valid_e2e_json(tmp_path, sha, direct_pass=True, worker_pass=True)
+    ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
+
+    ev = make_valid_local_substitute_evidence(
+        sha, runtime_sha=sha, harness_sha=harness_sha, tested_source_sha=other_harness
+    )
+    res = evaluate_overall_release_acceptance(
+        infra_readiness_passed=True,
+        infra_readiness_verdict="VERIFIED_READY",
+        capability_matrix_passed=True,
+        required_18_verdict="18_CAPABILITIES_VERIFIED",
+        e2e_json_path=e2e_path,
+        candidate_release_sha=sha,
+        existing_blockers=[],
+        ci_check_runs=ci_runs,
+        ci_waiver_authorized=True,
+        ci_waiver_scope="STAGING_ONLY",
+        ci_waiver_target_env="staging",
+        local_substitute_checks_passed=True,
+        local_substitute_evidence=ev,
+    )
+    assert res["ci_gate_waived"] is False
+    assert any("BLOCKED_CI_WAIVER_HARNESS_SHA_INCONSISTENT" in b for b in res["blockers"])
+
+
+def test_ci_waiver_rejects_candidate_sha_matching_harness_instead_of_runtime(tmp_path):
+    """Provenance hardening: candidate_release_sha must match runtime candidate specifically, not harness/source."""
+    runtime_sha = "1" * 40
+    harness_sha = "2" * 40
+    e2e_path = make_valid_e2e_json(
+        tmp_path,
+        sha=runtime_sha,
+        runtime_candidate_sha=runtime_sha,
+        verification_harness_sha=harness_sha,
+        direct_pass=True,
+        worker_pass=True,
+    )
+    ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
+
+    ev = make_valid_local_substitute_evidence(
+        sha=runtime_sha, runtime_sha=runtime_sha, harness_sha=harness_sha, tested_source_sha=harness_sha
+    )
+
+    # Calling with candidate_release_sha matching the harness instead of runtime
+    res = evaluate_overall_release_acceptance(
+        infra_readiness_passed=True,
+        infra_readiness_verdict="VERIFIED_READY",
+        capability_matrix_passed=True,
+        required_18_verdict="18_CAPABILITIES_VERIFIED",
+        e2e_json_path=e2e_path,
+        candidate_release_sha=harness_sha,  # <--- matches harness, NOT runtime!
+        existing_blockers=[],
+        ci_check_runs=ci_runs,
+        ci_waiver_authorized=True,
+        ci_waiver_scope="STAGING_ONLY",
+        ci_waiver_target_env="staging",
+        local_substitute_checks_passed=True,
+        local_substitute_evidence=ev,
+    )
+    assert res["ci_gate_waived"] is False
+    assert any("BLOCKED_CI_WAIVER_SHA_MISMATCH" in b for b in res["blockers"])
+
+
+def test_ci_waiver_accepts_two_distinct_valid_identities(tmp_path):
+    """Provenance: valid evidence with two distinct identities (runtime candidate != harness) passes waiver."""
+    runtime_sha = "1" * 40
+    harness_sha = "2" * 40
+    e2e_path = make_valid_e2e_json(
+        tmp_path,
+        sha=runtime_sha,
+        runtime_candidate_sha=runtime_sha,
+        verification_harness_sha=harness_sha,
+        direct_pass=True,
+        worker_pass=True,
+    )
+    ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
+
+    ev = make_valid_local_substitute_evidence(
+        sha=runtime_sha,
+        runtime_sha=runtime_sha,
+        harness_sha=harness_sha,
+        tested_source_sha=harness_sha,
+    )
+
+    res = evaluate_overall_release_acceptance(
+        infra_readiness_passed=True,
+        infra_readiness_verdict="VERIFIED_READY",
+        capability_matrix_passed=True,
+        required_18_verdict="18_CAPABILITIES_VERIFIED",
+        e2e_json_path=e2e_path,
+        candidate_release_sha=runtime_sha,
+        existing_blockers=[],
+        ci_check_runs=ci_runs,
+        ci_waiver_authorized=True,
+        ci_waiver_scope="STAGING_ONLY",
+        ci_waiver_target_env="staging",
+        local_substitute_checks_passed=True,
+        local_substitute_evidence=ev,
+    )
+    assert res["ci_gate_waived"] is True
+    assert res["ci_checks_gate_passed"] is True
+    assert res["ci_checks_verdict"] == "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
+    assert res["overall_release_gate_passed"] is True
+
 
 

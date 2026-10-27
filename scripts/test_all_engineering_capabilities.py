@@ -2361,29 +2361,29 @@ def evaluate_overall_release_acceptance(
                     f"BLOCKED_E2E_SHA_INVALID: E2E metadata candidate_release_sha '{e2e_cand_sha}' is not a valid 40-char hexadecimal SHA."
                 )
             elif candidate_release_sha and e2e_cand_sha != candidate_release_sha:
-                ev_harness = meta.get("verification_harness_sha")
-                ev_runtime = meta.get("runtime_candidate_sha")
-                if candidate_release_sha not in (ev_harness, ev_runtime, e2e_cand_sha):
-                    blockers.append(
-                        f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate {e2e_cand_sha[:10]} but current candidate release is {candidate_release_sha[:10]}. "
-                        f"Stale E2E evidence cannot satisfy the release gate."
-                    )
-                    sse_verdict = (
-                        f"BLOCKED_SHA_MISMATCH ({e2e_cand_sha[:10]} != {candidate_release_sha[:10]})"
-                    )
+                blockers.append(
+                    f"BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate {e2e_cand_sha[:10]} but current candidate release is {candidate_release_sha[:10]}. "
+                    f"Stale E2E evidence cannot satisfy the release gate."
+                )
+                sse_verdict = (
+                    f"BLOCKED_SHA_MISMATCH ({e2e_cand_sha[:10]} != {candidate_release_sha[:10]})"
+                )
 
             # tested_source_sha must be present and valid 40-char hex
             if not e2e_source_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", e2e_source_sha):
                 blockers.append(
                     "BLOCKED_E2E_TESTED_SOURCE_SHA_MISSING: E2E metadata tested_source_sha must be a valid 40-character hexadecimal SHA."
                 )
-            elif candidate_release_sha and e2e_source_sha != candidate_release_sha:
-                ev_harness = meta.get("verification_harness_sha")
-                ev_runtime = meta.get("runtime_candidate_sha")
-                if candidate_release_sha not in (ev_harness, ev_runtime, e2e_source_sha):
-                    blockers.append(
-                        f"BLOCKED_E2E_SOURCE_SHA_MISMATCH: E2E tested_source_sha {e2e_source_sha[:10]} does not match candidate {candidate_release_sha[:10]}."
-                    )
+            ev_harness = meta.get("verification_harness_sha")
+            if ev_harness and re.fullmatch(r"^[0-9a-fA-F]{40}$", ev_harness) and e2e_source_sha != ev_harness:
+                blockers.append(
+                    f"BLOCKED_E2E_HARNESS_SHA_MISMATCH: E2E tested_source_sha {e2e_source_sha[:10]} does not match verification_harness_sha {ev_harness[:10]}."
+                )
+            ev_runtime = meta.get("runtime_candidate_sha")
+            if candidate_release_sha and ev_runtime and ev_runtime != candidate_release_sha:
+                blockers.append(
+                    f"BLOCKED_E2E_RUNTIME_SHA_MISMATCH: E2E runtime_candidate_sha {ev_runtime[:10]} does not match candidate {candidate_release_sha[:10]}."
+                )
 
             # Overall E2E Gate status in artifact
             e2e_overall_status = str(meta.get("overall_status") or "").upper()
@@ -2684,38 +2684,68 @@ def evaluate_overall_release_acceptance(
                         )
                         evidence_valid = False
 
-            # 3. SHAs (runtime, harness, tested_source)
-            sub_runtime_sha = (
-                local_substitute_evidence.get("runtime_candidate_sha")
-                or local_substitute_evidence.get("tested_runtime_sha")
-                or ""
-            )
-            sub_harness_sha = (
-                local_substitute_evidence.get("verification_harness_sha")
-                or ""
-            )
-            tested_source_sha_val = local_substitute_evidence.get("tested_source_sha") or ""
-
-            if not sub_runtime_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", sub_runtime_sha):
-                blockers.append(
-                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence runtime_candidate_sha '{sub_runtime_sha}' is not a valid 40-char hex string."
-                )
-                evidence_valid = False
-            if not sub_harness_sha or not re.fullmatch(r"^[0-9a-fA-F]{40}$", sub_harness_sha):
-                blockers.append(
-                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence verification_harness_sha '{sub_harness_sha}' is not a valid 40-char hex string."
-                )
-                evidence_valid = False
-            if not tested_source_sha_val or not re.fullmatch(r"^[0-9a-fA-F]{40}$", tested_source_sha_val):
-                blockers.append(
-                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence tested_source_sha '{tested_source_sha_val}' is not a valid 40-char hex string."
-                )
-                evidence_valid = False
-
-            if candidate_release_sha:
-                if candidate_release_sha not in (sub_runtime_sha, sub_harness_sha, tested_source_sha_val):
+            # 3. Role-specific SHAs validation (runtime candidate identity and source/harness revision identity)
+            # A) Runtime candidate identity: runtime_candidate_sha, candidate_sha, tested_runtime_sha, tested_sha
+            runtime_fields = [
+                "runtime_candidate_sha",
+                "candidate_sha",
+                "tested_runtime_sha",
+                "tested_sha",
+            ]
+            runtime_sha_vals: Dict[str, str] = {}
+            for rf in runtime_fields:
+                val = local_substitute_evidence.get(rf)
+                if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
                     blockers.append(
-                        f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence SHAs (runtime={sub_runtime_sha[:10]}, harness={sub_harness_sha[:10]}) do not match candidate SHA '{candidate_release_sha[:10]}'."
+                        f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {rf} '{val}' is missing or not a valid 40-char hex string."
+                    )
+                    evidence_valid = False
+                else:
+                    runtime_sha_vals[rf] = val
+
+            # Check that all runtime fields identify the same deployed runtime candidate SHA
+            if len(runtime_sha_vals) == len(runtime_fields):
+                unique_runtime_shas = set(runtime_sha_vals.values())
+                if len(unique_runtime_shas) > 1:
+                    blockers.append(
+                        f"BLOCKED_CI_WAIVER_RUNTIME_SHA_INCONSISTENT: Runtime candidate SHAs in evidence are inconsistent: {runtime_sha_vals}."
+                    )
+                    evidence_valid = False
+
+            sub_runtime_sha = runtime_sha_vals.get("runtime_candidate_sha") or ""
+
+            # B) Source/harness revision identity: tested_source_sha, verification_harness_sha
+            harness_fields = [
+                "tested_source_sha",
+                "verification_harness_sha",
+            ]
+            harness_sha_vals: Dict[str, str] = {}
+            for hf in harness_fields:
+                val = local_substitute_evidence.get(hf)
+                if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
+                    blockers.append(
+                        f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {hf} '{val}' is missing or not a valid 40-char hex string."
+                    )
+                    evidence_valid = False
+                else:
+                    harness_sha_vals[hf] = val
+
+            # Check that tested_source_sha and verification_harness_sha match each other
+            if len(harness_sha_vals) == len(harness_fields):
+                if harness_sha_vals["tested_source_sha"] != harness_sha_vals["verification_harness_sha"]:
+                    blockers.append(
+                        f"BLOCKED_CI_WAIVER_HARNESS_SHA_INCONSISTENT: Source/harness SHAs in evidence are inconsistent: tested_source_sha='{harness_sha_vals['tested_source_sha']}' != verification_harness_sha='{harness_sha_vals['verification_harness_sha']}'."
+                    )
+                    evidence_valid = False
+
+            sub_harness_sha = harness_sha_vals.get("verification_harness_sha") or ""
+
+            # C) Candidate release SHA must match the runtime candidate identity specifically
+            # It must not pass merely because it matches harness or source SHA
+            if candidate_release_sha:
+                if not sub_runtime_sha or candidate_release_sha != sub_runtime_sha:
+                    blockers.append(
+                        f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence runtime candidate SHA '{sub_runtime_sha[:10]}' does not match candidate release SHA '{candidate_release_sha[:10]}'."
                     )
                     evidence_valid = False
 
