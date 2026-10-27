@@ -1,0 +1,359 @@
+{
+  "execution_timestamp": "2026-10-27T14:21:46.153271+00:00",
+  "endpoints": {
+    "direct_origin": {
+      "target_url": "https://bazahmedux-ahmedetap.hf.space",
+      "timestamp": "2026-10-27T14:21:46.243501+00:00",
+      "stages": {
+        "1_infrastructure": {
+          "name": "infrastructure_discovery",
+          "status": "PASS",
+          "checks": {
+            "health": {
+              "status_code": 200,
+              "data": {
+                "success": true,
+                "status": "healthy",
+                "uptime_seconds": 524.35,
+                "build_time": "2026-10-27T14:13:02.327752+00:00",
+                "version": "2.1.0",
+                "platform": "huggingface-spaces",
+                "agents": 25,
+                "etap_manuals": 35,
+                "zenon_guides": 4
+              }
+            },
+            "readyz": {
+              "status_code": 200,
+              "data": {
+                "ready": true,
+                "checks": {
+                  "python": true,
+                  "imports": true,
+                  "db": "ok (postgresql)",
+                  "project_ref": "guunodspzhcxpmdwwyjv",
+                  "redis": "not_configured_single_replica",
+                  "schema_version": "016_snapshot_components"
+                }
+              }
+            },
+            "version": {
+              "status_code": 200,
+              "data": {
+                "version": "2.1.0",
+                "commit_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+                "environment": "staging",
+                "status": "ok"
+              }
+            },
+            "info": {
+              "status_code": 200,
+              "data": {
+                "name": "AhmedETAP",
+                "version": "2.1.0",
+                "description": "Enterprise Engineering Intelligence Platform",
+                "author": "Eng. Ahmed Elbaz",
+                "standards": [
+                  "IEEE 3002.7",
+                  "IEC 60909",
+                  "IEEE 1584",
+                  "IEC 60255",
+                  "IEEE 519",
+                  "IEC 61850",
+                  "IEEE 80",
+                  "IEC 60364",
+                  "IEEE 399",
+                  "IEC 62933"
+                ],
+                "agents": 25,
+                "knowledge_base": {
+                  "etap_manuals": 35,
+                  "zenon_guides": 4,
+                  "total_chunks": "5000+"
+                },
+                "endpoints": {
+                  "docs": "/docs",
+                  "health": "/healthz",
+                  "studies": "/api/v1/studies/run",
+                  "agents": "/api/v1/agents"
+                }
+              }
+            }
+          }
+        },
+        "2_authentication": {
+          "name": "authentication",
+          "status": "PASS",
+          "user": {
+            "id": "0858cee5-7202-41b8-963f-28fbb81d656d",
+            "username": "staging_tester",
+            "email": "staging_tester@ahmedetap.internal",
+            "role": "engineer",
+            "mfa_enabled": false,
+            "is_active": true,
+            "created_at": "2026-10-27T12:54:37.990245Z",
+            "updated_at": "2026-10-27T14:21:50.041547Z",
+            "last_login": "2026-10-27T14:21:50.041052Z"
+          }
+        },
+        "3_engineering_studies": {
+          "name": "engineering_studies",
+          "status": "PASS",
+          "studies": {
+            "load_flow": {
+              "status": "PASS",
+              "duration_sec": 1.133,
+              "data_summary": "verified"
+            },
+            "short_circuit": {
+              "status": "PASS",
+              "duration_sec": 0.838,
+              "data_summary": "verified"
+            },
+            "arc_flash": {
+              "status": "PASS",
+              "duration_sec": 0.832,
+              "data_summary": "verified"
+            },
+            "protection_coordination": {
+              "status": "PASS",
+              "duration_sec": 0.825,
+              "data_summary": "verified"
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 1.18,
+              "data_summary": "verified"
+            },
+            "harmonic_analysis": {
+              "status": "PASS",
+              "duration_sec": 1.152,
+              "data_summary": "verified"
+            },
+            "optimal_power_flow": {
+              "status": "PASS",
+              "duration_sec": 0.852,
+              "data_summary": "verified"
+            },
+            "etap_expert": {
+              "status": "PASS",
+              "duration_sec": 0.821,
+              "data_summary": "verified"
+            }
+          }
+        },
+        "4_chat_streaming": {
+          "name": "chat_streaming",
+          "status": "PASS",
+          "http_status": 200,
+          "content_type": "text/event-stream; charset=utf-8",
+          "chunks": 75,
+          "duration_sec": 5.299,
+          "first_chunk_sec": 3.69,
+          "token_preview": [
+            "*",
+            " **",
+            "IEEE",
+            " ",
+            "1"
+          ]
+        },
+        "5_security_guards": {
+          "name": "security_guards",
+          "status": "PASS",
+          "guards": {
+            "unauth_study": {
+              "status_code": 401
+            },
+            "unauth_chat": {
+              "status_code": 401
+            },
+            "policy_gated_scada": {
+              "status_code": 403
+            }
+          }
+        }
+      },
+      "defects_encountered": [],
+      "overall_status": "PASS"
+    },
+    "worker_proxy": {
+      "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+      "timestamp": "2026-10-27T14:22:05.367582+00:00",
+      "stages": {
+        "1_infrastructure": {
+          "name": "infrastructure_discovery",
+          "status": "PASS",
+          "checks": {
+            "health": {
+              "status_code": 200,
+              "data": {
+                "success": true,
+                "status": "healthy",
+                "uptime_seconds": 543.63,
+                "build_time": "2026-10-27T14:13:02.327752+00:00",
+                "version": "2.1.0",
+                "platform": "huggingface-spaces",
+                "agents": 25,
+                "etap_manuals": 35,
+                "zenon_guides": 4
+              }
+            },
+            "readyz": {
+              "status_code": 200,
+              "data": {
+                "ready": true,
+                "checks": {
+                  "python": true,
+                  "imports": true,
+                  "db": "ok (postgresql)",
+                  "project_ref": "guunodspzhcxpmdwwyjv",
+                  "redis": "not_configured_single_replica",
+                  "schema_version": "016_snapshot_components"
+                }
+              }
+            },
+            "version": {
+              "status_code": 200,
+              "data": {
+                "version": "2.1.0",
+                "commit_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+                "environment": "staging",
+                "status": "ok"
+              }
+            },
+            "info": {
+              "status_code": 200,
+              "data": {
+                "name": "AhmedETAP",
+                "version": "2.1.0",
+                "description": "Enterprise Engineering Intelligence Platform",
+                "author": "Eng. Ahmed Elbaz",
+                "standards": [
+                  "IEEE 3002.7",
+                  "IEC 60909",
+                  "IEEE 1584",
+                  "IEC 60255",
+                  "IEEE 519",
+                  "IEC 61850",
+                  "IEEE 80",
+                  "IEC 60364",
+                  "IEEE 399",
+                  "IEC 62933"
+                ],
+                "agents": 25,
+                "knowledge_base": {
+                  "etap_manuals": 35,
+                  "zenon_guides": 4,
+                  "total_chunks": "5000+"
+                },
+                "endpoints": {
+                  "docs": "/docs",
+                  "health": "/healthz",
+                  "studies": "/api/v1/studies/run",
+                  "agents": "/api/v1/agents"
+                }
+              }
+            }
+          }
+        },
+        "2_authentication": {
+          "name": "authentication",
+          "status": "PASS",
+          "user": {
+            "id": "0858cee5-7202-41b8-963f-28fbb81d656d",
+            "username": "staging_tester",
+            "email": "staging_tester@ahmedetap.internal",
+            "role": "engineer",
+            "mfa_enabled": false,
+            "is_active": true,
+            "created_at": "2026-10-27T12:54:37.990245Z",
+            "updated_at": "2026-10-27T14:22:10.652931Z",
+            "last_login": "2026-10-27T14:22:10.652416Z"
+          }
+        },
+        "3_engineering_studies": {
+          "name": "engineering_studies",
+          "status": "PASS",
+          "studies": {
+            "load_flow": {
+              "status": "PASS",
+              "duration_sec": 1.595,
+              "data_summary": "verified"
+            },
+            "short_circuit": {
+              "status": "PASS",
+              "duration_sec": 1.057,
+              "data_summary": "verified"
+            },
+            "arc_flash": {
+              "status": "PASS",
+              "duration_sec": 1.107,
+              "data_summary": "verified"
+            },
+            "protection_coordination": {
+              "status": "PASS",
+              "duration_sec": 0.99,
+              "data_summary": "verified"
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 1.39,
+              "data_summary": "verified"
+            },
+            "harmonic_analysis": {
+              "status": "PASS",
+              "duration_sec": 1.028,
+              "data_summary": "verified"
+            },
+            "optimal_power_flow": {
+              "status": "PASS",
+              "duration_sec": 1.058,
+              "data_summary": "verified"
+            },
+            "etap_expert": {
+              "status": "PASS",
+              "duration_sec": 1.626,
+              "data_summary": "verified"
+            }
+          }
+        },
+        "4_chat_streaming": {
+          "name": "chat_streaming",
+          "status": "PASS",
+          "http_status": 200,
+          "content_type": "text/event-stream; charset=utf-8",
+          "chunks": 91,
+          "duration_sec": 2.719,
+          "first_chunk_sec": 1.196,
+          "token_preview": [
+            "*",
+            " **",
+            "IEEE",
+            " ",
+            "1"
+          ]
+        },
+        "5_security_guards": {
+          "name": "security_guards",
+          "status": "PASS",
+          "guards": {
+            "unauth_study": {
+              "status_code": 401
+            },
+            "unauth_chat": {
+              "status_code": 401
+            },
+            "policy_gated_scada": {
+              "status_code": 403
+            }
+          }
+        }
+      },
+      "defects_encountered": [],
+      "overall_status": "PASS"
+    }
+  },
+  "all_endpoints_passed": true,
+  "release_readiness": "GO"
+}
