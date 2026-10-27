@@ -167,9 +167,10 @@ def verify_staging_sse(
         )
     headers["Authorization"] = f"Bearer {auth_token.strip()}"
 
+    if llm_provider:
+        headers["X-User-LLM-Provider"] = llm_provider.strip()
     if llm_key:
         headers["X-User-LLM-Key"] = llm_key.strip()
-        headers["X-User-LLM-Provider"] = llm_provider.strip()
 
     payload = {
         "session_id": "staging-sse-verification",
@@ -180,6 +181,15 @@ def verify_staging_sse(
     t0 = time.monotonic()
 
     with httpx.Client(timeout=timeout_sec) as client:
+        try:
+            csrf_resp = client.get(f"{staging_api}/api/v1/csrf/token")
+            if csrf_resp.status_code == 200:
+                csrf_data = csrf_resp.json()
+                csrf_val = csrf_data.get("csrf_token") or csrf_data.get("token")
+                if csrf_val:
+                    headers["X-CSRF-Token"] = str(csrf_val)
+        except Exception:
+            pass
         req = client.build_request("POST", url, json=payload, headers=headers)
         try:
             resp = client.send(req, stream=True)
