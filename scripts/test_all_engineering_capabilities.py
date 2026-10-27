@@ -1113,6 +1113,23 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
             "evidence": sanitize_evidence(exc),
         }
 
+def _request_with_retry(
+    client: httpx.Client,
+    method: str,
+    url: str,
+    max_retries: int = 2,
+    **kwargs: Any,
+) -> httpx.Response:
+    """Execute HTTP request with retries for transient transport/socket errors."""
+    for attempt in range(max_retries + 1):
+        try:
+            return client.request(method, url, **kwargs)
+        except (httpx.TransportError, OSError):
+            if attempt < max_retries:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise
+
 
 def test_cloud_execution(
     client: httpx.Client,
@@ -1168,10 +1185,12 @@ def test_cloud_execution(
     if cap_def.study_type is None:
         try:
             if capability == "report":
-                resp = client.get(
+                resp = _request_with_retry(
+                    client,
+                    "GET",
                     f"{base_url}/api/v1/export/formats",
                     headers={"X-API-Key": api_key},
-                    timeout=15.0,
+                    timeout=35.0,
                 )
                 dt = time.time() - t0
                 if resp.status_code == 200:
@@ -1186,11 +1205,13 @@ def test_cloud_execution(
                 return {"status": "FAIL", "http_status": resp.status_code, "duration_sec": round(dt, 3), "evidence": sanitize_evidence(resp.text)}
 
             elif capability == "anomaly":
-                resp = client.post(
+                resp = _request_with_retry(
+                    client,
+                    "POST",
                     f"{base_url}/api/v1/predict/anomaly",
                     json={"data": [1.0, 1.05, 0.98, 1.02, 1.5, 0.99, 1.01], "method": "iforest"},
                     headers={"X-API-Key": api_key, "Content-Type": "application/json"},
-                    timeout=15.0,
+                    timeout=35.0,
                 )
                 dt = time.time() - t0
                 if resp.status_code == 200:
@@ -1205,11 +1226,13 @@ def test_cloud_execution(
                 return {"status": "FAIL", "http_status": resp.status_code, "duration_sec": round(dt, 3), "evidence": sanitize_evidence(resp.text)}
 
             elif capability == "predictive":
-                resp = client.post(
+                resp = _request_with_retry(
+                    client,
+                    "POST",
                     f"{base_url}/api/v1/predict/load",
                     json={"historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0], "horizon_hours": 4},
                     headers={"X-API-Key": api_key, "Content-Type": "application/json"},
-                    timeout=15.0,
+                    timeout=35.0,
                 )
                 dt = time.time() - t0
                 if resp.status_code == 200:
@@ -1249,11 +1272,13 @@ def test_cloud_execution(
     }
 
     try:
-        resp = client.post(
+        resp = _request_with_retry(
+            client,
+            "POST",
             f"{base_url}/api/v1/studies/run",
             json=request_data,
             headers={"X-API-Key": api_key, "Content-Type": "application/json"},
-            timeout=25.0,
+            timeout=35.0,
         )
         dt = time.time() - t0
 
@@ -1550,14 +1575,24 @@ def evaluate_overall_release_acceptance(
     worker_sse_status = "MISSING"
     e2e_data: Optional[Dict[str, Any]] = None
 
-    if not e2e_json_path or not os.path.isfile(e2e_json_path):
+    resolved_e2e_path = None
+    if e2e_json_path:
+        if os.path.isfile(e2e_json_path):
+            resolved_e2e_path = e2e_json_path
+    else:
+        for cand in ["docs/staging_e2e_capabilities_result.json", "docs/staging_e2e_acceptance_result.json"]:
+            if cand and os.path.isfile(cand):
+                resolved_e2e_path = cand
+                break
+
+    if not resolved_e2e_path:
         blockers.append(
             "BLOCKED_E2E_ARTIFACT_MISSING: Staging E2E acceptance result artifact missing. "
             "Authenticated Direct Space and Worker SSE evidence is required."
         )
     else:
         try:
-            with open(e2e_json_path, "r", encoding="utf-8") as f:
+            with open(resolved_e2e_path, "r", encoding="utf-8") as f:
                 e2e_data = json.load(f)
             meta = e2e_data.get("e2e_acceptance_metadata", {})
             e2e_sha = meta.get("candidate_release_sha") or meta.get("tested_source_sha") or ""
