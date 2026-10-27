@@ -1,0 +1,58 @@
+{
+  "e2e_acceptance_metadata": {
+    "test_suite": "AhmedETAP Staging Capability & SSE Verification Probe",
+    "execution_timestamp": "2026-10-26T13:36:52.069642+00:00",
+    "candidate_release_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+    "tested_source_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+    "require_login": true,
+    "overall_status": "BLOCKED",
+    "overall_e2e_gate_passed": false,
+    "direct_sse_passed": false,
+    "worker_sse_passed": false,
+    "exit_code": 2,
+    "blockers": [
+      "direct_origin: BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY",
+      "worker_proxy: BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY"
+    ]
+  },
+  "endpoints": {
+    "direct_origin": {
+      "target": "https://bazahmedux-ahmedetap.hf.space",
+      "status": "BLOCKED",
+      "health": true,
+      "ready": true,
+      "version_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+      "environment": "staging",
+      "database": "ok (postgresql)",
+      "study_success": true,
+      "unauth_status": 401,
+      "user_authenticated": true,
+      "sse_incremental": false,
+      "sse_status": "BLOCKED",
+      "sse_chunks": 0,
+      "sse_duration_sec": 0.0,
+      "terminal_event_verified": false,
+      "blocker": "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY",
+      "sse_blocked_prerequisite": "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY"
+    },
+    "worker_proxy": {
+      "target": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+      "status": "BLOCKED",
+      "health": true,
+      "ready": true,
+      "version_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+      "environment": "staging",
+      "database": "ok (postgresql)",
+      "study_success": true,
+      "unauth_status": 401,
+      "user_authenticated": true,
+      "sse_incremental": false,
+      "sse_status": "BLOCKED",
+      "sse_chunks": 0,
+      "sse_duration_sec": 0.0,
+      "terminal_event_verified": false,
+      "blocker": "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY",
+      "sse_blocked_prerequisite": "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY"
+    }
+  }
+}

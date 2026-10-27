@@ -1,23 +1,24 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-26T11:59:41.016047+00:00`
-- **Audit Run End:** `2026-10-26T12:02:32.533252+00:00`
-- **Candidate Release SHA:** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
-- **Tested Source Revision (SHA):** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
-- **Report Generation Source SHA:** `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`
-- **Report Artifact Commit SHA:** `54b8d02fd9269b251de0bf6b986c5372f710c2b6`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Audit Run Start:** `2026-10-27T06:04:45.847031+00:00`
+- **Audit Run End:** `2026-10-27T06:07:24.681873+00:00`
+- **Candidate Release SHA:** `68bc5a50b221453d836ab0f4216146ab05503f29`
+- **Tested Source Revision (SHA):** `68bc5a50b221453d836ab0f4216146ab05503f29`
+- **Report Generation Source SHA:** `68bc5a50b221453d836ab0f4216146ab05503f29`
+- **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `68bc5a50b221453d836ab0f4216146ab05503f29`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `68bc5a50b221453d836ab0f4216146ab05503f29`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
-- **Release Acceptance Verdict:** `STAGING CLOUD PATH VERIFIED`
+- **Overall Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
+- **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
 
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `2b148c7f23f3fdd33f96e2250c00c1e98ab018a1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `68bc5a50b221453d836ab0f4216146ab05503f29` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `68bc5a50b221453d836ab0f4216146ab05503f29` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -32,6 +33,15 @@
 - **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `7` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).
 - **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `5` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).
 - **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (16 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT)`
+
+### Outcome 4: Authenticated Incremental SSE Streaming
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** Status: `BLOCKED` | Incremental Delivery: `False`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** Status: `BLOCKED` | Incremental Delivery: `False`
+- **Streaming Gate Verdict:** `BLOCKED_OWNER_ACTION (OPENAI_API_KEY / ANTHROPIC_API_KEY required in Staging Space secrets)`
+
+### Outcome 5: GitHub CI Release Gates
+- **CI Status:** `BLOCKED_EXTERNAL_CI_RUNNER`
+- **Forensic Status:** External hosted runner allocation failure (`runner_id: 0`, `steps: []` on GitHub Actions hosted runner).
 
 ## Definitive Capability Matrix
 
@@ -72,6 +82,11 @@
 - **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
 
 ## Mandatory Acceptance Gates & Blockers
-- **Release Acceptance Verdict:** `STAGING CLOUD PATH VERIFIED`
+- **Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
 - **Deployment Identity:** PASSED
 - **Persistent Database:** PASSED
+
+### Active Acceptance Blockers
+- `AUTHENTICATED_SSE_DIRECT_BLOCKED: BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY`
+- `AUTHENTICATED_SSE_WORKER_BLOCKED: BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY`
+- `BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)`
