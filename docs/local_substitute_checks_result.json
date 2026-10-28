@@ -7,11 +7,11 @@
   "candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
   "tested_runtime_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
   "tested_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-  "tested_source_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-  "verification_harness_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-  "execution_timestamp": "2026-10-27T13:22:56.920054+00:00",
-  "start_time": "2026-10-27T13:22:56.920054+00:00",
-  "end_time": "2026-10-27T13:27:58.853861+00:00",
+  "tested_source_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+  "verification_harness_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+  "execution_timestamp": "2026-10-28T06:18:38.306356+00:00",
+  "start_time": "2026-10-28T06:18:38.306356+00:00",
+  "end_time": "2026-10-28T06:23:05.410314+00:00",
   "all_substitute_checks_passed": true,
   "total_tests": 163,
   "passed_tests": 163,
@@ -210,7 +210,7 @@
     }
   ],
   "commands_run": [
-    "C:\\Users\\EWS-01\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
+    "C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.venv\\Scripts\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
   ],
   "violations": [],
   "reason": "GitHub Actions hosted-runner quota exhausted on account; owner authorized transparent local substitute verification for Staging gate."
