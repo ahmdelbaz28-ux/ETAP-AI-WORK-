@@ -58,7 +58,9 @@ _NVAPI_RE = re.compile(r"(?i)nvapi-[a-z0-9\-_]+")
 _SK_RE = re.compile(r"(?i)sk-[a-z0-9\-_]{20,}")
 _HF_RE = re.compile(r"(?i)hf_[a-z0-9\-_]{20,}")
 _SBP_RE = re.compile(r"(?i)sbp_[a-z0-9\-_]{20,}")
-_CRED_KV_RE = re.compile(r"(?i)(password|secret|token|api_key|apikey|authorization)\s*[:=]\s*['\"]?[^\s,'\"&]+['\"]?")
+_CRED_KV_RE = re.compile(
+    r"""(?i)(["']?(?:password|secret|token|api_key|apikey|authorization)["']?\s*[:=]\s*)(?!\[REDACTED)(?:["'][^"']*["']|[^\s,}&]+)"""
+)
 
 
 def sanitize_diagnostic_message(msg: Any) -> str:
@@ -72,8 +74,24 @@ def sanitize_diagnostic_message(msg: Any) -> str:
     text = _SK_RE.sub("[REDACTED_API_KEY]", text)
     text = _HF_RE.sub("[REDACTED_HF_KEY]", text)
     text = _SBP_RE.sub("[REDACTED_SUPABASE_KEY]", text)
-    text = _CRED_KV_RE.sub(r"\1=[REDACTED]", text)
+    text = _CRED_KV_RE.sub(r"\g<1>[REDACTED]", text)
     return text.replace("\r", " ").replace("\n", " ").strip()
+
+
+def check_worktree_clean(repo_root: Path) -> Tuple[bool, str]:
+    """Check if git working tree is clean. Returns (is_clean, porcelain_output)."""
+    try:
+        res = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        status_text = res.stdout.strip()
+        return (not bool(status_text), status_text)
+    except Exception as exc:
+        return (False, f"git status failed: {exc}")
 
 
 def get_git_head_sha(repo_root: Path) -> str:
@@ -319,19 +337,19 @@ def run_user_experience_audit(
         r_health = client.get(f"{base_url}/health")
         stage1["checks"]["health"] = {
             "status_code": r_health.status_code,
-            "data": r_health.json() if r_health.status_code == 200 else r_health.text[:100],
+            "data": r_health.json() if r_health.status_code == 200 else sanitize_diagnostic_message(r_health.text[:100]),
         }
 
         r_ready = client.get(f"{base_url}/readyz")
         stage1["checks"]["readyz"] = {
             "status_code": r_ready.status_code,
-            "data": r_ready.json() if r_ready.status_code == 200 else r_ready.text[:100],
+            "data": r_ready.json() if r_ready.status_code == 200 else sanitize_diagnostic_message(r_ready.text[:100]),
         }
 
         r_ver = client.get(f"{base_url}/version")
         stage1["checks"]["version"] = {
             "status_code": r_ver.status_code,
-            "data": r_ver.json() if r_ver.status_code == 200 else r_ver.text[:100],
+            "data": r_ver.json() if r_ver.status_code == 200 else sanitize_diagnostic_message(r_ver.text[:100]),
         }
 
         # Try /api/v1/info, fallback to /info
@@ -340,7 +358,7 @@ def run_user_experience_audit(
             r_info = client.get(f"{base_url}/info")
         stage1["checks"]["info"] = {
             "status_code": r_info.status_code,
-            "data": r_info.json() if r_info.status_code == 200 and "application/json" in r_info.headers.get("content-type", "") else r_info.text[:100],
+            "data": r_info.json() if r_info.status_code == 200 and "application/json" in r_info.headers.get("content-type", "") else sanitize_diagnostic_message(r_info.text[:100]),
         }
 
         health_ok = r_health.status_code == 200 and r_health.json().get("status") == "healthy"
@@ -373,10 +391,11 @@ def run_user_experience_audit(
                 f"Preflight degraded or invalid SHA: health_ok={health_ok}, ready_ok={ready_ok}, sha_valid={ver_sha_valid}"
             )
     except Exception as exc:
+        clean_err = sanitize_diagnostic_message(str(exc))
         stage1["status"] = "ERROR"
-        stage1["error"] = str(exc)
-        report["defects_encountered"].append(f"Preflight error: {exc}")
-        print(f"  ✗ Preflight error: {exc}")
+        stage1["error"] = clean_err
+        report["defects_encountered"].append(f"Preflight error: {clean_err}")
+        print(f"  ✗ Preflight error: {clean_err}")
 
     report["stages"]["1_infrastructure"] = stage1
 
@@ -512,10 +531,45 @@ def run_user_experience_audit(
                     if is_succ:
                         res_entry: Dict[str, Any] = {"status": "PASS", "duration_sec": dt, "data_summary": "verified"}
                         if sid == "arc_flash":
-                            res_entry["model_classification"] = "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
-                            res_entry["note"] = "Parametric simplified educational model; not certified for industrial PPE"
-                        stage3["studies"][sid] = res_entry
-                        print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s)")
+                            # Fix A: inspect real server compliance metadata; fail closed if missing
+                            payload_data = sdata.get("data") if isinstance(sdata.get("data"), dict) else {}
+                            actual_status = (
+                                sdata.get("compliance_status")
+                                or payload_data.get("compliance_status")
+                                or payload_data.get("compliance")
+                            )
+                            actual_disclaimer = (
+                                sdata.get("compliance_disclaimer")
+                                or payload_data.get("compliance_disclaimer")
+                                or payload_data.get("safety_warning")
+                            )
+
+                            is_valid_status = (actual_status == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL")
+                            is_valid_disclaimer = bool(
+                                actual_disclaimer
+                                and "educational" in str(actual_disclaimer).lower()
+                                and ("ppe" in str(actual_disclaimer).lower() or "safety label" in str(actual_disclaimer).lower())
+                            )
+
+                            if is_valid_status and is_valid_disclaimer:
+                                res_entry["model_classification"] = str(actual_status)
+                                res_entry["note"] = str(actual_disclaimer)
+                                stage3["studies"][sid] = res_entry
+                                print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s) [compliance: {actual_status}]")
+                            else:
+                                all_studies_pass = False
+                                res_entry["status"] = "BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
+                                res_entry["errors"] = [
+                                    f"Server response omitted required compliance fields: status='{actual_status}'"
+                                ]
+                                stage3["studies"][sid] = res_entry
+                                print(f"  ✗ [{sid:24}] {sname}: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED")
+                                report["defects_encountered"].append(
+                                    f"Study '{sid}' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
+                                )
+                        else:
+                            stage3["studies"][sid] = res_entry
+                            print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s)")
                     else:
                         all_studies_pass = False
                         stage3["studies"][sid] = {"status": "FAIL", "duration_sec": dt, "errors": sdata.get("errors")}
@@ -683,19 +737,55 @@ def run_user_experience_audit(
     return report
 
 
+def verify_deployed_ui_build_identity(target_url: str) -> Tuple[bool, str, Optional[str]]:
+    """Inspect deployed Vercel UI bundle to verify build identity and Arc Flash educational disclaimer.
+
+    Returns (is_verified, reason_or_sha, bundle_url).
+    """
+    try:
+        with httpx.Client(timeout=10.0, follow_redirects=True) as client:
+            resp = client.get(target_url)
+            if resp.status_code != 200:
+                return (False, f"Target UI returned HTTP {resp.status_code}", None)
+            html = resp.text
+            match = re.search(r'src=["\'](/assets/index-[^"\']+\.js)["\']', html)
+            if not match:
+                return (False, "Could not find index bundle in deployed HTML", None)
+            bundle_path = match.group(1)
+            bundle_url = target_url.rstrip("/") + bundle_path
+            bundle_resp = client.get(bundle_url)
+            if bundle_resp.status_code != 200:
+                return (False, f"Bundle {bundle_path} returned HTTP {bundle_resp.status_code}", bundle_url)
+            bundle_text = bundle_resp.text
+            if "Educational screening tool" not in bundle_text and "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" not in bundle_text:
+                return (
+                    False,
+                    f"Deployed bundle {bundle_path} does not contain updated Arc Flash educational screening disclaimer",
+                    bundle_url,
+                )
+            return (True, f"Deployed bundle {bundle_path} verified with Arc Flash disclaimer", bundle_url)
+    except Exception as exc:
+        return (False, f"UI build identity check failed: {sanitize_diagnostic_message(exc)}", None)
+
+
 def evaluate_playwright_ui_gate(
     playwright_json_path: Path,
     expected_target_url: str = "https://etap-ai-work-staging.vercel.app",
+    max_age_seconds: Optional[float] = 1800.0,
+    max_future_seconds: float = 60.0,
+    verify_live_ui: bool = False,
 ) -> Dict[str, Any]:
     """Evaluate Playwright UI acceptance gate evidence with fail-closed requirements.
 
     Requirements:
     1. Require valid Playwright JSON evidence for the exact intended Vercel Staging UI deployment.
-    2. Require a non-empty test suite, zero unexpected failures, and zero skipped tests.
+    2. Require a baseline 37-test suite, zero unexpected failures, zero skipped, and zero flaky tests.
     3. Verify UI target matches expected_target_url and record resolution provenance.
-    4. Confirm Playwright ran against actual deployed UI and not an unintended local Vite server.
-    5. Record actual target URL, test start/end times, result counts, and deployment identity.
-    6. Missing, malformed, stale, failed, or unverified UI evidence must prevent an overall GO result.
+    4. Confirm Playwright ran against actual deployed UI and not an unintended local Vite server (noWebServer: True).
+    5. Verify evidence freshness (within 30 min, not future-dated).
+    6. Verify agreement between JSON results and JUnit XML report.
+    7. Verify deployed UI build identity and Arc Flash educational warning.
+    8. Missing, malformed, stale, failed, or unverified UI evidence must prevent an overall GO result.
     """
     evidence: Dict[str, Any] = {
         "passed_gate": False,
@@ -721,14 +811,6 @@ def evaluate_playwright_ui_gate(
         "junit_artifact": None,
         "failure_reasons": [],
     }
-
-    playwright_xml = playwright_json_path.with_suffix(".xml")
-    if playwright_xml.is_file():
-        evidence["junit_artifact"] = (
-            str(playwright_xml.relative_to(REPO_ROOT))
-            if playwright_xml.is_relative_to(REPO_ROOT)
-            else str(playwright_xml)
-        )
 
     if not playwright_json_path.is_file():
         evidence["verdict"] = "BLOCKED_UI_EVIDENCE_MISSING"
@@ -796,6 +878,44 @@ def evaluate_playwright_ui_gate(
         )
         return evidence
 
+    # Verify noWebServer flag
+    if not metadata.get("noWebServer") is True:
+        evidence["verdict"] = "BLOCKED_UI_NO_WEBSERVER_FLAG_MISSING"
+        evidence["failure_reasons"].append(
+            "Playwright metadata missing explicit 'noWebServer: True' assertion verifying test was not run against spawned local server."
+        )
+        return evidence
+
+    # Extract timing and check freshness
+    start_time = stats.get("startTime") or metadata.get("recordedAt")
+    duration_ms = stats.get("duration", 0.0)
+    evidence["start_time"] = start_time
+    if start_time:
+        try:
+            dt_start = datetime.datetime.fromisoformat(str(start_time).replace("Z", "+00:00"))
+            if duration_ms:
+                dt_end = dt_start + datetime.timedelta(milliseconds=duration_ms)
+                evidence["end_time"] = dt_end.isoformat()
+                evidence["duration_seconds"] = round(duration_ms / 1000.0, 2)
+
+            if max_age_seconds is not None:
+                now_utc = datetime.datetime.now(datetime.timezone.utc)
+                age_seconds = (now_utc - dt_start).total_seconds()
+                if age_seconds < -max_future_seconds:
+                    evidence["verdict"] = "BLOCKED_PLAYWRIGHT_EVIDENCE_FUTURE_DATED"
+                    evidence["failure_reasons"].append(
+                        f"Playwright evidence start time is in the future ({start_time}, {abs(age_seconds):.1f}s ahead of current UTC time)."
+                    )
+                    return evidence
+                if age_seconds > max_age_seconds:
+                    evidence["verdict"] = "BLOCKED_PLAYWRIGHT_EVIDENCE_STALE"
+                    evidence["failure_reasons"].append(
+                        f"Playwright evidence is stale ({age_seconds:.1f}s old > max allowed {max_age_seconds}s)."
+                    )
+                    return evidence
+        except Exception as exc:
+            evidence["failure_reasons"].append(f"Failed to parse start_time '{start_time}': {exc}")
+
     # Verify test counts
     expected = stats.get("expected", 0)
     unexpected = stats.get("unexpected", 0)
@@ -811,22 +931,17 @@ def evaluate_playwright_ui_gate(
         "total": total,
     }
 
-    # Extract timing
-    start_time = stats.get("startTime")
-    duration_ms = stats.get("duration", 0.0)
-    evidence["start_time"] = start_time
-    if start_time and duration_ms:
-        try:
-            dt_start = datetime.datetime.fromisoformat(start_time.replace("Z", "+00:00"))
-            dt_end = dt_start + datetime.timedelta(milliseconds=duration_ms)
-            evidence["end_time"] = dt_end.isoformat()
-            evidence["duration_seconds"] = round(duration_ms / 1000.0, 2)
-        except Exception:
-            evidence["duration_seconds"] = round(duration_ms / 1000.0, 2)
-
     if expected == 0:
         evidence["verdict"] = "BLOCKED_UI_EMPTY_SUITE"
         evidence["failure_reasons"].append("Playwright reported 0 expected tests in suite.")
+        return evidence
+
+    EXPECTED_BASELINE_TESTS = 37
+    if expected != EXPECTED_BASELINE_TESTS:
+        evidence["verdict"] = "BLOCKED_UI_SUITE_SIZE_MISMATCH"
+        evidence["failure_reasons"].append(
+            f"Playwright test suite size is {expected}, expected exactly {EXPECTED_BASELINE_TESTS} baseline tests."
+        )
         return evidence
 
     if unexpected > 0:
@@ -838,6 +953,70 @@ def evaluate_playwright_ui_gate(
         evidence["verdict"] = "BLOCKED_UI_TESTS_SKIPPED"
         evidence["failure_reasons"].append(f"Playwright reported {skipped} skipped test(s); mandatory acceptance requires 0 skipped.")
         return evidence
+
+    if flaky > 0:
+        evidence["verdict"] = "BLOCKED_UI_TESTS_FLAKY"
+        evidence["failure_reasons"].append(
+            f"Playwright reported {flaky} flaky test(s); mandatory acceptance requires 0 flaky tests."
+        )
+        return evidence
+
+    # Check XML report agreement if XML artifact exists
+    playwright_xml = playwright_json_path.with_suffix(".xml")
+    if not playwright_xml.is_file():
+        alt_xml = REPO_ROOT / "ui" / "playwright-results.xml"
+        if alt_xml.is_file():
+            playwright_xml = alt_xml
+
+    if playwright_xml.is_file():
+        evidence["junit_artifact"] = (
+            str(playwright_xml.relative_to(REPO_ROOT))
+            if playwright_xml.is_relative_to(REPO_ROOT)
+            else str(playwright_xml)
+        )
+        import xml.etree.ElementTree as ET
+        try:
+            tree = ET.parse(playwright_xml)
+            root = tree.getroot()
+            if root.tag == "testsuites":
+                xml_tests = int(root.attrib.get("tests", 0))
+                xml_failures = int(root.attrib.get("failures", 0))
+                xml_skipped = int(root.attrib.get("skipped", 0))
+            elif root.tag == "testsuite":
+                xml_tests = int(root.attrib.get("tests", 0))
+                xml_failures = int(root.attrib.get("failures", 0))
+                xml_skipped = int(root.attrib.get("skipped", 0))
+            else:
+                xml_tests = sum(int(ts.attrib.get("tests", 0)) for ts in root.findall(".//testsuite"))
+                xml_failures = sum(int(ts.attrib.get("failures", 0)) for ts in root.findall(".//testsuite"))
+                xml_skipped = sum(int(ts.attrib.get("skipped", 0)) for ts in root.findall(".//testsuite"))
+
+            if xml_tests != expected or xml_failures != unexpected or xml_skipped != skipped:
+                evidence["verdict"] = "BLOCKED_UI_REPORT_DISCREPANCY"
+                evidence["failure_reasons"].append(
+                    f"Playwright JSON and XML reports disagree: JSON (tests={expected}, failures={unexpected}, skipped={skipped}) vs XML (tests={xml_tests}, failures={xml_failures}, skipped={xml_skipped})"
+                )
+                return evidence
+        except Exception as exc:
+            evidence["verdict"] = "BLOCKED_UI_REPORT_DISCREPANCY"
+            evidence["failure_reasons"].append(f"Failed to parse Playwright XML report at {playwright_xml}: {exc}")
+            return evidence
+
+    # Deployed UI build identity check
+    if metadata.get("buildIdentityVerified") is False:
+        evidence["verdict"] = "BLOCKED_UI_BUILD_IDENTITY_UNVERIFIED"
+        evidence["failure_reasons"].append("Playwright metadata marked build identity as unverified.")
+        return evidence
+
+    if verify_live_ui:
+        is_verified, reason, bundle_url = verify_deployed_ui_build_identity(target_url)
+        evidence["deployed_build_identity_verified"] = is_verified
+        evidence["deployed_build_identity_details"] = reason
+        evidence["deployed_bundle_url"] = bundle_url
+        if not is_verified:
+            evidence["verdict"] = "BLOCKED_UI_BUILD_IDENTITY_UNVERIFIED"
+            evidence["failure_reasons"].append(f"Deployed UI build identity unverified: {reason}")
+            return evidence
 
     # All criteria satisfied
     evidence["passed_gate"] = True
@@ -970,6 +1149,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         default="docs/complete_user_experience_report.json",
         help="Output path for JSON report",
     )
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Permit execution despite dirty git working tree (NOT allowed for official release acceptance)",
+    )
+    parser.add_argument(
+        "--skip-live-ui-verification",
+        action="store_true",
+        help="Skip inspecting live deployed UI web bundle",
+    )
     args = parser.parse_args(argv)
 
     t_start = datetime.datetime.now(datetime.timezone.utc)
@@ -991,6 +1180,29 @@ def main(argv: Optional[List[str]] = None) -> int:
         "report_artifact_commit_sha": None,
         "endpoints": {},
     }
+
+    # Enforce clean working tree provenance
+    is_clean, porcelain = check_worktree_clean(REPO_ROOT)
+    allow_dirty = args.allow_dirty or bool(os.getenv("ALLOW_DIRTY_WORKTREE"))
+    if not is_clean and not allow_dirty:
+        results["overall_status"] = "BLOCKED"
+        results["release_readiness"] = "NO-GO"
+        results["deployment_identity_verdict"] = "BLOCKED_DIRTY_WORKTREE_PROVENANCE"
+        results["ui_gate_verdict"] = "BLOCKED_DIRTY_WORKTREE_PROVENANCE"
+        results["failure_reasons"] = [
+            f"Git working tree is dirty; authoritative release provenance requires a clean tree.\n{porcelain}"
+        ]
+        results["all_mandatory_gates_passed"] = False
+        results["exit_code"] = 1
+        out_p = REPO_ROOT / args.output
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_p, "w", encoding="utf-8") as f:
+            json.dump(results, f, indent=2, ensure_ascii=False)
+        md_p = out_p.with_suffix(".md")
+        with open(md_p, "w", encoding="utf-8") as f:
+            f.write("# تقرير تجربة المستخدم\n\n**النتيجة:** `BLOCKED_DIRTY_WORKTREE_PROVENANCE`\n\nيوجد تعديلات غير مودعة في شجرة العمل.")
+        print("\n❌ RELEASE GATE BLOCKED: Working tree is dirty (BLOCKED_DIRTY_WORKTREE_PROVENANCE)")
+        return 1
 
     targets = [args.url]
     if args.test_both:
@@ -1069,6 +1281,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ui_gate = evaluate_playwright_ui_gate(
         playwright_json,
         expected_target_url="https://etap-ai-work-staging.vercel.app",
+        verify_live_ui=not args.skip_live_ui_verification,
     )
     results["playwright_ui_evidence"] = ui_gate
     ui_gate_passed = ui_gate["passed_gate"]

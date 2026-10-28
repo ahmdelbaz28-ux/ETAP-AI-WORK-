@@ -51,11 +51,11 @@ export const studyCategories: StudyCategory[] = [
   },
   {
     id: "arc_flash",
-    name: "Arc Flash Analysis",
+    name: "Arc Flash Analysis (Simplified Model)",
     icon: "🔥",
     lucideIcon: "Flame",
-    description: "IEEE 1584-2018 incident energy (Educational screening model — NOT certified for industrial PPE selection).",
-    standard: "IEEE 1584-2018",
+    description: "Educational screening tool. Uses simplified empirical equations for preliminary scoping. Not certified to IEEE 1584-2018; do not use for certified PPE selection or arc flash safety labels.",
+    standard: "Educational (Non-Compliant)",
     params: [
       { name: "voltage_kv", type: "number", default: 0.48, label: "Voltage (kV)" },
       { name: "bolted_fault_ka", type: "number", default: 30, label: "Bolted Fault Current (kA)" },
