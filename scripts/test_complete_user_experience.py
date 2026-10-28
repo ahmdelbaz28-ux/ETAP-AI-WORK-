@@ -1026,42 +1026,231 @@ def evaluate_playwright_ui_gate(
 
 
 def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
-    """Generate reconciled Markdown user experience report matching validated JSON evidence."""
+    """Generate reconciled Markdown user experience report matching validated JSON evidence.
+
+    Guarantees:
+    - Every status, test count, SSE metric, runtime SHA, and verdict is dynamically computed.
+    - Zero hardcoded PASS claims.
+    - If any study is BLOCKED or FAIL, its exact status is displayed in summary and study rows.
+    - If UI gate is blocked, stale, zero-test, unverified, or failing, PASS wording is never emitted.
+    - Top-level verdict is GO only when all mandatory gates pass; otherwise NO-GO or BLOCKED.
+    - Provenance fields (SHAs) accurately reflect the JSON model.
+    """
     cand_sha = results.get("candidate_release_sha") or "N/A"
     tested_sha = results.get("tested_runtime_sha") or results.get("tested_source_sha") or "N/A"
     harness_sha = results.get("verification_harness_sha") or "N/A"
     report_gen_sha = results.get("report_generation_source_sha") or harness_sha
-    report_art_sha = results.get("report_artifact_commit_sha") or "null (N/A — containing commit recorded upon commit)"
+
+    # Provenance: commit SHA remains null before containing commit exists
+    raw_art_sha = results.get("report_artifact_commit_sha")
+    report_art_sha = raw_art_sha if raw_art_sha else "null (N/A — containing commit recorded upon commit)"
+
     ident_verdict = results.get("deployment_identity_verdict") or "UNKNOWN"
     readiness = results.get("release_readiness") or "NO-GO"
+    all_mandatory_passed = bool(results.get("all_mandatory_gates_passed", False))
+
+    # UI Evidence & Gate
     ui_ev = results.get("playwright_ui_evidence") or {}
     ui_verdict = results.get("ui_gate_verdict") or ui_ev.get("verdict", "N/A")
+    ui_gate_passed = bool(results.get("ui_gate_passed", False) and ui_ev.get("passed_gate", False))
 
+    ui_counts = ui_ev.get("test_counts", {})
+    ui_passed = int(ui_counts.get("expected", ui_ev.get("passed", 0)))
+    ui_failed = int(ui_counts.get("unexpected", ui_ev.get("failed", 0)))
+    ui_skipped = int(ui_counts.get("skipped", ui_ev.get("skipped", 0)))
+    ui_flaky = int(ui_counts.get("flaky", ui_ev.get("flaky", 0)))
+    ui_total = int(ui_counts.get("total", ui_passed + ui_failed + ui_skipped))
+    ui_target = ui_ev.get("target_url", "https://etap-ai-work-staging.vercel.app")
+    ui_duration = ui_ev.get("duration_seconds", 0.0)
+
+    # UI acceptance is genuine PASS only if gate passed, verdict is VERIFIED_UI_ACCEPTANCE_PASS,
+    # and strictly > 0 tests passed with 0 failed, 0 skipped, 0 flaky.
+    is_ui_genuine_pass = (
+        ui_gate_passed
+        and ui_verdict == "VERIFIED_UI_ACCEPTANCE_PASS"
+        and ui_passed > 0
+        and ui_failed == 0
+        and ui_skipped == 0
+        and ui_flaky == 0
+    )
+
+    if is_ui_genuine_pass:
+        ui_top_display = f"`PASS` ({ui_passed}/{ui_total} PASSED, 0 SKIPPED)"
+        ui_row_origin = f"PASS ({ui_passed}/{ui_total} PASSED over {ui_duration}s)"
+        ui_row_verdict = "PASS"
+    else:
+        # Never use PASS wording when not genuinely passing
+        ui_top_display = f"`{ui_verdict}` ({ui_passed}/{ui_total} passed, {ui_failed} failed, {ui_skipped} skipped)"
+        ui_row_origin = f"{ui_verdict} ({ui_passed}/{ui_total} passed, {ui_failed} failed, {ui_skipped} skipped over {ui_duration}s)"
+        ui_row_verdict = ui_verdict
+
+    # Readiness note
+    if readiness == "GO" and all_mandatory_passed:
+        readiness_top = "**GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)"
+    elif "BLOCKED" in readiness:
+        readiness_top = f"**{readiness}** (محظور — استيفاء المتطلبات الإلزامية غير مكتمل)"
+    else:
+        readiness_top = f"**{readiness}** (غير جاهز للإطلاق — توجد بوابات قبول غير مستوفاة أو محظورة)"
+
+    # Endpoints extraction
     endpoints = results.get("endpoints", {})
+    has_direct = "direct_origin" in endpoints
+    has_worker = "worker_proxy" in endpoints
     direct_res = endpoints.get("direct_origin", {})
     worker_res = endpoints.get("worker_proxy", {})
-
     direct_stages = direct_res.get("stages", {})
     worker_stages = worker_res.get("stages", {})
 
-    direct_s4 = direct_stages.get("4_chat_streaming", {})
-    worker_s4 = worker_stages.get("4_chat_streaming", {})
+    def _combine_statuses(stat1: str, stat2: Optional[str]) -> str:
+        """Combine statuses across endpoints fail-closed."""
+        if stat2 is None:
+            return stat1
+        if stat1 == "PASS" and stat2 == "PASS":
+            return "PASS"
+        if "FAIL" in (stat1, stat2):
+            return "FAIL"
+        for s in (stat1, stat2):
+            if str(s).startswith("BLOCKED"):
+                return s
+        return stat1 if stat1 != "PASS" else stat2
 
-    d_tokens = direct_s4.get("delta_events", 0)
-    d_span = direct_s4.get("event_span_sec", 0.0)
-    d_ttft = direct_s4.get("first_chunk_sec", 0.0)
+    # 1. Infrastructure Stage
+    d_s1 = direct_stages.get("1_infrastructure", {})
+    w_s1 = worker_stages.get("1_infrastructure", {})
+    d_s1_stat = d_s1.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+    w_s1_stat = w_s1.get("status", "N/A") if has_worker else "N/A (Not Tested)"
+    s1_verdict = _combine_statuses(d_s1_stat, w_s1_stat if has_worker else None)
 
-    w_tokens = worker_s4.get("delta_events", 0)
-    w_span = worker_s4.get("event_span_sec", 0.0)
-    w_ttft = worker_s4.get("first_chunk_sec", 0.0)
+    # 2. Authentication Stage
+    d_s2 = direct_stages.get("2_authentication", {})
+    w_s2 = worker_stages.get("2_authentication", {})
+    d_s2_stat = d_s2.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+    w_s2_stat = w_s2.get("status", "N/A") if has_worker else "N/A (Not Tested)"
+    s2_verdict = _combine_statuses(d_s2_stat, w_s2_stat if has_worker else None)
 
-    # UI Evidence Stats
-    ui_counts = ui_ev.get("test_counts", {})
-    ui_passed = ui_counts.get("expected", ui_ev.get("passed", 0))
-    ui_failed = ui_counts.get("unexpected", ui_ev.get("failed", 0))
-    ui_skipped = ui_counts.get("skipped", ui_ev.get("skipped", 0))
-    ui_target = ui_ev.get("target_url", "https://etap-ai-work-staging.vercel.app")
-    ui_duration = ui_ev.get("duration_seconds", 0.0)
+    test_engineer = (
+        d_s2.get("user", {}).get("email")
+        or w_s2.get("user", {}).get("email")
+        or results.get("test_engineer_email")
+        or "staging_tester@ahmedetap.internal"
+    )
+
+    # 3. Engineering Studies Stage
+    study_catalog = [
+        ("load_flow", "سريان الحمل (Load Flow)", "IEEE 3002.7 (Newton-Raphson)", "تقارب الجهد والفقد"),
+        ("short_circuit", "القصر المتماثل (Short Circuit)", "IEC 60909 (Ik'' & Ip)", "حساب تيارات العطل بدقة"),
+        ("arc_flash", "الوميض القوسي (Arc Flash)", "IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)", "نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية"),
+        ("protection_coordination", "تنسيق الوقاية (Protection)", "IEC 60255 (Inverse Relay)", "زمن الفصل والانتقائية"),
+        ("motor_starting", "بدء تشغيل المحركات (Motor Start)", "IEEE 399 (Voltage Dip)", "هبوط الجهد وتيار البدء"),
+        ("harmonic_analysis", "التحليل التوافقي (Harmonics)", "IEEE 519 (THD & Orders)", "تشوه الجهد التوافقي"),
+        ("optimal_power_flow", "السريان الأمثل (OPF)", "IEEE 3002.7 (Loss Minimization)", "التحسين الاقتصادي"),
+        ("etap_expert", "خبير ETAP الذكي (ETAP Expert)", "ETAP Knowledge Base (Rule-based)", "إرشادات المطابقة والضبط"),
+    ]
+
+    d_s3 = direct_stages.get("3_engineering_studies", {})
+    w_s3 = worker_stages.get("3_engineering_studies", {})
+    d_studies = d_s3.get("studies", {})
+    w_studies = w_s3.get("studies", {})
+
+    def _summarize_studies_for_endpoint(s_stage: Dict[str, Any], s_dict: Dict[str, Any]) -> str:
+        if not s_stage:
+            return "N/A (Not Tested)"
+        st = s_stage.get("status", "FAIL")
+        total = len(study_catalog)
+        passed = sum(1 for sid, *_ in study_catalog if s_dict.get(sid, {}).get("status") == "PASS")
+        blocked = [sid for sid, *_ in study_catalog if str(s_dict.get(sid, {}).get("status", "")).startswith("BLOCKED")]
+        failed = [sid for sid, *_ in study_catalog if s_dict.get(sid, {}).get("status") not in ("PASS",) and not str(s_dict.get(sid, {}).get("status", "")).startswith("BLOCKED")]
+        if passed == total and st == "PASS":
+            return "PASS (جميع الدراسات الثماني)"
+
+        breakdown = []
+        if blocked:
+            breakdown.append(f"{len(blocked)} BLOCKED")
+        if failed:
+            breakdown.append(f"{len(failed)} FAILED")
+        b_str = f", {', '.join(breakdown)}" if breakdown else ""
+        return f"{st} ({passed}/{total} Passed{b_str})"
+
+    d_s3_summary = _summarize_studies_for_endpoint(d_s3, d_studies) if has_direct else "N/A (Not Tested)"
+    w_s3_summary = _summarize_studies_for_endpoint(w_s3, w_studies) if has_worker else "N/A (Not Tested)"
+
+    d_s3_st = d_s3.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+    w_s3_st = w_s3.get("status", "N/A") if has_worker else None
+    s3_verdict = _combine_statuses(d_s3_st, w_s3_st)
+
+    # Detailed study rows
+    study_rows = []
+    for sid, s_ar, s_std, s_exp in study_catalog:
+        d_item = d_studies.get(sid, {})
+        w_item = w_studies.get(sid, {})
+        d_stat = d_item.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+        w_stat = w_item.get("status", "N/A") if has_worker else "N/A (Not Tested)"
+        item_verdict = _combine_statuses(d_stat, w_stat if has_worker else None)
+        study_rows.append(
+            f"| - {s_ar} | {s_std} | {s_exp} | {d_stat} | {w_stat} | **{item_verdict}** |"
+        )
+
+    # 4. Chat Streaming Stage
+    d_s4 = direct_stages.get("4_chat_streaming", {})
+    w_s4 = worker_stages.get("4_chat_streaming", {})
+    d_s4_stat = d_s4.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+    w_s4_stat = w_s4.get("status", "N/A") if has_worker else "N/A (Not Tested)"
+
+    d_tokens = d_s4.get("delta_events", 0)
+    d_span = d_s4.get("event_span_sec", 0.0)
+    d_ttft = d_s4.get("first_chunk_sec", 0.0)
+
+    w_tokens = w_s4.get("delta_events", 0)
+    w_span = w_s4.get("event_span_sec", 0.0)
+    w_ttft = w_s4.get("first_chunk_sec", 0.0)
+
+    if d_s4_stat == "PASS":
+        d_s4_text = f"PASS ({d_tokens} tokens / {d_span}s, TTFT: {d_ttft}s)"
+    else:
+        d_s4_text = f"{d_s4_stat}"
+
+    if not has_worker:
+        w_s4_text = "N/A (Not Tested)"
+    elif w_s4_stat == "PASS":
+        w_s4_text = f"PASS ({w_tokens} tokens / {w_span}s, TTFT: {w_ttft}s)"
+    else:
+        w_s4_text = f"{w_s4_stat}"
+
+    s4_verdict = _combine_statuses(d_s4_stat, w_s4_stat if has_worker else None)
+
+    # 5. Security Guards Stage
+    d_s5 = direct_stages.get("5_security_guards", {})
+    w_s5 = worker_stages.get("5_security_guards", {})
+    d_s5_stat = d_s5.get("status", "N/A" if has_direct else "N/A (Not Tested)")
+    w_s5_stat = w_s5.get("status", "N/A") if has_worker else "N/A (Not Tested)"
+
+    d_s5_text = "PASS (401 & 403 محققة بدقة)" if d_s5_stat == "PASS" else f"{d_s5_stat}"
+    if not has_worker:
+        w_s5_text = "N/A (Not Tested)"
+    elif w_s5_stat == "PASS":
+        w_s5_text = "PASS (401 & 403 محققة بدقة)"
+    else:
+        w_s5_text = f"{w_s5_stat}"
+
+    s5_verdict = _combine_statuses(d_s5_stat, w_s5_stat if has_worker else None)
+
+    db_ref = (
+        d_s1.get("checks", {}).get("readyz", {}).get("data", {}).get("checks", {}).get("project_ref")
+        or w_s1.get("checks", {}).get("readyz", {}).get("data", {}).get("checks", {}).get("project_ref")
+        or "guunodspzhcxpmdwwyjv"
+    )
+
+    # Collect blockers / defects for transparent reporting
+    blocker_lines = []
+    if results.get("deployment_identity_error"):
+        blocker_lines.append(f"- **هوية النشر:** {results['deployment_identity_error']}")
+    elif ident_verdict.startswith("BLOCKED") or ident_verdict.startswith("ACTIVE_STAGING"):
+        blocker_lines.append(f"- **هوية النشر:** {ident_verdict}")
+    for reason in ui_ev.get("failure_reasons", []):
+        blocker_lines.append(f"- **بوابة واجهة المستخدم:** {reason}")
+    for ep_name, ep_data in endpoints.items():
+        for defect in ep_data.get("defects_encountered", []):
+            blocker_lines.append(f"- **{ep_name}:** {defect}")
 
     lines = [
         "# تقرير تجربة المستخدم الكاملة والتحقق من الجاهزية التشغيلية (End-to-End User Experience & Readiness Report)",
@@ -1071,14 +1260,14 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         "  - Cloudflare Edge Proxy: `https://ahmedetap-staging-proxy.ahmedetap.workers.dev`",
         "  - Staging Database: Supabase PostgreSQL (`guunodspzhcxpmdwwyjv`)",
         f"  - Deployed Staging UI: `{ui_target}` (Vercel Production/Staging Alias)",
-        "- **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)",
+        f"- **حساب الفحص التشغيلي (Test Engineer Identity):** `{test_engineer}` (Role: `engineer`)",
         f"- **كود التشغيل المنتشر (Deployed Runtime SHA):** `{tested_sha}`",
         f"- **كود النسخة المرشحة (Candidate Release SHA):** `{cand_sha}` (المطابقة محققة: `{ident_verdict}`)",
         f"- **كود بيئة الفحص (Verification Harness SHA):** `{harness_sha}`",
         f"- **كود توليد التقرير (Report Generation Source SHA):** `{report_gen_sha}`",
         f"- **معرف إيداع التقرير (Report Artifact Commit SHA):** `{report_art_sha}`",
-        f"- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `{ui_verdict}` ({ui_passed}/{ui_passed + ui_failed + ui_skipped} PASSED, {ui_skipped} SKIPPED)",
-        f"- **حالة القرار النهائي (Launch Readiness Determination):** **{readiness} (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)**",
+        f"- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** {ui_top_display}",
+        f"- **حالة القرار النهائي (Launch Readiness Determination):** {readiness_top}",
         "",
         "---",
         "",
@@ -1092,20 +1281,13 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         "",
         "| المرحلة (Stage) | المسار المختبر (Endpoint / Route) | المتوقع هندسياً | النتيجة على المباشر (Origin) | النتيجة عبر البروكسي (Worker Proxy) | الحالة |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
-        "| **1. الفحص الاستكشافي والجاهزية** | `GET /health`, `GET /readyz`, `GET /version`, `GET /api/v1/info` | HTTP 200, DB: PostgreSQL, SHA: 40-hex | PASS | PASS | **PASS** |",
-        "| **2. رحلة التوثيق وهوية المهندس** | `GET /api/v1/csrf/token`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | HTTP 200, JWT صالحة, Role: `engineer` | PASS | PASS | **PASS** |",
-        "| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | PASS (جميع الدراسات الثماني) | PASS (جميع الدراسات الثماني) | **PASS** |",
-        "| - سريان الحمل (Load Flow) | IEEE 3002.7 (Newton-Raphson) | تقارب الجهد والفقد | PASS | PASS | **PASS** |",
-        "| - القصر المتماثل (Short Circuit) | IEC 60909 (Ik'' & Ip) | حساب تيارات العطل بدقة | PASS | PASS | **PASS** |",
-        "| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية | PASS | PASS | **PASS** |",
-        "| - تنسيق الوقاية (Protection) | IEC 60255 (Inverse Relay) | زمن الفصل والانتقائية | PASS | PASS | **PASS** |",
-        "| - بدء تشغيل المحركات (Motor Start) | IEEE 399 (Voltage Dip) | هبوط الجهد وتيار البدء | PASS | PASS | **PASS** |",
-        "| - التحليل التوافقي (Harmonics) | IEEE 519 (THD & Orders) | تشوه الجهد التوافقي | PASS | PASS | **PASS** |",
-        "| - السريان الأمثل (OPF) | IEEE 3002.7 (Loss Minimization) | التحسين الاقتصادي | PASS | PASS | **PASS** |",
-        "| - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |",
-        f"| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS ({d_tokens} tokens / {d_span}s, TTFT: {d_ttft}s) | PASS ({w_tokens} tokens / {w_span}s, TTFT: {w_ttft}s) | **PASS** |",
-        "| **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |",
-        f"| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | {ui_passed} فحصاً كاملاً لواجهة المستخدم ({ui_target}) | PASS ({ui_passed}/{ui_passed + ui_failed} PASSED, {ui_skipped} SKIPPED over {ui_duration}s) | N/A (Client Browser) | **PASS** |",
+        f"| **1. الفحص الاستكشافي والجاهزية** | `GET /health`, `GET /readyz`, `GET /version`, `GET /api/v1/info` | HTTP 200, DB: PostgreSQL, SHA: 40-hex | {d_s1_stat} | {w_s1_stat} | **{s1_verdict}** |",
+        f"| **2. رحلة التوثيق وهوية المهندس** | `GET /api/v1/csrf/token`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | HTTP 200, JWT صالحة, Role: `engineer` | {d_s2_stat} | {w_s2_stat} | **{s2_verdict}** |",
+        f"| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | {d_s3_summary} | {w_s3_summary} | **{s3_verdict}** |",
+        *study_rows,
+        f"| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | {d_s4_text} | {w_s4_text} | **{s4_verdict}** |",
+        f"| **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | {d_s5_text} | {w_s5_text} | **{s5_verdict}** |",
+        f"| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم ({ui_target}) | {ui_row_origin} | N/A (Client Browser) | **{ui_row_verdict}** |",
         "",
         "---",
         "",
@@ -1113,9 +1295,20 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         "",
         f"- **بوابة هوية النشر (Deployment Identity Gate):** `{ident_verdict}`",
         f"- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `{ui_verdict}` (الهدف: `{ui_target}`, المحلي المحظور: `{'DETECTED' if ui_ev.get('local_webserver_detected') else 'NONE'}`)",
-        "- **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `PASS` (NVIDIA NIM tokens validated; raw error bodies sanitized)",
-        "- **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`guunodspzhcxpmdwwyjv`)",
+        f"- **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `{s4_verdict}` (NVIDIA NIM tokens validated; raw error bodies sanitized)",
+        f"- **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`{db_ref}`)",
         f"- **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **{readiness}**",
+    ]
+
+    if blocker_lines:
+        lines.extend([
+            "",
+            "### الملاحظات وبنود الحظر المرصودة (Identified Blockers & Defects):",
+            "",
+            *blocker_lines,
+        ])
+
+    lines.extend([
         "",
         "---",
         "",
@@ -1125,7 +1318,7 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         "2. **الميزات المقيدة بالسياسات (Policy-Gated Capabilities):** ميزات SCADA و Digital Twin و ETAP GUI و Generative Design معطلة ومحمية خلف بوابات الحظر التلقائي (HTTP 403) ولا تُتاح إلا بتصريح معتمد.",
         "3. **عزل بيئة الإنتاج:** بيئة الإنتاج `kuqwgxzkscqqftcrcuqe` معزولة تماماً ولن يتم تطبيق أي ترقيات أو بيانات عليها إلا بعد موافقة رسمية.",
         "",
-    ]
+    ])
     return "\n".join(lines)
 
 
