@@ -10,6 +10,7 @@ Verifies:
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import os
@@ -33,6 +34,35 @@ from scripts.test_complete_user_experience import (
 
 class TestReleaseAcceptanceGating(unittest.TestCase):
     """Regression tests proving deployment identity enforcement and fail-closed release acceptance."""
+
+    def setUp(self):
+        self.clean_patcher = patch(
+            "scripts.test_complete_user_experience.check_worktree_clean",
+            return_value=(True, ""),
+        )
+        self.clean_patcher.start()
+
+    def tearDown(self):
+        self.clean_patcher.stop()
+
+    def test_dirty_worktree_provenance_blocks_release(self):
+        """Dirty git worktree must fail closed with exit code 1 and BLOCKED_DIRTY_WORKTREE_PROVENANCE."""
+        with patch("scripts.test_complete_user_experience.check_worktree_clean", return_value=(False, " M some_file.py")):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                output_path = os.path.join(tmpdir, "test_report_dirty.json")
+                exit_code = main([
+                    "--candidate-sha",
+                    "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+                    "--output",
+                    output_path,
+                ])
+                self.assertEqual(exit_code, 1)
+                with open(output_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                self.assertEqual(data["overall_status"], "BLOCKED")
+                self.assertEqual(data["deployment_identity_verdict"], "BLOCKED_DIRTY_WORKTREE_PROVENANCE")
+                self.assertEqual(data["ui_gate_verdict"], "BLOCKED_DIRTY_WORKTREE_PROVENANCE")
+                self.assertEqual(data["release_readiness"], "NO-GO")
 
     @patch("scripts.test_complete_user_experience.run_user_experience_audit")
     def test_successful_endpoints_cannot_override_deployment_identity_mismatch(self, mock_audit):
@@ -104,10 +134,16 @@ class TestReleaseAcceptanceGating(unittest.TestCase):
             self.assertFalse(data["all_mandatory_gates_passed"])
             self.assertEqual(data["release_readiness"], "NO-GO")
 
+    @patch("scripts.test_complete_user_experience.evaluate_playwright_ui_gate")
     @patch("scripts.test_complete_user_experience.run_user_experience_audit")
-    def test_matching_candidate_and_runtime_passes_release(self, mock_audit):
+    def test_matching_candidate_and_runtime_passes_release(self, mock_audit, mock_ui_gate):
         """When candidate SHA matches runtime SHA and endpoints pass, release readiness is GO."""
         sha = "68bc5a50b221453d836ab0f4216146ab05503f29"
+        mock_ui_gate.return_value = {
+            "passed_gate": True,
+            "status": "PASS",
+            "verdict": "VERIFIED_UI_ACCEPTANCE_PASS",
+        }
         mock_audit.return_value = {
             "overall_status": "PASS",
             "stages": {
@@ -437,12 +473,22 @@ class TestUIAcceptanceGating(unittest.TestCase):
         """Unexpected failures in Playwright suite must fail closed with BLOCKED_UI_TESTS_FAILED."""
         with tempfile.TemporaryDirectory() as tmpdir:
             p = Path(tmpdir) / "failed.json"
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
             data = {
                 "config": {
                     "webServer": None,
-                    "metadata": {"targetUrl": "https://etap-ai-work-staging.vercel.app"},
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
                 },
-                "stats": {"expected": 36, "unexpected": 1, "skipped": 0},
+                "stats": {
+                    "startTime": now_iso,
+                    "expected": 37,
+                    "unexpected": 1,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
             }
             p.write_text(json.dumps(data), encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
@@ -453,22 +499,190 @@ class TestUIAcceptanceGating(unittest.TestCase):
         """Skipped tests in Playwright suite must fail closed with BLOCKED_UI_TESTS_SKIPPED."""
         with tempfile.TemporaryDirectory() as tmpdir:
             p = Path(tmpdir) / "skipped.json"
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
             data = {
                 "config": {
                     "webServer": None,
-                    "metadata": {"targetUrl": "https://etap-ai-work-staging.vercel.app"},
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
                 },
-                "stats": {"expected": 36, "unexpected": 0, "skipped": 1},
+                "stats": {
+                    "startTime": now_iso,
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 1,
+                    "flaky": 0,
+                },
             }
             p.write_text(json.dumps(data), encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
             self.assertFalse(evidence["passed_gate"])
             self.assertEqual(evidence["verdict"], "BLOCKED_UI_TESTS_SKIPPED")
 
+    def test_missing_nowebserver_flag_blocks_gate(self):
+        """Missing explicit noWebServer: True in metadata must fail closed with BLOCKED_UI_NO_WEBSERVER_FLAG_MISSING."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "missing_flag.json"
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                    },
+                },
+                "stats": {
+                    "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
+            }
+            p.write_text(json.dumps(data), encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_UI_NO_WEBSERVER_FLAG_MISSING")
+
+    def test_suite_size_mismatch_blocks_gate(self):
+        """Test suite size differing from expected baseline (37) must fail closed with BLOCKED_UI_SUITE_SIZE_MISMATCH."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "wrong_size.json"
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
+                },
+                "stats": {
+                    "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "expected": 36,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
+            }
+            p.write_text(json.dumps(data), encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_UI_SUITE_SIZE_MISMATCH")
+
+    def test_flaky_tests_blocks_gate(self):
+        """Flaky tests in Playwright suite must fail closed with BLOCKED_UI_TESTS_FLAKY."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "flaky.json"
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
+                },
+                "stats": {
+                    "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 1,
+                },
+            }
+            p.write_text(json.dumps(data), encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_UI_TESTS_FLAKY")
+
+    def test_stale_playwright_evidence_blocks_gate(self):
+        """Playwright evidence older than max age (1800s) must fail closed with BLOCKED_PLAYWRIGHT_EVIDENCE_STALE."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "stale.json"
+            stale_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=2500)
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
+                },
+                "stats": {
+                    "startTime": stale_dt.isoformat(),
+                    "duration": 60000.0,
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
+            }
+            p.write_text(json.dumps(data), encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p, max_age_seconds=1800.0)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_PLAYWRIGHT_EVIDENCE_STALE")
+
+    def test_future_dated_playwright_evidence_blocks_gate(self):
+        """Playwright evidence with future timestamp (>60s) must fail closed with BLOCKED_PLAYWRIGHT_EVIDENCE_FUTURE_DATED."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "future.json"
+            future_dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=120)
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
+                },
+                "stats": {
+                    "startTime": future_dt.isoformat(),
+                    "duration": 60000.0,
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
+            }
+            p.write_text(json.dumps(data), encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p, max_future_seconds=60.0)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_PLAYWRIGHT_EVIDENCE_FUTURE_DATED")
+
+    def test_xml_discrepancy_blocks_gate(self):
+        """Discrepancy between JSON test counts and XML JUnit counts must fail with BLOCKED_UI_REPORT_DISCREPANCY."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_json = Path(tmpdir) / "report.json"
+            p_xml = Path(tmpdir) / "report.xml"
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            data = {
+                "config": {
+                    "webServer": None,
+                    "metadata": {
+                        "targetUrl": "https://etap-ai-work-staging.vercel.app",
+                        "noWebServer": True,
+                    },
+                },
+                "stats": {
+                    "startTime": now_iso,
+                    "duration": 60000.0,
+                    "expected": 37,
+                    "unexpected": 0,
+                    "skipped": 0,
+                    "flaky": 0,
+                },
+            }
+            p_json.write_text(json.dumps(data), encoding="utf-8")
+            p_xml.write_text('<testsuites tests="36" failures="0" skipped="0" errors="0"></testsuites>', encoding="utf-8")
+            evidence = evaluate_playwright_ui_gate(p_json)
+            self.assertFalse(evidence["passed_gate"])
+            self.assertEqual(evidence["verdict"], "BLOCKED_UI_REPORT_DISCREPANCY")
+
     def test_valid_playwright_evidence_passes_gate(self):
         """Valid Playwright evidence against staging UI must pass gate."""
         with tempfile.TemporaryDirectory() as tmpdir:
             p = Path(tmpdir) / "valid.json"
+            now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
             data = {
                 "config": {
                     "webServer": None,
@@ -479,7 +693,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                     },
                 },
                 "stats": {
-                    "startTime": "2026-10-28T10:00:00.000Z",
+                    "startTime": now_iso,
                     "duration": 60000.0,
                     "expected": 37,
                     "unexpected": 0,
@@ -496,9 +710,10 @@ class TestUIAcceptanceGating(unittest.TestCase):
             self.assertEqual(evidence["test_counts"]["unexpected"], 0)
             self.assertEqual(evidence["test_counts"]["skipped"], 0)
 
+    @patch("scripts.test_complete_user_experience.check_worktree_clean", return_value=(True, ""))
     @patch("scripts.test_complete_user_experience.run_user_experience_audit")
     @patch("scripts.test_complete_user_experience.evaluate_playwright_ui_gate")
-    def test_passing_endpoints_cannot_override_failed_ui_gate(self, mock_ui_gate, mock_audit):
+    def test_passing_endpoints_cannot_override_failed_ui_gate(self, mock_ui_gate, mock_audit, mock_clean):
         """Even when all endpoint checks and candidate identity PASS, failed UI gate must force NO-GO and exit code 1."""
         candidate_sha = "c234e69e3bc6559be66db01878d4403f61a60426"
         mock_audit.return_value = {
@@ -575,6 +790,16 @@ class TestDiagnosticSanitization(unittest.TestCase):
         clean = sanitize_diagnostic_message(raw)
         self.assertNotIn("SuperSecretPassword123", clean)
         self.assertIn("password=[REDACTED]", clean)
+
+    def test_sanitizes_quoted_json_credentials(self):
+        raw = '{"username": "test_user", "password": "supersecretpassword123", "token": "jwt_abc_123", "api_key": "key_xyz_789"}'
+        clean = sanitize_diagnostic_message(raw)
+        self.assertNotIn("supersecretpassword123", clean)
+        self.assertNotIn("jwt_abc_123", clean)
+        self.assertNotIn("key_xyz_789", clean)
+        self.assertIn('"password": [REDACTED]', clean)
+        self.assertIn('"token": [REDACTED]', clean)
+        self.assertIn('"api_key": [REDACTED]', clean)
 
 
 if __name__ == "__main__":

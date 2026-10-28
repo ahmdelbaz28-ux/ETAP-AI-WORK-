@@ -363,6 +363,8 @@ class CanonicalExecutionResult(BaseModel):
             created_at=self.created_at,
             completed_at=self.completed_at,
             approval_state=self.approval_state,
+            compliance_status=clean_data.get("compliance_status") if isinstance(clean_data, dict) else None,
+            compliance_disclaimer=clean_data.get("compliance_disclaimer") if isinstance(clean_data, dict) else None,
         )
 
 

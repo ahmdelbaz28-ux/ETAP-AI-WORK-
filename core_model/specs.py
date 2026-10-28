@@ -660,6 +660,8 @@ class StudyResult(_BaseSpecModel):
         default=None,
         description="Professional Engineer (PE) stamp for regulated studies",
     )
+    compliance_status: str | None = None
+    compliance_disclaimer: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -674,6 +676,15 @@ class StudyResult(_BaseSpecModel):
                 data["results"] = payload
             if "result" not in data or not data["result"]:
                 data["result"] = payload
+
+            # Sync compliance metadata
+            if isinstance(payload, dict):
+                comp_status = payload.get("compliance_status") or payload.get("compliance")
+                if comp_status and not data.get("compliance_status"):
+                    data["compliance_status"] = comp_status
+                comp_disc = payload.get("compliance_disclaimer") or payload.get("safety_warning")
+                if comp_disc and not data.get("compliance_disclaimer"):
+                    data["compliance_disclaimer"] = comp_disc
 
             # Sync study_type and capability_id
             if data.get("study_type") and not data.get("capability_id"):

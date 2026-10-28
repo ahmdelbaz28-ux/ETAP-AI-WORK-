@@ -40,7 +40,9 @@ _NVAPI_RE = re.compile(r"(?i)nvapi-[a-z0-9\-_]+")
 _SK_RE = re.compile(r"(?i)sk-[a-z0-9\-_]{20,}")
 _HF_RE = re.compile(r"(?i)hf_[a-z0-9\-_]{20,}")
 _SBP_RE = re.compile(r"(?i)sbp_[a-z0-9\-_]{20,}")
-_CRED_KV_RE = re.compile(r"(?i)(password|secret|token|api_key|apikey|authorization)\s*[:=]\s*['\"]?[^\s,'\"&]+['\"]?")
+_CRED_KV_RE = re.compile(
+    r"""(?i)(["']?(?:password|secret|token|api_key|apikey|authorization)["']?\s*[:=]\s*)(?!\[REDACTED)(?:["'][^"']*["']|[^\s,}&]+)"""
+)
 
 
 def sanitize_diagnostic_message(msg: Any) -> str:
@@ -54,7 +56,7 @@ def sanitize_diagnostic_message(msg: Any) -> str:
     text = _SK_RE.sub("[REDACTED_API_KEY]", text)
     text = _HF_RE.sub("[REDACTED_HF_KEY]", text)
     text = _SBP_RE.sub("[REDACTED_SUPABASE_KEY]", text)
-    text = _CRED_KV_RE.sub(r"\1=[REDACTED]", text)
+    text = _CRED_KV_RE.sub(r"\g<1>[REDACTED]", text)
     return text.replace("\r", " ").replace("\n", " ").strip()
 
 
@@ -334,7 +336,7 @@ def main() -> int:
         )
         return 0
     except Exception as exc:
-        print(f"::error::{exc}", file=sys.stderr)
+        print(f"::error::{sanitize_diagnostic_message(str(exc))}", file=sys.stderr)
         return 1
 
 
