@@ -11,8 +11,8 @@
 - **كود بيئة الفحص (Verification Harness SHA):** `e41428033b0b35f0b5dea38d42073e1841c5b46b`
 - **كود توليد التقرير (Report Generation Source SHA):** `e41428033b0b35f0b5dea38d42073e1841c5b46b`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
-- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_PLAYWRIGHT_EVIDENCE_STALE` (0/0 PASSED, 0 SKIPPED)
-- **حالة القرار النهائي (Launch Readiness Determination):** **NO-GO (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)**
+- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_PLAYWRIGHT_EVIDENCE_STALE` (0/0 passed, 0 failed, 0 skipped)
+- **حالة القرار النهائي (Launch Readiness Determination):** **NO-GO** (غير جاهز للإطلاق — توجد بوابات قبول غير مستوفاة أو محظورة)
 
 ---
 
@@ -28,10 +28,10 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1. الفحص الاستكشافي والجاهزية** | `GET /health`, `GET /readyz`, `GET /version`, `GET /api/v1/info` | HTTP 200, DB: PostgreSQL, SHA: 40-hex | PASS | PASS | **PASS** |
 | **2. رحلة التوثيق وهوية المهندس** | `GET /api/v1/csrf/token`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | HTTP 200, JWT صالحة, Role: `engineer` | PASS | PASS | **PASS** |
-| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | PASS (جميع الدراسات الثماني) | PASS (جميع الدراسات الثماني) | **PASS** |
+| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | FAIL (7/8 Passed, 1 BLOCKED) | FAIL (7/8 Passed, 1 BLOCKED) | **FAIL** |
 | - سريان الحمل (Load Flow) | IEEE 3002.7 (Newton-Raphson) | تقارب الجهد والفقد | PASS | PASS | **PASS** |
 | - القصر المتماثل (Short Circuit) | IEC 60909 (Ik'' & Ip) | حساب تيارات العطل بدقة | PASS | PASS | **PASS** |
-| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية | PASS | PASS | **PASS** |
+| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية | BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED | BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED | **BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED** |
 | - تنسيق الوقاية (Protection) | IEC 60255 (Inverse Relay) | زمن الفصل والانتقائية | PASS | PASS | **PASS** |
 | - بدء تشغيل المحركات (Motor Start) | IEEE 399 (Voltage Dip) | هبوط الجهد وتيار البدء | PASS | PASS | **PASS** |
 | - التحليل التوافقي (Harmonics) | IEEE 519 (THD & Orders) | تشوه الجهد التوافقي | PASS | PASS | **PASS** |
@@ -39,7 +39,7 @@
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
 | **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (74 tokens / 1.203s, TTFT: 1.187s) | PASS (126 tokens / 2.25s, TTFT: 1.672s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | 0 فحصاً كاملاً لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (0/0 PASSED, 0 SKIPPED over 77.74s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | BLOCKED_PLAYWRIGHT_EVIDENCE_STALE (0/0 passed, 0 failed, 0 skipped over 77.74s) | N/A (Client Browser) | **BLOCKED_PLAYWRIGHT_EVIDENCE_STALE** |
 
 ---
 
@@ -50,6 +50,13 @@
 - **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `PASS` (NVIDIA NIM tokens validated; raw error bodies sanitized)
 - **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`guunodspzhcxpmdwwyjv`)
 - **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **NO-GO**
+
+### الملاحظات وبنود الحظر المرصودة (Identified Blockers & Defects):
+
+- **هوية النشر:** Deployed runtime (c234e69e3b) differs from Candidate Release (e41428033b).
+- **بوابة واجهة المستخدم:** Playwright evidence is stale (9408.9s old > max allowed 1800.0s).
+- **direct_origin:** Study 'arc_flash' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED
+- **worker_proxy:** Study 'arc_flash' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED
 
 ---
 
