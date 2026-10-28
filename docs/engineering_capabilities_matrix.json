@@ -1,14 +1,14 @@
 {
   "audit_metadata": {
     "test_suite": "Comprehensive 28-Capability Staging Verification & Acceptance Gate",
-    "start_time": "2026-10-27T11:11:28.643676+00:00",
-    "end_time": "2026-10-27T11:15:47.257678+00:00",
+    "start_time": "2026-10-28T07:04:45.682253+00:00",
+    "end_time": "2026-10-28T07:08:17.290821+00:00",
     "total_capabilities": 28,
     "candidate_release_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
     "runtime_candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-    "verification_harness_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-    "tested_source_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-    "report_generation_source_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
+    "verification_harness_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+    "tested_source_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+    "report_generation_source_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
     "report_artifact_commit_sha": null,
     "direct_origin_url": "https://bazahmedux-ahmedetap.hf.space",
     "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
@@ -45,10 +45,8 @@
     "ci_gate_waiver_reason": "owner-confirmed exhausted hosted-runner quota; no additional spending authorized",
     "overall_release_gate_passed": true,
     "acceptance_gate_passed": true,
-    "release_verdict": "STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER",
-    "blockers": [],
-    "audit_run_start": "2026-10-27T13:22:56.920054+00:00",
-    "audit_run_end": "2026-10-27T13:27:58.853861+00:00"
+    "release_verdict": "STAGING CLOUD ACCEPTANCE \u2014 OWNER-AUTHORIZED CI WAIVER",
+    "blockers": []
   },
   "acceptance_outcomes": {
     "outcome_1_infrastructure_readiness": {
@@ -105,11 +103,7 @@
       "direct_space_passed": true,
       "worker_proxy_passed": true,
       "direct_sse_status": "PASS",
-      "worker_sse_status": "PASS",
-      "direct_chunks": 438,
-      "direct_duration_sec": 7.328,
-      "worker_chunks": 282,
-      "worker_duration_sec": 4.782
+      "worker_sse_status": "PASS"
     },
     "outcome_5_github_ci_gates": {
       "verdict": "OWNER_AUTHORIZED_STAGING_CI_WAIVER",
@@ -129,11 +123,11 @@
         "candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
         "tested_runtime_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
         "tested_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-        "tested_source_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-        "verification_harness_sha": "7c76140b10006062fcaf909fd892e86710ca7239",
-        "execution_timestamp": "2026-10-27T13:22:56.920054+00:00",
-        "start_time": "2026-10-27T13:22:56.920054+00:00",
-        "end_time": "2026-10-27T13:27:58.853861+00:00",
+        "tested_source_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+        "verification_harness_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+        "execution_timestamp": "2026-10-28T06:18:38.306356+00:00",
+        "start_time": "2026-10-28T06:18:38.306356+00:00",
+        "end_time": "2026-10-28T06:23:05.410314+00:00",
         "all_substitute_checks_passed": true,
         "total_tests": 163,
         "passed_tests": 163,
@@ -332,234 +326,7 @@
           }
         ],
         "commands_run": [
-          "C:\\Users\\EWS-01\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
-        ],
-        "violations": [],
-        "reason": "GitHub Actions hosted-runner quota exhausted on account; owner authorized transparent local substitute verification for Staging gate."
-      }
-    },
-    "outcome_5_github_ci_release_gates": {
-      "verdict": "OWNER_AUTHORIZED_STAGING_CI_WAIVER",
-      "passed": true,
-      "github_actions_status": "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED",
-      "github_ci_checks_passed": false,
-      "local_substitute_checks_passed": true,
-      "ci_gate_waived": true,
-      "ci_gate_waiver_scope": "STAGING_ONLY",
-      "ci_gate_waiver_reason": "owner-confirmed exhausted hosted-runner quota; no additional spending authorized",
-      "local_substitute_evidence": {
-        "ci_waiver_type": "OWNER_AUTHORIZED_STAGING_CI_WAIVER",
-        "ci_waiver_scope": "STAGING_ONLY",
-        "authorization": "OWNER_AUTHORIZED_STAGING_CI_WAIVER",
-        "waiver_scope": "STAGING_ONLY",
-        "runtime_candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-        "candidate_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-        "tested_runtime_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-        "tested_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
-        "tested_source_sha": "e02823bfcef654c532cfe6ee89bf1183ee4a54fd",
-        "verification_harness_sha": "e02823bfcef654c532cfe6ee89bf1183ee4a54fd",
-        "execution_timestamp": "2026-10-27T12:11:09.597116+00:00",
-        "start_time": "2026-10-27T12:11:09.597116+00:00",
-        "end_time": "2026-10-27T12:15:37.535439+00:00",
-        "all_substitute_checks_passed": true,
-        "total_tests": 163,
-        "passed_tests": 163,
-        "failed_tests": 0,
-        "skipped_tests": 0,
-        "exit_code": 0,
-        "summary": {
-          "total_tests": 163,
-          "passed": 163,
-          "failed": 0,
-          "skipped": 0,
-          "exit_code": 0
-        },
-        "suites": {
-          "tests/test_retry_safety.py": {
-            "count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_overall_release_acceptance.py": {
-            "count": 46,
-            "passed": 46,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_ci_check_evaluator.py": {
-            "count": 11,
-            "passed": 11,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_capabilities_matrix_acceptance_gate.py": {
-            "count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_ingress_preflight_independent.py": {
-            "count": 13,
-            "passed": 13,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_staging_cloud_gate_zero_requests.py": {
-            "count": 16,
-            "passed": 16,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_verify_sse_stream.py": {
-            "count": 9,
-            "passed": 9,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_staging_e2e_zero_requests.py": {
-            "count": 14,
-            "passed": 14,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_staging_multi_tenant_isolation.py": {
-            "count": 4,
-            "passed": 4,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_staging_db_guards.py": {
-            "count": 23,
-            "passed": 23,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_staging_database_resolution.py": {
-            "count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          "tests/test_hf_staging_deploy_guard.py": {
-            "count": 9,
-            "passed": 9,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          }
-        },
-        "test_suites": [
-          {
-            "file": "tests/test_retry_safety.py",
-            "tests_count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_overall_release_acceptance.py",
-            "tests_count": 46,
-            "passed": 46,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_ci_check_evaluator.py",
-            "tests_count": 11,
-            "passed": 11,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_capabilities_matrix_acceptance_gate.py",
-            "tests_count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_ingress_preflight_independent.py",
-            "tests_count": 13,
-            "passed": 13,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_staging_cloud_gate_zero_requests.py",
-            "tests_count": 16,
-            "passed": 16,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_verify_sse_stream.py",
-            "tests_count": 9,
-            "passed": 9,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_staging_e2e_zero_requests.py",
-            "tests_count": 14,
-            "passed": 14,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_staging_multi_tenant_isolation.py",
-            "tests_count": 4,
-            "passed": 4,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_staging_db_guards.py",
-            "tests_count": 23,
-            "passed": 23,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_staging_database_resolution.py",
-            "tests_count": 6,
-            "passed": 6,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          },
-          {
-            "file": "tests/test_hf_staging_deploy_guard.py",
-            "tests_count": 9,
-            "passed": 9,
-            "failed": 0,
-            "skipped": 0,
-            "status": "PASS"
-          }
-        ],
-        "commands_run": [
-          "C:\\Users\\EWS-01\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
+          "C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.venv\\Scripts\\python.exe -m pytest tests/test_retry_safety.py tests/test_overall_release_acceptance.py tests/test_ci_check_evaluator.py tests/test_capabilities_matrix_acceptance_gate.py tests/test_ingress_preflight_independent.py tests/test_staging_cloud_gate_zero_requests.py tests/test_verify_sse_stream.py tests/test_staging_e2e_zero_requests.py tests/test_staging_multi_tenant_isolation.py tests/test_staging_db_guards.py tests/test_staging_database_resolution.py tests/test_hf_staging_deploy_guard.py -v --junitxml=C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\.pytest_local_substitute_junit.xml"
         ],
         "violations": [],
         "reason": "GitHub Actions hosted-runner quota exhausted on account; owner authorized transparent local substitute verification for Staging gate."
@@ -576,14 +343,14 @@
       "compliance_label": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "local_status": "PASS",
-      "local_duration_s": 11.428,
+      "local_duration_s": 9.69,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 1.782,
+      "direct_duration_s": 2.454,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 1.282,
-      "evidence": "STUDY-1793094635"
+      "worker_duration_s": 1.928,
+      "evidence": "STUDY-1793171097"
     },
     {
       "capability_id": "short_circuit",
@@ -594,14 +361,14 @@
       "compliance_label": "IEC 60909-0:2016",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "local_status": "PASS",
-      "local_duration_s": 8.222,
+      "local_duration_s": 8.228,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.501,
+      "direct_duration_s": 1.61,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.793,
-      "evidence": "STUDY-1793094645"
+      "worker_duration_s": 1.279,
+      "evidence": "STUDY-1793171109"
     },
     {
       "capability_id": "arc_flash",
@@ -612,14 +379,14 @@
       "compliance_label": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.188,
+      "local_duration_s": 8.179,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.544,
+      "direct_duration_s": 2.192,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.773,
-      "evidence": "STUDY-1793094655"
+      "worker_duration_s": 2.409,
+      "evidence": "STUDY-1793171121"
     },
     {
       "capability_id": "protection_coordination",
@@ -630,14 +397,14 @@
       "compliance_label": "IEC 60255-151",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.246,
+      "local_duration_s": 8.233,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.447,
+      "direct_duration_s": 2.257,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.786,
-      "evidence": "STUDY-1793094665"
+      "worker_duration_s": 2.36,
+      "evidence": "STUDY-1793171134"
     },
     {
       "capability_id": "harmonic_analysis",
@@ -648,14 +415,14 @@
       "compliance_label": "IEEE 519-2022",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 4.747,
+      "local_duration_s": 4.306,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 1.318,
+      "direct_duration_s": 2.27,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 1.265,
-      "evidence": "STUDY-1793094671"
+      "worker_duration_s": 2.026,
+      "evidence": "STUDY-1793171143"
     },
     {
       "capability_id": "optimal_power_flow",
@@ -666,14 +433,14 @@
       "compliance_label": "IEEE 3002.7-2018 / Alsac-Stott",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "local_status": "PASS",
-      "local_duration_s": 8.268,
+      "local_duration_s": 8.238,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 1.863,
+      "direct_duration_s": 1.939,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.616,
-      "evidence": "STUDY-1793094683"
+      "worker_duration_s": 2.031,
+      "evidence": "STUDY-1793171155"
     },
     {
       "capability_id": "motor_starting",
@@ -684,14 +451,14 @@
       "compliance_label": "IEEE 399-1997",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.294,
+      "local_duration_s": 8.335,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.462,
+      "direct_duration_s": 2.078,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.643,
-      "evidence": "STUDY-1793094692"
+      "worker_duration_s": 2.592,
+      "evidence": "STUDY-1793171167"
     },
     {
       "capability_id": "transient_stability",
@@ -702,14 +469,14 @@
       "compliance_label": "IEEE 399-1997",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.197,
+      "local_duration_s": 8.249,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 1.487,
+      "direct_duration_s": 2.273,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 2.26,
-      "evidence": "STUDY-1793094702"
+      "worker_duration_s": 2.2,
+      "evidence": "STUDY-1793171180"
     },
     {
       "capability_id": "cable_sizing",
@@ -720,14 +487,14 @@
       "compliance_label": "IEC 60364-5-52:2009",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.229,
+      "local_duration_s": 8.233,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.732,
+      "direct_duration_s": 1.723,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.629,
-      "evidence": "STUDY-1793094714"
+      "worker_duration_s": 2.012,
+      "evidence": "STUDY-1793171193"
     },
     {
       "capability_id": "earth_grid",
@@ -738,14 +505,14 @@
       "compliance_label": "IEEE 80-2013",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.242,
+      "local_duration_s": 8.236,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.718,
+      "direct_duration_s": 1.908,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.699,
-      "evidence": "STUDY-1793094723"
+      "worker_duration_s": 1.877,
+      "evidence": "STUDY-1793171205"
     },
     {
       "capability_id": "renewable_integration",
@@ -756,14 +523,14 @@
       "compliance_label": "IEEE 1547-2018",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.178,
+      "local_duration_s": 8.228,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.463,
+      "direct_duration_s": 1.325,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.457,
-      "evidence": "STUDY-1793094733"
+      "worker_duration_s": 1.333,
+      "evidence": "STUDY-1793171216"
     },
     {
       "capability_id": "battery_storage",
@@ -774,14 +541,14 @@
       "compliance_label": "IEC 62933-2-1:2017",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.457,
+      "local_duration_s": 8.529,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 2.525,
+      "direct_duration_s": 2.957,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 1.498,
-      "evidence": "STUDY-1793094743"
+      "worker_duration_s": 2.204,
+      "evidence": "STUDY-1793171228"
     },
     {
       "capability_id": "scada",
@@ -792,14 +559,14 @@
       "compliance_label": "Standard",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.005,
+      "local_duration_s": 0.004,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.179,
+      "direct_duration_s": 0.824,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.696,
-      "evidence": "{\"study_type\":\"scada\",\"reference\":\"STUDY-1793094746\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"APPROVAL_REQUIRED: Capability 'scada' requires approved dual-control maker-checker authorization record\"}"
+      "worker_duration_s": 1.312,
+      "evidence": "{\"study_type\":\"scada\",\"reference\":\"STUDY-1793171232\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'scada' (current: 'engineer')\"}"
     },
     {
       "capability_id": "digital_twin",
@@ -810,14 +577,14 @@
       "compliance_label": "Standard",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.007,
+      "local_duration_s": 0.006,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.175,
+      "direct_duration_s": 0.826,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.648,
-      "evidence": "{\"study_type\":\"digital_twin\",\"reference\":\"STUDY-1793094747\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'digital_twin': Capability 'digital_twin' is in PILOT status"
+      "worker_duration_s": 1.501,
+      "evidence": "{\"study_type\":\"digital_twin\",\"reference\":\"STUDY-1793171234\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'digital_twin': Capability 'digital_twin' is in PILOT status"
     },
     {
       "capability_id": "etap_expert",
@@ -828,14 +595,14 @@
       "compliance_label": "IEEE / IEC ETAP KB",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 8.197,
+      "local_duration_s": 8.195,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 1.587,
+      "direct_duration_s": 2.131,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 1.564,
-      "evidence": "ETAP-EXPERT-1793094757"
+      "worker_duration_s": 2.201,
+      "evidence": "ETAP-EXPERT-1793171246"
     },
     {
       "capability_id": "etap_gui",
@@ -846,14 +613,14 @@
       "compliance_label": "Standard",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.007,
+      "local_duration_s": 0.011,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.491,
+      "direct_duration_s": 1.343,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.488,
-      "evidence": "{\"study_type\":\"etap_gui\",\"reference\":\"ETAP-GUI-1793094759\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'etap_gui': Capability 'etap_gui' is in PILOT status and its "
+      "worker_duration_s": 1.571,
+      "evidence": "{\"study_type\":\"etap_gui\",\"reference\":\"ETAP-GUI-1793171250\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'etap_gui': Capability 'etap_gui' is in PILOT status and its "
     },
     {
       "capability_id": "generative_design",
@@ -864,14 +631,14 @@
       "compliance_label": "Standard",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.004,
+      "local_duration_s": 0.006,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.145,
+      "direct_duration_s": 1.259,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.252,
-      "evidence": "{\"study_type\":\"generative_design\",\"reference\":\"STUDY-1793094760\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'generative_design': Capability 'generative_design' is DISABLED"
+      "worker_duration_s": 1.426,
+      "evidence": "{\"study_type\":\"generative_design\",\"reference\":\"STUDY-1793171252\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'generative_design': Capability 'generative_design' is DISABLED"
     },
     {
       "capability_id": "ahmed_etap_orchestration",
@@ -885,11 +652,11 @@
       "local_duration_s": 0.005,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.148,
+      "direct_duration_s": 1.34,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.238,
-      "evidence": "{\"study_type\":\"ahmed_etap_orchestration\",\"reference\":\"STUDY-1793094760\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"APPROVAL_REQUIRED: Capability 'ahmed_etap_orchestration' requires approved dual-control maker-checker authorization recor"
+      "worker_duration_s": 1.425,
+      "evidence": "{\"study_type\":\"ahmed_etap_orchestration\",\"reference\":\"STUDY-1793171255\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"AUTHORIZATION_DENIED: Lead engineer role required for capability 'ahmed_etap_orchestration' (current: 'engineer')\"}"
     },
     {
       "capability_id": "optimization",
@@ -900,14 +667,14 @@
       "compliance_label": "Standard",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.005,
+      "local_duration_s": 0.007,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.149,
+      "direct_duration_s": 1.467,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.325,
-      "evidence": "{\"study_type\":\"optimization\",\"reference\":\"STUDY-1793094761\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'optimization': Capability 'optimization' is in PILOT status"
+      "worker_duration_s": 1.438,
+      "evidence": "{\"study_type\":\"optimization\",\"reference\":\"STUDY-1793171258\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"PILOT_FEATURE_FLAG_DISABLED: Specialized execution unavailable for study 'optimization': Capability 'optimization' is in PILOT status"
     },
     {
       "capability_id": "breaker_duty",
@@ -921,11 +688,11 @@
       "local_duration_s": 0.006,
       "direct_cloud_status": "EXPECTED_POLICY_BLOCK",
       "direct_http_status": 403,
-      "direct_duration_s": 0.147,
+      "direct_duration_s": 1.294,
       "worker_status": "EXPECTED_POLICY_BLOCK",
       "worker_http_status": 403,
-      "worker_duration_s": 0.246,
-      "evidence": "{\"study_type\":\"breaker_duty\",\"reference\":\"STUDY-1793094761\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'breaker_duty': Capability 'breaker_duty' is DISABLED and cannot be "
+      "worker_duration_s": 1.456,
+      "evidence": "{\"study_type\":\"breaker_duty\",\"reference\":\"STUDY-1793171261\",\"warnings\":[],\"status\":\"failed\",\"success\":false,\"error\":\"CAPABILITY_DISABLED: Specialized execution unavailable for study 'breaker_duty': Capability 'breaker_duty' is DISABLED and cannot be "
     },
     {
       "capability_id": "etap_execution",
@@ -936,7 +703,7 @@
       "compliance_label": "ETAP COM / Worker API Gateway",
       "evidence_category": "EXPECTED_POLICY_BLOCK",
       "local_status": "EXPECTED_POLICY_BLOCK",
-      "local_duration_s": 0.011,
+      "local_duration_s": 0.01,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -954,7 +721,7 @@
       "compliance_label": "Multi-Agent Assertion Ruleset",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 0.037,
+      "local_duration_s": 0.043,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -972,13 +739,13 @@
       "compliance_label": "ISO/IEC 25010",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 5.958,
+      "local_duration_s": 26.112,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.675,
+      "direct_duration_s": 2.725,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.784,
+      "worker_duration_s": 2.454,
       "evidence": "Export formats available: [{'id': 'pdf', 'name': 'PDF Report', 'mime_type': 'application/pdf', 'extension': '.pdf', 'description': 'Comprehensive formatted engineering report with tables and diagrams'}, {'id': 'excel', 'name': 'Excel Workbook', 'mime_type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'extension': '.xlsx', 'description': 'Structured study results and bus/branch matrices in XLSX format'}, {'id': 'csv', 'name': 'CSV Data', 'mime_type': 'text/csv', 'extension': '.csv', 'description': 'Raw bus and branch table exports in comma-separated values format'}, {'id': 'json', 'name': 'JSON Data', 'mime_type': 'application/json', 'extension': '.json', 'description': 'Full power system model and study results in JSON format'}]"
     },
     {
@@ -990,13 +757,13 @@
       "compliance_label": "Operational Anomaly Detection",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 0.012,
+      "local_duration_s": 0.019,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.322,
+      "direct_duration_s": 0.744,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.389,
+      "worker_duration_s": 0.909,
       "evidence": "Anomaly detection: 0 detected"
     },
     {
@@ -1008,13 +775,13 @@
       "compliance_label": "Predictive Maintenance",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 0.01,
+      "local_duration_s": 0.011,
       "direct_cloud_status": "PASS",
       "direct_http_status": 200,
-      "direct_duration_s": 0.253,
+      "direct_duration_s": 0.574,
       "worker_status": "PASS",
       "worker_http_status": 200,
-      "worker_duration_s": 0.448,
+      "worker_duration_s": 0.867,
       "evidence": "Forecast points: 4"
     },
     {
@@ -1026,7 +793,7 @@
       "compliance_label": "IEC 60826 / IEEE 738",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 0.015,
+      "local_duration_s": 0.024,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
@@ -1044,7 +811,7 @@
       "compliance_label": "PMI PMBOK / CPM",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "local_status": "PASS",
-      "local_duration_s": 0.018,
+      "local_duration_s": 0.028,
       "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT",
       "direct_http_status": "N/A",
       "direct_duration_s": 0.0,
