@@ -29,11 +29,22 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import httpx
+
+try:
+    from dotenv import load_dotenv
+    _repo_root = Path(__file__).resolve().parent.parent
+    if (_repo_root / ".env").is_file():
+        load_dotenv(_repo_root / ".env")
+    elif (_repo_root.parent / ".env").is_file():
+        load_dotenv(_repo_root.parent / ".env")
+except ImportError:
+    pass
 
 try:
     from scripts.ci_check_evaluator import evaluate_ci_checks
@@ -1802,6 +1813,8 @@ def test_cloud_execution(
     is_identity_blocked: bool = False,
     is_db_blocked: bool = False,
     is_infra_blocked: bool = False,
+    auth_token: Optional[str] = None,
+    csrf_token: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute capability through HTTP API endpoint (Direct Host or Cloudflare Worker Proxy).
 
@@ -1843,6 +1856,14 @@ def test_cloud_execution(
             "evidence": "Infrastructure gate blocked: persistent PostgreSQL, staging environment, or readiness unsatisfied; zero functional HTTP requests issued",
         }
 
+    req_headers: Dict[str, str] = {"Content-Type": "application/json"}
+    if api_key:
+        req_headers["X-API-Key"] = api_key
+    if auth_token:
+        req_headers["Authorization"] = f"Bearer {auth_token}"
+    if csrf_token:
+        req_headers["X-CSRF-Token"] = csrf_token
+
     # 4. Platform capabilities with dedicated public API endpoints
     if cap_def.study_type is None:
         try:
@@ -1851,7 +1872,7 @@ def test_cloud_execution(
                     client,
                     "GET",
                     f"{base_url}/api/v1/export/formats",
-                    headers={"X-API-Key": api_key},
+                    headers=req_headers,
                     timeout=35.0,
                 )
                 dt = time.time() - t0
@@ -1878,7 +1899,7 @@ def test_cloud_execution(
                     f"{base_url}/api/v1/predict/anomaly",
                     idempotent=True,
                     json={"data": [1.0, 1.05, 0.98, 1.02, 1.5, 0.99, 1.01], "method": "iforest"},
-                    headers={"X-API-Key": api_key, "Content-Type": "application/json"},
+                    headers=req_headers,
                     timeout=35.0,
                 )
                 dt = time.time() - t0
@@ -1908,7 +1929,7 @@ def test_cloud_execution(
                         "historical_data": [10.0, 11.5, 12.0, 10.5, 11.0, 12.5, 13.0, 11.0],
                         "horizon_hours": 4,
                     },
-                    headers={"X-API-Key": api_key, "Content-Type": "application/json"},
+                    headers=req_headers,
                     timeout=35.0,
                 )
                 dt = time.time() - t0
@@ -1960,7 +1981,7 @@ def test_cloud_execution(
             f"{base_url}/api/v1/studies/run",
             idempotent=True,
             json=request_data,
-            headers={"X-API-Key": api_key, "Content-Type": "application/json"},
+            headers=req_headers,
             timeout=35.0,
         )
         dt = time.time() - t0
@@ -2993,6 +3014,11 @@ def main():
         default="docs/local_substitute_checks_result.json",
         help="Path to local substitute check results JSON",
     )
+    parser.add_argument(
+        "--auth-token",
+        default=None,
+        help="Optional authenticated user session Bearer token for remote Staging execution",
+    )
     args = parser.parse_args()
 
     # Fail closed immediately if credentials are missing
@@ -3032,6 +3058,37 @@ def main():
     print("=" * 95)
 
     client = httpx.Client(timeout=25.0)
+
+    # Acquire authentic user session token for remote endpoints if test credentials are available
+    auth_token = getattr(args, "auth_token", None) or os.environ.get("STAGING_USER_TOKEN") or os.environ.get("AUTH_TOKEN")
+    csrf_val = ""
+    if not auth_token:
+        try:
+            from scripts.test_complete_user_experience import get_staging_test_credentials
+            t_user, t_pass = get_staging_test_credentials()
+            if t_pass:
+                r_csrf = client.get(f"{args.direct_url}/api/v1/csrf/token", timeout=15.0)
+                csrf_val = r_csrf.json().get("token") if r_csrf.status_code == 200 else ""
+                login_hdrs = {"Content-Type": "application/json"}
+                if csrf_val:
+                    login_hdrs["X-CSRF-Token"] = csrf_val
+                r_log = client.post(
+                    f"{args.direct_url}/api/v1/auth/login",
+                    json={"username": t_user, "password": t_pass},
+                    headers=login_hdrs,
+                    timeout=20.0,
+                )
+                if r_log.status_code == 200:
+                    auth_token = r_log.json().get("access_token")
+                    logger.info("Acquired authentic Staging user session token for remote capability verification")
+        except Exception as e:
+            logger.warning(f"Could not acquire staging auth token: {e}")
+    else:
+        try:
+            r_csrf = client.get(f"{args.direct_url}/api/v1/csrf/token", timeout=15.0)
+            csrf_val = r_csrf.json().get("token") if r_csrf.status_code == 200 else ""
+        except Exception:
+            pass
 
     # ─────────────────────────────────────────────────────────────────────────
     # Phase 1: Query Deployment Identity & Runtime Environment Independently
@@ -3133,6 +3190,8 @@ def main():
             api_key,
             direct_is_identity_blocked,
             direct_is_db_blocked,
+            auth_token=auth_token,
+            csrf_token=csrf_val,
         )
         print(
             f"    Direct Space: {direct_res['status']} (HTTP {direct_res.get('http_status')}, {direct_res['duration_sec']}s)"
@@ -3147,6 +3206,8 @@ def main():
             api_key,
             worker_is_identity_blocked,
             worker_is_db_blocked,
+            auth_token=auth_token,
+            csrf_token=csrf_val,
         )
         print(
             f"    Worker Proxy: {worker_res['status']} (HTTP {worker_res.get('http_status')}, {worker_res['duration_sec']}s)"

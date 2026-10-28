@@ -3,9 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("Public Routes", () => {
   test("root / renders landing page or redirects to login", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    const isLoginVisible = await page.locator("#login-email").isVisible().catch(() => false);
-    const isHeadingVisible = await page.locator("h1").isVisible().catch(() => false);
-    expect(isLoginVisible || isHeadingVisible).toBe(true);
+    await expect(page.locator("h1, #login-email").first()).toBeVisible({ timeout: 20_000 });
   });
 
   test("/login shows email and password form", async ({ page }) => {

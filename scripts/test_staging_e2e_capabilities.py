@@ -284,10 +284,12 @@ def probe_authenticated_sse(
     Returns:
         (is_incremental, arrival_timestamps, response_body)
     """
-    payload = {
+    payload: Dict[str, Any] = {
         "session_id": "probe-sse-streaming",
         "messages": [{"role": "user", "content": "What is the standard frequency for IEEE 3002?"}],
     }
+    if llm_provider:
+        payload["provider"] = llm_provider
 
     url = f"{base_url}/api/v1/chat/stream"
     headers = {
@@ -617,8 +619,8 @@ def main():
     )
     parser.add_argument(
         "--llm-provider",
-        default=os.environ.get("STAGING_LLM_PROVIDER", "openai"),
-        help="BYOK LLM provider (default: openai)",
+        default=os.environ.get("STAGING_LLM_PROVIDER", "nvidia"),
+        help="LLM provider (default: nvidia)",
     )
     parser.add_argument(
         "--require-login",
@@ -633,6 +635,17 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if not args.email or not args.password:
+        try:
+            from scripts.test_complete_user_experience import get_staging_test_credentials
+            t_user, t_pass = get_staging_test_credentials()
+            if not args.email and t_user:
+                args.email = t_user
+            if not args.password and t_pass:
+                args.password = t_pass
+        except Exception:
+            pass
 
     harness_sha = getattr(args, "harness_sha", None) or get_current_git_head()
     runtime_sha = getattr(args, "runtime_sha", None) or getattr(args, "sha", "")

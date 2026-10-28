@@ -1,9 +1,13 @@
 {
-  "execution_timestamp": "2026-10-27T14:21:46.153271+00:00",
+  "execution_timestamp": "2026-10-28T06:08:40.456442+00:00",
+  "candidate_release_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+  "tested_source_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+  "verification_harness_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+  "report_artifact_commit_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
   "endpoints": {
     "direct_origin": {
       "target_url": "https://bazahmedux-ahmedetap.hf.space",
-      "timestamp": "2026-10-27T14:21:46.243501+00:00",
+      "timestamp": "2026-10-28T06:08:40.659680+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -14,7 +18,7 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 524.35,
+                "uptime_seconds": 57338.96,
                 "build_time": "2026-10-27T14:13:02.327752+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
@@ -79,22 +83,22 @@
                 }
               }
             }
-          }
+          },
+          "deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+          "sha_valid_40_hex": true,
+          "candidate_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+          "candidate_matches_runtime": false
         },
         "2_authentication": {
           "name": "authentication",
           "status": "PASS",
           "user": {
-            "id": "0858cee5-7202-41b8-963f-28fbb81d656d",
-            "username": "staging_tester",
             "email": "staging_tester@ahmedetap.internal",
             "role": "engineer",
-            "mfa_enabled": false,
-            "is_active": true,
-            "created_at": "2026-10-27T12:54:37.990245Z",
-            "updated_at": "2026-10-27T14:21:50.041547Z",
-            "last_login": "2026-10-27T14:21:50.041052Z"
-          }
+            "tenant_id": null
+          },
+          "csrf_acquired": true,
+          "login_status": "AUTHENTICATED"
         },
         "3_engineering_studies": {
           "name": "engineering_studies",
@@ -102,42 +106,44 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.133,
+              "duration_sec": 1.564,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 0.838,
+              "duration_sec": 0.868,
               "data_summary": "verified"
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 0.832,
-              "data_summary": "verified"
+              "duration_sec": 0.833,
+              "data_summary": "verified",
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Parametric simplified educational model; not certified for industrial PPE"
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 0.825,
+              "duration_sec": 0.975,
               "data_summary": "verified"
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 1.18,
+              "duration_sec": 0.883,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.152,
+              "duration_sec": 0.857,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 0.852,
+              "duration_sec": 1.019,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 0.821,
+              "duration_sec": 0.86,
               "data_summary": "verified"
             }
           }
@@ -147,16 +153,14 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "chunks": 75,
-          "duration_sec": 5.299,
-          "first_chunk_sec": 3.69,
-          "token_preview": [
-            "*",
-            " **",
-            "IEEE",
-            " ",
-            "1"
-          ]
+          "delta_events": 109,
+          "total_packets": 110,
+          "event_span_sec": 4.049,
+          "first_chunk_sec": 1.678,
+          "terminal_event_verified": true,
+          "provider_requested": "nvidia",
+          "provider_configured": "nvidia",
+          "configuration_path": "server_environment (NVIDIA_*)"
         },
         "5_security_guards": {
           "name": "security_guards",
@@ -179,7 +183,7 @@
     },
     "worker_proxy": {
       "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "timestamp": "2026-10-27T14:22:05.367582+00:00",
+      "timestamp": "2026-10-28T06:09:01.547723+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -190,7 +194,7 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 543.63,
+                "uptime_seconds": 57360.35,
                 "build_time": "2026-10-27T14:13:02.327752+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
@@ -255,22 +259,22 @@
                 }
               }
             }
-          }
+          },
+          "deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+          "sha_valid_40_hex": true,
+          "candidate_sha": "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+          "candidate_matches_runtime": false
         },
         "2_authentication": {
           "name": "authentication",
           "status": "PASS",
           "user": {
-            "id": "0858cee5-7202-41b8-963f-28fbb81d656d",
-            "username": "staging_tester",
             "email": "staging_tester@ahmedetap.internal",
             "role": "engineer",
-            "mfa_enabled": false,
-            "is_active": true,
-            "created_at": "2026-10-27T12:54:37.990245Z",
-            "updated_at": "2026-10-27T14:22:10.652931Z",
-            "last_login": "2026-10-27T14:22:10.652416Z"
-          }
+            "tenant_id": null
+          },
+          "csrf_acquired": true,
+          "login_status": "AUTHENTICATED"
         },
         "3_engineering_studies": {
           "name": "engineering_studies",
@@ -278,18 +282,20 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.595,
+              "duration_sec": 23.664,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.057,
+              "duration_sec": 0.971,
               "data_summary": "verified"
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 1.107,
-              "data_summary": "verified"
+              "duration_sec": 0.907,
+              "data_summary": "verified",
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Parametric simplified educational model; not certified for industrial PPE"
             },
             "protection_coordination": {
               "status": "PASS",
@@ -298,22 +304,22 @@
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 1.39,
+              "duration_sec": 1.205,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.028,
+              "duration_sec": 0.921,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.058,
+              "duration_sec": 0.898,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 1.626,
+              "duration_sec": 0.968,
               "data_summary": "verified"
             }
           }
@@ -323,16 +329,14 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "chunks": 91,
-          "duration_sec": 2.719,
-          "first_chunk_sec": 1.196,
-          "token_preview": [
-            "*",
-            " **",
-            "IEEE",
-            " ",
-            "1"
-          ]
+          "delta_events": 101,
+          "total_packets": 102,
+          "event_span_sec": 2.957,
+          "first_chunk_sec": 1.473,
+          "terminal_event_verified": true,
+          "provider_requested": "nvidia",
+          "provider_configured": "nvidia",
+          "configuration_path": "server_environment (NVIDIA_*)"
         },
         "5_security_guards": {
           "name": "security_guards",
@@ -354,6 +358,22 @@
       "overall_status": "PASS"
     }
   },
+  "direct_deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+  "worker_deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+  "tested_runtime_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+  "deployment_identity_verdict": "ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE",
+  "playwright_ui_evidence": {
+    "target_url": "https://etap-ai-work-staging.vercel.app",
+    "passed": 37,
+    "failed": 0,
+    "skipped": 0,
+    "total": 37,
+    "status": "PASS",
+    "junit_artifact": "ui/playwright-results.xml",
+    "json_artifact": "ui/playwright-results.json"
+  },
+  "execution_end_timestamp": "2026-10-28T06:09:44.991778+00:00",
+  "duration_seconds": 64.54,
   "all_endpoints_passed": true,
   "release_readiness": "GO"
 }
