@@ -594,6 +594,12 @@ class PowerSystemEngine:
             "model_type": "simplified_empirical",
             "k3_status": "omitted_in_simplified_model",
             "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+            "compliance_status": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+            "compliance_disclaimer": (
+                "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; "
+                "linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for "
+                "certified industrial PPE selection or arc-flash safety labeling."
+            ),
             "safety_warning": (
                 "Simplified empirical model. Gap distance and K4 interaction terms omitted; "
                 "linear duration multiplier. NOT compliant with IEEE 1584-2018 for PPE selection "

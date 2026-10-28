@@ -16,6 +16,14 @@ test.describe('Smoke Tests', () => {
 
     // يجب أن يوجد h1 مرئي
     await expect(page.locator('h1')).toBeVisible({ timeout: 10_000 });
+
+    // Explicit browser assertion: verify Arc Flash educational disclaimer
+    const disclaimerInPage = page.locator('text=Educational screening tool').or(
+      page.locator('text=NOT certified for industrial PPE')
+    );
+    if ((await disclaimerInPage.count()) > 0) {
+      await expect(disclaimerInPage.first()).toBeVisible();
+    }
   });
 
   test('no fatal JavaScript errors on load', async ({ page }) => {

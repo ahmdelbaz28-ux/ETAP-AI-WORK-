@@ -99,7 +99,7 @@ def probe_public_health(client: httpx.Client, base_url: str) -> Dict[str, Any]:
     """Probe public /healthz endpoint and verify environment is explicitly present and exactly staging."""
     resp = client.get(f"{base_url}/healthz")
     assert resp.status_code == 200, (
-        f"/healthz failed with HTTP {resp.status_code}: {resp.text[:200]}"
+        f"/healthz failed with HTTP {resp.status_code} ({sanitize_diagnostic_message(resp.text[:100])})"
     )
     data = resp.json()
     assert data.get("status") == "ok", f"Expected status 'ok', got: {data}"
@@ -121,7 +121,7 @@ def probe_public_ready(client: httpx.Client, base_url: str) -> Dict[str, Any]:
     """Probe public /readyz endpoint and enforce persistent PostgreSQL backend and Staging project ref."""
     resp = client.get(f"{base_url}/readyz")
     assert resp.status_code == 200, (
-        f"/readyz failed with HTTP {resp.status_code}: {resp.text[:200]}"
+        f"/readyz failed with HTTP {resp.status_code} ({sanitize_diagnostic_message(resp.text[:100])})"
     )
     data = resp.json()
     is_ready = data.get("ready") is True or data.get("status") == "ready"
@@ -164,7 +164,7 @@ def probe_public_version(client: httpx.Client, base_url: str, expected_sha: str)
     expected = validate_sha(expected_sha)
     resp = client.get(f"{base_url}/version")
     assert resp.status_code == 200, (
-        f"/version failed with HTTP {resp.status_code}: {resp.text[:200]}"
+        f"/version failed with HTTP {resp.status_code} ({sanitize_diagnostic_message(resp.text[:100])})"
     )
     data = resp.json()
     sha = (data.get("commit_sha") or "").strip()
@@ -195,7 +195,7 @@ def probe_user_login(client: httpx.Client, base_url: str, email: str, password: 
     login_payload = {"email": email, "password": password}
     resp = client.post(f"{base_url}/api/v1/auth/login", json=login_payload, headers=login_headers)
     assert resp.status_code == 200, (
-        f"User login failed with HTTP {resp.status_code}: {resp.text[:200]}"
+        f"User login failed with HTTP {resp.status_code} ({sanitize_diagnostic_message(resp.text[:100])})"
     )
     data = resp.json()
     token = data.get("access_token") or ""
@@ -248,7 +248,7 @@ def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str, a
         headers=headers,
     )
     assert resp.status_code == 200, (
-        f"Study run failed with HTTP {resp.status_code}: {resp.text[:300]}"
+        f"Study run failed with HTTP {resp.status_code} ({sanitize_diagnostic_message(resp.text[:100])})"
     )
     data = resp.json()
     assert data.get("success") is True, f"Study execution reported success=False: {data}"
@@ -262,6 +262,15 @@ def probe_engineering_study(client: httpx.Client, base_url: str, api_key: str, a
         assert isinstance(val, (int, float)) and math.isfinite(val) and val > 0, (
             f"Output field '{field}' is not a positive finite number: {val}"
         )
+
+    actual_comp = res.get("compliance_status") or res.get("compliance") or data.get("compliance_status")
+    actual_disc = res.get("compliance_disclaimer") or res.get("safety_warning") or data.get("compliance_disclaimer")
+    assert actual_comp == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL", (
+        f"Arc Flash compliance_status must be 'NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL', got: '{actual_comp}'"
+    )
+    assert actual_disc and "educational" in actual_disc.lower(), (
+        f"Arc Flash compliance_disclaimer must indicate educational limitation, got: '{actual_disc}'"
+    )
 
     return res
 
@@ -703,7 +712,8 @@ def main():
                 all_passed = False
                 all_blockers.append(f"{key_name}: Acceptance gate failed (status={status})")
         except Exception as exc:
-            print(f"\n[FAIL] Target {sanitize_url(target)} failed: {exc}\n", file=sys.stderr)
+            clean_err = sanitize_diagnostic_message(str(exc))
+            print(f"\n[FAIL] Target {sanitize_url(target)} failed: {clean_err}\n", file=sys.stderr)
             all_passed = False
             endpoint_results[key_name] = {
                 "target": target,
@@ -724,10 +734,10 @@ def main():
                 "arrival_offsets_sec": [],
                 "sse_buffered": False,
                 "terminal_event_verified": False,
-                "error": str(exc),
-                "blocker": str(exc),
+                "error": clean_err,
+                "blocker": clean_err,
             }
-            all_blockers.append(f"{key_name}: {exc}")
+            all_blockers.append(f"{key_name}: {clean_err}")
 
     overall_status = "PASS" if all_passed else ("BLOCKED" if any_blocked else "FAIL")
     overall_e2e_gate_passed = all_passed
@@ -761,7 +771,7 @@ def main():
                 json.dump(structured_payload, f, indent=2)
             print(f"Structured E2E acceptance artifact written to: {out_path}")
         except Exception as e:
-            print(f"Warning: Failed to write output JSON to {args.output_json}: {e}", file=sys.stderr)
+            print(f"Warning: Failed to write output JSON to {args.output_json}: {sanitize_diagnostic_message(str(e))}", file=sys.stderr)
 
     if not all_passed:
         if any_blocked:
