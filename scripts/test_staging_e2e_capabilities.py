@@ -277,7 +277,7 @@ def probe_authenticated_sse(
     auth_header_name: str,
     auth_header_value: str,
     llm_key: Optional[str] = None,
-    llm_provider: str = "openai",
+    llm_provider: str = "nvidia",
 ) -> Tuple[bool, List[float], str]:
     """Test authenticated SSE streaming and measure incremental inter-chunk arrival times.
 
