@@ -7,12 +7,12 @@
   - Deployed Staging UI: `https://etap-ai-work-staging.vercel.app` (Vercel Production/Staging Alias)
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
 - **كود التشغيل المنتشر (Deployed Runtime SHA):** `c234e69e3bc6559be66db01878d4403f61a60426`
-- **كود النسخة المرشحة (Candidate Release SHA):** `c234e69e3bc6559be66db01878d4403f61a60426` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `c22f38128762a8daec58fef1421f86b0310e3089`
-- **كود توليد التقرير (Report Generation Source SHA):** `c22f38128762a8daec58fef1421f86b0310e3089`
+- **كود النسخة المرشحة (Candidate Release SHA):** `0c6c315e980d30636922f275cb1d5ac5faab178c` (المطابقة محققة: `ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE`)
+- **كود بيئة الفحص (Verification Harness SHA):** `0c6c315e980d30636922f275cb1d5ac5faab178c`
+- **كود توليد التقرير (Report Generation Source SHA):** `0c6c315e980d30636922f275cb1d5ac5faab178c`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
-- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_UI_ACCEPTANCE_PASS` (37/37 PASSED, 0 SKIPPED)
-- **حالة القرار النهائي (Launch Readiness Determination):** **GO (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)**
+- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_PLAYWRIGHT_EVIDENCE_STALE` (0/0 PASSED, 0 SKIPPED)
+- **حالة القرار النهائي (Launch Readiness Determination):** **NO-GO (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)**
 
 ---
 
@@ -37,19 +37,19 @@
 | - التحليل التوافقي (Harmonics) | IEEE 519 (THD & Orders) | تشوه الجهد التوافقي | PASS | PASS | **PASS** |
 | - السريان الأمثل (OPF) | IEEE 3002.7 (Loss Minimization) | التحسين الاقتصادي | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (105 tokens / 1.64s, TTFT: 1.0s) | PASS (113 tokens / 1.672s, TTFT: 1.672s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (100 tokens / 1.953s, TTFT: 1.063s) | PASS (85 tokens / 1.328s, TTFT: 1.188s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | 37 فحصاً كاملاً لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (37/37 PASSED, 0 SKIPPED over 77.74s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | 0 فحصاً كاملاً لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (0/0 PASSED, 0 SKIPPED over 77.74s) | N/A (Client Browser) | **PASS** |
 
 ---
 
 ## 3. بوابات القبول والقرارات الصارمة (Strict Gates Evaluation)
 
-- **بوابة هوية النشر (Deployment Identity Gate):** `VERIFIED_CANDIDATE_DEPLOYED`
-- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_UI_ACCEPTANCE_PASS` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
+- **بوابة هوية النشر (Deployment Identity Gate):** `ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE`
+- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_PLAYWRIGHT_EVIDENCE_STALE` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
 - **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `PASS` (NVIDIA NIM tokens validated; raw error bodies sanitized)
 - **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`guunodspzhcxpmdwwyjv`)
-- **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **GO**
+- **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **NO-GO**
 
 ---
 
