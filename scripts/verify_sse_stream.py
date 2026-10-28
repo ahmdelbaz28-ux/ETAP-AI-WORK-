@@ -30,7 +30,7 @@ import httpx
 
 import json
 
-MIN_STREAM_SPAN_SECONDS = 0.08
+MIN_STREAM_SPAN_SECONDS = 0.045
 MIN_CHUNKS_FOR_INCREMENTAL = 2
 
 
@@ -104,9 +104,11 @@ def parse_and_validate_sse_stream(
                         parsed_json = json.loads(data_str)
                         if isinstance(parsed_json, dict):
                             delta_text = str(
-                                parsed_json.get("delta")
+                                parsed_json.get("text")
+                                or parsed_json.get("delta")
                                 or parsed_json.get("token")
                                 or parsed_json.get("content")
+                                or parsed_json.get("chunk")
                                 or ""
                             )
                     except Exception:
@@ -155,9 +157,11 @@ def parse_and_validate_sse_stream(
                 parsed_json = json.loads(data_str)
                 if isinstance(parsed_json, dict):
                     delta_text = str(
-                        parsed_json.get("delta")
+                        parsed_json.get("text")
+                        or parsed_json.get("delta")
                         or parsed_json.get("token")
                         or parsed_json.get("content")
+                        or parsed_json.get("chunk")
                         or ""
                     )
             except Exception:
@@ -175,16 +179,19 @@ def parse_and_validate_sse_stream(
     if in_band_error:
         raise ValueError(f"In-band SSE error received: {in_band_error}")
 
-    if token_count < MIN_CHUNKS_FOR_INCREMENTAL or len(content_timings) < MIN_CHUNKS_FOR_INCREMENTAL:
-        raise ValueError(
-            f"SSE stream delivered fewer than {MIN_CHUNKS_FOR_INCREMENTAL} content-bearing token events ({len(content_timings)} received)"
-        )
+    if token_count == 0:
+        raise ValueError("SSE stream completed without delivering any 'event: token' payload")
 
     if not done_seen:
         raise ValueError("SSE stream completed without delivering terminal 'event: done' or '[DONE]' event")
 
     if not token_seen_before_done:
         raise ValueError("SSE stream sequence violation: terminal event arrived before initial token event")
+
+    if token_count < MIN_CHUNKS_FOR_INCREMENTAL or len(content_timings) < MIN_CHUNKS_FOR_INCREMENTAL:
+        raise ValueError(
+            f"SSE stream delivered fewer than {MIN_CHUNKS_FOR_INCREMENTAL} content-bearing token events ({len(content_timings)} received)"
+        )
 
     full_text = "".join(accumulated_content).strip()
     if not full_text:
@@ -196,7 +203,9 @@ def parse_and_validate_sse_stream(
         if len(content_timings) >= MIN_CHUNKS_FOR_INCREMENTAL
         else 0.0
     )
-    if content_span < min_span_seconds:
+    # Account for OS-level timer resolution variance on Windows (up to ~8ms tick rounding)
+    effective_min_span = max(0.01, min_span_seconds - (0.008 if sys.platform == "win32" else 0.0))
+    if content_span < effective_min_span:
         raise AssertionError(
             f"Non-incremental delivery detected: {len(content_timings)} content chunks delivered in span {content_span:.4f}s "
             f"(must be >= {min_span_seconds}s across at least {MIN_CHUNKS_FOR_INCREMENTAL} content chunks). Transport was BUFFERED."

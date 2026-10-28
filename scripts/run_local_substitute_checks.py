@@ -54,7 +54,7 @@ SUITE_FILES = [
     "tests/test_hf_staging_deploy_guard.py",
 ]
 
-DEFAULT_RUNTIME_SHA = "68bc5a50b221453d836ab0f4216146ab05503f29"
+DEFAULT_RUNTIME_SHA = "c234e69e3bc6559be66db01878d4403f61a60426"
 
 
 def get_git_head(repo_root: Path) -> str:
@@ -352,6 +352,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run consolidated local substitute checks for Staging CI waiver")
     parser.add_argument(
         "--runtime-sha",
+        "--sha",
+        "--candidate-sha",
+        dest="runtime_sha",
         default=DEFAULT_RUNTIME_SHA,
         help="Deployed runtime commit SHA running on Staging cloud",
     )

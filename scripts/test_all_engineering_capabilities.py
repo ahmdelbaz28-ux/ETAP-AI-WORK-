@@ -2953,6 +2953,8 @@ def main():
     )
     parser.add_argument(
         "--candidate-sha",
+        "--candidate-release-sha",
+        dest="candidate_sha",
         default=None,
         help="Explicitly selected immutable staging release candidate commit SHA (defaults to git HEAD)",
     )
