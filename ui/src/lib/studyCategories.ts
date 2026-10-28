@@ -54,7 +54,7 @@ export const studyCategories: StudyCategory[] = [
     name: "Arc Flash Analysis",
     icon: "🔥",
     lucideIcon: "Flame",
-    description: "IEEE 1584-2018 incident energy and PPE category calculation.",
+    description: "IEEE 1584-2018 incident energy (Educational screening model — NOT certified for industrial PPE selection).",
     standard: "IEEE 1584-2018",
     params: [
       { name: "voltage_kv", type: "number", default: 0.48, label: "Voltage (kV)" },

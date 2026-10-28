@@ -52,9 +52,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import httpx
 
 try:
-    from scripts.verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
+    from scripts.verify_sse_stream import (
+        parse_and_validate_sse_stream,
+        sanitize_diagnostic_message,
+        sanitize_url,
+    )
 except ImportError:
-    from verify_sse_stream import parse_and_validate_sse_stream, sanitize_url
+    from verify_sse_stream import (
+        parse_and_validate_sse_stream,
+        sanitize_diagnostic_message,
+        sanitize_url,
+    )
 
 _HEX_40_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 PROD_SUPABASE_PROJECT_REF = "kuqwgxzkscqqftcrcuqe"
@@ -317,30 +325,20 @@ def probe_authenticated_sse(
     resp = client.send(req, stream=True)
 
     if resp.status_code == 503:
-        error_text = resp.read().decode("utf-8", errors="replace")
-        if "NO_LLM_PROVIDER_CONFIGURED" in error_text:
-            return (
-                False,
-                [],
-                "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY",
-            )
-        clean_err = error_text[:200].replace("\n", " ")
-        raise RuntimeError(
-            f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
+        return (
+            False,
+            [],
+            "BLOCKED_OWNER_ACTION: OPENAI_API_KEY / ANTHROPIC_API_KEY (HTTP 503 NO_LLM_PROVIDER_CONFIGURED)",
         )
 
     if resp.status_code in (401, 403):
-        error_text = resp.read().decode("utf-8", errors="replace")
-        clean_err = error_text[:200].replace("\n", " ")
         raise AssertionError(
-            f"SSE endpoint returned HTTP {resp.status_code} Unauthorized/Forbidden: {clean_err}"
+            f"SSE endpoint rejected credentials with HTTP {resp.status_code} Unauthorized/Forbidden"
         )
 
     if resp.status_code != 200:
-        error_text = resp.read().decode("utf-8", errors="replace")
-        clean_err = error_text[:200].replace("\n", " ")
         raise AssertionError(
-            f"SSE endpoint returned unexpected HTTP {resp.status_code}: {clean_err}"
+            f"SSE endpoint returned unexpected HTTP status {resp.status_code}"
         )
 
     content_type = str(resp.headers.get("content-type") or "")

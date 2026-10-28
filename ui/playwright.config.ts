@@ -20,6 +20,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   fullyParallel: true,
+  metadata: {
+    targetUrl: process.env.BASE_URL || DEV_URL,
+    noWebServer: !!process.env.PLAYWRIGHT_NO_WEBSERVER,
+    targetEnvironment: (process.env.BASE_URL || "").includes("staging") ? "staging" : "local",
+    recordedAt: new Date().toISOString(),
+  },
   // Skill pattern: html + junit + json reporters for CI artifact triage.
   reporter: [
     ["html", { outputFolder: "playwright-report" }],
