@@ -151,9 +151,11 @@ def validate_sse_stream_response(
                         parsed_json = json.loads(data_str)
                         if isinstance(parsed_json, dict):
                             delta_text = str(
-                                parsed_json.get("delta")
+                                parsed_json.get("text")
+                                or parsed_json.get("delta")
                                 or parsed_json.get("token")
                                 or parsed_json.get("content")
+                                or parsed_json.get("chunk")
                                 or ""
                             )
                     except Exception:
@@ -196,9 +198,11 @@ def validate_sse_stream_response(
                 parsed_json = json.loads(data_str)
                 if isinstance(parsed_json, dict):
                     delta_text = str(
-                        parsed_json.get("delta")
+                        parsed_json.get("text")
+                        or parsed_json.get("delta")
                         or parsed_json.get("token")
                         or parsed_json.get("content")
+                        or parsed_json.get("chunk")
                         or ""
                     )
             except Exception:

@@ -5,8 +5,9 @@
   - Cloudflare Edge Proxy: `https://ahmedetap-staging-proxy.ahmedetap.workers.dev`
   - Staging Database: Supabase PostgreSQL (`guunodspzhcxpmdwwyjv`)
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
-- **كود التشغيل المنتشر (Deployed Runtime SHA):** `68bc5a50b221453d836ab0f4216146ab05503f29`
-- **حالة القرار النهائي (Launch Readiness Determination):** **GO (مشروط بعدم الدمج بدون أمر المالك)**
+- **كود التشغيل المنتشر (Deployed Runtime SHA):** `c234e69e3bc6559be66db01878d4403f61a60426`
+- **كود النسخة المرشحة (Candidate Release SHA):** `c234e69e3bc6559be66db01878d4403f61a60426` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
+- **حالة القرار النهائي (Launch Readiness Determination):** **GO (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)**
 
 ---
 
