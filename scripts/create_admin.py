@@ -31,15 +31,37 @@ async def main() -> int:
 
     args = parser.parse_args()
 
-    if not args.password:
+    raw_password = args.password
+    password = (raw_password or "").strip()
+    if not password:
         print(
-            "ERROR: Password must be supplied via --password or INITIAL_ADMIN_PASSWORD env var.",
+            "ERROR: Password must be supplied via --password or INITIAL_ADMIN_PASSWORD env var and cannot be blank.",
+            file=sys.stderr,
+        )
+        return 1
+
+    known_placeholders = {
+        "admin",
+        "password",
+        "changeme",
+        "admin123",
+        "administrator",
+        "default",
+        "initial",
+        "root",
+        "toor",
+        "guest",
+    }
+    if password.lower() in known_placeholders:
+        print(
+            "ERROR: The provided password is a known default or placeholder value. "
+            "You must provide a strong, unique password before running administrator setup.",
             file=sys.stderr,
         )
         return 1
 
     try:
-        _validate_password_strength(args.password)
+        _validate_password_strength(password)
     except ValueError as exc:
         print(f"ERROR: Password does not meet security requirements: {exc}", file=sys.stderr)
         return 1
@@ -69,7 +91,7 @@ async def main() -> int:
             db=session,
             username=args.username,
             email=norm_email,
-            password=args.password,
+            password=password,
             role="admin",
         )
         await session.commit()
