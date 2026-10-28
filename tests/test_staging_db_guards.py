@@ -23,7 +23,9 @@ from api.staging_guard import (
     DatabaseTargetInfo,
     StagingGuardError,
     extract_project_ref,
+    parse_and_validate_production_db_url,
     parse_and_validate_staging_db_url,
+    validate_production_runtime_env,
     validate_staging_runtime_env,
 )
 
@@ -228,3 +230,61 @@ class TestStagingDockerContract:
         content = sha_file.read_text(encoding="utf-8").strip()
         assert content not in ("unspecified", "unknown", "")
         assert re.match(r"^[0-9a-fA-F]{40}$", content) is not None, f"Expected 40-char hex SHA, got: {content}"
+
+
+class TestProductionDatabaseGuards:
+    """Verifies fail-closed production database validation and isolation rules."""
+
+    def test_valid_production_pooler_url(self):
+        """Pooler URL with postgres.<prod_ref> username must be accepted."""
+        url = (
+            f"postgresql+asyncpg://postgres.{PROD_SUPABASE_PROJECT_REF}:secretpassword"
+            "@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?ssl=require"
+        )
+        info = parse_and_validate_production_db_url(url)
+        assert isinstance(info, DatabaseTargetInfo)
+        assert info.project_ref == PROD_SUPABASE_PROJECT_REF
+        assert info.is_staging is False
+
+    def test_valid_production_direct_url(self):
+        """Direct connection URL db.<prod_ref>.supabase.co must be accepted."""
+        url = (
+            f"postgresql://postgres:secretpassword"
+            f"@db.{PROD_SUPABASE_PROJECT_REF}.supabase.co:5432/postgres"
+        )
+        info = parse_and_validate_production_db_url(url)
+        assert info.project_ref == PROD_SUPABASE_PROJECT_REF
+        assert info.is_staging is False
+
+    def test_production_guard_rejects_staging_ref(self):
+        """Production guard must strictly reject Staging project reference (guunodspzhcxpmdwwyjv)."""
+        url = (
+            f"postgresql://postgres:secretpassword"
+            f"@db.{DEFAULT_STAGING_PROJECT_REF}.supabase.co:5432/postgres"
+        )
+        with pytest.raises(StagingGuardError, match="Staging Supabase instance"):
+            parse_and_validate_production_db_url(url)
+
+    def test_production_guard_rejects_sqlite(self):
+        """Production guard must reject SQLite."""
+        with pytest.raises(StagingGuardError, match="SQLite is strictly forbidden in Production"):
+            parse_and_validate_production_db_url("sqlite:///./prod.db")
+
+    def test_production_guard_rejects_ambiguous_or_unidentified_ref(self):
+        """Production guard must reject unverified project reference."""
+        with pytest.raises(StagingGuardError, match="Ambiguous database identity"):
+            parse_and_validate_production_db_url("postgresql://postgres:pw@custom-db.internal:5432/postgres")
+
+    def test_production_guard_rejects_empty_url(self):
+        """Production guard must reject None or empty URL."""
+        with pytest.raises(StagingGuardError, match="Missing database configuration"):
+            parse_and_validate_production_db_url(None)
+        with pytest.raises(StagingGuardError, match="Missing database configuration"):
+            parse_and_validate_production_db_url("   ")
+
+    def test_production_runtime_env_rejects_allow_sqlite(self, monkeypatch):
+        """ALLOW_SQLITE_IN_PROD must fail closed in production environment."""
+        monkeypatch.setenv("ALLOW_SQLITE_IN_PROD", "true")
+        with pytest.raises(StagingGuardError, match="ALLOW_SQLITE_IN_PROD is enabled in Production"):
+            validate_production_runtime_env()
+
