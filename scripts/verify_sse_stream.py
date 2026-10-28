@@ -28,6 +28,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+import json
+
 MIN_STREAM_SPAN_SECONDS = 0.08
 MIN_CHUNKS_FOR_INCREMENTAL = 2
 
@@ -65,6 +67,8 @@ def parse_and_validate_sse_stream(
         )
 
     timings: List[float] = []
+    content_timings: List[float] = []
+    accumulated_content: List[str] = []
     events: List[Dict[str, Any]] = []
 
     current_event_type: Optional[str] = None
@@ -72,6 +76,7 @@ def parse_and_validate_sse_stream(
     token_seen_before_done = False
     done_seen = False
     token_count = 0
+    in_band_error: Optional[str] = None
 
     for raw_line in response.iter_lines():
         now = time.monotonic()
@@ -87,10 +92,32 @@ def parse_and_validate_sse_stream(
                 })
                 timings.append(now - t0)
 
-                if current_event_type == "token" or (not current_event_type and "token" in data_str):
-                    token_count += 1
-                    if not done_seen:
-                        token_seen_before_done = True
+                if current_event_type == "error":
+                    in_band_error = data_str[:120]
+
+                is_token_event = (current_event_type == "token") or (
+                    not current_event_type and "token" in data_str
+                )
+                if is_token_event:
+                    delta_text = ""
+                    try:
+                        parsed_json = json.loads(data_str)
+                        if isinstance(parsed_json, dict):
+                            delta_text = str(
+                                parsed_json.get("delta")
+                                or parsed_json.get("token")
+                                or parsed_json.get("content")
+                                or ""
+                            )
+                    except Exception:
+                        delta_text = data_str
+
+                    if delta_text:
+                        accumulated_content.append(delta_text)
+                        content_timings.append(now - t0)
+                        token_count += 1
+                        if not done_seen:
+                            token_seen_before_done = True
                 elif current_event_type == "done" or "[DONE]" in data_str:
                     done_seen = True
 
@@ -116,15 +143,42 @@ def parse_and_validate_sse_stream(
             "timestamp": now - t0,
         })
         timings.append(now - t0)
-        if current_event_type == "token" or (not current_event_type and "token" in data_str):
-            token_count += 1
-            if not done_seen:
-                token_seen_before_done = True
+        if current_event_type == "error":
+            in_band_error = data_str[:120]
+
+        is_token_event = (current_event_type == "token") or (
+            not current_event_type and "token" in data_str
+        )
+        if is_token_event:
+            delta_text = ""
+            try:
+                parsed_json = json.loads(data_str)
+                if isinstance(parsed_json, dict):
+                    delta_text = str(
+                        parsed_json.get("delta")
+                        or parsed_json.get("token")
+                        or parsed_json.get("content")
+                        or ""
+                    )
+            except Exception:
+                delta_text = data_str
+
+            if delta_text:
+                accumulated_content.append(delta_text)
+                content_timings.append(now - t0)
+                token_count += 1
+                if not done_seen:
+                    token_seen_before_done = True
         elif current_event_type == "done" or "[DONE]" in data_str:
             done_seen = True
 
-    if token_count == 0:
-        raise ValueError("SSE stream completed without delivering any 'event: token' payload")
+    if in_band_error:
+        raise ValueError(f"In-band SSE error received: {in_band_error}")
+
+    if token_count < MIN_CHUNKS_FOR_INCREMENTAL or len(content_timings) < MIN_CHUNKS_FOR_INCREMENTAL:
+        raise ValueError(
+            f"SSE stream delivered fewer than {MIN_CHUNKS_FOR_INCREMENTAL} content-bearing token events ({len(content_timings)} received)"
+        )
 
     if not done_seen:
         raise ValueError("SSE stream completed without delivering terminal 'event: done' or '[DONE]' event")
@@ -132,15 +186,23 @@ def parse_and_validate_sse_stream(
     if not token_seen_before_done:
         raise ValueError("SSE stream sequence violation: terminal event arrived before initial token event")
 
-    # Incremental delivery assertion
-    total_span = (timings[-1] - timings[0]) if len(timings) >= MIN_CHUNKS_FOR_INCREMENTAL else 0.0
-    if total_span < min_span_seconds or len(timings) < MIN_CHUNKS_FOR_INCREMENTAL:
+    full_text = "".join(accumulated_content).strip()
+    if not full_text:
+        raise ValueError("SSE stream delivered empty model-generated content payload")
+
+    # Incremental delivery assertion measured strictly from arrival times of content-bearing events
+    content_span = (
+        (content_timings[-1] - content_timings[0])
+        if len(content_timings) >= MIN_CHUNKS_FOR_INCREMENTAL
+        else 0.0
+    )
+    if content_span < min_span_seconds:
         raise AssertionError(
-            f"Non-incremental delivery detected: {len(timings)} chunks delivered in span {total_span:.4f}s "
-            f"(must be >= {min_span_seconds}s across at least {MIN_CHUNKS_FOR_INCREMENTAL} chunks). Transport was BUFFERED."
+            f"Non-incremental delivery detected: {len(content_timings)} content chunks delivered in span {content_span:.4f}s "
+            f"(must be >= {min_span_seconds}s across at least {MIN_CHUNKS_FOR_INCREMENTAL} content chunks). Transport was BUFFERED."
         )
 
-    return True, timings, events
+    return True, content_timings, events
 
 
 def verify_staging_sse(
@@ -148,7 +210,7 @@ def verify_staging_sse(
     api_key: Optional[str] = None,
     auth_token: Optional[str] = None,
     llm_key: Optional[str] = None,
-    llm_provider: str = "openai",
+    llm_provider: str = "nvidia",
     timeout_sec: float = 35.0,
 ) -> bool:
     """Send streaming request to Staging chat endpoint and assert genuine incremental delivery."""

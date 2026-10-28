@@ -19,9 +19,108 @@ import httpx
 
 from scripts.test_complete_user_experience import (
     get_staging_test_credentials,
+    main,
     run_user_experience_audit,
     validate_sse_stream_response,
 )
+
+
+class TestReleaseAcceptanceGating(unittest.TestCase):
+    """Regression tests proving deployment identity enforcement and fail-closed release acceptance."""
+
+    @patch("scripts.test_complete_user_experience.run_user_experience_audit")
+    def test_successful_endpoints_cannot_override_deployment_identity_mismatch(self, mock_audit):
+        """Even if all endpoint tests PASS, candidate/runtime SHA mismatch MUST return exit code 1 and NO-GO."""
+        mock_audit.return_value = {
+            "overall_status": "PASS",
+            "stages": {
+                "1_infrastructure": {
+                    "status": "PASS",
+                    "deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+                },
+                "2_authentication": {"status": "PASS"},
+                "3_engineering_studies": {"status": "PASS"},
+                "4_sse_streaming": {"status": "PASS"},
+                "5_security_guards": {"status": "PASS"},
+            },
+            "defects_encountered": [],
+        }
+
+        output_path = "docs/test_report_mismatch.json"
+        exit_code = main([
+            "--candidate-sha",
+            "04c04f5b83ce890257af8a67e1b2674f3d19915d",
+            "--output",
+            output_path,
+        ])
+
+        self.assertEqual(exit_code, 1, "Exit code must be 1 on deployment identity mismatch")
+        with open(output_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        self.assertEqual(data["candidate_release_sha"], "04c04f5b83ce890257af8a67e1b2674f3d19915d")
+        self.assertEqual(data["tested_runtime_sha"], "68bc5a50b221453d836ab0f4216146ab05503f29")
+        self.assertEqual(
+            data["deployment_identity_verdict"],
+            "ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE",
+        )
+        self.assertFalse(data["deployment_identity_passed"])
+        self.assertFalse(data["all_mandatory_gates_passed"])
+        self.assertEqual(data["release_readiness"], "NO-GO")
+
+    @patch("scripts.test_complete_user_experience.run_user_experience_audit")
+    def test_unspecified_candidate_sha_blocks_release(self, mock_audit):
+        """When candidate SHA is omitted, release gate must return BLOCKED and exit code 1."""
+        mock_audit.return_value = {
+            "overall_status": "PASS",
+            "stages": {
+                "1_infrastructure": {
+                    "status": "PASS",
+                    "deployed_sha": "68bc5a50b221453d836ab0f4216146ab05503f29",
+                }
+            },
+            "defects_encountered": [],
+        }
+
+        with patch.dict("os.environ", {}, clear=True):
+            output_path = "docs/test_report_unspecified.json"
+            exit_code = main(["--output", output_path])
+
+        self.assertEqual(exit_code, 1)
+        with open(output_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        self.assertIsNone(data["candidate_release_sha"])
+        self.assertEqual(data["deployment_identity_verdict"], "BLOCKED_CANDIDATE_SHA_UNSPECIFIED")
+        self.assertFalse(data["deployment_identity_passed"])
+        self.assertFalse(data["all_mandatory_gates_passed"])
+        self.assertEqual(data["release_readiness"], "NO-GO")
+
+    @patch("scripts.test_complete_user_experience.run_user_experience_audit")
+    def test_matching_candidate_and_runtime_passes_release(self, mock_audit):
+        """When candidate SHA matches runtime SHA and endpoints pass, release readiness is GO."""
+        sha = "68bc5a50b221453d836ab0f4216146ab05503f29"
+        mock_audit.return_value = {
+            "overall_status": "PASS",
+            "stages": {
+                "1_infrastructure": {"status": "PASS", "deployed_sha": sha},
+            },
+            "defects_encountered": [],
+        }
+
+        output_path = "docs/test_report_matching.json"
+        exit_code = main(["--candidate-sha", sha, "--output", output_path])
+
+        self.assertEqual(exit_code, 0)
+        with open(output_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        self.assertEqual(data["candidate_release_sha"], sha)
+        self.assertEqual(data["tested_runtime_sha"], sha)
+        self.assertEqual(data["deployment_identity_verdict"], "VERIFIED_CANDIDATE_DEPLOYED")
+        self.assertTrue(data["deployment_identity_passed"])
+        self.assertTrue(data["all_mandatory_gates_passed"])
+        self.assertEqual(data["release_readiness"], "GO")
 
 
 class TestCredentialsAndSecurity(unittest.TestCase):
@@ -94,7 +193,7 @@ class TestCredentialsAndSecurity(unittest.TestCase):
             report = run_user_experience_audit(
                 base_url="https://mock.staging.internal",
                 email="tester@ahmedetap.internal",
-                password="test_secret_password_value",
+                password="test_secret_password_value",  # pragma: allowlist secret
             )
 
             stage2 = report["stages"]["2_authentication"]
@@ -151,7 +250,7 @@ class TestCredentialsAndSecurity(unittest.TestCase):
             report = run_user_experience_audit(
                 base_url="https://mock.staging.internal",
                 email="tester@ahmedetap.internal",
-                password="any_password",
+                password="any_password",  # pragma: allowlist secret
             )
 
             report_str = json.dumps(report)

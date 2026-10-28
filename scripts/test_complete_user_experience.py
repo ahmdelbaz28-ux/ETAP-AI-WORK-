@@ -69,7 +69,7 @@ def get_git_head_sha(repo_root: Path) -> str:
 
 
 def get_staging_test_credentials() -> Tuple[str, str]:
-    """Retrieve staging test credentials strictly from environment or protected secret store.
+    """Retrieve staging test credentials strictly from environment or protected external secret store.
 
     Never accepts passwords from CLI flags to prevent exposure in process tables.
     Returns: (email, password).
@@ -83,22 +83,25 @@ def get_staging_test_credentials() -> Tuple[str, str]:
         or ""
     )
     if not password:
-        # Check authorized local scratch secret store if running in local IDE session
-        scratch_pw = REPO_ROOT.parent / ".staging_test_pw"
-        if not scratch_pw.is_file():
-            # Check IDE brain scratch directory
-            ide_scratch = Path(
-                r"C:\Users\EWS-01\.gemini\antigravity-ide\brain\0fd6991b-52b3-49af-81a2-61bba7b52578\scratch\staging_test_pw.txt"
-            )
-            if ide_scratch.is_file():
-                scratch_pw = ide_scratch
-        if scratch_pw.is_file():
-            try:
-                content = scratch_pw.read_text(encoding="utf-8").strip()
-                if content:
-                    password = content
-            except Exception:
-                pass
+        # Check configured external secret file path or standard protected paths outside repository
+        pw_file_env = os.getenv("STAGING_TEST_PASSWORD_FILE") or os.getenv("STAGING_PASSWORD_FILE")
+        candidate_paths: List[Path] = []
+        if pw_file_env:
+            candidate_paths.append(Path(pw_file_env))
+        candidate_paths.append(REPO_ROOT.parent / ".staging_test_pw")
+        try:
+            candidate_paths.append(Path.home() / ".staging_test_pw")
+        except Exception:
+            pass
+        for cp in candidate_paths:
+            if cp.is_file():
+                try:
+                    content = cp.read_text(encoding="utf-8").strip()
+                    if content:
+                        password = content
+                        break
+                except Exception:
+                    pass
     return email.strip(), password.strip()
 
 
@@ -118,6 +121,8 @@ def validate_sse_stream_response(
         )
 
     timings: List[float] = []
+    content_timings: List[float] = []
+    accumulated_content: List[str] = []
     delta_events: int = 0
     done_seen: bool = False
     token_seen_before_done: bool = False
@@ -137,10 +142,29 @@ def validate_sse_stream_response(
                 if current_event_type == "error":
                     in_band_error = data_str[:120]
 
-                if current_event_type == "token" or (not current_event_type and "token" in data_str):
-                    delta_events += 1
-                    if not done_seen:
-                        token_seen_before_done = True
+                is_token = current_event_type == "token" or (
+                    not current_event_type and "token" in data_str
+                )
+                if is_token:
+                    delta_text = ""
+                    try:
+                        parsed_json = json.loads(data_str)
+                        if isinstance(parsed_json, dict):
+                            delta_text = str(
+                                parsed_json.get("delta")
+                                or parsed_json.get("token")
+                                or parsed_json.get("content")
+                                or ""
+                            )
+                    except Exception:
+                        delta_text = data_str
+
+                    if delta_text:
+                        accumulated_content.append(delta_text)
+                        content_timings.append(now - t0)
+                        delta_events += 1
+                        if not done_seen:
+                            token_seen_before_done = True
                 elif current_event_type == "done" or "[DONE]" in data_str:
                     done_seen = True
 
@@ -160,10 +184,32 @@ def validate_sse_stream_response(
         now = time.monotonic()
         data_str = "\n".join(current_data_lines)
         timings.append(now - t0)
-        if current_event_type == "token" or (not current_event_type and "token" in data_str):
-            delta_events += 1
-            if not done_seen:
-                token_seen_before_done = True
+        if current_event_type == "error":
+            in_band_error = data_str[:120]
+
+        is_token = current_event_type == "token" or (
+            not current_event_type and "token" in data_str
+        )
+        if is_token:
+            delta_text = ""
+            try:
+                parsed_json = json.loads(data_str)
+                if isinstance(parsed_json, dict):
+                    delta_text = str(
+                        parsed_json.get("delta")
+                        or parsed_json.get("token")
+                        or parsed_json.get("content")
+                        or ""
+                    )
+            except Exception:
+                delta_text = data_str
+
+            if delta_text:
+                accumulated_content.append(delta_text)
+                content_timings.append(now - t0)
+                delta_events += 1
+                if not done_seen:
+                    token_seen_before_done = True
         elif current_event_type == "done" or "[DONE]" in data_str:
             done_seen = True
 
@@ -179,18 +225,32 @@ def validate_sse_stream_response(
     if not token_seen_before_done:
         raise ValueError("SSE stream sequence violation: terminal event arrived before initial token event")
 
-    total_span = (timings[-1] - timings[0]) if len(timings) >= MIN_SSE_CHUNKS else 0.0
-    if total_span < min_span_seconds or len(timings) < MIN_SSE_CHUNKS:
+    if delta_events < MIN_SSE_CHUNKS or len(content_timings) < MIN_SSE_CHUNKS:
+        raise ValueError(
+            f"SSE stream delivered fewer than {MIN_SSE_CHUNKS} content-bearing token events ({len(content_timings)} received)"
+        )
+
+    full_text = "".join(accumulated_content).strip()
+    if not full_text:
+        raise ValueError("SSE stream delivered empty model-generated content payload")
+
+    # Incremental timing measured strictly across content-bearing delta events
+    content_span = (
+        (content_timings[-1] - content_timings[0])
+        if len(content_timings) >= MIN_SSE_CHUNKS
+        else 0.0
+    )
+    if content_span < min_span_seconds:
         raise AssertionError(
-            f"Non-incremental delivery: {len(timings)} events arrived in {total_span:.4f}s span "
+            f"Non-incremental delivery: {len(content_timings)} content events arrived in {content_span:.4f}s span "
             f"(must be >= {min_span_seconds}s across >= {MIN_SSE_CHUNKS} packets). Transport was BUFFERED."
         )
 
     return {
         "delta_events": delta_events,
         "total_packets": len(timings),
-        "event_span_sec": round(total_span, 3),
-        "first_chunk_sec": round(timings[0], 3) if timings else None,
+        "event_span_sec": round(content_span, 3),
+        "first_chunk_sec": round(content_timings[0], 3) if content_timings else None,
         "terminal_event_verified": done_seen,
     }
 
@@ -594,7 +654,7 @@ def run_user_experience_audit(
     return report
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Test full end-to-end user experience on Staging with strict provenance and security guards"
     )
@@ -614,15 +674,21 @@ def main() -> int:
         default="docs/complete_user_experience_report.json",
         help="Output path for JSON report",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     t_start = datetime.datetime.now(datetime.timezone.utc)
     harness_sha = get_git_head_sha(REPO_ROOT)
-    candidate_sha = (args.candidate_sha or harness_sha or "").strip().lower()
+    raw_cand = (
+        args.candidate_sha
+        or os.getenv("STAGING_CANDIDATE_SHA")
+        or os.getenv("CANDIDATE_RELEASE_SHA")
+        or ""
+    ).strip().lower()
+    candidate_sha = raw_cand if _HEX_40_RE.match(raw_cand) else None
 
     results: Dict[str, Any] = {
         "execution_timestamp": t_start.isoformat(),
-        "candidate_release_sha": candidate_sha if _HEX_40_RE.match(candidate_sha) else None,
+        "candidate_release_sha": candidate_sha,
         "tested_source_sha": harness_sha,
         "verification_harness_sha": harness_sha,
         "report_artifact_commit_sha": harness_sha,
@@ -657,17 +723,48 @@ def main() -> int:
     results["worker_deployed_sha"] = worker_sha
     results["tested_runtime_sha"] = direct_sha or worker_sha
 
-    # Verify deployment identity
-    if direct_sha and worker_sha and direct_sha.lower() != worker_sha.lower():
+    # Verify deployment identity fail-closed
+    deployment_identity_passed = False
+    if not candidate_sha:
+        overall_pass = False
+        results["deployment_identity_verdict"] = "BLOCKED_CANDIDATE_SHA_UNSPECIFIED"
+        results["deployment_identity_error"] = (
+            "Authoritative release acceptance requires explicit 40-character candidate SHA (--candidate-sha or STAGING_CANDIDATE_SHA)."
+        )
+    elif not direct_sha or not _HEX_40_RE.match(direct_sha):
+        overall_pass = False
+        results["deployment_identity_verdict"] = "BLOCKED_DIRECT_ORIGIN_SHA_UNVERIFIABLE"
+        results["deployment_identity_error"] = f"Direct origin did not return valid 40-char SHA: '{direct_sha}'"
+    elif args.test_both and (not worker_sha or not _HEX_40_RE.match(worker_sha)):
+        overall_pass = False
+        results["deployment_identity_verdict"] = "BLOCKED_WORKER_PROXY_SHA_UNVERIFIABLE"
+        results["deployment_identity_error"] = f"Worker proxy did not return valid 40-char SHA: '{worker_sha}'"
+    elif direct_sha and worker_sha and direct_sha.lower() != worker_sha.lower():
         overall_pass = False
         results["deployment_identity_verdict"] = "MISMATCH_INGRESS_RUNTIMES"
-    elif results["candidate_release_sha"] and results["tested_runtime_sha"]:
-        if results["candidate_release_sha"].lower() == results["tested_runtime_sha"].lower():
-            results["deployment_identity_verdict"] = "VERIFIED_CANDIDATE_DEPLOYED"
-        else:
-            results["deployment_identity_verdict"] = "ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE"
+        results["deployment_identity_error"] = (
+            f"Direct Origin SHA ({direct_sha[:10]}) differs from Worker Proxy SHA ({worker_sha[:10]})."
+        )
+    elif (
+        candidate_sha
+        and results["tested_runtime_sha"]
+        and candidate_sha.lower() != results["tested_runtime_sha"].lower()
+    ):
+        overall_pass = False
+        results["deployment_identity_verdict"] = "ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE"
+        results["deployment_identity_error"] = (
+            f"Deployed runtime ({results['tested_runtime_sha'][:10]}) differs from Candidate Release ({candidate_sha[:10]})."
+        )
+    elif (
+        candidate_sha
+        and results["tested_runtime_sha"]
+        and candidate_sha.lower() == results["tested_runtime_sha"].lower()
+    ):
+        results["deployment_identity_verdict"] = "VERIFIED_CANDIDATE_DEPLOYED"
+        deployment_identity_passed = True
     else:
-        results["deployment_identity_verdict"] = "VERIFIED_ACTIVE_DEPLOYMENT"
+        overall_pass = False
+        results["deployment_identity_verdict"] = "BLOCKED_DEPLOYMENT_IDENTITY_UNKNOWN"
 
     # Incorporate Playwright UI testing evidence if present
     playwright_json = REPO_ROOT / "ui" / "playwright-results.json"
@@ -695,8 +792,13 @@ def main() -> int:
     t_end = datetime.datetime.now(datetime.timezone.utc)
     results["execution_end_timestamp"] = t_end.isoformat()
     results["duration_seconds"] = round((t_end - t_start).total_seconds(), 2)
+
+    all_mandatory_gates_passed = overall_pass and deployment_identity_passed
     results["all_endpoints_passed"] = overall_pass
-    results["release_readiness"] = "GO" if overall_pass else "NO-GO"
+    results["deployment_identity_passed"] = deployment_identity_passed
+    results["all_mandatory_gates_passed"] = all_mandatory_gates_passed
+    results["release_readiness"] = "GO" if all_mandatory_gates_passed else "NO-GO"
+    results["exit_code"] = 0 if all_mandatory_gates_passed else 1
 
     out_p = REPO_ROOT / args.output
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -707,7 +809,7 @@ def main() -> int:
     print(f"Tested Runtime SHA: {results['tested_runtime_sha']}")
     print(f"Deployment Identity: {results['deployment_identity_verdict']}")
     print(f"Release Readiness: {results['release_readiness']}")
-    return 0 if overall_pass else 1
+    return results["exit_code"]
 
 
 if __name__ == "__main__":
