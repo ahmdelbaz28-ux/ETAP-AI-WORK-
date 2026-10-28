@@ -623,6 +623,8 @@ class ArcFlashAgent(BaseAgent):
                     **results,
                     "analysis_type": analysis_type,
                     "standards": self.standards,
+                    "compliance_status": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+                    "compliance_disclaimer": "Educational empirical model (IEEE 1584 Annex D). Simplified educational screening — NOT certified for industrial PPE selection or safety labeling.",
                 },
             )
 

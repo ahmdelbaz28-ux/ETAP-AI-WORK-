@@ -29,9 +29,33 @@ from urllib.parse import urlparse
 import httpx
 
 import json
+import re
 
 MIN_STREAM_SPAN_SECONDS = 0.045
 MIN_CHUNKS_FOR_INCREMENTAL = 2
+
+_JWT_RE = re.compile(r"ey[a-zA-Z0-9\-_=]+\.ey[a-zA-Z0-9\-_=]+\.[a-zA-Z0-9\-_=.]+")
+_BEARER_RE = re.compile(r"(?i)bearer\s+(?!\[REDACTED)[a-z0-9\-_=.]+")
+_NVAPI_RE = re.compile(r"(?i)nvapi-[a-z0-9\-_]+")
+_SK_RE = re.compile(r"(?i)sk-[a-z0-9\-_]{20,}")
+_HF_RE = re.compile(r"(?i)hf_[a-z0-9\-_]{20,}")
+_SBP_RE = re.compile(r"(?i)sbp_[a-z0-9\-_]{20,}")
+_CRED_KV_RE = re.compile(r"(?i)(password|secret|token|api_key|apikey|authorization)\s*[:=]\s*['\"]?[^\s,'\"&]+['\"]?")
+
+
+def sanitize_diagnostic_message(msg: Any) -> str:
+    """Sanitize diagnostic strings, scrubbing credentials, tokens, JWTs, and provider keys."""
+    if msg is None:
+        return ""
+    text = str(msg)
+    text = _JWT_RE.sub("[REDACTED_JWT]", text)
+    text = _BEARER_RE.sub("Bearer [REDACTED_TOKEN]", text)
+    text = _NVAPI_RE.sub("[REDACTED_NVAPI_KEY]", text)
+    text = _SK_RE.sub("[REDACTED_API_KEY]", text)
+    text = _HF_RE.sub("[REDACTED_HF_KEY]", text)
+    text = _SBP_RE.sub("[REDACTED_SUPABASE_KEY]", text)
+    text = _CRED_KV_RE.sub(r"\1=[REDACTED]", text)
+    return text.replace("\r", " ").replace("\n", " ").strip()
 
 
 def sanitize_url(url: str) -> str:
@@ -93,7 +117,7 @@ def parse_and_validate_sse_stream(
                 timings.append(now - t0)
 
                 if current_event_type == "error":
-                    in_band_error = data_str[:120]
+                    in_band_error = sanitize_diagnostic_message(data_str[:120])
 
                 is_token_event = (current_event_type == "token") or (
                     not current_event_type and "token" in data_str
@@ -146,7 +170,7 @@ def parse_and_validate_sse_stream(
         })
         timings.append(now - t0)
         if current_event_type == "error":
-            in_band_error = data_str[:120]
+            in_band_error = sanitize_diagnostic_message(data_str[:120])
 
         is_token_event = (current_event_type == "token") or (
             not current_event_type and "token" in data_str
@@ -265,14 +289,12 @@ def verify_staging_sse(
         try:
             resp = client.send(req, stream=True)
         except Exception as exc:
-            raise ConnectionError(f"Transport connection failure to {safe_target}: {type(exc).__name__}: {exc}") from exc
+            clean_exc = sanitize_diagnostic_message(str(exc))
+            raise ConnectionError(f"Transport connection failure to {safe_target}: {type(exc).__name__}: {clean_exc[:120]}") from None
 
         if resp.status_code == 503:
-            raw_err = resp.read().decode("utf-8", errors="replace")
-            # Scrub any accidental secrets
-            clean_err = raw_err[:250].replace("\n", " ")
             raise RuntimeError(
-                f"BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging): {clean_err}"
+                "BLOCKED_OWNER_ACTION: SSE streaming gate failed: HTTP 503 NO_LLM_PROVIDER_CONFIGURED (no active LLM key in Staging)"
             )
 
         if resp.status_code in (401, 403):
@@ -281,10 +303,8 @@ def verify_staging_sse(
             )
 
         if resp.status_code != 200:
-            raw_err = resp.read().decode("utf-8", errors="replace")
-            clean_err = raw_err[:250].replace("\n", " ")
             raise RuntimeError(
-                f"SSE probe returned unexpected HTTP status {resp.status_code}: {clean_err}"
+                f"SSE probe returned unexpected HTTP status {resp.status_code}"
             )
 
         is_incremental, timings, events = parse_and_validate_sse_stream(resp, t0)
