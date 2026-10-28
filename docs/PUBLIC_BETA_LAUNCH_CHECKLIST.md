@@ -9,13 +9,13 @@
 
 ## 1. البنية المعمارية ومسار المستخدم للإنتاج (Customer-Facing Architecture)
 
-| المكون | الرابط والمواصفات للإنتاج | بيئة الاختبار والتأهيل (Staging) | ملاحظات الأمان والفصل |
+| المكون | الرابط والمواصفات للإنتاج (Planned / Unverified) | بيئة الاختبار والتأهيل (Staging Verified) | ملاحظات الأمان والفصل ومستوى التحقق |
 |---|---|---|---|
-| **واجهة المستخدم (Frontend UI)** | `https://ahmedetap.com` (أو Vercel Production Deployment) | `https://etap-ai-work-staging.vercel.app` | منفصلة تماماً؛ واجهة Staging لا تستخدم كبديل للإنتاج |
-| **بوابة الدخول (Login Path)** | `https://ahmedetap.com/login` | `https://etap-ai-work-staging.vercel.app/login` | مصادقة JWT + CSRF + كوكيز آمنة `HttpOnly` و `SameSite=Lax` |
-| **بروكسي الحافة (Cloudflare Ingress)** | `https://api.ahmedetap.com` | `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` | إنهاء SSL، تخفيف هجمات DDoS، منع التسريب وحماية البث الحقيقي |
-| **الخادم المباشر (Direct Origin)** | Space مخصص للإنتاج على Hugging Face Spaces | `https://bazahmedux-ahmedetap.hf.space` | عزل الحاويات، متغيرات بيئة مشفرة ومستقلة |
-| **قاعدة البيانات (PostgreSQL DB)** | Supabase Production (`kuqwgxzkscqqftcrcuqe`) | Supabase Staging (`guunodspzhcxpmdwwyjv`) | عزل تام للمستأجرين وسياسات RLS مشددة |
+| **واجهة المستخدم (Frontend UI)** | `https://ahmedetap.com` (مخطط له / غير مؤكد تشغيلياً — Planned/Unverified DNS) | `https://etap-ai-work-staging.vercel.app` | نطاق الإنتاج مخطط له ولم يتم إثبات توجيهه الحي؛ واجهة Staging مفصولة تماماً |
+| **بوابة الدخول (Login Path)** | `https://ahmedetap.com/login` (مخطط له / غير مؤكد تشغيلياً — Planned/Unverified) | `https://etap-ai-work-staging.vercel.app/login` | مصادقة JWT + CSRF + كوكيز آمنة `HttpOnly` و `SameSite=Lax` |
+| **بروكسي الحافة (Cloudflare Ingress)** | `https://api.ahmedetap.com` (مخطط له / غير مؤكد تشغيلياً — Planned/Unverified) | `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` | إنهاء SSL، تخفيف هجمات DDoS، منع التسريب وحماية البث الحقيقي |
+| **الخادم المباشر (Direct Origin)** | Space مخصص للإنتاج على Hugging Face Spaces (غير مفعّل) | `https://bazahmedux-ahmedetap.hf.space` | عزل الحاويات، متغيرات بيئة مشفرة ومستقلة |
+| **قاعدة البيانات (PostgreSQL DB)** | Supabase Production (`kuqwgxzkscqqftcrcuqe` — محظور المساس بها تماماً) | Supabase Staging (`guunodspzhcxpmdwwyjv`) | عزل تام للمستأجرين وسياسات RLS مشددة |
 | **مزود الذكاء الاصطناعي (LLM Provider)** | NVIDIA NIM (Llama-3.1-70b-instruct / Mixtral) | NVIDIA NIM (Staging Key) | مفاتيح منفصلة؛ قيود استخدام ومراقبة ميزانية صارمة |
 
 ---

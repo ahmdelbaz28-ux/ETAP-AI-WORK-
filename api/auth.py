@@ -747,6 +747,11 @@ def _verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
+# Precomputed valid dummy bcrypt hash with cost factor 14 for constant-cost verification
+_DUMMY_BCRYPT_HASH: str = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+
+
+
 def _create_access_token(user_id: str, role: str, tenant_id: str = "") -> str:
     """Create a short-lived JWT access token.
 
@@ -1123,7 +1128,14 @@ class AuthService:
             select(User).where((User.username == identifier) | (User.email == identifier))
         )
         user = result.scalar_one_or_none()
-        if user is None or not _verify_password(plain_password, user.password_hash):
+        # Constant-cost timing shield: always evaluate bcrypt checkpw with cost 14
+        target_hash = (
+            user.password_hash
+            if user is not None and user.password_hash
+            else _DUMMY_BCRYPT_HASH
+        )
+        password_valid = _verify_password(plain_password, target_hash)
+        if user is None or not password_valid:
             return None
         return user
 
@@ -1476,9 +1488,12 @@ async def login(
         )
 
     if not user.is_active:
+        _logger.warning("auth_failed_inactive_account user_id=%s username=%s", user.id, body.username)
+        _record_failed_attempt(body.username)
+        _record_ip_failed_attempt(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account is deactivated",
+            detail="Invalid credentials",
         )
 
     # F-06 fix: enforce MFA if enabled.

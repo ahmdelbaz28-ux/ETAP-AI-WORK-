@@ -362,6 +362,7 @@ async_session: async_sessionmaker[AsyncSession] = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+async_session_factory = async_session
 
 
 def _rebind_session(new_engine) -> None:

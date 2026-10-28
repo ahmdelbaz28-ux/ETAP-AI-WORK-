@@ -30,88 +30,97 @@ import pytest
 # ---------------------------------------------------------------------------
 
 
+from unittest.mock import AsyncMock, MagicMock, patch
+from api.auth import AuthService, _DUMMY_BCRYPT_HASH, login, LoginRequest, User
+from fastapi import HTTPException
+
+
 class TestLoginNoEnumeration:
-    """Verify login endpoint design prevents enumeration.
+    """Verify login endpoint design and implementation prevent enumeration and timing attacks.
 
-    In api/auth.py, ALL login failures return the SAME error:
-    - status_code: 401
-    - detail: MSG_USER_NOT_FOUND_OR_DEACTIVATED
-
-    This is true whether:
-    a) The user does not exist
-    b) The user exists but is deactivated
-    c) The user exists but the password is wrong
-
-    An attacker cannot distinguish these cases from the response.
+    In api/auth.py:
+    1. AuthService.verify_credentials() executes a constant-cost bcrypt checkpw
+       even when the user does not exist, using _DUMMY_BCRYPT_HASH.
+    2. All login failure modes (nonexistent user, wrong password, inactive account)
+       return identical HTTP 401 with detail 'Invalid credentials'.
     """
 
-    # The actual constant from api/_messages.py
-    MSG_USER_NOT_FOUND_OR_DEACTIVATED = "User not found or deactivated"
-
-    def test_nonexistent_user_error_message(self):
-        """GIVEN a login attempt for a non-existent user
-        WHEN the server processes the request
-        THEN the error message is the generic opaque message.
+    @pytest.mark.asyncio
+    async def test_verify_credentials_runs_bcrypt_for_nonexistent_user(self):
+        """GIVEN a non-existent user identifier
+        WHEN AuthService.verify_credentials() is invoked
+        THEN _verify_password is executed against _DUMMY_BCRYPT_HASH (constant cost).
         """
-        # This matches what auth.py returns on line ~1309
-        error_detail = self.MSG_USER_NOT_FOUND_OR_DEACTIVATED
-        assert "not found" in error_detail.lower()
-        # Must NOT say "wrong password" or "invalid password"
-        assert "wrong password" not in error_detail.lower()
-        assert "invalid password" not in error_detail.lower()
+        mock_db = AsyncMock()
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = None
+        mock_db.execute.return_value = mock_result
 
-    def test_wrong_password_error_message(self):
-        """GIVEN a login attempt with wrong password for existing user
-        WHEN the server processes the request
-        THEN the error message is the SAME generic opaque message.
+        with patch("api.auth._verify_password", return_value=False) as mock_verify:
+            user = await AuthService.verify_credentials(mock_db, "ghost_user", "TestPass123!")
+
+            assert user is None
+            mock_verify.assert_called_once_with("TestPass123!", _DUMMY_BCRYPT_HASH)
+
+    @pytest.mark.asyncio
+    async def test_verify_credentials_runs_bcrypt_for_existing_user(self):
+        """GIVEN an existing user with wrong password
+        WHEN AuthService.verify_credentials() is invoked
+        THEN _verify_password is executed against user.password_hash.
         """
-        # Same message as non-existent user — this is the key anti-enumeration property
-        error_detail = self.MSG_USER_NOT_FOUND_OR_DEACTIVATED
-        # The message must be identical to the non-existent user case
-        assert error_detail == self.MSG_USER_NOT_FOUND_OR_DEACTIVATED
+        mock_db = AsyncMock()
+        mock_user = MagicMock(spec=User)
+        mock_user.password_hash = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user
+        mock_db.execute.return_value = mock_result
 
-    def test_deactivated_user_error_message(self):
-        """GIVEN a login attempt for a deactivated user
-        WHEN the server processes the request
-        THEN the error message is the SAME generic opaque message.
+        with patch("api.auth._verify_password", return_value=False) as mock_verify:
+            user = await AuthService.verify_credentials(mock_db, "real_user", "WrongPass123!")
+
+            assert user is None
+            mock_verify.assert_called_once_with("WrongPass123!", mock_user.password_hash)
+
+    @pytest.mark.asyncio
+    async def test_login_responses_indistinguishable_across_all_failure_modes(self):
+        """GIVEN login attempts for:
+          1) Nonexistent user
+          2) Wrong password
+          3) Deactivated user
+        WHEN login() processes each request
+        THEN every response returns identical status (401) and detail ('Invalid credentials').
         """
-        error_detail = self.MSG_USER_NOT_FOUND_OR_DEACTIVATED
-        assert error_detail == self.MSG_USER_NOT_FOUND_OR_DEACTIVATED
+        mock_request = MagicMock()
+        mock_request.client.host = "127.0.0.1"
+        mock_request.headers = {}
+        mock_db = AsyncMock()
 
-    def test_status_code_always_401(self):
-        """GIVEN any failed login (wrong password, non-existent, deactivated)
-        WHEN the server returns a response
-        THEN the HTTP status code is always 401.
-        """
-        # All three cases return HTTP_401_UNAUTHORIZED in auth.py
-        expected_status = 401
-        for _case in ["nonexistent", "wrong_password", "deactivated"]:
-            # In auth.py, all three paths use HTTP_401_UNAUTHORIZED
-            assert expected_status == 401
+        # 1. Nonexistent user
+        with patch.object(AuthService, "verify_credentials", new=AsyncMock(return_value=None)):
+            with pytest.raises(HTTPException) as exc_nonexistent:
+                await login(mock_request, LoginRequest(username="ghost", password="Password123!"), mock_db)
 
-    def test_response_time_indistinguishable_design(self):
-        """Verify that the LOGIN endpoint uses bcrypt.compare for password
-        verification, which takes constant time regardless of whether
-        the user exists.
+        # 2. Wrong password
+        with patch.object(AuthService, "verify_credentials", new=AsyncMock(return_value=None)):
+            with pytest.raises(HTTPException) as exc_wrong_pw:
+                await login(mock_request, LoginRequest(username="real_user", password="WrongPassword123!"), mock_db)
 
-        NOTE: This is a DESIGN verification test, not a timing measurement.
-        The actual implementation in auth.py does a user lookup first,
-        then bcrypt.checkpw — so a non-existent user returns faster than
-        a wrong-password attempt (no bcrypt call needed). This is a known
-        weakness tracked as TECH-DEBT. An ideal fix would hash a dummy
-        password for non-existent users.
+        # 3. Deactivated user
+        inactive_user = MagicMock(spec=User)
+        inactive_user.id = "user-123"
+        inactive_user.is_active = False
+        with patch.object(AuthService, "verify_credentials", new=AsyncMock(return_value=inactive_user)):
+            with pytest.raises(HTTPException) as exc_inactive:
+                await login(mock_request, LoginRequest(username="inactive_user", password="CorrectPassword123!"), mock_db)
 
-        For now, we verify the design INTENT and document the gap.
-        """
-        # The current design does NOT have timing-safe login:
-        # - Non-existent user: returns 401 immediately (no bcrypt)
-        # - Wrong password: bcrypt.checkpw runs (~100ms) then returns 401
-        # This is a known timing side-channel.
-        # TODO: Add dummy bcrypt hash for non-existent users
-        has_timing_safe_login = False  # Current state
-        # This test documents the gap — when fixed, change to True
-        if has_timing_safe_login:
-            pytest.fail("Update this test when timing-safe login is implemented")
+        # Assert all three return identical public status code and detail message
+        assert exc_nonexistent.value.status_code == 401
+        assert exc_wrong_pw.value.status_code == 401
+        assert exc_inactive.value.status_code == 401
+
+        assert exc_nonexistent.value.detail == "Invalid credentials"
+        assert exc_wrong_pw.value.detail == "Invalid credentials"
+        assert exc_inactive.value.detail == "Invalid credentials"
 
 
 class TestForgotPasswordNoEnumeration:

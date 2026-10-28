@@ -4,6 +4,7 @@ from core_model.line import Line
 from core_model.load import Load
 from core_model.system import System
 from core_model.transformer import Transformer
+from core_model.builder import build_system_from_spec
 
 __all__ = [
     "Bus",
@@ -12,4 +13,5 @@ __all__ = [
     "Load",
     "Transformer",
     "System",
+    "build_system_from_spec",
 ]
