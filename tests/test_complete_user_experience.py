@@ -484,7 +484,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": now_iso,
-                    "expected": 38,
+                    "expected": 37,
                     "unexpected": 1,
                     "skipped": 0,
                     "flaky": 0,
@@ -510,7 +510,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": now_iso,
-                    "expected": 38,
+                    "expected": 37,
                     "unexpected": 0,
                     "skipped": 1,
                     "flaky": 0,

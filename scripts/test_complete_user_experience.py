@@ -1006,10 +1006,10 @@ def evaluate_playwright_ui_gate(
         return evidence
 
     EXPECTED_BASELINE_TESTS = 38
-    if expected != EXPECTED_BASELINE_TESTS:
+    if total != EXPECTED_BASELINE_TESTS:
         evidence["verdict"] = "BLOCKED_UI_SUITE_SIZE_MISMATCH"
         evidence["failure_reasons"].append(
-            f"Playwright test suite size is {expected}, expected exactly {EXPECTED_BASELINE_TESTS} baseline tests."
+            f"Playwright test suite size is {total}, expected exactly {EXPECTED_BASELINE_TESTS} baseline tests."
         )
         return evidence
 
@@ -1060,10 +1060,10 @@ def evaluate_playwright_ui_gate(
                 xml_failures = sum(int(ts.attrib.get("failures", 0)) for ts in root.findall(".//testsuite"))
                 xml_skipped = sum(int(ts.attrib.get("skipped", 0)) for ts in root.findall(".//testsuite"))
 
-            if xml_tests != expected or xml_failures != unexpected or xml_skipped != skipped:
+            if xml_tests != total or xml_failures != unexpected or xml_skipped != skipped:
                 evidence["verdict"] = "BLOCKED_UI_REPORT_DISCREPANCY"
                 evidence["failure_reasons"].append(
-                    f"Playwright JSON and XML reports disagree: JSON (tests={expected}, failures={unexpected}, skipped={skipped}) vs XML (tests={xml_tests}, failures={xml_failures}, skipped={xml_skipped})"
+                    f"Playwright JSON and XML reports disagree: JSON (tests={total}, failures={unexpected}, skipped={skipped}) vs XML (tests={xml_tests}, failures={xml_failures}, skipped={xml_skipped})"
                 )
                 return evidence
         except Exception as exc:
