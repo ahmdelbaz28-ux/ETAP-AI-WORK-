@@ -255,6 +255,20 @@ async def _is_token_blacklisted(jti: str) -> bool:
     return False
 
 
+def _is_token_blacklisted_sync(jti: str) -> bool:
+    """Synchronous check if token JTI is in in-memory blacklist.
+
+    Checks the in-memory blacklist with thread-safety and cleanup.
+    Note: for async endpoints with Redis configured, use `_is_token_blacklisted(jti)`.
+    """
+    _cleanup_expired_blacklist()
+    with _token_blacklist_lock:
+        expiry = _token_blacklist_memory.get(jti)
+        if expiry is not None and expiry > time.time():
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Host Header Poisoning Protection (Fix 20)
 # ---------------------------------------------------------------------------

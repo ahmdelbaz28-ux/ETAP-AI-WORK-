@@ -79,8 +79,8 @@ from api.shared_handlers import (
     handle_ml_capabilities,
     handle_predict_load,
     rate_limiter,
-    run_study_lightweight,
-    verify_api_key,
+    run_study_lightweight_async,
+    verify_api_key_async,
 )
 
 # -- Logging ------------------------------------------------------------------
@@ -521,7 +521,7 @@ async def auth_and_rate_limit(request: Request, call_next):
             return await call_next(request)
 
         try:
-            verify_api_key(request)
+            await verify_api_key_async(request)
         except HTTPException as exc:
             return JSONResponse(
                 status_code=exc.status_code,
@@ -1635,11 +1635,18 @@ async def websocket_cua_confirmation(websocket: WebSocket):
 
 @app.post("/api/v1/studies/run", tags=["Studies"])
 async def run_study(
+    http_request: Request,
     request: SharedStudyRequest,
     user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
     api_key: Annotated[Optional[str], Header(alias="X-API-Key")] = None,
 ):
-    result = run_study_lightweight(
+    bearer_err = getattr(http_request.state, "bearer_auth_error", None)
+    if bearer_err is not None and user is None:
+        expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("HF_API_KEY", "")
+        if not api_key or not expected_key or not hmac.compare_digest(str(api_key), expected_key):
+            raise bearer_err
+
+    result = await run_study_lightweight_async(
         request.study_type,
         request.system,
         request.parameters,
