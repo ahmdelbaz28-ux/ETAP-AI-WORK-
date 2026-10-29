@@ -31,13 +31,11 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import os
-from pathlib import Path
-import re
 import subprocess
 import sys
-from typing import Any
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
 
 SUITE_FILES = [
     "tests/test_retry_safety.py",

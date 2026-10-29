@@ -20,16 +20,15 @@ Secrets management:
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
-
-import json
-import re
 
 MIN_STREAM_SPAN_SECONDS = 0.045
 MIN_CHUNKS_FOR_INCREMENTAL = 2

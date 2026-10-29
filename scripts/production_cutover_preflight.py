@@ -33,8 +33,6 @@ if str(REPO_ROOT) not in sys.path:
 
 from api.staging_guard import (  # type: ignore
     DEFAULT_STAGING_PROJECT_REF,
-    PROD_SUPABASE_PROJECT_REF,
-    DatabaseTargetInfo,
     StagingGuardError,
     parse_and_validate_production_db_url,
     validate_production_runtime_env,

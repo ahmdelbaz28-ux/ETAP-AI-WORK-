@@ -94,15 +94,8 @@ def make_valid_e2e_json(
     else:
         final_exit_code = 1
 
-    if direct_sse_passed is not None:
-        final_direct_sse_passed = direct_sse_passed
-    else:
-        final_direct_sse_passed = direct_pass
-
-    if worker_sse_passed is not None:
-        final_worker_sse_passed = worker_sse_passed
-    else:
-        final_worker_sse_passed = worker_pass
+    final_direct_sse_passed = direct_sse_passed if direct_sse_passed is not None else direct_pass
+    final_worker_sse_passed = worker_sse_passed if worker_sse_passed is not None else worker_pass
 
     meta = {
         "candidate_release_sha": sha,
