@@ -8,8 +8,8 @@
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
 - **كود التشغيل المنتشر (Deployed Runtime SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d`
 - **كود النسخة المرشحة (Candidate Release SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `782c6b79268379efa1ec9775d1c2ebb538c3c6b3`
-- **كود توليد التقرير (Report Generation Source SHA):** `782c6b79268379efa1ec9775d1c2ebb538c3c6b3`
+- **كود بيئة الفحص (Verification Harness SHA):** `9ff64f0a2182dda764e1bef4f38c89735a9dec91`
+- **كود توليد التقرير (Report Generation Source SHA):** `9ff64f0a2182dda764e1bef4f38c89735a9dec91`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
 - **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (38/38 PASSED, 0 SKIPPED)
 - **حالة القرار النهائي (Launch Readiness Determination):** **GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)
@@ -42,9 +42,9 @@
 | - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة | PASS | PASS | **PASS** |
 | - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (170 tokens / 2.091s, TTFT: 19.972s) | PASS (132 tokens / 1.355s, TTFT: 12.161s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (101 tokens / 1.078s, TTFT: 9.844s) | PASS (148 tokens / 1.047s, TTFT: 10.578s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 96.48s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 207.06s) | N/A (Client Browser) | **PASS** |
 
 ---
 
