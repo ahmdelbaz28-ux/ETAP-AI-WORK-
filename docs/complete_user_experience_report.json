@@ -1,14 +1,14 @@
 {
-  "execution_timestamp": "2026-10-28T13:29:53.906783+00:00",
-  "candidate_release_sha": "e41428033b0b35f0b5dea38d42073e1841c5b46b",
-  "tested_source_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
-  "verification_harness_sha": "e41428033b0b35f0b5dea38d42073e1841c5b46b",
-  "report_generation_source_sha": "e41428033b0b35f0b5dea38d42073e1841c5b46b",
+  "execution_timestamp": "2026-10-29T06:42:54.088133+00:00",
+  "candidate_release_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+  "tested_source_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+  "verification_harness_sha": "718c0cdf55be6fcffc1f1dfcae49fe09bca7afba",
+  "report_generation_source_sha": "718c0cdf55be6fcffc1f1dfcae49fe09bca7afba",
   "report_artifact_commit_sha": null,
   "endpoints": {
     "direct_origin": {
       "target_url": "https://bazahmedux-ahmedetap.hf.space",
-      "timestamp": "2026-10-28T13:29:54.348666+00:00",
+      "timestamp": "2026-10-29T06:42:54.562123+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -19,8 +19,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 20063.2,
-                "build_time": "2026-10-28T07:55:32.165690+00:00",
+                "uptime_seconds": 1080.91,
+                "build_time": "2026-10-29T06:24:55.320618+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -46,7 +46,7 @@
               "status_code": 200,
               "data": {
                 "version": "2.1.0",
-                "commit_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
+                "commit_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
                 "environment": "staging",
                 "status": "ok"
               }
@@ -85,10 +85,10 @@
               }
             }
           },
-          "deployed_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
+          "deployed_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
           "sha_valid_40_hex": true,
-          "candidate_sha": "e41428033b0b35f0b5dea38d42073e1841c5b46b",
-          "candidate_matches_runtime": false
+          "candidate_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+          "candidate_matches_runtime": true
         },
         "2_authentication": {
           "name": "authentication",
@@ -103,49 +103,73 @@
         },
         "3_engineering_studies": {
           "name": "engineering_studies",
-          "status": "FAIL",
+          "status": "PASS",
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.594,
+              "duration_sec": 1.248,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 0.885,
+              "duration_sec": 1.048,
               "data_summary": "verified"
             },
             "arc_flash": {
-              "status": "BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED",
-              "duration_sec": 1.209,
+              "status": "PASS",
+              "duration_sec": 1.192,
               "data_summary": "verified",
-              "errors": [
-                "Server response omitted required compliance fields: status='NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'"
-              ]
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.194,
-              "data_summary": "verified"
-            },
-            "motor_starting": {
-              "status": "PASS",
-              "duration_sec": 1.702,
+              "duration_sec": 1.398,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.001,
+              "duration_sec": 1.227,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.066,
+              "duration_sec": 1.327,
+              "data_summary": "verified"
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 1.387,
+              "data_summary": "verified"
+            },
+            "transient_stability": {
+              "status": "PASS",
+              "duration_sec": 1.247,
+              "data_summary": "verified"
+            },
+            "cable_sizing": {
+              "status": "PASS",
+              "duration_sec": 1.21,
+              "data_summary": "verified"
+            },
+            "earth_grid": {
+              "status": "PASS",
+              "duration_sec": 1.152,
+              "data_summary": "verified"
+            },
+            "renewable_integration": {
+              "status": "PASS",
+              "duration_sec": 1.121,
+              "data_summary": "verified"
+            },
+            "battery_storage": {
+              "status": "PASS",
+              "duration_sec": 1.75,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 0.82,
+              "duration_sec": 0.868,
               "data_summary": "verified"
             }
           }
@@ -155,10 +179,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 74,
-          "total_packets": 75,
-          "event_span_sec": 1.203,
-          "first_chunk_sec": 1.187,
+          "delta_events": 86,
+          "total_packets": 87,
+          "event_span_sec": 1.438,
+          "first_chunk_sec": 1.031,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -176,18 +200,28 @@
             },
             "policy_gated_scada": {
               "status_code": 403
+            },
+            "policy_gated_digital_twin": {
+              "status_code": 403
+            },
+            "policy_gated_etap_gui": {
+              "status_code": 403
+            },
+            "policy_gated_generative_design": {
+              "status_code": 403
+            },
+            "policy_gated_ahmed_etap_orchestration": {
+              "status_code": 403
             }
           }
         }
       },
-      "defects_encountered": [
-        "Study 'arc_flash' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
-      ],
-      "overall_status": "FAIL"
+      "defects_encountered": [],
+      "overall_status": "PASS"
     },
     "worker_proxy": {
       "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "timestamp": "2026-10-28T13:30:15.953910+00:00",
+      "timestamp": "2026-10-29T06:43:26.778448+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -198,8 +232,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 20085.73,
-                "build_time": "2026-10-28T07:55:32.165690+00:00",
+                "uptime_seconds": 1112.77,
+                "build_time": "2026-10-29T06:24:55.320618+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -225,7 +259,7 @@
               "status_code": 200,
               "data": {
                 "version": "2.1.0",
-                "commit_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
+                "commit_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
                 "environment": "staging",
                 "status": "ok"
               }
@@ -264,10 +298,10 @@
               }
             }
           },
-          "deployed_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
+          "deployed_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
           "sha_valid_40_hex": true,
-          "candidate_sha": "e41428033b0b35f0b5dea38d42073e1841c5b46b",
-          "candidate_matches_runtime": false
+          "candidate_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+          "candidate_matches_runtime": true
         },
         "2_authentication": {
           "name": "authentication",
@@ -282,49 +316,73 @@
         },
         "3_engineering_studies": {
           "name": "engineering_studies",
-          "status": "FAIL",
+          "status": "PASS",
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.938,
+              "duration_sec": 1.593,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.826,
+              "duration_sec": 1.402,
               "data_summary": "verified"
             },
             "arc_flash": {
-              "status": "BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED",
-              "duration_sec": 1.505,
+              "status": "PASS",
+              "duration_sec": 1.299,
               "data_summary": "verified",
-              "errors": [
-                "Server response omitted required compliance fields: status='NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'"
-              ]
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.084,
-              "data_summary": "verified"
-            },
-            "motor_starting": {
-              "status": "PASS",
-              "duration_sec": 1.023,
+              "duration_sec": 0.982,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.767,
+              "duration_sec": 0.932,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.713,
+              "duration_sec": 1.022,
+              "data_summary": "verified"
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 1.013,
+              "data_summary": "verified"
+            },
+            "transient_stability": {
+              "status": "PASS",
+              "duration_sec": 1.101,
+              "data_summary": "verified"
+            },
+            "cable_sizing": {
+              "status": "PASS",
+              "duration_sec": 1.112,
+              "data_summary": "verified"
+            },
+            "earth_grid": {
+              "status": "PASS",
+              "duration_sec": 1.171,
+              "data_summary": "verified"
+            },
+            "renewable_integration": {
+              "status": "PASS",
+              "duration_sec": 1.133,
+              "data_summary": "verified"
+            },
+            "battery_storage": {
+              "status": "PASS",
+              "duration_sec": 1.531,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 1.483,
+              "duration_sec": 0.922,
               "data_summary": "verified"
             }
           }
@@ -334,10 +392,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 126,
-          "total_packets": 127,
-          "event_span_sec": 2.25,
-          "first_chunk_sec": 1.672,
+          "delta_events": 108,
+          "total_packets": 109,
+          "event_span_sec": 1.843,
+          "first_chunk_sec": 1.219,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -355,51 +413,60 @@
             },
             "policy_gated_scada": {
               "status_code": 403
+            },
+            "policy_gated_digital_twin": {
+              "status_code": 403
+            },
+            "policy_gated_etap_gui": {
+              "status_code": 403
+            },
+            "policy_gated_generative_design": {
+              "status_code": 403
+            },
+            "policy_gated_ahmed_etap_orchestration": {
+              "status_code": 403
             }
           }
         }
       },
-      "defects_encountered": [
-        "Study 'arc_flash' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
-      ],
-      "overall_status": "FAIL"
+      "defects_encountered": [],
+      "overall_status": "PASS"
     }
   },
-  "direct_deployed_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
-  "worker_deployed_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
-  "tested_runtime_sha": "c234e69e3bc6559be66db01878d4403f61a60426",
-  "deployment_identity_verdict": "ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE",
-  "deployment_identity_error": "Deployed runtime (c234e69e3b) differs from Candidate Release (e41428033b).",
+  "direct_deployed_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+  "worker_deployed_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+  "tested_runtime_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
+  "deployment_identity_verdict": "VERIFIED_CANDIDATE_DEPLOYED",
   "playwright_ui_evidence": {
     "passed_gate": false,
     "status": "FAIL",
-    "verdict": "BLOCKED_PLAYWRIGHT_EVIDENCE_STALE",
+    "verdict": "BLOCKED_UI_TESTS_FAILED",
     "target_url": "https://etap-ai-work-staging.vercel.app",
     "target_url_resolution": "playwright_config_metadata",
     "deployment_environment": "staging",
     "local_webserver_detected": false,
-    "start_time": "2026-10-28T10:53:55.067Z",
-    "end_time": "2026-10-28T10:55:12.804437+00:00",
-    "duration_seconds": 77.74,
+    "start_time": "2026-10-29T06:28:59.666Z",
+    "end_time": "2026-10-29T06:30:12.645761+00:00",
+    "duration_seconds": 72.98,
     "test_counts": {
-      "expected": 0,
-      "unexpected": 0,
+      "expected": 37,
+      "unexpected": 1,
       "skipped": 0,
       "flaky": 0,
-      "total": 0
+      "total": 38
     },
     "json_artifact": "ui\\playwright-results.json",
     "junit_artifact": null,
     "failure_reasons": [
-      "Playwright evidence is stale (9408.9s old > max allowed 1800.0s)."
+      "Playwright reported 1 unexpected test failure(s)."
     ]
   },
   "ui_gate_passed": false,
-  "ui_gate_verdict": "BLOCKED_PLAYWRIGHT_EVIDENCE_STALE",
-  "execution_end_timestamp": "2026-10-28T13:30:43.999595+00:00",
-  "duration_seconds": 50.09,
-  "all_endpoints_passed": false,
-  "deployment_identity_passed": false,
+  "ui_gate_verdict": "BLOCKED_UI_TESTS_FAILED",
+  "execution_end_timestamp": "2026-10-29T06:43:59.496024+00:00",
+  "duration_seconds": 65.41,
+  "all_endpoints_passed": true,
+  "deployment_identity_passed": true,
   "all_mandatory_gates_passed": false,
   "release_readiness": "NO-GO",
   "exit_code": 1
