@@ -1,14 +1,14 @@
 {
-  "execution_timestamp": "2026-10-29T11:11:57.686782+00:00",
+  "execution_timestamp": "2026-10-29T11:53:22.667101+00:00",
   "candidate_release_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
   "tested_source_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
-  "verification_harness_sha": "9ff64f0a2182dda764e1bef4f38c89735a9dec91",
-  "report_generation_source_sha": "9ff64f0a2182dda764e1bef4f38c89735a9dec91",
+  "verification_harness_sha": "d13af892af1436015156e2047b2fa635845bb0d2",
+  "report_generation_source_sha": "d13af892af1436015156e2047b2fa635845bb0d2",
   "report_artifact_commit_sha": null,
   "endpoints": {
     "direct_origin": {
       "target_url": "https://bazahmedux-ahmedetap.hf.space",
-      "timestamp": "2026-10-29T11:11:58.169009+00:00",
+      "timestamp": "2026-10-29T11:53:23.128258+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -19,8 +19,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 6081.1,
-                "build_time": "2026-10-29T09:30:37.625912+00:00",
+                "uptime_seconds": 44.69,
+                "build_time": "2026-10-29T11:52:38.924576+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -107,70 +107,98 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.689,
-              "data_summary": "verified"
+              "duration_sec": 1.097,
+              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 1.363
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.31,
-              "data_summary": "verified"
+              "duration_sec": 1.163,
+              "compliance": "IEC 60909-0:2016",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.01,
+              "ik_ka": 1.767
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 1.23,
-              "data_summary": "verified",
+              "duration_sec": 0.805,
+              "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.262,
-              "data_summary": "verified"
+              "duration_sec": 0.869,
+              "compliance": "IEC 60255-151",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "relay_points_verified": 4
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.312,
-              "data_summary": "verified"
+              "duration_sec": 1.017,
+              "compliance": "IEEE 519-2022",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "max_thd_pct": 2.02
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.287,
-              "data_summary": "verified"
+              "duration_sec": 0.823,
+              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.0,
+              "objective_value": 12.0
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 1.404,
-              "data_summary": "verified"
+              "duration_sec": 0.833,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "voltage_dip_pct": 0.01
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 1.26,
-              "data_summary": "verified"
+              "duration_sec": 0.999,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "cct_s": 0.1976,
+              "cc_angle_deg": 96.1
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 1.183,
-              "data_summary": "verified"
+              "duration_sec": 1.383,
+              "compliance": "IEC 60364-5-52:2009",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "derated_ampacity_a": 278.0
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 1.221,
-              "data_summary": "verified"
+              "duration_sec": 1.378,
+              "compliance": "IEEE 80-2013",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "e_mesh_v": 1164.01
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 1.2,
-              "data_summary": "verified"
+              "duration_sec": 1.378,
+              "compliance": "IEEE 1547-2018",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "ac_capacity_kw": 8500.0
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 2.165,
-              "data_summary": "verified"
+              "duration_sec": 1.8,
+              "compliance": "IEC 62933-2-1:2017",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "power_capacity_kw": 409.3,
+              "energy_capacity_kwh": 2273.8
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 0.828,
-              "data_summary": "verified"
+              "duration_sec": 0.813,
+              "compliance": "IEEE / IEC ETAP KB",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS"
             }
           }
         },
@@ -179,10 +207,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 101,
-          "total_packets": 102,
-          "event_span_sec": 1.078,
-          "first_chunk_sec": 9.844,
+          "delta_events": 151,
+          "total_packets": 152,
+          "event_span_sec": 1.532,
+          "first_chunk_sec": 19.531,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -221,7 +249,7 @@
     },
     "worker_proxy": {
       "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "timestamp": "2026-10-29T11:12:36.617418+00:00",
+      "timestamp": "2026-10-29T11:54:15.465711+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -232,8 +260,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 6119.8,
-                "build_time": "2026-10-29T09:30:37.625912+00:00",
+                "uptime_seconds": 98.48,
+                "build_time": "2026-10-29T11:52:38.924576+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -320,70 +348,98 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 0.989,
-              "data_summary": "verified"
+              "duration_sec": 1.71,
+              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 1.363
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.034,
-              "data_summary": "verified"
+              "duration_sec": 1.553,
+              "compliance": "IEC 60909-0:2016",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.01,
+              "ik_ka": 1.767
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 1.286,
-              "data_summary": "verified",
+              "duration_sec": 1.521,
+              "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.558,
-              "data_summary": "verified"
+              "duration_sec": 1.726,
+              "compliance": "IEC 60255-151",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "relay_points_verified": 4
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.023,
-              "data_summary": "verified"
+              "duration_sec": 1.515,
+              "compliance": "IEEE 519-2022",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "max_thd_pct": 2.02
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 0.963,
-              "data_summary": "verified"
+              "duration_sec": 1.127,
+              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.0,
+              "objective_value": 12.0
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 1.095,
-              "data_summary": "verified"
+              "duration_sec": 0.992,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "voltage_dip_pct": 0.01
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 1.048,
-              "data_summary": "verified"
+              "duration_sec": 1.041,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "cct_s": 0.1976,
+              "cc_angle_deg": 96.1
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 0.958,
-              "data_summary": "verified"
+              "duration_sec": 1.038,
+              "compliance": "IEC 60364-5-52:2009",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "derated_ampacity_a": 278.0
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 1.035,
-              "data_summary": "verified"
+              "duration_sec": 1.048,
+              "compliance": "IEEE 80-2013",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "e_mesh_v": 1164.01
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 1.567,
-              "data_summary": "verified"
+              "duration_sec": 1.47,
+              "compliance": "IEEE 1547-2018",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "ac_capacity_kw": 8500.0
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 1.575,
-              "data_summary": "verified"
+              "duration_sec": 1.855,
+              "compliance": "IEC 62933-2-1:2017",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "power_capacity_kw": 409.3,
+              "energy_capacity_kwh": 2273.8
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 1.091,
-              "data_summary": "verified"
+              "duration_sec": 1.581,
+              "compliance": "IEEE / IEC ETAP KB",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS"
             }
           }
         },
@@ -392,10 +448,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 148,
-          "total_packets": 149,
-          "event_span_sec": 1.047,
-          "first_chunk_sec": 10.578,
+          "delta_events": 155,
+          "total_packets": 156,
+          "event_span_sec": 1.515,
+          "first_chunk_sec": 18.11,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -445,9 +501,9 @@
     "target_url_resolution": "playwright_config_metadata",
     "deployment_environment": "staging",
     "local_webserver_detected": false,
-    "start_time": "2026-10-29T11:01:27.248Z",
-    "end_time": "2026-10-29T11:04:54.305139+00:00",
-    "duration_seconds": 207.06,
+    "start_time": "2026-10-29T11:51:38.571Z",
+    "end_time": "2026-10-29T11:53:01.226280+00:00",
+    "duration_seconds": 82.66,
     "test_counts": {
       "expected": 38,
       "unexpected": 0,
@@ -464,8 +520,8 @@
   },
   "ui_gate_passed": true,
   "ui_gate_verdict": "VERIFIED_UI_ACCEPTANCE_PASS",
-  "execution_end_timestamp": "2026-10-29T11:13:18.193723+00:00",
-  "duration_seconds": 80.51,
+  "execution_end_timestamp": "2026-10-29T11:55:08.572537+00:00",
+  "duration_seconds": 105.91,
   "all_endpoints_passed": true,
   "deployment_identity_passed": true,
   "all_mandatory_gates_passed": true,

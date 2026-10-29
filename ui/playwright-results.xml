@@ -1,88 +1,88 @@
-<testsuites id="" name="" tests="38" failures="0" skipped="0" errors="0" time="207.05713900000003">
-<testsuite name="customer-journey.spec.ts" timestamp="2026-10-29T11:01:27.362Z" hostname="chromium" tests="1" failures="0" skipped="0" time="46.77" errors="0">
-<testcase name="Real Customer Journey (Staging Acceptance) › full customer engineering journey: login -&gt; chat stream -&gt; study run -&gt; arc flash disclaimer" classname="customer-journey.spec.ts" time="46.77">
+<testsuites id="" name="" tests="38" failures="0" skipped="0" errors="0" time="82.65528">
+<testsuite name="customer-journey.spec.ts" timestamp="2026-10-29T11:51:38.707Z" hostname="chromium" tests="1" failures="0" skipped="0" time="65.394" errors="0">
+<testcase name="Real Customer Journey (Staging Acceptance) › full customer engineering journey: login -&gt; chat stream -&gt; study run -&gt; arc flash disclaimer" classname="customer-journey.spec.ts" time="65.394">
 </testcase>
 </testsuite>
-<testsuite name="interactive-elements.spec.ts" timestamp="2026-10-29T11:01:27.362Z" hostname="chromium" tests="5" failures="0" skipped="0" time="32.45" errors="0">
-<testcase name="Login Page — Interactive Elements › all form inputs are enabled and accept input" classname="interactive-elements.spec.ts" time="6.429">
+<testsuite name="interactive-elements.spec.ts" timestamp="2026-10-29T11:51:38.707Z" hostname="chromium" tests="5" failures="0" skipped="0" time="144.707" errors="0">
+<testcase name="Login Page — Interactive Elements › all form inputs are enabled and accept input" classname="interactive-elements.spec.ts" time="29.468">
 </testcase>
-<testcase name="Login Page — Interactive Elements › Sign In button is enabled when form is empty" classname="interactive-elements.spec.ts" time="6.692">
+<testcase name="Login Page — Interactive Elements › Sign In button is enabled when form is empty" classname="interactive-elements.spec.ts" time="25.52">
 </testcase>
-<testcase name="Login Page — Interactive Elements › language toggle button is clickable" classname="interactive-elements.spec.ts" time="5.924">
+<testcase name="Login Page — Interactive Elements › language toggle button is clickable" classname="interactive-elements.spec.ts" time="30.995">
 </testcase>
-<testcase name="Login Page — Interactive Elements › Forgot password button opens forgot password flow" classname="interactive-elements.spec.ts" time="7.266">
+<testcase name="Login Page — Interactive Elements › Forgot password button opens forgot password flow" classname="interactive-elements.spec.ts" time="29.13">
 </testcase>
-<testcase name="Login Page — Interactive Elements › register link is clickable" classname="interactive-elements.spec.ts" time="6.139">
-</testcase>
-</testsuite>
-<testsuite name="login.spec.ts" timestamp="2026-10-29T11:01:27.362Z" hostname="chromium" tests="7" failures="0" skipped="0" time="44.517" errors="0">
-<testcase name="Login Page › renders email input, password input, and sign-in button" classname="login.spec.ts" time="6.3">
-</testcase>
-<testcase name="Login Page › accepts typed email and password values" classname="login.spec.ts" time="6.57">
-</testcase>
-<testcase name="Login Page › has language toggle button" classname="login.spec.ts" time="6.054">
-</testcase>
-<testcase name="Login Page › has register link that navigates to /register" classname="login.spec.ts" time="5.492">
-</testcase>
-<testcase name="Login Page › has forgot password button" classname="login.spec.ts" time="7.237">
-</testcase>
-<testcase name="Login Page › has remember me checkbox" classname="login.spec.ts" time="7.15">
-</testcase>
-<testcase name="Login Page › handles invalid credentials gracefully" classname="login.spec.ts" time="5.714">
+<testcase name="Login Page — Interactive Elements › register link is clickable" classname="interactive-elements.spec.ts" time="29.594">
 </testcase>
 </testsuite>
-<testsuite name="navigation.spec.ts" timestamp="2026-10-29T11:01:27.362Z" hostname="chromium" tests="22" failures="0" skipped="0" time="69.497" errors="0">
-<testcase name="Public Routes › root / renders landing page or redirects to login" classname="navigation.spec.ts" time="3.874">
+<testsuite name="login.spec.ts" timestamp="2026-10-29T11:51:38.707Z" hostname="chromium" tests="7" failures="0" skipped="0" time="79.288" errors="0">
+<testcase name="Login Page › renders email input, password input, and sign-in button" classname="login.spec.ts" time="10.744">
 </testcase>
-<testcase name="Public Routes › /login shows email and password form" classname="navigation.spec.ts" time="3.507">
+<testcase name="Login Page › accepts typed email and password values" classname="login.spec.ts" time="12.899">
 </testcase>
-<testcase name="Public Routes › /register shows registration form" classname="navigation.spec.ts" time="1.615">
+<testcase name="Login Page › has language toggle button" classname="login.spec.ts" time="12.209">
 </testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /dashboard to login when unauthenticated" classname="navigation.spec.ts" time="3.295">
+<testcase name="Login Page › has register link that navigates to /register" classname="login.spec.ts" time="13.674">
 </testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /studies to login when unauthenticated" classname="navigation.spec.ts" time="3.428">
+<testcase name="Login Page › has forgot password button" classname="login.spec.ts" time="12.741">
 </testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /projects to login when unauthenticated" classname="navigation.spec.ts" time="3.576">
+<testcase name="Login Page › has remember me checkbox" classname="login.spec.ts" time="7.268">
 </testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /assistant to login when unauthenticated" classname="navigation.spec.ts" time="3.281">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /settings to login when unauthenticated" classname="navigation.spec.ts" time="1.938">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /reports to login when unauthenticated" classname="navigation.spec.ts" time="1.975">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /grid-editor to login when unauthenticated" classname="navigation.spec.ts" time="3.619">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /admin to login when unauthenticated" classname="navigation.spec.ts" time="3.703">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /asset-management to login when unauthenticated" classname="navigation.spec.ts" time="3.457">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /data-import to login when unauthenticated" classname="navigation.spec.ts" time="3.489">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /data-export to login when unauthenticated" classname="navigation.spec.ts" time="3.676">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /diagnostics to login when unauthenticated" classname="navigation.spec.ts" time="3.055">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /logs to login when unauthenticated" classname="navigation.spec.ts" time="2.449">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /etap to login when unauthenticated" classname="navigation.spec.ts" time="3.262">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /gis to login when unauthenticated" classname="navigation.spec.ts" time="3.226">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /scada to login when unauthenticated" classname="navigation.spec.ts" time="4.122">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /code-guard to login when unauthenticated" classname="navigation.spec.ts" time="3.366">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /digital-twin to login when unauthenticated" classname="navigation.spec.ts" time="2.297">
-</testcase>
-<testcase name="Protected Routes — Unauthenticated › redirects /admin/cua-monitor to login when unauthenticated" classname="navigation.spec.ts" time="3.287">
+<testcase name="Login Page › handles invalid credentials gracefully" classname="login.spec.ts" time="9.753">
 </testcase>
 </testsuite>
-<testsuite name="smoke.spec.ts" timestamp="2026-10-29T11:01:27.362Z" hostname="chromium" tests="3" failures="0" skipped="0" time="10.93" errors="0">
-<testcase name="Smoke Tests › homepage loads with AhmedETAP heading" classname="smoke.spec.ts" time="2.543">
+<testsuite name="navigation.spec.ts" timestamp="2026-10-29T11:51:38.707Z" hostname="chromium" tests="22" failures="0" skipped="0" time="152.617" errors="0">
+<testcase name="Public Routes › root / renders landing page or redirects to login" classname="navigation.spec.ts" time="6.459">
 </testcase>
-<testcase name="Smoke Tests › no fatal JavaScript errors on load" classname="smoke.spec.ts" time="3.618">
+<testcase name="Public Routes › /login shows email and password form" classname="navigation.spec.ts" time="10.238">
 </testcase>
-<testcase name="Smoke Tests › health endpoint is reachable" classname="smoke.spec.ts" time="4.769">
+<testcase name="Public Routes › /register shows registration form" classname="navigation.spec.ts" time="10.851">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /dashboard to login when unauthenticated" classname="navigation.spec.ts" time="5.231">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /studies to login when unauthenticated" classname="navigation.spec.ts" time="6.579">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /projects to login when unauthenticated" classname="navigation.spec.ts" time="4.844">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /assistant to login when unauthenticated" classname="navigation.spec.ts" time="8.301">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /settings to login when unauthenticated" classname="navigation.spec.ts" time="7.534">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /reports to login when unauthenticated" classname="navigation.spec.ts" time="6.246">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /grid-editor to login when unauthenticated" classname="navigation.spec.ts" time="9.131">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /admin to login when unauthenticated" classname="navigation.spec.ts" time="4.937">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /asset-management to login when unauthenticated" classname="navigation.spec.ts" time="6.545">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /data-import to login when unauthenticated" classname="navigation.spec.ts" time="2.728">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /data-export to login when unauthenticated" classname="navigation.spec.ts" time="12.3">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /diagnostics to login when unauthenticated" classname="navigation.spec.ts" time="11.741">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /logs to login when unauthenticated" classname="navigation.spec.ts" time="5.085">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /etap to login when unauthenticated" classname="navigation.spec.ts" time="7.615">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /gis to login when unauthenticated" classname="navigation.spec.ts" time="6.826">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /scada to login when unauthenticated" classname="navigation.spec.ts" time="5.631">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /code-guard to login when unauthenticated" classname="navigation.spec.ts" time="3.181">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /digital-twin to login when unauthenticated" classname="navigation.spec.ts" time="5.498">
+</testcase>
+<testcase name="Protected Routes — Unauthenticated › redirects /admin/cua-monitor to login when unauthenticated" classname="navigation.spec.ts" time="5.116">
+</testcase>
+</testsuite>
+<testsuite name="smoke.spec.ts" timestamp="2026-10-29T11:51:38.707Z" hostname="chromium" tests="3" failures="0" skipped="0" time="9.718" errors="0">
+<testcase name="Smoke Tests › homepage loads with AhmedETAP heading" classname="smoke.spec.ts" time="3.923">
+</testcase>
+<testcase name="Smoke Tests › no fatal JavaScript errors on load" classname="smoke.spec.ts" time="4.441">
+</testcase>
+<testcase name="Smoke Tests › health endpoint is reachable" classname="smoke.spec.ts" time="1.354">
 </testcase>
 </testsuite>
 </testsuites>

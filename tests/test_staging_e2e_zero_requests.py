@@ -123,6 +123,8 @@ class MockStagingTransport(httpx.BaseTransport):
                         "incident_energy_cal_per_cm2": 3.45,
                         "arc_flash_boundary_mm": 1120.0,
                         "arc_current_ka": 18.2,
+                        "compliance_status": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+                        "compliance_disclaimer": "Educational model only per IEEE 1584-2018 Annex D. Not approved for field labeling.",
                     },
                 },
                 request=request,
