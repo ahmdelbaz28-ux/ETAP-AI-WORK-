@@ -52,7 +52,7 @@ SUITE_FILES = [
     "tests/test_hf_staging_deploy_guard.py",
 ]
 
-DEFAULT_RUNTIME_SHA = "c234e69e3bc6559be66db01878d4403f61a60426"
+DEFAULT_RUNTIME_SHA = "f53362278e8233d0176f2e732d5e33137ce08b3d"
 
 
 def get_git_head(repo_root: Path) -> str:

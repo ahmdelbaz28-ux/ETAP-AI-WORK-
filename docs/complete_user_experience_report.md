@@ -8,8 +8,8 @@
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
 - **كود التشغيل المنتشر (Deployed Runtime SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d`
 - **كود النسخة المرشحة (Candidate Release SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `9ff64f0a2182dda764e1bef4f38c89735a9dec91`
-- **كود توليد التقرير (Report Generation Source SHA):** `9ff64f0a2182dda764e1bef4f38c89735a9dec91`
+- **كود بيئة الفحص (Verification Harness SHA):** `d13af892af1436015156e2047b2fa635845bb0d2`
+- **كود توليد التقرير (Report Generation Source SHA):** `d13af892af1436015156e2047b2fa635845bb0d2`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
 - **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (38/38 PASSED, 0 SKIPPED)
 - **حالة القرار النهائي (Launch Readiness Determination):** **GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)
@@ -29,22 +29,22 @@
 | **1. الفحص الاستكشافي والجاهزية** | `GET /health`, `GET /readyz`, `GET /version`, `GET /api/v1/info` | HTTP 200, DB: PostgreSQL, SHA: 40-hex | PASS | PASS | **PASS** |
 | **2. رحلة التوثيق وهوية المهندس** | `GET /api/v1/csrf/token`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | HTTP 200, JWT صالحة, Role: `engineer` | PASS | PASS | **PASS** |
 | **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | PASS (جميع الدراسات الـ 13) | PASS (جميع الدراسات الـ 13) | **PASS** |
-| - سريان الحمل (Load Flow) | IEEE 3002.7 (Newton-Raphson) | تقارب الجهد والفقد | PASS | PASS | **PASS** |
-| - القصر المتماثل (Short Circuit) | IEC 60909 (Ik'' & Ip) | حساب تيارات العطل بدقة | PASS | PASS | **PASS** |
-| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية | PASS | PASS | **PASS** |
+| - سريان الحمل (Load Flow) | IEEE 3002.7 (Newton-Raphson) | تقارب الجهد والفقد<br>`Benchmark match (err: 1.363%)` | PASS | PASS | **PASS** |
+| - القصر المتماثل (Short Circuit) | IEC 60909 (Ik'' & Ip) | حساب تيارات العطل بدقة<br>`Ik'' = 1.767 kA (err: 0.01%)` | PASS | PASS | **PASS** |
+| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية<br>`NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL` | PASS | PASS | **PASS** |
 | - تنسيق الوقاية (Protection) | IEC 60255 (Inverse Relay) | زمن الفصل والانتقائية | PASS | PASS | **PASS** |
-| - التحليل التوافقي (Harmonics) | IEEE 519 (THD & Orders) | تشوه الجهد التوافقي | PASS | PASS | **PASS** |
-| - السريان الأمثل (OPF) | IEEE 3002.7 (Loss Minimization) | التحسين الاقتصادي | PASS | PASS | **PASS** |
-| - بدء تشغيل المحركات (Motor Start) | IEEE 399 (Voltage Dip) | هبوط الجهد وتيار البدء | PASS | PASS | **PASS** |
-| - الاستقرار العابر (Transient Stability) | IEEE 399 (Dynamic Simulation) | محاكاة الاستقرار الديناميكي | PASS | PASS | **PASS** |
-| - تحديد مقاطع الكابلات (Cable Sizing) | IEC 60364 (Ampacity & Drop) | التحقق من سعة التيار وهبوط الجهد | PASS | PASS | **PASS** |
-| - شبكة التأريض (Earth Grid) | IEEE 80 (Mesh & Touch Voltage) | حساب جهود الخطوة واللمس | PASS | PASS | **PASS** |
-| - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة | PASS | PASS | **PASS** |
-| - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات | PASS | PASS | **PASS** |
+| - التحليل التوافقي (Harmonics) | IEEE 519 (THD & Orders) | تشوه الجهد التوافقي<br>`Max THD = 2.02% (limit: 5.0%)` | PASS | PASS | **PASS** |
+| - السريان الأمثل (OPF) | IEEE 3002.7 (Loss Minimization) | التحسين الاقتصادي<br>`Benchmark match (err: 0.0%)` | PASS | PASS | **PASS** |
+| - بدء تشغيل المحركات (Motor Start) | IEEE 399 (Voltage Dip) | هبوط الجهد وتيار البدء<br>`Voltage Dip = 0.01%` | PASS | PASS | **PASS** |
+| - الاستقرار العابر (Transient Stability) | IEEE 399 (Dynamic Simulation) | محاكاة الاستقرار الديناميكي<br>`CCT = 0.1976s` | PASS | PASS | **PASS** |
+| - تحديد مقاطع الكابلات (Cable Sizing) | IEC 60364 (Ampacity & Drop) | التحقق من سعة التيار وهبوط الجهد<br>`Derated Ampacity = 278.0 A` | PASS | PASS | **PASS** |
+| - شبكة التأريض (Earth Grid) | IEEE 80 (Mesh & Touch Voltage) | حساب جهود الخطوة واللمس<br>`Mesh Voltage = 1164.01 V` | PASS | PASS | **PASS** |
+| - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة<br>`AC Capacity = 8500.0 kW` | PASS | PASS | **PASS** |
+| - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات<br>`Capacity = 409.3 kW / 2273.8 kWh` | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (101 tokens / 1.078s, TTFT: 9.844s) | PASS (148 tokens / 1.047s, TTFT: 10.578s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (151 tokens / 1.532s, TTFT: 19.531s) | PASS (155 tokens / 1.515s, TTFT: 18.11s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 207.06s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 82.66s) | N/A (Client Browser) | **PASS** |
 
 ---
 
