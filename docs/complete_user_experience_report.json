@@ -1,14 +1,14 @@
 {
-  "execution_timestamp": "2026-10-29T09:46:10.160696+00:00",
+  "execution_timestamp": "2026-10-29T09:52:09.842887+00:00",
   "candidate_release_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
   "tested_source_sha": "f53362278e8233d0176f2e732d5e33137ce08b3d",
-  "verification_harness_sha": "30241df45680f7958434fcc32837caa1360840ee",
-  "report_generation_source_sha": "30241df45680f7958434fcc32837caa1360840ee",
+  "verification_harness_sha": "782c6b79268379efa1ec9775d1c2ebb538c3c6b3",
+  "report_generation_source_sha": "782c6b79268379efa1ec9775d1c2ebb538c3c6b3",
   "report_artifact_commit_sha": null,
   "endpoints": {
     "direct_origin": {
       "target_url": "https://bazahmedux-ahmedetap.hf.space",
-      "timestamp": "2026-10-29T09:46:10.461064+00:00",
+      "timestamp": "2026-10-29T09:52:10.244633+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -19,7 +19,7 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 934.42,
+                "uptime_seconds": 1294.36,
                 "build_time": "2026-10-29T09:30:37.625912+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
@@ -107,69 +107,69 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 1.762,
+              "duration_sec": 1.407,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.282,
+              "duration_sec": 1.164,
               "data_summary": "verified"
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 1.187,
+              "duration_sec": 1.186,
               "data_summary": "verified",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.397,
+              "duration_sec": 1.102,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 1.22,
+              "duration_sec": 1.072,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.025,
+              "duration_sec": 1.136,
               "data_summary": "verified"
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 0.879,
+              "duration_sec": 0.843,
               "data_summary": "verified"
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 0.827,
+              "duration_sec": 0.818,
               "data_summary": "verified"
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 0.884,
+              "duration_sec": 0.825,
               "data_summary": "verified"
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 0.896,
+              "duration_sec": 0.822,
               "data_summary": "verified"
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 1.21,
+              "duration_sec": 0.952,
               "data_summary": "verified"
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 2.232,
+              "duration_sec": 2.419,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 0.84,
+              "duration_sec": 0.837,
               "data_summary": "verified"
             }
           }
@@ -179,10 +179,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 160,
-          "total_packets": 161,
-          "event_span_sec": 1.611,
-          "first_chunk_sec": 16.645,
+          "delta_events": 170,
+          "total_packets": 171,
+          "event_span_sec": 2.091,
+          "first_chunk_sec": 19.972,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -221,7 +221,7 @@
     },
     "worker_proxy": {
       "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "timestamp": "2026-10-29T09:46:57.081313+00:00",
+      "timestamp": "2026-10-29T09:52:59.866025+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -232,7 +232,7 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 979.88,
+                "uptime_seconds": 1344.27,
                 "build_time": "2026-10-29T09:30:37.625912+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
@@ -320,69 +320,69 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 0.98,
+              "duration_sec": 1.173,
               "data_summary": "verified"
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 1.011,
+              "duration_sec": 0.954,
               "data_summary": "verified"
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 1.008,
+              "duration_sec": 1.26,
               "data_summary": "verified",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 1.04,
+              "duration_sec": 1.299,
               "data_summary": "verified"
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 0.946,
+              "duration_sec": 1.403,
               "data_summary": "verified"
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 1.02,
+              "duration_sec": 1.547,
               "data_summary": "verified"
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 1.046,
+              "duration_sec": 1.424,
               "data_summary": "verified"
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 0.958,
+              "duration_sec": 1.052,
               "data_summary": "verified"
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 0.965,
+              "duration_sec": 0.996,
               "data_summary": "verified"
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 0.958,
+              "duration_sec": 1.097,
               "data_summary": "verified"
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 1.024,
+              "duration_sec": 1.113,
               "data_summary": "verified"
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 1.298,
+              "duration_sec": 1.375,
               "data_summary": "verified"
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 0.998,
+              "duration_sec": 0.918,
               "data_summary": "verified"
             }
           }
@@ -392,10 +392,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 130,
-          "total_packets": 131,
-          "event_span_sec": 1.275,
-          "first_chunk_sec": 11.561,
+          "delta_events": 132,
+          "total_packets": 133,
+          "event_span_sec": 1.355,
+          "first_chunk_sec": 12.161,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -464,8 +464,8 @@
   },
   "ui_gate_passed": true,
   "ui_gate_verdict": "VERIFIED_UI_ACCEPTANCE_PASS",
-  "execution_end_timestamp": "2026-10-29T09:47:36.527547+00:00",
-  "duration_seconds": 86.37,
+  "execution_end_timestamp": "2026-10-29T09:53:45.011340+00:00",
+  "duration_seconds": 95.17,
   "all_endpoints_passed": true,
   "deployment_identity_passed": true,
   "all_mandatory_gates_passed": true,
