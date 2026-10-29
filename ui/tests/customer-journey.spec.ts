@@ -90,8 +90,7 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       )
       .toBe(true);
 
-    // 3. Chat and SSE Streaming Verification (FAIL-CLOSED: no optional checks)
-    // Locate the chat input and send button across ChatWorkspace or Assistant route
+    // 3. Chat and SSE Streaming Verification (FAIL-CLOSED & Progressive Delivery)
     const chatInput = page
       .locator('textarea[aria-label="Chat message"], textarea[placeholder*="Ask"], textarea[placeholder*="Message"], textarea')
       .first();
@@ -102,7 +101,101 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       .first();
     await expect(sendButton, "Chat send button must be present").toBeVisible({ timeout: 15_000 });
 
-    // Listen for the actual HTTP SSE stream response from the backend
+    // Install browser-level live streaming interception on window.fetch to capture progressive arrival
+    await page.evaluate(() => {
+      const origFetch = window.fetch;
+      (window as any).__streamMetrics = {
+        started: false,
+        completed: false,
+        status: 0,
+        contentType: "",
+        url: "",
+        method: "",
+        ttftMs: null,
+        activeDurationMs: null,
+        totalDurationMs: 0,
+        chunks: [] as { timeMs: number; deltaMs: number; bytes: number; hasToken: boolean }[],
+        fullText: "",
+        terminalEvent: false,
+        error: null as string | null,
+      };
+
+      window.fetch = async function (input, init) {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.includes("/api/v1/chat/stream")) {
+          const metrics = (window as any).__streamMetrics;
+          metrics.started = true;
+          metrics.url = url;
+          metrics.method = init?.method || "POST";
+          const t0 = performance.now();
+          try {
+            const res = await origFetch(input, init);
+            metrics.status = res.status;
+            metrics.contentType = res.headers.get("content-type") || "";
+
+            if (!res.body) {
+              metrics.error = "Response body is null";
+              metrics.completed = true;
+              return res;
+            }
+
+            const [appStream, probeStream] = res.body.tee();
+
+            // Background consumer for metrics
+            (async () => {
+              const reader = probeStream.getReader();
+              const decoder = new TextDecoder();
+              let prev = t0;
+              try {
+                while (true) {
+                  const { done, value } = await reader.read();
+                  const now = performance.now();
+                  if (done) {
+                    metrics.completed = true;
+                    metrics.totalDurationMs = Math.round(now - t0);
+                    if (metrics.ttftMs !== null) {
+                      metrics.activeDurationMs = Math.round(now - (t0 + metrics.ttftMs));
+                    }
+                    break;
+                  }
+                  const chunkStr = decoder.decode(value, { stream: true });
+                  metrics.fullText += chunkStr;
+                  if (metrics.ttftMs === null && (chunkStr.includes("data:") || chunkStr.includes("event:"))) {
+                    metrics.ttftMs = Math.round(now - t0);
+                  }
+                  if (chunkStr.includes("event: done") || chunkStr.includes("[DONE]")) {
+                    metrics.terminalEvent = true;
+                  }
+                  metrics.chunks.push({
+                    timeMs: Math.round(now - t0),
+                    deltaMs: Math.round(now - prev),
+                    bytes: value.length,
+                    hasToken: chunkStr.includes('"token"') || chunkStr.includes('"delta"'),
+                  });
+                  prev = now;
+                }
+              } catch (e: any) {
+                metrics.error = String(e?.message || e);
+                metrics.completed = true;
+              }
+            })();
+
+            return new Response(appStream, {
+              status: res.status,
+              statusText: res.statusText,
+              headers: res.headers,
+            });
+          } catch (fetchErr: any) {
+            metrics.error = String(fetchErr?.message || fetchErr);
+            metrics.completed = true;
+            throw fetchErr;
+          }
+        }
+        return origFetch(input, init);
+      };
+    });
+
+    // Listen for the actual HTTP response from the backend
     const streamPromise = page.waitForResponse(
       (res) =>
         res.url().includes("/api/v1/chat/stream") &&
@@ -119,40 +212,59 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       `Chat stream endpoint must return HTTP 200, got ${streamResponse.status()}`
     ).toBe(200);
 
-    const contentType = streamResponse.headers()["content-type"] || "";
+    const streamUrl = streamResponse.url();
     expect(
-      contentType.toLowerCase(),
+      streamUrl,
+      `Stream request must target staging backend /api/v1/chat/stream, got ${streamUrl}`
+    ).toContain("/api/v1/chat/stream");
+
+    const contentType = (streamResponse.headers()["content-type"] || "").toLowerCase();
+    expect(
+      contentType,
       `Chat stream Content-Type must be 'text/event-stream', got '${contentType}'`
     ).toContain("text/event-stream");
 
-    // Read full stream body to verify incremental tokens and terminal completion
-    let streamBody = "";
-    try {
-      streamBody = (await streamResponse.body()).toString("utf-8");
-    } catch (err) {
-      console.warn("CDP streaming body read error:", err);
-    }
+    // Wait for stream consumption to complete fail-closed
+    await expect
+      .poll(
+        async () => {
+          return await page.evaluate(() => (window as any).__streamMetrics?.completed);
+        },
+        { timeout: 45_000 }
+      )
+      .toBe(true);
 
-    if (streamBody) {
-      expect(
-        streamBody,
-        "Stream body must contain token event delivery"
-      ).toMatch(/event:\s*token|data:\s*\{.*"token"/);
+    const metrics = await page.evaluate(() => (window as any).__streamMetrics);
+    expect(metrics.error, `Streaming reader encountered error: ${metrics.error}`).toBeNull();
+    expect(metrics.status, `Streaming HTTP status must be 200, got ${metrics.status}`).toBe(200);
+    expect(metrics.contentType, `Streaming Content-Type must contain text/event-stream`).toContain("text/event-stream");
 
-      expect(
-        streamBody,
-        "Stream body must contain terminal completion event ('event: done' or '[DONE]')"
-      ).toMatch(/event:\s*done|\[DONE\]/);
+    // C1 & C2: Fail-closed stream body assertions
+    expect(metrics.fullText.length, "Stream body must not be empty").toBeGreaterThan(20);
+    expect(
+      metrics.fullText,
+      "Stream body must contain token event delivery"
+    ).toMatch(/event:\s*token|data:\s*\{.*"token"/);
+    expect(
+      metrics.terminalEvent,
+      "Stream body must contain terminal completion event ('event: done' or '[DONE]')"
+    ).toBe(true);
 
-      // Count chunks delivered
-      const chunkMatches = streamBody.match(/event:\s*token|data:\s*\{/g) || [];
-      expect(
-        chunkMatches.length,
-        `Stream must deliver multiple incremental chunks, found ${chunkMatches.length}`
-      ).toBeGreaterThanOrEqual(2);
-    }
+    // C2: Progressive delivery proof
+    expect(
+      metrics.chunks.length,
+      `Stream must deliver multiple distinct incremental chunks, found ${metrics.chunks.length}`
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      metrics.ttftMs,
+      `Time to first token (TTFT) must be a positive finite duration, got ${metrics.ttftMs}ms`
+    ).toBeGreaterThan(0);
+    expect(
+      metrics.activeDurationMs,
+      `Active streaming duration must be positive (> 50ms) proving incremental delivery over time, got ${metrics.activeDurationMs}ms`
+    ).toBeGreaterThan(50);
 
-    // Verify UI reflects received response
+    // C3: Verify UI reflects received response
     const assistantMessage = page
       .locator('.message-assistant, [data-testid="assistant-message"], [data-testid="message-item"], article')
       .last();
@@ -175,8 +287,25 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       await skipTourBtn.click();
     }
 
-    // 5. Submit Load Flow through the real UI and assert calculation results
+    // 5. Submit Load Flow through the real UI and assert substantive calculation results (C4)
     await page.goto("/advanced/studies/load-flow", { waitUntil: "domcontentloaded" });
+
+    // Re-authenticate if redirected to login due to session validation race
+    if (page.url().includes("/login")) {
+      const emailInput = page.locator('input[type="email"], input[name="username"], input[name="email"]').first();
+      const passwordInput = page.locator('input[type="password"]').first();
+      const signInButton = page.locator('button[type="submit"], button:has-text("Sign In"), button:has-text("Log In")').first();
+      await emailInput.fill(creds.email);
+      await passwordInput.fill(creds.password);
+      await signInButton.click();
+      await page.waitForURL("**/advanced/studies/load-flow", { timeout: 30_000 });
+    }
+
+    const skipTourBtnLf = page.locator('button:has-text("Skip onboarding"), button:has-text("Skip tour"), button:has-text("Close tour")').first();
+    if ((await skipTourBtnLf.count()) > 0 && (await skipTourBtnLf.isVisible())) {
+      await skipTourBtnLf.click();
+    }
+
     const runLoadFlowBtn = page
       .locator('[data-testid="run-study-button"]')
       .or(page.locator('button[type="submit"]'))
@@ -184,24 +313,73 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       .or(page.locator('button:has-text("تشغيل الدراسة")'))
       .first();
     await expect(runLoadFlowBtn, "Run Study button must be visible on Load Flow page").toBeVisible({ timeout: 20_000 });
+
+    // Capture the specific Load Flow computation triggered by this user action
+    const loadFlowPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/studies/run") &&
+        res.request().method() === "POST" &&
+        (() => {
+          try {
+            const data = res.request().postDataJSON();
+            return data?.study_type === "load_flow";
+          } catch {
+            return false;
+          }
+        })(),
+      { timeout: 45_000 }
+    );
+
     await runLoadFlowBtn.click();
 
-    const loadFlowResult = page
+    const loadFlowResponse = await loadFlowPromise;
+    expect(
+      loadFlowResponse.status(),
+      `Load Flow API must return HTTP 200, got ${loadFlowResponse.status()}`
+    ).toBe(200);
+
+    const loadFlowData = await loadFlowResponse.json();
+    expect(
+      loadFlowData.status === "ok" || loadFlowData.success !== false,
+      "Load Flow response must indicate successful computation"
+    ).toBe(true);
+
+    const lfData = loadFlowData.data || loadFlowData.results || loadFlowData.result || {};
+    expect(
+      lfData.converged !== false,
+      "Load Flow Newton-Raphson solver must converge"
+    ).toBe(true);
+
+    // Validate bus voltages and physical invariants
+    const busVoltages = lfData.bus_voltages || lfData.buses || {};
+    const busKeys = Object.keys(busVoltages);
+    expect(
+      busKeys.length,
+      "Load Flow must compute voltages for system buses"
+    ).toBeGreaterThan(0);
+
+    for (const bId of busKeys.slice(0, 3)) {
+      const v = typeof busVoltages[bId] === "object" ? busVoltages[bId]?.vm_pu ?? busVoltages[bId]?.voltage_magnitude : busVoltages[bId];
+      if (typeof v === "number") {
+        expect(
+          !isNaN(v) && v > 0.5 && v < 1.5,
+          `Bus voltage magnitude must be within physical bounds [0.5, 1.5] pu, got ${v}`
+        ).toBe(true);
+      }
+    }
+
+    // Require study result card rendered in UI
+    const loadFlowResultCard = page
       .locator('[data-testid="study-result-card"]')
-      .or(page.locator('text=Study Result'))
-      .or(page.locator('text=نتيجة الدراسة'))
-      .or(page.locator('text=Voltage Profile'))
-      .or(page.locator('text=Duration'))
       .first();
     await expect(
-      loadFlowResult,
-      "Load Flow study calculation result must be displayed in UI"
+      loadFlowResultCard,
+      "Load Flow study calculation result card must be displayed in UI"
     ).toBeVisible({ timeout: 45_000 });
 
-    // 6. Execute Arc Flash study in UI and require educational disclaimer
+    // 6. Execute Arc Flash study in UI and require educational disclaimer (C5)
     await page.goto("/advanced/studies/arc-flash", { waitUntil: "domcontentloaded" });
 
-    // If redirected to login due to session validation race, re-authenticate smoothly
     if (page.url().includes("/login")) {
       const emailInput = page.locator('input[type="email"], input[name="username"], input[name="email"]').first();
       const passwordInput = page.locator('input[type="password"]').first();
@@ -235,53 +413,115 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       .or(page.locator('button:has-text("تشغيل الدراسة")'))
       .first();
     await expect(runArcFlashBtn, "Run Study button must be visible on Arc Flash page").toBeVisible({ timeout: 20_000 });
+
+    // Set up listener for the actual Arc Flash computation API request triggered by user click
+    const arcFlashPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/studies/run") &&
+        res.request().method() === "POST" &&
+        (() => {
+          try {
+            const data = res.request().postDataJSON();
+            return data?.study_type === "arc_flash";
+          } catch {
+            return false;
+          }
+        })(),
+      { timeout: 45_000 }
+    );
+
     await runArcFlashBtn.click();
 
-    // Verify result card rendered with educational notice
-    const resultDisclaimer = page
+    const arcFlashResponse = await arcFlashPromise;
+    expect(
+      arcFlashResponse.status(),
+      `Arc Flash API must return HTTP 200, got ${arcFlashResponse.status()}`
+    ).toBe(200);
+
+    const arcFlashData = await arcFlashResponse.json();
+    const afData = arcFlashData.data || arcFlashData.results || arcFlashData;
+
+    // Strict compliance status requirement
+    const complianceStatus = arcFlashData.compliance_status || afData.compliance_status;
+    expect(
+      complianceStatus,
+      "Arc Flash compliance_status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+    ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
+
+    const complianceDisclaimer = arcFlashData.compliance_disclaimer || afData.compliance_disclaimer;
+    expect(
+      complianceDisclaimer,
+      "Arc Flash response must contain compliance_disclaimer"
+    ).toBeTruthy();
+
+    const lowerDisclaimer = String(complianceDisclaimer).toLowerCase();
+    expect(
+      lowerDisclaimer,
+      "Arc Flash compliance_disclaimer must state educational model limitation"
+    ).toContain("educational");
+    expect(
+      lowerDisclaimer,
+      "Arc Flash compliance_disclaimer must prohibit certified PPE / safety labeling"
+    ).toMatch(/ppe|safety label/);
+
+    // Verify substantive physical calculation results
+    const incidentEnergy = afData.incident_energy_cal_per_cm2 ?? afData.incident_energy_cal_cm2 ?? afData.incident_energy;
+    expect(
+      typeof incidentEnergy === "number" && !isNaN(incidentEnergy) && incidentEnergy > 0,
+      `Arc Flash incident energy must be a positive finite number, got ${incidentEnergy}`
+    ).toBe(true);
+
+    const boundaryMm = afData.arc_flash_boundary_mm ?? afData.boundary_mm;
+    expect(
+      typeof boundaryMm === "number" && !isNaN(boundaryMm) && boundaryMm > 0,
+      `Arc Flash boundary must be a positive finite number, got ${boundaryMm}`
+    ).toBe(true);
+
+    // Scoped UI check: The newly rendered result card container must render the disclaimer banner
+    const resultCard = page.locator('[data-testid="study-result-card"]').first();
+    await expect(resultCard, "Study result card must be visible for Arc Flash").toBeVisible({ timeout: 45_000 });
+
+    const cardDisclaimer = resultCard
       .locator('[data-testid="compliance-disclaimer-banner"]')
-      .or(page.locator('text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'))
-      .or(page.locator('text=Educational empirical model'))
-      .or(page.locator('text=NOT certified for industrial PPE'))
+      .or(resultCard.locator('text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'))
+      .or(resultCard.locator('text=Educational empirical model'))
+      .or(resultCard.locator('text=NOT certified for industrial PPE'))
       .first();
     await expect(
-      resultDisclaimer,
-      "Arc Flash result must render the educational compliance disclaimer banner"
-    ).toBeVisible({ timeout: 45_000 });
+      cardDisclaimer,
+      "Arc Flash result card must contain the educational compliance disclaimer banner"
+    ).toBeVisible({ timeout: 15_000 });
 
-    // 7. Verify via direct backend API with authenticated browser session & CSRF
-    const cookies = await page.context().cookies();
-    const csrfCookie = cookies.find((c) => c.name.toLowerCase().includes("csrf"));
-    const apiHeaders: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (csrfCookie) {
-      apiHeaders["X-CSRF-Token"] = csrfCookie.value;
-    }
-
+    // 7. Verify via direct backend API with authenticated browser session & CSRF (C6)
     const sessionAuth = await page.evaluate(() => {
       const token =
         window.sessionStorage.getItem("authToken") ||
-        window.localStorage.getItem("authToken") ||
-        window.localStorage.getItem("token") ||
-        window.localStorage.getItem("auth_token") ||
-        window.sessionStorage.getItem("token");
+        window.localStorage.getItem("authToken");
       const csrf =
         window.sessionStorage.getItem("csrfToken") ||
-        window.localStorage.getItem("csrfToken") ||
-        window.localStorage.getItem("csrf_token");
+        window.localStorage.getItem("csrfToken");
       return { token, csrf };
     });
 
+    expect(
+      sessionAuth.token,
+      "Session authToken must be present in sessionStorage after login (fail-closed)"
+    ).toBeTruthy();
+
+    const apiHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${sessionAuth.token}`,
+    };
     if (sessionAuth.csrf) {
       apiHeaders["X-CSRF-Token"] = sessionAuth.csrf;
     }
-    if (sessionAuth.token) {
-      apiHeaders["Authorization"] = `Bearer ${sessionAuth.token}`;
-    }
 
-    const apiBase = process.env.VITE_API_URL || "";
-    const arcFlashResp = await page.context().request.post(`${apiBase}/api/v1/studies/run`, {
+    const resolvedBaseUrl = (
+      process.env.BASE_URL ||
+      "https://etap-ai-work-staging.vercel.app"
+    ).replace(/\/+$/, "");
+
+    const directArcResp = await page.context().request.post(`${resolvedBaseUrl}/api/v1/studies/run`, {
       data: {
         study_type: "arc_flash",
         parameters: {
@@ -307,31 +547,32 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
     });
 
     expect(
-      arcFlashResp.status(),
-      `Arc Flash backend API must return HTTP 200, got ${arcFlashResp.status()}`
+      directArcResp.status(),
+      `Direct Arc Flash API must return HTTP 200, got ${directArcResp.status()}`
     ).toBe(200);
 
-    const data = await arcFlashResp.json();
-    const actualStatus = data.compliance_status || data.data?.compliance_status;
+    const directData = await directArcResp.json();
+    const directAfData = directData.data || directData.results || directData;
+    const directStatus = directData.compliance_status || directAfData.compliance_status;
     expect(
-      actualStatus,
-      "Arc Flash compliance status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+      directStatus,
+      "Direct Arc Flash compliance status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
     ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
 
-    const actualDisclaimer = data.compliance_disclaimer || data.data?.compliance_disclaimer;
+    const directDisclaimer = directData.compliance_disclaimer || directAfData.compliance_disclaimer;
     expect(
-      actualDisclaimer,
-      "Arc Flash compliance_disclaimer must be present and non-empty"
+      directDisclaimer,
+      "Direct Arc Flash compliance_disclaimer must be present and non-empty"
     ).toBeTruthy();
 
-    const lowerDisclaimer = String(actualDisclaimer).toLowerCase();
+    const lowerDirectDisclaimer = String(directDisclaimer).toLowerCase();
     expect(
-      lowerDisclaimer,
-      "Arc Flash compliance_disclaimer must state educational model limitation"
+      lowerDirectDisclaimer,
+      "Direct Arc Flash compliance_disclaimer must state educational model limitation"
     ).toContain("educational");
     expect(
-      lowerDisclaimer,
-      "Arc Flash compliance_disclaimer must state PPE or safety label restriction"
+      lowerDirectDisclaimer,
+      "Direct Arc Flash compliance_disclaimer must prohibit PPE / safety label use"
     ).toMatch(/ppe|safety label/);
   });
 });
