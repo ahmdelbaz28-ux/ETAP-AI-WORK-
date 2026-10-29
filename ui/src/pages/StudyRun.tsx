@@ -613,6 +613,32 @@ export default function StudyRun() {
                     </div>
                   </div>
                   <ResultSummary result={result} />
+                  {Boolean(
+                    (result as Record<string, unknown>).compliance_disclaimer ||
+                      ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,
+                  ) && (
+                    <div
+                      className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2"
+                      data-testid="compliance-disclaimer-banner"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">
+                          {String(
+                            (result as Record<string, unknown>).compliance_status ||
+                              ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_status ||
+                              "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+                          )}
+                        </p>
+                        <p className="text-amber-200/90 mt-0.5">
+                          {String(
+                            (result as Record<string, unknown>).compliance_disclaimer ||
+                              ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </Card>
 
                 {/* Tabs for different views */}
