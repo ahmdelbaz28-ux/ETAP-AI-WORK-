@@ -58,7 +58,6 @@ CD_WORKFLOW_NAMES: Set[str] = {
 def is_cd_job(check_run: Dict[str, Any]) -> bool:
     """Determine if a check run belongs to the CD staging deployment workflow."""
     name = (check_run.get("name") or "").strip().lower()
-    app_slug = ((check_run.get("app") or {}).get("slug") or "").lower()
     workflow_name = (check_run.get("workflow_name") or "").strip().lower()
 
     if workflow_name in CD_WORKFLOW_NAMES:
@@ -217,7 +216,7 @@ def main() -> int:
 
     raw_data: str = ""
     if args.json_file:
-        with open(args.json_file, "r", encoding="utf-8") as f:
+        with open(args.json_file, encoding="utf-8") as f:
             raw_data = f.read()
     else:
         raw_data = sys.stdin.read()

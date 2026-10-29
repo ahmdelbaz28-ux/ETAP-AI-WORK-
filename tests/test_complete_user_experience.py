@@ -16,10 +16,10 @@ import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import httpx
-from pathlib import Path
 
 from scripts.test_complete_user_experience import (
     evaluate_playwright_ui_gate,
@@ -57,7 +57,7 @@ class TestReleaseAcceptanceGating(unittest.TestCase):
                     output_path,
                 ])
                 self.assertEqual(exit_code, 1)
-                with open(output_path, "r", encoding="utf-8") as f:
+                with open(output_path, encoding="utf-8") as f:
                     data = json.load(f)
                 self.assertEqual(data["overall_status"], "BLOCKED")
                 self.assertEqual(data["deployment_identity_verdict"], "BLOCKED_DIRTY_WORKTREE_PROVENANCE")
@@ -92,7 +92,7 @@ class TestReleaseAcceptanceGating(unittest.TestCase):
             ])
 
             self.assertEqual(exit_code, 1, "Exit code must be 1 on deployment identity mismatch")
-            with open(output_path, "r", encoding="utf-8") as f:
+            with open(output_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(data["candidate_release_sha"], "04c04f5b83ce890257af8a67e1b2674f3d19915d")
@@ -125,7 +125,7 @@ class TestReleaseAcceptanceGating(unittest.TestCase):
                 exit_code = main(["--output", output_path])
 
             self.assertEqual(exit_code, 1)
-            with open(output_path, "r", encoding="utf-8") as f:
+            with open(output_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertIsNone(data["candidate_release_sha"])
@@ -157,7 +157,7 @@ class TestReleaseAcceptanceGating(unittest.TestCase):
             exit_code = main(["--candidate-sha", sha, "--output", output_path])
 
             self.assertEqual(exit_code, 0)
-            with open(output_path, "r", encoding="utf-8") as f:
+            with open(output_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertEqual(data["candidate_release_sha"], sha)
@@ -759,7 +759,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
             ])
 
             self.assertEqual(exit_code, 1, "Exit code must be 1 when UI gate fails")
-            with open(output_path, "r", encoding="utf-8") as f:
+            with open(output_path, encoding="utf-8") as f:
                 data = json.load(f)
 
             self.assertTrue(data["all_endpoints_passed"], "API endpoints passed")

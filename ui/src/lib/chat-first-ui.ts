@@ -62,9 +62,22 @@ export interface ChatFirstUiState {
   readonly enterChatFirst: () => void;
 }
 
+const SESSION_OPT_OUT_KEY = "etap_chat_first_opt_out";
+
+function getInitialOptedOut(): boolean {
+  if (typeof window !== "undefined") {
+    try {
+      return window.sessionStorage.getItem(SESSION_OPT_OUT_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function useChatFirstUi(): ChatFirstUiState {
   const [resolved, setResolved] = useState<boolean | null>(null);
-  const [optedOut, setOptedOut] = useState(false);
+  const [optedOut, setOptedOut] = useState<boolean>(getInitialOptedOut);
 
   useEffect(() => {
     let alive = true;
@@ -72,9 +85,23 @@ export function useChatFirstUi(): ChatFirstUiState {
     const evaluate = () => {
       if (
         typeof window !== "undefined" &&
-        (window.location.pathname === "/login" || window.location.pathname === "/register")
+        (window.location.pathname === "/login" ||
+          window.location.pathname === "/register" ||
+          window.location.pathname.startsWith("/advanced") ||
+          window.location.pathname.startsWith("/admin"))
       ) {
         if (alive) setResolved(false);
+        return;
+      }
+
+      if (
+        typeof window !== "undefined" &&
+        window.sessionStorage.getItem(SESSION_OPT_OUT_KEY) === "true"
+      ) {
+        if (alive) {
+          setOptedOut(true);
+          setResolved(false);
+        }
         return;
       }
 
@@ -95,6 +122,13 @@ export function useChatFirstUi(): ChatFirstUiState {
     };
 
     const handleEnterChatFirst = () => {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.removeItem(SESSION_OPT_OUT_KEY);
+        } catch {
+          // ignore
+        }
+      }
       setOptedOut(false);
       evaluate();
     };
@@ -140,8 +174,24 @@ export function useChatFirstUi(): ChatFirstUiState {
   return {
     ready: resolved !== null,
     enabled: resolved === true && !optedOut,
-    exitToLegacy: () => setOptedOut(true),
+    exitToLegacy: () => {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(SESSION_OPT_OUT_KEY, "true");
+        } catch {
+          // ignore
+        }
+      }
+      setOptedOut(true);
+    },
     enterChatFirst: () => {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.removeItem(SESSION_OPT_OUT_KEY);
+        } catch {
+          // ignore
+        }
+      }
       setOptedOut(false);
       void isChatFirstUiEnabled().then((enabled) => setResolved(enabled));
     },

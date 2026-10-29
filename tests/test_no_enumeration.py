@@ -21,18 +21,17 @@ from __future__ import annotations
 import hashlib
 import time
 
-import pytest
-
 # ---------------------------------------------------------------------------
 # Pure-logic tests — no HTTP server or DB needed.
 # These validate the design decisions in api/auth.py and api/mfa.py
 # that prevent user-enumeration information leaks.
 # ---------------------------------------------------------------------------
-
-
 from unittest.mock import AsyncMock, MagicMock, patch
-from api.auth import AuthService, _DUMMY_BCRYPT_HASH, login, LoginRequest, User
+
+import pytest
 from fastapi import HTTPException
+
+from api.auth import _DUMMY_BCRYPT_HASH, AuthService, LoginRequest, User, login
 
 
 class TestLoginNoEnumeration:

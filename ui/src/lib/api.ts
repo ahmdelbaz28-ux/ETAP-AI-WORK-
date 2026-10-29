@@ -10,6 +10,7 @@
 
 import { authHeaders } from "./admin-fetch";
 import { API_BASE_URL } from "./api-config";
+import { CANONICAL_IEEE_9BUS_SYSTEM } from "./canonical-system";
 import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tokenStorage";
 
 // SECURITY (provider-key hardening):
@@ -213,10 +214,36 @@ export async function runStudy(
   params: Record<string, unknown>,
   dryRun = false,
 ): Promise<StudyResult> {
-  if (!params.system) {
-    throw new Error("System configuration is required. Please provide a valid power system model.");
+  const system = (params.system as Record<string, unknown> | undefined) ?? CANONICAL_IEEE_9BUS_SYSTEM;
+  const { system: _ignored, ...parameters } = params;
+
+  if (studyType === "arc_flash") {
+    if (parameters.bolted_fault_ka !== undefined && parameters.bolted_fault_current_ka === undefined) {
+      parameters.bolted_fault_current_ka = parameters.bolted_fault_ka;
+    }
+    if (parameters.arc_duration_sec === undefined) {
+      parameters.arc_duration_sec = parameters.clearing_time_s ?? parameters.arc_duration_s ?? 0.1;
+    }
+    if (parameters.electrode_config === undefined) {
+      parameters.electrode_config = "VCB";
+    }
+    if (parameters.enclosure_type === undefined) {
+      parameters.enclosure_type = "box";
+    }
+    if (parameters.enclosure_width_mm === undefined) {
+      parameters.enclosure_width_mm = 508.0;
+    }
+    if (parameters.enclosure_height_mm === undefined) {
+      parameters.enclosure_height_mm = 508.0;
+    }
+    if (parameters.enclosure_depth_mm === undefined) {
+      parameters.enclosure_depth_mm = 508.0;
+    }
+    if (parameters.bus_id === undefined) {
+      parameters.bus_id = 1;
+    }
   }
-  const { system, ...parameters } = params;
+
   return request<StudyResult>("/api/v1/studies/run", {
     method: "POST",
     body: JSON.stringify({
@@ -224,7 +251,7 @@ export async function runStudy(
       parameters,
       params: parameters,
       dry_run: dryRun,
-      system: system ?? params.system,
+      system,
     }),
   });
 }

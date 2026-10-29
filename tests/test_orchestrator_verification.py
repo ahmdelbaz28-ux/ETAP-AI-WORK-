@@ -11,10 +11,10 @@ Proves that:
 
 import pytest
 
+from agents.ahmed_etap_orchestrator import AhmedETAPSkillAgent
 from core_model.builder import build_system_from_spec
 from core_model.specs import BusSpec, LineSpec, SystemSpec
 from core_model.system import System
-from agents.ahmed_etap_orchestrator import AhmedETAPSkillAgent
 
 
 @pytest.fixture

@@ -7,6 +7,8 @@
   "devCommand": "npm run dev",
   "rewrites": [
     { "source": "/assets/(.*)", "destination": "/assets/$1" },
+    { "source": "/api/(.*)", "destination": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev/api/$1" },
+    { "source": "/health", "destination": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev/health" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [

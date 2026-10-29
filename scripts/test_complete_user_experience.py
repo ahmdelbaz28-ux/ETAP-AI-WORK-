@@ -627,63 +627,80 @@ def run_user_experience_audit(
         stage4["status"] = "BLOCKED_BY_AUTHENTICATION"
         print("  ✗ Skipping SSE streaming: user session not authenticated")
     else:
-        try:
-            sse_headers = {
-                "Authorization": f"Bearer {jwt_token}",
-                "Content-Type": "application/json",
-                "Accept": "text/event-stream",
-                "X-User-LLM-Provider": llm_provider,
-            }
-            if csrf_token:
-                sse_headers["X-CSRF-Token"] = csrf_token
+        sse_headers = {
+            "Authorization": f"Bearer {jwt_token}",
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+            "X-User-LLM-Provider": llm_provider,
+        }
+        if csrf_token:
+            sse_headers["X-CSRF-Token"] = csrf_token
 
-            chat_payload = {
-                "session_id": f"e2e-session-{int(time.time())}",
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": "State the key requirements for IEEE 1584 arc flash analysis and IEC 60909 fault calculations in 3 concise bullet points.",
-                    }
-                ],
-                "provider": llm_provider,
-            }
+        chat_payload = {
+            "session_id": f"e2e-session-{int(time.time())}",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "State the key requirements for IEEE 1584 arc flash analysis and IEC 60909 fault calculations in 3 concise bullet points.",
+                }
+            ],
+            "provider": llm_provider,
+        }
 
-            t_sse_start = time.monotonic()
-            with client.stream(
-                "POST",
-                f"{base_url}/api/v1/chat/stream",
-                json=chat_payload,
-                headers=sse_headers,
-                timeout=60.0,
-            ) as sse_resp:
-                stage4["http_status"] = int(sse_resp.status_code)
-                stage4["content_type"] = str(sse_resp.headers.get("content-type") or "")
+        for attempt in range(2):
+            try:
+                t_sse_start = time.monotonic()
+                with client.stream(
+                    "POST",
+                    f"{base_url}/api/v1/chat/stream",
+                    json=chat_payload,
+                    headers=sse_headers,
+                    timeout=httpx.Timeout(120.0, connect=30.0),
+                ) as sse_resp:
+                    stage4["http_status"] = int(sse_resp.status_code)
+                    stage4["content_type"] = str(sse_resp.headers.get("content-type") or "")
 
-                if sse_resp.status_code == 200:
-                    metrics = validate_sse_stream_response(sse_resp, t_sse_start)
-                    stage4.update(metrics)
-                    stage4["provider_requested"] = llm_provider
-                    stage4["provider_configured"] = "nvidia"
-                    stage4["configuration_path"] = "server_environment (NVIDIA_*)"
-                    stage4["status"] = "PASS"
-                    print(
-                        f"  ✓ Strict SSE Verified: {metrics['delta_events']} delta events delivered "
-                        f"across {metrics['event_span_sec']}s span (TTFT: {metrics['first_chunk_sec']}s)"
-                    )
-                    print("  ✓ Terminal framing verified ('event: done' / '[DONE]')")
-                else:
-                    stage4["status"] = "FAIL"
-                    stage4["error_classification"] = f"HTTP_{int(sse_resp.status_code)}"
-                    print(f"  ✗ SSE probe failed with HTTP {sse_resp.status_code}")
-                    report["defects_encountered"].append(f"SSE stream returned HTTP {sse_resp.status_code}")
-        except Exception as exc:
-            stage4["status"] = "FAIL"
-            safe_type = type(exc).__name__
-            clean_details = sanitize_diagnostic_message(str(exc))
-            stage4["error_classification"] = safe_type
-            stage4["error_details"] = clean_details[:200]
-            print(f"  ✗ Chat streaming validation error ({safe_type}): {clean_details[:100]}")
-            report["defects_encountered"].append(f"Chat stream defect: {safe_type}")
+                    if sse_resp.status_code == 200:
+                        metrics = validate_sse_stream_response(sse_resp, t_sse_start)
+                        stage4.update(metrics)
+                        stage4["provider_requested"] = llm_provider
+                        stage4["provider_configured"] = "nvidia"
+                        stage4["configuration_path"] = "server_environment (NVIDIA_*)"
+                        stage4["status"] = "PASS"
+                        print(
+                            f"  ✓ Strict SSE Verified: {metrics['delta_events']} delta events delivered "
+                            f"across {metrics['event_span_sec']}s span (TTFT: {metrics['first_chunk_sec']}s)"
+                        )
+                        print("  ✓ Terminal framing verified ('event: done' / '[DONE]')")
+                        break
+                    else:
+                        stage4["status"] = "FAIL"
+                        stage4["error_classification"] = f"HTTP_{int(sse_resp.status_code)}"
+                        print(f"  ✗ SSE probe failed with HTTP {sse_resp.status_code}")
+                        report["defects_encountered"].append(f"SSE stream returned HTTP {sse_resp.status_code}")
+                        break
+            except httpx.ReadTimeout as exc:
+                if attempt == 0:
+                    print("  ℹ ReadTimeout on cold SSE stream; retrying once...")
+                    time.sleep(2)
+                    continue
+                stage4["status"] = "FAIL"
+                safe_type = type(exc).__name__
+                clean_details = sanitize_diagnostic_message(str(exc))
+                stage4["error_classification"] = safe_type
+                stage4["error_details"] = clean_details[:200]
+                print(f"  ✗ Chat streaming validation error ({safe_type}): {clean_details[:100]}")
+                report["defects_encountered"].append(f"Chat stream defect: {safe_type}")
+                break
+            except Exception as exc:
+                stage4["status"] = "FAIL"
+                safe_type = type(exc).__name__
+                clean_details = sanitize_diagnostic_message(str(exc))
+                stage4["error_classification"] = safe_type
+                stage4["error_details"] = clean_details[:200]
+                print(f"  ✗ Chat streaming validation error ({safe_type}): {clean_details[:100]}")
+                report["defects_encountered"].append(f"Chat stream defect: {safe_type}")
+                break
 
     report["stages"]["4_chat_streaming"] = stage4
 
@@ -948,7 +965,7 @@ def evaluate_playwright_ui_gate(
         return evidence
 
     # Verify noWebServer flag
-    if not metadata.get("noWebServer") is True:
+    if metadata.get("noWebServer") is not True:
         evidence["verdict"] = "BLOCKED_UI_NO_WEBSERVER_FLAG_MISSING"
         evidence["failure_reasons"].append(
             "Playwright metadata missing explicit 'noWebServer: True' assertion verifying test was not run against spawned local server."

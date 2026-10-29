@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """Unit tests for engineering capabilities matrix acceptance gate logic."""
 
 import pytest
+
 from scripts.test_all_engineering_capabilities import (
-    CANONICAL_PROD_13_KEYS,
     CANONICAL_POLICY_GATED_5_KEYS,
+    CANONICAL_PROD_13_KEYS,
     CANONICAL_REQUIRED_18_KEYS,
 )
 

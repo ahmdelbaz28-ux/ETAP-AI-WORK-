@@ -2759,8 +2759,6 @@ def evaluate_overall_release_acceptance(
                     )
                     evidence_valid = False
 
-            sub_harness_sha = harness_sha_vals.get("verification_harness_sha") or ""
-
             # C) Candidate release SHA must match the runtime candidate identity specifically
             # It must not pass merely because it matches harness or source SHA
             if candidate_release_sha:

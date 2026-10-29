@@ -377,7 +377,13 @@ export default function StudyRun() {
     notify("success", `Applied specs from "${comp.name}" to study!`);
   };
 
-  const category = studyCategories.find((s) => s.id === studyType);
+  const normalizedStudyType = studyType?.replaceAll("-", "_");
+  const category = studyCategories.find(
+    (s) =>
+      s.id === studyType ||
+      s.id === normalizedStudyType ||
+      s.id.replaceAll("_", "-") === studyType,
+  );
 
   if (!studyType || !category) {
     return (
@@ -403,11 +409,13 @@ export default function StudyRun() {
     const formData = new FormData(e.currentTarget);
     const params: Record<string, unknown> = {};
     formData.forEach((v, k) => {
-      params[k] = v;
+      const strVal = String(v).trim();
+      const numVal = Number(strVal);
+      params[k] = !isNaN(numVal) && strVal !== "" ? numVal : v;
     });
 
     try {
-      const res = await runStudy(studyType, params, dryRun);
+      const res = await runStudy(category.id, params, dryRun);
       setResult(res as unknown as Record<string, unknown> | null);
       const notifyType =
         res.status === "dry_run" || res.status === "completed" ? "success" : "error";
@@ -539,6 +547,7 @@ export default function StudyRun() {
               loading={running}
               icon={Play}
               className="w-full"
+              data-testid="run-study-button"
             >
               {dryRun ? t("studyRun.validateStudy") : t("studyRun.runStudy")}
             </Button>
@@ -554,6 +563,7 @@ export default function StudyRun() {
                 {/* Result Status */}
                 <Card
                   padding="md"
+                  data-testid="study-result-card"
                   className={cn(
                     result.status === "completed" || result.status === "dry_run"
                       ? "border-green-500/30 bg-green-500/5"

@@ -7,8 +7,8 @@ Verifies:
 - Strict target space validation (enforces Staging Space, rejects Production Space)
 """
 
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest

@@ -1149,7 +1149,8 @@ function handleSseLine(line: string, state: { currentEvent: string }): SseAction
   return { type: "none" };
 }
 
-export const CHAT_STREAM_TIMEOUT_MS = 15000;
+export const CHAT_STREAM_TIMEOUT_MS =
+  (import.meta as { env?: Record<string, string | undefined> }).env?.MODE === "test" ? 15000 : 45000;
 
 /**
  * Build request headers for POST /api/v1/chat/stream.
@@ -1213,6 +1214,7 @@ export interface ServerChatStreamOptions {
   projectId?: string | null;
   maxTokens?: number;
   stopSequences?: string[];
+  provider?: string;
 }
 
 // ── Server-side provider selection ───────────────────────────────────────────
@@ -1270,7 +1272,7 @@ async function prepareServerChatRequest(
   const headers = await createServerChatHeaders();
   const { controller, cleanup } = createTimeoutController(signal);
 
-  const provider = await resolveServerChatProviderId();
+  const provider = (await resolveServerChatProviderId()) || options?.provider || "nvidia";
 
   const body = JSON.stringify({
     session_id: getChatSessionId(),
