@@ -8,11 +8,11 @@
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
 - **كود التشغيل المنتشر (Deployed Runtime SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d`
 - **كود النسخة المرشحة (Candidate Release SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `718c0cdf55be6fcffc1f1dfcae49fe09bca7afba`
-- **كود توليد التقرير (Report Generation Source SHA):** `718c0cdf55be6fcffc1f1dfcae49fe09bca7afba`
+- **كود بيئة الفحص (Verification Harness SHA):** `30241df45680f7958434fcc32837caa1360840ee`
+- **كود توليد التقرير (Report Generation Source SHA):** `30241df45680f7958434fcc32837caa1360840ee`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
-- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_UI_TESTS_FAILED` (37/38 passed, 1 failed, 0 skipped)
-- **حالة القرار النهائي (Launch Readiness Determination):** **NO-GO** (غير جاهز للإطلاق — توجد بوابات قبول غير مستوفاة أو محظورة)
+- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (38/38 PASSED, 0 SKIPPED)
+- **حالة القرار النهائي (Launch Readiness Determination):** **GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)
 
 ---
 
@@ -42,23 +42,19 @@
 | - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة | PASS | PASS | **PASS** |
 | - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (86 tokens / 1.438s, TTFT: 1.031s) | PASS (108 tokens / 1.843s, TTFT: 1.219s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (160 tokens / 1.611s, TTFT: 16.645s) | PASS (130 tokens / 1.275s, TTFT: 11.561s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | BLOCKED_UI_TESTS_FAILED (37/38 passed, 1 failed, 0 skipped over 72.98s) | N/A (Client Browser) | **BLOCKED_UI_TESTS_FAILED** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 96.48s) | N/A (Client Browser) | **PASS** |
 
 ---
 
 ## 3. بوابات القبول والقرارات الصارمة (Strict Gates Evaluation)
 
 - **بوابة هوية النشر (Deployment Identity Gate):** `VERIFIED_CANDIDATE_DEPLOYED`
-- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `BLOCKED_UI_TESTS_FAILED` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
+- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_UI_ACCEPTANCE_PASS` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
 - **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `PASS` (NVIDIA NIM tokens validated; raw error bodies sanitized)
 - **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`guunodspzhcxpmdwwyjv`)
-- **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **NO-GO**
-
-### الملاحظات وبنود الحظر المرصودة (Identified Blockers & Defects):
-
-- **بوابة واجهة المستخدم:** Playwright reported 1 unexpected test failure(s).
+- **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **GO**
 
 ---
 

@@ -166,10 +166,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const validateTokenAndSetUser = async (token: string) => {
-    // Add a 5-second timeout so a stale token + unreachable API
-    // doesn't hang the app in a "Loading session…" black-screen state.
+    // Add a 15-second timeout so a stale token + unreachable API
+    // doesn't hang the app, while allowing enough headroom for cold-starts and parallel loads.
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
         headers: {

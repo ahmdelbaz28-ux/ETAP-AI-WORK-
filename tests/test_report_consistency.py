@@ -14,9 +14,9 @@ Verifies:
 from __future__ import annotations
 
 import json
+import unittest
 from pathlib import Path
 from typing import Any, Dict, Optional
-import unittest
 
 from scripts.test_complete_user_experience import generate_markdown_report_from_json
 
