@@ -42,7 +42,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.test_all_engineering_capabilities import CAPABILITY_PAYLOADS  # type: ignore
+from scripts.test_all_engineering_capabilities import (  # type: ignore
+    CAPABILITY_PAYLOADS,
+    validate_engineering_output,
+)
 
 STAGING_ORIGIN = "https://bazahmedux-ahmedetap.hf.space"
 STAGING_WORKER = "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
@@ -556,19 +559,60 @@ def run_user_experience_audit(
                     sdata = r_study.json()
                     is_succ = sdata.get("success", False)
                     if is_succ:
-                        res_entry: Dict[str, Any] = {"status": "PASS", "duration_sec": dt, "data_summary": "verified"}
+                        res_data = sdata.get("results") or sdata.get("result") or sdata.get("data") or {}
+                        try:
+                            val = validate_engineering_output(sid, res_data)
+                        except Exception as val_exc:
+                            val = {"valid": False, "reason": f"Validator exception: {val_exc}"}
+
+                        if not val.get("valid"):
+                            all_studies_pass = False
+                            res_entry = {
+                                "status": "FAIL_NUMERICAL_VALIDATION",
+                                "duration_sec": dt,
+                                "reason": val.get("reason"),
+                            }
+                            stage3["studies"][sid] = res_entry
+                            print(f"  ✗ [{sid:24}] {sname}: FAIL_NUMERICAL_VALIDATION ({val.get('reason')})")
+                            report["defects_encountered"].append(
+                                f"Study '{sid}' failed numerical validation: {val.get('reason')}"
+                            )
+                            continue
+
+                        res_entry: Dict[str, Any] = {
+                            "status": "PASS",
+                            "duration_sec": dt,
+                            "compliance": val.get("compliance", "Standard"),
+                            "evidence_category": val.get("evidence_category", "ENGINEERING_INVARIANTS_PASS"),
+                        }
+                        for metric_k in (
+                            "benchmark_error_pct",
+                            "ik_ka",
+                            "max_thd_pct",
+                            "objective_value",
+                            "voltage_dip_pct",
+                            "cct_s",
+                            "cc_angle_deg",
+                            "derated_ampacity_a",
+                            "e_mesh_v",
+                            "ac_capacity_kw",
+                            "power_capacity_kw",
+                            "energy_capacity_kwh",
+                            "relay_points_verified",
+                        ):
+                            if metric_k in val:
+                                res_entry[metric_k] = val[metric_k]
+
                         if sid == "arc_flash":
-                            # Fix A: inspect real server compliance metadata; fail closed if missing
-                            payload_data = sdata.get("data") if isinstance(sdata.get("data"), dict) else {}
                             actual_status = (
                                 sdata.get("compliance_status")
-                                or payload_data.get("compliance_status")
-                                or payload_data.get("compliance")
+                                or res_data.get("compliance_status")
+                                or res_data.get("compliance")
                             )
                             actual_disclaimer = (
                                 sdata.get("compliance_disclaimer")
-                                or payload_data.get("compliance_disclaimer")
-                                or payload_data.get("safety_warning")
+                                or res_data.get("compliance_disclaimer")
+                                or res_data.get("safety_warning")
                             )
 
                             is_valid_status = (actual_status == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL")
@@ -581,8 +625,6 @@ def run_user_experience_audit(
                             if is_valid_status and is_valid_disclaimer:
                                 res_entry["model_classification"] = str(actual_status)
                                 res_entry["note"] = str(actual_disclaimer)
-                                stage3["studies"][sid] = res_entry
-                                print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s) [compliance: {actual_status}]")
                             else:
                                 all_studies_pass = False
                                 res_entry["status"] = "BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
@@ -594,9 +636,32 @@ def run_user_experience_audit(
                                 report["defects_encountered"].append(
                                     f"Study '{sid}' failed: BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED"
                                 )
-                        else:
-                            stage3["studies"][sid] = res_entry
-                            print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s)")
+                                continue
+
+                        stage3["studies"][sid] = res_entry
+                        metric_desc = ""
+                        if "ik_ka" in res_entry:
+                            metric_desc = f" [Ik''={res_entry['ik_ka']} kA, err={res_entry.get('benchmark_error_pct', 0)}%]"
+                        elif "benchmark_error_pct" in res_entry:
+                            metric_desc = f" [err={res_entry['benchmark_error_pct']}%]"
+                        elif "max_thd_pct" in res_entry:
+                            metric_desc = f" [THD={res_entry['max_thd_pct']}%]"
+                        elif "voltage_dip_pct" in res_entry:
+                            metric_desc = f" [dip={res_entry['voltage_dip_pct']}%]"
+                        elif "cct_s" in res_entry:
+                            metric_desc = f" [CCT={res_entry['cct_s']}s]"
+                        elif "derated_ampacity_a" in res_entry:
+                            metric_desc = f" [I_z={res_entry['derated_ampacity_a']}A]"
+                        elif "e_mesh_v" in res_entry:
+                            metric_desc = f" [E_mesh={res_entry['e_mesh_v']}V]"
+                        elif "ac_capacity_kw" in res_entry:
+                            metric_desc = f" [P_ac={res_entry['ac_capacity_kw']} kW]"
+                        elif "power_capacity_kw" in res_entry:
+                            metric_desc = f" [{res_entry['power_capacity_kw']}kW / {res_entry.get('energy_capacity_kwh')}kWh]"
+                        elif sid == "arc_flash":
+                            metric_desc = f" [compliance: {actual_status}]"
+
+                        print(f"  ✓ [{sid:24}] {sname}: PASS ({dt}s){metric_desc}")
                     else:
                         all_studies_pass = False
                         stage3["studies"][sid] = {"status": "FAIL", "duration_sec": dt, "errors": sdata.get("errors")}
@@ -1269,7 +1334,7 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
     w_s3_st = w_s3.get("status", "N/A") if has_worker else None
     s3_verdict = _combine_statuses(d_s3_st, w_s3_st)
 
-    # Detailed study rows
+    # Detailed study rows with numerical validation evidence
     study_rows = []
     for sid, s_ar, s_std, s_exp in study_catalog:
         d_item = d_studies.get(sid, {})
@@ -1277,8 +1342,33 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         d_stat = d_item.get("status", "N/A" if has_direct else "N/A (Not Tested)")
         w_stat = w_item.get("status", "N/A") if has_worker else "N/A (Not Tested)"
         item_verdict = _combine_statuses(d_stat, w_stat if has_worker else None)
+
+        evidence_str = ""
+        sample_item = d_item if d_stat == "PASS" else w_item
+        if sample_item:
+            if "ik_ka" in sample_item:
+                evidence_str = f"<br>`Ik'' = {sample_item['ik_ka']} kA (err: {sample_item.get('benchmark_error_pct', 0)}%)`"
+            elif "benchmark_error_pct" in sample_item:
+                evidence_str = f"<br>`Benchmark match (err: {sample_item['benchmark_error_pct']}%)`"
+            elif "max_thd_pct" in sample_item:
+                evidence_str = f"<br>`Max THD = {sample_item['max_thd_pct']}% (limit: 5.0%)`"
+            elif "voltage_dip_pct" in sample_item:
+                evidence_str = f"<br>`Voltage Dip = {sample_item['voltage_dip_pct']}%`"
+            elif "cct_s" in sample_item:
+                evidence_str = f"<br>`CCT = {sample_item['cct_s']}s`"
+            elif "derated_ampacity_a" in sample_item:
+                evidence_str = f"<br>`Derated Ampacity = {sample_item['derated_ampacity_a']} A`"
+            elif "e_mesh_v" in sample_item:
+                evidence_str = f"<br>`Mesh Voltage = {sample_item['e_mesh_v']} V`"
+            elif "ac_capacity_kw" in sample_item:
+                evidence_str = f"<br>`AC Capacity = {sample_item['ac_capacity_kw']} kW`"
+            elif "power_capacity_kw" in sample_item:
+                evidence_str = f"<br>`Capacity = {sample_item['power_capacity_kw']} kW / {sample_item.get('energy_capacity_kwh')} kWh`"
+            elif sid == "arc_flash":
+                evidence_str = "<br>`NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`"
+
         study_rows.append(
-            f"| - {s_ar} | {s_std} | {s_exp} | {d_stat} | {w_stat} | **{item_verdict}** |"
+            f"| - {s_ar} | {s_std} | {s_exp}{evidence_str} | {d_stat} | {w_stat} | **{item_verdict}** |"
         )
 
     # 4. Chat Streaming Stage

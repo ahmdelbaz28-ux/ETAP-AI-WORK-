@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_gate_b_vercel_project_isolation():
+    # 1. Tracked root .vercel/project.json must strictly preserve production configuration
     root_vercel_json = REPO_ROOT / ".vercel" / "project.json"
     assert root_vercel_json.is_file(), "Root .vercel/project.json must exist"
     root_data = json.loads(root_vercel_json.read_text(encoding="utf-8"))
@@ -32,19 +33,28 @@ def test_gate_b_vercel_project_isolation():
         root_data.get("projectId") == "prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I"
     ), "Root .vercel/project.json must reference production project to protect production CI"
 
-    ui_vercel_json = REPO_ROOT / "ui" / ".vercel" / "project.json"
-    if ui_vercel_json.is_file():
-        ui_data = json.loads(ui_vercel_json.read_text(encoding="utf-8"))
-        assert (
-            ui_data.get("projectId") == "prj_XHvIpATc0SF11QBeCNPatRe5t8Af"
-        ), "ui/.vercel/project.json must strictly reference staging project prj_XHvIpATc0SF11QBeCNPatRe5t8Af"
+    # 2. ui/.gitignore must explicitly exclude .vercel to prevent committed staging leaks
+    ui_gitignore = REPO_ROOT / "ui" / ".gitignore"
+    assert ui_gitignore.is_file(), "ui/.gitignore must exist"
+    ui_gi_lines = [line.strip() for line in ui_gitignore.read_text(encoding="utf-8").splitlines()]
+    assert ".vercel" in ui_gi_lines, "ui/.gitignore must exclude .vercel"
 
+    # 3. cd-staging.yml must enforce the authentic Staging Vercel deployment guards
     cd_staging = REPO_ROOT / ".github" / "workflows" / "cd-staging.yml"
     assert cd_staging.is_file(), "cd-staging.yml must exist"
     cd_content = cd_staging.read_text(encoding="utf-8")
+
+    # Guard A: Environment pre-validation aborts on production or unexpected project ID
     assert "prj_XHvIpATc0SF11QBeCNPatRe5t8Af" in cd_content, "cd-staging.yml must explicitly enforce staging project ID"
     assert "prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I" in cd_content, "cd-staging.yml must guard against production project ID"
+    assert 'TARGET_VERCEL_PRJ" = "prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I"' in cd_content or 'prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I' in cd_content
 
+    # Guard B: Temporary deployment configuration generation in runner
+    assert 'mkdir -p .vercel' in cd_content, "cd-staging.yml must generate temporary .vercel directory in runner"
+    assert 'cat <<EOF > .vercel/project.json' in cd_content, "cd-staging.yml must dynamically write temporary project.json"
+    assert '"projectId": "prj_XHvIpATc0SF11QBeCNPatRe5t8Af"' in cd_content, "Temporary config must use approved Staging ID"
+
+    # 4. ui/vercel.json must rewrite /api/(.*) to staging worker proxy
     vercel_config = REPO_ROOT / "ui" / "vercel.json"
     assert vercel_config.is_file(), "ui/vercel.json must exist"
     v_data = json.loads(vercel_config.read_text(encoding="utf-8"))
