@@ -9,10 +9,10 @@ import os from "node:os";
  * Verifies:
  * 1. Authentication with dedicated Staging test account from protected environment.
  * 2. Authenticated navigation into the engineering application.
- * 3. Submission of a supported engineering study (Load Flow) via UI.
- * 4. Verification that real backend calculation results are returned and displayed.
- * 5. Exercising authenticated chat-stream UI with terminal completion.
- * 6. Verification that Arc Flash educational disclaimer is visible with compliance notice.
+ * 3. Chat and genuine real-time SSE stream verification (HTTP 200, text/event-stream, chunks, terminal completion).
+ * 4. Submission of supported engineering study (Load Flow) via UI and verification of calculation results.
+ * 5. Execution of Arc Flash study with mandatory educational screening disclaimer rendering.
+ * 6. Authenticated API verification asserting compliance_status = NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL and compliance_disclaimer.
  */
 
 function getStagingCredentials(): { email: string; password: string } {
@@ -56,9 +56,8 @@ function getStagingCredentials(): { email: string; password: string } {
 test.describe("Real Customer Journey (Staging Acceptance)", () => {
   const creds = getStagingCredentials();
 
-  test("full customer engineering journey: login -> study run -> chat stream -> arc flash disclaimer", async ({
+  test("full customer engineering journey: login -> chat stream -> study run -> arc flash disclaimer", async ({
     page,
-    request,
   }) => {
     // Fail closed if credentials are absent
     expect(
@@ -78,7 +77,6 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
     await signInButton.click();
 
     // 2. Navigate into the authenticated application
-    // Successful login navigates to dashboard, workspace, or studies
     await expect
       .poll(
         async () => {
@@ -92,45 +90,136 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       )
       .toBe(true);
 
-    // 3. Submit one supported engineering study through the actual UI
-    // Navigate to load flow study run page
+    // 3. Chat and SSE Streaming Verification (FAIL-CLOSED: no optional checks)
+    // Locate the chat input and send button across ChatWorkspace or Assistant route
+    const chatInput = page
+      .locator('textarea[aria-label="Chat message"], textarea[placeholder*="Ask"], textarea[placeholder*="Message"], textarea')
+      .first();
+    await expect(chatInput, "Chat input must be present and visible").toBeVisible({ timeout: 20_000 });
+
+    const sendButton = page
+      .locator('button[aria-label="Send message"], button[type="submit"]:has-text("Send"), form button[type="submit"]')
+      .first();
+    await expect(sendButton, "Chat send button must be present").toBeVisible({ timeout: 15_000 });
+
+    // Listen for the actual HTTP SSE stream response from the backend
+    const streamPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/chat/stream") &&
+        res.request().method() === "POST",
+      { timeout: 45_000 }
+    );
+
+    await chatInput.fill("State the key requirements for IEEE 1584 arc flash analysis in 2 concise sentences.");
+    await sendButton.click();
+
+    const streamResponse = await streamPromise;
+    expect(
+      streamResponse.status(),
+      `Chat stream endpoint must return HTTP 200, got ${streamResponse.status()}`
+    ).toBe(200);
+
+    const contentType = streamResponse.headers()["content-type"] || "";
+    expect(
+      contentType.toLowerCase(),
+      `Chat stream Content-Type must be 'text/event-stream', got '${contentType}'`
+    ).toContain("text/event-stream");
+
+    // Read full stream body to verify incremental tokens and terminal completion
+    const streamBody = (await streamResponse.body()).toString("utf-8");
+    expect(
+      streamBody,
+      "Stream body must contain token event delivery"
+    ).toMatch(/event:\s*token|data:\s*\{.*"token"/);
+
+    expect(
+      streamBody,
+      "Stream body must contain terminal completion event ('event: done' or '[DONE]')"
+    ).toMatch(/event:\s*done|\[DONE\]/);
+
+    // Count chunks delivered
+    const chunkMatches = streamBody.match(/event:\s*token|data:\s*\{/g) || [];
+    expect(
+      chunkMatches.length,
+      `Stream must deliver multiple incremental chunks, found ${chunkMatches.length}`
+    ).toBeGreaterThanOrEqual(2);
+
+    // Verify UI reflects received response
+    const assistantMessage = page
+      .locator('.message-assistant, [data-testid="assistant-message"], [data-testid="message-item"], article')
+      .last();
+    await expect(assistantMessage, "Assistant message must be rendered in UI").toBeVisible({ timeout: 30_000 });
+    const messageText = (await assistantMessage.innerText()).trim();
+    expect(messageText.length, "Assistant message content must not be empty").toBeGreaterThan(10);
+
+    // 4. Exit to Legacy UI if currently in ChatWorkspace to access dedicated engineering study forms
+    const exitToLegacyBtn = page.locator('[data-testid="exit-to-legacy"]').first();
+    if ((await exitToLegacyBtn.count()) > 0 && (await exitToLegacyBtn.isVisible())) {
+      await exitToLegacyBtn.click();
+    }
+
+    // 5. Submit Load Flow through the real UI and assert calculation results
     await page.goto("/advanced/studies/load-flow", { waitUntil: "domcontentloaded" });
-    
-    // Look for Run Study button
-    const runButton = page.locator('button[type="submit"]:has-text("Run Study"), button:has-text("Run Study")').first();
-    await expect(runButton).toBeVisible({ timeout: 20_000 });
-    await runButton.click();
+    const runLoadFlowBtn = page
+      .locator('button[type="submit"]:has-text("Run Study"), button:has-text("Run Study")')
+      .first();
+    await expect(runLoadFlowBtn, "Run Study button must be visible on Load Flow page").toBeVisible({ timeout: 20_000 });
+    await runLoadFlowBtn.click();
 
-    // 4. Verify that real backend calculation result is returned and displayed
-    const resultHeader = page.locator('text=Study Result, text=Voltage Profile, text=Duration').first();
-    await expect(resultHeader).toBeVisible({ timeout: 45_000 });
+    const loadFlowResult = page.locator('text=Study Result, text=Voltage Profile, text=Duration').first();
+    await expect(
+      loadFlowResult,
+      "Load Flow study calculation result must be displayed in UI"
+    ).toBeVisible({ timeout: 45_000 });
 
-    // 5. Exercise the authenticated chat-stream UI if supported
-    // Visit chat workspace or assistant route
-    await page.goto("/assistant", { waitUntil: "domcontentloaded" });
-    const messageInput = page.locator('textarea, input[placeholder*="Ask"], input[placeholder*="message"]').first();
-    if ((await messageInput.count()) > 0 && (await messageInput.isVisible())) {
-      await messageInput.fill("Run IEEE 3002.7 load flow assessment summary");
-      const sendButton = page.locator('button[type="submit"], button:has-text("Send"), button[aria-label="Send"]').first();
-      if ((await sendButton.count()) > 0) {
-        await sendButton.click();
-        // Wait for streaming message or response block
-        const assistantMessage = page.locator('.message-assistant, [data-testid="assistant-message"]').first();
-        if ((await assistantMessage.count()) > 0) {
-          await expect(assistantMessage).toBeVisible({ timeout: 30_000 });
-        }
-      }
-    }
-
-    // 6. Verify the Arc Flash educational disclaimer is visible
+    // 6. Execute Arc Flash study in UI and require educational disclaimer
     await page.goto("/advanced/studies/arc-flash", { waitUntil: "domcontentloaded" });
-    const disclaimer = page.locator("text=Educational screening tool, text=NOT certified for industrial PPE, text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL").first();
-    if ((await disclaimer.count()) > 0) {
-      await expect(disclaimer).toBeVisible({ timeout: 15_000 });
+
+    // Page must prominently display the educational screening warning
+    const pageDisclaimer = page.locator(
+      'text=Educational screening tool, text=NOT certified for industrial PPE, text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'
+    ).first();
+    await expect(
+      pageDisclaimer,
+      "Arc Flash page must display educational screening limitation banner"
+    ).toBeVisible({ timeout: 20_000 });
+
+    const runArcFlashBtn = page
+      .locator('button[type="submit"]:has-text("Run Study"), button:has-text("Run Study")')
+      .first();
+    await expect(runArcFlashBtn, "Run Study button must be visible on Arc Flash page").toBeVisible({ timeout: 20_000 });
+    await runArcFlashBtn.click();
+
+    // Verify result card rendered with educational notice
+    const resultDisclaimer = page.locator(
+      '[data-testid="compliance-disclaimer-banner"], text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL, text=Educational empirical model, text=NOT certified for industrial PPE'
+    ).first();
+    await expect(
+      resultDisclaimer,
+      "Arc Flash result must render the educational compliance disclaimer banner"
+    ).toBeVisible({ timeout: 45_000 });
+
+    // 7. Verify via direct backend API with authenticated browser session & CSRF
+    const cookies = await page.context().cookies();
+    const csrfCookie = cookies.find((c) => c.name.toLowerCase().includes("csrf"));
+    const apiHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (csrfCookie) {
+      apiHeaders["X-CSRF-Token"] = csrfCookie.value;
+    }
+    const token = await page.evaluate(() => {
+      return (
+        window.localStorage.getItem("token") ||
+        window.localStorage.getItem("auth_token") ||
+        window.sessionStorage.getItem("token")
+      );
+    });
+    if (token) {
+      apiHeaders["Authorization"] = `Bearer ${token}`;
     }
 
-    // Also verify via real backend API that Arc Flash endpoint includes the required compliance disclaimer
-    const arcFlashResp = await request.post("/api/v1/studies/run", {
+    const arcFlashResp = await page.context().request.post("/api/v1/studies/run", {
       data: {
         study_type: "arc_flash",
         parameters: {
@@ -144,15 +233,35 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
           },
         },
       },
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }).catch(() => null);
+      headers: apiHeaders,
+    });
 
-    if (arcFlashResp && arcFlashResp.status() === 200) {
-      const data = await arcFlashResp.json();
-      expect(data.data?.compliance_status || data.compliance_status).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
-      expect(data.data?.educational_disclaimer || data.educational_disclaimer).toContain("Educational screening tool");
-    }
+    expect(
+      arcFlashResp.status(),
+      `Arc Flash backend API must return HTTP 200, got ${arcFlashResp.status()}`
+    ).toBe(200);
+
+    const data = await arcFlashResp.json();
+    const actualStatus = data.compliance_status || data.data?.compliance_status;
+    expect(
+      actualStatus,
+      "Arc Flash compliance status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+    ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
+
+    const actualDisclaimer = data.compliance_disclaimer || data.data?.compliance_disclaimer;
+    expect(
+      actualDisclaimer,
+      "Arc Flash compliance_disclaimer must be present and non-empty"
+    ).toBeTruthy();
+
+    const lowerDisclaimer = String(actualDisclaimer).toLowerCase();
+    expect(
+      lowerDisclaimer,
+      "Arc Flash compliance_disclaimer must state educational model limitation"
+    ).toContain("educational");
+    expect(
+      lowerDisclaimer,
+      "Arc Flash compliance_disclaimer must state PPE or safety label restriction"
+    ).toMatch(/ppe|safety label/);
   });
 });

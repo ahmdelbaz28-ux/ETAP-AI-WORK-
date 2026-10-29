@@ -499,9 +499,14 @@ def run_user_experience_audit(
         ("short_circuit", "Initial Symmetrical Fault Analysis (IEC 60909)"),
         ("arc_flash", "Parametric Arc Flash Hazard Assessment (Simplified Model)"),
         ("protection_coordination", "Relay Operating Time & Selectivity (IEC 60255)"),
-        ("motor_starting", "Motor Inrush & Voltage Dip Evaluation (IEEE 399)"),
         ("harmonic_analysis", "Harmonic Distortion & Resonance (IEEE 519)"),
         ("optimal_power_flow", "Optimal Power Flow (OPF)"),
+        ("motor_starting", "Motor Inrush & Voltage Dip Evaluation (IEEE 399)"),
+        ("transient_stability", "Transient Stability Dynamic Simulation (IEEE 399)"),
+        ("cable_sizing", "Cable Sizing & Ampacity Verification (IEC 60364)"),
+        ("earth_grid", "Substation Earth Grid Mesh & Step Voltages (IEEE 80)"),
+        ("renewable_integration", "Solar PV & Wind Grid Interconnection (IEEE 1547)"),
+        ("battery_storage", "BESS Sizing & Dispatch Optimization (IEC 62933)"),
         ("etap_expert", "ETAP Expert Knowledge Base Analysis"),
     ]
 
@@ -694,22 +699,37 @@ def run_user_experience_audit(
             print(f"  ✗ Unauthenticated Chat Stream NOT 401 (got {r_unauth_chat.status_code})")
             report["defects_encountered"].append(f"Unauth chat returned {r_unauth_chat.status_code}")
 
-        # 3. Policy-gated studies (e.g. SCADA) MUST return HTTP 403 EXPECTED_POLICY_BLOCK
+        # 3. Policy-gated capabilities MUST return HTTP 403 EXPECTED_POLICY_BLOCK
+        gated_capabilities = [
+            ("scada", "SCADA Integration Gateway (IEC 61850)"),
+            ("digital_twin", "Digital Twin State Estimation (ISO 23247)"),
+            ("etap_gui", "ETAP GUI Computer-Use Agent Automation"),
+            ("generative_design", "Generative Topology Synthesis"),
+            ("ahmed_etap_orchestration", "Multi-Agent Orchestration Agent"),
+        ]
         if jwt_token:
-            r_gated = client.post(
-                f"{base_url}/api/v1/studies/run",
-                json={"study_type": "scada", "system": {}, "parameters": {}},
-                headers=auth_headers,
-            )
-            stage5["guards"]["policy_gated_scada"] = {"status_code": int(r_gated.status_code)}
-            if r_gated.status_code == 403:
-                print("  ✓ Policy-Gated Capability ('scada'): Strictly Protected with HTTP 403")
-            else:
-                guards_ok = False
-                print(f"  ✗ Policy-Gated Capability NOT 403 (got {r_gated.status_code})")
-                report["defects_encountered"].append(f"Policy-gated study returned {r_gated.status_code}")
+            for gid, gname in gated_capabilities:
+                p_data = CAPABILITY_PAYLOADS.get(gid, {})
+                g_payload = {
+                    "study_type": gid,
+                    "system": p_data.get("system", {}),
+                    "parameters": p_data.get("parameters", {}),
+                }
+                r_gated = client.post(
+                    f"{base_url}/api/v1/studies/run",
+                    json=g_payload,
+                    headers=auth_headers,
+                )
+                stage5["guards"][f"policy_gated_{gid}"] = {"status_code": int(r_gated.status_code)}
+                if r_gated.status_code == 403:
+                    print(f"  ✓ Policy-Gated Capability ('{gid}'): Strictly Protected with HTTP 403")
+                else:
+                    guards_ok = False
+                    print(f"  ✗ Policy-Gated Capability '{gid}' NOT 403 (got {r_gated.status_code})")
+                    report["defects_encountered"].append(f"Policy-gated capability '{gid}' returned {r_gated.status_code}")
         else:
-            stage5["guards"]["policy_gated_scada"] = {"skipped": "unauthenticated"}
+            for gid, _ in gated_capabilities:
+                stage5["guards"][f"policy_gated_{gid}"] = {"skipped": "unauthenticated"}
 
         stage5["status"] = "PASS" if guards_ok else "FAIL"
     except Exception as exc:
@@ -757,7 +777,34 @@ def verify_deployed_ui_build_identity(target_url: str) -> Tuple[bool, str, Optio
             if bundle_resp.status_code != 200:
                 return (False, f"Bundle {bundle_path} returned HTTP {bundle_resp.status_code}", bundle_url)
             bundle_text = bundle_resp.text
-            if "Educational screening tool" not in bundle_text and "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" not in bundle_text:
+            disclaimer_found = (
+                "Educational screening tool" in bundle_text
+                or "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" in bundle_text
+            )
+
+            # If not in main index chunk, inspect referenced code-split chunks (e.g. studyCategories, StudyRun)
+            if not disclaimer_found:
+                chunk_matches = re.findall(r'[\'"](assets/[a-zA-Z0-9_\-]+\.js)[\'"]', bundle_text)
+                relevant_chunks = [
+                    c for c in chunk_matches
+                    if any(k in c.lower() for k in ["study", "arc", "categories"])
+                ]
+                for chunk_rel in relevant_chunks:
+                    c_url = f"{target_url.rstrip('/')}/{chunk_rel}"
+                    try:
+                        c_resp = client.get(c_url)
+                        if c_resp.status_code == 200 and (
+                            "Educational screening tool" in c_resp.text
+                            or "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" in c_resp.text
+                        ):
+                            disclaimer_found = True
+                            bundle_url = c_url
+                            bundle_path = "/" + chunk_rel
+                            break
+                    except Exception:
+                        pass
+
+            if not disclaimer_found:
                 return (
                     False,
                     f"Deployed bundle {bundle_path} does not contain updated Arc Flash educational screening disclaimer",
@@ -936,7 +983,7 @@ def evaluate_playwright_ui_gate(
         evidence["failure_reasons"].append("Playwright reported 0 expected tests in suite.")
         return evidence
 
-    EXPECTED_BASELINE_TESTS = 37
+    EXPECTED_BASELINE_TESTS = 38
     if expected != EXPECTED_BASELINE_TESTS:
         evidence["verdict"] = "BLOCKED_UI_SUITE_SIZE_MISMATCH"
         evidence["failure_reasons"].append(
@@ -1141,9 +1188,14 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         ("short_circuit", "القصر المتماثل (Short Circuit)", "IEC 60909 (Ik'' & Ip)", "حساب تيارات العطل بدقة"),
         ("arc_flash", "الوميض القوسي (Arc Flash)", "IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)", "نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية"),
         ("protection_coordination", "تنسيق الوقاية (Protection)", "IEC 60255 (Inverse Relay)", "زمن الفصل والانتقائية"),
-        ("motor_starting", "بدء تشغيل المحركات (Motor Start)", "IEEE 399 (Voltage Dip)", "هبوط الجهد وتيار البدء"),
         ("harmonic_analysis", "التحليل التوافقي (Harmonics)", "IEEE 519 (THD & Orders)", "تشوه الجهد التوافقي"),
         ("optimal_power_flow", "السريان الأمثل (OPF)", "IEEE 3002.7 (Loss Minimization)", "التحسين الاقتصادي"),
+        ("motor_starting", "بدء تشغيل المحركات (Motor Start)", "IEEE 399 (Voltage Dip)", "هبوط الجهد وتيار البدء"),
+        ("transient_stability", "الاستقرار العابر (Transient Stability)", "IEEE 399 (Dynamic Simulation)", "محاكاة الاستقرار الديناميكي"),
+        ("cable_sizing", "تحديد مقاطع الكابلات (Cable Sizing)", "IEC 60364 (Ampacity & Drop)", "التحقق من سعة التيار وهبوط الجهد"),
+        ("earth_grid", "شبكة التأريض (Earth Grid)", "IEEE 80 (Mesh & Touch Voltage)", "حساب جهود الخطوة واللمس"),
+        ("renewable_integration", "الطاقة المتجددة (Renewables)", "IEEE 1547 (PV & Wind Integration)", "دمج الطاقة المتجددة"),
+        ("battery_storage", "تخزين الطاقة (BESS)", "IEC 62933 (BESS Sizing & Dispatch)", "تحسين حجم وتفريغ البطاريات"),
         ("etap_expert", "خبير ETAP الذكي (ETAP Expert)", "ETAP Knowledge Base (Rule-based)", "إرشادات المطابقة والضبط"),
     ]
 
@@ -1161,7 +1213,7 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
         blocked = [sid for sid, *_ in study_catalog if str(s_dict.get(sid, {}).get("status", "")).startswith("BLOCKED")]
         failed = [sid for sid, *_ in study_catalog if s_dict.get(sid, {}).get("status") not in ("PASS",) and not str(s_dict.get(sid, {}).get("status", "")).startswith("BLOCKED")]
         if passed == total and st == "PASS":
-            return "PASS (جميع الدراسات الثماني)"
+            return f"PASS (جميع الدراسات الـ {total})"
 
         breakdown = []
         if blocked:
