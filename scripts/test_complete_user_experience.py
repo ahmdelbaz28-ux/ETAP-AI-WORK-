@@ -78,8 +78,8 @@ def sanitize_diagnostic_message(msg: Any) -> str:
     return text.replace("\r", " ").replace("\n", " ").strip()
 
 
-def check_worktree_clean(repo_root: Path) -> Tuple[bool, str]:
-    """Check if git working tree is clean. Returns (is_clean, porcelain_output)."""
+def check_worktree_clean(repo_root: Path, output_file: Optional[str] = None) -> Tuple[bool, str]:
+    """Check if git working tree is clean of application code changes. Returns (is_clean, porcelain_output)."""
     try:
         res = subprocess.run(
             ["git", "status", "--porcelain"],
@@ -88,7 +88,29 @@ def check_worktree_clean(repo_root: Path) -> Tuple[bool, str]:
             text=True,
             check=True,
         )
-        status_text = res.stdout.strip()
+        allowed_generated_suffixes = {
+            "ui/playwright-results.json",
+            "ui/playwright-results.xml",
+            "ui/test-results/.last-run.json",
+            "docs/complete_user_experience_report.json",
+            "docs/complete_user_experience_report.md",
+        }
+        if output_file:
+            clean_out = str(output_file).replace("\\", "/").lstrip("./")
+            allowed_generated_suffixes.add(clean_out)
+            allowed_generated_suffixes.add(str(Path(clean_out).with_suffix(".md")).replace("\\", "/"))
+
+        dirty_lines = []
+        for line in res.stdout.splitlines():
+            line_str = line.strip()
+            if not line_str:
+                continue
+            file_part = line_str.split(None, 1)[-1].replace("\\", "/").strip('"')
+            if any(file_part.endswith(suffix) or suffix in file_part for suffix in allowed_generated_suffixes):
+                continue
+            dirty_lines.append(line_str)
+
+        status_text = "\n".join(dirty_lines).strip()
         return (not bool(status_text), status_text)
     except Exception as exc:
         return (False, f"git status failed: {exc}")
@@ -1427,7 +1449,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     }
 
     # Enforce clean working tree provenance
-    is_clean, porcelain = check_worktree_clean(REPO_ROOT)
+    is_clean, porcelain = check_worktree_clean(REPO_ROOT, args.output)
     allow_dirty = args.allow_dirty or bool(os.getenv("ALLOW_DIRTY_WORKTREE"))
     if not is_clean and not allow_dirty:
         results["overall_status"] = "BLOCKED"
