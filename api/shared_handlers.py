@@ -18,10 +18,12 @@ Design principles
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import os
 import time
+import uuid
 from datetime import datetime, timezone
 
 UTC = timezone.utc  # noqa: UP017
@@ -389,23 +391,64 @@ def verify_api_key(
     # sync and ``_is_token_blacklisted`` is async. The downstream dependency
     # handles the blacklist check for JWT-authenticated requests.
     auth_header = request.headers.get("authorization") or ""
+    bearer_exc: Optional[HTTPException] = None
     if auth_header.lower().startswith("bearer "):
         # Validate the JWT here to prevent bypass with any "bearer " string.
-        # Import locally to avoid circular imports.
         try:
             from api.dependencies import _validate_jwt_access_token_sync
 
             token = auth_header[7:].strip()  # Remove "Bearer " prefix
             _validate_jwt_access_token_sync(token, require_sub=False)
             return
-        except HTTPException:
-            # Invalid/expired JWT or non-access token — fall through to API key check
-            pass
+        except HTTPException as exc:
+            bearer_exc = exc
         except Exception:
             pass  # SECURITY: Intentional — JWT optional, API key is the fallback
 
     provided = request.headers.get("x-api-key") or ""
     if not hmac.compare_digest(provided, expected_key):
+        # If the caller presented a Bearer token that was specifically rejected (e.g. revoked),
+        # surface the Bearer token failure rather than masking it behind a missing API key error.
+        if bearer_exc is not None:
+            raise bearer_exc
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+
+async def verify_api_key_async(
+    request: Request,
+    *,
+    env_var: str = "HF_API_KEY",
+    skip_paths: frozenset[str] | None = None,
+) -> None:
+    """Async variant of verify_api_key for ASGI middleware that checks async revocation."""
+    expected_key = os.environ.get(env_var, "")
+    _skip = skip_paths if skip_paths is not None else PUBLIC_PATHS
+    if not expected_key:
+        _env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
+        if _env not in ("development", "dev", "local") and request.url.path not in _skip:
+            raise HTTPException(status_code=401, detail="API key not configured")
+        return
+    if request.url.path in _skip:
+        return
+
+    auth_header = request.headers.get("authorization") or ""
+    bearer_exc: Optional[HTTPException] = None
+    if auth_header.lower().startswith("bearer "):
+        try:
+            from api.dependencies import _validate_jwt_access_token
+
+            token = auth_header[7:].strip()
+            await _validate_jwt_access_token(token, require_sub=False)
+            return
+        except HTTPException as exc:
+            bearer_exc = exc
+        except Exception:
+            pass
+
+    provided = request.headers.get("x-api-key") or ""
+    if not hmac.compare_digest(provided, expected_key):
+        if bearer_exc is not None:
+            raise bearer_exc
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 
@@ -596,90 +639,11 @@ def sanitize_result(obj: Any) -> Any:
 # Study execution (lightweight — no Redis / Celery / cache)
 # ---------------------------------------------------------------------------
 
+_STUDY_SEMAPHORE = asyncio.Semaphore(int(os.environ.get("MAX_CONCURRENT_STUDIES", "8")))
 
-def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
-    study_type: str,
-    system: dict[str, Any],
-    parameters: dict[str, Any],
-    user: Optional[CurrentUser] = None,
-    api_key: Optional[str] = None,
-) -> dict[str, Any]:
-    """Execute an engineering study with **no** external service dependencies.
 
-    This is the lightweight counterpart of the full study runner in
-    ``api/studies.py``.  It handles:
-
-    * ``etap_expert`` / ``etap_gui`` — agent-based, no numerical engine needed
-    * ``load_flow`` — native engine if available, graceful fallback otherwise
-    * All other types — queued response with a helpful note
-
-    Returns
-    -------
-    dict
-        A response payload ready to be returned from a FastAPI endpoint.
-    """
-    # -- Validate study type ------------------------------------------------
-    if study_type not in STUDY_TYPES:
-        return {
-            "error": f"Unknown study_type '{study_type}'",
-            "valid_types": STUDY_TYPES,
-            "_status": 400,
-        }
-
-    # -- Validate mandatory question for interactive agents -----------------
-    if study_type in ("etap_expert", "etap_gui"):
-        question = str(parameters.get("question", "")).strip()
-        if not question:
-            return {
-                "error": f"'question' field is required for study_type='{study_type}'",
-                "_status": 400,
-            }
-
-    # -- Canonical Execution Gateway (Phase 2 Canonical Delegation) ---------
-    from services.execution_orchestrator import get_execution_orchestrator
-    from services.execution_request import ExecutionRequest
-    from services.study_service import _run_async
-
-    # Derive effective user and tenant identity from verified server-side authentication context
-    if user and getattr(user, "user_id", None):
-        eff_user = str(user.user_id).strip()
-        eff_tenant = str(getattr(user, "tenant_id", "") or "").strip() or "default"
-        eff_role = str(getattr(user, "role", "engineer"))
-    elif api_key:
-        import hashlib
-
-        key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
-        eff_user = f"service_principal:{key_hash}"
-        eff_tenant = f"service_tenant_{key_hash[:8]}"
-        eff_role = "service_principal"
-    else:
-        eff_user = "service_principal:hf_space"
-        eff_tenant = "hf_space_tenant"
-        eff_role = "engineer"
-
-    req = ExecutionRequest(
-        capability_id=study_type,
-        tenant_id=eff_tenant,
-        user_id=eff_user,
-        user_role=eff_role,
-        input={"system": system, "parameters": parameters},
-        metadata={"deployment": "hf_space", "caller": "run_study_lightweight"},
-    )
-    orchestrator = get_execution_orchestrator()
-
-    try:
-        canonical_res = _run_async(orchestrator.execute(req))
-    except Exception as exc:
-        logger.exception("HF Space canonical execution failed for %s: %s", study_type, exc)
-        engine_error = "Load flow computation failed"
-        return {
-            "error": f"Study '{study_type}' encountered an error: {exc}",
-            "engine_note": engine_error,
-            "status": "failed",
-            "study_type": study_type,
-            "_status": 500,
-        }
-
+def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dict[str, Any]:
+    """Format canonical ExecutionResult into the standardized public API response dictionary."""
     ref_prefix = "ETAP-EXPERT" if study_type == "etap_expert" else ("ETAP-GUI" if study_type == "etap_gui" else "STUDY")
     response: dict[str, Any] = {
         "study_type": study_type,
@@ -723,8 +687,7 @@ def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
     err_lower = err_msg.lower()
 
     # Classification at API boundary:
-    # Client validation errors (ValidationError, MISSING_REQUIRED_SYSTEM_DATA, non-existent bus/load/line,
-    # duplicate loads, invalid parameters, unit normalization error) -> HTTP 422
+    # Client validation errors -> HTTP 422
     rejection_reason = (
         getattr(canonical_res, "provenance", {}).get("rejection_reason", "")
         if isinstance(getattr(canonical_res, "provenance", None), dict)
@@ -769,12 +732,140 @@ def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
         response["error"] = err_msg
         response["_status"] = 503
     else:
+        error_id = f"err_{uuid.uuid4().hex[:12]}"
+        logger.error(
+            "Canonical study execution internal failure for %s [error_id=%s]: %s",
+            study_type,
+            error_id,
+            err_msg,
+        )
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = err_msg
+        response["error"] = f"Calculation failed during '{study_type}' execution. Reference error ID: {error_id}"
+        response["error_id"] = error_id
         response["_status"] = 500
 
     return response
+
+
+async def run_study_lightweight_async(
+    study_type: str,
+    system: dict[str, Any],
+    parameters: dict[str, Any],
+    user: Optional[CurrentUser] = None,
+    api_key: Optional[str] = None,
+) -> dict[str, Any]:
+    """Execute an engineering study asynchronously with non-blocking event-loop dispatch."""
+    # -- Validate study type ------------------------------------------------
+    if study_type not in STUDY_TYPES:
+        return {
+            "error": f"Unknown study_type '{study_type}'",
+            "valid_types": STUDY_TYPES,
+            "_status": 400,
+        }
+
+    # -- Validate mandatory question for interactive agents -----------------
+    if study_type in ("etap_expert", "etap_gui"):
+        question = str(parameters.get("question", "")).strip()
+        if not question:
+            return {
+                "error": f"'question' field is required for study_type='{study_type}'",
+                "_status": 400,
+            }
+
+    from api.environment import auth_disabled_allowed
+
+    # Derive effective user and tenant identity from verified server-side authentication context
+    if user and getattr(user, "user_id", None):
+        eff_user = str(user.user_id).strip()
+        eff_tenant = str(getattr(user, "tenant_id", "") or "").strip() or "default"
+        eff_role = str(getattr(user, "role", "engineer"))
+    elif api_key:
+        expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("HF_API_KEY", "")
+        if not expected_key or not hmac.compare_digest(str(api_key), expected_key):
+            if not auth_disabled_allowed():
+                return {
+                    "error": "Invalid API key provided for study execution",
+                    "status": "failed",
+                    "_status": 401,
+                }
+        import hashlib
+
+        key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
+        eff_user = f"service_principal:{key_hash}"
+        eff_tenant = f"service_tenant_{key_hash[:8]}"
+        eff_role = "service_principal"
+    else:
+        if auth_disabled_allowed():
+            eff_user = "service_principal:dev_test"
+            eff_tenant = "service_tenant_dev"
+            eff_role = "engineer"
+        else:
+            return {
+                "error": "Authentication required: valid JWT user session or trusted API-key service identity mandatory",
+                "status": "failed",
+                "_status": 401,
+            }
+
+    from services.execution_orchestrator import get_execution_orchestrator
+    from services.execution_request import ExecutionRequest
+
+    req = ExecutionRequest(
+        capability_id=study_type,
+        tenant_id=eff_tenant,
+        user_id=eff_user,
+        user_role=eff_role,
+        input={"system": system, "parameters": parameters},
+        metadata={"deployment": "hf_space", "caller": "run_study_lightweight_async"},
+    )
+    orchestrator = get_execution_orchestrator()
+
+    try:
+        async with asyncio.timeout(30.0):
+            async with _STUDY_SEMAPHORE:
+                canonical_res = await orchestrator.execute(req)
+    except TimeoutError:
+        logger.warning("Study concurrency limit reached; request for %s timed out waiting for execution slot", study_type)
+        return {
+            "error": "Server is under high calculation load; please retry shortly",
+            "status": "failed",
+            "_status": 503,
+        }
+    except Exception as exc:
+        error_id = f"err_{uuid.uuid4().hex[:12]}"
+        logger.exception("HF Space canonical execution failed for %s [error_id=%s]: %s", study_type, error_id, exc)
+        return {
+            "error": f"Internal execution failure during '{study_type}' calculation. Reference error ID: {error_id}",
+            "error_id": error_id,
+            "status": "failed",
+            "study_type": study_type,
+            "_status": 500,
+        }
+
+    return _format_canonical_study_response(study_type, canonical_res)
+
+
+def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
+    study_type: str,
+    system: dict[str, Any],
+    parameters: dict[str, Any],
+    user: Optional[CurrentUser] = None,
+    api_key: Optional[str] = None,
+) -> dict[str, Any]:
+    """Execute an engineering study with **no** external service dependencies (synchronous interface)."""
+    coro = run_study_lightweight_async(study_type, system, parameters, user=user, api_key=api_key)
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop and loop.is_running():
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(asyncio.run, coro)
+            return future.result()
+    else:
+        return asyncio.run(coro)
 
 
 # ---------------------------------------------------------------------------
