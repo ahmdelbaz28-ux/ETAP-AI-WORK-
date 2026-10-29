@@ -428,7 +428,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                     "webServer": {"command": "npm run dev", "port": 5173},
                     "metadata": {"targetUrl": "https://etap-ai-work-staging.vercel.app"},
                 },
-                "stats": {"expected": 37, "unexpected": 0, "skipped": 0},
+                "stats": {"expected": 38, "unexpected": 0, "skipped": 0},
             }
             p.write_text(json.dumps(data), encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
@@ -445,7 +445,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                     "webServer": None,
                     "metadata": {"targetUrl": "http://localhost:5173"},
                 },
-                "stats": {"expected": 37, "unexpected": 0, "skipped": 0},
+                "stats": {"expected": 38, "unexpected": 0, "skipped": 0},
             }
             p.write_text(json.dumps(data), encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
@@ -462,7 +462,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                     "webServer": None,
                     "metadata": {"targetUrl": "https://other-deployment.vercel.app"},
                 },
-                "stats": {"expected": 37, "unexpected": 0, "skipped": 0},
+                "stats": {"expected": 38, "unexpected": 0, "skipped": 0},
             }
             p.write_text(json.dumps(data), encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
@@ -484,7 +484,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": now_iso,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 1,
                     "skipped": 0,
                     "flaky": 0,
@@ -510,7 +510,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": now_iso,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 1,
                     "flaky": 0,
@@ -534,7 +534,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
@@ -546,7 +546,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
             self.assertEqual(evidence["verdict"], "BLOCKED_UI_NO_WEBSERVER_FLAG_MISSING")
 
     def test_suite_size_mismatch_blocks_gate(self):
-        """Test suite size differing from expected baseline (37) must fail closed with BLOCKED_UI_SUITE_SIZE_MISMATCH."""
+        """Test suite size differing from expected baseline (38) must fail closed with BLOCKED_UI_SUITE_SIZE_MISMATCH."""
         with tempfile.TemporaryDirectory() as tmpdir:
             p = Path(tmpdir) / "wrong_size.json"
             data = {
@@ -559,7 +559,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "expected": 36,
+                    "expected": 37,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
@@ -584,7 +584,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 },
                 "stats": {
                     "startTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 1,
@@ -611,7 +611,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 "stats": {
                     "startTime": stale_dt.isoformat(),
                     "duration": 60000.0,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
@@ -638,7 +638,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 "stats": {
                     "startTime": future_dt.isoformat(),
                     "duration": 60000.0,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
@@ -666,14 +666,14 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 "stats": {
                     "startTime": now_iso,
                     "duration": 60000.0,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
                 },
             }
             p_json.write_text(json.dumps(data), encoding="utf-8")
-            p_xml.write_text('<testsuites tests="36" failures="0" skipped="0" errors="0"></testsuites>', encoding="utf-8")
+            p_xml.write_text('<testsuites tests="37" failures="0" skipped="0" errors="0"></testsuites>', encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p_json)
             self.assertFalse(evidence["passed_gate"])
             self.assertEqual(evidence["verdict"], "BLOCKED_UI_REPORT_DISCREPANCY")
@@ -682,6 +682,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
         """Valid Playwright evidence against staging UI must pass gate."""
         with tempfile.TemporaryDirectory() as tmpdir:
             p = Path(tmpdir) / "valid.json"
+            p_xml = Path(tmpdir) / "valid.xml"
             now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
             data = {
                 "config": {
@@ -695,18 +696,19 @@ class TestUIAcceptanceGating(unittest.TestCase):
                 "stats": {
                     "startTime": now_iso,
                     "duration": 60000.0,
-                    "expected": 37,
+                    "expected": 38,
                     "unexpected": 0,
                     "skipped": 0,
                     "flaky": 0,
                 },
             }
             p.write_text(json.dumps(data), encoding="utf-8")
+            p_xml.write_text('<testsuites tests="38" failures="0" skipped="0" errors="0"></testsuites>', encoding="utf-8")
             evidence = evaluate_playwright_ui_gate(p)
             self.assertTrue(evidence["passed_gate"])
             self.assertEqual(evidence["status"], "PASS")
             self.assertEqual(evidence["verdict"], "VERIFIED_UI_ACCEPTANCE_PASS")
-            self.assertEqual(evidence["test_counts"]["expected"], 37)
+            self.assertEqual(evidence["test_counts"]["expected"], 38)
             self.assertEqual(evidence["test_counts"]["unexpected"], 0)
             self.assertEqual(evidence["test_counts"]["skipped"], 0)
 
@@ -741,7 +743,7 @@ class TestUIAcceptanceGating(unittest.TestCase):
             "start_time": "2026-10-28T10:00:00.000Z",
             "end_time": "2026-10-28T10:01:00.000Z",
             "duration_seconds": 60.0,
-            "test_counts": {"expected": 36, "unexpected": 1, "skipped": 0, "flaky": 0, "total": 37},
+            "test_counts": {"expected": 37, "unexpected": 1, "skipped": 0, "flaky": 0, "total": 38},
             "json_artifact": "ui/playwright-results.json",
             "junit_artifact": None,
             "failure_reasons": ["1 unexpected test failure"],

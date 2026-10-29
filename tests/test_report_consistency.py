@@ -40,7 +40,7 @@ def make_mock_results(
     include_worker: bool = True,
 ) -> Dict[str, Any]:
     if ui_counts is None:
-        ui_counts = {"expected": 37, "unexpected": 0, "skipped": 0, "flaky": 0, "total": 37}
+        ui_counts = {"expected": 38, "unexpected": 0, "skipped": 0, "flaky": 0, "total": 38}
     if ui_reasons is None:
         ui_reasons = []
 
@@ -52,6 +52,11 @@ def make_mock_results(
         "motor_starting": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
         "harmonic_analysis": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
         "optimal_power_flow": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
+        "transient_stability": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
+        "cable_sizing": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
+        "earth_grid": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
+        "renewable_integration": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
+        "battery_storage": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
         "etap_expert": {"status": "PASS", "duration_sec": 1.0, "data_summary": "verified"},
     }
     if study_statuses:
@@ -282,10 +287,10 @@ class TestReportConsistency(unittest.TestCase):
             "| - الوميض القوسي (Arc Flash) | IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية | BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED | BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED | **BLOCKED_ARC_FLASH_DISCLAIMER_NOT_RETURNED** |",
             md,
         )
-        # Stage 3 row must show FAIL summary, not PASS (جميع الدراسات الثماني)
-        self.assertIn("FAIL (7/8 Passed, 1 BLOCKED)", md)
-        self.assertNotIn("PASS (جميع الدراسات الثماني)", md)
-        self.assertIn("| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | FAIL (7/8 Passed, 1 BLOCKED) | FAIL (7/8 Passed, 1 BLOCKED) | **FAIL** |", md)
+        # Stage 3 row must show FAIL summary, not PASS (جميع الدراسات)
+        self.assertIn("FAIL (12/13 Passed, 1 BLOCKED)", md)
+        self.assertNotIn("PASS (13/13 Passed)", md)
+        self.assertIn("| **3. دراسات القوى والشبكات** | `POST /api/v1/studies/run` | HTTP 200, `success: true` لجميع الدراسات | FAIL (12/13 Passed, 1 BLOCKED) | FAIL (12/13 Passed, 1 BLOCKED) | **FAIL** |", md)
         # Top-level readiness must be NO-GO
         self.assertIn("**NO-GO**", md)
         self.assertNotIn("مقبول لبيئة Staging", md)
@@ -316,7 +321,7 @@ class TestReportConsistency(unittest.TestCase):
         data = make_mock_results(
             ui_verdict="BLOCKED_UI_BUILD_IDENTITY_UNVERIFIED",
             ui_passed_gate=False,
-            ui_counts={"expected": 37, "unexpected": 0, "skipped": 0, "flaky": 0, "total": 37},
+            ui_counts={"expected": 38, "unexpected": 0, "skipped": 0, "flaky": 0, "total": 38},
             ui_reasons=["Deployed UI build identity unverified: missing commit SHA."],
             release_readiness="NO-GO",
             all_mandatory_gates_passed=False,
@@ -325,7 +330,7 @@ class TestReportConsistency(unittest.TestCase):
 
         self.assertIn("BLOCKED_UI_BUILD_IDENTITY_UNVERIFIED", md)
         self.assertIn("**BLOCKED_UI_BUILD_IDENTITY_UNVERIFIED**", md)
-        self.assertNotIn("PASS (37/37 PASSED", md)
+        self.assertNotIn("PASS (38/38 PASSED", md)
         self.assertIn("**NO-GO**", md)
 
     def test_regression_study_returning_fail_or_blocked(self):
@@ -342,8 +347,8 @@ class TestReportConsistency(unittest.TestCase):
             "| - القصر المتماثل (Short Circuit) | IEC 60909 (Ik'' & Ip) | حساب تيارات العطل بدقة | FAIL | FAIL | **FAIL** |",
             md,
         )
-        self.assertIn("FAIL (7/8 Passed, 1 FAILED)", md)
-        self.assertNotIn("PASS (جميع الدراسات الثماني)", md)
+        self.assertIn("FAIL (12/13 Passed, 1 FAILED)", md)
+        self.assertNotIn("PASS (13/13 Passed)", md)
         self.assertIn("**NO-GO**", md)
 
     def test_regression_mandatory_gate_no_go_while_subsystems_pass(self):
@@ -360,8 +365,8 @@ class TestReportConsistency(unittest.TestCase):
 
         self.assertIn("ACTIVE_STAGING_DEPLOYMENT_DIFFERS_FROM_CANDIDATE", md)
         # Passing studies and passing UI are reported as passing in their rows
-        self.assertIn("PASS (جميع الدراسات الثماني)", md)
-        self.assertIn("PASS (37/37 PASSED over 60.0s)", md)
+        self.assertIn("PASS (جميع الدراسات الـ 13)", md)
+        self.assertIn("PASS (38/38 PASSED over 60.0s)", md)
         # Overall launch readiness is strictly NO-GO and not marked acceptable
         self.assertIn("**NO-GO**", md)
         self.assertNotIn("مقبول لبيئة Staging", md)
@@ -375,8 +380,8 @@ class TestReportConsistency(unittest.TestCase):
         md = generate_markdown_report_from_json(data)
 
         self.assertIn("**GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)", md)
-        self.assertIn("PASS (جميع الدراسات الثماني)", md)
-        self.assertIn("PASS (37/37 PASSED over 60.0s)", md)
+        self.assertIn("PASS (جميع الدراسات الـ 13)", md)
+        self.assertIn("PASS (38/38 PASSED over 60.0s)", md)
         self.assertNotIn("BLOCKED", md)
         self.assertNotIn("FAIL", md)
 
