@@ -42,8 +42,36 @@ UTC = timezone.utc  # noqa: UP017
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
 
+from api.database import Base, get_db
 from api.dependencies import CurrentUser, get_api_key, get_current_user_from_header
+
+GATED_CAPABILITY_KEYS: frozenset[str] = frozenset({
+    "scada",
+    "digital_twin",
+    "etap_gui",
+    "generative_design",
+    "ahmed_etap_orchestration",
+})
+
+
+class FeatureFlagRecord(Base):
+    """Database model for durable PostgreSQL feature flag persistence."""
+
+    __tablename__ = "feature_flags"
+    __table_args__ = {"extend_existing": True}
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="beta", nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    rollout_percentage: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
 
 router = APIRouter(prefix="/api/v1/feature-flags", tags=["feature-flags"])
 
@@ -540,6 +568,29 @@ def _apply_flag_patch(
     return old_value
 
 
+async def _load_flags_from_db(db: AsyncSession) -> dict[str, dict[str, Any]]:
+    """Query DB for feature flags and overlay them onto loaded defaults."""
+    try:
+        res = await db.execute(select(FeatureFlagRecord))
+        records = res.scalars().all()
+        if not records:
+            return _load_flags()
+        flags = _load_flags()
+        for r in records:
+            if r.key in flags:
+                flags[r.key]["enabled"] = bool(r.enabled)
+                flags[r.key]["status"] = str(r.status)
+                if r.description:
+                    flags[r.key]["description"] = str(r.description)
+                flags[r.key]["rollout_percentage"] = int(r.rollout_percentage)
+                if r.updated_at:
+                    flags[r.key]["updated_at"] = r.updated_at.isoformat()
+        return flags
+    except Exception as exc:
+        logger.warning("Could not read feature_flags table from DB: %s; using local cache", exc)
+        return _load_flags()
+
+
 # ─── Endpoints ───────────────────────────────────────────────────────────
 @router.get("", dependencies=[Depends(_require_permission("feature_flags", "read"))])
 @router.get(
@@ -547,11 +598,11 @@ def _apply_flag_patch(
     dependencies=[Depends(_require_permission("feature_flags", "read"))],
     include_in_schema=False,
 )
-async def list_feature_flags(request: Request):
+async def list_feature_flags(request: Request, db: AsyncSession = Depends(get_db)):
     """List all feature flags with their effective state for the current ENV."""
     trace_id = getattr(request.state, "trace_id", "unknown")
     env = _get_current_env()
-    flags = _load_flags()
+    flags = await _load_flags_from_db(db)
     items = [_format_flag_item(k, v, env) for k, v in flags.items()]
     return JSONResponse(
         content={
@@ -566,10 +617,10 @@ async def list_feature_flags(request: Request):
 
 
 @router.get("/{key}", dependencies=[Depends(_require_permission("feature_flags", "read"))])
-async def get_feature_flag(request: Request, key: str):
+async def get_feature_flag(request: Request, key: str, db: AsyncSession = Depends(get_db)):
     """Return a single feature flag by key."""
     trace_id = getattr(request.state, "trace_id", "unknown")
-    flags = _load_flags()
+    flags = await _load_flags_from_db(db)
     if key not in flags:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -594,8 +645,16 @@ async def update_feature_flag(
     key: str,
     payload: FeatureFlagPatch,
     _admin: Annotated[CurrentUser, Depends(_require_admin())],
+    db: AsyncSession = Depends(get_db),
 ):
-    """Toggle or update a feature flag."""
+    """Toggle or update a feature flag with durable PostgreSQL persistence and policy-gate enforcement."""
+    # Fail-closed policy gate: gated features must never be enabled via runtime API
+    if key in GATED_CAPABILITY_KEYS and payload.enabled is True:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"POLICY_DENIED: Capability '{key}' is policy-gated and cannot be enabled via runtime feature-flags API.",
+        )
+
     trace_id = getattr(request.state, "trace_id", "unknown")
     with _acquire_flags_lock():
         flags = _load_flags()
@@ -605,10 +664,42 @@ async def update_feature_flag(
                 detail=f"Feature flag '{key}' not found",
             )
         old_value = _apply_flag_patch(flags, key, payload)
+
+        # Durable PostgreSQL persistence
+        try:
+            record = await db.get(FeatureFlagRecord, key)
+            if record is None:
+                record = FeatureFlagRecord(
+                    key=key,
+                    enabled=bool(flags[key].get("enabled", False)),
+                    status=str(flags[key].get("status", "beta")),
+                    description=str(flags[key].get("description", "")),
+                    rollout_percentage=int(flags[key].get("rollout_percentage", 0)),
+                    updated_at=datetime.now(UTC),
+                    updated_by=_admin.user_id if hasattr(_admin, "user_id") else "admin",
+                )
+                db.add(record)
+            else:
+                if payload.enabled is not None:
+                    record.enabled = bool(payload.enabled)
+                if payload.status is not None:
+                    record.status = str(payload.status)
+                record.updated_at = datetime.now(UTC)
+                record.updated_by = _admin.user_id if hasattr(_admin, "user_id") else "admin"
+            await db.commit()
+        except Exception as db_exc:
+            await db.rollback()
+            logger.error("Failed to persist feature flag update to database for %s: %s", key, db_exc)
+            if not _is_dev_test_env():
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to persist feature flag update to durable database",
+                ) from db_exc
+
         try:
             _save_flags(flags)
         except Exception as e:
-            logger.error("Failed to persist feature flag update: %s", e)
+            logger.error("Failed to persist feature flag update to disk: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to persist feature flag update: {e}",
@@ -636,3 +727,4 @@ async def update_feature_flag(
             "trace_id": trace_id,
         }
     )
+

@@ -213,6 +213,19 @@ def _validate_jwt_access_token_sync(
             detail="Invalid token payload",
         )
 
+    jti = payload.get("jti")
+    if jti:
+        try:
+            from api.auth import _is_token_blacklisted_sync
+
+            if _is_token_blacklisted_sync(jti):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Token has been revoked",
+                )
+        except ImportError:
+            pass
+
     return payload
 
 
@@ -334,6 +347,7 @@ async def get_current_user_from_header(
 
 
 async def get_optional_current_user_from_header(
+    request: Request,
     db: AsyncSession = Depends(get_db),  # noqa: B008
     authorization: str = Header(default="", alias="Authorization"),
 ) -> Optional[CurrentUser]:
@@ -355,10 +369,11 @@ async def get_optional_current_user_from_header(
         return None
     try:
         return await get_current_user(db=db, authorization=authorization)
-    except HTTPException:
-        # Invalid/expired/revoked token — the request may still be authorized
-        # via X-API-Key (validated by get_api_key); it just has no user
-        # identity, so no audit attribution is recorded.
+    except HTTPException as exc:
+        # Invalid/expired/revoked token — record error on request state so downstream
+        # endpoints know an invalid user token was attempted.
+        if hasattr(request, "state"):
+            request.state.bearer_auth_error = exc
         return None
 
 
