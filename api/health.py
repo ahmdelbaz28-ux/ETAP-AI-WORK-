@@ -152,10 +152,15 @@ async def readyz() -> Dict[str, object]:
         checks["redis"] = f"fail: {type(exc).__name__}: {exc}"
     # Schema check (FIX-27)
     try:
-        from api.database_migrations import get_head_revision
+        from api.database_migrations import get_current_db_revision_async, get_head_revision
 
         head_rev = get_head_revision()
-        checks["schema_version"] = head_rev or "unknown"
+        current_rev = await get_current_db_revision_async()
+        effective_rev = current_rev or head_rev
+        checks["schema_version"] = effective_rev or "unknown"
+        checks["schema_head"] = head_rev or "unknown"
+        if current_rev:
+            checks["db_migration_revision"] = current_rev
     except Exception as exc:
         checks["schema_version"] = f"unknown: {exc}"
 
@@ -179,17 +184,20 @@ async def readyz() -> Dict[str, object]:
     redis_ok = checks["redis"] == "ok"
     all_ready = db_ok and not redis_failed and (redis_ok or not redis_required)
 
-    # In staging, readiness strictly requires persistent PostgreSQL and approved staging project ref
+    # In staging, readiness strictly requires persistent PostgreSQL, approved staging project ref,
+    # and compatible migration head 017_feature_flags
     if _env == "staging":
         from api.staging_guard import DEFAULT_STAGING_PROJECT_REF, PROD_SUPABASE_PROJECT_REF
 
         db_backend = str(checks.get("db", "")).lower()
         proj_ref = checks.get("project_ref")
+        schema_version = str(checks.get("schema_version", ""))
         if (
             "sqlite" in db_backend
             or "postgres" not in db_backend
             or proj_ref == PROD_SUPABASE_PROJECT_REF
             or proj_ref != DEFAULT_STAGING_PROJECT_REF
+            or not schema_version.startswith("017_feature_flags")
         ):
             all_ready = False
 
