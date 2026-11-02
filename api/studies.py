@@ -18,6 +18,7 @@ that:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import time
@@ -188,7 +189,11 @@ async def _persist_study_result(
     logged and swallowed so study execution semantics are never altered by
     result persistence.
     """
-    tenant_id = (getattr(req.state, "tenant_id", "") or "").strip()
+    tenant_id = (
+        (user.tenant_id if user is not None and getattr(user, "tenant_id", None) else "")
+        or (getattr(req.state, "tenant_id", "") if hasattr(req, "state") else "")
+        or ""
+    ).strip()
     created_by = (user.user_id if user is not None else "").strip() or None
     try:
         from api.results_store import persist_study_result
@@ -215,6 +220,11 @@ async def _persist_study_result(
             "study_result_persist_failed study_type=%s — result_id omitted",
             payload.study_type,
             extra={"trace_id": trace_id},
+        )
+        if result.warnings is None:
+            result.warnings = []
+        result.warnings.append(
+            "PERSISTENCE_WARNING: Calculation completed successfully, but saving results to durable history failed."
         )
 
 
@@ -336,7 +346,52 @@ async def run_study(
         exec_request.metadata["role"] = user_role
 
         orchestrator = get_execution_orchestrator()
-        canonical_res = await orchestrator.execute(exec_request)
+
+        # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, 10s queue wait)
+        from api.shared_handlers import (
+            _STUDY_SEMAPHORE,
+            CAPABILITY_TIMEOUTS,
+            DEFAULT_STUDY_TIMEOUT,
+            STUDY_QUEUE_TIMEOUT,
+        )
+
+        try:
+            async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
+                await _STUDY_SEMAPHORE.acquire()
+        except TimeoutError:
+            logger.warning(
+                "Capacity limit: study queue wait timed out (%ss) for '%s'",
+                STUDY_QUEUE_TIMEOUT,
+                payload.study_type,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Server is under high calculation load; queue wait timed out. Please retry shortly",
+            )
+        except asyncio.CancelledError:
+            logger.info("Study request cancelled by client during queue acquisition for '%s'", payload.study_type)
+            raise
+
+        exec_timeout = CAPABILITY_TIMEOUTS.get(payload.study_type, DEFAULT_STUDY_TIMEOUT)
+        exec_task = asyncio.create_task(orchestrator.execute(exec_request))
+
+        def _release_slot(_):
+            try:
+                _STUDY_SEMAPHORE.release()
+            except Exception:
+                pass
+
+        exec_task.add_done_callback(_release_slot)
+
+        try:
+            async with asyncio.timeout(exec_timeout):
+                canonical_res = await asyncio.shield(exec_task)
+        except TimeoutError:
+            logger.warning("Study execution timed out for '%s' after %ss", payload.study_type, exec_timeout)
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=f"Calculation timed out during '{payload.study_type}' execution (limit: {exec_timeout}s). Please retry shortly.",
+            )
 
         if canonical_res.status == "rejected":
             err_msg = (

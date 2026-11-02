@@ -300,7 +300,7 @@ OptionalUserDep = Annotated[Optional[CurrentUser], Depends(get_optional_current_
 async def list_projects(
     pagination: Annotated[PaginationParams, Depends(pagination_params)],
     db: DbDep,
-    user: OptionalUserDep = None,
+    user: UserDep,
     status_filter: Annotated[
         ProjectStatus | None, Query(alias="status", description="Filter by status")
     ] = None,
@@ -311,23 +311,22 @@ async def list_projects(
     authenticated user's tenant. Non-admin users see only their own
     projects within their tenant. Admins see all projects in their
     tenant. RLS provides additional DB-level enforcement on PostgreSQL.
-    If unauthenticated in web/dev session, returns non-deleted projects.
     """
-    if user:
-        _tenant_filter = Project.tenant_id == user.tenant_id if user.tenant_id else True
-        if user.role == "admin":
-            base_query = select(Project).where(
-                Project.status != ProjectStatus.DELETED,
-                _tenant_filter,
-            )
-        else:
-            base_query = select(Project).where(
-                Project.status != ProjectStatus.DELETED,
-                _tenant_filter,
-                Project.created_by == str(user.user_id),
-            )
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
+    _tenant_filter = Project.tenant_id == effective_tenant
+    if user.role == "admin":
+        base_query = select(Project).where(
+            Project.status != ProjectStatus.DELETED,
+            _tenant_filter,
+        )
     else:
-        base_query = select(Project).where(Project.status != ProjectStatus.DELETED)
+        base_query = select(Project).where(
+            Project.status != ProjectStatus.DELETED,
+            _tenant_filter,
+            Project.created_by == str(user.user_id),
+        )
 
     if status_filter is not None:
         base_query = base_query.where(Project.status == status_filter.value)
@@ -406,12 +405,12 @@ async def create_project(
 async def get_project(
     project_id: str,
     db: DbDep,
-    user: OptionalUserDep = None,
+    user: UserDep,
 ) -> Any:
     """Return a single project by ID.
 
     Security Fix V-07: Users can only access their own projects.
-    Admins can access any project.
+    Admins can access any project within their tenant.
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
@@ -421,9 +420,12 @@ async def get_project(
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=MSG_PROJECT_DELETED)
 
     # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    if user and user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
+    if project.tenant_id and project.tenant_id != effective_tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user and user.role != "admin" and project.created_by != str(user.user_id):
+    if user.role != "admin" and project.created_by != str(user.user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
 
     return ProjectResponse.model_validate(project)
@@ -450,7 +452,10 @@ async def update_project(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
 
     # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    if user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
+    if project.tenant_id and project.tenant_id != effective_tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
     if user.role != "admin" and project.created_by != str(user.user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
@@ -490,7 +495,10 @@ async def delete_project(
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=MSG_PROJECT_ALREADY_DELETED)
 
     # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    if user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
+    if project.tenant_id and project.tenant_id != effective_tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
     if user.role != "admin" and project.created_by != str(user.user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
