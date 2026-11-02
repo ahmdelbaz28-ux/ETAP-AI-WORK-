@@ -727,6 +727,20 @@ async def _verify_server_approval(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+import concurrent.futures
+
+_MAX_ENGINEERING_WORKERS = int(os.environ.get("MAX_CONCURRENT_STUDIES", "8"))
+_ENGINEERING_THREAD_POOL = concurrent.futures.ThreadPoolExecutor(
+    max_workers=_MAX_ENGINEERING_WORKERS,
+    thread_name_prefix="etap-eng-pool",
+)
+
+
+def _sync_build_and_dispatch(study_executor, study_type, system_input, params):
+    built = _validate_and_build_system(system_input, study_executor)
+    return study_executor._dispatch(study_type, built, params)
+
+
 class NativeEngineeringExecutor(IEngineeringExecutor):
     """Executes native numerical power-system studies via PowerSystemEngine / StudyExecutor."""
 
@@ -752,8 +766,6 @@ class NativeEngineeringExecutor(IEngineeringExecutor):
 
         # Deterministic single execution attempt (NO double-execution fallback)
         try:
-            built_system = _validate_and_build_system(system_input, executor)
-
             loop = None
             try:
                 loop = asyncio.get_running_loop()
@@ -762,10 +774,15 @@ class NativeEngineeringExecutor(IEngineeringExecutor):
 
             if loop is not None and loop.is_running():
                 data = await loop.run_in_executor(
-                    None, executor._dispatch, study_type, built_system, params
+                    _ENGINEERING_THREAD_POOL,
+                    _sync_build_and_dispatch,
+                    executor,
+                    study_type,
+                    system_input,
+                    params,
                 )
             else:
-                data = executor._dispatch(study_type, built_system, params)
+                data = _sync_build_and_dispatch(executor, study_type, system_input, params)
         except Exception as exc:
             logger.exception("Native dispatch error for %s: %s", study_type, exc)
             return CanonicalExecutionResult(

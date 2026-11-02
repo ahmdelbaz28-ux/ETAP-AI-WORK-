@@ -25,14 +25,30 @@ def upgrade() -> None:
         op.create_table(
             "feature_flags",
             sa.Column("key", sa.String(64), primary_key=True),
-            sa.Column("enabled", sa.Boolean(), nullable=False, default=False),
-            sa.Column("status", sa.String(32), nullable=False, default="beta"),
+            sa.Column("enabled", sa.Boolean(), nullable=False, default=False, server_default=sa.text("false")),
+            sa.Column("status", sa.String(32), nullable=False, default="beta", server_default="beta"),
             sa.Column("description", sa.Text(), nullable=True),
-            sa.Column("rollout_percentage", sa.Integer(), nullable=False, default=0),
+            sa.Column("rollout_percentage", sa.Integer(), nullable=False, default=0, server_default="0"),
             sa.Column("allow_list", sa.JSON(), nullable=True),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("updated_by", sa.String(64), nullable=True),
         )
+    else:
+        existing_cols = {col["name"] for col in inspector.get_columns("feature_flags")}
+        if "enabled" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("enabled", sa.Boolean(), nullable=False, default=False, server_default=sa.text("false")))
+        if "status" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("status", sa.String(32), nullable=False, default="beta", server_default="beta"))
+        if "description" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("description", sa.Text(), nullable=True))
+        if "rollout_percentage" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("rollout_percentage", sa.Integer(), nullable=False, default=0, server_default="0"))
+        if "allow_list" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("allow_list", sa.JSON(), nullable=True))
+        if "updated_at" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True))
+        if "updated_by" not in existing_cols:
+            op.add_column("feature_flags", sa.Column("updated_by", sa.String(64), nullable=True))
 
 
 def downgrade() -> None:

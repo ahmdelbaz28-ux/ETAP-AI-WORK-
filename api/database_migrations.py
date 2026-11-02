@@ -75,10 +75,31 @@ async def run_alembic_startup_gate() -> None:
         logger.warning("Database migration failed in %s mode (non-fatal): %s", env, exc)
 
 
+async def get_current_db_revision_async() -> Optional[str]:
+    """Read current revision directly from alembic_version table in the database."""
+    try:
+        from api.database import engine
+        from sqlalchemy import text
+
+        async with engine.connect() as conn:
+            result = await conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))
+            row = result.fetchone()
+            if row and row[0]:
+                return str(row[0]).strip()
+            return None
+    except Exception as exc:
+        logger.debug("Failed to read alembic_version: %s", exc)
+        return None
+
+
 async def check_schema_health() -> Dict[str, Any]:
     """Return current migration status and head revision."""
     head_rev = get_head_revision()
+    current_rev = await get_current_db_revision_async()
+    is_synced = bool(current_rev and head_rev and current_rev == head_rev)
     return {
-        "status": "synchronized" if head_rev else "unknown",
+        "status": "synchronized" if is_synced else ("pending" if head_rev else "unknown"),
         "head_revision": head_rev,
+        "current_revision": current_rev,
+        "synchronized": is_synced,
     }

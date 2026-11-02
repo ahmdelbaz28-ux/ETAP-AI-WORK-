@@ -28,12 +28,18 @@ from api.feature_flags import (
     FeatureFlagPatch,
     FeatureFlagRecord,
     _load_flags,
+    _load_flags_from_db,
+    get_disabled_studies,
     get_feature_flag,
+    is_feature_enabled,
+    is_strict_feature_enabled,
     list_feature_flags,
+    sync_feature_flags_from_db,
     update_feature_flag,
 )
 from api.shared_handlers import (
     _format_canonical_study_response,
+    _sanitize_error_message,
     run_study_lightweight,
     run_study_lightweight_async,
     verify_api_key,
@@ -316,7 +322,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
         db_mock.commit.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_update_feature_flag_persists_to_db_and_disk(self, tmp_path, monkeypatch):
+    async def test_update_feature_flag_persists_to_postgresql_and_affects_engine_decision(self, tmp_path, monkeypatch):
         db_file = tmp_path / "test-flags.json"
         monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
         monkeypatch.setenv("ENV", "staging")
@@ -332,8 +338,11 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
         )
 
         db_mock = AsyncMock()
-        db_mock.get = AsyncMock(return_value=None)
+        mock_res = MagicMock()
+        mock_res.scalar_one_or_none.return_value = None
+        db_mock.execute = AsyncMock(return_value=mock_res)
         db_mock.commit = AsyncMock()
+        db_mock.refresh = AsyncMock()
 
         payload = FeatureFlagPatch(enabled=True, status="beta")
         resp = await update_feature_flag(
@@ -345,10 +354,50 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
         )
 
         assert resp.status_code == 200
-        # DB add & commit were called
+        # Authoritative PostgreSQL add & commit were called
         db_mock.add.assert_called_once()
         db_mock.commit.assert_called_once()
-        # Verify file on disk was persisted
+        # In-memory snapshot & canonical capability execution decision immediately reflects the update
+        assert is_feature_enabled("harmonic_analysis") is True
+        assert is_strict_feature_enabled("harmonic_analysis") is True
+        # In staging, dual-write to disk is NOT performed
+        assert not db_file.exists()
+
+    @pytest.mark.asyncio
+    async def test_update_feature_flag_in_dev_updates_disk(self, tmp_path, monkeypatch):
+        db_file = tmp_path / "test-flags.json"
+        monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
+        monkeypatch.setenv("ENV", "development")
+
+        req = MagicMock()
+        req.state.trace_id = "trace-dev-123"
+        admin_user = CurrentUser(
+            user_id="admin_1",
+            username="admin",
+            email="admin@example.com",
+            role="admin",
+            tenant_id="default",
+        )
+
+        db_mock = AsyncMock()
+        mock_res = MagicMock()
+        mock_res.scalar_one_or_none.return_value = None
+        db_mock.execute = AsyncMock(return_value=mock_res)
+        db_mock.commit = AsyncMock()
+        db_mock.refresh = AsyncMock()
+
+        payload = FeatureFlagPatch(enabled=True, status="beta")
+        resp = await update_feature_flag(
+            request=req,
+            key="harmonic_analysis",
+            payload=payload,
+            _admin=admin_user,
+            db=db_mock,
+        )
+
+        assert resp.status_code == 200
+        # In dev, file on disk is written for local development convenience
+        assert db_file.exists()
         flags_disk = _load_flags()
         assert flags_disk["harmonic_analysis"]["enabled"] is True
 
@@ -370,7 +419,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
         )
 
         db_mock = AsyncMock()
-        db_mock.get = AsyncMock(side_effect=RuntimeError("PostgreSQL connection lost"))
+        db_mock.execute = AsyncMock(side_effect=RuntimeError("PostgreSQL connection lost"))
         db_mock.rollback = AsyncMock()
 
         payload = FeatureFlagPatch(enabled=True)
@@ -384,3 +433,88 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
             )
         assert exc_info.value.status_code == 500
         db_mock.rollback.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_feature_flag_sync_from_db_survives_restart(self):
+        import api.feature_flags as ff
+        # Simulate application restart: wipe in-memory snapshot
+        ff._RUNTIME_FLAGS_SNAPSHOT = {}
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+
+        record = FeatureFlagRecord(
+            key="harmonic_analysis",
+            enabled=True,
+            status="beta",
+            description="Harmonic analysis capability",
+            rollout_percentage=100,
+            allow_list=[],
+        )
+
+        db_mock = AsyncMock()
+        mock_scalars = MagicMock()
+        mock_scalars.all.return_value = [record]
+        mock_res = MagicMock()
+        mock_res.scalars.return_value = mock_scalars
+        db_mock.execute = AsyncMock(return_value=mock_res)
+
+        synced = await sync_feature_flags_from_db(db_mock)
+        assert synced["harmonic_analysis"]["enabled"] is True
+        assert ff._RUNTIME_FLAGS_SNAPSHOT["harmonic_analysis"]["enabled"] is True
+        assert is_strict_feature_enabled("harmonic_analysis") is True
+
+    @pytest.mark.asyncio
+    async def test_staging_load_flags_db_failure_fails_closed(self, monkeypatch):
+        monkeypatch.setenv("ENV", "staging")
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+
+        db_mock = AsyncMock()
+        db_mock.execute = AsyncMock(side_effect=RuntimeError("Database connection refused"))
+
+        with pytest.raises(HTTPException) as exc_info:
+            await _load_flags_from_db(db_mock)
+        assert exc_info.value.status_code == 503
+        assert "Authoritative feature flag database unavailable" in exc_info.value.detail
+
+    def test_error_sanitization_removes_sensitive_information(self):
+        # Database connection strings with passwords
+        raw_msg_1 = "FATAL: password authentication failed for user 'postgres' at postgresql://user:SecretPass123@db.supabase.co:5432/etap"
+        sanitized_1 = _sanitize_error_message(raw_msg_1)
+        assert "SecretPass123" not in sanitized_1
+        assert "postgresql://" not in sanitized_1
+
+        # File paths
+        raw_msg_2 = "FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\EWS-01\\Desktop\\etap\\secrets\\keys.json'"
+        sanitized_2 = _sanitize_error_message(raw_msg_2)
+        assert "C:\\Users" not in sanitized_2
+        assert "keys.json" not in sanitized_2
+
+        # Raw SQL statements
+        raw_msg_3 = "OperationalError: syntax error at or near 'SELECT' in SELECT * FROM user_credentials WHERE id = 1"
+        sanitized_3 = _sanitize_error_message(raw_msg_3)
+        assert "SELECT * FROM user_credentials" not in sanitized_3
+
+    def test_deployment_script_credential_handling(self, monkeypatch):
+        import shutil
+        import scripts.stage_and_push_to_staging_hf as deploy_script
+
+        monkeypatch.setattr(deploy_script, "verify_clean_working_tree", lambda root: None)
+        monkeypatch.setattr(deploy_script, "verify_staging_branch_context", lambda root: None)
+        monkeypatch.setattr(deploy_script, "verify_candidate_sha_matches_head", lambda root, sha: "1234567890abcdef1234567890abcdef12345678")
+
+        # Returns 1 if STAGING_HF_TOKEN is not in environment
+        monkeypatch.delenv("STAGING_HF_TOKEN", raising=False)
+        rc = deploy_script.main(["--sha", "1234567890abcdef1234567890abcdef12345678"])
+        assert rc == 1
+
+        # Generates clean GIT_ASKPASS environment without token in CLI or remote URL
+        monkeypatch.setenv("STAGING_HF_TOKEN", "dummy-hf-token-secret")
+        askpass_dir, env = deploy_script._create_askpass_environment("dummy-hf-token-secret")
+        try:
+            assert "GIT_ASKPASS" in env
+            assert env["GIT_ASKPASS"] is not None
+            assert deploy_script.TARGET_SPACE == "bazahmedux/AHMEDETAP"
+            assert "ahmdelbaz28/AhmedETAP-Platform" != deploy_script.TARGET_SPACE
+        finally:
+            if askpass_dir.exists():
+                shutil.rmtree(askpass_dir, ignore_errors=True)
+

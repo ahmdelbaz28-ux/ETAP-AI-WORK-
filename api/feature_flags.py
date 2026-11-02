@@ -13,6 +13,7 @@ Endpoints:
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import json
@@ -42,7 +43,7 @@ UTC = timezone.utc  # noqa: UP017
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, select
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -69,8 +70,22 @@ class FeatureFlagRecord(Base):
     status: Mapped[str] = mapped_column(String(32), default="beta", nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     rollout_percentage: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    allow_list: Mapped[Optional[Any]] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "flag_id": self.key,
+            "enabled": bool(self.enabled),
+            "status": str(self.status),
+            "description": str(self.description or ""),
+            "rollout_percentage": int(self.rollout_percentage),
+            "allow_list": self.allow_list,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_by": self.updated_by,
+        }
 
 
 router = APIRouter(prefix="/api/v1/feature-flags", tags=["feature-flags"])
@@ -78,6 +93,16 @@ router = APIRouter(prefix="/api/v1/feature-flags", tags=["feature-flags"])
 logger = logging.getLogger(__name__)
 
 _process_lock = threading.Lock()
+_async_flag_lock: asyncio.Lock | None = None
+_FLAGS_INITIALIZED_FROM_DB: bool = False
+_RUNTIME_FLAGS_SNAPSHOT: dict[str, dict[str, Any]] = {}
+
+
+def _get_async_flag_lock() -> asyncio.Lock:
+    global _async_flag_lock
+    if _async_flag_lock is None:
+        _async_flag_lock = asyncio.Lock()
+    return _async_flag_lock
 
 
 @contextmanager
@@ -351,6 +376,9 @@ def _save_flags(flags: dict[str, dict[str, Any]]) -> None:
 
 
 def _check_env_override(key: str) -> bool | None:
+    if key in GATED_CAPABILITY_KEYS:
+        # Policy gate: environment overrides can NEVER enable gated capabilities!
+        return None
     env_override = os.getenv(f"FEATURE_FLAG_{key.upper()}")
     if env_override is not None:
         return env_override.strip().lower() in ("1", "true", "yes", "on")
@@ -374,6 +402,87 @@ def _get_current_env() -> str:
 def _is_dev_test_env() -> bool:
     env = _get_current_env()
     return env in ("development", "dev", "test")
+
+
+async def seed_feature_flags_if_needed(session: AsyncSession) -> dict[str, dict[str, Any]]:
+    """Idempotently seed default feature flag records into PostgreSQL if not present,
+    and update in-memory snapshot with authoritative DB records."""
+    global _RUNTIME_FLAGS_SNAPSHOT, _FLAGS_INITIALIZED_FROM_DB
+    try:
+        res = await session.execute(select(FeatureFlagRecord))
+        existing_records = {r.key: r for r in res.scalars().all()}
+        dirty = False
+
+        for key, def_cfg in DEFAULT_FEATURE_FLAGS.items():
+            if key not in existing_records:
+                record = FeatureFlagRecord(
+                    key=key,
+                    enabled=bool(def_cfg.get("enabled", False)),
+                    status=str(def_cfg.get("status", "beta")),
+                    description=str(def_cfg.get("description", "")),
+                    rollout_percentage=int(def_cfg.get("rollout_percentage", 0)),
+                    allow_list=def_cfg.get("allow_list"),
+                    updated_at=datetime.now(UTC),
+                    updated_by="system_seed",
+                )
+                session.add(record)
+                existing_records[key] = record
+                dirty = True
+
+        if dirty:
+            await session.commit()
+
+        # Update in-memory snapshot
+        snapshot = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
+        for key, r in existing_records.items():
+            snapshot[key] = r.to_dict()
+
+        _RUNTIME_FLAGS_SNAPSHOT = snapshot
+        _FLAGS_INITIALIZED_FROM_DB = True
+        logger.info("Authoritative feature flags seeded and loaded from PostgreSQL (%d records)", len(snapshot))
+        return copy.deepcopy(_RUNTIME_FLAGS_SNAPSHOT)
+    except Exception as exc:
+        await session.rollback()
+        logger.error("Failed to seed/load feature flags from PostgreSQL: %s", exc)
+        if not _is_dev_test_env():
+            raise
+        return _load_flags()
+
+
+async def sync_feature_flags_from_db(session: AsyncSession) -> dict[str, dict[str, Any]]:
+    """Read all records from PostgreSQL and update the in-memory runtime snapshot."""
+    global _RUNTIME_FLAGS_SNAPSHOT, _FLAGS_INITIALIZED_FROM_DB
+    res = await session.execute(select(FeatureFlagRecord))
+    records = res.scalars().all()
+    if not records:
+        return await seed_feature_flags_if_needed(session)
+
+    snapshot = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
+    for r in records:
+        snapshot[r.key] = r.to_dict()
+
+    _RUNTIME_FLAGS_SNAPSHOT = snapshot
+    _FLAGS_INITIALIZED_FROM_DB = True
+    return copy.deepcopy(_RUNTIME_FLAGS_SNAPSHOT)
+
+
+def _get_effective_flags() -> dict[str, dict[str, Any]]:
+    """Return authoritative feature flag configuration.
+
+    If initialized from PostgreSQL, returns the in-memory snapshot populated from DB.
+    In dev/test environments, falls back to local JSON or defaults if DB uninitialized.
+    In Staging/Production: fails closed if PostgreSQL was never loaded.
+    """
+    global _FLAGS_INITIALIZED_FROM_DB, _RUNTIME_FLAGS_SNAPSHOT
+    if _FLAGS_INITIALIZED_FROM_DB:
+        return _RUNTIME_FLAGS_SNAPSHOT
+
+    if _is_dev_test_env():
+        return _load_flags()
+
+    # Fail closed in staging/prod if DB state is unavailable
+    logger.warning("Feature flag queried in non-dev environment before PostgreSQL initialization; failing closed")
+    return {}
 
 
 def _format_flag_item(key: str, cfg: dict[str, Any], env: str) -> dict[str, Any]:
@@ -401,6 +510,9 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     all flags return True unless explicitly disabled via the ENV override:
       FEATURE_FLAG_<KEY_UPPERCASE>=false
     """
+    if key in GATED_CAPABILITY_KEYS:
+        return False
+
     override = _check_env_override(key)
     if override is not None:
         return override
@@ -408,27 +520,22 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     if _is_dev_test_env():
         return True
 
-    flags = _load_flags()
+    flags = _get_effective_flags()
     if key in flags:
         return bool(flags[key].get("enabled", default))
     return default
 
 
 def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
-    """Check if a feature flag is enabled strictly from stored config or env override.
+    """Check if a feature flag is enabled strictly from stored config or env override."""
+    if key in GATED_CAPABILITY_KEYS:
+        return False
 
-    Unlike is_feature_enabled(), this helper does not force True in dev/test environments.
-    This guarantees that performance accelerators and experimental optimizers (e.g.
-    use_pso_coordination, use_warm_start) remain strictly opt-in,
-    preventing non-deterministic side-effects or regressions in standard regression suites.
-    (M4.5: `use_model_cascade` was removed from the flag registry — LLM provider/model
-    policy now lives exclusively in config/llm-provider-policy.json.)
-    """
     override = _check_env_override(key)
     if override is not None:
         return override
 
-    flags = _load_flags()
+    flags = _get_effective_flags()
     if key in flags:
         return bool(flags[key].get("enabled", default))
     return default
@@ -443,7 +550,7 @@ def get_disabled_studies() -> list[str]:
     if env in ("development", "dev", "test"):
         return []
 
-    flags = _load_flags()
+    flags = _get_effective_flags()
     disabled = []
     for key, cfg in flags.items():
         if not cfg.get("enabled", False):
@@ -453,7 +560,7 @@ def get_disabled_studies() -> list[str]:
 
 def get_flag_metadata(key: str) -> dict[str, Any] | None:
     """Return flag metadata dictionary or None if not found."""
-    flags = _load_flags()
+    flags = _get_effective_flags()
     return flags.get(key)
 
 
@@ -488,7 +595,10 @@ def evaluate_flag_with_rollout(
     roles: list[str] | None = None,
 ) -> bool:
     """Evaluate a feature flag with optional gradual-rollout rules."""
-    flags = _load_flags()
+    if key in GATED_CAPABILITY_KEYS:
+        return False
+
+    flags = _get_effective_flags()
     cfg = flags.get(key, {})
     if not isinstance(cfg, dict):
         cfg = {}
@@ -569,25 +679,18 @@ def _apply_flag_patch(
 
 
 async def _load_flags_from_db(db: AsyncSession) -> dict[str, dict[str, Any]]:
-    """Query DB for feature flags and overlay them onto loaded defaults."""
+    """Query DB for feature flags and update in-memory snapshot.
+    Fails closed in staging/production if DB is unreachable.
+    """
     try:
-        res = await db.execute(select(FeatureFlagRecord))
-        records = res.scalars().all()
-        if not records:
-            return _load_flags()
-        flags = _load_flags()
-        for r in records:
-            if r.key in flags:
-                flags[r.key]["enabled"] = bool(r.enabled)
-                flags[r.key]["status"] = str(r.status)
-                if r.description:
-                    flags[r.key]["description"] = str(r.description)
-                flags[r.key]["rollout_percentage"] = int(r.rollout_percentage)
-                if r.updated_at:
-                    flags[r.key]["updated_at"] = r.updated_at.isoformat()
-        return flags
+        return await sync_feature_flags_from_db(db)
     except Exception as exc:
-        logger.warning("Could not read feature_flags table from DB: %s; using local cache", exc)
+        logger.error("Could not read feature_flags table from DB: %s", exc)
+        if not _is_dev_test_env():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authoritative feature flag database unavailable",
+            ) from exc
         return _load_flags()
 
 
@@ -656,37 +759,58 @@ async def update_feature_flag(
         )
 
     trace_id = getattr(request.state, "trace_id", "unknown")
-    with _acquire_flags_lock():
-        flags = _load_flags()
-        if key not in flags:
+
+    # Safe asynchronous process-local lock: NO threading.Lock held across await!
+    async with _get_async_flag_lock():
+        if key not in DEFAULT_FEATURE_FLAGS:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Feature flag '{key}' not found",
             )
-        old_value = _apply_flag_patch(flags, key, payload)
 
-        # Durable PostgreSQL persistence
+        # Row-level locking & transaction consistency in PostgreSQL
         try:
-            record = await db.get(FeatureFlagRecord, key)
+            stmt = select(FeatureFlagRecord).where(FeatureFlagRecord.key == key).with_for_update()
+            res = await db.execute(stmt)
+            record = res.scalar_one_or_none()
+
             if record is None:
+                def_cfg = DEFAULT_FEATURE_FLAGS[key]
+                old_value = bool(def_cfg.get("enabled", False))
                 record = FeatureFlagRecord(
                     key=key,
-                    enabled=bool(flags[key].get("enabled", False)),
-                    status=str(flags[key].get("status", "beta")),
-                    description=str(flags[key].get("description", "")),
-                    rollout_percentage=int(flags[key].get("rollout_percentage", 0)),
+                    enabled=bool(payload.enabled if payload.enabled is not None else def_cfg.get("enabled", False)),
+                    status=str(payload.status if payload.status is not None else def_cfg.get("status", "beta")),
+                    description=str(def_cfg.get("description", "")),
+                    rollout_percentage=int(def_cfg.get("rollout_percentage", 0)),
+                    allow_list=def_cfg.get("allow_list"),
                     updated_at=datetime.now(UTC),
                     updated_by=_admin.user_id if hasattr(_admin, "user_id") else "admin",
                 )
                 db.add(record)
             else:
+                old_value = bool(record.enabled)
                 if payload.enabled is not None:
                     record.enabled = bool(payload.enabled)
                 if payload.status is not None:
                     record.status = str(payload.status)
                 record.updated_at = datetime.now(UTC)
                 record.updated_by = _admin.user_id if hasattr(_admin, "user_id") else "admin"
+
             await db.commit()
+            await db.refresh(record)
+
+            # Update authoritative in-memory snapshot atomically
+            global _RUNTIME_FLAGS_SNAPSHOT, _FLAGS_INITIALIZED_FROM_DB
+            if not _RUNTIME_FLAGS_SNAPSHOT:
+                _RUNTIME_FLAGS_SNAPSHOT = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
+            _RUNTIME_FLAGS_SNAPSHOT[key] = record.to_dict()
+            _FLAGS_INITIALIZED_FROM_DB = True
+            new_enabled = bool(record.enabled)
+
+        except HTTPException:
+            await db.rollback()
+            raise
         except Exception as db_exc:
             await db.rollback()
             logger.error("Failed to persist feature flag update to database for %s: %s", key, db_exc)
@@ -695,27 +819,35 @@ async def update_feature_flag(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                     detail="Failed to persist feature flag update to durable database",
                 ) from db_exc
-
-        try:
+            # In dev/test only, fallback to local file
+            flags = _load_flags()
+            old_value = _apply_flag_patch(flags, key, payload)
             _save_flags(flags)
-        except Exception as e:
-            logger.error("Failed to persist feature flag update to disk: %s", e)
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to persist feature flag update: {e}",
-            )
+            _RUNTIME_FLAGS_SNAPSHOT[key] = copy.deepcopy(flags[key])
+            new_enabled = bool(flags[key]["enabled"])
+
+        # Dev/test local file synchronization (backward compatibility)
+        if _is_dev_test_env():
+            try:
+                flags = _load_flags()
+                flags[key]["enabled"] = new_enabled
+                if payload.status is not None:
+                    flags[key]["status"] = str(payload.status)
+                _save_flags(flags)
+            except Exception as file_err:
+                logger.warning("Local dev file update warning: %s", file_err)
 
     audit_logger = logging.getLogger("audit")
     safe_key = re.sub(r"[\x00-\x1f\x7f]", "", str(key))[:64]
-    audit_logger.info(  # NOSONAR pythonsecurity:S5145: sanitized flag key, validated against flags
+    audit_logger.info(
         "feature_flag_toggled flag=%s old=%s new=%s",
         safe_key,
         old_value,
-        flags[key]["enabled"],
+        new_enabled,
     )
 
     env = _get_current_env()
-    item = _format_flag_item(key, flags[key], env)
+    item = _format_flag_item(key, _RUNTIME_FLAGS_SNAPSHOT.get(key, {}), env)
     item_data = dict(item)
     item_data["previous_enabled"] = old_value
     item_data["env"] = env

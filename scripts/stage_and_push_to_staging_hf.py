@@ -193,22 +193,62 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
     print(f"Drift check passed: verified all {len(sources)} Dockerfile COPY sources in stage.")
 
 
+import tempfile
+
+
+def _create_askpass_environment(token: str) -> tuple[Path, dict[str, str]]:
+    """Create a temporary askpass script that returns credentials without exposing token in command line or remote URL."""
+    temp_dir = Path(tempfile.mkdtemp(prefix="hf_askpass_"))
+    py_script = temp_dir / "askpass.py"
+    py_script.write_text(
+        "import sys, os\n"
+        "prompt = sys.argv[1].lower() if len(sys.argv) > 1 else ''\n"
+        "if 'username' in prompt:\n"
+        "    print('bazahmedux')\n"
+        "else:\n"
+        "    print(os.environ.get('__STAGING_HF_TOKEN__', ''))\n",
+        encoding="utf-8",
+    )
+
+    env = os.environ.copy()
+    env["__STAGING_HF_TOKEN__"] = token
+
+    if sys.platform == "win32":
+        bat_script = temp_dir / "askpass.bat"
+        bat_script.write_text(f'@"{sys.executable}" "{py_script}" %*\n', encoding="utf-8")
+        env["GIT_ASKPASS"] = str(bat_script)
+    else:
+        sh_script = temp_dir / "askpass.sh"
+        sh_script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{py_script}" "$@"\n', encoding="utf-8")
+        sh_script.chmod(0o700)
+        env["GIT_ASKPASS"] = str(sh_script)
+
+    return temp_dir, env
+
+
 def push_to_staging_space(repo_root: Path, stage_dir: Path, candidate_sha: str, token: str) -> None:
-    """Clone, synchronize, commit, and push candidate release to Staging Space."""
+    """Clone, synchronize, commit, and push candidate release to Staging Space via secure GIT_ASKPASS."""
     clone_dir = repo_root / "scratch" / "hf_space_clone"
     if clone_dir.exists():
         shutil.rmtree(clone_dir, onerror=_on_rm_error)
     clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    auth_url = f"https://bazahmedux:{token}@huggingface.co/spaces/{TARGET_SPACE}"
-    print(f"Cloning {TARGET_SPACE} to clone directory...")
-    res = subprocess.run(["git", "clone", auth_url, str(clone_dir)], capture_output=True, text=True)
-    if res.returncode != 0:
-        safe_err = res.stderr.replace(token, "[REDACTED]")
-        raise RuntimeError(f"Git clone failed: {safe_err}")
+    clean_url = f"https://huggingface.co/spaces/{TARGET_SPACE}"
+    print(f"Cloning {TARGET_SPACE} to clone directory using secure credential provider...")
 
+    askpass_dir, git_env = _create_askpass_environment(token)
     try:
-        # Verify remote URL is strictly the staging space
+        res = subprocess.run(
+            ["git", "clone", clean_url, str(clone_dir)],
+            env=git_env,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            safe_err = res.stderr.replace(token, "[REDACTED]")
+            raise RuntimeError(f"Git clone failed: {safe_err}")
+
+        # Verify remote URL is strictly the staging space and contains NO embedded tokens
         remote_check = subprocess.run(
             ["git", "-C", str(clone_dir), "remote", "get-url", "origin"],
             capture_output=True,
@@ -220,6 +260,8 @@ def push_to_staging_space(repo_root: Path, stage_dir: Path, candidate_sha: str, 
             raise RuntimeError(f"CRITICAL: Remote URL points to production Space! {remote_url}")
         if TARGET_SPACE.lower() not in remote_url.lower():
             raise RuntimeError(f"CRITICAL: Remote URL is not {TARGET_SPACE}! {remote_url}")
+        if "@" in remote_url or token in remote_url:
+            raise RuntimeError("CRITICAL: Remote URL contains embedded credentials! Must be clean.")
 
         # Copy all staged files into clone_dir (except .git)
         for item in stage_dir.iterdir():
@@ -243,24 +285,30 @@ def push_to_staging_space(repo_root: Path, stage_dir: Path, candidate_sha: str, 
 
         verify_target_space(TARGET_SPACE)
         print(f"Pushing candidate release {candidate_sha[:10]} to dedicated Space {TARGET_SPACE}...")
-        push_res = subprocess.run(["git", "-C", str(clone_dir), "push", "origin", "main"], capture_output=True, text=True)
+        push_res = subprocess.run(
+            ["git", "-C", str(clone_dir), "push", "origin", "main"],
+            env=git_env,
+            capture_output=True,
+            text=True,
+        )
         if push_res.returncode != 0:
             safe_err = push_res.stderr.replace(token, "[REDACTED]")
             raise RuntimeError(f"Git push failed: {safe_err}")
 
         print(f"SUCCESS: Candidate release {candidate_sha[:10]} deployed to {TARGET_SPACE}!")
     finally:
+        if askpass_dir.exists():
+            shutil.rmtree(askpass_dir, onerror=_on_rm_error)
         if clone_dir.exists():
             shutil.rmtree(clone_dir, onerror=_on_rm_error)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage and deploy candidate release to Staging Hugging Face Space")
     parser.add_argument("--sha", default=None, help="Explicit candidate commit SHA (defaults to git rev-parse HEAD)")
-    parser.add_argument("--token", default=None, help="Staging HF write token (defaults to STAGING_HF_TOKEN env var)")
     parser.add_argument("--dry-run", action="store_true", help="Stage build context and verify drift without pushing")
     parser.add_argument("--allow-dirty", action="store_true", help="Allow uncommitted changes in dry-run mode")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     repo_root = Path(__file__).resolve().parent.parent
 
@@ -271,9 +319,10 @@ def main() -> int:
     verify_staging_branch_context(repo_root)
     candidate_sha = verify_candidate_sha_matches_head(repo_root, args.sha)
 
-    token = args.token or os.environ.get("STAGING_HF_TOKEN", "").strip()
+    # Credentials strictly through environment only: never from CLI arguments
+    token = os.environ.get("STAGING_HF_TOKEN", "").strip()
     if not token and not args.dry_run:
-        sys.stderr.write("::error::Missing STAGING_HF_TOKEN environment variable or --token argument.\n")
+        sys.stderr.write("::error::Missing STAGING_HF_TOKEN environment variable.\n")
         return 1
 
     stage_dir = repo_root / "scratch" / "hf_stage_context"
