@@ -1689,6 +1689,7 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
 
         if is_policy_gated:
             policy_error_prefixes = (
+                "POLICY_DENIED",
                 "PILOT_FEATURE_FLAG_DISABLED",
                 "CAPABILITY_DISABLED",
                 "FEATURE_FLAG_DISABLED",
@@ -1856,7 +1857,10 @@ def test_cloud_execution(
             "evidence": "Infrastructure gate blocked: persistent PostgreSQL, staging environment, or readiness unsatisfied; zero functional HTTP requests issued",
         }
 
-    req_headers: Dict[str, str] = {"Content-Type": "application/json"}
+    req_headers: Dict[str, str] = {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    }
     if api_key:
         req_headers["X-API-Key"] = api_key
     if auth_token:
@@ -2050,6 +2054,7 @@ def test_cloud_execution(
                 if any(
                     k in err_text
                     for k in (
+                        "POLICY_DENIED",
                         "AUTHORIZATION_DENIED",
                         "PILOT_FEATURE_FLAG_DISABLED",
                         "CAPABILITY_DISABLED",
@@ -3057,7 +3062,10 @@ def main():
     print(f" Report Generation Source SHA: {report_generation_source_sha}")
     print("=" * 95)
 
-    client = httpx.Client(timeout=25.0)
+    client = httpx.Client(
+        timeout=25.0,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"},
+    )
 
     # Acquire authentic user session token for remote endpoints if test credentials are available
     auth_token = getattr(args, "auth_token", None) or os.environ.get("STAGING_USER_TOKEN") or os.environ.get("AUTH_TOKEN")

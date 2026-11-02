@@ -1,13 +1,13 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-10-29T12:27:13.069499+00:00`
-- **Audit Run End:** `2026-10-29T12:30:02.120100+00:00`
-- **Candidate Release SHA:** `f53362278e8233d0176f2e732d5e33137ce08b3d`
-- **Tested Source Revision (SHA):** `d13af892af1436015156e2047b2fa635845bb0d2`
-- **Report Generation Source SHA:** `d13af892af1436015156e2047b2fa635845bb0d2`
+- **Audit Run Start:** `2026-11-02T11:23:50.947827+00:00`
+- **Audit Run End:** `2026-11-02T11:27:40.581870+00:00`
+- **Candidate Release SHA:** `b667bf69152750c9b55dc7ab3005dbdd90570be3`
+- **Tested Source Revision (SHA):** `b667bf69152750c9b55dc7ab3005dbdd90570be3`
+- **Report Generation Source SHA:** `b667bf69152750c9b55dc7ab3005dbdd90570be3`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `f53362278e8233d0176f2e732d5e33137ce08b3d`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `f53362278e8233d0176f2e732d5e33137ce08b3d`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `b667bf69152750c9b55dc7ab3005dbdd90570be3`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `b667bf69152750c9b55dc7ab3005dbdd90570be3`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
@@ -17,8 +17,8 @@
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `f53362278e8233d0176f2e732d5e33137ce08b3d` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `f53362278e8233d0176f2e732d5e33137ce08b3d` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `b667bf69152750c9b55dc7ab3005dbdd90570be3` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `b667bf69152750c9b55dc7ab3005dbdd90570be3` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -40,7 +40,7 @@
 - **Streaming Gate Verdict:** `VERIFIED_STREAMING_PASS`
 
 ### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver
-- **GitHub Actions Status:** `BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED`
+- **GitHub Actions Status:** `BLOCKED_CI_GATES_INCOMPLETE`
 - **GitHub CI Checks Passed:** `False`
 - **Local Substitute Checks Passed:** `True`
 - **CI Gate Waived:** `True`
@@ -83,7 +83,6 @@
 
 ## Standards Compliance & Forensic Evidence
 - **Arc Flash (`arc_flash`):** Strictly classified as `NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`. Uses IEEE 1584-2018 Annex D point hazard equations. NOT compliant with full IEEE 1584-2018; must not be used for industrial labeling or PPE selection.
-- **Short Circuit (`short_circuit`):** The benchmark comparison for the canonical IEEE 9-bus system at Bus 4 (230 kV) yields an initial symmetrical short-circuit current of $I_k'' \approx 1.767\text{ kA}$ under IEC 60909-0:2016. Physical basis: with $S_{\text{base}} = 100\text{ MVA}$, $V_{\text{base}} = 230\text{ kV}$, the base current is $I_{\text{base}} = \frac{100}{\sqrt{3} \times 230} \approx 0.25102\text{ kA}$. Given the positive-sequence Thévenin reactance driving the fault at Bus 4 ($Z_{\text{th},4} \approx j0.14205\text{ pu}$), the per-unit fault current is $I_{\text{sc, pu}} = \frac{c \cdot V_{\text{pref}}}{Z_{\text{th}}} \approx \frac{1.0}{0.14205} \approx 7.04\text{ pu}$, which converts directly to $I_k'' = 7.04 \times 0.25102\text{ kA} \approx 1.767\text{ kA}$. Total generator nameplate capacity alone is not an absolute upper bound on fault duty; the short-circuit duty is strictly governed by the network topology, generator subtransient reactances ($X_d''$), transformer impedances, and system Thévenin equivalent impedance at the faulted node. Historical documentation references to $24.8\text{ kA}$ originated from a transcription typo in early draft reports that conflated Bus 4 with a low-voltage switchgear bus or an unscaled per-unit quantity.
 - **Policy-Gated Capabilities:** `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty` properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.
 - **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
 

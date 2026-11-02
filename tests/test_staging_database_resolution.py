@@ -136,7 +136,12 @@ async def test_readyz_enforces_staging_pg_and_project_ref(monkeypatch):
 
     # 3. Valid Staging PostgreSQL + dedicated project ref -> HTTP 200, ready=True
     monkeypatch.setenv("STAGING_DATABASE_URL", _VALID_STAGING_PG_URL)
-    with patch("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"})):
+    with (
+        patch("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"})),
+        patch("api.database_migrations.get_current_db_revision_async", AsyncMock(return_value="017_feature_flags")),
+        patch("api.database_migrations.get_head_revision", return_value="017_feature_flags"),
+        patch("api.feature_flags.is_flags_initialized_from_db", return_value=True),
+    ):
         resp = client.get("/readyz")
         assert resp.status_code == 200
         data = resp.json()

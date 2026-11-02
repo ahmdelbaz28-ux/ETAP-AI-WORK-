@@ -370,7 +370,10 @@ def run_full_capability_suite(args: argparse.Namespace) -> Dict[str, Any]:
     print(f"=== Probing Public Staging Entrypoint: {sanitize_url(base_url)} ===")
     print(f"Expected Commit SHA: {expected_sha}")
 
-    with httpx.Client(timeout=45.0) as client:
+    with httpx.Client(
+        timeout=45.0,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"},
+    ) as client:
         # Preflight Check 0: Read-Only Version & Readiness & Health verification
         # Fail-closed: Must abort and issue ZERO functional requests if identity, DB, or environment is blocked.
         print("  [0/5] Preflight: Verifying build identity, readiness, and PostgreSQL backend...")
