@@ -42,7 +42,7 @@ UTC = timezone.utc  # noqa: UP017
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -444,18 +444,36 @@ async def seed_feature_flags_if_needed(session: AsyncSession) -> dict[str, dict[
 
         if dirty:
             await session.commit()
+            try:
+                res_fresh = await session.execute(select(FeatureFlagRecord))
+                fresh_records = res_fresh.scalars().all()
+                if fresh_records:
+                    for r in fresh_records:
+                        existing_records[r.key] = r
+            except Exception as refetch_err:
+                logger.debug("Refetch feature flags after commit note: %s", refetch_err)
 
-        # Update in-memory snapshot
-        snapshot = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
-        for key, r in existing_records.items():
-            snapshot[key] = r.to_dict()
+        # Verify that all required keys from DEFAULT_FEATURE_FLAGS exist in PostgreSQL records
+        all_present = all(k in existing_records for k in DEFAULT_FEATURE_FLAGS)
+        if not all_present:
+            _FLAGS_INITIALIZED_FROM_DB = False
+            logger.error("Authoritative feature flags incomplete: missing required records in PostgreSQL")
+            if not _is_dev_test_env():
+                raise RuntimeError("Incomplete feature flags state in authoritative PostgreSQL database")
+            merged = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
+            for k, r in existing_records.items():
+                merged[k] = r.to_dict() if hasattr(r, "to_dict") else r
+            return merged
 
+        # Authoritative snapshot built purely from verified database records
+        snapshot = {key: (r.to_dict() if hasattr(r, "to_dict") else r) for key, r in existing_records.items()}
         _RUNTIME_FLAGS_SNAPSHOT = snapshot
         _FLAGS_INITIALIZED_FROM_DB = True
         logger.info("Authoritative feature flags seeded and loaded from PostgreSQL (%d records)", len(snapshot))
         return copy.deepcopy(_RUNTIME_FLAGS_SNAPSHOT)
     except Exception as exc:
         await session.rollback()
+        _FLAGS_INITIALIZED_FROM_DB = False
         logger.error("Failed to seed/load feature flags from PostgreSQL: %s", exc)
         if not _is_dev_test_env():
             raise
@@ -463,17 +481,22 @@ async def seed_feature_flags_if_needed(session: AsyncSession) -> dict[str, dict[
 
 
 async def sync_feature_flags_from_db(session: AsyncSession) -> dict[str, dict[str, Any]]:
-    """Read all records from PostgreSQL and update the in-memory runtime snapshot."""
+    """Read all records from PostgreSQL and update the in-memory runtime snapshot.
+    Fails closed: marked initialized only after complete required state is verified in DB."""
     global _RUNTIME_FLAGS_SNAPSHOT, _FLAGS_INITIALIZED_FROM_DB
     res = await session.execute(select(FeatureFlagRecord))
     records = res.scalars().all()
     if not records:
         return await seed_feature_flags_if_needed(session)
 
-    snapshot = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
-    for r in records:
-        snapshot[r.key] = r.to_dict()
+    existing_records = {r.key: r for r in records}
+    missing_keys = set(DEFAULT_FEATURE_FLAGS.keys()) - set(existing_records.keys())
+    if missing_keys:
+        logger.info("Missing %d default flags in PostgreSQL; seeding...", len(missing_keys))
+        return await seed_feature_flags_if_needed(session)
 
+    # All required default keys confirmed in PostgreSQL: build snapshot purely from DB
+    snapshot = {r.key: r.to_dict() for r in records}
     _RUNTIME_FLAGS_SNAPSHOT = snapshot
     _FLAGS_INITIALIZED_FROM_DB = True
     return copy.deepcopy(_RUNTIME_FLAGS_SNAPSHOT)
@@ -505,9 +528,11 @@ def _format_flag_item(key: str, cfg: dict[str, Any], env: str) -> dict[str, Any]
         "key": key,
         "flag_id": key,
         "enabled": enabled,
-        "status": cfg.get("status", "beta"),
-        "description": cfg.get("description", ""),
+        "status": str(cfg.get("status", "beta")),
+        "description": str(cfg.get("description", "")),
         "effective_enabled": effective,
+        "rollout_percentage": int(cfg.get("rollout_percentage", 0)),
+        "allow_list": cfg.get("allow_list"),
     }
 
 
@@ -689,6 +714,8 @@ class FeatureFlagOut(BaseModel):
     status: str
     description: str
     effective_enabled: bool
+    rollout_percentage: int = 0
+    allow_list: Optional[list[str]] = None
 
 
 class FeatureFlagListOut(BaseModel):
@@ -703,14 +730,42 @@ class FeatureFlagPatch(BaseModel):
     enabled: Optional[bool] = Field(default=None, description="New enabled state for the flag")
     status: Optional[str] = Field(
         default=None,
-        pattern=r"^(alpha|beta|stable|deprecated|experimental)$",
+        pattern=r"^(alpha|beta|pilot|ga|stable|deprecated|experimental)$",
         description="New status for the flag",
     )
+    rollout_percentage: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Rollout percentage (0-100)",
+    )
+    allow_list: Optional[list[str]] = Field(
+        default=None,
+        description="List of non-empty identifiers for allow list",
+    )
+
+    @field_validator("allow_list")
+    @classmethod
+    def validate_allow_list(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        if v is not None:
+            if not isinstance(v, list):
+                raise ValueError("allow_list must be a list of non-empty string identifiers")
+            for item in v:
+                if not isinstance(item, str) or not item.strip():
+                    raise ValueError("allow_list must contain non-empty string identifiers")
+        return v
 
     @model_validator(mode="after")
     def validate_at_least_one_field(self) -> FeatureFlagPatch:
-        if self.enabled is None and self.status is None:
-            raise ValueError("At least one field ('enabled' or 'status') must be provided")
+        if (
+            self.enabled is None
+            and self.status is None
+            and self.rollout_percentage is None
+            and self.allow_list is None
+        ):
+            raise ValueError(
+                "At least one field ('enabled', 'status', 'rollout_percentage', or 'allow_list') must be provided"
+            )
         return self
 
 
@@ -743,6 +798,10 @@ def _apply_flag_patch(
         flags[key]["enabled"] = bool(payload.enabled)
     if payload.status is not None:
         flags[key]["status"] = payload.status
+    if payload.rollout_percentage is not None:
+        flags[key]["rollout_percentage"] = int(payload.rollout_percentage)
+    if payload.allow_list is not None:
+        flags[key]["allow_list"] = payload.allow_list
     flags[key]["updated_at"] = datetime.now(UTC).isoformat()
     return old_value
 
@@ -848,6 +907,7 @@ async def update_feature_flag(
             res = await db.execute(stmt)
             record = res.scalar_one_or_none()
 
+            admin_user_id = getattr(_admin, "user_id", "admin")
             if record is None:
                 def_cfg = DEFAULT_FEATURE_FLAGS[key]
                 old_value = bool(def_cfg.get("enabled", False))
@@ -856,10 +916,10 @@ async def update_feature_flag(
                     enabled=bool(payload.enabled if payload.enabled is not None else def_cfg.get("enabled", False)),
                     status=str(payload.status if payload.status is not None else def_cfg.get("status", "beta")),
                     description=str(def_cfg.get("description", "")),
-                    rollout_percentage=int(def_cfg.get("rollout_percentage", 0)),
-                    allow_list=def_cfg.get("allow_list"),
+                    rollout_percentage=int(payload.rollout_percentage if payload.rollout_percentage is not None else def_cfg.get("rollout_percentage", 0)),
+                    allow_list=payload.allow_list if payload.allow_list is not None else def_cfg.get("allow_list"),
                     updated_at=datetime.now(UTC),
-                    updated_by=_admin.user_id if hasattr(_admin, "user_id") else "admin",
+                    updated_by=admin_user_id,
                 )
                 db.add(record)
             else:
@@ -868,19 +928,35 @@ async def update_feature_flag(
                     record.enabled = bool(payload.enabled)
                 if payload.status is not None:
                     record.status = str(payload.status)
+                if payload.rollout_percentage is not None:
+                    record.rollout_percentage = int(payload.rollout_percentage)
+                if payload.allow_list is not None:
+                    record.allow_list = payload.allow_list
                 record.updated_at = datetime.now(UTC)
-                record.updated_by = _admin.user_id if hasattr(_admin, "user_id") else "admin"
+                record.updated_by = admin_user_id
 
             await db.commit()
             await db.refresh(record)
 
-            # Update authoritative in-memory snapshot atomically
-            global _RUNTIME_FLAGS_SNAPSHOT, _FLAGS_INITIALIZED_FROM_DB
-            if not _RUNTIME_FLAGS_SNAPSHOT:
-                _RUNTIME_FLAGS_SNAPSHOT = copy.deepcopy(DEFAULT_FEATURE_FLAGS)
+            # Update the in-memory record for this key
             _RUNTIME_FLAGS_SNAPSHOT[key] = record.to_dict()
-            _FLAGS_INITIALIZED_FROM_DB = True
             new_enabled = bool(record.enabled)
+
+            # Reload complete authoritative state from PostgreSQL without fabricating initialization
+            try:
+                res_all = await db.execute(select(FeatureFlagRecord))
+                all_records = res_all.scalars().all()
+                if all_records:
+                    rec_map = {r.key: r.to_dict() for r in all_records}
+                    _RUNTIME_FLAGS_SNAPSHOT.update(rec_map)
+                    missing = set(DEFAULT_FEATURE_FLAGS.keys()) - set(rec_map.keys())
+                    if not missing:
+                        _FLAGS_INITIALIZED_FROM_DB = True
+                    else:
+                        _FLAGS_INITIALIZED_FROM_DB = False
+            except Exception as reload_err:
+                logger.warning("Could not reload complete flag set from DB after update: %s", reload_err)
+                _FLAGS_INITIALIZED_FROM_DB = False
 
         except HTTPException:
             await db.rollback()
@@ -907,6 +983,10 @@ async def update_feature_flag(
                 flags[key]["enabled"] = new_enabled
                 if payload.status is not None:
                     flags[key]["status"] = str(payload.status)
+                if payload.rollout_percentage is not None:
+                    flags[key]["rollout_percentage"] = int(payload.rollout_percentage)
+                if payload.allow_list is not None:
+                    flags[key]["allow_list"] = payload.allow_list
                 _save_flags(flags)
             except Exception as file_err:
                 logger.warning("Local dev file update warning: %s", file_err)

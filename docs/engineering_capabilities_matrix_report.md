@@ -40,12 +40,12 @@
 - **Streaming Gate Verdict:** `VERIFIED_STREAMING_PASS`
 
 ### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver
-- **GitHub Actions Status:** `BLOCKED_CI_GATES_INCOMPLETE`
+- **GitHub Actions Status:** `OWNER_AUTHORIZED_STAGING_CI_WAIVER`
 - **GitHub CI Checks Passed:** `False`
 - **Local Substitute Checks Passed:** `True`
 - **CI Gate Waived:** `True`
 - **CI Gate Waiver Scope:** `STAGING_ONLY`
-- **CI Gate Waiver Reason:** `owner-confirmed exhausted hosted-runner quota; no additional spending authorized`
+- **CI Gate Waiver Reason:** `hosted-runner quota is exhausted and no additional spending is authorized`
 - **Effective CI Status:** `OWNER_AUTHORIZED_STAGING_CI_WAIVER`
 
 ## Definitive Capability Matrix

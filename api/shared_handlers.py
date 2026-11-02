@@ -95,6 +95,7 @@ from agents.models import StudyType
 
 STUDY_TYPES: list[str] = [st.value for st in StudyType] + [
     "ahmed_etap_orchestration",
+    "ahmed_etap",
     "optimization",
     "breaker_duty",
 ]
@@ -823,6 +824,9 @@ async def run_study_lightweight_async(
     api_key: Optional[str] = None,
 ) -> dict[str, Any]:
     """Execute an engineering study asynchronously with non-blocking event-loop dispatch and bounded worker slots."""
+    if study_type == "ahmed_etap":
+        study_type = "ahmed_etap_orchestration"
+
     # -- Validate study type ------------------------------------------------
     if study_type not in STUDY_TYPES:
         return {
