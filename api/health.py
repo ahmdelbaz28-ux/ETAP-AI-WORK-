@@ -5,9 +5,12 @@ Handles all health check endpoints with REAL dependency checks.
 Separated from main engineering service for better modularity.
 """
 
+import logging
 import os
 import time
 from typing import Dict, Optional
+
+logger = logging.getLogger("api.health")
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
@@ -150,27 +153,37 @@ async def readyz() -> Dict[str, object]:
             checks["redis"] = "ok"
     except Exception as exc:
         checks["redis"] = f"fail: {type(exc).__name__}: {exc}"
-    # Schema check (FIX-27)
+    # Schema check: read live alembic_version from database without head fallback
+    current_rev = None
+    head_rev = None
     try:
         from api.database_migrations import get_current_db_revision_async, get_head_revision
 
         head_rev = get_head_revision()
         current_rev = await get_current_db_revision_async()
-        effective_rev = current_rev or head_rev
-        checks["schema_version"] = effective_rev or "unknown"
+        checks["schema_version"] = current_rev or "missing"
         checks["schema_head"] = head_rev or "unknown"
         if current_rev:
             checks["db_migration_revision"] = current_rev
     except Exception as exc:
         checks["schema_version"] = f"unknown: {exc}"
 
+    # Feature flags snapshot check: verify authoritative DB load in staging/production
+    flags_init = False
+    try:
+        from api.feature_flags import is_flags_initialized_from_db
+
+        flags_init = is_flags_initialized_from_db()
+        checks["feature_flags"] = "initialized" if flags_init else "uninitialized"
+    except Exception as exc:
+        checks["feature_flags"] = f"unknown: {exc}"
+        flags_init = False
+
     # Critical dependencies: DB must be ok. Redis is required in multi-replica/cluster
     # production deployments to coordinate rate limits and state across nodes.
     # In single-replica production (e.g. HF Space single-container), Redis is optional
     # and in-memory coordination is used. However, if REDIS_URL is configured but
     # unreachable, the probe fails closed (503) in all topologies.
-    # NOTE: checks["db"] may carry a backend suffix ("ok (sqlite)") so the
-    # readiness decision must not rely on exact string equality.
     _env = os.getenv("ENVIRONMENT", "development").lower()
     is_prod = _env in ("production", "prod", "staging")
     multi_replica = _deployment_topology_is_multi_replica()
@@ -183,6 +196,22 @@ async def readyz() -> Dict[str, object]:
     redis_failed = str(checks["redis"]).startswith("fail")
     redis_ok = checks["redis"] == "ok"
     all_ready = db_ok and not redis_failed and (redis_ok or not redis_required)
+
+    # In production and staging: database migration revision must match expected head exactly
+    if is_prod:
+        schema_synced = bool(current_rev and head_rev and current_rev == head_rev)
+        if not schema_synced:
+            logger.warning(
+                "Readiness rejected in %s: schema revision mismatch (db='%s', head='%s')",
+                _env,
+                current_rev,
+                head_rev,
+            )
+            all_ready = False
+
+        if not flags_init:
+            logger.warning("Readiness rejected in %s: feature flags snapshot uninitialized from DB", _env)
+            all_ready = False
 
     # In staging, readiness strictly requires persistent PostgreSQL, approved staging project ref,
     # and compatible migration head 017_feature_flags
@@ -202,9 +231,7 @@ async def readyz() -> Dict[str, object]:
             all_ready = False
 
     # SECURITY (LB-2): Return HTTP 503 when not ready — K8s/HF readiness
-    # probes check the HTTP status code, not the JSON body. Previously
-    # this always returned 200, so the probe would route traffic to a
-    # broken instance even when DB/Redis were down.
+    # probes check the HTTP status code, not the JSON body.
     status_code = 200 if all_ready else 503
     return JSONResponse(
         status_code=status_code,

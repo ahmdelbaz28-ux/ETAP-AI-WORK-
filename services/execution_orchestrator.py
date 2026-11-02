@@ -1731,6 +1731,25 @@ class ExecutionOrchestrator:
                 raise_on_error=raise_on_error,
             )
 
+        # ── 3a. Policy Gate Enforcement (Permanent Fail-Closed) ──────────────
+        from api.feature_flags import GATED_CAPABILITY_KEYS
+
+        cap_identifiers = {
+            request.capability_id.lower(),
+            (cap.capability_id or "").lower(),
+            (cap.study_type or "").lower(),
+            (cap.agent_key or "").lower(),
+            (cap.feature_flag or "").lower(),
+        }
+        if any(g in GATED_CAPABILITY_KEYS for g in cap_identifiers if g):
+            return self._build_rejection(
+                request,
+                reason="POLICY_DENIED",
+                message=f"POLICY_DENIED: Capability '{request.capability_id}' is permanently restricted by policy and cannot be executed.",
+                cap=cap,
+                raise_on_error=raise_on_error,
+            )
+
         # ── 4. Validate Authorization ────────────────────────────────────────
         if cap.authorization_policy:
             auth_policy = str(cap.authorization_policy).lower().strip()

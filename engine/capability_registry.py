@@ -185,6 +185,7 @@ class CapabilityRegistry:
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
         }
 
     def register(self, cap: CapabilityDefinition) -> None:
@@ -711,6 +712,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             requires_system=False,
             required_params=(),
             agent_key="ahmed_etap",
+            feature_flag="ahmed_etap_orchestration",
             benchmark_status="PENDING",
             standards_scope="Autonomous Multi-Agent Power System Orchestration",
             validation_evidence="Multi-agent composite pipeline tests",

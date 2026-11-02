@@ -680,18 +680,25 @@ _SENSITIVE_PATTERNS = re.compile(
 
 
 def _sanitize_error_message(msg: str) -> str:
-    """Sanitize raw error message by masking internal filesystem paths, SQL statements, and secrets."""
+    """Sanitize raw error message by masking internal filesystem paths, SQL statements, database URLs, and secrets."""
     if not msg:
         return ""
     # Redact DB URLs
-    msg = re.sub(r"postgresql://[^\s]+", "[REDACTED_DATABASE_URL]", msg)
-    # Redact file paths
+    msg = re.sub(r"(?:postgresql|postgres|mysql|sqlite)://[^\s\"']+", "[REDACTED_DATABASE_URL]", msg, flags=re.IGNORECASE)
+    # Redact Bearer tokens & JWTs
+    msg = re.sub(r"Bearer\s+[A-Za-z0-9_\-\.]+", "Bearer [REDACTED_TOKEN]", msg, flags=re.IGNORECASE)
+    msg = re.sub(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", "[REDACTED_JWT]", msg)
+    # Redact Windows file paths
     msg = re.sub(r"[A-Za-z]:\\[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
-    msg = re.sub(r"/(?:var|tmp|app|etc|home|root|secrets)/[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
+    # Redact Unix file paths
+    msg = re.sub(r"/(?:var|tmp|app|etc|home|root|secrets|usr|opt|proc|sys)/[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
+    msg = re.sub(r"[^\s\"']+\.py(?::\d+)?", "[REDACTED_FILEPATH]", msg)
     # Redact SQL
-    msg = re.sub(r"SELECT\s+.*?\s+FROM\s+\w+(?:\s+WHERE\s+.*?)?", "[REDACTED_QUERY]", msg, flags=re.IGNORECASE)
-    # Redact passwords/tokens
-    msg = re.sub(r"(password|secret|token)\s*[:=]\s*[^\s]+", r"\1=[REDACTED]", msg, flags=re.IGNORECASE)
+    msg = re.sub(r"(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE|CREATE\s+TABLE)\s+.*", "[REDACTED_QUERY]", msg, flags=re.IGNORECASE)
+    # Redact passwords/tokens/keys
+    msg = re.sub(r"(password|secret|token|api_key|credential|private_key)\s*[:=]\s*[^\s,;]+", r"\1=[REDACTED]", msg, flags=re.IGNORECASE)
+    # Redact internal Python traceback indicators
+    msg = re.sub(r"Traceback\s+\(most\s+recent\s+call\s+last\):.*", "[REDACTED_TRACEBACK]", msg, flags=re.DOTALL)
     return msg
 
 
@@ -703,7 +710,7 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         "reference": f"{ref_prefix}-{int(time.time())}",
     }
 
-    warnings_list = [str(w) for w in (canonical_res.warnings or [])]
+    warnings_list = [_sanitize_error_message(str(w)) for w in (canonical_res.warnings or [])]
     response["warnings"] = warnings_list
 
     if canonical_res.success:
@@ -765,7 +772,7 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
     if is_client_validation_error:
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = err_msg
+        response["error"] = _sanitize_error_message(err_msg)
         response["_status"] = 422
         return response
 
@@ -884,7 +891,7 @@ async def run_study_lightweight_async(
     try:
         async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
             await _STUDY_SEMAPHORE.acquire()
-    except (TimeoutError, asyncio.CancelledError):
+    except TimeoutError:
         logger.warning(
             "Capacity limit: study queue wait timed out (%ss) for '%s'",
             STUDY_QUEUE_TIMEOUT,
@@ -895,6 +902,9 @@ async def run_study_lightweight_async(
             "status": "failed",
             "_status": 503,
         }
+    except asyncio.CancelledError:
+        logger.info("Study request cancelled by client during queue acquisition for '%s'", study_type)
+        raise
 
     # 2. Worker slot acquired: ensure slot is held until computation actually finishes
     exec_timeout = CAPABILITY_TIMEOUTS.get(study_type, DEFAULT_STUDY_TIMEOUT)
