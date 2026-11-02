@@ -1,0 +1,87 @@
+{
+  "test_suite": "section_5_real_postgresql_persistence",
+  "timestamp": 1793615923.1146739,
+  "project_ref": "guunodspzhcxpmdwwyjv",
+  "target_origin": "https://bazahmedux-ahmedetap.hf.space",
+  "test_flag": "data_import",
+  "initial_state": {
+    "api": {
+      "success": true,
+      "key": "data_import",
+      "flag_id": "data_import",
+      "enabled": false,
+      "status": "beta",
+      "description": "In-chat power system data import (P9) - fail-closed by default",
+      "effective_enabled": false,
+      "data": {
+        "key": "data_import",
+        "flag_id": "data_import",
+        "enabled": false,
+        "status": "beta",
+        "description": "In-chat power system data import (P9) - fail-closed by default",
+        "effective_enabled": false
+      },
+      "trace_id": "unknown"
+    },
+    "postgresql": {
+      "key": "data_import",
+      "enabled": false,
+      "status": "beta",
+      "updated_at": "2026-11-02 08:42:58.56226+00"
+    }
+  },
+  "toggled_state": {
+    "requested_enabled": true,
+    "postgresql": {
+      "key": "data_import",
+      "enabled": true,
+      "status": "beta",
+      "updated_at": "2026-11-02 10:38:17.973595+00"
+    },
+    "api_get": {
+      "success": true,
+      "key": "data_import",
+      "flag_id": "data_import",
+      "enabled": true,
+      "status": "beta",
+      "description": "In-chat power system data import (P9) - fail-closed by default",
+      "effective_enabled": true,
+      "data": {
+        "key": "data_import",
+        "flag_id": "data_import",
+        "enabled": true,
+        "status": "beta",
+        "description": "In-chat power system data import (P9) - fail-closed by default",
+        "effective_enabled": true
+      },
+      "trace_id": "unknown"
+    }
+  },
+  "restored_state": {
+    "postgresql": {
+      "key": "data_import",
+      "enabled": false,
+      "status": "beta",
+      "updated_at": "2026-11-02 10:38:36.8435+00"
+    }
+  },
+  "policy_gated_rejections": {
+    "scada": 403,
+    "digital_twin": 403,
+    "etap_gui": 403,
+    "generative_design": 403,
+    "ahmed_etap_orchestration": 403
+  },
+  "readyz_checks": {
+    "python": true,
+    "imports": true,
+    "db": "ok (postgresql)",
+    "project_ref": "guunodspzhcxpmdwwyjv",
+    "redis": "not_configured_single_replica",
+    "schema_version": "017_feature_flags",
+    "schema_head": "017_feature_flags",
+    "db_migration_revision": "017_feature_flags",
+    "feature_flags": "initialized"
+  },
+  "verdict": "PASS"
+}
