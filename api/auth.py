@@ -1555,14 +1555,29 @@ async def login(
 @limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)
 async def refresh(
     request: Request,
-    body: RefreshRequest,
     db: DbDep,
+    body: Optional[RefreshRequest] = None,
 ) -> Any:
     """Exchange a valid refresh token for a new access + refresh pair."""
-    from api.dependencies import _decode_jwt
+    from api.dependencies import _decode_jwt, _extract_bearer_token
+
+    raw_token = body.refresh_token if (body and body.refresh_token) else None
+    if not raw_token:
+        auth_hdr = request.headers.get("authorization", "")
+        if auth_hdr.lower().startswith("bearer "):
+            try:
+                raw_token = _extract_bearer_token(auth_hdr)
+            except Exception:
+                raw_token = None
+
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh token",
+        )
 
     try:
-        payload = _decode_jwt(body.refresh_token)
+        payload = _decode_jwt(raw_token)
     except jwt.ExpiredSignatureError as err:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

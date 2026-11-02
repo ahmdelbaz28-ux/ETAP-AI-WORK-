@@ -31,12 +31,29 @@ import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tok
 // Tries JSON first (structured backend error), then plain text, then a
 // generic HTTP status fallback.
 async function extractErrorDetail(response: Response): Promise<string> {
+  if (response.status === 503) {
+    return "Server is under high calculation load (max 8 concurrent slots). Please retry shortly.";
+  }
+  if (response.status === 504) {
+    return "Calculation timed out. Please check network/model size or try again.";
+  }
   try {
     const body = await response.json();
-    return body.detail || body.message || JSON.stringify(body);
+    const detail = body.detail || body.message || (typeof body === "string" ? body : JSON.stringify(body));
+    if (typeof detail === "string") {
+      if (detail.includes("Traceback (most recent call last)") || detail.includes("File \"/")) {
+        return "An internal calculation error occurred. Please verify your system parameters and retry.";
+      }
+      return detail;
+    }
+    return JSON.stringify(detail);
   } catch {
     try {
-      return await response.text();
+      const text = await response.text();
+      if (text.includes("Traceback (most recent call last)") || text.includes("File \"/")) {
+        return "An internal calculation error occurred. Please verify your system parameters and retry.";
+      }
+      return text;
     } catch {
       return `HTTP ${response.status} ${response.statusText}`;
     }
@@ -127,6 +144,45 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   });
 
   if (!response.ok) {
+    if (response.status === 401 && !path.includes("/auth/")) {
+      const refreshTokenValue = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("etap_refresh_token") : null;
+      if (refreshTokenValue) {
+        try {
+          const refreshRes = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${refreshTokenValue}`,
+            },
+            body: JSON.stringify({ refresh_token: refreshTokenValue }),
+          });
+          if (refreshRes.ok) {
+            const refreshData = await refreshRes.json();
+            if (refreshData?.access_token) {
+              sessionStorage.setItem("etap_auth_token", refreshData.access_token);
+              if (refreshData.refresh_token) {
+                sessionStorage.setItem("etap_refresh_token", refreshData.refresh_token);
+              }
+              const retryHeaders = {
+                ...headers,
+                Authorization: `Bearer ${refreshData.access_token}`,
+              };
+              const retryRes = await fetch(url, {
+                ...options,
+                headers: retryHeaders,
+                signal: options?.signal ?? AbortSignal.timeout(15000),
+              });
+              if (retryRes.ok) {
+                if (retryRes.status === 204) return undefined as unknown as T;
+                return retryRes.json() as Promise<T>;
+              }
+            }
+          }
+        } catch {
+          // Token refresh failed; proceed to normal error extraction
+        }
+      }
+    }
     if (response.status === 403 && method !== "GET" && method !== "HEAD") {
       const retried = await handleCsrfRetry<T>(url, options, headers);
       if (retried !== null) return retried;
