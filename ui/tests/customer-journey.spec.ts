@@ -350,7 +350,10 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       "Load Flow Newton-Raphson solver must converge"
     ).toBe(true);
 
-    // Validate bus voltages and physical invariants
+    // Validate bus voltages against case-specific engineering operating limits
+    // Documented benchmark fixture (IEEE 9-bus WSCC / IEEE 3002.7) defines [0.95, 1.05] pu operating bounds
+    const defaultBenchmarkMinPu = 0.95;
+    const defaultBenchmarkMaxPu = 1.05;
     const busVoltages = lfData.bus_voltages || lfData.buses || {};
     const busKeys = Object.keys(busVoltages);
     expect(
@@ -358,12 +361,15 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       "Load Flow must compute voltages for system buses"
     ).toBeGreaterThan(0);
 
-    for (const bId of busKeys.slice(0, 3)) {
-      const v = typeof busVoltages[bId] === "object" ? busVoltages[bId]?.vm_pu ?? busVoltages[bId]?.voltage_magnitude : busVoltages[bId];
+    for (const bId of busKeys) {
+      const busEntry = busVoltages[bId];
+      const v = typeof busEntry === "object" ? busEntry?.vm_pu ?? busEntry?.voltage_magnitude : busEntry;
       if (typeof v === "number") {
+        const vMin = typeof busEntry === "object" && typeof busEntry?.v_min_pu === "number" ? busEntry.v_min_pu : defaultBenchmarkMinPu;
+        const vMax = typeof busEntry === "object" && typeof busEntry?.v_max_pu === "number" ? busEntry.v_max_pu : defaultBenchmarkMaxPu;
         expect(
-          !isNaN(v) && v > 0.5 && v < 1.5,
-          `Bus voltage magnitude must be within physical bounds [0.5, 1.5] pu, got ${v}`
+          !isNaN(v) && v >= vMin && v <= vMax,
+          `Bus ${bId} voltage magnitude (${v} pu) must satisfy operating benchmark limits [${vMin}, ${vMax}] pu`
         ).toBe(true);
       }
     }

@@ -2864,9 +2864,10 @@ def evaluate_overall_release_acceptance(
             else:
                 ci_gate_waived = True
                 ci_gate_waiver_scope = "STAGING_ONLY"
-                ci_gate_waiver_reason = "owner-confirmed exhausted hosted-runner quota; no additional spending authorized"
+                ci_gate_waiver_reason = "hosted-runner quota is exhausted and no additional spending is authorized"
                 ci_gate_waiver_evidence = local_substitute_evidence
                 ci_checks_verdict = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
+                github_actions_status = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
 
     # If GitHub CI did not pass and waiver was not granted, add standard CI blocker
     if not github_ci_checks_passed and not ci_gate_waived:
