@@ -56,6 +56,7 @@ GATED_CAPABILITY_KEYS: frozenset[str] = frozenset({
     "etap_gui",
     "generative_design",
     "ahmed_etap_orchestration",
+    "ahmed_etap",
 })
 
 
@@ -328,6 +329,18 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "description": "Allow capturing chat stream response output in Langfuse LLM traces",
         "rollout_percentage": 0,
     },
+    "ahmed_etap_orchestration": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "Autonomous multi-agent study orchestrator - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
+    "ahmed_etap": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "AhmedETAP orchestrator alias - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
 }
 
 FEATURE_FLAGS = DEFAULT_FEATURE_FLAGS
@@ -498,6 +511,12 @@ def _format_flag_item(key: str, cfg: dict[str, Any], env: str) -> dict[str, Any]
     }
 
 
+def is_flags_initialized_from_db() -> bool:
+    """Return whether feature flags have been loaded from the authoritative PostgreSQL snapshot."""
+    global _FLAGS_INITIALIZED_FROM_DB
+    return _FLAGS_INITIALIZED_FROM_DB
+
+
 def is_enabled(key: str, default: bool = True) -> bool:
     """Check if a feature flag is enabled."""
     return is_feature_enabled(key, default)
@@ -509,6 +528,15 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     In development/testing environments (ENV=development/test or APP_ENV=dev),
     all flags return True unless explicitly disabled via the ENV override:
       FEATURE_FLAG_<KEY_UPPERCASE>=false
+
+    In Staging/Production:
+    1. Gated capabilities (scada, digital_twin, etap_gui, generative_design,
+       ahmed_etap_orchestration, ahmed_etap) are permanently denied (return False).
+    2. An uninitialized PostgreSQL snapshot MUST NEVER result in an enabled feature
+       (returns False, ignoring default=True).
+    3. A key missing from the authoritative snapshot MUST fail closed (returns False,
+       ignoring default=True).
+    4. Otherwise returns the stored boolean value.
     """
     if key in GATED_CAPABILITY_KEYS:
         return False
@@ -520,20 +548,54 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     if _is_dev_test_env():
         return True
 
-    flags = _get_effective_flags()
-    if key in flags:
-        return bool(flags[key].get("enabled", default))
-    return default
+    # In Staging / Production: Fail-closed semantics strictly enforced
+    if not _FLAGS_INITIALIZED_FROM_DB:
+        logger.warning(
+            "Feature flag '%s' queried in non-dev environment before PostgreSQL snapshot initialized; failing closed (False)",
+            key,
+        )
+        return False
+
+    if key not in _RUNTIME_FLAGS_SNAPSHOT:
+        logger.warning(
+            "Feature flag '%s' absent from authoritative PostgreSQL snapshot in non-dev environment; failing closed (False)",
+            key,
+        )
+        return False
+
+    return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
 
 
 def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
-    """Check if a feature flag is enabled strictly from stored config or env override."""
+    """Check if a feature flag is enabled strictly from stored config or env override.
+
+    In Staging/Production:
+    - Gated capabilities always return False.
+    - If PostgreSQL snapshot is uninitialized, fails closed (returns False, ignoring default=True).
+    - If key is absent from authoritative snapshot, fails closed (returns False, ignoring default=True).
+    - Otherwise returns the stored boolean value.
+    """
     if key in GATED_CAPABILITY_KEYS:
         return False
 
     override = _check_env_override(key)
     if override is not None:
         return override
+
+    if not _is_dev_test_env():
+        if not _FLAGS_INITIALIZED_FROM_DB:
+            logger.warning(
+                "Strict feature flag '%s' queried in non-dev environment before PostgreSQL initialization; failing closed",
+                key,
+            )
+            return False
+        if key not in _RUNTIME_FLAGS_SNAPSHOT:
+            logger.warning(
+                "Strict feature flag '%s' absent from authoritative snapshot in non-dev environment; failing closed",
+                key,
+            )
+            return False
+        return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
 
     flags = _get_effective_flags()
     if key in flags:
@@ -545,17 +607,24 @@ def get_disabled_studies() -> list[str]:
     """Return a list of study types that are currently disabled by feature flags.
 
     In dev/test environments, returns an empty list (all studies enabled).
+    In Staging/Production:
+    - If PostgreSQL snapshot is unavailable/uninitialized, ALL known capabilities fail closed as disabled.
+    - Gated capabilities are ALWAYS included in the disabled list.
     """
     env = _get_current_env()
     if env in ("development", "dev", "test"):
         return []
 
-    flags = _get_effective_flags()
-    disabled = []
-    for key, cfg in flags.items():
+    disabled_set = set(GATED_CAPABILITY_KEYS)
+    if not _FLAGS_INITIALIZED_FROM_DB:
+        for key in DEFAULT_FEATURE_FLAGS:
+            disabled_set.add(key)
+        return sorted(disabled_set)
+
+    for key, cfg in _RUNTIME_FLAGS_SNAPSHOT.items():
         if not cfg.get("enabled", False):
-            disabled.append(key)
-    return disabled
+            disabled_set.add(key)
+    return sorted(disabled_set)
 
 
 def get_flag_metadata(key: str) -> dict[str, Any] | None:
@@ -752,11 +821,16 @@ async def update_feature_flag(
 ):
     """Toggle or update a feature flag with durable PostgreSQL persistence and policy-gate enforcement."""
     # Fail-closed policy gate: gated features must never be enabled via runtime API
-    if key in GATED_CAPABILITY_KEYS and payload.enabled is True:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"POLICY_DENIED: Capability '{key}' is policy-gated and cannot be enabled via runtime feature-flags API.",
-        )
+    if key in GATED_CAPABILITY_KEYS:
+        if (
+            payload.enabled is True
+            or (payload.rollout_percentage is not None and payload.rollout_percentage > 0)
+            or bool(payload.allow_list)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"POLICY_DENIED: Capability '{key}' is policy-gated and cannot be enabled via runtime feature-flags API.",
+            )
 
     trace_id = getattr(request.state, "trace_id", "unknown")
 
