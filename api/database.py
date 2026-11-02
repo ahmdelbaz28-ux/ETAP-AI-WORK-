@@ -551,6 +551,21 @@ async def init_db() -> None:
         except Exception as seed_err:
             logger.warning("Failed to auto-seed components during init_db: %s", seed_err)
 
+        # Seed & synchronize authoritative feature flags from PostgreSQL on startup
+        try:
+            from api.feature_flags import seed_feature_flags_if_needed
+
+            async with async_session() as session:
+                await seed_feature_flags_if_needed(session)
+            logger.info("Authoritative PostgreSQL feature flags initialized successfully")
+        except Exception as ff_err:
+            logger.warning("Failed to initialize feature flags during init_db: %s", ff_err)
+            env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
+            if env in ("staging", "production", "prod"):
+                raise RuntimeError(
+                    f"Authoritative feature flag initialization failed (Fail-Closed): {ff_err}"
+                ) from ff_err
+
         return
     except Exception as exc:
         # No silent fallback. Re-raise so the failure is visible in the

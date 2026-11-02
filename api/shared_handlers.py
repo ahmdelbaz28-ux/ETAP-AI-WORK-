@@ -22,6 +22,7 @@ import asyncio
 import hmac
 import logging
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -524,6 +525,11 @@ def build_platform_info() -> dict[str, Any]:
             "studies": "/api/v1/studies/run",
             "agents": "/api/v1/agents",
         },
+        "concurrency_limits": {
+            "max_concurrent_studies": int(os.environ.get("MAX_CONCURRENT_STUDIES", "8")),
+            "topology": "single_replica_bounded",
+            "capacity_description": "Single-replica container bounded to configured concurrent engineering worker slots (default 8); no unverified distributed capacity claims.",
+        },
     }
 
 
@@ -639,11 +645,58 @@ def sanitize_result(obj: Any) -> Any:
 # Study execution (lightweight — no Redis / Celery / cache)
 # ---------------------------------------------------------------------------
 
-_STUDY_SEMAPHORE = asyncio.Semaphore(int(os.environ.get("MAX_CONCURRENT_STUDIES", "8")))
+# ---------------------------------------------------------------------------
+# Study execution (lightweight — bounded concurrency & safe timeout lifecycle)
+# ---------------------------------------------------------------------------
+
+MAX_CONCURRENT_STUDIES = int(os.environ.get("MAX_CONCURRENT_STUDIES", "8"))
+STUDY_QUEUE_TIMEOUT = float(os.environ.get("STUDY_QUEUE_TIMEOUT", "10.0"))
+DEFAULT_STUDY_TIMEOUT = float(os.environ.get("STUDY_EXECUTION_TIMEOUT", "60.0"))
+
+CAPABILITY_TIMEOUTS: dict[str, float] = {
+    "load_flow": 45.0,
+    "short_circuit": 45.0,
+    "arc_flash": 30.0,
+    "protection_coordination": 60.0,
+    "motor_starting": 60.0,
+    "cable_sizing": 30.0,
+    "earth_grid": 45.0,
+    "renewable_integration": 60.0,
+    "battery_storage": 60.0,
+    "transient_stability": 120.0,
+    "optimal_power_flow": 120.0,
+    "harmonic_analysis": 90.0,
+    "etap_expert": 30.0,
+}
+
+_STUDY_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_STUDIES)
+
+_SENSITIVE_PATTERNS = re.compile(
+    r"(/[^ \n\r\t\"':]+\.py|/[^ \n\r\t\"':]+\.txt|[A-Za-z]:\\[^ \n\r\t\"':]+|"
+    r"SELECT\s+.*?\s+FROM|INSERT\s+INTO|UPDATE\s+.*?SET|"
+    r"password|secret|token|credential|socket|connection lost|psycopg|asyncpg|sqlalchemy|traceback|postgresql://[^\s]+)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_error_message(msg: str) -> str:
+    """Sanitize raw error message by masking internal filesystem paths, SQL statements, and secrets."""
+    if not msg:
+        return ""
+    # Redact DB URLs
+    msg = re.sub(r"postgresql://[^\s]+", "[REDACTED_DATABASE_URL]", msg)
+    # Redact file paths
+    msg = re.sub(r"[A-Za-z]:\\[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
+    msg = re.sub(r"/(?:var|tmp|app|etc|home|root|secrets)/[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
+    # Redact SQL
+    msg = re.sub(r"SELECT\s+.*?\s+FROM\s+\w+(?:\s+WHERE\s+.*?)?", "[REDACTED_QUERY]", msg, flags=re.IGNORECASE)
+    # Redact passwords/tokens
+    msg = re.sub(r"(password|secret|token)\s*[:=]\s*[^\s]+", r"\1=[REDACTED]", msg, flags=re.IGNORECASE)
+    return msg
 
 
 def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dict[str, Any]:
-    """Format canonical ExecutionResult into the standardized public API response dictionary."""
+    """Format canonical ExecutionResult into the standardized public API response dictionary with strict error sanitization."""
     ref_prefix = "ETAP-EXPERT" if study_type == "etap_expert" else ("ETAP-GUI" if study_type == "etap_gui" else "STUDY")
     response: dict[str, Any] = {
         "study_type": study_type,
@@ -680,21 +733,24 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
             response["data"]["warnings"] = warnings_list
         if isinstance(response["result"], dict):
             response["result"]["warnings"] = warnings_list
-        response["errors"] = [str(e) for e in (canonical_res.errors or [])]
+        response["errors"] = [
+            f"Calculation completed: solver did not converge within configured tolerance/iterations for study '{study_type}'."
+        ]
         return response
 
     err_msg = canonical_res.errors[0] if canonical_res.errors else "Study execution failed"
     err_lower = err_msg.lower()
-
-    # Classification at API boundary:
-    # Client validation errors -> HTTP 422
     rejection_reason = (
         getattr(canonical_res, "provenance", {}).get("rejection_reason", "")
         if isinstance(getattr(canonical_res, "provenance", None), dict)
         else ""
     )
+    rej_lower = rejection_reason.lower()
+
+    # Classification at API boundary with strict error sanitization:
     is_client_validation_error = (
-        "validation error" in err_lower
+        rejection_reason in ("MISSING_REQUIRED_SYSTEM_DATA", "SYSTEM_MODEL_REQUIRED", "VALIDATION_FAILED")
+        or "validation error" in err_lower
         or "value error" in err_lower
         or "duplicate load" in err_lower
         or "missing_required_system_data" in err_lower
@@ -704,8 +760,7 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         or "requires system components" in err_lower
         or "unit normalization failed" in err_lower
         or "invalid study request" in err_lower
-        or rejection_reason in ("MISSING_REQUIRED_SYSTEM_DATA", "SYSTEM_MODEL_REQUIRED", "VALIDATION_FAILED")
-    )
+    ) and not _SENSITIVE_PATTERNS.search(err_msg)
 
     if is_client_validation_error:
         response["status"] = "failed"
@@ -714,22 +769,27 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         response["_status"] = 422
         return response
 
-    if "authentication" in rejection_reason.lower() or "authentication_required" in err_lower:
+    if "authentication" in rej_lower or "authentication_required" in err_lower:
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = err_msg
+        response["error"] = "Authentication required: valid JWT user session or trusted API-key service identity mandatory"
         response["_status"] = 401
     elif (
-        any(k in rejection_reason.lower() for k in ("authorization", "approval", "maker_checker", "pilot", "disabled", "feature_flag", "policy"))
+        any(k in rej_lower for k in ("authorization", "approval", "maker_checker", "pilot", "disabled", "feature_flag", "policy"))
         or any(k in err_lower for k in ("authorization_denied", "approval_required", "maker_checker_violation", "pilot_feature_flag_disabled", "capability_disabled", "feature_flag_disabled", "policy_denied"))
     ):
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = err_msg
+        if "maker_checker" in rej_lower or "maker_checker" in err_lower:
+            response["error"] = "MAKER_CHECKER_VIOLATION: Dual-control server-side approval mandatory."
+        elif "pilot" in rej_lower or "pilot" in err_lower:
+            response["error"] = f"PILOT_FEATURE_FLAG_DISABLED: Capability '{study_type}' is in pilot status and currently disabled."
+        else:
+            response["error"] = f"POLICY_DENIED: Execution of capability '{study_type}' is prohibited by security policy."
         response["_status"] = 403
-    elif canonical_res.status == "unavailable" or "specialized_execution_unavailable" in rejection_reason.lower():
+    elif canonical_res.status == "unavailable" or "specialized_execution_unavailable" in rej_lower:
         response["status"] = "unavailable"
-        response["error"] = err_msg
+        response["error"] = f"Capability '{study_type}' is temporarily unavailable. Please retry shortly."
         response["_status"] = 503
     else:
         error_id = f"err_{uuid.uuid4().hex[:12]}"
@@ -755,7 +815,7 @@ async def run_study_lightweight_async(
     user: Optional[CurrentUser] = None,
     api_key: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Execute an engineering study asynchronously with non-blocking event-loop dispatch."""
+    """Execute an engineering study asynchronously with non-blocking event-loop dispatch and bounded worker slots."""
     # -- Validate study type ------------------------------------------------
     if study_type not in STUDY_TYPES:
         return {
@@ -820,16 +880,45 @@ async def run_study_lightweight_async(
     )
     orchestrator = get_execution_orchestrator()
 
+    # 1. Bounded queue wait: Acquire worker slot within queue timeout
     try:
-        async with asyncio.timeout(30.0):
-            async with _STUDY_SEMAPHORE:
-                canonical_res = await orchestrator.execute(req)
-    except TimeoutError:
-        logger.warning("Study concurrency limit reached; request for %s timed out waiting for execution slot", study_type)
+        async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
+            await _STUDY_SEMAPHORE.acquire()
+    except (TimeoutError, asyncio.CancelledError):
+        logger.warning(
+            "Capacity limit: study queue wait timed out (%ss) for '%s'",
+            STUDY_QUEUE_TIMEOUT,
+            study_type,
+        )
         return {
-            "error": "Server is under high calculation load; please retry shortly",
+            "error": "Server is under high calculation load; queue wait timed out. Please retry shortly",
             "status": "failed",
             "_status": 503,
+        }
+
+    # 2. Worker slot acquired: ensure slot is held until computation actually finishes
+    exec_timeout = CAPABILITY_TIMEOUTS.get(study_type, DEFAULT_STUDY_TIMEOUT)
+    exec_task = asyncio.create_task(orchestrator.execute(req))
+
+    def _release_slot(_):
+        try:
+            _STUDY_SEMAPHORE.release()
+        except Exception:
+            pass
+
+    exec_task.add_done_callback(_release_slot)
+
+    # 3. Dedicated per-capability execution timeout
+    try:
+        async with asyncio.timeout(exec_timeout):
+            canonical_res = await asyncio.shield(exec_task)
+    except TimeoutError:
+        logger.warning("Study execution timed out for '%s' after %ss", study_type, exec_timeout)
+        return {
+            "error": f"Calculation timed out during '{study_type}' execution (limit: {exec_timeout}s). Please retry shortly.",
+            "status": "failed",
+            "study_type": study_type,
+            "_status": 504,
         }
     except Exception as exc:
         error_id = f"err_{uuid.uuid4().hex[:12]}"
