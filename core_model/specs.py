@@ -433,6 +433,7 @@ _ALLOWED_STUDY_TYPES: frozenset[str] = frozenset(
         "digital_twin",
         "generative_design",
         "ahmed_etap_orchestration",
+        "ahmed_etap",
         "breaker_duty",
         "etap_load_flow",
         "etap_short_circuit",
@@ -546,6 +547,8 @@ class StudyRequest(_BaseSpecModel):
         do so explicitly after validation.
         """
         v = v.lower().strip()
+        if v == "ahmed_etap":
+            v = "ahmed_etap_orchestration"
         if v not in _ALLOWED_STUDY_TYPES:
             raise ValueError(f"study_type must be one of {sorted(_ALLOWED_STUDY_TYPES)}")
         return v

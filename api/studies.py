@@ -353,6 +353,7 @@ async def run_study(
                 or "PILOT_FEATURE_FLAG_DISABLED" in err_msg
                 or "CAPABILITY_DISABLED" in err_msg
                 or "FEATURE_FLAG_DISABLED" in err_msg
+                or "POLICY_DENIED" in err_msg
             ):
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
             if "CAPABILITY_NOT_FOUND" in err_msg:

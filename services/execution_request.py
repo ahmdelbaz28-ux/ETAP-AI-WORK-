@@ -144,6 +144,7 @@ class ExecutionRequest(BaseModel):
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
             "etap_load_flow": "load_flow",
             "etap_short_circuit": "short_circuit",
             "etap_arc_flash": "arc_flash",

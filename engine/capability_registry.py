@@ -227,7 +227,8 @@ class CapabilityRegistry:
 
     def get_by_study_type(self, study_type: str) -> CapabilityDefinition | None:
         """Lookup capability definition by study type string."""
-        cap_id = self._study_type_index.get(study_type)
+        resolved = self._aliases.get(study_type, study_type)
+        cap_id = self._study_type_index.get(resolved)
         if cap_id:
             return self._capabilities[cap_id]
         return None
