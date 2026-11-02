@@ -242,6 +242,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    const accessToken = TOKEN_STORAGE.getItem(AUTH_TOKEN_KEY);
+    const refreshTokenValue = TOKEN_STORAGE.getItem(REFRESH_TOKEN_KEY);
+
+    if (accessToken || refreshTokenValue) {
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        }
+        fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ refresh_token: refreshTokenValue || undefined }),
+        }).catch(() => {
+          // Ignore network errors on logout
+        });
+      } catch {
+        // Safe ignore
+      }
+    }
+
     TOKEN_STORAGE.removeItem(AUTH_TOKEN_KEY);
     TOKEN_STORAGE.removeItem(REFRESH_TOKEN_KEY);
     removeCsrfToken();
@@ -304,6 +325,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           "Content-Type": "application/json",
           Authorization: `Bearer ${refreshTokenValue}`,
         },
+        body: JSON.stringify({ refresh_token: refreshTokenValue }),
       });
 
       if (!response.ok) {
@@ -312,8 +334,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const data = await response.json();
 
-      // Update access token
+      // Update access token & rotated refresh token
       TOKEN_STORAGE.setItem(AUTH_TOKEN_KEY, data.access_token);
+      if (data.refresh_token) {
+        TOKEN_STORAGE.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
+      }
     } catch (error) {
       logout(); // If refresh fails, logout user
       throw error;
