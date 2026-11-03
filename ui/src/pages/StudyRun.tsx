@@ -81,6 +81,17 @@ const STUDY_SELECT_OPTIONS: Record<
     { value: "ac_opf", label: "Continuous AC-OPF" },
     { value: "pareto", label: "Multi-Objective Pareto Exploration" },
   ],
+  electrode_config: [
+    { value: "VCB", label: "VCB (Vertical Electrodes in Box)" },
+    { value: "VCBB", label: "VCBB (Vertical Electrodes with Barrier in Box)" },
+    { value: "HCB", label: "HCB (Horizontal Electrodes in Box)" },
+    { value: "VOA", label: "VOA (Vertical Electrodes in Open Air)" },
+    { value: "HOA", label: "HOA (Horizontal Electrodes in Open Air)" },
+  ],
+  enclosure_type: [
+    { value: "box", label: "Enclosed Box" },
+    { value: "open_air", label: "Open Air" },
+  ],
 };
 
 function renderSelectOptions(paramName: string, defaultValue: unknown): React.ReactNode {
@@ -342,6 +353,7 @@ export default function StudyRun() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [dryRun, setDryRun] = useState(false);
+  const [useBenchmark, setUseBenchmark] = useState(false);
   const [showFullResult, setShowFullResult] = useState(false);
   const { activeTab, setActiveTab } = useTabState("diagram");
 
@@ -413,6 +425,7 @@ export default function StudyRun() {
       const numVal = Number(strVal);
       params[k] = !isNaN(numVal) && strVal !== "" ? numVal : v;
     });
+    params.use_benchmark = useBenchmark;
 
     try {
       const res = await runStudy(category.id, params, dryRun);
@@ -504,6 +517,22 @@ export default function StudyRun() {
               label={t("studyRun.dryRun")}
               description="Validate inputs without computation"
             />
+
+            <Toggle
+              checked={useBenchmark}
+              onChange={setUseBenchmark}
+              label="IEEE 9-Bus Benchmark Model"
+              description="Explicitly run study with IEEE 9-bus benchmark system (Demo Mode)"
+            />
+
+            {useBenchmark && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  <strong>BENCHMARK MODE:</strong> Running calculation using IEEE 9-bus reference benchmark network.
+                </span>
+              </div>
+            )}
 
             <hr className="border-[var(--border-primary)]" />
 
@@ -620,9 +649,32 @@ export default function StudyRun() {
                       >
                         {String(result.status)}
                       </Badge>
+                      {Boolean(result.resultId || result.result_id) && (
+                        <span
+                          className="text-xs text-[var(--text-muted)] font-mono hidden sm:inline"
+                          data-testid="result-id-badge"
+                        >
+                          ID: {String(result.resultId || result.result_id)}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <ResultSummary result={result} />
+                  {result.persistence_status === "failed" && (
+                    <div
+                      className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2"
+                      data-testid="persistence-failure-banner"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">Result Not Persisted</p>
+                        <p className="text-amber-200/90 mt-0.5">
+                          Calculation output is available, but the durable history record could not be saved
+                          {result.persistence_error ? `: ${String(result.persistence_error)}` : "."}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   {Boolean(
                     (result as Record<string, unknown>).compliance_disclaimer ||
                       ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,

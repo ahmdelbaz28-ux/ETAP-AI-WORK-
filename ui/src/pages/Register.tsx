@@ -43,23 +43,40 @@ export default function Register() {
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
 
-  // Extract invite_token and prefill email from URL parameters
+  // Extract invite_token and prefill email from URL fragment or query parameters
   useEffect(() => {
-    const rawInvite = (searchParams.get("invite_token") || searchParams.get("token") || "").trim();
-    const rawEmail = (searchParams.get("email") || "").trim();
+    let rawInvite = "";
+    let rawEmail = "";
+
+    // 1. Check URL fragment / hash (preferred - never sent in HTTP request line)
+    if (typeof window !== "undefined" && window.location.hash) {
+      const hash = window.location.hash.replace(/^#/, "");
+      const hashParams = new URLSearchParams(hash);
+      rawInvite = (hashParams.get("invite_token") || hashParams.get("token") || "").trim();
+      rawEmail = (hashParams.get("email") || "").trim();
+    }
+
+    // 2. Query parameter fallback for backward compatibility
+    if (!rawInvite) {
+      rawInvite = (searchParams.get("invite_token") || searchParams.get("token") || "").trim();
+    }
+    if (!rawEmail) {
+      rawEmail = (searchParams.get("email") || "").trim();
+    }
+
     if (rawInvite) {
       setInviteToken(rawInvite);
       if (rawEmail) {
         setEmail(rawEmail);
         setEmailLocked(true);
       }
-      // Security: Strip sensitive invitation token from visible browser URL
+      // Security: Strip sensitive invitation token and hash from visible browser history immediately
       if (typeof window !== "undefined") {
         const url = new URL(window.location.href);
         url.searchParams.delete("invite_token");
         url.searchParams.delete("token");
-        const newQuery = url.searchParams.toString() ? `?${url.searchParams.toString()}` : "";
-        window.history.replaceState({}, document.title, url.pathname + newQuery);
+        url.hash = "";
+        window.history.replaceState({}, document.title, url.pathname + (url.search || ""));
       }
     }
   }, [searchParams]);
