@@ -1,18 +1,20 @@
 // NOSONAR(typescript:S3776,typescript:S2004,typescript:S6478,typescript:S6479,typescript:S3358,typescript:S6759,typescript:S6551,typescript:S2486,typescript:S6819): UI components are intentionally complex for feature-rich DX
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, createElement, useContext, useEffect, useRef, useState } from "react";
-import { ensureCsrfToken } from "../lib/api";
+import { ensureCsrfToken, refreshAccessTokenSingleFlight } from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
-import { getCsrfToken, removeCsrfToken } from "../lib/tokenStorage";
+import {
+  clearAuthTokens,
+  getAuthToken,
+  getCsrfToken,
+  getRefreshToken,
+  removeCsrfToken,
+  setAuthToken,
+  setRefreshToken,
+} from "../lib/tokenStorage";
 
 // SECURITY AUDIT 2026-08-02 (UI-1 fix):
-// JWT tokens moved from localStorage to sessionStorage to reduce XSS
-// amplification (localStorage persists across tabs/sessions; sessionStorage
-// is scoped to the tab and cleared on close). These constants centralize the
-// storage keys so they can be changed in one place.
-const TOKEN_STORAGE = sessionStorage;
-const AUTH_TOKEN_KEY = "authToken";
-const REFRESH_TOKEN_KEY = "refreshToken";
+// JWT tokens moved from localStorage to sessionStorage via tokenStorage utility.
 
 interface User {
   id: string;
@@ -26,8 +28,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
-  register: (email: string, password: string, name: string) => Promise<void>;
+  logout: () => void | Promise<void>;
+  register: (email: string, password: string, name: string, inviteToken?: string) => Promise<void>;
   refreshToken: () => Promise<void>;
 }
 
@@ -119,9 +121,7 @@ async function fetchUserProfile(
   }
 
   // Fail-closed: Never fall back to minimal/fake user object
-  TOKEN_STORAGE.removeItem(AUTH_TOKEN_KEY);
-  TOKEN_STORAGE.removeItem(REFRESH_TOKEN_KEY);
-  removeCsrfToken();
+  clearAuthTokens();
   throw new Error("Could not load user profile after login");
 }
 
@@ -153,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Check if user is logged in on initial load
   useEffect(() => {
-    const token = TOKEN_STORAGE.getItem(AUTH_TOKEN_KEY);
+    const token = getAuthToken();
     if (token) {
       validateTokenAndSetUser(token);
     } else {
@@ -184,14 +184,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(userData);
       } else {
         // Token is invalid, clear it
-        TOKEN_STORAGE.removeItem(AUTH_TOKEN_KEY);
-        TOKEN_STORAGE.removeItem(REFRESH_TOKEN_KEY);
+        clearAuthTokens();
       }
     } catch (error) {
       console.error("Error validating token:", error);
       // On timeout or network failure, treat as invalid session
-      TOKEN_STORAGE.removeItem(AUTH_TOKEN_KEY);
-      TOKEN_STORAGE.removeItem(REFRESH_TOKEN_KEY);
+      clearAuthTokens();
     } finally {
       clearTimeout(timeoutId);
       setIsLoading(false);
@@ -228,9 +226,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const data = await response.json();
 
-    // Save tokens
-    TOKEN_STORAGE.setItem(AUTH_TOKEN_KEY, data.access_token);
-    TOKEN_STORAGE.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
+    // Save tokens securely
+    setAuthToken(data.access_token);
+    if (data.refresh_token) {
+      setRefreshToken(data.refresh_token);
+    }
 
     // Fetch the user profile from /me (TokenResponse does not include user)
     await fetchUserProfile(data.access_token, setUser);
@@ -240,39 +240,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.dispatchEvent(new Event("auth-change"));
     }
   };
+  const logout = async () => {
+    const accessToken = getAuthToken();
+    const refreshTokenValue = getRefreshToken();
 
-  const logout = () => {
-    const accessToken = TOKEN_STORAGE.getItem(AUTH_TOKEN_KEY);
-    const refreshTokenValue = TOKEN_STORAGE.getItem(REFRESH_TOKEN_KEY);
-
-    if (accessToken || refreshTokenValue) {
-      try {
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (accessToken) {
-          headers.Authorization = `Bearer ${accessToken}`;
-        }
-        fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ refresh_token: refreshTokenValue || undefined }),
-        }).catch(() => {
-          // Ignore network errors on logout
-        });
-      } catch {
-        // Safe ignore
-      }
-    }
-
-    TOKEN_STORAGE.removeItem(AUTH_TOKEN_KEY);
-    TOKEN_STORAGE.removeItem(REFRESH_TOKEN_KEY);
+    // Immediately clear client credentials and UI state
+    clearAuthTokens();
     removeCsrfToken();
     setUser(null);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("auth-change"));
     }
+
+    if (accessToken || refreshTokenValue) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (accessToken) {
+          headers.Authorization = `Bearer ${accessToken}`;
+        }
+        await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ refresh_token: refreshTokenValue || undefined }),
+          signal: controller.signal,
+        });
+      } catch {
+        // Safe ignore network errors on logout
+      } finally {
+        clearTimeout(timer);
+        clearAuthTokens();
+        removeCsrfToken();
+        setUser(null);
+      }
+    }
   };
 
-  const register = async (email: string, password: string, name: string) => {
+  const register = async (email: string, password: string, name: string, inviteToken?: string) => {
     // Issue #8: Cancel any in-flight register/login before starting a new one.
     loginAbortRef.current?.abort();
     const controller = new AbortController();
@@ -289,9 +294,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
       method: "POST",
       headers,
-      // Backend RegisterRequest expects `username`, `email`, `password`.
-      // Derive a username from the email prefix (before @) since the UI
-      // collects name + email but not a separate username.
+      // Backend RegisterRequest expects username, email, password, and optional invite_token.
       body: JSON.stringify({
         username:
           name
@@ -300,6 +303,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .substring(0, 64) || email.split("@")[0],
         email,
         password,
+        invite_token: inviteToken || undefined,
       }),
       signal: controller.signal,
     });
@@ -314,33 +318,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshToken = async () => {
     try {
-      const refreshTokenValue = TOKEN_STORAGE.getItem(REFRESH_TOKEN_KEY);
-      if (!refreshTokenValue) {
-        throw new Error("No refresh token available");
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${refreshTokenValue}`,
-        },
-        body: JSON.stringify({ refresh_token: refreshTokenValue }),
-      });
-
-      if (!response.ok) {
+      const newAccessToken = await refreshAccessTokenSingleFlight();
+      if (!newAccessToken) {
         throw new Error("Refresh token failed");
       }
-
-      const data = await response.json();
-
-      // Update access token & rotated refresh token
-      TOKEN_STORAGE.setItem(AUTH_TOKEN_KEY, data.access_token);
-      if (data.refresh_token) {
-        TOKEN_STORAGE.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
-      }
     } catch (error) {
-      logout(); // If refresh fails, logout user
+      await logout();
       throw error;
     }
   };

@@ -265,11 +265,7 @@ from fastapi import Depends, HTTPException, Query, status  # noqa: E402
 from sqlalchemy import func, select  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
-from api._messages import (  # noqa: E402
-    MSG_PROJECT_ALREADY_DELETED,
-    MSG_PROJECT_DELETED,
-    MSG_PROJECT_NOT_FOUND,
-)
+from api._messages import MSG_PROJECT_NOT_FOUND  # noqa: E402
 from api.auth import CurrentUserDep  # noqa: E402
 from api.database import get_db  # noqa: E402
 from api.dependencies import (  # noqa: E402
@@ -397,6 +393,27 @@ async def create_project(
     return ProjectResponse.model_validate(project)
 
 
+def _enforce_project_access(project: Optional[Project], user: CurrentUser) -> None:
+    """Canonical cross-tenant and ownership authorization helper for projects.
+
+    Enforces:
+    - 404 if project is missing or soft-deleted (non-disclosing).
+    - 404 if project belongs to another tenant (even for admins).
+    - 404 if non-admin attempts to access a project owned by another user.
+    """
+    if project is None or project.status == ProjectStatus.DELETED.value:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = (user.tenant_id or "").strip() or _DEFAULT_TENANT_ID
+    if project.tenant_id and project.tenant_id != effective_tenant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+
+    if user.role != "admin" and project.created_by != str(user.user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+
+
 @router.get(
     "/{project_id}",
     response_model=ProjectResponse,
@@ -414,20 +431,7 @@ async def get_project(
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if project.status == ProjectStatus.DELETED.value:
-        raise HTTPException(status_code=status.HTTP_410_GONE, detail=MSG_PROJECT_DELETED)
-
-    # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    from api.auth import _DEFAULT_TENANT_ID
-
-    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
-    if project.tenant_id and project.tenant_id != effective_tenant:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != str(user.user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-
+    _enforce_project_access(project, user)
     return ProjectResponse.model_validate(project)
 
 
@@ -448,17 +452,7 @@ async def update_project(
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-
-    # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    from api.auth import _DEFAULT_TENANT_ID
-
-    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
-    if project.tenant_id and project.tenant_id != effective_tenant:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != str(user.user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+    _enforce_project_access(project, user)
 
     if body.name is not None:
         project.name = body.name
@@ -489,19 +483,8 @@ async def delete_project(
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if project.status == ProjectStatus.DELETED.value:
-        raise HTTPException(status_code=status.HTTP_410_GONE, detail=MSG_PROJECT_ALREADY_DELETED)
+    _enforce_project_access(project, user)
 
-    # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    from api.auth import _DEFAULT_TENANT_ID
-
-    effective_tenant = user.tenant_id or _DEFAULT_TENANT_ID
-    if project.tenant_id and project.tenant_id != effective_tenant:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != str(user.user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
     project.status = ProjectStatus.DELETED.value
     project.updated_at = datetime.now(UTC)
     db.add(project)
@@ -526,29 +509,22 @@ async def run_project_study(
     db: DbDep,
     user: UserDep,
 ) -> Any:
-    """Create a study result record for a project.
+    """Create a queued/pending study result record for a project.
 
-    Security Fix V-07: Only the project owner or admin can run studies.
+    Security Fix V-07: Strictly tenant-isolated and owner-authorized.
+    Note: Canonical mathematical execution routes through /api/v1/studies/run via ExecutionOrchestrator.
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if project.status == ProjectStatus.DELETED.value:
-        raise HTTPException(status_code=status.HTTP_410_GONE, detail=MSG_PROJECT_DELETED)
+    _enforce_project_access(project, user)
 
-    # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    if user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != str(user.user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+    from api.auth import _DEFAULT_TENANT_ID
 
-    from api.auth import _DEFAULT_TENANT_ID  # V-07: default tenant fallback
+    effective_tenant = (user.tenant_id or "").strip() or _DEFAULT_TENANT_ID
 
     study = StudyResult(
         id=str(uuid.uuid4()),
-        tenant_id=user.tenant_id
-        or _DEFAULT_TENANT_ID,  # V-07: never NULL (migration 008 NOT NULL on Postgres)
+        tenant_id=effective_tenant,
         project_id=project_id,
         study_type=body.study_type.value,
         status=StudyStatus.PENDING.value,
@@ -574,28 +550,33 @@ async def list_project_studies(
 ) -> Any:
     """Return a paginated list of study results for a project.
 
-    Security Fix V-07: Only the project owner or admin can list studies.
+    Security Fix V-07: Strictly tenant-isolated and owner-authorized.
     """
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+    _enforce_project_access(project, user)
 
-    # V-07: Tenant isolation — prevent cross-tenant IDOR even for admins
-    if user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != str(user.user_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=MSG_PROJECT_NOT_FOUND)
+    from api.auth import _DEFAULT_TENANT_ID
+
+    effective_tenant = (user.tenant_id or "").strip() or _DEFAULT_TENANT_ID
 
     count_query = (
-        select(func.count()).select_from(StudyResult).where(StudyResult.project_id == project_id)
+        select(func.count())
+        .select_from(StudyResult)
+        .where(
+            StudyResult.project_id == project_id,
+            StudyResult.tenant_id == effective_tenant,
+        )
     )
     count_result = await db.execute(count_query)
     total = count_result.scalar_one()
 
     result = await db.execute(
         select(StudyResult)
-        .where(StudyResult.project_id == project_id)
+        .where(
+            StudyResult.project_id == project_id,
+            StudyResult.tenant_id == effective_tenant,
+        )
         .order_by(StudyResult.created_at.desc())
         .offset(pagination.offset)
         .limit(pagination.page_size),
