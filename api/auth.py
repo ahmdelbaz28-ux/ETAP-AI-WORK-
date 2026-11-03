@@ -30,6 +30,7 @@ import asyncio
 import hashlib
 import logging as _logging
 import os
+import secrets
 import time
 import urllib.parse
 import uuid
@@ -55,6 +56,9 @@ UTC = timezone.utc  # noqa: UP017
 _AUTH_LOGGER_NAME = "etap.auth"
 _logger = _logging.getLogger(_AUTH_LOGGER_NAME)
 _MSG_RESET_TOKEN_SENT = "If the email exists, a reset token has been sent"
+
+# Controlled Beta Registration Mode: 'INVITE_ONLY' (default) or 'PUBLIC'
+REGISTRATION_MODE = os.getenv("REGISTRATION_MODE", "INVITE_ONLY").strip().upper()
 
 
 def _validate_password_strength(v: str) -> str:
@@ -211,8 +215,12 @@ def _cleanup_expired_blacklist() -> None:
             del _token_blacklist_memory[jti]
 
 
-async def _blacklist_token(jti: str, ttl_seconds: Optional[int] = None) -> None:
-    """Blacklist a token JTI using Redis (with TTL), with in-memory fallback."""
+async def _blacklist_token(
+    jti: str,
+    ttl_seconds: Optional[int] = None,
+    session: Optional[AsyncSession] = None,
+) -> None:
+    """Blacklist a token JTI using Redis (with TTL), with in-memory and database persistence fallback."""
     expiry = time.time() + (
         ttl_seconds if ttl_seconds and ttl_seconds > 0 else REFRESH_TOKEN_EXPIRE_DAYS * 86400
     )
@@ -232,9 +240,27 @@ async def _blacklist_token(jti: str, ttl_seconds: Optional[int] = None) -> None:
             # Redis unreachable — in-memory fallback already recorded
             _logger.warning("Redis unavailable for token blacklist, using in-memory fallback")
 
+    # Durable persistence in database so blacklisted tokens survive restarts
+    exp_dt = datetime.fromtimestamp(expiry, tz=UTC)
+    rec = RevokedToken(jti=jti, expires_at=exp_dt)
+    if session is not None:
+        try:
+            session.add(rec)
+            await session.commit()
+        except Exception as exc:
+            _logger.debug("Database token blacklist persistence skipped or failed: %s", exc)
+    else:
+        try:
+            from api.database import async_session
+            async with async_session() as s:
+                s.add(rec)
+                await s.commit()
+        except Exception as exc:
+            _logger.debug("Database token blacklist persistence skipped or failed: %s", exc)
 
-async def _is_token_blacklisted(jti: str) -> bool:
-    """Check if token JTI is blacklisted in Redis or in-memory fallback."""
+
+async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None) -> bool:
+    """Check if token JTI is blacklisted in Redis, in-memory, or persistent database."""
     r = _get_redis_client()
     if r is not None:
         key = f"{_TOKEN_BLACKLIST_PREFIX}{jti}"
@@ -252,7 +278,61 @@ async def _is_token_blacklisted(jti: str) -> bool:
         expiry = _token_blacklist_memory.get(jti)
         if expiry is not None and expiry > time.time():
             return True
+
+    # Database check fallback for restart safety
+    now = datetime.now(UTC)
+    if session is not None:
+        try:
+            res = await session.execute(
+                select(RevokedToken).where(
+                    RevokedToken.jti == jti,
+                    RevokedToken.expires_at > now,
+                )
+            )
+            if res.scalar_one_or_none() is not None:
+                with _token_blacklist_lock:
+                    _token_blacklist_memory[jti] = time.time() + 3600
+                return True
+        except Exception:
+            pass
+    else:
+        try:
+            from api.database import async_session
+            async with async_session() as s:
+                res = await s.execute(
+                    select(RevokedToken).where(
+                        RevokedToken.jti == jti,
+                        RevokedToken.expires_at > now,
+                    )
+                )
+                if res.scalar_one_or_none() is not None:
+                    with _token_blacklist_lock:
+                        _token_blacklist_memory[jti] = time.time() + 3600
+                    return True
+        except Exception:
+            pass
+
     return False
+
+
+async def _load_revoked_tokens(session: AsyncSession) -> int:
+    """Load unexpired revoked tokens from database into in-memory blacklist at startup."""
+    try:
+        now = datetime.now(UTC)
+        stmt = select(RevokedToken).where(RevokedToken.expires_at > now)
+        res = await session.execute(stmt)
+        records = res.scalars().all()
+        count = 0
+        with _token_blacklist_lock:
+            for rec in records:
+                exp_ts = rec.expires_at.timestamp() if rec.expires_at.tzinfo else rec.expires_at.replace(tzinfo=UTC).timestamp()
+                _token_blacklist_memory[rec.jti] = exp_ts
+                count += 1
+        _logger.info("Loaded %d revoked token(s) from persistent storage.", count)
+        return count
+    except Exception as exc:
+        _logger.warning("Could not load revoked tokens from database: %s", exc)
+        return 0
 
 
 def _is_token_blacklisted_sync(jti: str) -> bool:
@@ -449,6 +529,38 @@ class User(Base):
     totp_secret: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
+class RevokedToken(Base):
+    """Persisted revoked JWT token identifiers (JTIs) for durable restart safety."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class Invitation(Base):
+    """Server-side beta customer invitation record."""
+
+    __tablename__ = "invitations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="engineer", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Pydantic v2 schemas
 # ---------------------------------------------------------------------------
@@ -462,9 +574,11 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    # Controlled Beta Invitation Token: required when REGISTRATION_MODE == "INVITE_ONLY"
+    invite_token: Optional[str] = None
     # SECURITY AUDIT 2026-07-25 — Fix S-02: role field removed from registration.
     # Previously allowed self-assigned "admin" role → privilege escalation.
-    # New users always get "viewer" role. Admin promotion via admin-only endpoint.
+    # New users always get "viewer" or "engineer" role assigned strictly via trusted server invite.
 
     @field_validator("password")
     @classmethod
@@ -478,6 +592,44 @@ class RegisterRequest(BaseModel):
         if info.data and "username" in info.data and info.data["username"].lower() in v.lower():
             raise ValueError("Password must not contain the username")
         return v
+
+
+class InviteCreateRequest(BaseModel):
+    """Payload for admin invite creation."""
+
+    model_config = ConfigDict(strict=False)
+
+    email: EmailStr
+    role: str = Field(default="engineer", pattern=r"^(engineer|viewer)$")
+    company_name: Optional[str] = None
+    tenant_id: Optional[str] = None
+
+
+class InviteResponse(BaseModel):
+    """Public invite representation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    token: str
+    email: str
+    tenant_id: str
+    role: str
+    expires_at: datetime
+    created_at: datetime
+    used_at: Optional[datetime] = None
+
+
+class ProvisionCustomerRequest(BaseModel):
+    """Payload for admin-provisioned customer accounts."""
+
+    model_config = ConfigDict(strict=False)
+
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    company_name: str = Field(min_length=1, max_length=255)
+    role: str = Field(default="engineer", pattern=r"^(engineer|viewer)$")
 
 
 class LoginRequest(BaseModel):
@@ -1186,18 +1338,16 @@ class UserService:
                 detail="Email already registered",
             )
 
-        # FIX-24: Initial admin bootstrap — if first user or INITIAL_ADMIN_EMAIL matches, assign admin role
+        # P0 REMEDIATION: Remove automatic admin elevation on user_count == 0.
+        # Only INITIAL_ADMIN_EMAIL or explicit admin provisioning can grant admin role.
         initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
-        if role == "viewer":
-            count_res = await db.execute(select(func.count(User.id)))
-            user_count = count_res.scalar() or 0
-            if user_count == 0 or (initial_admin_email and normalised_email == initial_admin_email):
-                role = "admin"
-                _logger.warning(
-                    "Elevating user %s (%s) to administrator role (bootstrap/INITIAL_ADMIN_EMAIL).",
-                    username,
-                    normalised_email,
-                )
+        if role == "viewer" and initial_admin_email and normalised_email == initial_admin_email:
+            role = "admin"
+            _logger.warning(
+                "Elevating user %s (%s) to administrator role matching INITIAL_ADMIN_EMAIL.",
+                username,
+                normalised_email,
+            )
 
         user = User(
             id=str(uuid.uuid4()),
@@ -1276,6 +1426,7 @@ class UserService:
     summary="Register a new user",
     responses={
         400: {"description": "Bad request"},
+        403: {"description": "Forbidden — registration is invite-only or invalid invitation"},
         409: {"description": "Conflict — username or email already registered"},
     },
 )
@@ -1287,24 +1438,84 @@ async def register(
 ) -> Any:
     """Create a new user account.
 
-    Returns the created user on success, or 409 if the username/email is
-    already taken.
-
-    SECURITY: Email comparison is case-insensitive (User@Example.com and
-    user@example.com are treated as the same email) to prevent account
-    duplication and login confusion. Emails are stored lowercased.
+    In INVITE_ONLY mode (default): Requires a valid server-side invitation token
+    bound to the recipient's email address and pre-authorized tenant.
+    In PUBLIC mode: Provisions an isolated customer tenant with role 'viewer'.
     """
     # V-1: CSRF origin validation
     _validate_csrf_origin(request)
 
-    user = await UserService.create(
-        db=db,
-        username=body.username,
-        email=body.email,
-        password=body.password,
-        tenant_id=_DEFAULT_TENANT_ID,
-        role="viewer",
-    )
+    invite_token = (body.invite_token or "").strip()
+    assigned_tenant_id: Optional[str] = None
+    assigned_role: str = "engineer"
+
+    if REGISTRATION_MODE == "INVITE_ONLY":
+        if not invite_token:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
+            )
+        inv_stmt = select(Invitation).where(Invitation.token == invite_token)
+        inv_res = await db.execute(inv_stmt)
+        invitation = inv_res.scalar_one_or_none()
+        if invitation is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid invitation token.",
+            )
+        if invitation.used_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This invitation token has already been used.",
+            )
+        exp = _ensure_utc(invitation.expires_at)
+        if exp < datetime.now(UTC):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This invitation token has expired.",
+            )
+        if invitation.email.strip().lower() != body.email.strip().lower():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invitation token was issued for a different email address.",
+            )
+        assigned_tenant_id = invitation.tenant_id
+        assigned_role = invitation.role
+        if assigned_role not in ("engineer", "viewer"):
+            assigned_role = "engineer"
+        invitation.used_at = datetime.now(UTC)
+        db.add(invitation)
+    else:
+        # Public registration allowed in non-invite mode: provision isolated tenant
+        from api.tenants import Tenant
+
+        tenant_slug = f"cust-{uuid.uuid4().hex[:8]}"
+        new_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=f"{body.username}'s Organization",
+            slug=tenant_slug,
+            plan="beta",
+            max_projects=10,
+            max_users=5,
+        )
+        db.add(new_tenant)
+        await db.flush()
+        assigned_tenant_id = new_tenant.id
+        assigned_role = "viewer"
+
+    try:
+        user = await UserService.create(
+            db=db,
+            username=body.username,
+            email=body.email,
+            password=body.password,
+            tenant_id=assigned_tenant_id,
+            role=assigned_role,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
 
     # Send welcome email via Resend (additive, best-effort, toggleable)
     if os.getenv("RESEND_WELCOME_EMAIL_ENABLED", "true").lower() == "true":
@@ -1332,6 +1543,136 @@ async def register(
             _logging.getLogger(_AUTH_LOGGER_NAME).warning(
                 "welcome_email_failed email=%s err=%s", user.email, exc
             )
+
+    return UserResponse(
+        id=str(user.id),
+        username=user.username,
+        email=user.email,
+        role=user.role,
+        mfa_enabled=user.mfa_enabled,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+        last_login=user.last_login,
+    )
+
+
+@router.post(
+    "/invites",
+    response_model=InviteResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a beta customer invitation (admin only)",
+)
+async def create_invite(
+    body: InviteCreateRequest,
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """Issue a server-validated invitation token bound to a dedicated or specified tenant."""
+    from api.tenants import Tenant
+
+    target_tenant_id = body.tenant_id
+    if target_tenant_id:
+        t_res = await db.execute(select(Tenant).where(Tenant.id == target_tenant_id))
+        tenant = t_res.scalar_one_or_none()
+        if tenant is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Tenant not found: {target_tenant_id}",
+            )
+    else:
+        # Provision isolated tenant for this beta customer
+        t_name = body.company_name or f"Beta Organization ({body.email})"
+        slug_base = body.company_name.lower().replace(" ", "-") if body.company_name else "beta"
+        slug_clean = "".join(c for c in slug_base if c.isalnum() or c in "-_")[:40] or "beta"
+        tenant_slug = f"{slug_clean}-{uuid.uuid4().hex[:6]}"
+        new_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=t_name,
+            slug=tenant_slug,
+            plan="beta",
+            max_projects=10,
+            max_users=5,
+        )
+        db.add(new_tenant)
+        await db.flush()
+        target_tenant_id = new_tenant.id
+
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(days=7)
+    invitation = Invitation(
+        id=str(uuid.uuid4()),
+        token=token,
+        email=body.email.strip().lower(),
+        tenant_id=target_tenant_id,
+        role=body.role,
+        created_by=str(admin_user.user_id),
+        expires_at=expires_at,
+    )
+    db.add(invitation)
+    await db.commit()
+    await db.refresh(invitation)
+    return InviteResponse.model_validate(invitation)
+
+
+@router.get(
+    "/invites",
+    response_model=list[InviteResponse],
+    summary="List beta customer invitations (admin only)",
+)
+async def list_invites(
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """List all invitations (admin only)."""
+    res = await db.execute(select(Invitation).order_by(Invitation.created_at.desc()))
+    invites = res.scalars().all()
+    return [InviteResponse.model_validate(inv) for inv in invites]
+
+
+@router.post(
+    "/provision-customer",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Directly provision an isolated customer account (admin only)",
+)
+async def provision_customer(
+    body: ProvisionCustomerRequest,
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """Provision a customer account with an isolated tenant in a single transaction."""
+    from api.tenants import Tenant
+
+    slug_base = body.company_name.lower().replace(" ", "-")
+    slug_clean = "".join(c for c in slug_base if c.isalnum() or c in "-_")[:40] or "beta"
+    tenant_slug = f"{slug_clean}-{uuid.uuid4().hex[:6]}"
+
+    try:
+        new_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=body.company_name,
+            slug=tenant_slug,
+            plan="beta",
+            max_projects=10,
+            max_users=5,
+        )
+        db.add(new_tenant)
+        await db.flush()
+
+        user = await UserService.create(
+            db=db,
+            username=body.username,
+            email=body.email,
+            password=body.password,
+            tenant_id=new_tenant.id,
+            role=body.role,
+        )
+        await db.commit()
+        await db.refresh(user)
+    except Exception:
+        await db.rollback()
+        raise
 
     return UserResponse(
         id=str(user.id),

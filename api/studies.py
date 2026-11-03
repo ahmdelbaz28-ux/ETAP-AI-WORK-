@@ -255,13 +255,10 @@ def _extract_trusted_identity(
 
     if api_key:
         key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
-        uid = user_id or f"service_principal:{key_hash}"
-        tid = (
-            tenant_id
-            or (getattr(req.state, "tenant_id", "") if req and hasattr(req, "state") else "")
-            or (req.headers.get("x-tenant-id") if req and hasattr(req, "headers") else "")
-            or f"service_tenant_{key_hash[:8]}"
-        ).strip()
+        uid = f"service_principal:{key_hash}"
+        # Security: Bind service-principal strictly to deterministic server-side tenant identity.
+        # Arbitrary caller-supplied tenant_id query/headers are strictly ignored to prevent impersonation.
+        tid = f"service_tenant_{key_hash[:8]}"
         urole = "service_principal"
         return uid, tid, urole
 

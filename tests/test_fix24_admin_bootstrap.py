@@ -57,21 +57,36 @@ def test_password_strength_validation():
 
 
 @pytest.mark.asyncio
-async def test_first_user_or_admin_bootstrap(async_db: AsyncSession):
-    """Verify first user created or INITIAL_ADMIN_EMAIL is automatically admin (FIX-24)."""
-    # 1. First user created in system defaults to admin role
+async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch):
+    """Verify first user cannot become admin without INITIAL_ADMIN_EMAIL (P0 remediation)."""
+    monkeypatch.delenv("INITIAL_ADMIN_EMAIL", raising=False)
+
+    # 1. First user created in system without INITIAL_ADMIN_EMAIL remains viewer (safe bootstrap)
     first_user = await UserService.create(
         db=async_db,
-        username="lead_admin",
-        email="admin@etap-ai.internal",
+        username="lead_visitor",
+        email="visitor@etap-ai.internal",
         password="SuperSecureAdminPass2026!",
-        role="viewer",  # Even if viewer requested, bootstrap elevates first user to admin
+        role="viewer",
     )
     await async_db.commit()
 
-    assert first_user.role == "admin"
+    assert first_user.role == "viewer"  # First user CANNOT become admin simply because user_count == 0
 
-    # 2. Second user created as viewer remains viewer
+    # 2. When INITIAL_ADMIN_EMAIL is configured, designated email is elevated
+    monkeypatch.setenv("INITIAL_ADMIN_EMAIL", "designated_admin@etap-ai.internal")
+    admin_user = await UserService.create(
+        db=async_db,
+        username="designated_admin",
+        email="designated_admin@etap-ai.internal",
+        password="SuperSecureAdminPass2026!",
+        role="viewer",
+    )
+    await async_db.commit()
+
+    assert admin_user.role == "admin"
+
+    # 3. Subsequent user created as viewer remains viewer
     second_user = await UserService.create(
         db=async_db,
         username="regular_viewer",
@@ -83,7 +98,7 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession):
 
     assert second_user.role == "viewer"
 
-    # 3. Promote second user to admin
+    # 4. Explicit promote to admin
     second_user.role = "admin"
     await async_db.commit()
 

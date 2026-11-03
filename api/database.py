@@ -542,6 +542,15 @@ async def init_db() -> None:
         except Exception as tenant_err:
             logger.warning("Failed to verify default tenant during init_db: %s", tenant_err)
 
+        # Restore durable token blacklist into in-memory store for restart safety
+        try:
+            from api.auth import _load_revoked_tokens
+
+            async with async_session() as session:
+                await _load_revoked_tokens(session)
+        except Exception as blacklist_err:
+            logger.warning("Failed to restore token blacklist during init_db: %s", blacklist_err)
+
         # Seed component library definitions on startup if not present
         try:
             from api.components import ensure_seed_data

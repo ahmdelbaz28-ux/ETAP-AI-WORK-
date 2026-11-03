@@ -11,7 +11,16 @@
 import { authHeaders } from "./admin-fetch";
 import { API_BASE_URL } from "./api-config";
 import { CANONICAL_IEEE_9BUS_SYSTEM } from "./canonical-system";
-import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tokenStorage";
+import {
+  clearAuthTokens,
+  getAuthToken,
+  getCsrfToken,
+  getRefreshToken,
+  removeCsrfToken,
+  setAuthToken,
+  setCsrfToken,
+  setRefreshToken,
+} from "./tokenStorage";
 
 // SECURITY (provider-key hardening):
 // The plaintext provider key used to be attached to EVERY backend request via
@@ -111,11 +120,83 @@ async function handleCsrfRetry<T>(
   return retryRes.json() as Promise<T>;
 }
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export const CAPABILITY_TIMEOUTS_MS: Record<string, number> = {
+  load_flow: 60000,
+  short_circuit: 60000,
+  arc_flash: 45000,
+  protection_coordination: 75000,
+  motor_starting: 75000,
+  cable_sizing: 45000,
+  earth_grid: 60000,
+  renewable_integration: 75000,
+  battery_storage: 75000,
+  transient_stability: 135000,
+  optimal_power_flow: 135000,
+  harmonic_analysis: 105000,
+  etap_expert: 45000,
+};
+export const DEFAULT_STUDY_TIMEOUT_MS = 75000;
+
+let inFlightRefreshPromise: Promise<string | null> | null = null;
+
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
+  }
+
+  inFlightRefreshPromise = (async () => {
+    try {
+      const refreshTokenValue = getRefreshToken();
+      if (!refreshTokenValue) {
+        return null;
+      }
+
+      const refreshRes = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${refreshTokenValue}`,
+        },
+        body: JSON.stringify({ refresh_token: refreshTokenValue }),
+      });
+
+      if (!refreshRes.ok) {
+        clearAuthTokens();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("auth-session-expired"));
+        }
+        return null;
+      }
+
+      const refreshData = await refreshRes.json();
+      if (refreshData?.access_token) {
+        setAuthToken(refreshData.access_token);
+        if (refreshData.refresh_token) {
+          setRefreshToken(refreshData.refresh_token);
+        }
+        return refreshData.access_token as string;
+      }
+      return null;
+    } catch (err) {
+      console.error("Refresh token error:", err);
+      return null;
+    } finally {
+      inFlightRefreshPromise = null;
+    }
+  })();
+
+  return inFlightRefreshPromise;
+}
+
+export interface RequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+export async function request<T>(path: string, options?: RequestOptions): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   // SECURITY FIX: Use sessionStorage instead of localStorage for auth tokens.
-  // localStorage persists across sessions and is more vulnerable to XSS.
   const token = getAuthToken();
+  const timeoutMs = options?.timeoutMs ?? 15000;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -137,50 +218,45 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     }
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    signal: options?.signal ?? AbortSignal.timeout(15000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      signal: options?.signal ?? AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      if (path.includes("/studies/")) {
+        throw new ApiError(
+          504,
+          "Calculation request timed out or was interrupted while the calculation may still be executing on the server. Please check the study results history or retry."
+        );
+      }
+      throw new ApiError(504, `Request timed out after ${timeoutMs}ms.`);
+    }
+    throw err;
+  }
 
   if (!response.ok) {
     if (response.status === 401 && !path.includes("/auth/")) {
-      const refreshTokenValue = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("etap_refresh_token") : null;
-      if (refreshTokenValue) {
-        try {
-          const refreshRes = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${refreshTokenValue}`,
-            },
-            body: JSON.stringify({ refresh_token: refreshTokenValue }),
-          });
-          if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            if (refreshData?.access_token) {
-              sessionStorage.setItem("etap_auth_token", refreshData.access_token);
-              if (refreshData.refresh_token) {
-                sessionStorage.setItem("etap_refresh_token", refreshData.refresh_token);
-              }
-              const retryHeaders = {
-                ...headers,
-                Authorization: `Bearer ${refreshData.access_token}`,
-              };
-              const retryRes = await fetch(url, {
-                ...options,
-                headers: retryHeaders,
-                signal: options?.signal ?? AbortSignal.timeout(15000),
-              });
-              if (retryRes.ok) {
-                if (retryRes.status === 204) return undefined as unknown as T;
-                return retryRes.json() as Promise<T>;
-              }
-            }
-          }
-        } catch {
-          // Token refresh failed; proceed to normal error extraction
+      const newAccessToken = await refreshAccessTokenSingleFlight();
+      if (newAccessToken) {
+        const retryHeaders = {
+          ...headers,
+          Authorization: `Bearer ${newAccessToken}`,
+        };
+        const retryRes = await fetch(url, {
+          ...options,
+          headers: retryHeaders,
+          signal: options?.signal ?? AbortSignal.timeout(timeoutMs),
+        });
+        if (retryRes.ok) {
+          if (retryRes.status === 204) return undefined as unknown as T;
+          return retryRes.json() as Promise<T>;
         }
+      } else {
+        throw new ApiError(401, "Session expired. Please log in again.");
       }
     }
     if (response.status === 403 && method !== "GET" && method !== "HEAD") {
@@ -300,6 +376,8 @@ export async function runStudy(
     }
   }
 
+  const studyTimeout = CAPABILITY_TIMEOUTS_MS[studyType] ?? DEFAULT_STUDY_TIMEOUT_MS;
+
   return request<StudyResult>("/api/v1/studies/run", {
     method: "POST",
     body: JSON.stringify({
@@ -309,6 +387,7 @@ export async function runStudy(
       dry_run: dryRun,
       system,
     }),
+    timeoutMs: studyTimeout,
   });
 }
 
