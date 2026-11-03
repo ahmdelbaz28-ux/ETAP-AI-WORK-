@@ -175,8 +175,13 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
                   prev = now;
                 }
               } catch (e: any) {
-                metrics.error = String(e?.message || e);
-                metrics.completed = true;
+                const msg = String(e?.message || e);
+                if (metrics.terminalEvent && (msg.includes("aborted") || msg.includes("AbortError"))) {
+                  metrics.completed = true;
+                } else {
+                  metrics.error = msg;
+                  metrics.completed = true;
+                }
               }
             })();
 
@@ -522,12 +527,14 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       apiHeaders["X-CSRF-Token"] = sessionAuth.csrf;
     }
 
-    const resolvedBaseUrl = (
-      process.env.BASE_URL ||
-      "https://etap-ai-work-staging.vercel.app"
+    const resolvedApiUrl = (
+      process.env.STAGING_API_URL ||
+      process.env.VITE_API_URL ||
+      process.env.API_BASE_URL ||
+      "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
     ).replace(/\/+$/, "");
 
-    const directArcResp = await page.context().request.post(`${resolvedBaseUrl}/api/v1/studies/run`, {
+    const directArcResp = await page.context().request.post(`${resolvedApiUrl}/api/v1/studies/run`, {
       data: {
         study_type: "arc_flash",
         parameters: {
