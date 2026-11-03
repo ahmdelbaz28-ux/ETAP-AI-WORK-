@@ -96,7 +96,7 @@ import bcrypt
 import jwt
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -220,7 +220,11 @@ async def _blacklist_token(
     ttl_seconds: Optional[int] = None,
     session: Optional[AsyncSession] = None,
 ) -> None:
-    """Blacklist a token JTI using Redis (with TTL), with in-memory and database persistence fallback."""
+    """Blacklist a token JTI using Redis (with TTL), with in-memory and database persistence fallback.
+
+    Enforces confirmed durable persistence in the database before reporting success.
+    Duplicate JTIs are handled idempotently via safe conflict handling.
+    """
     expiry = time.time() + (
         ttl_seconds if ttl_seconds and ttl_seconds > 0 else REFRESH_TOKEN_EXPIRE_DAYS * 86400
     )
@@ -237,30 +241,60 @@ async def _blacklist_token(
             else:
                 await r.set(key, "1")
         except (OSError, _RedisError):
-            # Redis unreachable — in-memory fallback already recorded
             _logger.warning("Redis unavailable for token blacklist, using in-memory fallback")
 
     # Durable persistence in database so blacklisted tokens survive restarts
+    from sqlalchemy.exc import IntegrityError
+
     exp_dt = datetime.fromtimestamp(expiry, tz=UTC)
     rec = RevokedToken(jti=jti, expires_at=exp_dt)
     if session is not None:
         try:
             session.add(rec)
             await session.commit()
+        except IntegrityError:
+            # Safe idempotent handling: JTI already persisted in DB
+            await session.rollback()
         except Exception as exc:
-            _logger.debug("Database token blacklist persistence skipped or failed: %s", exc)
+            await session.rollback()
+            _logger.error("Database token blacklist persistence failed: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token revocation could not be persisted safely.",
+            ) from exc
     else:
         try:
             from api.database import async_session
+
             async with async_session() as s:
-                s.add(rec)
-                await s.commit()
+                try:
+                    s.add(rec)
+                    await s.commit()
+                except IntegrityError:
+                    # Safe idempotent handling: JTI already persisted in DB
+                    await s.rollback()
+                except Exception as exc:
+                    await s.rollback()
+                    _logger.error("Database token blacklist persistence failed: %s", exc)
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Token revocation could not be persisted safely.",
+                    ) from exc
+        except HTTPException:
+            raise
         except Exception as exc:
-            _logger.debug("Database token blacklist persistence skipped or failed: %s", exc)
+            _logger.error("Database session creation failed for token blacklist: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token revocation could not be persisted safely.",
+            ) from exc
 
 
 async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None) -> bool:
-    """Check if token JTI is blacklisted in Redis, in-memory, or persistent database."""
+    """Check if token JTI is blacklisted in Redis, in-memory, or persistent database.
+
+    Fail-closed: database unavailability during persistent check is not interpreted as proof that a token is valid.
+    """
     r = _get_redis_client()
     if r is not None:
         key = f"{_TOKEN_BLACKLIST_PREFIX}{jti}"
@@ -269,7 +303,6 @@ async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None
             if val is not None:
                 return True
         except (OSError, _RedisError):
-            # Redis unreachable — fall through to in-memory check
             pass
 
     # In-memory fallback check
@@ -293,11 +326,16 @@ async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None
                 with _token_blacklist_lock:
                     _token_blacklist_memory[jti] = time.time() + 3600
                 return True
-        except Exception:
-            pass
+        except Exception as exc:
+            _logger.warning("Database unavailable during token blacklist check: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication verification service temporarily unavailable",
+            ) from exc
     else:
         try:
             from api.database import async_session
+
             async with async_session() as s:
                 res = await s.execute(
                     select(RevokedToken).where(
@@ -309,8 +347,12 @@ async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None
                     with _token_blacklist_lock:
                         _token_blacklist_memory[jti] = time.time() + 3600
                     return True
-        except Exception:
-            pass
+        except Exception as exc:
+            _logger.warning("Database unavailable during token blacklist check: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication verification service temporarily unavailable",
+            ) from exc
 
     return False
 
@@ -548,7 +590,7 @@ class Invitation(Base):
     __tablename__ = "invitations"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    token: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
     role: Mapped[str] = mapped_column(String(32), default="engineer", nullable=False)
@@ -606,18 +648,48 @@ class InviteCreateRequest(BaseModel):
 
 
 class InviteResponse(BaseModel):
-    """Public invite representation."""
+    """Public invite representation (plaintext tokens are never exposed in listings)."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    token: str
+    token_preview: str = ""
     email: str
     tenant_id: str
     role: str
     expires_at: datetime
     created_at: datetime
     used_at: Optional[datetime] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_preview(cls, data: Any) -> Any:
+        if hasattr(data, "token_hash"):
+            th = str(data.token_hash or "")
+            return {
+                "id": str(data.id),
+                "token_preview": f"{th[:8]}..." if th else "",
+                "email": data.email,
+                "tenant_id": str(data.tenant_id),
+                "role": data.role,
+                "expires_at": data.expires_at,
+                "created_at": data.created_at,
+                "used_at": data.used_at,
+            }
+        if isinstance(data, dict):
+            th = str(data.get("token_hash", ""))
+            if th and not data.get("token_preview"):
+                d = dict(data)
+                d["token_preview"] = f"{th[:8]}..."
+                return d
+        return data
+
+
+class InviteCreateResponse(InviteResponse):
+    """One-time creation response containing plaintext invitation token and link."""
+
+    token: str
+    invite_url: str
 
 
 class ProvisionCustomerRequest(BaseModel):
@@ -1455,36 +1527,57 @@ async def register(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
             )
-        inv_stmt = select(Invitation).where(Invitation.token == invite_token)
-        inv_res = await db.execute(inv_stmt)
-        invitation = inv_res.scalar_one_or_none()
-        if invitation is None:
+        token_digest = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
+        norm_email = body.email.strip().lower()
+        now_utc = datetime.now(UTC)
+
+        # Atomic conditional claim: only claims if token matches, email matches, unused, unexpired
+        claim_stmt = (
+            update(Invitation)
+            .where(
+                Invitation.token_hash == token_digest,
+                func.lower(Invitation.email) == norm_email,
+                Invitation.used_at.is_(None),
+                Invitation.expires_at > now_utc,
+            )
+            .values(used_at=now_utc)
+            .returning(Invitation.id, Invitation.tenant_id, Invitation.role)
+        )
+        claim_res = await db.execute(claim_stmt)
+        claimed_row = claim_res.fetchone()
+        if claimed_row is None:
+            # Query non-atomically to provide clear failure reason
+            chk_res = await db.execute(select(Invitation).where(Invitation.token_hash == token_digest))
+            inv_chk = chk_res.scalar_one_or_none()
+            if inv_chk is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invalid invitation token.",
+                )
+            if inv_chk.used_at is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This invitation token has already been used.",
+                )
+            if _ensure_utc(inv_chk.expires_at) < now_utc:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This invitation token has expired.",
+                )
+            if inv_chk.email.strip().lower() != norm_email:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invitation token was issued for a different email address.",
+                )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid invitation token.",
+                detail="Invitation claim failed: token cannot be consumed.",
             )
-        if invitation.used_at is not None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This invitation token has already been used.",
-            )
-        exp = _ensure_utc(invitation.expires_at)
-        if exp < datetime.now(UTC):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This invitation token has expired.",
-            )
-        if invitation.email.strip().lower() != body.email.strip().lower():
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invitation token was issued for a different email address.",
-            )
-        assigned_tenant_id = invitation.tenant_id
-        assigned_role = invitation.role
+
+        assigned_tenant_id = claimed_row[1]
+        assigned_role = claimed_row[2]
         if assigned_role not in ("engineer", "viewer"):
             assigned_role = "engineer"
-        invitation.used_at = datetime.now(UTC)
-        db.add(invitation)
     else:
         # Public registration allowed in non-invite mode: provision isolated tenant
         from api.tenants import Tenant
@@ -1559,7 +1652,7 @@ async def register(
 
 @router.post(
     "/invites",
-    response_model=InviteResponse,
+    response_model=InviteCreateResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a beta customer invitation (admin only)",
 )
@@ -1598,11 +1691,12 @@ async def create_invite(
         await db.flush()
         target_tenant_id = new_tenant.id
 
-    token = secrets.token_urlsafe(32)
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     expires_at = datetime.now(UTC) + timedelta(days=7)
     invitation = Invitation(
         id=str(uuid.uuid4()),
-        token=token,
+        token_hash=token_hash,
         email=body.email.strip().lower(),
         tenant_id=target_tenant_id,
         role=body.role,
@@ -1612,7 +1706,36 @@ async def create_invite(
     db.add(invitation)
     await db.commit()
     await db.refresh(invitation)
-    return InviteResponse.model_validate(invitation)
+
+    # Construct one-time customer invitation URL
+    frontend_base = os.getenv("FRONTEND_URL", "https://etap-ai-work-staging.vercel.app").rstrip("/")
+    invite_url = f"{frontend_base}/register?invite_token={raw_token}&email={urllib.parse.quote(invitation.email)}"
+
+    # If email service is configured, attempt delivery (never claim sent if not)
+    if os.getenv("RESEND_API_KEY"):
+        try:
+            from services.email_service import send_email
+
+            await send_email(
+                to=invitation.email,
+                subject="Your AhmedETAP Beta Invitation",
+                html=f"<p>You have been invited to AhmedETAP Beta.</p><p><a href='{invite_url}'>Click here to register</a></p>",
+            )
+        except Exception as exc:
+            _logger.warning("Failed to send invitation email via provider: %s", exc)
+
+    return InviteCreateResponse(
+        id=invitation.id,
+        token=raw_token,
+        token_preview=f"{token_hash[:8]}...",
+        invite_url=invite_url,
+        email=invitation.email,
+        tenant_id=invitation.tenant_id,
+        role=invitation.role,
+        expires_at=invitation.expires_at,
+        created_at=invitation.created_at,
+        used_at=invitation.used_at,
+    )
 
 
 @router.get(
@@ -1624,7 +1747,7 @@ async def list_invites(
     db: DbDep,
     admin_user: CurrentUser = Depends(require_role("admin")),
 ) -> Any:
-    """List all invitations (admin only)."""
+    """List all invitations (admin only). Plaintext tokens are NEVER returned."""
     res = await db.execute(select(Invitation).order_by(Invitation.created_at.desc()))
     invites = res.scalars().all()
     return [InviteResponse.model_validate(inv) for inv in invites]
@@ -2017,6 +2140,8 @@ async def logout(
             if tok_jti:
                 await _blacklist_token(tok_jti, ttl_seconds=tok_ttl)
                 has_credentials = True
+        except HTTPException:
+            raise
         except Exception:
             pass
 
@@ -2036,6 +2161,8 @@ async def logout(
             if jti:
                 await _blacklist_token(jti, ttl_seconds=ttl_seconds)
                 has_credentials = True
+        except HTTPException:
+            raise
         except jwt.InvalidTokenError:
             pass  # Invalid token — nothing to blacklist
 
@@ -2055,6 +2182,8 @@ async def logout(
             if ch_jti:
                 await _blacklist_token(ch_jti, ttl_seconds=ch_ttl)
                 has_credentials = True
+        except HTTPException:
+            raise
         except jwt.InvalidTokenError:
             pass
 

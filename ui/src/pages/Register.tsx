@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { BrandLogo } from "../components/BrandLogo";
 import { useNotify } from "../context/NotificationContext";
 import { useAuth } from "../hooks/useAuth";
@@ -23,6 +23,7 @@ import { useAuth } from "../hooks/useAuth";
 export default function Register() {
   // NOSONAR - S3776: cognitive complexity reduced below 15 by extracting helper components
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { notify } = useNotify();
   const { register } = useAuth();
   const { t, i18n } = useTranslation();
@@ -34,11 +35,34 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [inviteToken, setInviteToken] = useState("");
+  const [emailLocked, setEmailLocked] = useState(false);
 
   useEffect(() => {
     document.documentElement.dir = i18n.language === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
+
+  // Extract invite_token and prefill email from URL parameters
+  useEffect(() => {
+    const rawInvite = (searchParams.get("invite_token") || searchParams.get("token") || "").trim();
+    const rawEmail = (searchParams.get("email") || "").trim();
+    if (rawInvite) {
+      setInviteToken(rawInvite);
+      if (rawEmail) {
+        setEmail(rawEmail);
+        setEmailLocked(true);
+      }
+      // Security: Strip sensitive invitation token from visible browser URL
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("invite_token");
+        url.searchParams.delete("token");
+        const newQuery = url.searchParams.toString() ? `?${url.searchParams.toString()}` : "";
+        window.history.replaceState({}, document.title, url.pathname + newQuery);
+      }
+    }
+  }, [searchParams]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -59,7 +83,7 @@ export default function Register() {
       setAuthError(null);
       setLoading(true);
       try {
-        await register(email, password, name);
+        await register(email, password, name, inviteToken || undefined);
         notify(
           "success",
           i18n.language === "ar"
@@ -82,7 +106,7 @@ export default function Register() {
         setLoading(false);
       }
     },
-    [name, email, password, confirmPassword, register, notify, t, i18n, navigate],
+    [name, email, password, confirmPassword, inviteToken, register, notify, t, i18n, navigate],
   );
 
   const isRtl = i18n.language === "ar";
@@ -97,6 +121,8 @@ export default function Register() {
       showPassword={showPassword}
       loading={loading}
       authError={authError}
+      inviteActive={Boolean(inviteToken)}
+      emailLocked={emailLocked}
       onNameChange={setName}
       onEmailChange={setEmail}
       onPasswordChange={setPassword}
@@ -116,6 +142,8 @@ interface RegisterViewProps {
   readonly showPassword: boolean;
   readonly loading: boolean;
   readonly authError: string | null;
+  readonly inviteActive: boolean;
+  readonly emailLocked: boolean;
   readonly onNameChange: (v: string) => void;
   readonly onEmailChange: (v: string) => void;
   readonly onPasswordChange: (v: string) => void;
@@ -133,6 +161,8 @@ function RegisterView({
   showPassword,
   loading,
   authError,
+  inviteActive,
+  emailLocked,
   onNameChange,
   onEmailChange,
   onPasswordChange,
@@ -172,10 +202,33 @@ function RegisterView({
         >
           <MobileHeader />
           <TitleSection />
+          {inviteActive && (
+            <div
+              className="my-3 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex items-start gap-2.5"
+              data-testid="invite-active-badge"
+            >
+              <CheckCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">
+                  {isRtl ? "دعوة بيتا معتمدة" : "Authorized Beta Invitation Active"}
+                </p>
+                <p className="text-blue-200/80 text-[11px] mt-0.5">
+                  {isRtl
+                    ? "تم ربط الحساب بالمؤسسة المصرح لها تلقائياً."
+                    : "Account will be provisioned in your authorized organization tenant."}
+                </p>
+              </div>
+            </div>
+          )}
           {authError && <ErrorAlert message={authError} />}
           <form onSubmit={onSubmit} className="space-y-4">
             <NameField name={name} onChange={onNameChange} isRtl={isRtl} />
-            <RegisterEmailField email={email} onChange={onEmailChange} isRtl={isRtl} />
+            <RegisterEmailField
+              email={email}
+              onChange={onEmailChange}
+              isRtl={isRtl}
+              isLocked={emailLocked}
+            />
             <RegisterPasswordField
               password={password}
               onChange={onPasswordChange}
@@ -245,17 +298,26 @@ function RegisterEmailField({
   email,
   onChange,
   isRtl,
+  isLocked,
 }: {
   readonly email: string;
   readonly onChange: (v: string) => void;
   readonly isRtl: boolean;
+  readonly isLocked?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <div>
-      <label htmlFor="register-email" className="block text-xs font-semibold text-[var(--text-tertiary)] mb-1.5">
-        {t("auth.emailLabel")}
-      </label>
+      <div className="flex items-center justify-between mb-1.5">
+        <label htmlFor="register-email" className="block text-xs font-semibold text-[var(--text-tertiary)]">
+          {t("auth.emailLabel")}
+        </label>
+        {isLocked && (
+          <span className="text-[10px] text-blue-400 font-medium bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
+            {isRtl ? "مقيد بالدعوة" : "Locked to Invitation"}
+          </span>
+        )}
+      </div>
       <div className="relative">
         <Mail
           className={
@@ -268,11 +330,16 @@ function RegisterEmailField({
           id="register-email"
           type="email"
           value={email}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            if (!isLocked) onChange(e.target.value);
+          }}
+          readOnly={isLocked}
           placeholder={t("auth.emailPlaceholder")}
           required
           dir="ltr"
-          className={`w-full ${isRtl ? "pr-9 pl-3" : "pl-9 pr-3"} py-2 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/10 transition-all`}
+          className={`w-full ${isRtl ? "pr-9 pl-3" : "pl-9 pr-3"} py-2 ${
+            isLocked ? "bg-[var(--bg-secondary)] cursor-not-allowed opacity-90" : "bg-[var(--bg-input)]"
+          } border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/10 transition-all`}
         />
       </div>
     </div>

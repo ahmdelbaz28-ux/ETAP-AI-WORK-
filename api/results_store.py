@@ -49,10 +49,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, select
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.database import Base, async_session
@@ -670,6 +670,63 @@ async def create_result_endpoint(
     if data is None:  # pragma: no cover — just created so must exist
         raise HTTPException(status_code=500, detail="Result creation failed")
     return data
+
+
+@router.get(
+    "",
+    summary="List stored study results for authenticated caller's tenant",
+    responses={
+        200: {"description": "List of study results"},
+    },
+)
+async def list_results_endpoint(
+    project_id: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: CurrentUser = Depends(get_current_user_from_header),
+) -> dict:
+    """List study result metadata scoped strictly to caller's tenant."""
+    async with async_session() as session:
+        conditions = [
+            ResultRecord.tenant_id == user.tenant_id,
+            ResultRecord.expires_at > _utcnow(),
+        ]
+        if project_id:
+            conditions.append(ResultRecord.project_id == project_id)
+
+        count_stmt = select(func.count(ResultRecord.id)).where(*conditions)
+        total_res = await session.execute(count_stmt)
+        total = total_res.scalar() or 0
+
+        stmt = (
+            select(ResultRecord)
+            .where(*conditions)
+            .order_by(ResultRecord.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        res = await session.execute(stmt)
+        records = res.scalars().all()
+
+        items = []
+        for r in records:
+            items.append({
+                "id": r.id,
+                "tenant_id": r.tenant_id,
+                "project_id": r.project_id,
+                "created_by": r.created_by,
+                "summary": r.summary_json,
+                "created_at": _iso(r.created_at),
+                "expires_at": _iso(r.expires_at),
+                "files_count": len(r.files) if r.files else 0,
+            })
+
+        return {
+            "total": total,
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+        }
 
 
 @router.get(
