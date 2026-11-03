@@ -12,7 +12,6 @@ from typing import Any
 
 from core_model.specs import SystemSpec
 from core_model.system import System
-from services.study_service import _build_system_from_spec
 
 
 def build_system_from_spec(spec: Any) -> System:
@@ -30,6 +29,8 @@ def build_system_from_spec(spec: Any) -> System:
     """
     if isinstance(spec, System):
         return spec
+
+    from services.study_service import _build_system_from_spec
 
     if isinstance(spec, SystemSpec):
         return _build_system_from_spec(spec)

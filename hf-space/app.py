@@ -1633,6 +1633,14 @@ async def websocket_cua_confirmation(websocket: WebSocket):
     await cua_confirmation_ws(websocket)
 
 
+@app.websocket("/ws/sessions/{session_id}")
+async def websocket_session_stream_handler(websocket: WebSocket, session_id: str) -> None:
+    """Stream session events (P3 SessionStreamHub) with authenticated ticket/token verification."""
+    from api.session_stream import session_stream_ws
+
+    await session_stream_ws(websocket, session_id)
+
+
 @app.post("/api/v1/studies/run", tags=["Studies"])
 async def run_study(
     http_request: Request,
@@ -1659,15 +1667,17 @@ async def run_study(
 
     # Persist completed study summary into P5 ResultStore
     if result.get("success") is True or (result.get("status") == "completed" and result.get("data")):
+        from api.shared_handlers import resolve_trusted_identity
+
+        eff_user, eff_tenant, _ = resolve_trusted_identity(user=user, api_key=api_key)
+
         try:
             from api.results_store import persist_study_result
 
-            tenant_id = (user.tenant_id if user and getattr(user, "tenant_id", None) else "").strip() or "default"
-            created_by = (user.user_id if user and getattr(user, "user_id", None) else "").strip() or None
             res_id = await persist_study_result(
-                tenant_id=tenant_id,
+                tenant_id=eff_tenant,
                 project_id=getattr(request, "project_id", None),
-                created_by=created_by,
+                created_by=eff_user,
                 summary_json={
                     "study_type": request.study_type,
                     "status": result.get("status", "completed"),
@@ -1681,8 +1691,21 @@ async def run_study(
             if res_id:
                 result["result_id"] = res_id
                 result["resultId"] = res_id
+                result["persisted"] = True
+                result["persistence_status"] = "persisted"
+            else:
+                result["persisted"] = False
+                result["persistence_status"] = "failed"
+                result["persistence_error"] = "ResultStore returned no result_id"
+                result.pop("result_id", None)
+                result.pop("resultId", None)
         except Exception as exc:
             logger.warning("hf_space_study_result_persist_failed err=%s", exc)
+            result["persisted"] = False
+            result["persistence_status"] = "failed"
+            result["persistence_error"] = f"Result persistence failed: {exc}"
+            result.pop("result_id", None)
+            result.pop("resultId", None)
 
     return result
 

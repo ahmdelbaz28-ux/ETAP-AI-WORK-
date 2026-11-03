@@ -45,9 +45,12 @@ placed in one of *our* URLs.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
+import socket
 import time
+import urllib.parse
 from dataclasses import dataclass
 from typing import Any
 
@@ -424,18 +427,188 @@ def _generic_failure(
     }
 
 
+# ─── Safe Redirect & SSRF Prevention ─────────────────────────────────────────
+
+MAX_REDIRECT_HOPS = 3
+
+BLOCKED_REDIRECT_HOSTNAMES = frozenset(
+    {
+        "localhost",
+        "localhost.localdomain",
+        "metadata",
+        "metadata.google.internal",
+        "instance-data",
+    }
+)
+CLOUD_METADATA_IPS = frozenset({"169.254.169.254", "fd00:ec2::254"})
+
+
+def validate_redirect_target(target_url: str) -> str:
+    """Validate that target_url is safe and not pointing to loopback/private/metadata.
+
+    Reapplies URL security policy:
+    - Must be http or https
+    - Hostname must be present and not in blocked list
+    - Resolves hostname (with strict timeout) and checks all IPs
+    - Checks IP literal and IPv4-mapped IPv6 forms
+    - Rejects private, loopback, link-local, reserved, multicast, unspecified, or metadata IPs
+    """
+    url = (target_url or "").strip()
+    if not url:
+        raise ValueError("Redirect target URL is empty.")
+
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Prohibited redirect scheme '{parsed.scheme}'. Only http and https allowed.")
+
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        raise ValueError("Redirect URL has no hostname.")
+
+    if hostname in BLOCKED_REDIRECT_HOSTNAMES or hostname.endswith(".localhost"):
+        raise ValueError(f"Redirect to blocked host '{hostname}' is forbidden.")
+
+    allow_private = os.environ.get(
+        "PROVIDER_BASE_URL_ALLOW_PRIVATE", ""
+    ).strip().lower() in {"1", "true", "yes", "on"}
+
+    # Determine IP(s)
+    try:
+        ip = ipaddress.ip_address(hostname)
+        ips = {ip}
+    except ValueError:
+        if allow_private:
+            return url
+        try:
+            old_timeout = socket.getdefaulttimeout()
+            socket.setdefaulttimeout(3)
+            try:
+                resolved = socket.getaddrinfo(hostname, None)
+            finally:
+                socket.setdefaulttimeout(old_timeout)
+            ips = {ipaddress.ip_address(info[4][0]) for info in resolved}
+        except socket.gaierror as exc:
+            raise ValueError(f"DNS resolution failed for '{hostname}': {exc}") from exc
+
+    if not allow_private:
+        for ip_addr in ips:
+            # Check direct IP and IPv4-mapped IPv6
+            to_check = [ip_addr]
+            if isinstance(ip_addr, ipaddress.IPv6Address) and ip_addr.ipv4_mapped:
+                to_check.append(ip_addr.ipv4_mapped)
+
+            for check_ip in to_check:
+                if (
+                    check_ip.is_private
+                    or check_ip.is_loopback
+                    or check_ip.is_link_local
+                    or check_ip.is_reserved
+                    or check_ip.is_multicast
+                    or check_ip.is_unspecified
+                    or str(check_ip) in CLOUD_METADATA_IPS
+                ):
+                    raise ValueError(
+                        f"Redirect target resolves to forbidden address: {check_ip}"
+                    )
+
+    return url
+
+
+def _safe_request(
+    client: Any,
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str],
+    params: dict[str, str] | None = None,
+    json: Any = None,
+    max_redirects: int = MAX_REDIRECT_HOPS,
+) -> Any:
+    """Execute an HTTP request, manually validating every redirect destination.
+
+    Enforces:
+    - Destination validation against SSRF blocklist
+    - Maximum hop limit
+    - Stripping sensitive credentials (Authorization, x-api-key, api-key, params) on cross-origin redirects
+    """
+    current_method = method.upper()
+    current_url = validate_redirect_target(url)
+    current_headers = dict(headers)
+    current_params = dict(params or {})
+    current_json = json
+    redirect_count = 0
+
+    initial_parsed = urllib.parse.urlsplit(current_url)
+
+    while True:
+        resp = client.request(
+            current_method,
+            current_url,
+            headers=current_headers,
+            params=current_params if current_params else None,
+            json=current_json,
+        )
+
+        if resp.status_code in (301, 302, 303, 307, 308):
+            redirect_count += 1
+            if redirect_count > max_redirects:
+                raise ValueError(f"Too many redirects (exceeded limit of {max_redirects}).")
+
+            location = resp.headers.get("Location")
+            if not location:
+                return resp
+
+            next_url = urllib.parse.urljoin(current_url, location)
+            # Validate every redirect destination against SSRF policy
+            next_url = validate_redirect_target(next_url)
+
+            # Prevent credentials from being forwarded to a different origin
+            next_parsed = urllib.parse.urlsplit(next_url)
+            same_origin = (
+                initial_parsed.scheme.lower() == next_parsed.scheme.lower()
+                and initial_parsed.hostname.lower() == next_parsed.hostname.lower()
+                and initial_parsed.port == next_parsed.port
+            )
+            if not same_origin:
+                # Strip credentials
+                current_headers = {
+                    k: v
+                    for k, v in current_headers.items()
+                    if k.lower() not in ("authorization", "x-api-key", "api-key")
+                }
+                current_params = {}
+
+            if resp.status_code in (301, 302, 303):
+                current_method = "GET"
+                current_json = None
+                current_params = {}
+
+            current_url = next_url
+            continue
+
+        return resp
+
+
 # ─── The probe itself ────────────────────────────────────────────────────────
 
 
-def _probe_models_endpoint(spec: ProviderProbe, base_url: str, api_key: str) -> tuple[int, str, Any]:
+def _probe_models_endpoint(
+    spec: ProviderProbe,
+    base_url: str,
+    api_key: str,
+    client: Any = None,
+) -> tuple[int, str, Any]:
     """GET {base_url}{models_path}. Returns (status, body_text, response)."""
     import httpx
 
     url = f"{base_url.rstrip('/')}{spec.models_path}"
     headers, params = _auth_material(spec, api_key)
     timeout = httpx.Timeout(PROBE_TIMEOUT_SECONDS)
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-        response = client.get(url, headers=headers, params=params)
+    if client is not None:
+        response = _safe_request(client, "GET", url, headers=headers, params=params)
+    else:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as c:
+            response = _safe_request(c, "GET", url, headers=headers, params=params)
     return response.status_code, _safe_text(response, api_key), response
 
 
@@ -444,6 +617,7 @@ def _probe_chat_endpoint(
     base_url: str,
     api_key: str,
     model: str = "",
+    client: Any = None,
 ) -> tuple[int, str, Any]:
     """POST {base_url}{chat_probe.path} with a 1-token completion."""
     import httpx
@@ -458,12 +632,15 @@ def _probe_chat_endpoint(
         "max_tokens": spec.chat_probe.max_tokens,
     }
     timeout = httpx.Timeout(PROBE_TIMEOUT_SECONDS)
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-        response = client.post(url, headers=headers, params=params, json=payload)
+    if client is not None:
+        response = _safe_request(client, "POST", url, headers=headers, params=params, json=payload)
+    else:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as c:
+            response = _safe_request(c, "POST", url, headers=headers, params=params, json=payload)
     return response.status_code, _safe_text(response, api_key), response
 
 
-def probe_provider(provider_id: str, config: Any) -> dict[str, Any]:
+def probe_provider(provider_id: str, config: Any, client: Any = None) -> dict[str, Any]:
     """Test one provider key and return the ``data`` half of the envelope.
 
     Args:
@@ -568,7 +745,10 @@ def probe_provider(provider_id: str, config: Any) -> dict[str, Any]:
 
     # ── Primary probe: the model-listing endpoint ─────────────────────────
     try:
-        status, body, response = _probe_models_endpoint(spec, base_url, api_key)
+        if client is not None:
+            status, body, response = _probe_models_endpoint(spec, base_url, api_key, client=client)
+        else:
+            status, body, response = _probe_models_endpoint(spec, base_url, api_key)
     except Exception as exc:  # noqa: BLE001 — transport failures are results
         logger.info("Provider probe transport failure for %s: %s", pid, exc)
         return _envelope(
@@ -632,9 +812,14 @@ def probe_provider(provider_id: str, config: Any) -> dict[str, Any]:
         chat_probe = None
     if reason == REASON_UNSUPPORTED and chat_probe is not None:
         try:
-            chat_status, chat_body, chat_response = _probe_chat_endpoint(
-                spec, base_url, api_key, chat_model
-            )
+            if client is not None:
+                chat_status, chat_body, chat_response = _probe_chat_endpoint(
+                    spec, base_url, api_key, chat_model, client=client
+                )
+            else:
+                chat_status, chat_body, chat_response = _probe_chat_endpoint(
+                    spec, base_url, api_key, chat_model
+                )
         except Exception as exc:  # noqa: BLE001
             logger.info("Provider chat probe transport failure for %s: %s", pid, exc)
             return _envelope(

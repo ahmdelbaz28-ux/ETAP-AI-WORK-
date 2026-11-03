@@ -279,6 +279,10 @@ async def create_result(
     if ttl_days < 1:
         raise HTTPException(status_code=400, detail="ttl_days must be >= 1")
 
+    clean_tenant = (tenant_id or "").strip()
+    if not clean_tenant:
+        raise HTTPException(status_code=400, detail="tenant_id is required and cannot be empty")
+
     if summary_json is not None:
         try:
             encoded = json.dumps(summary_json, separators=(",", ":"), default=str)
@@ -299,7 +303,7 @@ async def create_result(
     async with async_session() as session:
         record = ResultRecord(
             id=result_id,
-            tenant_id=(tenant_id or "").strip() or "default",
+            tenant_id=clean_tenant,
             project_id=project_id,
             created_by=created_by,
             summary_json=summary_json,
