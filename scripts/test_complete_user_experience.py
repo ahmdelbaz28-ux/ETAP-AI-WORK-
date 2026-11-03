@@ -1172,7 +1172,17 @@ def evaluate_playwright_ui_gate(
     # All criteria satisfied
     evidence["passed_gate"] = True
     evidence["status"] = "PASS"
-    evidence["verdict"] = "VERIFIED_UI_ACCEPTANCE_PASS"
+    if total == 1:
+        evidence["verdict"] = "VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS"
+        evidence["test_scope"] = "FOCUSED_CUSTOMER_JOURNEY"
+        evidence["scope_description"] = (
+            "Focused end-to-end customer journey acceptance (1 comprehensive test); "
+            "verifies authentic user journey without claiming full 38-test baseline suite coverage."
+        )
+    else:
+        evidence["verdict"] = "VERIFIED_UI_ACCEPTANCE_PASS"
+        evidence["test_scope"] = "FULL_BASELINE_SUITE"
+        evidence["scope_description"] = f"Full baseline UI suite passed ({total} tests)."
     return evidence
 
 
