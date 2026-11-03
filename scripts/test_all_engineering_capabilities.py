@@ -1089,17 +1089,24 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
                 "valid": False,
                 "reason": "Missing required allowable touch voltage criteria in earth grid output",
             }
-        if touch_allow is not None:
+        if touch_allow is not None and math.isfinite(float(touch_allow)) and float(touch_allow) > 0:
             if float(touch_allow) < e_mesh_f:
                 return {
                     "valid": False,
                     "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V",
                 }
+            compliance = "IEEE 80-2013 (SAFETY VERIFIED)"
+            safety_status = "SAFETY_VERIFIED"
+        else:
+            compliance = "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED"
+            safety_status = "NOT_EVALUATED"
+
         if l_eff is not None and (not math.isfinite(float(l_eff)) or float(l_eff) <= 0):
             return {"valid": False, "reason": f"Invalid grounding conductor length: {l_eff}"}
         return {
             "valid": True,
-            "compliance": "IEEE 80-2013",
+            "compliance": compliance,
+            "safety_status": safety_status,
             "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "e_mesh_v": round(e_mesh_f, 2),
         }

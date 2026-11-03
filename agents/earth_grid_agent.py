@@ -859,16 +859,25 @@ class EarthGridAgent(BaseAgent):
                         fault_duration_s=float(p.get("fault_duration_s", 0.5)),
                         body_weight_kg=float(p.get("body_weight_kg", 70.0)),
                     )
-                else:
-                    results["safety_verification"] = self.verify_safety(
-                        E_mesh_V=float(p.get("E_mesh_V", 500)),
-                        E_step_V=float(p.get("E_step_V", 300)),
-                        E_touch_V=float(p.get("E_touch_V", 800)),
-                        rho_s=float(p.get("rho_surface", 3000.0)),
-                        rho_b=rho_val,
-                        hs=float(p.get("hs_surface_m", 0.1)),
-                        fault_duration_s=float(p.get("fault_duration_s", 0.5)),
-                    )
+            # Determine safety status and compliance label per IEEE 80
+            safety_verif = results.get("safety_verification")
+            if safety_verif is not None:
+                all_safe = bool(safety_verif.get("all_safe", False))
+                safety_status = "SAFETY_VERIFIED" if all_safe else "UNSAFE_LIMITS_EXCEEDED"
+                compliance_status = "IEEE 80-2013" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION"
+                compliance_disclaimer = (
+                    "Earth grid safety verified: mesh and step voltages comply with IEEE 80-2013 allowable limits."
+                    if all_safe
+                    else "Earth grid safety violation: calculated mesh or step voltage exceeds IEEE 80-2013 allowable limits."
+                )
+            else:
+                safety_status = "NOT_EVALUATED"
+                compliance_status = "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED"
+                compliance_disclaimer = (
+                    "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED. "
+                    "Numerical mesh voltage calculation completed, but tolerable touch/step safety compliance "
+                    "requires explicit surface layer parameters (rho_surface, hs_surface_m) and fault_duration_s."
+                )
 
             result = AgentResult(
                 agent_name=self.agent_name,
@@ -878,6 +887,9 @@ class EarthGridAgent(BaseAgent):
                     **results,
                     "standards": self.standards,
                     "analysis_type": analysis_type,
+                    "safety_status": safety_status,
+                    "compliance_status": compliance_status,
+                    "compliance_disclaimer": compliance_disclaimer,
                     "provenance": {
                         "handler": "agents.earth_grid_agent.EarthGridAgent",
                         "agent_key": "earth_grid",

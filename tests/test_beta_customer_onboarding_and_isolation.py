@@ -15,12 +15,14 @@ Comprehensive security and onboarding test suite for Controlled Limited Beta:
 
 from __future__ import annotations
 
+import hashlib
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -135,13 +137,14 @@ async def test_valid_invitation_creates_account_in_authorized_tenant(beta_test_h
 
     customer_tenant_id = f"cust_tenant_{uuid.uuid4().hex[:8]}"
     invite_token = f"inv_{uuid.uuid4().hex}"
+    invite_hash = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
 
     async with session_maker() as session:
         tenant = Tenant(id=customer_tenant_id, name="Acme Power Corp", slug="acme-power", is_active=True)
         session.add(tenant)
         inv = Invitation(
             id=str(uuid.uuid4()),
-            token=invite_token,
+            token_hash=invite_hash,
             email="engineer@acme.com",
             tenant_id=customer_tenant_id,
             role="engineer",
@@ -175,7 +178,7 @@ async def test_valid_invitation_creates_account_in_authorized_tenant(beta_test_h
         assert user.role == "engineer"
 
         # Check invitation marked used
-        inv_res = await session.execute(select(Invitation).where(Invitation.token == invite_token))
+        inv_res = await session.execute(select(Invitation).where(Invitation.token_hash == invite_hash))
         used_inv = inv_res.scalar_one()
         assert used_inv.used_at is not None
 
@@ -189,13 +192,14 @@ async def test_invitation_reuse_or_email_mismatch_rejected(beta_test_harness, mo
 
     customer_tenant_id = f"cust_tenant_{uuid.uuid4().hex[:8]}"
     invite_token = f"inv_{uuid.uuid4().hex}"
+    invite_hash = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
 
     async with session_maker() as session:
         tenant = Tenant(id=customer_tenant_id, name="Beta Corp", slug="beta-corp", is_active=True)
         session.add(tenant)
         inv = Invitation(
             id=str(uuid.uuid4()),
-            token=invite_token,
+            token_hash=invite_hash,
             email="valid@betacorp.com",
             tenant_id=customer_tenant_id,
             role="engineer",
@@ -224,7 +228,7 @@ async def test_invitation_reuse_or_email_mismatch_rejected(beta_test_harness, mo
 
         # 2. Re-arm token but try with wrong email
         async with session_maker() as session:
-            inv_db = (await session.execute(select(Invitation).where(Invitation.token == invite_token))).scalar_one()
+            inv_db = (await session.execute(select(Invitation).where(Invitation.token_hash == invite_hash))).scalar_one()
             inv_db.used_at = None
             await session.commit()
 
@@ -349,3 +353,130 @@ async def test_durable_token_blacklist_persistence_across_restart(beta_test_harn
     # 4. Verify token is recognized as blacklisted after restart (using session check)
     async with session_maker() as session:
         assert await _is_token_blacklisted(test_jti, session=session) is True
+
+
+@pytest.mark.asyncio
+async def test_invitation_token_hashing_and_never_leaked_in_listings(beta_test_harness):
+    """P0: Raw token is hashed with SHA-256 in DB and never returned in listings."""
+    session_maker = beta_test_harness["session_maker"]
+    csrf = beta_test_harness["csrf"]
+
+    admin_user_id = f"admin_{uuid.uuid4().hex[:8]}"
+    admin_tok = auth_mod._create_access_token(admin_user_id, "admin", "admin_tenant_id")
+
+    async with session_maker() as session:
+        admin_u = User(
+            id=admin_user_id,
+            username=f"admin_{uuid.uuid4().hex[:6]}",
+            email="admin@platform.internal",
+            password_hash="fakehash",
+            role="admin",
+            is_active=True,
+        )
+        session.add(admin_u)
+        await session.commit()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        # 1. Admin creates invitation
+        create_res = await client.post(
+            "/api/v1/auth/invites",
+            headers={"Authorization": f"Bearer {admin_tok}", "X-CSRF-Token": csrf},
+            json={
+                "email": "beta_customer@power-utility.com",
+                "role": "engineer",
+                "company_name": "Power Utility Corp",
+            },
+        )
+        assert create_res.status_code == 201, create_res.text
+        created_data = create_res.json()
+        raw_token = created_data.get("token")
+        assert raw_token is not None and len(raw_token) >= 32
+        assert "invite_token=" in created_data.get("invite_url", "")
+        invite_id = created_data["id"]
+
+        # 2. Verify DB stores ONLY SHA-256 digest, not raw token
+        async with session_maker() as session:
+            inv_db = (await session.execute(select(Invitation).where(Invitation.id == invite_id))).scalar_one()
+            expected_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+            assert inv_db.token_hash == expected_hash
+            assert not hasattr(inv_db, "token") or getattr(inv_db, "token", None) != raw_token
+
+        # 3. Admin lists invitations: raw token is NEVER returned
+        list_res = await client.get(
+            "/api/v1/auth/invites",
+            headers={"Authorization": f"Bearer {admin_tok}", "X-CSRF-Token": csrf},
+        )
+        assert list_res.status_code == 200
+        items = list_res.json()
+        assert len(items) >= 1
+        matched = next((item for item in items if item["id"] == invite_id), None)
+        assert matched is not None
+        assert "token" not in matched or matched.get("token") is None
+        assert matched["token_preview"] == f"{expected_hash[:8]}..."
+
+
+@pytest.mark.asyncio
+async def test_durable_token_blacklist_idempotency_and_safe_failure(beta_test_harness):
+    """P1: Duplicate JTI revocation is idempotent; unhandled DB failure raises 503."""
+    session_maker = beta_test_harness["session_maker"]
+    test_jti = f"idempotent_jti_{uuid.uuid4().hex}"
+
+    async with session_maker() as session:
+        # First revocation: success
+        await _blacklist_token(test_jti, ttl_seconds=3600, session=session)
+        # Second revocation with identical JTI: must succeed idempotently without crashing
+        await _blacklist_token(test_jti, ttl_seconds=3600, session=session)
+
+    # Verify safe failure: mock session raising OperationalError
+    from unittest.mock import AsyncMock
+    broken_session = AsyncMock(spec=AsyncSession)
+    broken_session.add.side_effect = Exception("DB Connection refused")
+    broken_session.commit.side_effect = Exception("DB Connection refused")
+
+    with pytest.raises(HTTPException) as exc_info:
+        await _blacklist_token(f"fail_jti_{uuid.uuid4().hex}", ttl_seconds=3600, session=broken_session)
+    assert exc_info.value.status_code == 503
+
+
+def test_earth_grid_safety_acceptance_integrity():
+    """P0: Earth Grid distinguishes numerical calculation from verified IEEE 80 safety."""
+    from scripts.test_all_engineering_capabilities import validate_engineering_output
+
+    # Case 1: Numerical calculation with mesh voltage only (missing tolerable touch voltage)
+    calc_only_data = {
+        "mesh_voltage": {
+            "E_mesh_V": 450.5,
+            "L_effective_m": 420.0,
+        }
+    }
+    val1 = validate_engineering_output("earth_grid", calc_only_data)
+    assert val1["valid"] is True
+    assert val1["compliance"] == "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED"
+    assert val1["safety_status"] == "NOT_EVALUATED"
+
+    # Case 2: Safety criteria present and violated (mesh voltage exceeds allowable touch limit)
+    unsafe_data = {
+        "mesh_voltage": {
+            "E_mesh_V": 850.0,
+            "E_touch_allowable_V": 500.0,
+            "L_effective_m": 420.0,
+        }
+    }
+    val2 = validate_engineering_output("earth_grid", unsafe_data)
+    assert val2["valid"] is False
+    assert "exceeds allowable touch voltage" in val2["reason"]
+
+    # Case 3: Safety criteria present and compliant
+    safe_data = {
+        "mesh_voltage": {
+            "E_mesh_V": 350.0,
+            "E_touch_allowable_V": 500.0,
+            "L_effective_m": 420.0,
+        }
+    }
+    val3 = validate_engineering_output("earth_grid", safe_data)
+    assert val3["valid"] is True
+    assert val3["compliance"] == "IEEE 80-2013 (SAFETY VERIFIED)"
+    assert val3["safety_status"] == "SAFETY_VERIFIED"
+

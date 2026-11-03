@@ -229,6 +229,7 @@ async def readyz() -> Dict[str, object]:
             or not (
                 schema_version.startswith("017_feature_flags")
                 or schema_version.startswith("018_invitations")
+                or schema_version.startswith("019_hash_invitation")
             )
         ):
             all_ready = False
