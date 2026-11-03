@@ -443,6 +443,7 @@ def main() -> int:
     )
     stream_payload = {
         "session_id": f"sess_{unique_suffix}",
+        "provider": "nvidia",
         "messages": [{"role": "user", "content": engineering_question}],
     }
 
@@ -459,23 +460,34 @@ def main() -> int:
     assert stream_resp.status_code == 200, f"Chat SSE stream failed! HTTP {stream_resp.status_code}: {stream_resp.text}"
 
     has_done = False
+    current_event = ""
     for line in stream_resp.iter_lines():
-        if line.startswith("data:"):
-            data_str = line[5:].strip()
-            if data_str == "[DONE]":
+        if line.startswith("event:"):
+            current_event = line[len("event:"):].strip()
+        elif line.startswith("data:"):
+            data_str = line[len("data:"):].strip()
+            if data_str == "[DONE]" or current_event == "done":
                 has_done = True
                 break
-            if data_str:
-                chat_chunks.append(data_str)
-                chunk_timestamps.append(time.perf_counter())
+            if current_event == "token" or (not current_event and data_str):
+                try:
+                    payload = json.loads(data_str)
+                    delta = payload.get("delta") or payload.get("text") or data_str
+                except Exception:
+                    delta = data_str
+                if delta:
+                    chat_chunks.append(delta)
+                    chunk_timestamps.append(time.perf_counter())
+        elif not line.strip():
+            current_event = ""
 
     stream_resp.close()
 
     assert len(chat_chunks) > 0, "SSE stream returned ZERO content-bearing chunks! Must fail closed."
-    assert has_done, "SSE stream did not complete with [DONE] terminal event! Must fail closed."
+    assert has_done, "SSE stream did not complete with terminal done event ('event: done' or '[DONE]')! Must fail closed."
     assert len(chunk_timestamps) >= 2, f"Expected multiple chunks, got {len(chunk_timestamps)}"
     elapsed_streaming = chunk_timestamps[-1] - chunk_timestamps[0]
-    print(f"  [+] Chat SSE streaming verified: {len(chat_chunks)} chunks received over {elapsed_streaming:.3f}s, completed with [DONE]")
+    print(f"  [+] Chat SSE streaming verified: {len(chat_chunks)} chunks received over {elapsed_streaming:.3f}s, completed with terminal done event")
     assert elapsed_streaming > 0.05, f"Chunks were delivered instantaneously ({elapsed_streaming:.3f}s); expected incremental delivery."
 
     # Verify ETAP Expert assistant endpoint
@@ -498,8 +510,10 @@ def main() -> int:
         "parameters": {
             "voltage_kv": 13.8,
             "bolted_fault_current_ka": 25.0,
+            "arc_duration_sec": 0.1,
             "clearing_time_s": 0.1,
             "working_distance_mm": 914.0,
+            "arc_gap_mm": 152.0,
             "gap_mm": 152.0,
             "electrode_config": "VCB",
             "enclosure_type": "box",
