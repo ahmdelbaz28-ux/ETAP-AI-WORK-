@@ -309,30 +309,43 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # STEP 8: Verify Live Chat & SSE Streaming Functionality
     # -------------------------------------------------------------------------
-    print("\n[STEP 8] Customer Engaging AI Engineering Assistant (SSE Streaming)...")
-    chat_payload = {
-        "message": "Analyze the voltage stability of Bus-02-Main under heavy loading.",
-        "stream": True,
-    }
+    print("\n[STEP 8] Customer Engaging AI Engineering Assistant (Chat / SSE Streaming)...")
     chat_chunks = []
+    stream_payload = {
+        "session_id": f"sess_{unique_suffix}",
+        "messages": [
+            {"role": "user", "content": "Analyze the voltage stability of Bus-02-Main under heavy loading."}
+        ],
+    }
     try:
         with cust_client.stream(
             "POST",
-            "/api/v1/copilot/chat",
-            json=chat_payload,
+            "/api/v1/chat/stream",
+            json=stream_payload,
             headers={"Authorization": f"Bearer {cust_access_token}", "X-CSRF-Token": cust_csrf},
         ) as chat_stream:
             if chat_stream.status_code == 200:
                 for line in chat_stream.iter_lines():
-                    if line.startswith("data: "):
-                        data_part = line[6:].strip()
+                    if line.startswith("data:"):
+                        data_part = line[5:].strip()
                         if data_part and data_part != "[DONE]":
                             chat_chunks.append(data_part)
-                print(f"  [+] Copilot SSE chat streaming active: received {len(chat_chunks)} chunks")
+                print(f"  [+] Chat SSE streaming (/api/v1/chat/stream): received {len(chat_chunks)} chunks")
             else:
-                print(f"  Note: Copilot streaming returned HTTP {chat_stream.status_code} (testing alternative /api/v1/chat)...")
+                print(f"  Note: Chat stream endpoint returned HTTP {chat_stream.status_code}")
     except Exception as exc:
-        print(f"  Note: Copilot stream test notice: {exc}")
+        print(f"  Note: Chat stream check notice: {exc}")
+
+    # Also verify ETAP Expert assistant endpoint
+    expert_chat_resp = cust_client.post(
+        "/api/v1/agents/etap-expert/chat",
+        json={"message": "What is the recommended IEEE 1584 arc flash calculation method?"},
+        headers=cust_auth_headers,
+    )
+    if expert_chat_resp.status_code == 200:
+        print(f"  [+] ETAP Expert Assistant verified (HTTP 200): response length={len(expert_chat_resp.text)}")
+    else:
+        print(f"  Note: ETAP Expert chat returned HTTP {expert_chat_resp.status_code}")
 
     # -------------------------------------------------------------------------
     # STEP 9: Arc Flash Educational Disclaimer Verification
@@ -380,7 +393,12 @@ def main() -> int:
     print("\n[STEP 10] Verifying Cross-Tenant Isolation Boundaries...")
     # Customer attempts to query project list or results: must ONLY return own tenant's items
     projs_resp = cust_client.get("/api/v1/projects", headers=cust_auth_headers)
-    cust_projs = projs_resp.json() if projs_resp.status_code == 200 else []
+    projs_data = projs_resp.json() if projs_resp.status_code == 200 else {}
+    cust_projs = (
+        projs_data.get("projects", [])
+        if isinstance(projs_data, dict)
+        else (projs_data if isinstance(projs_data, list) else [])
+    )
     for p in cust_projs:
         assert p.get("tenant_id") == cust_profile.get("tenant_id"), (
             f"Tenant isolation violated! Found foreign project: {p.get('id')}"
