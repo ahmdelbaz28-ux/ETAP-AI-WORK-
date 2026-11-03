@@ -200,7 +200,7 @@ async def _persist_study_result(
 
         result_id = await persist_study_result(
             tenant_id=tenant_id or "default",
-            project_id=None,
+            project_id=getattr(payload, "project_id", None),
             created_by=created_by,
             summary_json={
                 "study_type": payload.study_type,

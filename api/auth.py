@@ -865,6 +865,7 @@ class UserResponse(BaseModel):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     last_login: Optional[datetime] = None
+    tenant_id: Optional[str] = None
 
 
 class UserListResponse(BaseModel):
@@ -1525,7 +1526,8 @@ async def register(
     initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
     is_initial_admin = bool(initial_admin_email and norm_email == initial_admin_email)
 
-    if REGISTRATION_MODE == "INVITE_ONLY" and not invite_token:
+    reg_mode = os.getenv("REGISTRATION_MODE", REGISTRATION_MODE).strip().upper()
+    if reg_mode == "INVITE_ONLY" and not invite_token:
         if is_initial_admin:
             from api.tenants import Tenant
 
@@ -1599,21 +1601,8 @@ async def register(
         if assigned_role not in ("engineer", "viewer"):
             assigned_role = "engineer"
     else:
-        # Public registration allowed in non-invite mode: provision isolated tenant
-        from api.tenants import Tenant
-
-        tenant_slug = f"cust-{uuid.uuid4().hex[:8]}"
-        new_tenant = Tenant(
-            id=str(uuid.uuid4()),
-            name=f"{body.username}'s Organization",
-            slug=tenant_slug,
-            plan="beta",
-            max_projects=10,
-            max_users=5,
-        )
-        db.add(new_tenant)
-        await db.flush()
-        assigned_tenant_id = new_tenant.id
+        # Public registration allowed in non-invite mode (default platform tenant)
+        assigned_tenant_id = _DEFAULT_TENANT_ID
         assigned_role = "viewer"
 
     try:
@@ -1667,6 +1656,7 @@ async def register(
         created_at=user.created_at,
         updated_at=user.updated_at,
         last_login=user.last_login,
+        tenant_id=str(user.tenant_id) if getattr(user, "tenant_id", None) else None,
     )
 
 
@@ -1827,6 +1817,7 @@ async def provision_customer(
         created_at=user.created_at,
         updated_at=user.updated_at,
         last_login=user.last_login,
+        tenant_id=str(user.tenant_id) if getattr(user, "tenant_id", None) else None,
     )
 
 
@@ -2248,6 +2239,7 @@ async def get_me(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -2334,6 +2326,7 @@ async def update_me(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -2446,6 +2439,7 @@ async def change_password(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -2656,6 +2650,7 @@ async def list_users(
                 created_at=u.created_at,
                 updated_at=u.updated_at,
                 last_login=u.last_login,
+                tenant_id=str(u.tenant_id) if getattr(u, "tenant_id", None) else None,
             )
             for u in users
         ],
