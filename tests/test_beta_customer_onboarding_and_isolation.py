@@ -480,3 +480,28 @@ def test_earth_grid_safety_acceptance_integrity():
     assert val3["compliance"] == "IEEE 80-2013 (SAFETY VERIFIED)"
     assert val3["safety_status"] == "SAFETY_VERIFIED"
 
+
+@pytest.mark.asyncio
+async def test_initial_admin_email_bootstrap_under_invite_only(beta_test_harness, monkeypatch):
+    """P0: Configured INITIAL_ADMIN_EMAIL can bootstrap as admin under INVITE_ONLY mode without invite token."""
+    transport = httpx.ASGITransport(app=app)
+    admin_email = "bootstrap_owner@platform.internal"
+    monkeypatch.setenv("INITIAL_ADMIN_EMAIL", admin_email)
+    csrf = beta_test_harness["csrf"]
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        # Owner registers without invite_token
+        res = await client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": csrf},
+            json={
+                "username": "platform_owner",
+                "email": admin_email,
+                "password": "StrongPassword123!",
+            },
+        )
+        assert res.status_code == 201, res.text
+        user_data = res.json()
+        assert user_data["role"] == "admin"
+        assert user_data["email"] == admin_email
+
