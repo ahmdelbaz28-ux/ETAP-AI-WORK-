@@ -226,7 +226,10 @@ async def readyz() -> Dict[str, object]:
             or "postgres" not in db_backend
             or proj_ref == PROD_SUPABASE_PROJECT_REF
             or proj_ref != DEFAULT_STAGING_PROJECT_REF
-            or not schema_version.startswith("017_feature_flags")
+            or not (
+                schema_version.startswith("017_feature_flags")
+                or schema_version.startswith("018_invitations")
+            )
         ):
             all_ready = False
 
