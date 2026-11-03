@@ -1,6 +1,6 @@
-<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="71.69898">
-<testsuite name="customer-journey.spec.ts" timestamp="2026-11-02T11:37:51.833Z" hostname="chromium" tests="1" failures="0" skipped="0" time="70.51" errors="0">
-<testcase name="Real Customer Journey (Staging Acceptance) › full customer engineering journey: login -&gt; chat stream -&gt; study run -&gt; arc flash disclaimer" classname="customer-journey.spec.ts" time="70.51">
+<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="77.565263">
+<testsuite name="customer-journey.spec.ts" timestamp="2026-11-03T08:32:13.856Z" hostname="chromium" tests="1" failures="0" skipped="0" time="76.423" errors="0">
+<testcase name="Real Customer Journey (Staging Acceptance) › full customer engineering journey: login -&gt; chat stream -&gt; study run -&gt; arc flash disclaimer" classname="customer-journey.spec.ts" time="76.423">
 </testcase>
 </testsuite>
 </testsuites>
