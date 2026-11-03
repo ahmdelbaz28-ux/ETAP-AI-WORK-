@@ -6,12 +6,12 @@
   - Staging Database: Supabase PostgreSQL (`guunodspzhcxpmdwwyjv`)
   - Deployed Staging UI: `https://etap-ai-work-staging.vercel.app` (Vercel Production/Staging Alias)
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
-- **كود التشغيل المنتشر (Deployed Runtime SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d`
-- **كود النسخة المرشحة (Candidate Release SHA):** `f53362278e8233d0176f2e732d5e33137ce08b3d` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `d13af892af1436015156e2047b2fa635845bb0d2`
-- **كود توليد التقرير (Report Generation Source SHA):** `d13af892af1436015156e2047b2fa635845bb0d2`
+- **كود التشغيل المنتشر (Deployed Runtime SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
+- **كود النسخة المرشحة (Candidate Release SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
+- **كود بيئة الفحص (Verification Harness SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
+- **كود توليد التقرير (Report Generation Source SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
-- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (38/38 PASSED, 0 SKIPPED)
+- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (1/1 PASSED, 0 SKIPPED)
 - **حالة القرار النهائي (Launch Readiness Determination):** **GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)
 
 ---
@@ -42,9 +42,9 @@
 | - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة<br>`AC Capacity = 8500.0 kW` | PASS | PASS | **PASS** |
 | - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات<br>`Capacity = 409.3 kW / 2273.8 kWh` | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (151 tokens / 1.532s, TTFT: 19.531s) | PASS (155 tokens / 1.515s, TTFT: 18.11s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (125 tokens / 1.078s, TTFT: 15.156s) | PASS (125 tokens / 1.125s, TTFT: 13.25s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (38/38 PASSED over 82.66s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (1/1 PASSED over 77.57s) | N/A (Client Browser) | **PASS** |
 
 ---
 

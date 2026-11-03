@@ -4,8 +4,7 @@
       "C:\\Program Files\\nodejs\\node.exe",
       "C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\node_modules\\.pnpm\\@playwright+test@1.63.0\\node_modules\\@playwright\\test\\cli.js",
       "test",
-      "tests/customer-journey.spec.ts",
-      "--project=chromium"
+      "tests/customer-journey.spec.ts"
     ],
     "configFile": "C:\\Users\\EWS-01\\Desktop\\etap\\.staging-wt\\ui\\playwright.config.ts",
     "rootDir": "C:/Users/EWS-01/Desktop/etap/.staging-wt/ui/tests",
@@ -22,7 +21,7 @@
       "targetUrl": "https://etap-ai-work-staging.vercel.app",
       "noWebServer": true,
       "targetEnvironment": "staging",
-      "recordedAt": "2026-11-02T11:37:51.689Z",
+      "recordedAt": "2026-11-03T08:32:13.752Z",
       "actualWorkers": 1
     },
     "preserveOutput": "always",
@@ -35,7 +34,7 @@
           "targetUrl": "https://etap-ai-work-staging.vercel.app",
           "noWebServer": true,
           "targetEnvironment": "staging",
-          "recordedAt": "2026-11-02T11:37:51.689Z",
+          "recordedAt": "2026-11-03T08:32:13.752Z",
           "actualWorkers": 1
         },
         "id": "chromium",
@@ -115,12 +114,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 70510,
+                      "duration": 76423,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-02T11:37:52.447Z",
+                      "startTime": "2026-11-03T08:32:14.532Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -140,8 +139,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-02T11:37:51.707Z",
-    "duration": 71698.98000000001,
+    "startTime": "2026-11-03T08:32:13.771Z",
+    "duration": 77565.263,
     "expected": 1,
     "skipped": 0,
     "unexpected": 0,
