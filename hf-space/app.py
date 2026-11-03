@@ -1656,6 +1656,34 @@ async def run_study(
     status = result.pop("_status", None)
     if status:
         return JSONResponse(status_code=status, content=result)
+
+    # Persist completed study summary into P5 ResultStore
+    if result.get("success") is True or (result.get("status") == "completed" and result.get("data")):
+        try:
+            from api.results_store import persist_study_result
+
+            tenant_id = (user.tenant_id if user and getattr(user, "tenant_id", None) else "").strip() or "default"
+            created_by = (user.user_id if user and getattr(user, "user_id", None) else "").strip() or None
+            res_id = await persist_study_result(
+                tenant_id=tenant_id,
+                project_id=getattr(request, "project_id", None),
+                created_by=created_by,
+                summary_json={
+                    "study_type": request.study_type,
+                    "status": result.get("status", "completed"),
+                    "provider": "native",
+                    "data": result.get("data", {}),
+                    "warnings": result.get("warnings", []),
+                    "errors": result.get("errors", []),
+                    "reference": result.get("reference", ""),
+                },
+            )
+            if res_id:
+                result["result_id"] = res_id
+                result["resultId"] = res_id
+        except Exception as exc:
+            logger.warning("hf_space_study_result_persist_failed err=%s", exc)
+
     return result
 
 
