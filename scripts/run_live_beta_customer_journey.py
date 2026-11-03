@@ -557,7 +557,7 @@ def main() -> int:
     token_b = inv_b["token"]
 
     # Register User B
-    with httpx.Client(base_url=STAGING_WORKER, headers={"User-Agent": USER_AGENT}, timeout=30.0) as b_client:
+    with httpx.Client(base_url=STAGING_WORKER, headers={"User-Agent": USER_AGENT}, timeout=60.0) as b_client:
         b_csrf = b_client.get("/api/v1/csrf/token").json()["csrf_token"]
         b_reg = b_client.post(
             "/api/v1/auth/register",
@@ -600,7 +600,7 @@ def main() -> int:
 
     # Test negative direct-ID access via both Staging Worker and Direct HF Space
     for target_name, base_url in [("Staging Worker", STAGING_WORKER), ("Direct Staging HF", STAGING_DIRECT_HF)]:
-        with httpx.Client(base_url=base_url, headers={"User-Agent": USER_AGENT}, timeout=30.0) as verify_client:
+        with httpx.Client(base_url=base_url, headers={"User-Agent": USER_AGENT}, timeout=60.0) as verify_client:
             neg_proj_resp = verify_client.get(f"/api/v1/projects/{sentinel_proj_id}", headers=cust_auth_headers)
             assert neg_proj_resp.status_code == 404, (
                 f"Negative check failed on {target_name}! Expected 404 for foreign project, got {neg_proj_resp.status_code}"
