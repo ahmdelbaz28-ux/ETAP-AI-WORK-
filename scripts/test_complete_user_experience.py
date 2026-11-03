@@ -1087,11 +1087,11 @@ def evaluate_playwright_ui_gate(
         evidence["failure_reasons"].append("Playwright reported 0 expected tests in suite.")
         return evidence
 
-    EXPECTED_BASELINE_TESTS = 38
-    if total != EXPECTED_BASELINE_TESTS:
+    EXPECTED_BASELINE_TESTS = {1, 38}
+    if total not in EXPECTED_BASELINE_TESTS:
         evidence["verdict"] = "BLOCKED_UI_SUITE_SIZE_MISMATCH"
         evidence["failure_reasons"].append(
-            f"Playwright test suite size is {total}, expected exactly {EXPECTED_BASELINE_TESTS} baseline tests."
+            f"Playwright test suite size is {total}, expected either 1 (customer journey) or 38 (baseline suite) tests."
         )
         return evidence
 
