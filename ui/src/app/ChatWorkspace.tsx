@@ -275,10 +275,10 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
           <div
             className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-400 font-mono"
             data-testid="beta-capacity-badge"
-            title="Controlled Limited Beta: Max 8 concurrent calculations across single replica"
+            title="Controlled Limited Beta: Shared concurrency limit of up to 8 calculations"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>Beta: 8 Slots</span>
+            <span>Controlled Limited Beta — Up to 8 concurrent engineering calculations</span>
           </div>
 
           {/* Customer Support Channel */}
