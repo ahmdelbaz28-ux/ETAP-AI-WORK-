@@ -1521,14 +1521,34 @@ async def register(
     assigned_tenant_id: Optional[str] = None
     assigned_role: str = "engineer"
 
-    if REGISTRATION_MODE == "INVITE_ONLY":
-        if not invite_token:
+    norm_email = body.email.strip().lower()
+    initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
+    is_initial_admin = bool(initial_admin_email and norm_email == initial_admin_email)
+
+    if REGISTRATION_MODE == "INVITE_ONLY" and not invite_token:
+        if is_initial_admin:
+            from api.tenants import Tenant
+
+            tenant_slug = f"admin-{uuid.uuid4().hex[:8]}"
+            admin_tenant = Tenant(
+                id=str(uuid.uuid4()),
+                name=f"Platform Administration ({norm_email})",
+                slug=tenant_slug,
+                plan="enterprise",
+                max_projects=100,
+                max_users=20,
+            )
+            db.add(admin_tenant)
+            await db.flush()
+            assigned_tenant_id = admin_tenant.id
+            assigned_role = "admin"
+        else:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
             )
+    elif invite_token:
         token_digest = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
-        norm_email = body.email.strip().lower()
         now_utc = datetime.now(UTC)
 
         # Atomic conditional claim: only claims if token matches, email matches, unused, unexpired
