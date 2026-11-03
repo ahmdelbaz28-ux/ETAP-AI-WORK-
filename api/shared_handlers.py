@@ -819,6 +819,41 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
     return response
 
 
+def resolve_trusted_identity(
+    user: Optional[CurrentUser] = None,
+    api_key: Optional[str] = None,
+) -> tuple[str, str, str]:
+    """Derive effective user, tenant, and role identity from verified server-side authentication context.
+
+    Never trusts client-supplied tenant headers or payloads.
+    Never assigns API-key callers to a shared default tenant.
+    Returns: (eff_user, eff_tenant, eff_role)
+    """
+    if user and getattr(user, "user_id", None):
+        eff_user = str(user.user_id).strip()
+        eff_tenant = str(getattr(user, "tenant_id", "") or "").strip()
+        if not eff_tenant:
+            eff_tenant = f"tenant_{eff_user}"
+        eff_role = str(getattr(user, "role", "engineer"))
+        return eff_user, eff_tenant, eff_role
+
+    if api_key:
+        import hashlib
+
+        key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
+        eff_user = f"service_principal:{key_hash}"
+        eff_tenant = f"service_tenant_{key_hash[:8]}"
+        eff_role = "service_principal"
+        return eff_user, eff_tenant, eff_role
+
+    from api.environment import auth_disabled_allowed
+
+    if auth_disabled_allowed():
+        return "service_principal:dev_test", "service_tenant_dev", "engineer"
+
+    return "", "", ""
+
+
 async def run_study_lightweight_async(
     study_type: str,
     system: dict[str, Any],
@@ -850,11 +885,15 @@ async def run_study_lightweight_async(
     from api.environment import auth_disabled_allowed
 
     # Derive effective user and tenant identity from verified server-side authentication context
-    if user and getattr(user, "user_id", None):
-        eff_user = str(user.user_id).strip()
-        eff_tenant = str(getattr(user, "tenant_id", "") or "").strip() or "default"
-        eff_role = str(getattr(user, "role", "engineer"))
-    elif api_key:
+    eff_user, eff_tenant, eff_role = resolve_trusted_identity(user=user, api_key=api_key)
+    if not eff_user or not eff_tenant:
+        return {
+            "error": "Authentication required: valid JWT user session or trusted API-key service identity mandatory",
+            "status": "failed",
+            "_status": 401,
+        }
+
+    if api_key and not (user and getattr(user, "user_id", None)):
         expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("HF_API_KEY", "")
         if not expected_key or not hmac.compare_digest(str(api_key), expected_key):
             if not auth_disabled_allowed():
@@ -863,23 +902,6 @@ async def run_study_lightweight_async(
                     "status": "failed",
                     "_status": 401,
                 }
-        import hashlib
-
-        key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
-        eff_user = f"service_principal:{key_hash}"
-        eff_tenant = f"service_tenant_{key_hash[:8]}"
-        eff_role = "service_principal"
-    else:
-        if auth_disabled_allowed():
-            eff_user = "service_principal:dev_test"
-            eff_tenant = "service_tenant_dev"
-            eff_role = "engineer"
-        else:
-            return {
-                "error": "Authentication required: valid JWT user session or trusted API-key service identity mandatory",
-                "status": "failed",
-                "_status": 401,
-            }
 
     from services.execution_orchestrator import get_execution_orchestrator
     from services.execution_request import ExecutionRequest

@@ -1717,9 +1717,9 @@ async def create_invite(
     await db.commit()
     await db.refresh(invitation)
 
-    # Construct one-time customer invitation URL
+    # Construct one-time customer invitation URL using fragment transport (prevents token leakage to HTTP request line/logs)
     frontend_base = os.getenv("FRONTEND_URL", "https://etap-ai-work-staging.vercel.app").rstrip("/")
-    invite_url = f"{frontend_base}/register?invite_token={raw_token}&email={urllib.parse.quote(invitation.email)}"
+    invite_url = f"{frontend_base}/register#invite_token={raw_token}&email={urllib.parse.quote(invitation.email)}"
 
     # If email service is configured, attempt delivery (never claim sent if not)
     if os.getenv("RESEND_API_KEY"):

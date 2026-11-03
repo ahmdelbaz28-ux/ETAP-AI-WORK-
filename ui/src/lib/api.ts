@@ -346,33 +346,82 @@ export async function runStudy(
   params: Record<string, unknown>,
   dryRun = false,
 ): Promise<StudyResult> {
-  const system = (params.system as Record<string, unknown> | undefined) ?? CANONICAL_IEEE_9BUS_SYSTEM;
-  const { system: _ignored, ...parameters } = params;
+  const isBenchmark = Boolean(params.use_benchmark || params.is_benchmark);
+  let system = params.system as Record<string, unknown> | undefined;
+
+  // System-dependent studies require a network model
+  const SYSTEM_DEPENDENT_STUDIES = new Set([
+    "load_flow",
+    "short_circuit",
+    "fault",
+    "harmonic_analysis",
+    "optimal_power_flow",
+    "transient_stability",
+    "motor_starting",
+  ]);
+
+  if (SYSTEM_DEPENDENT_STUDIES.has(studyType)) {
+    if (!system && !isBenchmark) {
+      throw new Error(
+        "Missing mandatory network model for calculation. Please provide a valid customer network model or explicitly enable the benchmark option."
+      );
+    }
+    if (!system && isBenchmark) {
+      system = CANONICAL_IEEE_9BUS_SYSTEM;
+    }
+  }
+
+  const { system: _ignored, use_benchmark: _ignoredBench, is_benchmark: _ignoredIsBench, ...parameters } = params;
 
   if (studyType === "arc_flash") {
+    // Parameter alias normalization only - NO fabricated defaults
     if (parameters.bolted_fault_ka !== undefined && parameters.bolted_fault_current_ka === undefined) {
       parameters.bolted_fault_current_ka = parameters.bolted_fault_ka;
     }
+    if (parameters.clearing_time_s !== undefined && parameters.arc_duration_sec === undefined) {
+      parameters.arc_duration_sec = parameters.clearing_time_s;
+    }
+    if (parameters.arc_duration_s !== undefined && parameters.arc_duration_sec === undefined) {
+      parameters.arc_duration_sec = parameters.arc_duration_s;
+    }
+    if (parameters.gap_mm !== undefined && parameters.arc_gap_mm === undefined) {
+      parameters.arc_gap_mm = parameters.gap_mm;
+    }
+
+    // Validate mandatory Arc Flash parameters without injecting hidden defaults
+    const missing: string[] = [];
+    if (parameters.voltage_kv === undefined && parameters.base_kv === undefined && (!system || !system.buses)) {
+      missing.push("voltage_kv");
+    }
+    if (parameters.bolted_fault_current_ka === undefined) {
+      missing.push("bolted_fault_current_ka");
+    }
     if (parameters.arc_duration_sec === undefined) {
-      parameters.arc_duration_sec = parameters.clearing_time_s ?? parameters.arc_duration_s ?? 0.1;
+      missing.push("arc_duration_sec / clearing_time_s");
+    }
+    if (parameters.working_distance_mm === undefined) {
+      missing.push("working_distance_mm");
+    }
+    if (parameters.arc_gap_mm === undefined) {
+      missing.push("arc_gap_mm / gap_mm");
     }
     if (parameters.electrode_config === undefined) {
-      parameters.electrode_config = "VCB";
+      missing.push("electrode_config");
     }
     if (parameters.enclosure_type === undefined) {
-      parameters.enclosure_type = "box";
+      missing.push("enclosure_type");
     }
-    if (parameters.enclosure_width_mm === undefined) {
-      parameters.enclosure_width_mm = 508.0;
+    const encType = String(parameters.enclosure_type || "").trim().toLowerCase();
+    if (encType === "box") {
+      if (parameters.enclosure_width_mm === undefined) missing.push("enclosure_width_mm");
+      if (parameters.enclosure_height_mm === undefined) missing.push("enclosure_height_mm");
+      if (parameters.enclosure_depth_mm === undefined) missing.push("enclosure_depth_mm");
     }
-    if (parameters.enclosure_height_mm === undefined) {
-      parameters.enclosure_height_mm = 508.0;
-    }
-    if (parameters.enclosure_depth_mm === undefined) {
-      parameters.enclosure_depth_mm = 508.0;
-    }
-    if (parameters.bus_id === undefined) {
-      parameters.bus_id = 1;
+
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing mandatory Arc Flash parameter(s): ${missing.join(", ")}. All parameters must be explicitly specified.`
+      );
     }
   }
 
@@ -386,6 +435,7 @@ export async function runStudy(
       params: parameters,
       dry_run: dryRun,
       system,
+      is_benchmark: isBenchmark,
     }),
     timeoutMs: studyTimeout,
   });
