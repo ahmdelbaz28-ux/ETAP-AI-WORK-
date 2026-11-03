@@ -262,10 +262,13 @@ AGENT_COUNT: int = len(AGENTS)
 class SharedStudyRequest(BaseModel):
     """Lightweight study request used by both HF Space and main API."""
 
+    model_config = ConfigDict(extra="ignore")
+
     study_type: str
     system: dict[str, Any] = {}
     options: dict[str, Any] = {}
     parameters: dict[str, Any] = {}
+    project_id: Optional[str] = None
     use_etap: bool = False
 
 
