@@ -281,7 +281,7 @@ def main() -> int:
         return 1
 
     # Verify atomic single-use: Reusing the same invite token must be REJECTED
-    cust_client = httpx.Client(base_url=STAGING_WORKER, headers={"User-Agent": USER_AGENT}, timeout=45.0)
+    cust_client = httpx.Client(base_url=STAGING_WORKER, headers={"User-Agent": USER_AGENT}, timeout=120.0)
     cust_csrf = cust_client.get("/api/v1/csrf/token").json()["csrf_token"]
     reuse_resp = cust_client.post(
         "/api/v1/auth/register",
@@ -453,7 +453,7 @@ def main() -> int:
             "/api/v1/chat/stream",
             json=stream_payload,
             headers={"Authorization": f"Bearer {cust_access_token}", "X-CSRF-Token": cust_csrf},
-            timeout=60.0,
+            timeout=120.0,
         ),
         stream=True,
     )

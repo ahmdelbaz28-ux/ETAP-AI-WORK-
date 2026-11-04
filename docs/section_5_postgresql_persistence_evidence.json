@@ -1,8 +1,8 @@
 {
   "test_suite": "section_5_real_postgresql_persistence",
-  "timestamp": 1793795251.896708,
-  "execution_timestamp_iso": "2026-11-04T12:27:31.896708+00:00",
-  "runtime_candidate_sha": "50680106141caaafc1bac631ca7ec488732d42c5",
+  "timestamp": 1793798551.951886,
+  "execution_timestamp_iso": "2026-11-04T13:22:31.951886+00:00",
+  "runtime_candidate_sha": "1acfbf6ee650ec3842d627e4acdc7941f53c3f05",
   "project_ref": "guunodspzhcxpmdwwyjv",
   "target_origin": "https://bazahmedux-ahmedetap.hf.space",
   "database_engine": "postgresql",
@@ -33,7 +33,7 @@
       "token_preview",
       "used_at"
     ],
-    "total_invitations_audited": 21
+    "total_invitations_audited": 24
   },
   "policy_gated_rejections": {
     "scada": 403,
