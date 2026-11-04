@@ -8,14 +8,15 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  FolderKanban,
   Package,
   Play,
   XCircle,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import ModalBackdrop from "../components/ModalBackdrop";
 import ModalHeader from "../components/ModalHeader";
 import {
@@ -29,7 +30,7 @@ import {
   useTabState,
 } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
-import { runStudy } from "../lib/api";
+import { getProject, listProjects, runStudy, type Project } from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
 import { studyCategories } from "../lib/studyCategories";
 import { cn } from "../utils/helpers";
@@ -344,9 +345,22 @@ function ResultSummary({ result }: { readonly result: Record<string, unknown> })
   );
 }
 
+const ARC_FLASH_DEMO_DEFAULTS: Record<string, string | number> = {
+  voltage_kv: 0.48,
+  bolted_fault_ka: 30,
+  clearing_time_s: 0.1,
+  working_distance_mm: 610,
+  gap_mm: 32,
+  enclosure_width_mm: 508,
+  enclosure_height_mm: 508,
+  enclosure_depth_mm: 508,
+};
+
 export default function StudyRun() {
   // NOSONAR(S3776): Study run page — complexity from polling state machine + multi-step form; decomposition tracked as separate refactor
   const { studyType } = useParams<{ studyType: string }>();
+  const [searchParams] = useSearchParams();
+  const queryProjectId = searchParams.get("projectId") || searchParams.get("project_id");
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { notify } = useNotify();
@@ -357,6 +371,13 @@ export default function StudyRun() {
   const [showFullResult, setShowFullResult] = useState(false);
   const { activeTab, setActiveTab } = useTabState("diagram");
 
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(queryProjectId || "");
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const [loadingProject, setLoadingProject] = useState(false);
+  const [arcFlashDemoActive, setArcFlashDemoActive] = useState(false);
+
   const [showComponentPicker, setShowComponentPicker] = useState(false);
   const [libraryComponents, setLibraryComponents] = useState<
     Array<{ id: string; name: string; type: string; category: string; specs?: Record<string, unknown> }>
@@ -366,6 +387,63 @@ export default function StudyRun() {
     name: string;
     specs?: Record<string, unknown>;
   } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingProjects(true);
+    listProjects("active")
+      .then((res) => {
+        if (!cancelled && res?.projects) {
+          setProjects(res.projects);
+          if (queryProjectId && res.projects.some((p) => p.id === queryProjectId)) {
+            setSelectedProjectId(queryProjectId);
+          } else if (!selectedProjectId && res.projects.length > 0) {
+            const stored = typeof localStorage !== "undefined" ? localStorage.getItem("etap_last_project_id") : null;
+            const targetId = stored && res.projects.some((p) => p.id === stored) ? stored : res.projects[0].id;
+            setSelectedProjectId(targetId);
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback for offline / unauthenticated states
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProjects(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryProjectId]);
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setSelectedProject(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingProject(true);
+    getProject(selectedProjectId)
+      .then((proj) => {
+        if (!cancelled) {
+          setSelectedProject(proj);
+          if (typeof localStorage !== "undefined") {
+            localStorage.setItem("etap_last_project_id", proj.id);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          notify("error", `Failed to load project: ${err instanceof Error ? err.message : "Not found"}`);
+          setSelectedProject(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProject(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProjectId, notify]);
 
   const openComponentPicker = async () => {
     setShowComponentPicker(true);
@@ -397,6 +475,28 @@ export default function StudyRun() {
       s.id.replaceAll("_", "-") === studyType,
   );
 
+  const isNetworkDependent = category
+    ? [
+        "load_flow",
+        "short_circuit",
+        "fault",
+        "harmonic_analysis",
+        "optimal_power_flow",
+        "transient_stability",
+        "motor_starting",
+      ].includes(category.id)
+    : false;
+
+  const projectNetworkModel = (selectedProject?.system_config as Record<string, unknown> | null) || null;
+  const projectBuses = projectNetworkModel?.buses as unknown[] | Record<string, unknown> | undefined;
+  const busCount = Array.isArray(projectBuses)
+    ? projectBuses.length
+    : projectBuses && typeof projectBuses === "object"
+    ? Object.keys(projectBuses).length
+    : 0;
+  const hasValidProjectModel = Boolean(projectNetworkModel && busCount > 0);
+  const canSubmit = !isNetworkDependent || hasValidProjectModel || useBenchmark;
+
   if (!studyType || !category) {
     return (
       <div className="text-center py-12">
@@ -414,10 +514,16 @@ export default function StudyRun() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isNetworkDependent && !hasValidProjectModel && !useBenchmark) {
+      notify(
+        "error",
+        "Network Model Required: Please select a customer project with an imported network model, or enable IEEE 9-Bus Benchmark Demo mode.",
+      );
+      return;
+    }
+
     setRunning(true);
-    // Don't clear the previous result immediately — keep it visible (but
-    // dimmed via the `running` flag) so the user doesn't see a flash of
-    // the empty state. The result will be replaced once the new one arrives.
     const formData = new FormData(e.currentTarget);
     const params: Record<string, unknown> = {};
     formData.forEach((v, k) => {
@@ -426,6 +532,13 @@ export default function StudyRun() {
       params[k] = !isNaN(numVal) && strVal !== "" ? numVal : v;
     });
     params.use_benchmark = useBenchmark;
+
+    if (selectedProjectId) {
+      params.project_id = selectedProjectId;
+    }
+    if (hasValidProjectModel && !useBenchmark) {
+      params.system = projectNetworkModel;
+    }
 
     try {
       const res = await runStudy(category.id, params, dryRun);
@@ -511,6 +624,65 @@ export default function StudyRun() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Customer Project & Network Model Selector */}
+            <div className="space-y-3 p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-primary)]">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="project-select"
+                  className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5"
+                >
+                  <FolderKanban className="w-3.5 h-3.5 text-brand-400" />
+                  Target Customer Project
+                </label>
+                {selectedProject && (
+                  <Badge variant={hasValidProjectModel ? "success" : "warning"} size="sm">
+                    {hasValidProjectModel ? `${busCount} Buses Loaded` : "No Model Saved"}
+                  </Badge>
+                )}
+              </div>
+              <select
+                id="project-select"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                disabled={loadingProjects || loadingProject}
+                className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)] focus:border-brand-500 outline-none"
+              >
+                <option value="">-- No Project Selected (Unbound) --</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} {p.system_config ? "(Network Model Available)" : "(No Model)"}
+                  </option>
+                ))}
+              </select>
+
+              {selectedProject && hasValidProjectModel && !useBenchmark && (
+                <div className="text-xs text-green-400/90 flex items-center gap-1.5 pt-1">
+                  <CheckCircle className="w-3.5 h-3.5 text-green-400 shrink-0" />
+                  <span>
+                    Bound to customer project <strong>{selectedProject.name}</strong> network model.
+                  </span>
+                </div>
+              )}
+
+              {selectedProject && !hasValidProjectModel && !useBenchmark && (
+                <div className="text-xs text-amber-300/90 flex items-center gap-1.5 pt-1">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    Selected project has no saved network model. Please import or configure a network model, or toggle Benchmark Demo mode.
+                  </span>
+                </div>
+              )}
+
+              {isNetworkDependent && !hasValidProjectModel && !useBenchmark && (
+                <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-300 flex items-center gap-2">
+                  <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>
+                    <strong>STUDY BLOCKED:</strong> {category.name} requires an electrical network topology. Select a project with a model or enable IEEE 9-Bus Benchmark Demo mode below.
+                  </span>
+                </div>
+              )}
+            </div>
+
             <Toggle
               checked={dryRun}
               onChange={setDryRun}
@@ -529,8 +701,35 @@ export default function StudyRun() {
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
-                  <strong>BENCHMARK MODE:</strong> Running calculation using IEEE 9-bus reference benchmark network.
+                  <strong>BENCHMARK DEMO MODE:</strong> Running calculation using IEEE 9-bus reference benchmark network (NOT customer facility data).
                 </span>
+              </div>
+            )}
+
+            {category.id === "arc_flash" && (
+              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs space-y-2">
+                <div className="flex items-center gap-2 text-red-400 font-bold tracking-wide">
+                  <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL</span>
+                </div>
+                <p className="text-red-200/90 leading-relaxed">
+                  Arc Flash calculation uses a simplified empirical screening equation. It is <strong>NOT</strong> compliant with IEEE 1584-2018. It must <strong>NOT</strong> be used for certified PPE selection, equipment labeling, or production safety authorization.
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    onClick={() => setArcFlashDemoActive(!arcFlashDemoActive)}
+                  >
+                    {arcFlashDemoActive ? "Clear Demo Values (Require Explicit Input)" : "Load Educational Demo Parameters"}
+                  </Button>
+                  {arcFlashDemoActive && (
+                    <Badge variant="warning" size="sm">
+                      Demo Mode Active
+                    </Badge>
+                  )}
+                </div>
               </div>
             )}
 
@@ -538,34 +737,42 @@ export default function StudyRun() {
 
             {/* Parameters */}
             <div className="grid grid-cols-1 gap-4">
-              {category.params.map((p) => (
-                <div key={p.name}>
-                  <label
-                    htmlFor={p.name}
-                    className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5 capitalize"
-                  >
-                    {p.label || p.name.replaceAll("_", " ")}
-                  </label>
-                  {p.type === "select" ? (
-                    <select
-                      id={p.name}
-                      name={p.name}
-                      defaultValue={p.default}
-                      className="w-full px-3 py-2.5 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-[var(--text-primary)] text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 outline-none transition-colors"
+              {category.params.map((p) => {
+                const effectiveDefault =
+                  category.id === "arc_flash" && arcFlashDemoActive
+                    ? (ARC_FLASH_DEMO_DEFAULTS[p.name] ?? p.default)
+                    : p.default;
+
+                return (
+                  <div key={`${p.name}-${arcFlashDemoActive}`}>
+                    <label
+                      htmlFor={p.name}
+                      className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5 capitalize"
                     >
-                      {renderSelectOptions(p.name, p.default)}
-                    </select>
-                  ) : (
-                    <input
-                      id={p.name}
-                      type={p.type}
-                      name={p.name}
-                      defaultValue={p.default}
-                      className="w-full px-3 py-2.5 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-[var(--text-primary)] text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 outline-none transition-colors mono-engineering"
-                    />
-                  )}
-                </div>
-              ))}
+                      {p.label || p.name.replaceAll("_", " ")}
+                    </label>
+                    {p.type === "select" ? (
+                      <select
+                        id={p.name}
+                        name={p.name}
+                        defaultValue={effectiveDefault}
+                        className="w-full px-3 py-2.5 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-[var(--text-primary)] text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 outline-none transition-colors"
+                      >
+                        {renderSelectOptions(p.name, effectiveDefault)}
+                      </select>
+                    ) : (
+                      <input
+                        id={p.name}
+                        type={p.type}
+                        name={p.name}
+                        defaultValue={effectiveDefault}
+                        placeholder={p.default === "" ? "Required explicit value" : undefined}
+                        className="w-full px-3 py-2.5 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-[var(--text-primary)] text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500/30 outline-none transition-colors mono-engineering"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Submit */}
@@ -574,6 +781,7 @@ export default function StudyRun() {
               variant="primary"
               size="lg"
               loading={running}
+              disabled={!canSubmit}
               icon={Play}
               className="w-full"
               data-testid="run-study-button"

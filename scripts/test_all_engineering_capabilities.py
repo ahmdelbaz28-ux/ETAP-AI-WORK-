@@ -1066,34 +1066,78 @@ def validate_engineering_output(capability: str, data: Any) -> Dict[str, Any]:
         if e_mesh is None or not math.isfinite(float(e_mesh)) or float(e_mesh) <= 0:
             return {"valid": False, "reason": f"Invalid mesh voltage: {e_mesh}"}
         e_mesh_f = float(e_mesh)
-        touch_allow = (
-            mv.get("E_touch_allowable_V")
-            or mv.get("allowable_touch_voltage_v")
-            or data.get("E_touch_allowable_V")
-            or data.get("allowable_touch_voltage_v")
-            or (
-                data.get("allowable_limits", {})
-                if isinstance(data.get("allowable_limits"), dict)
-                else {}
-            ).get("E_touch_allowable_V")
-            or (
-                data.get("grid_design", {}).get("allowable_limits", {})
-                if isinstance(data.get("grid_design"), dict)
-                else {}
-            ).get("E_touch_allowable_V")
+        # Allowable limits
+        allowable = data.get("allowable_limits") or (
+            data.get("grid_design", {}).get("allowable_limits")
+            if isinstance(data.get("grid_design"), dict)
+            else None
+        ) or (
+            data.get("safety_verification", {}).get("allowable_limits")
+            if isinstance(data.get("safety_verification"), dict)
+            else None
         )
-        if data.get("requires_safety_criteria") is True and (
-            touch_allow is None or not math.isfinite(float(touch_allow)) or float(touch_allow) <= 0
-        ):
+
+        touch_allow = allowable.get("E_touch_allowable_V") if isinstance(allowable, dict) else None
+        step_allow = allowable.get("E_step_allowable_V") if isinstance(allowable, dict) else None
+
+        step_v = data.get("step_voltage") or (
+            data.get("grid_design", {}).get("step_voltage")
+            if isinstance(data.get("grid_design"), dict)
+            else None
+        )
+        e_step = step_v.get("E_step_V") if isinstance(step_v, dict) else None
+
+        touch_v = data.get("touch_voltage") or (
+            data.get("grid_design", {}).get("touch_voltage")
+            if isinstance(data.get("grid_design"), dict)
+            else None
+        )
+        e_touch = touch_v.get("E_touch_perimeter_V") if isinstance(touch_v, dict) else None
+
+        reported_safety_status = data.get("safety_status")
+
+        has_all_limits = (
+            touch_allow is not None
+            and step_allow is not None
+            and math.isfinite(float(touch_allow))
+            and math.isfinite(float(step_allow))
+            and float(touch_allow) > 0
+            and float(step_allow) > 0
+        )
+
+        # Safety boundary checks
+        if has_all_limits and e_mesh_f > float(touch_allow):
             return {
                 "valid": False,
-                "reason": "Missing required allowable touch voltage criteria in earth grid output",
+                "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V",
             }
-        if touch_allow is not None and math.isfinite(float(touch_allow)) and float(touch_allow) > 0:
-            if float(touch_allow) < e_mesh_f:
+        if has_all_limits and e_touch is not None and math.isfinite(float(e_touch)) and float(e_touch) > float(touch_allow):
+            return {
+                "valid": False,
+                "reason": f"Earth grid safety criteria failure: touch voltage {float(e_touch)}V exceeds allowable touch voltage {float(touch_allow)}V",
+            }
+        if has_all_limits and e_step is not None and math.isfinite(float(e_step)) and float(e_step) > float(step_allow):
+            return {
+                "valid": False,
+                "reason": f"Earth grid safety criteria failure: step voltage {float(e_step)}V exceeds allowable step voltage {float(step_allow)}V",
+            }
+
+        # SAFETY_VERIFIED requires all three voltages verified against explicit limits
+        if reported_safety_status == "SAFETY_VERIFIED":
+            if not has_all_limits:
                 return {
                     "valid": False,
-                    "reason": f"Earth grid safety criteria failure: mesh voltage {e_mesh_f}V exceeds allowable touch voltage {float(touch_allow)}V",
+                    "reason": "SAFETY_VERIFIED declared without explicit finite allowable touch and step limits",
+                }
+            if e_touch is None or not math.isfinite(float(e_touch)):
+                return {
+                    "valid": False,
+                    "reason": "SAFETY_VERIFIED declared without valid perimeter touch voltage",
+                }
+            if e_step is None or not math.isfinite(float(e_step)):
+                return {
+                    "valid": False,
+                    "reason": "SAFETY_VERIFIED declared without valid step voltage",
                 }
             compliance = "IEEE 80-2013 (SAFETY VERIFIED)"
             safety_status = "SAFETY_VERIFIED"
