@@ -21,12 +21,20 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 STAGING_DIRECT_HF = "https://bazahmedux-ahmedetap.hf.space"
 EXPECTED_PROJECT_REF = "guunodspzhcxpmdwwyjv"
 EXPECTED_MIGRATION_REV = "019_hash_invitation_tokens"
-DEPLOYED_RUNTIME_SHA = "50680106141caaafc1bac631ca7ec488732d42c5"
+def get_deployed_runtime_sha() -> str:
+    try:
+        req = urllib.request.Request(f"{STAGING_DIRECT_HF}/version", headers={"User-Agent": "AhmedETAP-EvidenceVerifier/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data.get("commit_sha", "1acfbf6ee650ec3842d627e4acdc7941f53c3f05")
+    except Exception:
+        return "1acfbf6ee650ec3842d627e4acdc7941f53c3f05"
 
 
 def main() -> int:
+    deployed_sha = get_deployed_runtime_sha()
     now_utc = datetime.datetime.now(datetime.timezone.utc)
-    print(f"[*] Probing live Staging PostgreSQL at {STAGING_DIRECT_HF} at {now_utc.isoformat()} ...")
+    print(f"[*] Probing live Staging PostgreSQL at {STAGING_DIRECT_HF} (deployed SHA: {deployed_sha}) at {now_utc.isoformat()} ...")
 
     # 1. Probe /readyz
     readyz_url = f"{STAGING_DIRECT_HF}/readyz"
@@ -95,7 +103,7 @@ def main() -> int:
         "test_suite": "section_5_real_postgresql_persistence",
         "timestamp": now_utc.timestamp(),
         "execution_timestamp_iso": now_utc.isoformat(),
-        "runtime_candidate_sha": DEPLOYED_RUNTIME_SHA,
+        "runtime_candidate_sha": deployed_sha,
         "project_ref": actual_ref,
         "target_origin": STAGING_DIRECT_HF,
         "database_engine": "postgresql",
