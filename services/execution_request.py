@@ -191,17 +191,16 @@ class ExecutionRequest(BaseModel):
             "dry_run": dry_run,
         }
 
+        req_meta = getattr(study_request, "metadata", None)
+        exec_metadata = dict(req_meta or {}) if isinstance(req_meta, dict) else {}
+        if metadata:
+            exec_metadata.update(metadata)
+
         project_id = getattr(study_request, "project_id", None)
         if project_id:
             input_payload["project_id"] = project_id
             exec_metadata["project_id"] = project_id
 
-        req_meta = getattr(study_request, "metadata", None)
-        exec_metadata = dict(req_meta or {}) if isinstance(req_meta, dict) else {}
-        if metadata:
-            exec_metadata.update(metadata)
-        if project_id:
-            exec_metadata["project_id"] = project_id
         if dry_run:
             exec_metadata["dry_run"] = True
 

@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -22,21 +23,11 @@ PROD_PROJECT_ID = "prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I"
 STAGING_URL = "https://etap-ai-work-staging.vercel.app"
 
 
-def main() -> int:
-    repo_root = Path(__file__).resolve().parent.parent
-
-    # Retrieve Vercel token from environment
-    token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip()
-    if not token:
-        raise RuntimeError("CRITICAL: Neither VERCEL_TOKEN nor STAGING_VERCEL_TOKEN environment variable is set.")
-
-    # Enforce staging guards
-    if PROD_PROJECT_ID in token:
-        raise RuntimeError("CRITICAL: Production token detected. Aborting!")
-
-    print(f"Targeting isolated Staging Vercel project: {STAGING_PROJECT_ID}...")
-
-    # Ensure UI dist exists
+def prepare_staging_deployment(repo_root: Path, target_dir: Path) -> Path:
+    """
+    Assembles the isolated Staging Vercel deployment bundle inside target_dir.
+    Guarantees repo_root / '.vercel' is NEVER touched or overwritten.
+    """
     ui_dist = repo_root / "ui" / "dist"
     if not (ui_dist / "index.html").exists():
         print("ui/dist/index.html missing. Building UI...")
@@ -44,8 +35,7 @@ def main() -> int:
         env["VITE_API_URL"] = "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
         subprocess.run(["npm", "run", "build"], cwd=str(repo_root / "ui"), env=env, check=True)
 
-    # 1. Setup .vercel/project.json at repo root
-    vercel_dir = repo_root / ".vercel"
+    vercel_dir = target_dir / ".vercel"
     vercel_dir.mkdir(parents=True, exist_ok=True)
     project_json = vercel_dir / "project.json"
     project_json.write_text(
@@ -56,7 +46,6 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    # 2. Assemble .vercel/output for Build Output API v3
     output_dir = vercel_dir / "output"
     if output_dir.exists():
         shutil.rmtree(output_dir)
@@ -106,30 +95,60 @@ def main() -> int:
         ]
     }
     config_json.write_text(json.dumps(config_data, indent=2), encoding="utf-8")
+    return target_dir
 
-    # 3. Deploy prebuilt bundle directly to Production target of isolated Staging project
-    print("Running Vercel deployment...")
-    npx_bin = "npx.cmd" if sys.platform == "win32" else "npx"
-    cmd = [
-        npx_bin, "--yes", "vercel@59.25.0",
-        "deploy",
-        "--prebuilt",
-        "--prod",
-        "--yes",
-    ]
-    deploy_env = os.environ.copy()
-    deploy_env["VERCEL_TOKEN"] = token
-    res = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, env=deploy_env, shell=(sys.platform == "win32"))
-    if res.returncode != 0:
-        safe_err = res.stderr.replace(token, "[REDACTED]")
-        safe_out = res.stdout.replace(token, "[REDACTED]")
-        raise RuntimeError(f"Vercel deployment failed:\nSTDOUT:\n{safe_out}\nSTDERR:\n{safe_err}")
 
-    deploy_url = res.stdout.strip()
-    safe_deploy_url = deploy_url.replace(token, "[REDACTED]")
-    print(f"Deployment successful: {safe_deploy_url}")
+def main() -> int:
+    repo_root = Path(__file__).resolve().parent.parent
 
-    # 4. Verify stable staging URL
+    # Retrieve Vercel token from environment
+    token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("CRITICAL: Neither VERCEL_TOKEN nor STAGING_VERCEL_TOKEN environment variable is set.")
+
+    # Enforce staging guards
+    if PROD_PROJECT_ID in token:
+        raise RuntimeError("CRITICAL: Production token detected. Aborting!")
+
+    print(f"Targeting isolated Staging Vercel project: {STAGING_PROJECT_ID}...")
+
+    # Assemble isolated deployment workspace in temporary directory
+    temp_deploy_dir = Path(tempfile.mkdtemp(prefix="staging_vercel_deploy_"))
+    try:
+        prepare_staging_deployment(repo_root, temp_deploy_dir)
+
+        # Deploy prebuilt bundle directly from temporary staging workspace
+        print(f"Running Vercel deployment from isolated workspace: {temp_deploy_dir} ...")
+        npx_bin = "npx.cmd" if sys.platform == "win32" else "npx"
+        cmd = [
+            npx_bin, "--yes", "vercel@59.25.0",
+            "deploy",
+            "--prebuilt",
+            "--prod",
+            "--yes",
+        ]
+        deploy_env = os.environ.copy()
+        deploy_env["VERCEL_TOKEN"] = token
+        res = subprocess.run(
+            cmd,
+            cwd=str(temp_deploy_dir),
+            capture_output=True,
+            text=True,
+            env=deploy_env,
+            shell=(sys.platform == "win32"),
+        )
+        if res.returncode != 0:
+            safe_err = res.stderr.replace(token, "[REDACTED]")
+            safe_out = res.stdout.replace(token, "[REDACTED]")
+            raise RuntimeError(f"Vercel deployment failed:\nSTDOUT:\n{safe_out}\nSTDERR:\n{safe_err}")
+
+        deploy_url = res.stdout.strip()
+        safe_deploy_url = deploy_url.replace(token, "[REDACTED]")
+        print(f"Deployment successful: {safe_deploy_url}")
+    finally:
+        shutil.rmtree(temp_deploy_dir, ignore_errors=True)
+
+    # Verify stable staging URL
     print(f"Verifying stable Staging URL: {STAGING_URL} ...")
     req = urllib.request.Request(
         STAGING_URL,
