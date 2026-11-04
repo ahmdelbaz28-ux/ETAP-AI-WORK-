@@ -443,15 +443,44 @@ BLOCKED_REDIRECT_HOSTNAMES = frozenset(
 CLOUD_METADATA_IPS = frozenset({"169.254.169.254", "fd00:ec2::254"})
 
 
+def _get_allowed_private_hosts() -> frozenset[str]:
+    """Retrieve explicit administrative allowlist of permitted private hosts."""
+    raw = os.environ.get("PROVIDER_PROBE_ALLOWED_PRIVATE_HOSTS", "").strip()
+    if not raw:
+        return frozenset()
+    return frozenset({h.strip().lower() for h in raw.split(",") if h.strip()})
+
+
+def _is_ip_forbidden(ip_addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Check if an IP address belongs to loopback, private, link-local, reserved, multicast, or metadata."""
+    to_check = [ip_addr]
+    if isinstance(ip_addr, ipaddress.IPv6Address) and ip_addr.ipv4_mapped:
+        to_check.append(ip_addr.ipv4_mapped)
+
+    for check_ip in to_check:
+        if (
+            check_ip.is_private
+            or check_ip.is_loopback
+            or check_ip.is_link_local
+            or check_ip.is_reserved
+            or check_ip.is_multicast
+            or check_ip.is_unspecified
+            or str(check_ip) in CLOUD_METADATA_IPS
+        ):
+            return True
+    return False
+
+
 def validate_redirect_target(target_url: str) -> str:
     """Validate that target_url is safe and not pointing to loopback/private/metadata.
 
     Reapplies URL security policy:
     - Must be http or https
     - Hostname must be present and not in blocked list
-    - Resolves hostname (with strict timeout) and checks all IPs
+    - Resolves hostname and checks all A/AAAA records (without altering global socket timeouts)
     - Checks IP literal and IPv4-mapped IPv6 forms
     - Rejects private, loopback, link-local, reserved, multicast, unspecified, or metadata IPs
+    - Bypasses check only for explicit administrative allowlist (PROVIDER_PROBE_ALLOWED_PRIVATE_HOSTS)
     """
     url = (target_url or "").strip()
     if not url:
@@ -468,50 +497,129 @@ def validate_redirect_target(target_url: str) -> str:
     if hostname in BLOCKED_REDIRECT_HOSTNAMES or hostname.endswith(".localhost"):
         raise ValueError(f"Redirect to blocked host '{hostname}' is forbidden.")
 
-    allow_private = os.environ.get(
-        "PROVIDER_BASE_URL_ALLOW_PRIVATE", ""
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    allowed_private = hostname in _get_allowed_private_hosts()
 
     # Determine IP(s)
     try:
         ip = ipaddress.ip_address(hostname)
         ips = {ip}
     except ValueError:
-        if allow_private:
+        if allowed_private:
             return url
         try:
-            old_timeout = socket.getdefaulttimeout()
-            socket.setdefaulttimeout(3)
-            try:
-                resolved = socket.getaddrinfo(hostname, None)
-            finally:
-                socket.setdefaulttimeout(old_timeout)
+            # Resolve all A and AAAA records without mutating global socket timeout
+            resolved = socket.getaddrinfo(hostname, None)
             ips = {ipaddress.ip_address(info[4][0]) for info in resolved}
         except socket.gaierror as exc:
             raise ValueError(f"DNS resolution failed for '{hostname}': {exc}") from exc
 
-    if not allow_private:
+    if not allowed_private:
         for ip_addr in ips:
-            # Check direct IP and IPv4-mapped IPv6
-            to_check = [ip_addr]
-            if isinstance(ip_addr, ipaddress.IPv6Address) and ip_addr.ipv4_mapped:
-                to_check.append(ip_addr.ipv4_mapped)
-
-            for check_ip in to_check:
-                if (
-                    check_ip.is_private
-                    or check_ip.is_loopback
-                    or check_ip.is_link_local
-                    or check_ip.is_reserved
-                    or check_ip.is_multicast
-                    or check_ip.is_unspecified
-                    or str(check_ip) in CLOUD_METADATA_IPS
-                ):
-                    raise ValueError(
-                        f"Redirect target resolves to forbidden address: {check_ip}"
-                    )
+            if _is_ip_forbidden(ip_addr):
+                raise ValueError(
+                    f"Redirect target resolves to forbidden address: {ip_addr}"
+                )
 
     return url
+
+
+class SafeSyncBackend:
+    """Network backend that validates all A/AAAA records at socket creation time,
+    pins the TCP connection directly to a verified IP literal, and blocks private/loopback/metadata
+    destinations to eliminate DNS rebinding / TOCTOU vulnerability."""
+
+    def __init__(self) -> None:
+        import httpcore._backends.sync as sync_backend
+        self._inner = sync_backend.SyncBackend()
+
+    def sleep(self, seconds: float) -> None:
+        self._inner.sleep(seconds)
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Any = None,
+    ) -> Any:
+        import httpcore._backends.sync as sync_backend
+        from httpcore._exceptions import ConnectError, ConnectTimeout, map_exceptions
+
+        hostname = (host or "").strip().lower()
+        if hostname in BLOCKED_REDIRECT_HOSTNAMES or hostname.endswith(".localhost"):
+            raise ValueError(f"Connection to blocked host '{hostname}' is forbidden.")
+
+        allowed_private = hostname in _get_allowed_private_hosts()
+
+        # Resolve and validate all A/AAAA records
+        try:
+            infos = socket.getaddrinfo(hostname, port, proto=socket.IPPROTO_TCP)
+        except socket.gaierror as exc:
+            raise ConnectError(f"DNS resolution failed for '{hostname}': {exc}") from exc
+
+        if not infos:
+            raise ConnectError(f"No IP addresses found for '{hostname}'.")
+
+        verified_ips: list[str] = []
+        for info in infos:
+            sockaddr = info[4]
+            ip_str = sockaddr[0]
+            try:
+                ip = ipaddress.ip_address(ip_str)
+            except ValueError as exc:
+                raise ConnectError(f"Invalid IP address returned by DNS: '{ip_str}'") from exc
+
+            if not allowed_private and _is_ip_forbidden(ip):
+                raise ValueError(f"Destination resolves to forbidden address: {ip}")
+
+            if ip_str not in verified_ips:
+                verified_ips.append(ip_str)
+
+        if not verified_ips:
+            raise ConnectError(f"No valid IP addresses available for '{hostname}'.")
+
+        # Connect directly to the verified IP literal, pinning the connection and preventing DNS rebinding.
+        # TLS SNI and server certificate verification in start_tls continue to verify against `hostname`.
+        if socket_options is None:
+            socket_options = []
+        source_address = None if local_address is None else (local_address, 0)
+        exc_map = {
+            socket.timeout: ConnectTimeout,
+            OSError: ConnectError,
+        }
+
+        last_exc: Exception | None = None
+        for verified_ip in verified_ips:
+            address = (verified_ip, port)
+            try:
+                with map_exceptions(exc_map):
+                    sock = socket.create_connection(
+                        address,
+                        timeout,
+                        source_address=source_address,
+                    )
+                    for option in socket_options:
+                        sock.setsockopt(*option)
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                return sync_backend.SyncStream(sock)
+            except Exception as exc:
+                last_exc = exc
+                continue
+
+        if last_exc is not None:
+            raise last_exc
+        raise ConnectError(f"Failed to connect to any resolved address for '{hostname}'.")
+
+
+class SafeHTTPTransport:
+    """httpx.HTTPTransport configured with SafeSyncBackend to eliminate DNS rebinding."""
+
+    def __new__(cls, **kwargs: Any) -> Any:
+        import httpx
+        transport = httpx.HTTPTransport(**kwargs)
+        transport._pool._network_backend = SafeSyncBackend()
+        return transport
 
 
 def _safe_request(
@@ -607,7 +715,7 @@ def _probe_models_endpoint(
     if client is not None:
         response = _safe_request(client, "GET", url, headers=headers, params=params)
     else:
-        with httpx.Client(timeout=timeout, follow_redirects=False) as c:
+        with httpx.Client(transport=SafeHTTPTransport(), timeout=timeout, follow_redirects=False) as c:
             response = _safe_request(c, "GET", url, headers=headers, params=params)
     return response.status_code, _safe_text(response, api_key), response
 
@@ -635,7 +743,7 @@ def _probe_chat_endpoint(
     if client is not None:
         response = _safe_request(client, "POST", url, headers=headers, params=params, json=payload)
     else:
-        with httpx.Client(timeout=timeout, follow_redirects=False) as c:
+        with httpx.Client(transport=SafeHTTPTransport(), timeout=timeout, follow_redirects=False) as c:
             response = _safe_request(c, "POST", url, headers=headers, params=params, json=payload)
     return response.status_code, _safe_text(response, api_key), response
 

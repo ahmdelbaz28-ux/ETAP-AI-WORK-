@@ -159,6 +159,84 @@ async function runTests() {
     console.log("  [PASS] SSE streaming headers and payload stream verified");
   }
 
+  // Test 8: WebSocket upgrade on authorized /ws/sessions/ endpoint (preserves 101)
+  {
+    console.log("Test 8: WebSocket upgrade on authorized /ws/sessions/ endpoint");
+    let forwardedUrl = null;
+    let forwardedUpgrade = null;
+    const fakeWebSocket = { dummy: "ws" };
+
+    globalThis.fetch = async (url, opts) => {
+      forwardedUrl = url;
+      forwardedUpgrade = opts.headers.get("Upgrade");
+      const resp = {
+        status: 101,
+        statusText: "Switching Protocols",
+        headers: new Headers({
+          Upgrade: "websocket",
+          Connection: "Upgrade",
+          "Sec-WebSocket-Accept": "fake-accept",
+        }),
+        webSocket: fakeWebSocket,
+      };
+      return resp;
+    };
+
+    const req = new Request("https://ahmedetap-staging-proxy.ahmedetap.workers.dev/ws/sessions/sess-abc?ticket=tok-123", {
+      headers: {
+        Upgrade: "websocket",
+        Connection: "Upgrade",
+        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "Sec-WebSocket-Version": "13",
+      },
+    });
+    const res = await worker.fetch(req, env, ctx);
+    assert.strictEqual(res.status, 101, "Must return 101 Switching Protocols");
+    assert.strictEqual(res.webSocket, fakeWebSocket, "Must preserve native webSocket object");
+    assert.strictEqual(forwardedUrl, "https://bazahmedux-ahmedetap.hf.space/ws/sessions/sess-abc?ticket=tok-123");
+    assert.strictEqual(forwardedUpgrade, "websocket");
+    console.log("  [PASS] WebSocket upgrade successfully forwarded with 101 preserved");
+  }
+
+  // Test 9: Reject WebSocket upgrade on unauthorized path with 403
+  {
+    console.log("Test 9: Reject WebSocket upgrade on unauthorized path (/admin/ws)");
+    const req = new Request("https://ahmedetap-staging-proxy.ahmedetap.workers.dev/admin/ws", {
+      headers: {
+        Upgrade: "websocket",
+        Connection: "Upgrade",
+      },
+    });
+    const res = await worker.fetch(req, env, ctx);
+    assert.strictEqual(res.status, 403, "Must reject unauthorized WS path with 403");
+    const body = await res.json();
+    assert.strictEqual(body.error, "FORBIDDEN_WS_PATH");
+    console.log("  [PASS] Unauthorized WebSocket path rejected with 403");
+  }
+
+  // Test 10: Reject upstream redirect on WebSocket upgrade with 502
+  {
+    console.log("Test 10: Reject upstream redirect on WebSocket upgrade");
+    globalThis.fetch = async (url, opts) => {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "/ws/sessions/other" },
+      });
+    };
+
+    const req = new Request("https://ahmedetap-staging-proxy.ahmedetap.workers.dev/ws/sessions/sess-redirect?ticket=t1", {
+      headers: {
+        Upgrade: "websocket",
+        Connection: "Upgrade",
+      },
+    });
+    const res = await worker.fetch(req, env, ctx);
+    assert.strictEqual(res.status, 502, "Must reject redirect on WS upgrade with 502");
+    const body = await res.json();
+    assert.strictEqual(body.error, "WS_REDIRECT_FORBIDDEN");
+    console.log("  [PASS] Upstream redirect on WebSocket upgrade strictly rejected with 502");
+  }
+
   // Restore global fetch
   globalThis.fetch = originalFetch;
   console.log("\nALL CLOUDFLARE WORKER STAGING SECURITY TESTS PASSED!\n");
