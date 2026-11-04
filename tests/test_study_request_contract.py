@@ -144,3 +144,52 @@ async def test_dry_run_rejects_missing_system_model():
     assert result.success is False
     assert result.status == "rejected"
     assert "SYSTEM_MODEL_REQUIRED" in result.errors[0]
+
+
+def test_execution_request_from_study_request_project_id_initialization():
+    """Verify ExecutionRequest.from_study_request binds project_id into both input and metadata without UnboundLocalError."""
+    # 1. Request with no project ID
+    req_no_proj = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "params": {"tolerance": 1e-4},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_no_proj = ExecutionRequest.from_study_request(req_no_proj, user_id="eng-1", tenant_id="tenant-1")
+    assert "project_id" not in exec_no_proj.input or exec_no_proj.input.get("project_id") is None
+    assert "project_id" not in exec_no_proj.metadata
+
+    # 2. Request with a project ID
+    req_with_proj = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "project_id": "proj-abc-123",
+        "params": {"tolerance": 1e-4},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_with_proj = ExecutionRequest.from_study_request(req_with_proj, user_id="eng-1", tenant_id="tenant-1")
+    assert exec_with_proj.input["project_id"] == "proj-abc-123"
+    assert exec_with_proj.metadata["project_id"] == "proj-abc-123"
+
+    # 3. Request with project ID and pre-existing metadata
+    req_meta = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "project_id": "proj-xyz-789",
+        "params": {"tolerance": 1e-4},
+        "metadata": {"source_app": "cad_importer", "priority": "high"},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_meta = ExecutionRequest.from_study_request(
+        req_meta,
+        user_id="eng-1",
+        tenant_id="tenant-1",
+        metadata={"session_id": "sess-42"},
+    )
+    # Both input and metadata retain project_id
+    assert exec_meta.input["project_id"] == "proj-xyz-789"
+    assert exec_meta.metadata["project_id"] == "proj-xyz-789"
+    # Pre-existing caller metadata preserved without overwrite
+    assert exec_meta.metadata["source_app"] == "cad_importer"
+    assert exec_meta.metadata["priority"] == "high"
+    assert exec_meta.metadata["session_id"] == "sess-42"
+    assert exec_meta.user_id == "eng-1"
+    assert exec_meta.tenant_id == "tenant-1"
+
