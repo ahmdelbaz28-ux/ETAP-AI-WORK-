@@ -1,69 +1,39 @@
 {
   "test_suite": "section_5_real_postgresql_persistence",
-  "timestamp": 1793615923.1146739,
+  "timestamp": 1793795251.896708,
+  "execution_timestamp_iso": "2026-11-04T12:27:31.896708+00:00",
+  "runtime_candidate_sha": "50680106141caaafc1bac631ca7ec488732d42c5",
   "project_ref": "guunodspzhcxpmdwwyjv",
   "target_origin": "https://bazahmedux-ahmedetap.hf.space",
-  "test_flag": "data_import",
-  "initial_state": {
-    "api": {
-      "success": true,
-      "key": "data_import",
-      "flag_id": "data_import",
-      "enabled": false,
-      "status": "beta",
-      "description": "In-chat power system data import (P9) - fail-closed by default",
-      "effective_enabled": false,
-      "data": {
-        "key": "data_import",
-        "flag_id": "data_import",
-        "enabled": false,
-        "status": "beta",
-        "description": "In-chat power system data import (P9) - fail-closed by default",
-        "effective_enabled": false
-      },
-      "trace_id": "unknown"
-    },
-    "postgresql": {
-      "key": "data_import",
-      "enabled": false,
-      "status": "beta",
-      "updated_at": "2026-11-02 08:42:58.56226+00"
-    }
+  "database_engine": "postgresql",
+  "migration_head": "019_hash_invitation_tokens",
+  "live_alembic_revision": "019_hash_invitation_tokens",
+  "readyz_checks": {
+    "python": true,
+    "imports": true,
+    "db": "ok (postgresql)",
+    "project_ref": "guunodspzhcxpmdwwyjv",
+    "redis": "not_configured_single_replica",
+    "schema_version": "019_hash_invitation_tokens",
+    "schema_head": "019_hash_invitation_tokens",
+    "db_migration_revision": "019_hash_invitation_tokens",
+    "feature_flags": "initialized"
   },
-  "toggled_state": {
-    "requested_enabled": true,
-    "postgresql": {
-      "key": "data_import",
-      "enabled": true,
-      "status": "beta",
-      "updated_at": "2026-11-02 10:38:17.973595+00"
-    },
-    "api_get": {
-      "success": true,
-      "key": "data_import",
-      "flag_id": "data_import",
-      "enabled": true,
-      "status": "beta",
-      "description": "In-chat power system data import (P9) - fail-closed by default",
-      "effective_enabled": true,
-      "data": {
-        "key": "data_import",
-        "flag_id": "data_import",
-        "enabled": true,
-        "status": "beta",
-        "description": "In-chat power system data import (P9) - fail-closed by default",
-        "effective_enabled": true
-      },
-      "trace_id": "unknown"
-    }
-  },
-  "restored_state": {
-    "postgresql": {
-      "key": "data_import",
-      "enabled": false,
-      "status": "beta",
-      "updated_at": "2026-11-02 10:38:36.8435+00"
-    }
+  "invitation_token_secrecy": {
+    "endpoint": "/api/v1/auth/invites",
+    "plaintext_token_disclosed": false,
+    "token_preview_hash_enforced": true,
+    "sample_record_fields": [
+      "created_at",
+      "email",
+      "expires_at",
+      "id",
+      "role",
+      "tenant_id",
+      "token_preview",
+      "used_at"
+    ],
+    "total_invitations_audited": 21
   },
   "policy_gated_rejections": {
     "scada": 403,
@@ -72,16 +42,10 @@
     "generative_design": 403,
     "ahmed_etap_orchestration": 403
   },
-  "readyz_checks": {
-    "python": true,
-    "imports": true,
-    "db": "ok (postgresql)",
-    "project_ref": "guunodspzhcxpmdwwyjv",
-    "redis": "not_configured_single_replica",
-    "schema_version": "017_feature_flags",
-    "schema_head": "017_feature_flags",
-    "db_migration_revision": "017_feature_flags",
-    "feature_flags": "initialized"
+  "production_isolation": {
+    "production_supabase_ref": "kuqwgxzkscqqftcrcuqe",
+    "production_accessed": false,
+    "staging_only_boundary_enforced": true
   },
   "verdict": "PASS"
 }
