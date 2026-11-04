@@ -85,7 +85,7 @@ export function ApprovalCard({ approval }: ApprovalCardProps) {
         const requesterRole = approval.requested_by_role?.toLowerCase() || "";
         if (requesterRole === "maker" || requesterRole === "engineer" || requesterRole === "user") {
           setMakerCheckerError(
-            "MAKER_CHECKER_VIOLATION: Requester cannot self-approve critical modifications. A second certified engineer must authorize.",
+            "MAKER_CHECKER_VIOLATION: Requester cannot self-approve critical modifications. A second authorized engineer must authorize.",
           );
           return;
         }

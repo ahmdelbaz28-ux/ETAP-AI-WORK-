@@ -1,19 +1,20 @@
 """
 AhmedETAP - Arc Flash Analysis Agent
 =======================================================
-Arc flash incident energy and boundary calculations per IEEE 1584
-and NFPA 70E.
+Simplified empirical arc flash incident energy and boundary screening calculations.
+
+Classification: NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+Important Disclaimer:
+This agent executes a preliminary screening model based on IEEE 1584-2018 Annex D
+empirical point hazard equations. It is NOT compliant with full IEEE 1584-2018 and
+must NOT be used for certified PPE selection or industrial labeling.
 
 Capabilities:
-- Incident energy calculation (cal/cm²) per IEEE 1584-2018
-- Arc flash boundary determination
-- PPE category classification per NFPA 70E Table 130.7(C)(15)(c)
-- Working distance analysis and reduced energy approach
-- Arc current adjustment for voltage and configuration
-
-Standards:
-- IEEE 1584-2018: Guide for Performing Arc-Flash Hazard Calculations
-- NFPA 70E-2021: Standard for Electrical Safety in the Workplace
+- Incident energy screening calculation (cal/cm²)
+- Arc flash boundary estimation
+- Demonstration PPE category guidance
+- Working distance analysis
+- Arc current approximation
 """
 
 from __future__ import annotations

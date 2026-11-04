@@ -407,14 +407,14 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_system_data=(),
             agent_key="arc_flash",
             benchmark_status="VERIFIED_BENCHMARK",
-            standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps)",
-            validation_evidence="IEEE 1584-2018 Annex D Table D.1 published benchmark test cases (ST-1 through ST-5)",
+            standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps; NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)",
+            validation_evidence="Simplified empirical screening regression benchmark based on Annex D Table D.1 parameter ranges (ST-1 through ST-5 regression snapshots; NOT certified for full IEEE 1584-2018 PPE selection)",
             reference_cases=("ST-1", "ST-2", "ST-3", "ST-4", "ST-5"),
             production_supported=True,
             risk_class="high",
             version="1.0.0",
             lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Arc flash hazard and incident energy assessment per IEEE 1584-2018 Annex D screening model (point hazard analysis; no network topology required).",
+            description="Simplified educational arc flash hazard screening model based on IEEE 1584-2018 Annex D empirical equations. NOT certified for industrial arc flash labeling or PPE selection (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL).",
         )
     )
     registry.register(
