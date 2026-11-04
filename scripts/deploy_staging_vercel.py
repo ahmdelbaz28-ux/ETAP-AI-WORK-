@@ -98,6 +98,33 @@ def prepare_staging_deployment(repo_root: Path, target_dir: Path) -> Path:
     return target_dir
 
 
+def validate_target_project(token: str, project_id: str = STAGING_PROJECT_ID, org_id: str = STAGING_ORG_ID) -> dict:
+    """
+    Validate target Vercel project before deployment.
+    Rejects production project and verifies project ID matches STAGING_PROJECT_ID.
+    """
+    if not project_id or project_id == PROD_PROJECT_ID:
+        raise RuntimeError("CRITICAL: Production project ID targeted. Deployment blocked!")
+    if project_id != STAGING_PROJECT_ID:
+        raise RuntimeError(f"Unexpected project ID: {project_id}. Expected {STAGING_PROJECT_ID}")
+
+    url = f"https://api.vercel.com/v9/projects/{project_id}?teamId={org_id}"
+    req = urllib.request.Request(
+        url,
+        headers={"Authorization": f"Bearer {token}", "User-Agent": "AhmedETAP-Staging-Deploy/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            if resp.status != 200:
+                raise RuntimeError(f"Vercel project validation returned HTTP {resp.status}")
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("id") != STAGING_PROJECT_ID:
+                raise RuntimeError(f"Target project validation failed: {data.get('id')}")
+            return data
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Failed to validate target project: HTTP {e.code}") from e
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
 
@@ -111,6 +138,11 @@ def main() -> int:
         raise RuntimeError("CRITICAL: Production token detected. Aborting!")
 
     print(f"Targeting isolated Staging Vercel project: {STAGING_PROJECT_ID}...")
+
+    # Pre-deployment validation of target project identity
+    print("Validating target project identity via Vercel API...")
+    project_meta = validate_target_project(token, STAGING_PROJECT_ID, STAGING_ORG_ID)
+    print(f"Target project verified: {project_meta.get('name')} ({project_meta.get('id')})")
 
     # Assemble isolated deployment workspace in temporary directory
     temp_deploy_dir = Path(tempfile.mkdtemp(prefix="staging_vercel_deploy_"))
