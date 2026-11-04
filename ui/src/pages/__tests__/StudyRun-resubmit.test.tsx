@@ -19,6 +19,23 @@ const mockRunStudy = vi.fn();
 
 vi.mock("../../lib/api", () => ({
   runStudy: (...args: unknown[]) => mockRunStudy(...args),
+  listProjects: vi.fn().mockResolvedValue({
+    projects: [
+      {
+        id: "proj-1",
+        name: "Test Project",
+        system_config: { buses: [{ bus_id: 1, base_kv: 13.8 }] },
+      },
+    ],
+    total: 1,
+    page: 1,
+    page_size: 50,
+  }),
+  getProject: vi.fn().mockResolvedValue({
+    id: "proj-1",
+    name: "Test Project",
+    system_config: { buses: [{ bus_id: 1, base_kv: 13.8 }] },
+  }),
 }));
 
 vi.mock("react-i18next", () => ({

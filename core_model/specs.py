@@ -479,6 +479,10 @@ class StudyRequest(_BaseSpecModel):
         default=None,
         description="Professional Engineer (PE) stamp for regulated studies",
     )
+    project_id: str | None = Field(
+        default=None,
+        description="Associated customer project ID for persistent model storage and audit binding",
+    )
     metadata: dict[str, Any] = Field(
         default_factory=dict,
         description="Execution and lifecycle metadata (e.g., pilot_opt_in, execution_policy)",

@@ -371,7 +371,15 @@ export async function runStudy(
     }
   }
 
-  const { system: _ignored, use_benchmark: _ignoredBench, is_benchmark: _ignoredIsBench, ...parameters } = params;
+  const projectId = (params.project_id || params.projectId) as string | undefined;
+  const {
+    system: _ignored,
+    use_benchmark: _ignoredBench,
+    is_benchmark: _ignoredIsBench,
+    project_id: _ignoredPid,
+    projectId: _ignoredPid2,
+    ...parameters
+  } = params;
 
   if (studyType === "arc_flash") {
     // Parameter alias normalization only - NO fabricated defaults
@@ -435,6 +443,7 @@ export async function runStudy(
       params: parameters,
       dry_run: dryRun,
       system,
+      project_id: projectId,
       is_benchmark: isBenchmark,
     }),
     timeoutMs: studyTimeout,

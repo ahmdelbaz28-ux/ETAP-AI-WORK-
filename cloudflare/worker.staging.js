@@ -172,6 +172,78 @@ export default {
     newHeaders.set("X-Forwarded-Proto", reqUrl.protocol.replace(":", ""));
     newHeaders.set("X-Staging-Proxy", "ahmedetap-staging-proxy");
 
+    // 2. WebSocket Upgrade Proxy Handling
+    const isWebSocket = (request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
+    if (isWebSocket) {
+      // 2a. Strict Path Validation: Allow ONLY authorized /ws/sessions/ endpoints
+      if (!normalizedPath.startsWith("/ws/sessions/")) {
+        return new Response(
+          JSON.stringify({
+            error: "FORBIDDEN_WS_PATH",
+            message: "WebSocket connection is only permitted on authorized /ws/sessions/ endpoints.",
+          }),
+          {
+            status: 403,
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+            },
+          }
+        );
+      }
+
+      // 2b. Same-Origin & Target Assertions
+      if (targetUrl.origin !== baseOriginUrl.origin || targetUrl.hostname !== baseOriginUrl.hostname) {
+        return new Response(
+          JSON.stringify({
+            error: "CROSS_ORIGIN_REQUEST_BLOCKED",
+            message: "WebSocket upgrade target does not match configured staging origin.",
+          }),
+          {
+            status: 502,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+          }
+        );
+      }
+
+      // 2c. Forward WebSocket upgrade to upstream origin with redirect: manual
+      try {
+        const wsUpstreamResp = await fetch(targetUrl.toString(), {
+          method: "GET",
+          headers: newHeaders,
+          redirect: "manual",
+        });
+
+        // 2d. Strictly reject any redirects during WebSocket handshake
+        if ([301, 302, 303, 307, 308].includes(wsUpstreamResp.status)) {
+          return new Response(
+            JSON.stringify({
+              error: "WS_REDIRECT_FORBIDDEN",
+              message: "Upstream redirected a WebSocket upgrade request, which is strictly prohibited.",
+            }),
+            {
+              status: 502,
+              headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+            }
+          );
+        }
+
+        // Return upstream response directly to preserve 101 Switching Protocols & webSocket tunnel
+        return wsUpstreamResp;
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: "STAGING_WS_UPSTREAM_UNREACHABLE",
+            message: `Failed to establish WebSocket with staging upstream: ${err.message || String(err)}`,
+          }),
+          {
+            status: 502,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+          }
+        );
+      }
+    }
+
     // Pass request through to upstream with safe redirect enforcement
     try {
       let currentTarget = targetUrl;
