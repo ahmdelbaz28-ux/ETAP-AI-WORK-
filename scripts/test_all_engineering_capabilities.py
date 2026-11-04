@@ -2290,37 +2290,42 @@ def probe_ingress_preflight(
 
 def check_github_branch_protection_blocker() -> Optional[str]:
     """Dynamically probe whether GitHub Actions staging environment branch protection blocks secrets."""
-    try:
-        branch = subprocess.check_output(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True
-        ).strip()
-        out_b = subprocess.check_output(
-            ["gh", "api", f"repos/ahmdelbaz28-ux/ETAP-AI-WORK-/branches/{branch}"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-        is_protected = bool(json.loads(out_b).get("protected", False))
-        out_e = subprocess.check_output(
-            ["gh", "api", "repos/ahmdelbaz28-ux/ETAP-AI-WORK-/environments/staging"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-        req_protected = bool(
-            json.loads(out_e).get("deployment_branch_policy", {}).get("protected_branches", False)
-        )
-        if req_protected and not is_protected:
-            return (
-                f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY "
-                f"(Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; "
-                f"candidate branch '{branch}' is protected=false; secret release blocked)"
+    last_exc = None
+    for attempt in range(3):
+        try:
+            branch = subprocess.check_output(
+                ["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True
+            ).strip()
+            out_b = subprocess.check_output(
+                ["gh", "api", f"repos/ahmdelbaz28-ux/ETAP-AI-WORK-/branches/{branch}"],
+                text=True,
+                stderr=subprocess.DEVNULL,
             )
-    except Exception as exc:
-        logger.warning(f"Branch protection check probe failed: {exc}")
-        return (
-            f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY_PROBE_FAILED "
-            f"(Unable to probe GitHub branch protection policy: {exc}; failing closed)"
-        )
-    return None
+            is_protected = bool(json.loads(out_b).get("protected", False))
+            out_e = subprocess.check_output(
+                ["gh", "api", "repos/ahmdelbaz28-ux/ETAP-AI-WORK-/environments/staging"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            req_protected = bool(
+                json.loads(out_e).get("deployment_branch_policy", {}).get("protected_branches", False)
+            )
+            if req_protected and not is_protected:
+                return (
+                    f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY "
+                    f"(Environment 'staging' restricts deployment secrets to protected branches [protected_branches=true]; "
+                    f"candidate branch '{branch}' is protected=false; secret release blocked)"
+                )
+            return None
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(1.0)
+    logger.warning(f"Branch protection check probe failed: {last_exc}")
+    return (
+        f"BLOCKED_INFRASTRUCTURE: GITHUB_ENVIRONMENT_BRANCH_PROTECTION_POLICY_PROBE_FAILED "
+        f"(Unable to probe GitHub branch protection policy: {last_exc}; failing closed)"
+    )
 
 
 REQUIRED_SUBSTITUTE_SUITES: List[str] = [
@@ -2918,7 +2923,6 @@ def evaluate_overall_release_acceptance(
                 ci_gate_waiver_reason = "hosted-runner quota is exhausted and no additional spending is authorized"
                 ci_gate_waiver_evidence = local_substitute_evidence
                 ci_checks_verdict = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
-                github_actions_status = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
 
     # If GitHub CI did not pass and waiver was not granted, add standard CI blocker
     if not github_ci_checks_passed and not ci_gate_waived:
