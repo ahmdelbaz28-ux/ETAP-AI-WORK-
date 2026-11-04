@@ -111,7 +111,7 @@ def test_earth_grid_positive_execution_design(grid_system, monkeypatch):
     assert "touch_voltage" in gd
     assert gd["touch_voltage"]["R_grid_ohm"] > 0.0
     assert raw.get("safety_status") == "SAFETY_VERIFIED"
-    assert raw.get("compliance_status") == "IEEE 80-2013"
+    assert raw.get("compliance_status") == "SAFETY_LIMITS_CHECK_PASSED"
 
     provenance = raw.get("provenance", {})
     assert provenance.get("standard") == "IEEE 80"
@@ -278,4 +278,33 @@ def test_earth_grid_scientific_benchmarks():
     assert res["max_error_pct"] <= res["tolerance_limit_pct"]
     assert res["case1_substation_70x70m"]["passed"] is True
     assert res["case2_geometric_factors_50x40m"]["passed"] is True
+
+
+def test_earth_grid_passing_safety_limits_does_not_imply_third_party_certification(grid_system, monkeypatch):
+    """Safety Semantics Test: Passing comparison yields SAFETY_LIMITS_CHECK_PASSED and never implies full third-party certification."""
+    from agents.earth_grid_agent import EarthGridAgent
+
+    monkeypatch.setenv("FEATURE_FLAG_EARTH_GRID", "true")
+    agent = EarthGridAgent()
+
+    # Pass all safe limits
+    res = agent.verify_safety(
+        E_mesh_V=400.0,
+        E_step_V=500.0,
+        E_touch_V=350.0,
+        rho_s=3000.0,
+        rho_b=100.0,
+        hs=0.1,
+        fault_duration_s=0.5,
+        body_weight_kg=70.0,
+    )
+
+    assert res["all_safe"] is True
+    assert res["safety_status"] == "SAFETY_VERIFIED"
+    # Strict semantic check: status must be SAFETY_LIMITS_CHECK_PASSED
+    assert res["compliance_status"] == "SAFETY_LIMITS_CHECK_PASSED"
+    # Negative assertions: must NEVER claim full standard certification
+    assert res["compliance_status"] != "IEEE 80-2013"
+    assert res["compliance_status"] != "CERTIFIED"
+    assert "CERTIFIED" not in res["compliance_status"]
 
