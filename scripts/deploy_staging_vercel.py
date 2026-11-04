@@ -13,8 +13,8 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 STAGING_PROJECT_ID = "prj_XHvIpATc0SF11QBeCNPatRe5t8Af"
 STAGING_ORG_ID = "team_eeEYqzXI8zkrTo62cUOTMVmS"
@@ -28,8 +28,7 @@ def main() -> int:
     # Retrieve Vercel token from environment
     token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip()
     if not token:
-        # Fallback to known staging token if set in local session
-        token = "REMOVED"
+        raise RuntimeError("CRITICAL: Neither VERCEL_TOKEN nor STAGING_VERCEL_TOKEN environment variable is set.")
 
     # Enforce staging guards
     if PROD_PROJECT_ID in token:
@@ -117,9 +116,10 @@ def main() -> int:
         "--prebuilt",
         "--prod",
         "--yes",
-        f"--token={token}",
     ]
-    res = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, shell=(sys.platform == "win32"))
+    deploy_env = os.environ.copy()
+    deploy_env["VERCEL_TOKEN"] = token
+    res = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, env=deploy_env, shell=(sys.platform == "win32"))
     if res.returncode != 0:
         safe_err = res.stderr.replace(token, "[REDACTED]")
         safe_out = res.stdout.replace(token, "[REDACTED]")

@@ -414,7 +414,7 @@ export default function Login() {
           </div>
         </motion.div>
 
-        {/* Security Certificate Footer */}
+        {/* Security Info Footer */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -423,10 +423,6 @@ export default function Login() {
         >
           <ShieldCheck className="w-4 h-4 text-blue-500" />
           <span>{t("auth.securityBadge")}</span>
-          <span className="mx-1.5 text-slate-800">|</span>
-          <span className="text-slate-700">ISO 27001 Certified</span>
-          <span className="mx-1.5 text-slate-800">|</span>
-          <span className="text-slate-700">SOC 2 Type II</span>
         </motion.div>
       </div>
 

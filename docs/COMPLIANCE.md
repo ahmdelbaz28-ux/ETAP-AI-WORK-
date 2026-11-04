@@ -123,15 +123,15 @@ Each compliance entry is verified through one or more of the following mechanism
 
 | Module | Standard | Requirement | Status | Evidence |
 |--------|----------|-------------|--------|----------|
-| Security | ISO 27001:2022 | Information Security Management System (ISMS) | ✅ Compliant | `security/abac.py`, `security/mfa.py`, `security/security_framework.py` |
+| Security | ISO 27001:2022 | Information Security Management System (ISMS) | Self-Assessed (Not Certified) | `security/abac.py`, `security/mfa.py`, `security/security_framework.py` |
 | Security | IEC 62443-3-3:2013 | Industrial automation cybersecurity — system requirements | ✅ Compliant | `security/siem.py`, `security/secure_executor.py` |
 | Security | IEC 62443-4-1:2018 | Secure product development lifecycle | ✅ Compliant | `security/security_framework.py` |
 | Security | NIST SP 800-53 Rev.5 | Security and privacy controls | ✅ Compliant | `security/abac.py`, `security/mfa.py` |
 | Security | NIST SP 800-82 Rev.3 | Guide to ICS security | ✅ Compliant | `security/siem.py` |
 | Authentication | OWASP Top 10 (2021) | Injection, authentication, and access control | ✅ Compliant | `security/secure_executor.py`, `security/secure_powershell_executor.py` |
 | Authentication | RFC 7519 (JWT) | JSON Web Token authentication | ✅ Compliant | `core/auth.ts`, `src/core/auth.ts` |
-| Data Protection | ISO 27001:2022 Annex A | Cryptographic controls (Fernet, AES-256) | ✅ Compliant | `security/secrets_manager.py` |
-| Audit | ISO 27001:2022 A.12.4 | Logging and monitoring | ✅ Compliant | `security/siem.py`, `src/utils/audit.ts` |
+| Data Protection | ISO 27001:2022 Annex A | Cryptographic controls (Fernet, AES-256) | Self-Assessed (Not Certified) | `security/secrets_manager.py` |
+| Audit | ISO 27001:2022 A.12.4 | Logging and monitoring | Self-Assessed (Not Certified) | `security/siem.py`, `src/utils/audit.ts` |
 | Audit | IEC 62443-3-3 SR 2.8 | Audit log accessibility and integrity | ✅ Compliant | `security/siem.py` |
 
 ### Motor Starting Module
