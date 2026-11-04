@@ -1,17 +1,22 @@
 """
-Arc Flash Analysis Engine - IEEE 1584-2018 Implementation
+Arc Flash Analysis Engine - Simplified Empirical Screening Model (Annex D)
 
-This module implements arc flash calculations according to IEEE 1584-2018
-"IEEE Guide for Performing Arc-Flash Hazard Calculations".
+This module implements preliminary arc flash screening equations based on IEEE 1584-2018
+Annex D point hazard approximations for educational and preliminary scoping purposes.
+
+Classification: NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+Important Disclaimer:
+This is a simplified screening model and is NOT compliant with full IEEE 1584-2018.
+It must NOT be used for certified PPE selection, equipment labeling, or production safety authorization.
 
 Supports:
-- Arc current calculation
+- Point arc current approximation
 - Reduced arc current calculation
-- Incident energy calculation
-- Arc flash boundary calculation
-- PPE level determination
-- Enclosure size correction
-- Electrode configuration (VCB, VCBB, HCB, VOA, HOA)
+- Incident energy screening calculation
+- Arc flash boundary estimation
+- Simplified PPE guidance for demonstration
+- Enclosure type estimation
+- Electrode configurations (VCB, VCBB, HCB, VOA, HOA)
 """
 
 from __future__ import annotations
