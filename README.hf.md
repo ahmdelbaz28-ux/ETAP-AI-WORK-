@@ -80,6 +80,21 @@ its strength:
 The frontend talks to the backend over a single env var, `VITE_API_URL`, which is
 baked into the Vite bundle at build time on Vercel.
 
+### 🌐 Dual-Environment Isolation (Production vs. Dedicated Staging)
+
+To ensure zero risk to live industrial operations, AhmedETAP maintains complete infrastructure isolation between Production and Staging:
+
+| Resource | Production Environment | Dedicated Staging Environment (`infra/staging-environment-bootstrap`) |
+|:---|:---|:---|
+| **Web Frontend** | `https://etap-ai-work.vercel.app` | `https://etap-ai-work-staging.vercel.app` (Vercel `prj_XHvIpATc0SF11QBeCNPatRe5t8Af`) |
+| **Edge Ingress Proxy** | Direct Origin | `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Cloudflare Worker) |
+| **Backend API Runtime** | `ahmdelbaz28/AhmedETAP-Platform` | `bazahmedux/AHMEDETAP` (`https://bazahmedux-ahmedetap.hf.space`) |
+| **Relational Database** | Production Neon DB | Supabase PostgreSQL (`guunodspzhcxpmdwwyjv`, schema `019_hash_invitation_tokens`) |
+| **Operating Capacity** | Standard Production Pool | Bounded 1-8 concurrent studies, fail-closed queue (10s timeout) |
+| **Engineering Governance** | General Availability | Zero synthetic fallbacks; 5 policy-gated capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestrator`) |
+
+For comprehensive staging operating limits and queue parameters, see [`docs/STAGING_CAPACITY_AND_OPERATING_LIMITS.md`](docs/STAGING_CAPACITY_AND_OPERATING_LIMITS.md).
+
 ---
 
 ## 🖼️ User Interface & Dashboard Previews
