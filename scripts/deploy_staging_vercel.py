@@ -115,9 +115,10 @@ def build_fresh_ui(candidate_sha: str) -> Dict[str, Dict[str, Any]]:
     env = os.environ.copy()
     env["VITE_API_URL"] = STAGING_WORKER_PROXY
     env["VITE_GIT_SHA"] = candidate_sha
+    env["MODE"] = "staging"
 
     npm_bin = "npm.cmd" if sys.platform == "win32" else "npm"
-    cmd = [npm_bin, "run", "build"]
+    cmd = [npm_bin, "run", "build", "--", "--mode", "staging"]
     res = subprocess.run(cmd, cwd=str(ui_dir), env=env, capture_output=True, text=True, shell=(sys.platform == "win32"))
     if res.returncode != 0:
         raise RuntimeError(f"UI build failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
