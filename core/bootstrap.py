@@ -332,7 +332,9 @@ def _add_execution_time(delta: float) -> None:
 
 def _validate_environment() -> None:
     """Validate critical environment variables at startup."""
-    env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="development")
     is_production = env in ("production", "prod", "staging")
 
     if is_production:

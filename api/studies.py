@@ -347,11 +347,11 @@ async def run_study(
         # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, max 4 per tenant, 10s queue wait)
         from api.shared_handlers import (
             _STUDY_SEMAPHORE,
-            _TENANT_STUDY_LOCK,
             _TENANT_ACTIVE_STUDIES,
-            MAX_CONCURRENT_PER_TENANT,
+            _TENANT_STUDY_LOCK,
             CAPABILITY_TIMEOUTS,
             DEFAULT_STUDY_TIMEOUT,
+            MAX_CONCURRENT_PER_TENANT,
             STUDY_QUEUE_TIMEOUT,
         )
 

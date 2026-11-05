@@ -78,8 +78,9 @@ async def run_alembic_startup_gate() -> None:
 async def get_current_db_revision_async() -> Optional[str]:
     """Read current revision directly from alembic_version table in the database."""
     try:
-        from api.database import engine
         from sqlalchemy import text
+
+        from api.database import engine
 
         async with engine.connect() as conn:
             result = await conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))

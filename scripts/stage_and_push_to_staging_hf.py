@@ -124,8 +124,10 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
 
     print(f"Staging root Docker build context into {stage_dir} for {TARGET_SPACE}...")
 
-    # 1) Space README
-    shutil.copy2(repo_root / "README.hf.md", stage_dir / "README.md")
+    # 1) Space README (dedicated Staging README)
+    staging_readme = repo_root / "README.staging.md"
+    src_readme = staging_readme if staging_readme.is_file() else repo_root / "README.hf.md"
+    shutil.copy2(src_readme, stage_dir / "README.md")
 
     # 2) Pinned DEPLOY_SHA
     (stage_dir / "DEPLOY_SHA").write_text(candidate_sha.strip() + "\n", encoding="utf-8")

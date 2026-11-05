@@ -19,13 +19,13 @@ Design principles
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
 import hmac
 import logging
 import os
 import re
 import time
 import uuid
+from collections import defaultdict
 from datetime import datetime, timezone
 
 UTC = timezone.utc  # noqa: UP017
