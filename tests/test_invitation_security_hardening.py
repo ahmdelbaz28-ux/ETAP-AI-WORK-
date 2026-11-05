@@ -3,15 +3,18 @@
 import asyncio
 import hashlib
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+
 import httpx
 import pytest
 from sqlalchemy import select
 
-from api.routes import app
 import api.auth as auth_mod
-from api.auth import _blacklist_token, Invitation, User
-from tests.test_beta_customer_onboarding_and_isolation import beta_test_harness
+from api.auth import Invitation, User, _blacklist_token
+from api.routes import app
+
+pytest_plugins = ["tests.test_beta_customer_onboarding_and_isolation"]
+
 
 
 async def _create_admin(session_maker) -> tuple[str, str]:

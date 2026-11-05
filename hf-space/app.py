@@ -182,7 +182,9 @@ async def _startup_auth_fail_closed_check() -> None:
 
     validate_production_config(require_auth_keys=True, default_environment="production")
 
-    env = (os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or "production").lower()
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="production")
     if env not in ("production", "staging", "prod"):
         eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
             "HF_API_KEY", ""

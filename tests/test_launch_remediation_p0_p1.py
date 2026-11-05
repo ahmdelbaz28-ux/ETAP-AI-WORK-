@@ -495,6 +495,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
 
     def test_deployment_script_credential_handling(self, monkeypatch):
         import shutil
+
         import scripts.stage_and_push_to_staging_hf as deploy_script
 
         monkeypatch.setattr(deploy_script, "verify_clean_working_tree", lambda root: None)
@@ -513,7 +514,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
             assert "GIT_ASKPASS" in env
             assert env["GIT_ASKPASS"] is not None
             assert deploy_script.TARGET_SPACE == "bazahmedux/AHMEDETAP"
-            assert "ahmdelbaz28/AhmedETAP-Platform" != deploy_script.TARGET_SPACE
+            assert deploy_script.TARGET_SPACE != "ahmdelbaz28/AhmedETAP-Platform"
         finally:
             if askpass_dir.exists():
                 shutil.rmtree(askpass_dir, ignore_errors=True)
@@ -595,9 +596,10 @@ class TestP1DatabaseMigrationReadiness:
 
     @pytest.mark.asyncio
     async def test_readyz_fails_when_current_rev_is_none(self, monkeypatch):
-        import api.health as health_mod
         from fastapi import FastAPI
         from httpx import ASGITransport, AsyncClient
+
+        import api.health as health_mod
 
         app = FastAPI()
         app.include_router(health_mod.router)
@@ -618,9 +620,10 @@ class TestP1DatabaseMigrationReadiness:
 
     @pytest.mark.asyncio
     async def test_readyz_fails_when_revision_mismatch(self, monkeypatch):
-        import api.health as health_mod
         from fastapi import FastAPI
         from httpx import ASGITransport, AsyncClient
+
+        import api.health as health_mod
 
         app = FastAPI()
         app.include_router(health_mod.router)
@@ -641,9 +644,10 @@ class TestP1DatabaseMigrationReadiness:
 
     @pytest.mark.asyncio
     async def test_readyz_fails_when_feature_flags_uninitialized_in_staging(self, monkeypatch):
-        import api.health as health_mod
         from fastapi import FastAPI
         from httpx import ASGITransport, AsyncClient
+
+        import api.health as health_mod
 
         app = FastAPI()
         app.include_router(health_mod.router)
@@ -664,9 +668,10 @@ class TestP1DatabaseMigrationReadiness:
 
     @pytest.mark.asyncio
     async def test_readyz_passes_when_revision_matches_head_and_flags_initialized(self, monkeypatch):
-        import api.health as health_mod
         from fastapi import FastAPI
         from httpx import ASGITransport, AsyncClient
+
+        import api.health as health_mod
 
         app = FastAPI()
         app.include_router(health_mod.router)
@@ -689,8 +694,9 @@ class TestP1DatabaseMigrationReadiness:
     def test_migration_017_raises_on_populated_table_missing_key_or_pk(self, monkeypatch):
         import importlib
         mig017 = importlib.import_module("migrations.versions.017_add_feature_flags_table")
-        import sqlalchemy as sa
         from unittest.mock import MagicMock
+
+        import sqlalchemy as sa
 
         conn_mock = MagicMock()
         inspector_mock = MagicMock()
@@ -756,6 +762,7 @@ class TestP1RealThreadedBoundedExecution:
     @pytest.mark.asyncio
     async def test_real_blocking_worker_holds_slot_until_thread_completes(self, monkeypatch):
         import threading
+
         import api.shared_handlers as sh
         from services.execution_request import CanonicalExecutionResult
 

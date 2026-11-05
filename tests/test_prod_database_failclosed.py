@@ -79,6 +79,7 @@ def test_hf_space_default_environment_unset_fails_closed(monkeypatch):
     """When ENVIRONMENT and ENV are unset, HF space path (default_environment='production') fails closed."""
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///./data/dev.db")
     monkeypatch.delenv("ALLOW_SQLITE_IN_PROD", raising=False)
 
@@ -93,6 +94,7 @@ def test_core_bootstrap_default_environment_unset_stays_development(monkeypatch)
     """When ENVIRONMENT and ENV are unset, canonical core/bootstrap (default_environment='development') stays dev."""
     monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///./data/dev.db")
     monkeypatch.delenv("ALLOW_SQLITE_IN_PROD", raising=False)
 

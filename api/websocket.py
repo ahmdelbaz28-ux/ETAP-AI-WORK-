@@ -32,6 +32,7 @@ from api.environment import (
     auth_disabled_allowed,
     is_dev_environment,
     is_production_environment,
+    resolve_environment,
 )
 
 logger = logging.getLogger(__name__)
@@ -269,7 +270,7 @@ async def _validate_ws_token(token: str) -> bool:
     # Check API key (server-to-server) — constant-time comparison
     api_key = os.getenv("ENGINEERING_SERVICE_API_KEY", "")
     dev_env_allowlist = ("development", "dev", "test", "local")
-    env = os.getenv("ENV", os.getenv("APP_ENV", "development")).lower()
+    env = resolve_environment(default="development")
     allow_test_tokens = os.getenv("ALLOW_TEST_TOKENS", "").strip().lower() in ("true", "1", "yes")
 
     # Structural test tokens (isolated to non-production dev environments)
