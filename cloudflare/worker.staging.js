@@ -170,7 +170,7 @@ export default {
     targetUrl.pathname = normalizedPath;
     targetUrl.search = reqUrl.search;
 
-    const workerBuildSha = env.WORKER_BUILD_SHA || "b4e8b04771a6f2af9ba79a82a33f1b3e1134d994";
+    const workerBuildSha = env.WORKER_BUILD_SHA || "UNSET_WORKER_BUILD_SHA";
     const workerName = env.WORKER_NAME || "ahmedetap-staging-proxy";
     const workerEnv = env.ENVIRONMENT || "staging";
 

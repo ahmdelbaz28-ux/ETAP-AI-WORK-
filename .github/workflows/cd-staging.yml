@@ -244,13 +244,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p stage
-          test -f README.hf.md    || { echo "README.hf.md missing"; exit 1; }
+          test -f README.staging.hf.md || { echo "README.staging.hf.md missing"; exit 1; }
           test -f Dockerfile      || { echo "Dockerfile missing"; exit 1; }
           test -f hf-space/app.py || { echo "hf-space/app.py missing"; exit 1; }
           test -f ui-dist/index.html || { echo "ui-dist/index.html missing — UI build artifact missing"; exit 1; }
 
-          # 1) Space README
-          cp README.hf.md stage/README.md
+          # 1) Space README (dedicated Staging README)
+          cp README.staging.hf.md stage/README.md
 
           # 2) Root files matching Dockerfile COPY statements
           cp -r Dockerfile .dockerignore VERSION prompts.json compat.py alembic.ini migrations stage/
