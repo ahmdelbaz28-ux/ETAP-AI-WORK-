@@ -20,6 +20,10 @@ const PRODUCTION_HOST_DENYLIST = [
   "ahmdelbaz28.com",
 ];
 
+const ALLOWED_UPSTREAM_HOSTS = new Set([
+  "bazahmedux-ahmedetap.hf.space",
+]);
+
 const ALLOWED_CORS_ORIGINS = new Set([
   "https://etap-ai-work-staging.vercel.app",
   "http://localhost:5173",
@@ -40,8 +44,16 @@ function validateOrigin(originUrl) {
     return { valid: false, error: `ORIGIN_URL '${originUrl}' is not a valid URL` };
   }
 
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return { valid: false, error: `Invalid protocol '${parsed.protocol}' in ORIGIN_URL` };
+  if (parsed.protocol !== "https:") {
+    return { valid: false, error: `Invalid protocol '${parsed.protocol}' in ORIGIN_URL; HTTPS required` };
+  }
+
+  if (parsed.port && parsed.port !== "443") {
+    return { valid: false, error: `Custom port '${parsed.port}' not permitted in ORIGIN_URL` };
+  }
+
+  if (parsed.username || parsed.password) {
+    return { valid: false, error: "Embedded credentials not permitted in ORIGIN_URL" };
   }
 
   for (const denied of PRODUCTION_HOST_DENYLIST) {
@@ -51,6 +63,13 @@ function validateOrigin(originUrl) {
         error: `SECURITY VIOLATION: ORIGIN_URL points to production host '${denied}'`,
       };
     }
+  }
+
+  if (!ALLOWED_UPSTREAM_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return {
+      valid: false,
+      error: `SECURITY VIOLATION: ORIGIN_URL host '${parsed.hostname}' is not in ALLOWED_UPSTREAM_HOSTS`,
+    };
   }
 
   return { valid: true, cleanUrl: trimmed, hostname: parsed.hostname };
@@ -151,7 +170,7 @@ export default {
     targetUrl.pathname = normalizedPath;
     targetUrl.search = reqUrl.search;
 
-    const workerBuildSha = env.WORKER_BUILD_SHA || "63fe10437df46276e0ded05e86aca5d5fe995a0f";
+    const workerBuildSha = env.WORKER_BUILD_SHA || "b4e8b04771a6f2af9ba79a82a33f1b3e1134d994";
     const workerName = env.WORKER_NAME || "ahmedetap-staging-proxy";
     const workerEnv = env.ENVIRONMENT || "staging";
 
@@ -215,7 +234,35 @@ export default {
     // 2. WebSocket Upgrade Proxy Handling
     const isWebSocket = (request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
     if (isWebSocket) {
-      // 2a. Strict Path Validation: Allow ONLY authorized /ws/sessions/ endpoints
+      // 2a. Origin Header Verification for WebSocket
+      const wsClientOrigin = (request.headers.get("Origin") || "").trim().toLowerCase();
+      const ALLOWED_WS_ORIGINS = new Set([
+        "https://etap-ai-work-staging.vercel.app",
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:3000",
+      ]);
+      if (wsClientOrigin && !ALLOWED_WS_ORIGINS.has(wsClientOrigin)) {
+        return new Response(
+          JSON.stringify({
+            error: "CROSS_ORIGIN_WEBSOCKET_FORBIDDEN",
+            message: `WebSocket connection rejected from unauthorized Origin '${wsClientOrigin}'.`,
+          }),
+          {
+            status: 403,
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              "X-Worker-Name": workerName,
+              "X-Worker-Build-Sha": workerBuildSha,
+              "X-Worker-Environment": workerEnv,
+            },
+          }
+        );
+      }
+
+      // 2b. Strict Path Validation: Allow ONLY authorized /ws/sessions/ endpoints
       if (!normalizedPath.startsWith("/ws/sessions/")) {
         return new Response(
           JSON.stringify({
