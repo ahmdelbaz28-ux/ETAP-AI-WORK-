@@ -1,7 +1,8 @@
 # AhmedETAP Staging — Capacity & Operating Limits
 
 **Document Version:** 2.1.0  
-**Effective Date:** 2026-11-02  
+**Effective Date:** 2026-11-05  
+**Active Release SHA:** `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923`  
 **Target Environment:** Staging (`bazahmedux/AHMEDETAP`)  
 **Classification:** Engineering Specification & Release Governance  
 **Maintainer:** Platform Infrastructure & SRE Team  
@@ -23,10 +24,10 @@ The staging deployment is sized and calibrated strictly for **Controlled Limited
 
 | Component | Provider / Platform | Tier / Configuration | Host / Identifier |
 | :--- | :--- | :--- | :--- |
-| **Backend Numerical Runtime** | Hugging Face Spaces | `cpu-basic` (2 vCPU, 16 GB RAM) | `bazahmedux/AHMEDETAP`<br>`https://bazahmedux-ahmedetap.hf.space` |
-| **Edge Ingress Proxy** | Cloudflare Workers | Standard Worker Proxy | `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` |
-| **Web Application UI** | Vercel | Production Staging Alias | Project: `prj_XHvIpATc0SF11QBeCNPatRe5t8Af`<br>`https://etap-ai-work-staging.vercel.app` |
-| **Authoritative Relational Store** | Supabase PostgreSQL | Staging Database Instance | Project Ref: `guunodspzhcxpmdwwyjv`<br>Schema Revision: `017_feature_flags` |
+| **Backend Numerical Runtime** | Hugging Face Spaces | `cpu-basic` (2 vCPU, 16 GB RAM) | `bazahmedux/AHMEDETAP`<br>`https://bazahmedux-ahmedetap.hf.space`<br>Pinned SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923` |
+| **Edge Ingress Proxy** | Cloudflare Workers | Standard Worker Proxy | `ahmedetap-staging-proxy`<br>`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`<br>Worker Build SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923`<br>Strict Upstream: `bazahmedux-ahmedetap.hf.space` |
+| **Web Application UI** | Vercel | Production Staging Alias | Project: `prj_XHvIpATc0SF11QBeCNPatRe5t8Af`<br>`https://etap-ai-work-staging.vercel.app`<br>Target Proxy: `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` |
+| **Authoritative Relational Store** | Supabase PostgreSQL | Staging Database Instance | Project Ref: `guunodspzhcxpmdwwyjv`<br>Schema Revision: `019_hash_invitation_tokens`<br>Migration Head: `019_hash_invitation_tokens` |
 | **LLM Inference Engine** | NVIDIA NIM / OpenAI | Secure API Streaming Gateway | Endpoint: `/api/v1/chat/stream` |
 
 ---
@@ -86,7 +87,24 @@ To prevent runaway iterative solvers (e.g. non-convergent Newton-Raphson or stif
 
 ---
 
-## 5. Error Sanitization & Information Disclosure Defense
+## 5. Policy-Gated Capabilities & Fail-Closed Boundaries
+
+The AhmedETAP Staging environment enforces strict governance policies for high-consequence industrial modules. The following 5 capabilities are intentionally **disabled by policy** in the Limited-Beta staging release:
+
+| Gated Capability | Feature Flag Key | Policy Status | Enforcement Behavior |
+| :--- | :--- | :--- | :--- |
+| **SCADA Protocol Control** | `scada_integration` / `scada` | `DISABLED` (0% rollout) | Fails closed with `HTTP 403 Forbidden` / `{"status": "failed", "error": "SCADA integration is disabled by policy"}` |
+| **Digital Twin Real-Time State** | `digital_twin` | `DISABLED` (0% rollout) | Fails closed with `HTTP 403 Forbidden` / `{"status": "failed", "error": "Digital twin is disabled by policy"}` |
+| **ETAP GUI Computer-Use Automation** | `etap_gui` / `cua` | `DISABLED` (0% rollout) | Fails closed with `HTTP 403 Forbidden` / `{"status": "failed", "error": "ETAP GUI automation is disabled by policy"}` |
+| **Generative Design SLD Synthesis** | `generative_design` | `DISABLED` (0% rollout) | Fails closed with `HTTP 403 Forbidden` / `{"status": "failed", "error": "Generative design is disabled by policy"}` |
+| **Autonomous Multi-Agent Orchestration** | `ahmed_etap_orchestrator` | `DISABLED` (0% rollout) | Fails closed with `HTTP 403 Forbidden` / `{"status": "failed", "error": "Autonomous orchestration is disabled by policy"}` |
+
+> [!NOTE]
+> **Zero Fabrication Policy:** When a capability is policy-gated, the system never returns synthetic outputs, mock metrics, or fabricated compliance badges. The matrix runner and claims auditor explicitly record `measured_deviation="N/A"` and audit status `POLICY_GATED_DISABLED`.
+
+---
+
+## 6. Error Sanitization & Information Disclosure Defense
 
 Staging strictly enforces zero internal error disclosure across all public endpoints:
 - All warnings, exceptions, and error strings are passed through `_SENSITIVE_PATTERNS` regex filtering (`api/shared_handlers.py`).
@@ -95,7 +113,7 @@ Staging strictly enforces zero internal error disclosure across all public endpo
 
 ---
 
-## 6. Sizing Recommendations for Production Scale-Out
+## 7. Sizing Recommendations for Production Scale-Out
 
 For future General Availability (GA) enterprise scale beyond Limited Beta:
 1. **Horizontal Scaling:** Deploy multiple stateless backend containers behind an Application Load Balancer (ALB / Cloudflare Load Balancing).
