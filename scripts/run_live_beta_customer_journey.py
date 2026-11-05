@@ -1,45 +1,33 @@
 #!/usr/bin/env python3
 """
-scripts/run_live_beta_customer_journey.py — Live Staging External Customer Onboarding Journey.
+scripts/run_live_beta_customer_journey.py — SYNTHETIC TEST-CUSTOMER ACCEPTANCE JOURNEY.
 
-Executes the complete, authoritative external customer journey against the live Staging
+Executes the automated synthetic test-customer acceptance journey against the live Staging
 environment (Worker Proxy: https://ahmedetap-staging-proxy.ahmedetap.workers.dev
-and Vercel Frontend: https://etap-ai-work-staging.vercel.app):
+and Vercel Frontend: https://etap-ai-work-staging.vercel.app).
 
-1. Administrator (admin@ahmedetap.internal) issues an invitation for a brand new customer identity.
-2. Verify Invitation Token Protection:
-   - Database/API stores only SHA-256 hash.
-   - Plaintext token never exposed in listings or logged in full.
-   - Invite URL uses URL fragment transport (#invite_token=...) so edge proxies never log the token.
-3. Customer completes registration via the actual staging React UI:
-   - Opens staging registration page in headless browser.
-   - Verifies authorized email is prefilled and locked (read-only).
-   - Enters full name, password, confirms, and submits form.
-4. Customer logs in and obtains JWT tokens.
-5. Account verified to belong to dedicated isolated tenant.
-6. Customer creates a study project within their isolated tenant.
-7. Customer executes canonical Load Flow study through ExecutionOrchestrator.
-8. Customer verifies genuine numerical convergence and voltage profile.
-9. Exact study result persistence verified (GET /api/v1/results/{result_id}):
-   - record.id == response.result_id
-   - record.project_id == customer_project_id
-   - record.tenant_id == customer_profile.tenant_id
-   - record.study_type == "load_flow"
-10. Customer verifies real-time Chat / SSE stream (FAIL-CLOSED):
-    - Non-200 -> failure.
-    - Zero content chunks -> failure.
-    - Missing [DONE] terminal event -> failure.
-    - Timestamps prove genuine incremental delivery span.
-    - ETAP Expert endpoint HTTP 200 -> failure if non-200.
-11. Arc Flash capability verified with mandatory NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL disclaimer.
-12. Direct-ID Negative Cross-Tenant Isolation:
-    - Sentinel tenant & project/result created.
-    - Customer A attempts access to foreign project and result -> strictly 404 on Worker & Direct HF.
-    - Customer A still has access to own project and result (200).
-13. Invitation Simultaneous Redemption Atomicity:
-    - Competing concurrent registrations tested; exactly one succeeds.
-14. Customer logs out with durable server-side revocation.
-15. Previously revoked JWT is rejected with HTTP 401.
+Classification Notice:
+This journey proves that an automated synthetic test identity (@acme-grid.com) can complete
+the UI/API/backend lifecycle. It does not independently prove external human customer
+acceptance, mailbox ownership, or manual verification.
+
+Preserved Lifecycle Tests:
+1. Administrator issues single-use invitation with fragment transport (#invite_token=...).
+2. SHA-256 token hashing; token never logged in plaintext.
+3. Automated registration via headless browser against live Vercel UI with prefilled, read-only email.
+4. Customer login, JWT issuance, and dedicated isolated tenant assignment.
+5. Project creation within isolated tenant.
+6. Execution of Load Flow study through ExecutionOrchestrator.
+7. Verification of genuine numerical convergence and voltage profile.
+8. Exact study result persistence verification (record matches response ID, project ID, tenant ID).
+9. Real-time Chat / SSE streaming verification:
+   - Evaluates application-level SSE content deltas/events (not raw network packets).
+   - Validates multi-chunk incremental delivery and terminal '[DONE]' / 'event: done' event.
+   - Evaluates ETAP Expert assistant endpoint.
+10. Arc Flash calculation verified with mandatory NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL disclaimer.
+11. Direct-ID Negative Cross-Tenant Isolation (foreign project & result return 404).
+12. Single-use invitation atomicity (concurrent redemption enforced).
+13. Customer logout and durable server-side token revocation (re-use returns HTTP 401).
 """
 
 from __future__ import annotations
@@ -648,14 +636,15 @@ def main() -> int:
     test_invitation_atomicity(client, admin_token, csrf_token, unique_suffix)
 
     print("\n" + "=" * 80)
-    print("SUCCESS: FIRST EXTERNAL CUSTOMER ONBOARDING JOURNEY COMPLETED 100%")
+    print("SUCCESS: SYNTHETIC TEST-CUSTOMER ACCEPTANCE JOURNEY COMPLETED 100%")
+    print("  Classification: SYNTHETIC TEST-CUSTOMER ACCEPTANCE JOURNEY (automated test identity)")
     print(f"  Customer Email: {customer_email}")
     print(f"  Organization: {company_name}")
     print(f"  Tenant ID: {assigned_tenant_id}")
     print(f"  Project ID: {customer_project_id}")
     print(f"  Load Flow Calculation: CONVERGED ({iterations} iterations)")
     print(f"  Exact Results Persistence: VERIFIED (ID={res_id})")
-    print(f"  SSE Streaming: VERIFIED ({len(chat_chunks)} chunks, elapsed={elapsed_streaming:.2f}s)")
+    print(f"  SSE Streaming: VERIFIED ({len(chat_chunks)} application-level content deltas/events, elapsed={elapsed_streaming:.2f}s)")
     print("  Cross-Tenant Isolation: VERIFIED (404 on Worker & Direct HF)")
     print("  Invitation Atomicity: VERIFIED (single redemption enforced)")
     print("  Durable Token Revocation: VERIFIED (401 on reuse)")
