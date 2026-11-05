@@ -1,0 +1,75 @@
+{
+  "timestamp": "2026-11-05T14:28:47.518170+00:00",
+  "candidate_sha": "f1566cf14e3315aa8491076da8127d5aa4b1a52d",
+  "max_configured_concurrent_studies": 8,
+  "queue_timeout_seconds": 10.0,
+  "concurrency_measurements": [
+    {
+      "concurrency_level": 1,
+      "requested_studies": 1,
+      "successful_studies": 1,
+      "total_elapsed_seconds": 0.0535,
+      "avg_study_duration_seconds": 0.0531,
+      "min_study_duration_seconds": 0.0531,
+      "max_study_duration_seconds": 0.0531,
+      "slots_before": 8,
+      "slots_after": 8,
+      "leaked_slots": 0,
+      "status": "PASS"
+    },
+    {
+      "concurrency_level": 2,
+      "requested_studies": 2,
+      "successful_studies": 2,
+      "total_elapsed_seconds": 0.0619,
+      "avg_study_duration_seconds": 0.0616,
+      "min_study_duration_seconds": 0.0615,
+      "max_study_duration_seconds": 0.0616,
+      "slots_before": 8,
+      "slots_after": 8,
+      "leaked_slots": 0,
+      "status": "PASS"
+    },
+    {
+      "concurrency_level": 4,
+      "requested_studies": 4,
+      "successful_studies": 4,
+      "total_elapsed_seconds": 0.0623,
+      "avg_study_duration_seconds": 0.0617,
+      "min_study_duration_seconds": 0.0615,
+      "max_study_duration_seconds": 0.062,
+      "slots_before": 8,
+      "slots_after": 8,
+      "leaked_slots": 0,
+      "status": "PASS"
+    },
+    {
+      "concurrency_level": 8,
+      "requested_studies": 8,
+      "successful_studies": 8,
+      "total_elapsed_seconds": 0.062,
+      "avg_study_duration_seconds": 0.0611,
+      "min_study_duration_seconds": 0.0607,
+      "max_study_duration_seconds": 0.0615,
+      "slots_before": 8,
+      "slots_after": 8,
+      "leaked_slots": 0,
+      "status": "PASS"
+    }
+  ],
+  "over_capacity_check": {
+    "requested_active_slots": 8,
+    "overflow_request_submitted": true,
+    "response_status_code": 503,
+    "expected_status_code": 503,
+    "error_message": "Server is under high calculation load; queue wait timed out. Please retry shortly",
+    "queue_wait_duration_seconds": 1.0093,
+    "no_fabricated_data_verified": true,
+    "slots_after_workers_completed": 8,
+    "status": "PASS"
+  },
+  "slot_accounting_check": {},
+  "overall_capacity_status": "PASS",
+  "concurrency_limit_enforced": true,
+  "safe_operating_recommendation": "Retain strict 8-study bounded concurrency limit. Do NOT claim 100+ concurrent studies."
+}
