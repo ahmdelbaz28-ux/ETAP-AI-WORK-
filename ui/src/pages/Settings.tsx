@@ -169,9 +169,12 @@ function getDefaults(): Record<string, string> {
     LANGWATCH_ENDPOINT: "https://app.langwatch.ai",
     SMITHERY_API_KEY: "",
     SMITHERY_BASE_URL: "https://api.smithery.ai",
-    HF_TOKEN: "",
-    HF_SPACE_NAME: "ahmdelbaz28/AhmedETAP-Platform",
-    HF_REPO_URL: "https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform",
+    HF_SPACE_NAME:
+      import.meta.env?.MODE === "staging" ? "bazahmedux/AHMEDETAP" : "ahmdelbaz28/AhmedETAP-Platform",
+    HF_REPO_URL:
+      import.meta.env?.MODE === "staging"
+        ? "https://huggingface.co/spaces/bazahmedux/AHMEDETAP"
+        : "https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform",
     GITHUB_TOKEN: "",
     GITHUB_REPO: "ahmdelbaz28-ux/ETAP-AI-WORK-",
     VERCEL_PROJECT_ID: "",

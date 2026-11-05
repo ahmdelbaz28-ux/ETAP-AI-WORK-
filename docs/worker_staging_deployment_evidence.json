@@ -1,12 +1,12 @@
 {
-  "timestamp": "2026-11-05T13:04:19.353093+00:00",
+  "timestamp": "2026-11-05T13:14:47.201153+00:00",
   "worker_name": "ahmedetap-staging-proxy",
   "public_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
   "configured_origin": "https://bazahmedux-ahmedetap.hf.space",
-  "declared_worker_build_sha": "b2e2f9ec0f8c7bc5923f6719fbfac785d61195e5",
+  "declared_worker_build_sha": "7292f658f3d631b84b425c6f5dac2025bd2ed25c",
   "live_worker_version_response": {
     "worker_name": "ahmedetap-staging-proxy",
-    "worker_build_sha": "4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923",
+    "worker_build_sha": "7292f658f3d631b84b425c6f5dac2025bd2ed25c",
     "environment": "staging",
     "configured_origin": "https://bazahmedux-ahmedetap.hf.space",
     "compatibility_date": "2024-09-01",
@@ -15,16 +15,16 @@
   },
   "live_response_headers": {
     "x-worker-name": "ahmedetap-staging-proxy",
-    "x-worker-build-sha": "4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923",
+    "x-worker-build-sha": "7292f658f3d631b84b425c6f5dac2025bd2ed25c",
     "x-worker-environment": "staging",
     "access-control-allow-origin": "https://etap-ai-work-staging.vercel.app"
   },
   "identity_verification": {
-    "worker_build_sha_matched": false,
+    "worker_build_sha_matched": true,
     "environment_staging_matched": true,
     "origin_url_matched": true,
     "worker_name_matched": true,
-    "overall_identity_verified": false
+    "overall_identity_verified": true
   },
   "websocket_behavior_verification": {
     "unauthorized_origin_rejection": true,

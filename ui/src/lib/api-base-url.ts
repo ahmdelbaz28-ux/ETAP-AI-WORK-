@@ -5,7 +5,10 @@
  * origin hostname, or default production HF Space.
  */
 
-const PROD_HF_SPACE_URL = "https://ahmdelbaz28-ahmedetap-platform.hf.space";
+const PROD_HF_SPACE_URL =
+  typeof import.meta !== "undefined" && import.meta.env?.MODE === "staging"
+    ? ""
+    : "https://ahmdelbaz28-ahmedetap-platform.hf.space";
 
 export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>): string {
   const globalProc =
@@ -26,7 +29,7 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
   if (env.VITE_API_URL && env.VITE_API_URL.trim() !== "") {
     const rawUrl = env.VITE_API_URL.trim();
     // Fail-Closed: Guard against accidental production routing from Staging
-    if (isStaging && rawUrl.includes("ahmdelbaz28-ahmedetap-platform.hf.space")) {
+    if (isStaging && rawUrl.includes("ahmedetap-platform.hf.space")) {
       console.error(
         "[API GUARD] Rejecting production API fallback in Staging deployment! VITE_API_URL must point to dedicated Staging backend."
       );
