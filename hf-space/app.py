@@ -1662,8 +1662,9 @@ async def run_study(
         api_key=api_key,
     )
     status = result.pop("_status", None)
+    headers = result.pop("_headers", None)
     if status:
-        return JSONResponse(status_code=status, content=result)
+        return JSONResponse(status_code=status, content=result, headers=headers)
 
     # Persist completed study summary into P5 ResultStore
     if result.get("success") is True or (result.get("status") == "completed" and result.get("data")):

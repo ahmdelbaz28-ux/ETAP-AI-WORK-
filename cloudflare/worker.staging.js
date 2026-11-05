@@ -151,6 +151,40 @@ export default {
     targetUrl.pathname = normalizedPath;
     targetUrl.search = reqUrl.search;
 
+    const workerBuildSha = env.WORKER_BUILD_SHA || "63fe10437df46276e0ded05e86aca5d5fe995a0f";
+    const workerName = env.WORKER_NAME || "ahmedetap-staging-proxy";
+    const workerEnv = env.ENVIRONMENT || "staging";
+
+    // 0. Worker Identity & Health Endpoint (handled directly by Worker)
+    if (normalizedPath === "/worker-version" || normalizedPath === "/api/v1/worker-version") {
+      const workerInfo = {
+        worker_name: workerName,
+        worker_build_sha: workerBuildSha,
+        environment: workerEnv,
+        configured_origin: originCheck.cleanUrl,
+        compatibility_date: "2024-09-01",
+        status: "operational",
+        websocket_proxy_supported: true,
+      };
+      const idHeaders = {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store, no-cache",
+        "X-Worker-Name": workerName,
+        "X-Worker-Build-Sha": workerBuildSha,
+        "X-Worker-Environment": workerEnv,
+      };
+      if (isAllowedCors) {
+        idHeaders["Access-Control-Allow-Origin"] = clientOrigin;
+        idHeaders["Access-Control-Allow-Credentials"] = "true";
+      } else {
+        idHeaders["Access-Control-Allow-Origin"] = "https://etap-ai-work-staging.vercel.app";
+      }
+      return new Response(JSON.stringify(workerInfo, null, 2), {
+        status: 200,
+        headers: idHeaders,
+      });
+    }
+
     // 3. Assert that the final target origin equals the configured staging origin
     if (targetUrl.origin !== baseOriginUrl.origin || targetUrl.hostname !== baseOriginUrl.hostname) {
       return new Response(
@@ -160,7 +194,13 @@ export default {
         }),
         {
           status: 400,
-          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Worker-Name": workerName,
+            "X-Worker-Build-Sha": workerBuildSha,
+            "X-Worker-Environment": workerEnv,
+          },
         }
       );
     }
@@ -187,6 +227,9 @@ export default {
             headers: {
               "Content-Type": "application/json",
               "Cache-Control": "no-store",
+              "X-Worker-Name": workerName,
+              "X-Worker-Build-Sha": workerBuildSha,
+              "X-Worker-Environment": workerEnv,
             },
           }
         );
@@ -201,35 +244,110 @@ export default {
           }),
           {
             status: 502,
-            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              "X-Worker-Name": workerName,
+              "X-Worker-Build-Sha": workerBuildSha,
+              "X-Worker-Environment": workerEnv,
+            },
           }
         );
       }
 
-      // 2c. Forward WebSocket upgrade to upstream origin with redirect: manual
+      // 2c. Cloudflare Worker WebSocket Pairing & Proxying
       try {
-        const wsUpstreamResp = await fetch(targetUrl.toString(), {
+        const [client, server] = Object.values(new WebSocketPair());
+        server.accept();
+
+        const wsHeaders = new Headers(newHeaders);
+        wsHeaders.set("Upgrade", "websocket");
+
+        const upstreamResp = await fetch(targetUrl.toString(), {
           method: "GET",
-          headers: newHeaders,
-          redirect: "manual",
+          headers: wsHeaders,
         });
 
-        // 2d. Strictly reject any redirects during WebSocket handshake
-        if ([301, 302, 303, 307, 308].includes(wsUpstreamResp.status)) {
+        const upstreamWs = upstreamResp.webSocket;
+        if (!upstreamWs) {
           return new Response(
             JSON.stringify({
-              error: "WS_REDIRECT_FORBIDDEN",
-              message: "Upstream redirected a WebSocket upgrade request, which is strictly prohibited.",
+              error: "UPSTREAM_WEBSOCKET_HANDSHAKE_FAILED",
+              message: "Upstream origin did not upgrade connection to WebSocket.",
+              upstream_status: upstreamResp.status,
             }),
             {
               status: 502,
-              headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+                "X-Worker-Name": workerName,
+                "X-Worker-Build-Sha": workerBuildSha,
+                "X-Worker-Environment": workerEnv,
+              },
             }
           );
         }
 
-        // Return upstream response directly to preserve 101 Switching Protocols & webSocket tunnel
-        return wsUpstreamResp;
+        upstreamWs.accept();
+
+        // Bidirectional message forwarding
+        server.addEventListener("message", (event) => {
+          try {
+            upstreamWs.send(event.data);
+          } catch (e) {
+            server.close(1011, "Upstream send error");
+          }
+        });
+
+        upstreamWs.addEventListener("message", (event) => {
+          try {
+            server.send(event.data);
+          } catch (e) {
+            upstreamWs.close(1011, "Downstream send error");
+          }
+        });
+
+        // Close event forwarding
+        server.addEventListener("close", (event) => {
+          try {
+            upstreamWs.close(event.code || 1000, event.reason || "Normal closure");
+          } catch {}
+        });
+
+        upstreamWs.addEventListener("close", (event) => {
+          try {
+            server.close(event.code || 1000, event.reason || "Upstream closure");
+          } catch {}
+        });
+
+        // Error event handling
+        server.addEventListener("error", () => {
+          try {
+            upstreamWs.close(1011, "Client socket error");
+          } catch {}
+        });
+
+        upstreamWs.addEventListener("error", () => {
+          try {
+            server.close(1011, "Upstream socket error");
+          } catch {}
+        });
+
+        const wsRespHeaders = new Headers();
+        if (isAllowedCors) {
+          wsRespHeaders.set("Access-Control-Allow-Origin", clientOrigin);
+          wsRespHeaders.set("Access-Control-Allow-Credentials", "true");
+        }
+        wsRespHeaders.set("X-Worker-Name", workerName);
+        wsRespHeaders.set("X-Worker-Build-Sha", workerBuildSha);
+        wsRespHeaders.set("X-Worker-Environment", workerEnv);
+
+        return new Response(null, {
+          status: 101,
+          webSocket: client,
+          headers: wsRespHeaders,
+        });
       } catch (err) {
         return new Response(
           JSON.stringify({
@@ -238,7 +356,13 @@ export default {
           }),
           {
             status: 502,
-            headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              "X-Worker-Name": workerName,
+              "X-Worker-Build-Sha": workerBuildSha,
+              "X-Worker-Environment": workerEnv,
+            },
           }
         );
       }
@@ -362,6 +486,9 @@ export default {
       respHeaders.set("X-Content-Type-Options", "nosniff");
       respHeaders.set("X-Frame-Options", "SAMEORIGIN");
       respHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      respHeaders.set("X-Worker-Name", workerName);
+      respHeaders.set("X-Worker-Build-Sha", workerBuildSha);
+      respHeaders.set("X-Worker-Environment", workerEnv);
 
       return new Response(upstreamResp.body, {
         status: upstreamResp.status,
@@ -380,6 +507,9 @@ export default {
           headers: {
             "Content-Type": "application/json",
             "Cache-Control": "no-store",
+            "X-Worker-Name": workerName,
+            "X-Worker-Build-Sha": workerBuildSha,
+            "X-Worker-Environment": workerEnv,
           },
         }
       );

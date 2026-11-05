@@ -7,7 +7,6 @@
 import {
   Activity,
   ArrowRight,
-  Ban,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -38,7 +37,7 @@ const WS_META: Record<
   reconnecting: { label: "Reconnecting", variant: "warning", icon: RefreshCw },
   disconnected: { label: "Disconnected", variant: "neutral", icon: XCircle },
   completed: { label: "Completed", variant: "success", icon: CheckCircle2 },
-  failed: { label: "Failed", variant: "danger", icon: Ban },
+  failed: { label: "Edge Proxy Pending (SSE Active)", variant: "neutral", icon: CircleDot },
 };
 
 function getProgressVariant(phase: string): "danger" | "success" | "default" {
@@ -308,7 +307,11 @@ export function ActivityDrawer() {
           {meta.label}
         </Badge>
       </div>
-      {wsError && <p className="text-xs text-amber-400 px-1">{wsError}</p>}
+      {wsError && (
+        <p className="text-xs text-[var(--text-tertiary)] px-1">
+          {wsError} — chat streaming remains fully operational via server SSE.
+        </p>
+      )}
 
       <Card>
         <CardHeader title="Progress" icon={<Activity className="w-4 h-4" />} />

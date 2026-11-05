@@ -344,18 +344,41 @@ async def run_study(
 
         orchestrator = get_execution_orchestrator()
 
-        # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, 10s queue wait)
+        # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, max 4 per tenant, 10s queue wait)
         from api.shared_handlers import (
             _STUDY_SEMAPHORE,
+            _TENANT_STUDY_LOCK,
+            _TENANT_ACTIVE_STUDIES,
+            MAX_CONCURRENT_PER_TENANT,
             CAPABILITY_TIMEOUTS,
             DEFAULT_STUDY_TIMEOUT,
             STUDY_QUEUE_TIMEOUT,
         )
 
+        async with _TENANT_STUDY_LOCK:
+            if _TENANT_ACTIVE_STUDIES[tenant_id] >= MAX_CONCURRENT_PER_TENANT:
+                logger.warning(
+                    "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
+                    MAX_CONCURRENT_PER_TENANT,
+                    tenant_id,
+                    payload.study_type,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Tenant concurrency limit exceeded (max {MAX_CONCURRENT_PER_TENANT} active calculations). Please retry shortly.",
+                    headers={"Retry-After": "5"},
+                )
+            _TENANT_ACTIVE_STUDIES[tenant_id] += 1
+
         try:
             async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
                 await _STUDY_SEMAPHORE.acquire()
         except TimeoutError:
+            async with _TENANT_STUDY_LOCK:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
             logger.warning(
                 "Capacity limit: study queue wait timed out (%ss) for '%s'",
                 STUDY_QUEUE_TIMEOUT,
@@ -363,9 +386,15 @@ async def run_study(
             )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Server is under high calculation load; queue wait timed out. Please retry shortly",
+                detail="Server is under high calculation load; queue wait timed out. Please retry shortly.",
+                headers={"Retry-After": "10"},
             )
         except asyncio.CancelledError:
+            async with _TENANT_STUDY_LOCK:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
             logger.info("Study request cancelled by client during queue acquisition for '%s'", payload.study_type)
             raise
 
@@ -375,6 +404,13 @@ async def run_study(
         def _release_slot(_):
             try:
                 _STUDY_SEMAPHORE.release()
+            except Exception:
+                pass
+            try:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
             except Exception:
                 pass
 
