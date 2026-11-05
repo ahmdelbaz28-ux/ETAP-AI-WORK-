@@ -42,9 +42,9 @@ print("SUCCESS_BUILDER_FIRST")
 
 def test_builder_constructs_canonical_elements_matching_study_service():
     """Verify that build_system_from_spec preserves all buses, lines, transformers, generators, and loads."""
-    from scripts.test_all_engineering_capabilities import CANONICAL_IEEE_9BUS_SYSTEM
-    from core_model.specs import SystemSpec
     from core_model.builder import build_system_from_spec
+    from core_model.specs import SystemSpec
+    from scripts.test_all_engineering_capabilities import CANONICAL_IEEE_9BUS_SYSTEM
     from services.study_service import _build_system_from_spec
 
     system_via_builder = build_system_from_spec(CANONICAL_IEEE_9BUS_SYSTEM)

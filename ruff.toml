@@ -125,16 +125,8 @@ unfixable = []
 
 [lint.per-file-ignores]
 "__init__.py" = ["F401", "E402"]
-# QUALITY v2.1.4: tests/** — F821 added because a large body of scaffold test
-# files (test_acoustic_calculator.py, test_conduit_system.py, ...) reference
-# domain constants/dataclasses (AUDIBLE_REQUIREMENTS, SPLResult, ...) that are
-# defined in the src module under test but never imported into the test file.
-# These are genuine missing-import bugs but the test suite is not executed in
-# CI today, so 7009 NameErrors would only surface if the tests were run.
-# Adding the imports correctly and verifying each test still passes is a
-# multi-day migration tracked separately; silencing F821 here lets the rest
-# of the lint suite run clean in the meantime.
-"tests/**" = ["F401", "F841", "F821", "E741", "S101", "B017", "T201", "SIM103", "SIM118"]  # T201: tests use print() for debug output
+# Release-critical test suites enforce strict name resolution (no blanket F821 ignore).
+"tests/**" = ["F401", "F841", "E741", "S101", "B017", "T201", "SIM103", "SIM118"]  # T201: tests use print() for debug output
 "tests/property_based/**" = ["S101", "N802", "N803"]
 "validation_*.py" = ["F401", "F841"]
 "docs/demos/**" = ["E501", "F821", "T201"]  # T201: notebook demos use print() for output

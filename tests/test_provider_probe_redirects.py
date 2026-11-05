@@ -1,17 +1,18 @@
 """tests/test_provider_probe_redirects.py — Focused tests for Provider Probe redirect SSRF protection."""
 
-import httpx
-import pytest
 from types import SimpleNamespace
 
+import httpx
+import pytest
+
 from services.provider_probe import (
-    validate_redirect_target,
-    _safe_request,
-    probe_provider,
-    ProviderProbe,
-    ChatProbe,
     REASON_NETWORK,
     REASON_OK,
+    ChatProbe,
+    ProviderProbe,
+    _safe_request,
+    probe_provider,
+    validate_redirect_target,
 )
 
 

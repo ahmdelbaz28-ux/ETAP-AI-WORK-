@@ -52,8 +52,9 @@ def validate_production_config(
         If running in production/staging mode with missing mandatory configuration or
         forbidden SQLite database without ALLOW_SQLITE_IN_PROD=true.
     """
-    raw_env = os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or default_environment
-    env = (raw_env or "development").strip().lower()
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default=default_environment)
     is_prod = env in ("production", "staging", "prod")
 
     if not is_prod:

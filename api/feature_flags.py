@@ -399,17 +399,10 @@ def _check_env_override(key: str) -> bool | None:
 
 
 def _get_current_env() -> str:
-    """Return normalized environment name.
+    """Return normalized environment name using authoritative resolver."""
+    from api.environment import resolve_environment
 
-    If ENV is explicitly set (e.g. in test suites using monkeypatch.setenv('ENV', ...)),
-    it takes precedence. Otherwise checks ENVIRONMENT (used by Docker and staging containers),
-    falling back to APP_ENV or 'development'.
-    """
-    env = os.getenv("ENV")
-    if env:
-        return env.strip().lower()
-    raw = os.getenv("ENVIRONMENT") or os.getenv("APP_ENV") or "development"
-    return raw.strip().lower()
+    return resolve_environment(default="development")
 
 
 def _is_dev_test_env() -> bool:
@@ -950,10 +943,7 @@ async def update_feature_flag(
                     rec_map = {r.key: r.to_dict() for r in all_records}
                     _RUNTIME_FLAGS_SNAPSHOT.update(rec_map)
                     missing = set(DEFAULT_FEATURE_FLAGS.keys()) - set(rec_map.keys())
-                    if not missing:
-                        _FLAGS_INITIALIZED_FROM_DB = True
-                    else:
-                        _FLAGS_INITIALIZED_FROM_DB = False
+                    _FLAGS_INITIALIZED_FROM_DB = not bool(missing)
             except Exception as reload_err:
                 logger.warning("Could not reload complete flag set from DB after update: %s", reload_err)
                 _FLAGS_INITIALIZED_FROM_DB = False

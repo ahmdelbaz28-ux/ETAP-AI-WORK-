@@ -199,7 +199,9 @@ _ECHO = os.getenv("DB_ECHO", "false").lower() == "true"
 # so there is no Future to share across loops. The production path keeps the
 # default AsyncAdaptedQueuePool with pre-ping for stale-connection detection.
 def _is_testing_env() -> bool:
-    env = os.getenv("ENVIRONMENT", os.getenv("ENV", os.getenv("APP_ENV", ""))).lower()
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="")
     return env in ("test", "testing", "pytest") or "pytest" in sys.modules
 
 

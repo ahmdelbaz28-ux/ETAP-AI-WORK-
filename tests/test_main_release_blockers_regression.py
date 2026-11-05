@@ -28,17 +28,28 @@ def test_get_current_env_precedence(monkeypatch):
     monkeypatch.delenv("APP_ENV", raising=False)
     assert _get_current_env() == "development"
 
-    # 2. APP_ENV
-    monkeypatch.setenv("APP_ENV", "STAGING")
+    # 2. APP_ENV fallback
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert _get_current_env() == "dev"
+
+    # 3. ENV overrides APP_ENV
+    monkeypatch.setenv("ENV", "test")
+    assert _get_current_env() == "test"
+
+    # 4. ENVIRONMENT overrides both ENV and APP_ENV
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
     assert _get_current_env() == "staging"
 
-    # 3. ENVIRONMENT overrides APP_ENV
-    monkeypatch.setenv("ENVIRONMENT", "PRODUCTION")
-    assert _get_current_env() == "production"
 
-    # 4. ENV overrides both ENVIRONMENT and APP_ENV
-    monkeypatch.setenv("ENV", "TEST")
-    assert _get_current_env() == "test"
+def test_contradictory_environments_fail_closed(monkeypatch):
+    from api.feature_flags import _get_current_env
+
+    # Staging + Production contradiction must fail closed
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("ENV", "production")
+    with pytest.raises(RuntimeError, match="Contradictory environment configuration"):
+        _get_current_env()
 
 
 def test_get_disabled_studies_in_dev_and_test(monkeypatch):
@@ -54,6 +65,7 @@ def test_get_disabled_studies_in_staging_and_production_fails_closed(monkeypatch
     import api.feature_flags as ff
 
     for env_name in ("staging", "production"):
+        monkeypatch.setenv("ENVIRONMENT", env_name)
         monkeypatch.setenv("ENV", env_name)
         # Without DB initialization, should fail-closed with known capabilities + gated keys
         disabled = ff.get_disabled_studies()

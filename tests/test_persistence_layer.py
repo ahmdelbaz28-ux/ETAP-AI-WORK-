@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
