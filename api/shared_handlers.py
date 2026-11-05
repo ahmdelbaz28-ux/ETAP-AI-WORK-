@@ -19,6 +19,7 @@ Design principles
 from __future__ import annotations
 
 import asyncio
+from collections import defaultdict
 import hmac
 import logging
 import os
@@ -674,6 +675,9 @@ CAPABILITY_TIMEOUTS: dict[str, float] = {
 }
 
 _STUDY_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_STUDIES)
+MAX_CONCURRENT_PER_TENANT = int(os.environ.get("MAX_CONCURRENT_PER_TENANT", "4"))
+_TENANT_STUDY_LOCK = asyncio.Lock()
+_TENANT_ACTIVE_STUDIES: dict[str, int] = defaultdict(int)
 
 _SENSITIVE_PATTERNS = re.compile(
     r"(/[^ \n\r\t\"':]+\.py|/[^ \n\r\t\"':]+\.txt|[A-Za-z]:\\[^ \n\r\t\"':]+|"
@@ -916,11 +920,33 @@ async def run_study_lightweight_async(
     )
     orchestrator = get_execution_orchestrator()
 
+    # 0. Per-tenant execution admission limit
+    async with _TENANT_STUDY_LOCK:
+        if _TENANT_ACTIVE_STUDIES[eff_tenant] >= MAX_CONCURRENT_PER_TENANT:
+            logger.warning(
+                "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
+                MAX_CONCURRENT_PER_TENANT,
+                eff_tenant,
+                study_type,
+            )
+            return {
+                "error": f"Tenant concurrency limit exceeded (max {MAX_CONCURRENT_PER_TENANT} active calculations). Please retry shortly.",
+                "status": "failed",
+                "_status": 429,
+                "_headers": {"Retry-After": "5"},
+            }
+        _TENANT_ACTIVE_STUDIES[eff_tenant] += 1
+
     # 1. Bounded queue wait: Acquire worker slot within queue timeout
     try:
         async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
             await _STUDY_SEMAPHORE.acquire()
     except TimeoutError:
+        async with _TENANT_STUDY_LOCK:
+            if eff_tenant in _TENANT_ACTIVE_STUDIES:
+                _TENANT_ACTIVE_STUDIES[eff_tenant] = max(0, _TENANT_ACTIVE_STUDIES[eff_tenant] - 1)
+                if _TENANT_ACTIVE_STUDIES[eff_tenant] == 0:
+                    del _TENANT_ACTIVE_STUDIES[eff_tenant]
         logger.warning(
             "Capacity limit: study queue wait timed out (%ss) for '%s'",
             STUDY_QUEUE_TIMEOUT,
@@ -930,8 +956,14 @@ async def run_study_lightweight_async(
             "error": "Server is under high calculation load; queue wait timed out. Please retry shortly",
             "status": "failed",
             "_status": 503,
+            "_headers": {"Retry-After": "10"},
         }
     except asyncio.CancelledError:
+        async with _TENANT_STUDY_LOCK:
+            if eff_tenant in _TENANT_ACTIVE_STUDIES:
+                _TENANT_ACTIVE_STUDIES[eff_tenant] = max(0, _TENANT_ACTIVE_STUDIES[eff_tenant] - 1)
+                if _TENANT_ACTIVE_STUDIES[eff_tenant] == 0:
+                    del _TENANT_ACTIVE_STUDIES[eff_tenant]
         logger.info("Study request cancelled by client during queue acquisition for '%s'", study_type)
         raise
 
@@ -942,6 +974,13 @@ async def run_study_lightweight_async(
     def _release_slot(_):
         try:
             _STUDY_SEMAPHORE.release()
+        except Exception:
+            pass
+        try:
+            if eff_tenant in _TENANT_ACTIVE_STUDIES:
+                _TENANT_ACTIVE_STUDIES[eff_tenant] = max(0, _TENANT_ACTIVE_STUDIES[eff_tenant] - 1)
+                if _TENANT_ACTIVE_STUDIES[eff_tenant] == 0:
+                    del _TENANT_ACTIVE_STUDIES[eff_tenant]
         except Exception:
             pass
 

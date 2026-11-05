@@ -110,7 +110,7 @@ def test_earth_grid_positive_execution_design(grid_system, monkeypatch):
     assert "step_voltage" in gd
     assert "touch_voltage" in gd
     assert gd["touch_voltage"]["R_grid_ohm"] > 0.0
-    assert raw.get("safety_status") == "SAFETY_VERIFIED"
+    assert raw.get("safety_status") == "SAFETY_LIMITS_CHECK_PASSED"
     assert raw.get("compliance_status") == "SAFETY_LIMITS_CHECK_PASSED"
 
     provenance = raw.get("provenance", {})
@@ -300,7 +300,7 @@ def test_earth_grid_passing_safety_limits_does_not_imply_third_party_certificati
     )
 
     assert res["all_safe"] is True
-    assert res["safety_status"] == "SAFETY_VERIFIED"
+    assert res["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
     # Strict semantic check: status must be SAFETY_LIMITS_CHECK_PASSED
     assert res["compliance_status"] == "SAFETY_LIMITS_CHECK_PASSED"
     # Negative assertions: must NEVER claim full standard certification

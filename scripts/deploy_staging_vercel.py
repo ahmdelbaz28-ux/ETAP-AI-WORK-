@@ -66,13 +66,10 @@ def prepare_staging_deployment(repo_root: Path, target_dir: Path) -> Path:
                     "X-Frame-Options": "SAMEORIGIN",
                     "Referrer-Policy": "strict-origin-when-cross-origin",
                     "Content-Security-Policy": (
-                        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
-                        "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https:; "
+                        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                        "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https: data:; "
                         "connect-src 'self' https://ahmedetap-staging-proxy.ahmedetap.workers.dev "
-                        "wss://ahmedetap-staging-proxy.ahmedetap.workers.dev "
-                        "https://*.workers.dev wss://*.workers.dev https://*.trycloudflare.com wss://*.trycloudflare.com "
-                        "https://*.hf.space wss://*.hf.space https://*.huggingface.co "
-                        "https://*.supabase.co https://cloud.langfuse.com https://api.openai.com; "
+                        "wss://ahmedetap-staging-proxy.ahmedetap.workers.dev; "
                         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
                     )
                 },

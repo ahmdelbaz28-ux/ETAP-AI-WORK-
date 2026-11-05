@@ -533,7 +533,7 @@ class EarthGridAgent(BaseAgent):
                 "E_step_safe": bool(e_step_safe),
                 "E_touch_safe": bool(e_touch_safe),
                 "all_safe": all_safe,
-                "safety_status": "SAFETY_VERIFIED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
+                "safety_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
                 "compliance_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION",
                 "mesh_utilization": float(mesh["E_mesh_V"] / allowable["E_touch_allowable_V"])
                 if allowable["E_touch_allowable_V"] > 0
@@ -763,7 +763,7 @@ class EarthGridAgent(BaseAgent):
             "E_touch_safe": touch_ok,
             "touch_utilization": (E_touch_V / e_touch_limit) if e_touch_limit > 0 else float("inf"),
             "all_safe": all_safe,
-            "safety_status": "SAFETY_VERIFIED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
+            "safety_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
             "compliance_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION",
             "allowable_limits": allowable,
         }
@@ -983,9 +983,9 @@ class EarthGridAgent(BaseAgent):
                 else None
             )
 
-            if has_explicit_safety_inputs and safety_verif is not None and safety_verif.get("safety_status") in ("SAFETY_VERIFIED", "UNSAFE_LIMITS_EXCEEDED"):
+            if has_explicit_safety_inputs and safety_verif is not None and safety_verif.get("safety_status") in ("SAFETY_LIMITS_CHECK_PASSED", "SAFETY_VERIFIED", "UNSAFE_LIMITS_EXCEEDED"):
                 all_safe = bool(safety_verif.get("all_safe", False))
-                safety_status = "SAFETY_VERIFIED" if all_safe else "UNSAFE_LIMITS_EXCEEDED"
+                safety_status = "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED"
                 compliance_status = "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION"
                 compliance_disclaimer = (
                     "Earth grid safety limits check passed: calculated mesh, touch, and step voltages comply with IEEE 80-2013 allowable limits for the supplied parameters. This is a mathematical comparison pass and does NOT constitute independent third-party standards certification."

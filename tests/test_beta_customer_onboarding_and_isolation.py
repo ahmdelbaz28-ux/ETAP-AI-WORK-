@@ -477,8 +477,8 @@ def test_earth_grid_safety_acceptance_integrity():
     }
     val3 = validate_engineering_output("earth_grid", safe_data)
     assert val3["valid"] is True
-    assert val3["compliance"] == "IEEE 80-2013 (SAFETY VERIFIED)"
-    assert val3["safety_status"] == "SAFETY_VERIFIED"
+    assert val3["compliance"] == "SAFETY_LIMITS_CHECK_PASSED"
+    assert val3["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
 
 
 @pytest.mark.asyncio
