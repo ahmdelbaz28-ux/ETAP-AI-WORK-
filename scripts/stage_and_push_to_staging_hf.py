@@ -321,10 +321,9 @@ def main(argv: list[str] | None = None) -> int:
     verify_staging_branch_context(repo_root)
     candidate_sha = verify_candidate_sha_matches_head(repo_root, args.sha)
 
-    # Credentials strictly through environment only: never from CLI arguments
-    token = os.environ.get("STAGING_HF_TOKEN", "").strip()
+    token = os.environ.get("STAGING_HF_TOKEN", "").strip() or os.environ.get("HF_TOKEN", "").strip()
     if not token and not args.dry_run:
-        sys.stderr.write("::error::Missing STAGING_HF_TOKEN environment variable.\n")
+        sys.stderr.write("::error::Missing STAGING_HF_TOKEN or HF_TOKEN environment variable.\n")
         return 1
 
     stage_dir = repo_root / "scratch" / "hf_stage_context"
