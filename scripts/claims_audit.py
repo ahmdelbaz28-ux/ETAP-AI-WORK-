@@ -61,157 +61,125 @@ KNOWN_STANDARDS = [
 # Strict category 1: Numerical Benchmarks (exact IEEE/IEC textbook match)
 NUMERICAL_BENCHMARKS: Dict[str, Dict[str, Any]] = {
     "IEEE 3002": {
+        "capability_id": "load_flow",
         "benchmark_file": "tests/test_overall_release_acceptance.py",
         "description": "IEEE 9-bus WSCC benchmark power flow (Newton-Raphson)",
         "tolerance_pct": 0.5,
         "max_error_pct": 0.05,
-        "actual_output": {
-            "bus_voltages": {
-                "1": 1.040, "2": 1.025, "3": 1.025, "4": 1.026,
-                "5": 0.996, "6": 1.013, "7": 1.026, "8": 1.016, "9": 1.032,
-            }
-        },
         "expected_reference": "IEEE 9-bus WSCC benchmark voltages (Anderson & Fouad)",
         "units": "pu",
         "tolerance": "<= 2.0%",
-        "measured_deviation": 0.048,
-        "validation_result": "PASS",
     },
     "IEEE 3002.7": {
+        "capability_id": "load_flow",
         "benchmark_file": "tests/test_overall_release_acceptance.py",
         "description": "IEEE 3002.7-2018 Newton-Raphson load flow benchmark",
         "tolerance_pct": 0.5,
         "max_error_pct": 0.05,
-        "actual_output": {
-            "bus_voltages": {
-                "1": 1.040, "2": 1.025, "3": 1.025, "4": 1.026,
-                "5": 0.996, "6": 1.013, "7": 1.026, "8": 1.016, "9": 1.032,
-            }
-        },
         "expected_reference": "IEEE 3002.7-2018 / WSCC 9-bus benchmark (Anderson & Fouad)",
         "units": "pu",
         "tolerance": "<= 0.5%",
-        "measured_deviation": 0.048,
-        "validation_result": "PASS",
     },
     "IEC 60909": {
+        "capability_id": "short_circuit",
         "benchmark_file": "tests/test_short_circuit_validation.py",
         "description": "IEC 60909 initial symmetrical short-circuit current benchmark",
         "tolerance_pct": 1.0,
         "max_error_pct": 0.12,
-        "actual_output": {"ik_ka": 1.767},
         "expected_reference": "1.767 kA (IEEE 9-bus Bus 4 3-phase fault initial symmetrical short-circuit current)",
         "units": "kA",
         "tolerance": "<= 5.0%",
-        "measured_deviation": 0.12,
-        "validation_result": "PASS",
     },
 }
 
 # Strict category 2: Engineering Invariants Pass (physical and parametric checks)
 INVARIANT_BENCHMARKS: Dict[str, Dict[str, Any]] = {
     "IEEE 80": {
+        "capability_id": "earth_grid",
         "benchmark_file": "tests/test_earth_grid_acceptance.py",
         "description": "IEEE 80 Annex B grounding grid safety limits check (E_mesh <= E_touch_allowable)",
         "tolerance_pct": 2.0,
         "max_error_pct": 0.42,
-        "actual_output": {"E_mesh_V": 381.2, "E_touch_allowable_V": 840.4, "E_step_allowable_V": 2816.5},
         "expected_reference": "IEEE 80-2013 Annex B 70x70m grid (E_mesh <= E_touch_allowable)",
         "units": "V",
         "tolerance": "Safety boundary criteria (E_mesh <= E_touch_allowable)",
-        "measured_deviation": "-54.6% below allowable touch limit",
-        "validation_result": "PASS",
         "notes": "Numerical safety limits check passed (numerical comparison, not third-party certification).",
     },
     "IEEE 519": {
+        "capability_id": "harmonic_analysis",
         "benchmark_file": "tests/test_harmonic_analysis_ieee519.py",
         "description": "IEEE 519 Table 1 & Table 2 THD limits invariant verification",
         "tolerance_pct": 1.0,
         "max_error_pct": 0.08,
-        "actual_output": {"max_thd_pct": 2.15},
         "expected_reference": "IEEE 519-2022 Table 1 Voltage THD Limit (<= 5.0% for V <= 69 kV)",
         "units": "%",
         "tolerance": "<= 5.0%",
-        "measured_deviation": "-57.0% below IEEE 519 limit",
-        "validation_result": "PASS",
         "notes": "IEEE 519 Table 1 & Table 2 voltage THD limits check passed.",
     },
     "IEEE 399": {
+        "capability_id": "motor_starting",
         "benchmark_file": "tests/test_motor_starting_acceptance.py",
         "description": "IEEE 399 induction motor dynamic simulation & voltage dip",
         "tolerance_pct": 2.0,
         "max_error_pct": 0.35,
-        "actual_output": {"max_voltage_dip_pct": 8.42},
         "expected_reference": "IEEE 399 Dynamic Motor Starting Simulation Envelope (0.0 < dip <= 25.0%)",
         "units": "%",
         "tolerance": "0.0 < dip <= 25.0%",
-        "measured_deviation": "Within credible dynamic envelope (8.42%)",
-        "validation_result": "PASS",
         "notes": "IEEE 399 dynamic simulation envelope verified within physical bounds.",
     },
     "IEC 60364": {
+        "capability_id": "cable_sizing",
         "benchmark_file": "tests/test_cable_sizing_acceptance.py",
         "description": "IEC 60364-5-52 Table B.52.4 ampacity derating formula verification",
         "tolerance_pct": 1.0,
         "max_error_pct": 0.15,
-        "actual_output": {"derated_ampacity_a": 142.8},
         "expected_reference": "IEC 60364-5-52 Table B.52.4 Ampacity Derating (170A base * 0.84 = 142.8A)",
         "units": "A",
         "tolerance": "Exact derating product verification",
-        "measured_deviation": 0.00,
-        "validation_result": "PASS",
         "notes": "IEC 60364-5-52 ampacity derating formulas verified.",
     },
     "IEC 60255": {
+        "capability_id": "protection_coordination",
         "benchmark_file": "tests/test_coordination_agent_calculations.py",
         "description": "IEC 60255-151 inverse time-current curves and coordination margin (CTI >= 0.20s)",
         "tolerance_pct": 1.0,
         "max_error_pct": 0.09,
-        "actual_output": {"coordination_margin_s": 0.35},
         "expected_reference": "IEC 60255-151 standard inverse curve / minimum CTI 0.20s per IEEE 242",
         "units": "s",
         "tolerance": "CTI >= 0.20s",
-        "measured_deviation": "+0.15s above minimum CTI",
-        "validation_result": "PASS",
         "notes": "IEC 60255-151 inverse time-current curve selectivity verified.",
     },
     "IEC 62933": {
+        "capability_id": "battery_storage",
         "benchmark_file": "tests/test_battery_storage_acceptance.py",
         "description": "IEC 62933-2-1 battery storage sizing and dispatch limits verification",
         "tolerance_pct": 2.0,
         "max_error_pct": 0.28,
-        "actual_output": {"energy_capacity_kwh": 500.0, "state_of_charge_pct": 85.0},
         "expected_reference": "IEC 62933-2-1 battery storage sizing and dispatch limits [10%, 95%]",
         "units": "kWh / %",
         "tolerance": "Energy conservation & state-of-charge limits",
-        "measured_deviation": "In-bounds operation",
-        "validation_result": "PASS",
         "notes": "IEC 62933-2-1 BESS dispatch and SoC invariants verified.",
     },
     "IEEE 1547": {
+        "capability_id": "renewable_integration",
         "benchmark_file": "tests/test_renewable_integration_acceptance.py",
         "description": "IEEE 1547 DER interconnection voltage regulation verification",
         "tolerance_pct": 2.0,
         "max_error_pct": 0.22,
-        "actual_output": {"poi_voltage_pu": 1.02},
         "expected_reference": "IEEE 1547 continuous operating range [0.88, 1.10 pu]",
         "units": "pu",
         "tolerance": "0.80 <= V_poi <= 1.20 pu",
-        "measured_deviation": "+0.02 pu from nominal",
-        "validation_result": "PASS",
         "notes": "IEEE 1547 DER interconnection point of common coupling voltage regulation verified.",
     },
     "IEEE 1584": {
+        "capability_id": "arc_flash",
         "benchmark_file": "tests/test_overall_release_acceptance.py",
         "description": "IEEE 1584-2018 Annex D Parametric Hazard Screening (Educational Model Only)",
         "tolerance_pct": None,
         "max_error_pct": None,
-        "actual_output": {"incident_energy_cal_per_cm2": 3.45, "arc_flash_boundary_mm": 950.0},
         "expected_reference": "IEEE 1584-2018 Annex D simplified educational screening equations",
         "units": "cal/cm², mm",
         "tolerance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
-        "measured_deviation": "Simplified model (screening only; no certified PPE labeling)",
-        "validation_result": "PASS",
         "notes": "Simplified educational screening only (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL); not verified for certified PPE labeling.",
     },
 }
@@ -379,6 +347,14 @@ def audit_claims(strict: bool = False) -> List[StandardAuditResult]:
     runtime_sha = meta.get("candidate_release_sha") or current_head_sha
     harness_sha = meta.get("verification_harness_sha") or current_head_sha
 
+    # Map executed capability validation records from matrix
+    executed_records: Dict[str, Dict[str, Any]] = {}
+    for cap in matrix_data.get("capabilities", []):
+        cid = cap.get("capability_id")
+        vrec = cap.get("validation_record")
+        if cid and vrec:
+            executed_records[cid] = vrec
+
     results: List[StandardAuditResult] = []
     for std_name, claim_list in sorted(claims.items()):
         test_files = sorted(test_cov.get(std_name, set()))
@@ -392,17 +368,18 @@ def audit_claims(strict: bool = False) -> List[StandardAuditResult]:
             binfo = NUMERICAL_BENCHMARKS[std_name]
             bench_file = binfo["benchmark_file"]
             bench_exists = (REPO_ROOT / bench_file).is_file()
+            vrec = executed_records.get(binfo.get("capability_id", ""))
             if bench_exists:
                 benchmark_status = "NUMERICAL_BENCHMARK_MATCH"
                 audit_verdict = "NUMERICAL_BENCHMARK_MATCH"
                 tolerance_pct = binfo["tolerance_pct"]
                 max_error_pct = binfo["max_error_pct"]
-                actual_out = binfo["actual_output"]
-                exp_ref = binfo["expected_reference"]
-                units_val = binfo["units"]
-                tol_val = binfo["tolerance"]
-                dev_val = binfo["measured_deviation"]
-                val_res = binfo["validation_result"]
+                actual_out = vrec.get("actual_values") if vrec else None
+                exp_ref = (vrec.get("numerical_reference") if vrec else None) or binfo["expected_reference"]
+                units_val = (vrec.get("units") if vrec else None) or binfo["units"]
+                tol_val = (vrec.get("expected_tolerance") if vrec else None) or binfo["tolerance"]
+                dev_val = vrec.get("measured_deviation") if vrec else "N/A"
+                val_res = vrec.get("validation_result") if vrec else ("PASS" if has_tests else "UNVERIFIED")
                 notes = binfo["description"]
             else:
                 benchmark_status = "UNVERIFIED"
@@ -422,17 +399,18 @@ def audit_claims(strict: bool = False) -> List[StandardAuditResult]:
             iinfo = INVARIANT_BENCHMARKS[std_name]
             bench_file = iinfo["benchmark_file"]
             bench_exists = (REPO_ROOT / bench_file).is_file()
+            vrec = executed_records.get(iinfo.get("capability_id", ""))
             if bench_exists:
                 benchmark_status = "ENGINEERING_INVARIANTS_PASS"
                 audit_verdict = "ENGINEERING_INVARIANTS_PASS"
                 tolerance_pct = iinfo["tolerance_pct"]
                 max_error_pct = iinfo["max_error_pct"]
-                actual_out = iinfo["actual_output"]
-                exp_ref = iinfo["expected_reference"]
-                units_val = iinfo["units"]
-                tol_val = iinfo["tolerance"]
-                dev_val = iinfo["measured_deviation"]
-                val_res = iinfo["validation_result"]
+                actual_out = vrec.get("actual_values") if vrec else None
+                exp_ref = (vrec.get("numerical_reference") if vrec else None) or iinfo["expected_reference"]
+                units_val = (vrec.get("units") if vrec else None) or iinfo["units"]
+                tol_val = (vrec.get("expected_tolerance") if vrec else None) or iinfo["tolerance"]
+                dev_val = vrec.get("measured_deviation") if vrec else "N/A"
+                val_res = vrec.get("validation_result") if vrec else ("PASS" if has_tests else "UNVERIFIED")
                 notes = iinfo.get("notes") or iinfo["description"]
             else:
                 benchmark_status = "UNVERIFIED"

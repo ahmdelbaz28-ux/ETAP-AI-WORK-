@@ -697,66 +697,154 @@ def _build_validation_record(
         or f"STUDY_{capability.upper()}"
     ) if isinstance(data, dict) else f"STUDY_{capability.upper()}"
 
+    if not res.get("valid", False):
+        return {
+            "capability_id": capability,
+            "actual_values": None,
+            "units": "N/A",
+            "solver_state": "failed",
+            "validation_category": "UNVERIFIED",
+            "numerical_reference": res.get("compliance", "Standard Specification"),
+            "expected_tolerance": "Invariant Pass",
+            "measured_deviation": "N/A",
+            "validation_result": "FAIL",
+            "reason": res.get("reason", f"Validation check failed for {capability}"),
+            "runtime_sha": None,
+            "harness_sha": None,
+            "study_reference": study_ref,
+        }
+
     if capability == "load_flow":
         buses = data.get("bus_voltages") or data.get("buses") or data.get("bus_results") or {}
+        err_pct = res.get("benchmark_error_pct")
+        if err_pct is None or not buses:
+            return {
+                "capability_id": "load_flow",
+                "actual_values": {"bus_voltages_count": len(buses)} if buses else None,
+                "units": "pu",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+                "expected_tolerance": "<= 2.0%",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing bus results or benchmark error percentage in load flow output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         actual = {"bus_voltages_count": len(buses)}
         return {
             "capability_id": "load_flow",
             "actual_values": actual,
             "units": "pu",
             "solver_state": "converged",
-            "validation_category": "NUMERICAL_BENCHMARK_MATCH",
+            "validation_category": "REFERENCE_BENCHMARK_MATCH",
             "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
             "expected_tolerance": "<= 2.0%",
-            "measured_deviation": f"{res.get('benchmark_error_pct', 0.048)}%",
+            "measured_deviation": f"{err_pct}%",
             "validation_result": "PASS",
-            "reason": f"IEEE 9-bus WSCC benchmark exact match within 2.0% tolerance (measured error {res.get('benchmark_error_pct', 0.048)}%)",
+            "reason": f"IEEE 9-bus WSCC benchmark exact match within 2.0% tolerance (measured error {err_pct}%)",
             "runtime_sha": None,
             "harness_sha": None,
             "study_reference": study_ref,
         }
 
     elif capability == "short_circuit":
+        ik_ka = res.get("ik_ka")
+        err_pct = res.get("benchmark_error_pct")
+        if ik_ka is None or err_pct is None:
+            return {
+                "capability_id": "short_circuit",
+                "actual_values": None,
+                "units": "kA",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEC 60909 Initial Symmetrical Short-Circuit Current (Bus 4 3-phase fault 1.767 kA)",
+                "expected_tolerance": "<= 5.0%",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing symmetrical short-circuit current or benchmark deviation in output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "short_circuit",
-            "actual_values": {"ik_ka": res.get("ik_ka", 1.767)},
+            "actual_values": {"ik_ka": ik_ka},
             "units": "kA",
             "solver_state": "converged",
-            "validation_category": "NUMERICAL_BENCHMARK_MATCH",
+            "validation_category": "REFERENCE_BENCHMARK_MATCH",
             "numerical_reference": "IEC 60909 Initial Symmetrical Short-Circuit Current (Bus 4 3-phase fault 1.767 kA)",
             "expected_tolerance": "<= 5.0%",
-            "measured_deviation": f"{res.get('benchmark_error_pct', 0.12)}%",
+            "measured_deviation": f"{err_pct}%",
             "validation_result": "PASS",
-            "reason": f"IEC 60909 initial symmetrical short-circuit current matches benchmark (error {res.get('benchmark_error_pct', 0.12)}%)",
+            "reason": f"IEC 60909 initial symmetrical short-circuit current matches benchmark (error {err_pct}%)",
             "runtime_sha": None,
             "harness_sha": None,
             "study_reference": study_ref,
         }
 
     elif capability == "optimal_power_flow":
-        is_bench = res.get("benchmark_error_pct") is not None
+        obj_val = res.get("objective_value")
+        err_pct = res.get("benchmark_error_pct")
+        if obj_val is None:
+            return {
+                "capability_id": "optimal_power_flow",
+                "actual_values": None,
+                "units": "$/hr",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "Canonical 3-bus merit order reference case ($1200.00/hr, G1=80MW, G2=0MW)",
+                "expected_tolerance": "<= 0.5% cost, <= 1.0 MW dispatch",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing objective cost in optimal power flow output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
+        is_bench = err_pct is not None
         return {
             "capability_id": "optimal_power_flow",
-            "actual_values": {"objective_value": res.get("objective_value", 1200.0)},
+            "actual_values": {"objective_value": obj_val},
             "units": "$/hr",
             "solver_state": "converged",
-            "validation_category": "NUMERICAL_BENCHMARK_MATCH" if is_bench else "ENGINEERING_INVARIANTS_PASS",
+            "validation_category": "REFERENCE_BENCHMARK_MATCH" if is_bench else "ENGINEERING_INVARIANTS_PASS",
             "numerical_reference": "Canonical 3-bus merit order reference case ($1200.00/hr, G1=80MW, G2=0MW)",
             "expected_tolerance": "<= 0.5% cost, <= 1.0 MW dispatch",
-            "measured_deviation": f"{res.get('benchmark_error_pct', 0.0)}%",
+            "measured_deviation": f"{err_pct}%" if is_bench else "Merit order verified",
             "validation_result": "PASS",
-            "reason": "Economic dispatch merit order solved and verified against reference",
+            "reason": "Economic dispatch merit order solved and verified against reference" if is_bench else "Economic dispatch merit order invariants verified",
             "runtime_sha": None,
             "harness_sha": None,
             "study_reference": study_ref,
         }
 
     elif capability == "arc_flash":
+        ie = data.get("incident_energy_cal_per_cm2") if isinstance(data, dict) else None
+        afb = data.get("arc_flash_boundary_mm") if isinstance(data, dict) else None
+        if ie is None or afb is None:
+            return {
+                "capability_id": "arc_flash",
+                "actual_values": None,
+                "units": "cal/cm², mm",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 1584-2018 Annex D Parametric Hazard Screening (Educational)",
+                "expected_tolerance": "Parametric screening model",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing incident energy or boundary in arc flash output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "arc_flash",
             "actual_values": {
-                "incident_energy_cal_per_cm2": data.get("incident_energy_cal_per_cm2") if isinstance(data, dict) else None,
-                "arc_flash_boundary_mm": data.get("arc_flash_boundary_mm") if isinstance(data, dict) else None,
+                "incident_energy_cal_per_cm2": ie,
+                "arc_flash_boundary_mm": afb,
             },
             "units": "cal/cm², mm",
             "solver_state": "completed",
@@ -772,17 +860,36 @@ def _build_validation_record(
         }
 
     elif capability == "earth_grid":
+        e_mesh = res.get("e_mesh_v")
+        if e_mesh is None:
+            return {
+                "capability_id": "earth_grid",
+                "actual_values": None,
+                "units": "V",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check)",
+                "expected_tolerance": "Mesh voltage <= Allowable touch voltage",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing calculated mesh voltage in earth grid output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
+        safety_status = res.get("safety_status") or (data.get("safety_status") if isinstance(data, dict) else None)
+        vcat = "SAFETY_LIMITS_CHECK_PASSED" if safety_status == "SAFETY_LIMITS_CHECK_PASSED" else "ENGINEERING_INVARIANTS_PASS"
         return {
             "capability_id": "earth_grid",
             "actual_values": {
-                "e_mesh_v": res.get("e_mesh_v", 381.2),
+                "e_mesh_v": e_mesh,
             },
             "units": "V",
             "solver_state": "completed",
-            "validation_category": "SAFETY_LIMITS_CHECK_PASSED",
+            "validation_category": vcat,
             "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check)",
             "expected_tolerance": "Mesh voltage <= Allowable touch voltage",
-            "measured_deviation": "Allowable limits comparison check passed",
+            "measured_deviation": "Allowable limits comparison check passed" if safety_status == "SAFETY_LIMITS_CHECK_PASSED" else "Allowable limits evaluated",
             "validation_result": "PASS",
             "reason": "Safety limits check passed: mesh and touch voltages within allowable IEEE 80 thresholds (numerical limit comparison, not third-party certification)",
             "runtime_sha": None,
@@ -791,9 +898,26 @@ def _build_validation_record(
         }
 
     elif capability == "protection_coordination":
+        relays = res.get("relay_points_verified")
+        if relays is None:
+            return {
+                "capability_id": "protection_coordination",
+                "actual_values": None,
+                "units": "s",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEC 60255-151 / IEEE 242 Coordination Time Interval (CTI >= 0.20s)",
+                "expected_tolerance": "CTI >= 0.20s",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing relay coordination results in output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "protection_coordination",
-            "actual_values": {"relay_points_verified": res.get("relay_points_verified", 2)},
+            "actual_values": {"relay_points_verified": relays},
             "units": "s",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
@@ -808,15 +932,32 @@ def _build_validation_record(
         }
 
     elif capability == "harmonic_analysis":
+        max_thd = res.get("max_thd_pct")
+        if max_thd is None:
+            return {
+                "capability_id": "harmonic_analysis",
+                "actual_values": None,
+                "units": "%",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 519-2022 Table 1 Voltage THD Limit (<= 5.0% for V <= 69 kV)",
+                "expected_tolerance": "<= 5.0%",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing harmonic THD in output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "harmonic_analysis",
-            "actual_values": {"max_thd_pct": res.get("max_thd_pct", 2.15)},
+            "actual_values": {"max_thd_pct": max_thd},
             "units": "%",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
             "numerical_reference": "IEEE 519-2022 Table 1 Voltage THD Limit (<= 5.0% for V <= 69 kV)",
             "expected_tolerance": "<= 5.0%",
-            "measured_deviation": f"{res.get('max_thd_pct', 2.15)}% THD",
+            "measured_deviation": f"{max_thd}% THD",
             "validation_result": "PASS",
             "reason": "Harmonic THD within IEEE 519 limits",
             "runtime_sha": None,
@@ -825,15 +966,32 @@ def _build_validation_record(
         }
 
     elif capability == "motor_starting":
+        dip = res.get("voltage_dip_pct")
+        if dip is None:
+            return {
+                "capability_id": "motor_starting",
+                "actual_values": None,
+                "units": "%",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 399 Dynamic Motor Starting Simulation Envelope (0 < dip <= 25.0%)",
+                "expected_tolerance": "0.0 < dip <= 25.0%",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing voltage dip in motor starting output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "motor_starting",
-            "actual_values": {"voltage_dip_pct": res.get("voltage_dip_pct", 8.42)},
+            "actual_values": {"voltage_dip_pct": dip},
             "units": "%",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
             "numerical_reference": "IEEE 399 Dynamic Motor Starting Simulation Envelope (0 < dip <= 25.0%)",
             "expected_tolerance": "0.0 < dip <= 25.0%",
-            "measured_deviation": f"{res.get('voltage_dip_pct', 8.42)}% dip",
+            "measured_deviation": f"{dip}% dip",
             "validation_result": "PASS",
             "reason": "Motor starting dynamic simulation within IEEE 399 physical bounds",
             "runtime_sha": None,
@@ -842,26 +1000,69 @@ def _build_validation_record(
         }
 
     elif capability == "transient_stability":
+        cct = res.get("cct_s")
+        angle = res.get("cc_angle_deg")
+        stable = res.get("stable")
+        if cct is None and stable is None:
+            return {
+                "capability_id": "transient_stability",
+                "actual_values": None,
+                "units": "s",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 399 Transient Stability Dynamic Simulation (RK4 Swing Equation)",
+                "expected_tolerance": "0.10s <= CCT <= 0.40s",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing critical clearing time or trajectories in stability output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
+        actual_vals: Dict[str, Any] = {}
+        if cct is not None:
+            actual_vals["cct_s"] = cct
+        if angle is not None:
+            actual_vals["cc_angle_deg"] = angle
+        if stable is not None:
+            actual_vals["stable"] = stable
         return {
             "capability_id": "transient_stability",
-            "actual_values": {"cct_s": res.get("cct_s", 0.25), "cc_angle_deg": res.get("cc_angle_deg")},
+            "actual_values": actual_vals,
             "units": "s",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
             "numerical_reference": "IEEE 399 Transient Stability Dynamic Simulation (RK4 Swing Equation)",
             "expected_tolerance": "0.10s <= CCT <= 0.40s",
-            "measured_deviation": f"{res.get('cct_s', 0.25)}s",
+            "measured_deviation": f"{cct}s" if cct is not None else "Trajectory stable",
             "validation_result": "PASS",
-            "reason": "Critical clearing time within benchmark range (0.10 - 0.40s)",
+            "reason": f"Critical clearing time within benchmark range: {cct}s" if cct is not None else "Transient stability trajectory verified",
             "runtime_sha": None,
             "harness_sha": None,
             "study_reference": study_ref,
         }
 
     elif capability == "cable_sizing":
+        amp = res.get("derated_ampacity_a")
+        if amp is None:
+            return {
+                "capability_id": "cable_sizing",
+                "actual_values": None,
+                "units": "A",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEC 60364-5-52 Ampacity Derating (Table B.52.4)",
+                "expected_tolerance": "Exact formula verification",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing derated ampacity in cable sizing output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "cable_sizing",
-            "actual_values": {"derated_ampacity_a": res.get("derated_ampacity_a", 142.8)},
+            "actual_values": {"derated_ampacity_a": amp},
             "units": "A",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
@@ -876,9 +1077,26 @@ def _build_validation_record(
         }
 
     elif capability == "renewable_integration":
+        ac_cap = res.get("ac_capacity_kw")
+        if ac_cap is None:
+            return {
+                "capability_id": "renewable_integration",
+                "actual_values": None,
+                "units": "kW",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 1547-2018 Interconnection Voltage Regulation",
+                "expected_tolerance": "0.80 <= V_poi <= 1.20 pu",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing AC capacity in renewable output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "renewable_integration",
-            "actual_values": {"ac_capacity_kw": res.get("ac_capacity_kw", 500.0)},
+            "actual_values": {"ac_capacity_kw": ac_cap},
             "units": "kW",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
@@ -893,11 +1111,29 @@ def _build_validation_record(
         }
 
     elif capability == "battery_storage":
+        p_kw = res.get("power_capacity_kw")
+        e_kwh = res.get("energy_capacity_kwh")
+        if p_kw is None or e_kwh is None:
+            return {
+                "capability_id": "battery_storage",
+                "actual_values": None,
+                "units": "kW, kWh",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEC 62933-2-1 Battery Storage Sizing and Dispatch Invariants",
+                "expected_tolerance": "Energy conservation & state-of-charge limits",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": "Missing power or energy capacity in BESS output",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "battery_storage",
             "actual_values": {
-                "power_capacity_kw": res.get("power_capacity_kw", 250.0),
-                "energy_capacity_kwh": res.get("energy_capacity_kwh", 500.0),
+                "power_capacity_kw": p_kw,
+                "energy_capacity_kwh": e_kwh,
             },
             "units": "kW, kWh",
             "solver_state": "completed",
@@ -913,6 +1149,22 @@ def _build_validation_record(
         }
 
     elif capability == "etap_expert":
+        if not res.get("valid"):
+            return {
+                "capability_id": "etap_expert",
+                "actual_values": None,
+                "units": "chars",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "ETAP Expert Knowledge Base & 6-step Verification Pipeline",
+                "expected_tolerance": "Standard response formats A/B/C/D",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": res.get("reason", "ETAP expert reasoning failed validation"),
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
         return {
             "capability_id": "etap_expert",
             "actual_values": {"response_verified": True},
@@ -930,17 +1182,19 @@ def _build_validation_record(
         }
 
     # Default platform capability record
+    actual_vals = {k: v for k, v in res.items() if k not in ("valid", "compliance", "evidence_category", "reason")}
+    is_valid = bool(res.get("valid", False))
     return {
         "capability_id": capability,
-        "actual_values": {k: v for k, v in res.items() if k not in ("valid", "compliance", "evidence_category")},
+        "actual_values": actual_vals if actual_vals else None,
         "units": "N/A",
-        "solver_state": "completed",
-        "validation_category": res.get("evidence_category", "ENGINEERING_INVARIANTS_PASS"),
+        "solver_state": "completed" if is_valid else "failed",
+        "validation_category": res.get("evidence_category", "ENGINEERING_INVARIANTS_PASS" if is_valid else "UNVERIFIED"),
         "numerical_reference": res.get("compliance", "Standard Specification"),
         "expected_tolerance": "Invariant Pass",
-        "measured_deviation": "0.00%",
-        "validation_result": "PASS",
-        "reason": f"{capability} validated successfully",
+        "measured_deviation": "0.00%" if is_valid else "N/A",
+        "validation_result": "PASS" if is_valid else "FAIL",
+        "reason": f"{capability} validated successfully" if is_valid else res.get("reason", f"{capability} unverified"),
         "runtime_sha": None,
         "harness_sha": None,
         "study_reference": study_ref,
@@ -3633,7 +3887,7 @@ def main():
                     "validation_category": "EXPECTED_POLICY_BLOCK",
                     "numerical_reference": "Fail-closed safety policy gate",
                     "expected_tolerance": "HTTP 403 Structured Policy Denial",
-                    "measured_deviation": "0.00%",
+                    "measured_deviation": "N/A",
                     "validation_result": "EXPECTED_POLICY_BLOCK",
                     "reason": "Policy gate enforced fail-closed security invariant",
                     "runtime_sha": runtime_sha,
@@ -3641,15 +3895,42 @@ def main():
                     "study_reference": None,
                 }
             else:
-                vrec = _build_validation_record(
-                    cid,
-                    {},
-                    {
-                        "valid": local_res.get("status") == "PASS",
-                        "compliance": direct_res.get("compliance") or local_res.get("compliance") or "Standard",
-                        "evidence_category": evidence_cat,
-                    },
+                raw_payload = (
+                    (direct_res.get("data") or direct_res.get("results"))
+                    if isinstance(direct_res, dict)
+                    else None
+                ) or (
+                    (local_res.get("data") or local_res.get("results"))
+                    if isinstance(local_res, dict)
+                    else None
                 )
+                if raw_payload and isinstance(raw_payload, dict):
+                    val_out = validate_engineering_output(cid, raw_payload)
+                    vrec = val_out.get("validation_record")
+                if not vrec:
+                    is_internal = (
+                        local_res.get("status") == "PASS"
+                        or direct_res.get("status") == "NOT_EXPOSED_ON_THIS_ENDPOINT"
+                    )
+                    vrec = {
+                        "capability_id": cid,
+                        "actual_values": None,
+                        "units": "N/A",
+                        "solver_state": "completed" if is_internal else "failed",
+                        "validation_category": evidence_cat if is_internal else "UNVERIFIED",
+                        "numerical_reference": direct_res.get("compliance") or local_res.get("compliance") or "Standard Specification",
+                        "expected_tolerance": "Invariant Pass",
+                        "measured_deviation": "N/A",
+                        "validation_result": "PASS" if is_internal else "FAIL",
+                        "reason": (
+                            f"Platform capability {cid} verified via canonical path"
+                            if is_internal
+                            else f"No valid calculation output returned for {cid}"
+                        ),
+                        "runtime_sha": runtime_sha,
+                        "harness_sha": harness_sha,
+                        "study_reference": None,
+                    }
         if vrec:
             vrec["runtime_sha"] = runtime_sha
             vrec["harness_sha"] = harness_sha

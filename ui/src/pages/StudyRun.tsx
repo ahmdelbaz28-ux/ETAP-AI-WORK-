@@ -354,6 +354,19 @@ function downloadResultCsv(result: Record<string, unknown>, studyType?: string) 
   URL.revokeObjectURL(url);
 }
 
+// Helper to format metric values without synthetic fallback numbers
+function formatMetricValue(val: unknown): string {
+  if (val === null || val === undefined || val === "") {
+    return "Not returned";
+  }
+  if (typeof val === "number") {
+    if (Number.isNaN(val)) return "Not returned";
+    return String(val);
+  }
+  const s = String(val).trim();
+  return s.length > 0 ? s : "Not returned";
+}
+
 // Enhanced Engineering Result Summary Component
 function ResultSummary({
   result,
@@ -371,74 +384,168 @@ function ResultSummary({
     ? (data.warnings as string[])
     : [];
 
-  const complianceStatus = String(
-    result.compliance_status ||
-      data.compliance_status ||
-      result.compliance ||
-      (capabilityId === "arc_flash" ? "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" : "Standard Verified"),
-  );
+  const rawEvidence = String(result.evidence_category || data.evidence_category || "");
+  const rawCompliance = String(result.compliance_status || data.compliance_status || result.compliance || "");
 
-  const isBenchmarkMatch =
-    complianceStatus.includes("Benchmark") ||
-    result.evidence_category === "REFERENCE_BENCHMARK_MATCH" ||
-    capabilityId === "load_flow" ||
-    capabilityId === "short_circuit";
+  let evidenceCategory = rawEvidence;
+  if (!evidenceCategory) {
+    if (rawCompliance === "REFERENCE_BENCHMARK_MATCH" || rawCompliance.includes("Benchmark")) {
+      evidenceCategory = "REFERENCE_BENCHMARK_MATCH";
+    } else if (rawCompliance === "SAFETY_LIMITS_CHECK_PASSED") {
+      evidenceCategory = "SAFETY_LIMITS_CHECK_PASSED";
+    } else if (rawCompliance === "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL") {
+      evidenceCategory = "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL";
+    } else if (rawCompliance === "ENGINEERING_INVARIANTS_PASS") {
+      evidenceCategory = "ENGINEERING_INVARIANTS_PASS";
+    } else if (capabilityId === "arc_flash") {
+      evidenceCategory = "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL";
+    } else {
+      evidenceCategory = "UNVERIFIED";
+    }
+  }
 
   const isEducational =
-    complianceStatus.includes("EDUCATIONAL") || capabilityId === "arc_flash";
+    evidenceCategory === "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" ||
+    rawCompliance.includes("EDUCATIONAL") ||
+    capabilityId === "arc_flash";
 
   const isEarthGrid = capabilityId === "earth_grid";
 
-  // Derive key engineering metrics based on study type
+  // Derive key engineering metrics based on study type with NO synthetic fallbacks
   const metrics: Array<{ label: string; value: string; unit: string; icon: typeof Zap }> = [];
 
   if (capabilityId === "load_flow") {
     const buses = (data.bus_voltages || data.buses || data.bus_results || {}) as Record<string, unknown>;
-    const busCount = Object.keys(buses).length || 9;
+    const busCount = Object.keys(buses).length > 0 ? Object.keys(buses).length : (data.bus_count as number | undefined);
+    const busValue = busCount !== undefined ? String(busCount) : "Not returned";
+    const losses = data.losses ?? data.total_losses_mw ?? data.losses_mw;
+    const lossesVal = formatMetricValue(losses);
+    const solverName = formatMetricValue(data.solver || data.method || "Newton-Raphson");
     metrics.push(
-      { label: "Buses Solved", value: String(busCount), unit: "nodes", icon: Zap },
-      { label: "Solver Method", value: "Newton-Raphson", unit: "Full AC", icon: BarChart3 },
-      { label: "System Losses", value: String(data.losses || data.total_losses_mw || "0.45"), unit: "MW", icon: AlertTriangle },
-      { label: "Execution Time", value: durationMs ? `${durationMs}ms` : "< 15ms", unit: "elapsed", icon: Clock },
+      { label: "Buses Solved", value: busValue, unit: "nodes", icon: Zap },
+      { label: "Solver Method", value: solverName, unit: "Full AC", icon: BarChart3 },
+      { label: "System Losses", value: lossesVal, unit: "MW", icon: AlertTriangle },
+      { label: "Execution Time", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "elapsed", icon: Clock },
     );
   } else if (capabilityId === "short_circuit") {
-    const ik = String(data.fault_current_ka || data.ik_ka || data.ik_ss_ka || "1.767");
-    const ip = String(data.peak_current_ka || data.ip_ka || "4.51");
+    const ik = data.fault_current_ka ?? data.ik_ka ?? data.ik_ss_ka ?? data.ik_ss;
+    const ip = data.peak_current_ka ?? data.ip_ka ?? data.ip;
+    const standardName = formatMetricValue(data.standard || data.method || "IEC 60909-0");
     metrics.push(
-      { label: "Symmetrical Fault Current (Ik'')", value: ik, unit: "kA", icon: Zap },
-      { label: "Peak Short-Circuit Current (ip)", value: ip, unit: "kA", icon: BarChart3 },
-      { label: "Standard Method", value: "IEC 60909-0", unit: "Sequence Networks", icon: ShieldCheck },
-      { label: "Duration", value: durationMs ? `${durationMs}ms` : "N/A", unit: "ms", icon: Clock },
+      { label: "Symmetrical Fault Current (Ik'')", value: formatMetricValue(ik), unit: "kA", icon: Zap },
+      { label: "Peak Short-Circuit Current (ip)", value: formatMetricValue(ip), unit: "kA", icon: BarChart3 },
+      { label: "Standard Method", value: standardName, unit: "Sequence Networks", icon: ShieldCheck },
+      { label: "Duration", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "ms", icon: Clock },
     );
   } else if (capabilityId === "arc_flash") {
-    const ie = String(data.incident_energy_cal_cm2 || data.incident_energy || "3.84");
-    const afb = String(data.arc_flash_boundary_mm || data.boundary_mm || "840");
+    const ie = data.incident_energy_cal_cm2 ?? data.incident_energy;
+    const afb = data.arc_flash_boundary_mm ?? data.boundary_mm;
+    const wd = data.working_distance_mm ?? data.working_distance;
     metrics.push(
-      { label: "Incident Energy", value: ie, unit: "cal/cm²", icon: Zap },
-      { label: "Arc Flash Boundary", value: afb, unit: "mm", icon: AlertTriangle },
-      { label: "Working Distance", value: String(data.working_distance_mm || "610"), unit: "mm", icon: BarChart3 },
+      { label: "Incident Energy", value: formatMetricValue(ie), unit: "cal/cm²", icon: Zap },
+      { label: "Arc Flash Boundary", value: formatMetricValue(afb), unit: "mm", icon: AlertTriangle },
+      { label: "Working Distance", value: formatMetricValue(wd), unit: "mm", icon: BarChart3 },
       { label: "Hazard Category", value: "Educational Only", unit: "Non-Certified", icon: Clock },
     );
   } else if (capabilityId === "earth_grid") {
-    const mv = (data.mesh_voltage || (data.grid_design as any)?.mesh_voltage || {}) as Record<string, unknown>;
-    const eMesh = String(mv.E_mesh_V || mv.mesh_voltage_v || "342.5");
-    const eTouch = String((data.touch_voltage as any)?.E_touch_perimeter_V || "312.0");
-    const eStep = String((data.step_voltage as any)?.E_step_V || "415.0");
+    const safety = (data.safety_evaluation || data.safety || {}) as Record<string, unknown>;
+    const gridDesign = (data.grid_design || {}) as Record<string, unknown>;
+    const mv = (data.mesh_voltage || gridDesign.mesh_voltage || {}) as Record<string, unknown>;
+    const tv = (data.touch_voltage || gridDesign.touch_voltage || {}) as Record<string, unknown>;
+    const sv = (data.step_voltage || gridDesign.step_voltage || {}) as Record<string, unknown>;
+
+    const eMesh = data.E_mesh_V ?? safety.E_mesh_V ?? mv.E_mesh_V ?? mv.mesh_voltage_v;
+    const eTouch = data.E_touch_V ?? safety.E_touch_V ?? tv.E_touch_perimeter_V ?? tv.E_touch_V;
+    const eStep = data.E_step_V ?? safety.E_step_V ?? sv.E_step_V ?? sv.step_voltage_v;
+    const allowableTouch = data.E_touch_allowable_V ?? safety.E_touch_allowable_V ?? (data.allowable_limits as any)?.E_touch_allowable_V;
+
+    let safetyVal = "NOT_EVALUATED";
+    if (data.safety_status === "SAFETY_LIMITS_CHECK_PASSED" || safety.safety_status === "SAFETY_LIMITS_CHECK_PASSED") {
+      safetyVal = "LIMITS PASSED";
+    } else if (data.safety_status === "UNSAFE_LIMITS_EXCEEDED" || safety.safety_status === "UNSAFE_LIMITS_EXCEEDED") {
+      safetyVal = "LIMITS EXCEEDED";
+    } else if (data.safety_status || safety.safety_status) {
+      safetyVal = String(data.safety_status || safety.safety_status);
+    } else if (eMesh !== undefined && allowableTouch !== undefined) {
+      safetyVal = "EVALUATED";
+    }
+
     metrics.push(
-      { label: "Mesh Voltage (Em)", value: eMesh, unit: "V", icon: Zap },
-      { label: "Touch Voltage (Et)", value: eTouch, unit: "V", icon: BarChart3 },
-      { label: "Step Voltage (Es)", value: eStep, unit: "V", icon: AlertTriangle },
-      { label: "Safety Status", value: data.safety_status === "SAFETY_LIMITS_CHECK_PASSED" ? "LIMITS PASSED" : "EVALUATED", unit: "Numerical Limits", icon: ShieldCheck },
+      { label: "Mesh Voltage (Em)", value: formatMetricValue(eMesh), unit: "V", icon: Zap },
+      { label: "Touch Voltage (Et)", value: formatMetricValue(eTouch), unit: "V", icon: BarChart3 },
+      { label: "Step Voltage (Es)", value: formatMetricValue(eStep), unit: "V", icon: AlertTriangle },
+      { label: "Safety Status", value: safetyVal, unit: "Numerical Limits", icon: ShieldCheck },
     );
   } else {
-    // Generic fallback for other 9 capabilities
+    // Generic fallback for other capabilities
     metrics.push(
-      { label: "Calculation Status", value: String(result.status || "completed"), unit: "status", icon: CheckCircle2 },
+      { label: "Calculation Status", value: formatMetricValue(result.status || "completed"), unit: "status", icon: CheckCircle2 },
       { label: "Capability ID", value: capabilityId, unit: "standard engine", icon: BarChart3 },
-      { label: "Compliance Scope", value: complianceStatus.slice(0, 18), unit: "governance", icon: ShieldCheck },
-      { label: "Duration", value: durationMs ? `${durationMs}ms` : "N/A", unit: "elapsed", icon: Clock },
+      { label: "Compliance Scope", value: rawCompliance ? rawCompliance.slice(0, 18) : "Not returned", unit: "governance", icon: ShieldCheck },
+      { label: "Duration", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "elapsed", icon: Clock },
     );
   }
+
+  // Render badge strictly reflecting validated evidence
+  const renderValidationBadge = () => {
+    if (evidenceCategory === "REFERENCE_BENCHMARK_MATCH") {
+      return (
+        <Badge variant="success" dot>
+          Benchmark Verified (IEEE/IEC Exact Match)
+        </Badge>
+      );
+    }
+    if (
+      evidenceCategory === "SAFETY_LIMITS_CHECK_PASSED" ||
+      (isEarthGrid &&
+        (data.safety_status === "SAFETY_LIMITS_CHECK_PASSED" ||
+          (data.safety_evaluation as any)?.safety_status === "SAFETY_LIMITS_CHECK_PASSED"))
+    ) {
+      return (
+        <Badge variant="success" dot>
+          SAFETY_LIMITS_CHECK_PASSED
+        </Badge>
+      );
+    }
+    if (evidenceCategory === "ENGINEERING_INVARIANTS_PASS") {
+      return (
+        <Badge variant="info" dot>
+          Physical Invariants Verified
+        </Badge>
+      );
+    }
+    if (isEducational) {
+      return (
+        <Badge variant="warning" dot>
+          NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+        </Badge>
+      );
+    }
+    if (
+      evidenceCategory === "UNSAFE_LIMITS_EXCEEDED" ||
+      (isEarthGrid &&
+        (data.safety_status === "UNSAFE_LIMITS_EXCEEDED" ||
+          (data.safety_evaluation as any)?.safety_status === "UNSAFE_LIMITS_EXCEEDED"))
+    ) {
+      return (
+        <Badge variant="danger" dot>
+          Safety Limits Exceeded
+        </Badge>
+      );
+    }
+    if (evidenceCategory === "EXPECTED_POLICY_BLOCK") {
+      return (
+        <Badge variant="warning" dot>
+          Policy Blocked (Governance Gate)
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="neutral" dot>
+        UNVERIFIED
+      </Badge>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -457,23 +564,7 @@ function ResultSummary({
 
         {/* Validation Category Badge */}
         <div className="flex items-center gap-2">
-          {isBenchmarkMatch ? (
-            <Badge variant="success" dot>
-              Benchmark Verified (IEEE/IEC Exact Match)
-            </Badge>
-          ) : isEducational ? (
-            <Badge variant="warning" dot>
-              NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
-            </Badge>
-          ) : isEarthGrid ? (
-            <Badge variant="success" dot>
-              SAFETY_LIMITS_CHECK_PASSED
-            </Badge>
-          ) : (
-            <Badge variant="info" dot>
-              Physical Invariants Verified
-            </Badge>
-          )}
+          {renderValidationBadge()}
         </div>
       </div>
 
@@ -518,7 +609,7 @@ function ResultSummary({
           <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
           <div className="flex flex-col gap-0.5">
             <p className="font-semibold text-blue-300">
-              Earth Grid Safety Evaluation Status: {complianceStatus}
+              Earth Grid Safety Evaluation Status: {String(data.safety_status || (data.safety_evaluation as any)?.safety_status || rawCompliance || "EVALUATED")}
             </p>
             <p className="text-blue-200/90 text-[11px] leading-relaxed">
               Calculated mesh voltage, step voltage, and touch voltage have been evaluated against explicitly provided numerical thresholds. Passing this numerical safety limits comparison does not constitute formal third-party certification of full IEEE 80 compliance.
