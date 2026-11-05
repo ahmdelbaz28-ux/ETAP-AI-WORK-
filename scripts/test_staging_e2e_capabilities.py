@@ -673,11 +673,10 @@ def main():
         targets.append(args.url)
 
     if not targets:
-        targets.append(
-            os.environ.get(
-                "STAGING_WORKER_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
-            )
-        )
+        direct_default = args.direct_url or os.environ.get("STAGING_DIRECT_URL", "https://bazahmedux-ahmedetap.hf.space")
+        worker_default = args.worker_url or os.environ.get("STAGING_WORKER_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev")
+        targets.append(direct_default)
+        targets.append(worker_default)
 
     endpoint_results: Dict[str, Any] = {}
     all_passed = True
@@ -741,6 +740,17 @@ def main():
                 "blocker": clean_err,
             }
             all_blockers.append(f"{key_name}: {clean_err}")
+
+    # Enforce strict dual-endpoint verification: Both direct_origin and worker_proxy are mandatory
+    direct_sse = endpoint_results.get("direct_origin", {}).get("sse_status") == "PASS"
+    worker_sse = endpoint_results.get("worker_proxy", {}).get("sse_status") == "PASS"
+
+    if "direct_origin" not in endpoint_results or not direct_sse:
+        all_passed = False
+        all_blockers.append("direct_origin: Authenticated incremental SSE verification required and must be PASS")
+    if "worker_proxy" not in endpoint_results or not worker_sse:
+        all_passed = False
+        all_blockers.append("worker_proxy: Authenticated incremental SSE verification required and must be PASS")
 
     overall_status = "PASS" if all_passed else ("BLOCKED" if any_blocked else "FAIL")
     overall_e2e_gate_passed = all_passed

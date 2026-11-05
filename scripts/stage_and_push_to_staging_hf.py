@@ -124,10 +124,14 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
 
     print(f"Staging root Docker build context into {stage_dir} for {TARGET_SPACE}...")
 
-    # 1) Space README (dedicated Staging README)
-    staging_readme = repo_root / "README.staging.hf.md"
-    src_readme = staging_readme if staging_readme.is_file() else repo_root / "README.hf.md"
-    shutil.copy2(src_readme, stage_dir / "README.md")
+    # 1) Space README (dedicated canonical Staging README — zero production fallback)
+    staging_readme = repo_root / "README.staging.md"
+    if not staging_readme.is_file():
+        raise FileNotFoundError(
+            "CRITICAL: Canonical Staging Space README 'README.staging.md' is missing. "
+            "Refusing to package Staging Docker context without explicit staging documentation."
+        )
+    shutil.copy2(staging_readme, stage_dir / "README.md")
 
     # 2) Pinned DEPLOY_SHA
     (stage_dir / "DEPLOY_SHA").write_text(candidate_sha.strip() + "\n", encoding="utf-8")

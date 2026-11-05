@@ -221,7 +221,7 @@ def test_claims_audit_passes_when_all_execution_records_valid():
 
 
 def test_claims_audit_fails_when_benchmark_file_exists_but_no_execution_record():
-    """Elimination of the file.is_file() shortcut: missing execution record must fail."""
+    """Requirement 1: Existing benchmark file with no execution record must fail (no file.is_file() shortcut)."""
     matrix = _build_valid_matrix_fixture()
     # Remove load_flow capability record entirely
     matrix["capabilities"] = [c for c in matrix["capabilities"] if c["capability_id"] != "load_flow"]
@@ -229,17 +229,30 @@ def test_claims_audit_fails_when_benchmark_file_exists_but_no_execution_record()
     summary = audit_claims(matrix_data=matrix, strict=True)
 
     assert summary.missing_evidence_count >= 1
-    # Check that IEEE 3002 is UNVERIFIED despite its test file existing
     r_3002 = next(r for r in summary.results if r.standard_name == "IEEE 3002")
     assert r_3002.benchmark_status == "UNVERIFIED"
     assert r_3002.validation_result == "UNVERIFIED"
     assert "No execution record found" in r_3002.rejection_reason
 
 
-def test_claims_audit_fails_when_record_has_validation_result_fail():
-    """Execution record with validation_result=FAIL must reject the claim."""
+def test_claims_audit_fails_when_capability_record_missing():
+    """Requirement 2: Missing capability record in matrix causes UNVERIFIED verdict and nonzero error count."""
     matrix = _build_valid_matrix_fixture()
-    # Modify earth_grid validation_result to FAIL
+    # Remove short_circuit record
+    matrix["capabilities"] = [c for c in matrix["capabilities"] if c["capability_id"] != "short_circuit"]
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+
+    assert summary.missing_evidence_count >= 1
+    r_60909 = next(r for r in summary.results if r.standard_name == "IEC 60909")
+    assert r_60909.benchmark_status == "UNVERIFIED"
+    assert r_60909.validation_result == "UNVERIFIED"
+    assert "Missing executed capability record" in r_60909.notes
+
+
+def test_claims_audit_fails_when_record_has_validation_result_fail():
+    """Requirement 3: Execution record with validation_result=FAIL must reject the claim."""
+    matrix = _build_valid_matrix_fixture()
     for c in matrix["capabilities"]:
         if c["capability_id"] == "earth_grid":
             c["validation_record"]["validation_result"] = "FAIL"
@@ -255,7 +268,7 @@ def test_claims_audit_fails_when_record_has_validation_result_fail():
 
 
 def test_claims_audit_fails_when_record_has_validation_result_unverified():
-    """Execution record with validation_result=UNVERIFIED must not pass."""
+    """Requirement 4: Execution record with validation_result=UNVERIFIED must not pass."""
     matrix = _build_valid_matrix_fixture()
     for c in matrix["capabilities"]:
         if c["capability_id"] == "short_circuit":
@@ -269,11 +282,61 @@ def test_claims_audit_fails_when_record_has_validation_result_unverified():
     assert r_60909.validation_result == "UNVERIFIED"
 
 
+def test_claims_audit_fails_when_missing_actual_values():
+    """Requirement 5: Missing or empty actual values must classify the standard as UNVERIFIED."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "cable_sizing":
+            c["validation_record"]["actual_values"] = {}
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+
+    assert summary.missing_evidence_count >= 1
+    r_cable = next(r for r in summary.results if r.standard_name == "IEC 60364")
+    assert r_cable.benchmark_status == "UNVERIFIED"
+    assert "Missing or empty actual measured values" in r_cable.rejection_reason
+
+
+def test_claims_audit_fails_when_missing_units():
+    """Requirement 6: Missing or mismatched units must classify the standard as UNVERIFIED."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "motor_starting":
+            c["validation_record"]["units"] = None
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+
+    assert summary.missing_evidence_count >= 1
+    r_motor = next(r for r in summary.results if r.standard_name == "IEEE 399")
+    assert r_motor.benchmark_status == "UNVERIFIED"
+    assert "Units mismatch or missing" in r_motor.rejection_reason
+
+
+def test_claims_audit_fails_when_tolerance_or_deviation_missing():
+    """Requirement 7: Missing numerical tolerance or measured deviation must classify standard as UNVERIFIED."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "short_circuit":
+            c["validation_record"]["measured_deviation"] = None
+        if c["capability_id"] == "load_flow":
+            c["validation_record"]["expected_tolerance"] = None
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+
+    assert summary.missing_evidence_count >= 2
+    r_short = next(r for r in summary.results if r.standard_name == "IEC 60909")
+    assert r_short.benchmark_status == "UNVERIFIED"
+    assert "measured deviation" in r_short.rejection_reason.lower()
+
+    r_lf = next(r for r in summary.results if r.standard_name == "IEEE 3002")
+    assert r_lf.benchmark_status == "UNVERIFIED"
+    assert "expected tolerance" in r_lf.rejection_reason.lower()
+
+
 def test_claims_audit_fails_when_runtime_sha_differs_from_declared_runtime():
-    """Stale or mismatched runtime SHA provenance must be flagged and rejected."""
+    """Requirement 8: Stale or mismatched runtime SHA provenance must be flagged and rejected."""
     matrix = _build_valid_matrix_fixture(runtime_sha="4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923")
 
-    # Audit expecting a different candidate SHA
     summary = audit_claims(
         matrix_data=matrix,
         expected_runtime_sha="8f2c2ad6757929ab49cf44fd6d18f352a061fe90",
@@ -288,7 +351,7 @@ def test_claims_audit_fails_when_runtime_sha_differs_from_declared_runtime():
 
 
 def test_claims_audit_fails_when_harness_sha_differs_from_declared_harness():
-    """Stale or mismatched test harness SHA provenance must be rejected."""
+    """Requirement 9: Stale or mismatched test harness SHA provenance must be rejected."""
     matrix = _build_valid_matrix_fixture(
         runtime_sha="4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923",
         harness_sha="5ed1d61625b54c6c5934faea7ae92bb289e6b1c3",
@@ -307,29 +370,8 @@ def test_claims_audit_fails_when_harness_sha_differs_from_declared_harness():
     assert "Harness SHA mismatch" in r_60909.rejection_reason
 
 
-def test_claims_audit_fails_when_actual_values_or_units_missing():
-    """Missing actual values or units must classify the standard as UNVERIFIED."""
-    matrix = _build_valid_matrix_fixture()
-    for c in matrix["capabilities"]:
-        if c["capability_id"] == "cable_sizing":
-            c["validation_record"]["actual_values"] = {}
-        if c["capability_id"] == "motor_starting":
-            c["validation_record"]["units"] = None
-
-    summary = audit_claims(matrix_data=matrix, strict=True)
-
-    assert summary.missing_evidence_count >= 2
-    r_cable = next(r for r in summary.results if r.standard_name == "IEC 60364")
-    assert r_cable.benchmark_status == "UNVERIFIED"
-    assert "Missing or empty actual measured values" in r_cable.rejection_reason
-
-    r_motor = next(r for r in summary.results if r.standard_name == "IEEE 399")
-    assert r_motor.benchmark_status == "UNVERIFIED"
-    assert "Units mismatch or missing" in r_motor.rejection_reason
-
-
 def test_claims_audit_textual_reference_only_never_grants_numerical_or_engineering_pass():
-    """Guidance standards must NEVER be granted NUMERICAL_BENCHMARK_MATCH or ENGINEERING_INVARIANTS_PASS."""
+    """Requirement 10: Guidance standards must NEVER be granted NUMERICAL_BENCHMARK_MATCH or ENGINEERING_INVARIANTS_PASS."""
     matrix = _build_valid_matrix_fixture()
     summary = audit_claims(matrix_data=matrix, strict=True)
 
