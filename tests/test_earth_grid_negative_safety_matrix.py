@@ -142,8 +142,26 @@ def test_5_missing_allowable_touch_limit_not_evaluated_never_pass():
     assert rec["validation_result"] in ("FAIL", "UNVERIFIED")
 
 
-def test_6_missing_required_actual_values_unverified_never_pass():
-    """6. Missing required actual values -> UNVERIFIED, never PASS."""
+def test_6_missing_allowable_step_limit_handled_safely():
+    """6. Missing allowable step limit when step voltage evaluated -> NOT_EVALUATED or UNVERIFIED."""
+    data = {
+        "grid_design": {
+            "mesh_voltage": {"E_mesh_V": 283.56},
+            "step_voltage": {"E_step_V": 93.84},  # Step voltage present, but allowable step limit missing
+            "allowable_limits": {
+                "E_touch_allowable_V": 905.21,
+                # E_step_allowable_V missing
+            },
+        },
+    }
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    rec = _build_validation_record("earth_grid", data, val_res)
+    # The record must explicitly preserve that step allowable was missing
+    assert rec["actual_values"]["e_step_allowable_v"] is None
+
+
+def test_7_missing_required_actual_values_unverified_never_pass():
+    """7. Missing actual touch or step result -> UNVERIFIED, never PASS."""
     # mesh_voltage dict is empty
     data = {
         "mesh_voltage": {},
@@ -156,8 +174,8 @@ def test_6_missing_required_actual_values_unverified_never_pass():
     assert rec["validation_result"] != "PASS"
 
 
-def test_7_explicit_unsafe_limits_exceeded_fails():
-    """7. Explicit UNSAFE_LIMITS_EXCEEDED -> FAIL, never valid=True."""
+def test_8_explicit_unsafe_limits_exceeded_while_numerical_outputs_exist():
+    """8. Explicit UNSAFE_LIMITS_EXCEEDED while numerical outputs exist -> FAIL, never valid=True."""
     # Even if mesh voltage seems low, caller or solver flagged UNSAFE_LIMITS_EXCEEDED
     data = {
         "mesh_voltage": {"E_mesh_V": 400.0},
@@ -172,8 +190,8 @@ def test_7_explicit_unsafe_limits_exceeded_fails():
     assert rec["validation_result"] == "FAIL"
 
 
-def test_8_non_finite_negative_or_malformed_inputs_rejected_safely():
-    """8. Non-finite, negative, or malformed inputs -> reject safely."""
+def test_9_non_finite_negative_or_malformed_inputs_rejected_safely():
+    """9. Non-finite, negative, or malformed inputs -> reject safely."""
     # Case A: NaN / Infinite mesh voltage
     data_nan = {
         "mesh_voltage": {"E_mesh_V": float("nan")},
@@ -197,3 +215,28 @@ def test_8_non_finite_negative_or_malformed_inputs_rejected_safely():
 
     # Case D: Malformed non-dict data
     assert _validate_engineering_output_internal("earth_grid", "invalid string data")["valid"] is False
+
+
+def test_10_conflicting_reported_status_and_actual_numerical_comparisons():
+    """10. Conflicting reported status and actual numerical comparisons:
+    If caller reports SAFETY_LIMITS_CHECK_PASSED but numerical comparison violates limit (E_mesh > E_touch_allowable),
+    the validator MUST reject caller claim and return FAIL.
+    """
+    data = {
+        "grid_design": {
+            "mesh_voltage": {"E_mesh_V": 1450.0},
+            "allowable_limits": {"E_touch_allowable_V": 905.21},
+        },
+        # Conflicting malicious/buggy upstream status:
+        "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
+    }
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, "Must NOT trust caller safety_status when numeric comparison fails!"
+    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] == "FAIL"
+    assert rec["actual_values"]["e_mesh_v"] == 1450.0
+    assert rec["actual_values"]["e_touch_allowable_v"] == 905.21
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_mesh_safe"] is False
+
