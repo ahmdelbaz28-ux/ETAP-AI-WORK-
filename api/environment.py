@@ -35,9 +35,11 @@ ENV_ALIASES: dict[str, str] = {
     # Staging
     "staging": "staging",
     "stage": "staging",
+    "stg": "staging",
     # Production
     "production": "production",
     "prod": "production",
+    "prd": "production",
 }
 
 # Category mappings for cross-variable contradiction checks
@@ -50,12 +52,14 @@ ENV_CATEGORY: dict[str, str] = {
     "ci": CATEGORY_TEST,
     "staging": CATEGORY_STAGING,
     "stage": CATEGORY_STAGING,
+    "stg": CATEGORY_STAGING,
     "production": CATEGORY_PROD,
     "prod": CATEGORY_PROD,
+    "prd": CATEGORY_PROD,
 }
 
 DEV_ENVIRONMENTS = frozenset({"development", "dev", "local", "test", "testing", "ci"})
-_PROD_ENVIRONMENTS = frozenset({"production", "prod", "staging", "stage"})
+_PROD_ENVIRONMENTS = frozenset({"production", "prod", "prd", "staging", "stage", "stg"})
 
 
 def normalize_environment(val: str, strict: bool = False) -> str:
@@ -74,7 +78,12 @@ def normalize_environment(val: str, strict: bool = False) -> str:
     return clean
 
 
-def resolve_environment(default: str = "development", strict: bool = False) -> str:
+def resolve_environment(
+    default: str = "development",
+    strict: bool = False,
+    require_explicit: bool = False,
+    allow_dev_test_mixed: bool = False,
+) -> str:
     """Resolve the authoritative deployment environment name with full cross-variable conflict detection.
 
     Canonical precedence order:
@@ -84,54 +93,98 @@ def resolve_environment(default: str = "development", strict: bool = False) -> s
     4. default (defaults to 'development')
 
     Fail-closed guard:
-    Checks for mutual contradictions between ANY configured variables across:
-    (ENVIRONMENT, ENV, APP_ENV).
+    Checks for mutual contradictions and unrecognized environments between ANY configured
+    variables across: (ENVIRONMENT, ENV, APP_ENV).
     Contradictions include:
-    - Development/Test vs Production
-    - Development/Test vs Staging
+    - Any unknown environment combined with another configured environment (never silently ignored)
+    - In strict mode: any unknown environment variable immediately raises RuntimeError
+    - In require_explicit mode: missing explicit environment configuration raises RuntimeError
+    - Development vs Production
+    - Development vs Staging
     - Staging vs Production
-    - Incompatible unknown environments
-    Raises RuntimeError on any contradiction.
+    - Mixed Development and Test categories (unless allowed by policy or ALLOW_DEV_TEST_MIXED=true)
+    Raises RuntimeError on any contradiction or unrecognized environment.
     """
     env_keys = ("ENVIRONMENT", "ENV", "APP_ENV")
     specified: dict[str, str] = {}
     categories: dict[str, str] = {}
+    unknown_specified: dict[str, str] = {}
 
     for k in env_keys:
         raw = os.getenv(k)
         if raw is not None and raw.strip():
             clean = raw.strip().lower()
             canonical = ENV_ALIASES.get(clean)
-            if canonical is None and strict:
-                raise RuntimeError(
-                    f"Unknown environment '{raw}' specified in {k}. "
-                    f"Approved environments: {sorted(ENV_ALIASES.keys())}. Fail closed."
-                )
+            if canonical is None:
+                unknown_specified[k] = raw
+                if strict:
+                    raise RuntimeError(
+                        f"Unknown environment '{raw}' specified in {k}. "
+                        f"Approved environments: {sorted(ENV_ALIASES.keys())}. Fail closed."
+                    )
             cat = ENV_CATEGORY.get(clean, "unknown")
             specified[k] = canonical or clean
             categories[k] = cat
 
     if not specified:
+        if require_explicit:
+            raise RuntimeError(
+                "Explicit environment configuration (ENVIRONMENT, ENV, or APP_ENV) is required for deployment-sensitive execution. Fail closed."
+            )
         norm_default = ENV_ALIASES.get(default.strip().lower(), default.strip().lower())
         return norm_default
 
-    # Contradiction check:
-    # Multiple mutually incompatible categories present across variables
+    # Rule 1: Unknown secondary environment variable must NEVER be silently ignored.
+    # If any variable has an unknown value while other variables are also set, fail closed.
+    if unknown_specified and len(specified) > 1:
+        raise RuntimeError(
+            f"Contradictory environment configuration detected across variables: unrecognized environment "
+            f"{unknown_specified} conflicts with configured environments: {specified}. Fail closed."
+        )
+
+    # Rule 2: Cross-category contradiction check
     distinct_categories = set(categories.values())
     if len(distinct_categories) > 1:
         has_prod = CATEGORY_PROD in distinct_categories
         has_staging = CATEGORY_STAGING in distinct_categories
-        has_dev_test = bool(distinct_categories.intersection({CATEGORY_DEV, CATEGORY_TEST}))
+        has_dev = CATEGORY_DEV in distinct_categories
+        has_test = CATEGORY_TEST in distinct_categories
+        has_unknown = "unknown" in distinct_categories
 
         if (
             (has_prod and has_staging)
-            or (has_prod and has_dev_test)
-            or (has_staging and has_dev_test)
+            or (has_prod and (has_dev or has_test))
+            or (has_staging and (has_dev or has_test))
+            or (has_unknown and (has_prod or has_staging or has_dev or has_test))
         ):
             raise RuntimeError(
                 f"Contradictory environment configuration detected across variables: {specified} "
                 f"(categories: {categories}). Conflicting environments cannot be specified simultaneously. Fail closed."
             )
+
+        # Mixed Development and Test policy check
+        if has_dev and has_test:
+            primary_specified = {k: v for k, v in specified.items() if k in ("ENVIRONMENT", "ENV")}
+            primary_categories = {categories[k] for k in primary_specified}
+
+            is_subordinate_test = (
+                len(primary_categories) <= 1
+                and categories.get("APP_ENV") == CATEGORY_TEST
+                and primary_categories <= {CATEGORY_DEV}
+            )
+
+            policy_allowed = (
+                allow_dev_test_mixed
+                or os.getenv("ALLOW_DEV_TEST_MIXED", "").strip().lower() in ("1", "true", "yes")
+                or os.getenv("ALLOW_MIXED_DEV_TEST", "").strip().lower() in ("1", "true", "yes")
+                or is_subordinate_test
+            )
+            if not policy_allowed:
+                raise RuntimeError(
+                    f"Contradictory environment configuration detected across variables: mixed development "
+                    f"and test environments across variables: {specified} (categories: {categories}). "
+                    f"Mixed development and test configurations are not permitted without explicit compatibility policy. Fail closed."
+                )
 
     # Precedence: ENVIRONMENT -> ENV -> APP_ENV -> default
     for k in env_keys:
@@ -141,9 +194,17 @@ def resolve_environment(default: str = "development", strict: bool = False) -> s
     return default.strip().lower()
 
 
-def get_environment(default: str = "development") -> str:
+def get_environment(
+    default: str = "development",
+    strict: bool = False,
+    require_explicit: bool = False,
+) -> str:
     """Return the normalized environment name (default: ``development``)."""
-    return resolve_environment(default=default)
+    return resolve_environment(
+        default=default,
+        strict=strict,
+        require_explicit=require_explicit,
+    )
 
 
 def is_dev_environment() -> bool:
@@ -171,27 +232,33 @@ def auth_disabled_allowed() -> bool:
     1. Returns False if ENGINEERING_SERVICE_AUTH_DISABLED is not explicitly truthy ("1", "true", "yes").
     2. Returns False if NO environment variable (ENVIRONMENT, ENV, APP_ENV) is explicitly set
        (never allows implicit default development bypass).
-    3. Returns False if resolve_environment raises an error (e.g. cross-variable contradiction).
-    4. Returns False if resolved environment is in production/staging (production, prod, staging, stage).
-    5. Returns True ONLY if resolved environment is strictly in DEV_ENVIRONMENTS allow-list.
+    3. Returns False if ANY configured variable is unknown or not in DEV_ENVIRONMENTS allow-list.
+    4. Returns False if resolve_environment raises an error (e.g. cross-variable contradiction).
+    5. Returns False if resolved environment is in production/staging (production, prod, prd, staging, stage, stg).
+    6. Returns True ONLY if all configured variables strictly resolve to approved DEV_ENVIRONMENTS.
     """
     raw_flag = os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").strip().lower()
     if raw_flag not in ("1", "true", "yes"):
         return False
 
-    has_explicit_env = any(
-        os.environ.get(k) and os.environ.get(k, "").strip()
-        for k in ("ENVIRONMENT", "ENV", "APP_ENV")
-    )
-    if not has_explicit_env:
+    env_keys = ("ENVIRONMENT", "ENV", "APP_ENV")
+    specified_keys = [k for k in env_keys if os.environ.get(k) and os.environ.get(k, "").strip()]
+    if not specified_keys:
         return False
 
+    # Every single specified environment variable must be recognized and in DEV_ENVIRONMENTS
+    for k in specified_keys:
+        clean = os.environ[k].strip().lower()
+        canonical = ENV_ALIASES.get(clean)
+        if canonical is None or canonical not in DEV_ENVIRONMENTS:
+            return False
+
     try:
-        resolved = resolve_environment()
+        resolved = resolve_environment(strict=True, require_explicit=True, allow_dev_test_mixed=True)
     except Exception:
         return False
 
-    if resolved in _PROD_ENVIRONMENTS or resolved in ("production", "staging", "prod", "stage"):
+    if resolved in _PROD_ENVIRONMENTS or resolved in ("production", "staging", "prod", "stage", "prd", "stg"):
         return False
 
     return resolved in DEV_ENVIRONMENTS

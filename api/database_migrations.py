@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -63,7 +62,7 @@ async def run_alembic_startup_gate() -> None:
     """
     from api.environment import get_environment, is_production_environment
 
-    env = get_environment(default="production")
+    env = get_environment(default="production", strict=True)
     is_prod = is_production_environment()
 
     try:
