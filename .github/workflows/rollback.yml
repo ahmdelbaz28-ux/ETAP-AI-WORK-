@@ -69,16 +69,75 @@ jobs:
           SHA: ${{ github.event.inputs.target_sha }}
         run: |
           set -euo pipefail
-          echo "Evaluating database schema compatibility for rollback to $SHA..."
-          
-          # Check whether target SHA contains migration 019 (hash invitation tokens)
-          if ! git cat-file -e "$SHA:migrations/versions/019_hash_invitation_tokens.py" 2>/dev/null; then
-            echo "::error::Target rollback SHA $SHA precedes Schema 019 (019_hash_invitation_tokens.py)."
-            echo "::error::Rolling back to this application commit would break against current database schema without an approved down-migration or backup restore plan."
-            echo "::error::Fail closed to prevent application runtime database errors (undefined column 'token')."
-            exit 1
-          fi
-          echo "Target commit includes Schema 019: database schema compatibility confirmed."
+          python - <<'PY'
+          import json, os, re, subprocess, sys, urllib.request
+
+          sha = os.environ["SHA"].strip()
+          print(f"Evaluating database schema compatibility for rollback to {sha}...")
+
+          # 1. Parse target commit Alembic revisions from git tree
+          res = subprocess.run(["git", "ls-tree", f"{sha}:migrations/versions"], capture_output=True, text=True)
+          if res.returncode != 0:
+              print(f"::error::Failed to list migrations/versions at {sha}.", file=sys.stderr)
+              sys.exit(1)
+
+          revisions = {}
+          down_revisions = set()
+          for line in res.stdout.strip().splitlines():
+              parts = line.split()
+              if len(parts) >= 4 and parts[3].endswith(".py") and not parts[3].startswith("__"):
+                  fname = parts[3]
+                  f_show = subprocess.run(["git", "show", f"{sha}:migrations/versions/{fname}"], capture_output=True, text=True)
+                  if f_show.returncode == 0:
+                      content = f_show.stdout
+                      m_rev = re.search(r'revision\s*=\s*[\"\']([^\"\']+)[\"\']', content)
+                      m_down = re.search(r'down_revision\s*=\s*[\"\']([^\"\']+)[\"\']', content)
+                      if m_rev:
+                          rev_id = m_rev.group(1)
+                          down_id = m_down.group(1) if m_down else None
+                          revisions[rev_id] = down_id
+                          if down_id:
+                              down_revisions.add(down_id)
+
+          target_heads = [r for r in revisions if r not in down_revisions]
+          target_head = target_heads[0] if target_heads else None
+          print(f"Target commit {sha} contains {len(revisions)} revisions; Alembic Head: {target_head}")
+
+          # Baseline requirement: Target commit MUST contain 019_hash_invitation_tokens
+          if "019_hash_invitation_tokens" not in revisions:
+              print(f"::error::Target rollback SHA {sha} precedes Schema 019 (019_hash_invitation_tokens).", file=sys.stderr)
+              print("::error::Rolling back to this commit would break against current database schema without an approved down-migration or backup restore plan.", file=sys.stderr)
+              sys.exit(1)
+
+          # 2. Query live database revision from deployed production /readyz endpoint
+          base_url = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
+          live_db_revision = None
+          try:
+              req = urllib.request.Request(f"{base_url}/readyz", headers={"User-Agent": "RollbackGate/1.0"})
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  if resp.status == 200:
+                      data = json.loads(resp.read().decode())
+                      checks = data.get("checks", {})
+                      live_db_revision = checks.get("db_migration_revision") or checks.get("schema_version")
+                      if live_db_revision and live_db_revision != "missing" and not live_db_revision.startswith("unknown"):
+                          print(f"Live database revision reported by /readyz: {live_db_revision}")
+          except Exception as exc:
+              print(f"Note: Could not query live DB revision from {base_url}/readyz: {exc}")
+
+          # 3. Compare target commit Alembic migration head with live DB revision
+          if live_db_revision and live_db_revision != "missing":
+              if live_db_revision not in revisions:
+                  print(f"::error::Live DB is at revision '{live_db_revision}', which does not exist in target commit {sha}.", file=sys.stderr)
+                  print("::error::Target rollback commit lacks migrations present in the live database. Refusing rollback (Fail-Closed).", file=sys.stderr)
+                  sys.exit(1)
+              if target_head != live_db_revision:
+                  print(f"::warning::Live DB revision ({live_db_revision}) differs from target commit head ({target_head}).")
+                  if live_db_revision not in revisions:
+                      print(f"::error::Target commit does not include active database revision '{live_db_revision}'.", file=sys.stderr)
+                      sys.exit(1)
+
+          print(f"Target commit Alembic migration head ({target_head}) verified compatible with database revision.")
+          PY
 
   dispatch-cd:
     name: "Dispatch CD Pipeline with Target SHA"

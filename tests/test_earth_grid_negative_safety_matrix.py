@@ -19,6 +19,7 @@ Validates:
 from __future__ import annotations
 
 import math
+
 import pytest
 
 from scripts.test_all_engineering_capabilities import (
@@ -280,3 +281,94 @@ def test_13_equality_at_allowable_limits_passes():
 
     rec = _build_validation_record("earth_grid", data, val_res)
     assert rec["validation_result"] == "PASS"
+
+
+def test_14_conflicting_nested_vs_toplevel_operands_rejected():
+    """14. Conflicting nested vs top-level values must fail closed (valid=False)."""
+    # Conflict on E_mesh_V
+    data_mesh_conflict = _canonical_valid_earth_grid_data()
+    data_mesh_conflict["E_mesh_V"] = 500.0  # Conflicts with nested 283.56
+    val_res = _validate_engineering_output_internal("earth_grid", data_mesh_conflict)
+    assert val_res["valid"] is False
+    assert "conflicting values detected" in val_res["reason"].lower()
+    rec = _build_validation_record("earth_grid", data_mesh_conflict, val_res)
+    assert rec["validation_result"] == "FAIL"
+
+    # Conflict on allowable touch
+    data_touch_conflict = _canonical_valid_earth_grid_data()
+    data_touch_conflict["E_touch_allowable_V"] = 400.0  # Conflicts with nested 905.21
+    val_res2 = _validate_engineering_output_internal("earth_grid", data_touch_conflict)
+    assert val_res2["valid"] is False
+    assert "conflicting values detected" in val_res2["reason"].lower()
+
+
+def test_15_zero_valued_actual_measurements_rejected():
+    """15. Zero-valued actual measurements must be rejected under fault injection."""
+    for field, path in [
+        ("E_mesh_V", ["grid_design", "mesh_voltage", "E_mesh_V"]),
+        ("E_touch_perimeter_V", ["grid_design", "touch_voltage", "E_touch_perimeter_V"]),
+        ("E_step_V", ["grid_design", "step_voltage", "E_step_V"]),
+    ]:
+        data = _canonical_valid_earth_grid_data()
+        target = data
+        for p in path[:-1]:
+            target = target[p]
+        target[path[-1]] = 0.0
+
+        val_res = _validate_engineering_output_internal("earth_grid", data)
+        assert val_res["valid"] is False, f"Zero {field} must not produce valid=True"
+        assert val_res["safety_status"] == "NOT_EVALUATED"
+        rec = _build_validation_record("earth_grid", data, val_res)
+        assert rec["validation_result"] != "PASS"
+
+
+def test_16_zero_valued_allowable_limits_rejected():
+    """16. Zero allowable limits must be rejected as physically invalid."""
+    data_zero_touch = _canonical_valid_earth_grid_data()
+    data_zero_touch["grid_design"]["allowable_limits"]["E_touch_allowable_V"] = 0.0
+    val_res = _validate_engineering_output_internal("earth_grid", data_zero_touch)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    data_zero_step = _canonical_valid_earth_grid_data()
+    data_zero_step["grid_design"]["allowable_limits"]["E_step_allowable_V"] = 0.0
+    val_res_step = _validate_engineering_output_internal("earth_grid", data_zero_step)
+    assert val_res_step["valid"] is False
+    assert val_res_step["safety_status"] == "NOT_EVALUATED"
+
+
+def test_17_forged_comparison_booleans_ignored_and_rejected():
+    """17. Caller-supplied comparison booleans must be ignored; limits must be re-evaluated."""
+    data = _canonical_valid_earth_grid_data()
+    # Unsafe mesh voltage
+    data["grid_design"]["mesh_voltage"]["E_mesh_V"] = 1500.0  # Violates 905.21
+    # Caller attempts to forge comparison outcomes
+    data["actual_comparison_outcomes"] = {
+        "e_mesh_safe": True,
+        "e_touch_safe": True,
+        "e_step_safe": True,
+    }
+    data["safety_status"] = "SAFETY_LIMITS_CHECK_PASSED"
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["actual_comparison_outcomes"]["e_mesh_safe"] is False
+    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] == "FAIL"
+
+
+def test_18_authoritative_evaluator_consistency():
+    """18. Ensure _validate_engineering_output_internal and _build_validation_record never disagree."""
+    cases = [
+        (_canonical_valid_earth_grid_data(), True, "PASS"),
+        ({"grid_design": {}}, False, "FAIL"),
+        ("not a dict", False, "FAIL"),
+    ]
+    for input_data, expected_valid, expected_result in cases:
+        val_res = _validate_engineering_output_internal("earth_grid", input_data)
+        assert val_res["valid"] is expected_valid
+        rec = _build_validation_record("earth_grid", input_data, val_res)
+        assert rec["validation_result"] == expected_result
+

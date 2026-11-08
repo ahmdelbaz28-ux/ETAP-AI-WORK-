@@ -18,19 +18,18 @@ import argparse
 import asyncio
 import datetime
 import json
-import os
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from api.dependencies import CurrentUser
 import api.shared_handlers as sh
+from api.dependencies import CurrentUser
 from services.execution_request import CanonicalExecutionResult
 
 
@@ -252,6 +251,16 @@ async def run_live_staging_capacity(
     base_url = staging_url.rstrip("/")
     harness_sha = get_current_git_head()
 
+    csrf_token = ""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as csrf_client:
+            r_csrf = await csrf_client.get(f"{base_url}/api/v1/csrf/token")
+            if r_csrf.status_code == 200:
+                csrf_data = r_csrf.json()
+                csrf_token = csrf_data.get("token") or csrf_data.get("csrf_token") or ""
+    except Exception as exc:
+        print(f"Warning: Could not acquire staging CSRF token: {exc}")
+
     # Acquire authentication token if not supplied
     if not auth_token:
         try:
@@ -259,11 +268,9 @@ async def run_live_staging_capacity(
             t_user, t_pass = get_staging_test_credentials()
             if t_pass:
                 async with httpx.AsyncClient(timeout=15.0) as auth_client:
-                    r_csrf = await auth_client.get(f"{base_url}/api/v1/csrf/token")
-                    csrf_val = r_csrf.json().get("token") if r_csrf.status_code == 200 else ""
                     hdrs = {"Content-Type": "application/json"}
-                    if csrf_val:
-                        hdrs["X-CSRF-Token"] = csrf_val
+                    if csrf_token:
+                        hdrs["X-CSRF-Token"] = csrf_token
                     r_login = await auth_client.post(
                         f"{base_url}/api/v1/auth/login",
                         json={"username": t_user, "password": t_pass},
@@ -271,6 +278,10 @@ async def run_live_staging_capacity(
                     )
                     if r_login.status_code == 200:
                         auth_token = r_login.json().get("access_token")
+                    else:
+                        print(f"Warning: Staging login returned HTTP {r_login.status_code}")
+            else:
+                print("Warning: Staging test password not configured; live capacity run will test unauthenticated path")
         except Exception as exc:
             print(f"Warning: Could not acquire staging auth token: {exc}")
 
@@ -278,6 +289,8 @@ async def run_live_staging_capacity(
         "Content-Type": "application/json",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AhmedETAP-CapacityTest/1.0",
     }
+    if csrf_token:
+        req_headers["X-CSRF-Token"] = csrf_token
     if auth_token:
         req_headers["Authorization"] = f"Bearer {auth_token}"
 
@@ -302,6 +315,7 @@ async def run_live_staging_capacity(
         "test_harness_sha": harness_sha,
         "test_classification": "LIVE_STAGING_EMPIRICAL_CAPACITY",
         "staging_target_url": base_url,
+        "authenticated_session": bool(auth_token),
         "max_configured_concurrent_studies": 8,
         "configured_queue_timeout_seconds": 10.0,
         "concurrency_ladder": [],
@@ -323,6 +337,30 @@ async def run_live_staging_capacity(
         except Exception as exc:
             results["error"] = f"Failed to reach staging target URL: {exc}"
             return results
+
+        # Security Policy Check: verify unauthenticated request returns HTTP 401
+        try:
+            unauth_hdrs = {"Content-Type": "application/json"}
+            if csrf_token:
+                unauth_hdrs["X-CSRF-Token"] = csrf_token
+            r_unauth = await client.post(
+                f"{base_url}/api/v1/studies/run",
+                json=study_request_body,
+                headers=unauth_hdrs,
+            )
+            results["unauthenticated_policy_check"] = {
+                "tested_endpoint": "/api/v1/studies/run",
+                "http_status_code": r_unauth.status_code,
+                "expected_status_code": 401,
+                "unauthenticated_rejected_properly": (r_unauth.status_code == 401),
+            }
+            print(f"Unauthenticated policy check: HTTP {r_unauth.status_code} (Expected 401)")
+        except Exception as exc:
+            results["unauthenticated_policy_check"] = {
+                "tested_endpoint": "/api/v1/studies/run",
+                "error": str(exc),
+                "unauthenticated_rejected_properly": False,
+            }
 
         async def _send_request(idx: int):
             t_start = time.perf_counter()
