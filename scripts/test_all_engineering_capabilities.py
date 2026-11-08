@@ -1340,6 +1340,135 @@ def _build_validation_record(
             "study_reference": study_ref,
         }
 
+    elif capability == "earth_grid":
+        actual_vals = res.get("actual_values") or {}
+        e_mesh = (
+            actual_vals.get("e_mesh_v")
+            or res.get("e_mesh_v")
+            or (data.get("mesh_voltage", {}).get("E_mesh_V") if isinstance(data, dict) else None)
+            or (data.get("E_mesh_V") if isinstance(data, dict) else None)
+        )
+        e_touch_allow = (
+            actual_vals.get("e_touch_allowable_v")
+            or res.get("e_touch_allowable_v")
+            or (data.get("allowable_limits", {}).get("E_touch_allowable_V") if isinstance(data, dict) else None)
+            or (data.get("E_touch_allowable_V") if isinstance(data, dict) else None)
+        )
+        e_touch_perim = (
+            actual_vals.get("e_touch_perimeter_v")
+            or res.get("e_touch_perimeter_v")
+            or (data.get("touch_voltage", {}).get("E_touch_perimeter_V") if isinstance(data, dict) else None)
+            or (data.get("E_touch_perimeter_V") if isinstance(data, dict) else None)
+        )
+        e_step = (
+            actual_vals.get("e_step_v")
+            or res.get("e_step_v")
+            or (data.get("step_voltage", {}).get("E_step_V") if isinstance(data, dict) else None)
+            or (data.get("E_step_V") if isinstance(data, dict) else None)
+        )
+        e_step_allow = (
+            actual_vals.get("e_step_allowable_v")
+            or res.get("e_step_allowable_v")
+            or (data.get("allowable_limits", {}).get("E_step_allowable_V") if isinstance(data, dict) else None)
+            or (data.get("E_step_allowable_V") if isinstance(data, dict) else None)
+        )
+
+        missing_grid_params = []
+        for name, val in [
+            ("E_mesh_V", e_mesh),
+            ("E_touch_allowable_V", e_touch_allow),
+            ("E_touch_perimeter_V", e_touch_perim),
+            ("E_step_V", e_step),
+            ("E_step_allowable_V", e_step_allow),
+        ]:
+            if val is None or not math.isfinite(float(val)) or float(val) <= 0:
+                missing_grid_params.append(name)
+
+        if missing_grid_params:
+            return {
+                "capability_id": "earth_grid",
+                "actual_values": None,
+                "units": "V",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 80-2013 Substation Grounding Safety Criteria",
+                "expected_tolerance": "E_mesh <= E_touch_allowable, E_touch_perim <= E_touch_allowable, E_step <= E_step_allowable",
+                "measured_deviation": "N/A",
+                "validation_result": "FAIL",
+                "reason": f"Missing or non-positive safety parameters: {', '.join(missing_grid_params)}",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
+
+        e_mesh_f = float(e_mesh)
+        e_touch_allow_f = float(e_touch_allow)
+        e_touch_perim_f = float(e_touch_perim)
+        e_step_f = float(e_step)
+        e_step_allow_f = float(e_step_allow)
+
+        mesh_safe = (e_mesh_f <= e_touch_allow_f)
+        touch_safe = (e_touch_perim_f <= e_touch_allow_f)
+        step_safe = (e_step_f <= e_step_allow_f)
+
+        if not (mesh_safe and touch_safe and step_safe):
+            return {
+                "capability_id": "earth_grid",
+                "actual_values": {
+                    "e_mesh_v": round(e_mesh_f, 2),
+                    "e_touch_allowable_v": round(e_touch_allow_f, 2),
+                    "e_touch_perimeter_v": round(e_touch_perim_f, 2),
+                    "e_step_v": round(e_step_f, 2),
+                    "e_step_allowable_v": round(e_step_allow_f, 2),
+                    "actual_comparison_outcomes": {
+                        "e_mesh_safe": mesh_safe,
+                        "e_touch_safe": touch_safe,
+                        "e_step_safe": step_safe,
+                    },
+                    "safety_status": "UNSAFE_LIMITS_EXCEEDED",
+                },
+                "units": "V",
+                "solver_state": "failed",
+                "validation_category": "UNVERIFIED",
+                "numerical_reference": "IEEE 80-2013 Substation Grounding Safety Criteria",
+                "expected_tolerance": "E_mesh <= E_touch_allowable, E_touch_perim <= E_touch_allowable, E_step <= E_step_allowable",
+                "measured_deviation": f"Safety criteria violation (mesh_safe={mesh_safe}, touch_safe={touch_safe}, step_safe={step_safe})",
+                "validation_result": "FAIL",
+                "reason": "One or more voltages exceed IEEE 80 allowable thresholds",
+                "runtime_sha": None,
+                "harness_sha": None,
+                "study_reference": study_ref,
+            }
+
+        actual = {
+            "e_mesh_v": round(e_mesh_f, 2),
+            "e_touch_allowable_v": round(e_touch_allow_f, 2),
+            "e_touch_perimeter_v": round(e_touch_perim_f, 2),
+            "e_step_v": round(e_step_f, 2),
+            "e_step_allowable_v": round(e_step_allow_f, 2),
+            "actual_comparison_outcomes": {
+                "e_mesh_safe": True,
+                "e_touch_safe": True,
+                "e_step_safe": True,
+            },
+            "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
+        }
+        return {
+            "capability_id": "earth_grid",
+            "actual_values": actual,
+            "units": "V",
+            "solver_state": "completed",
+            "validation_category": "ENGINEERING_INVARIANTS_PASS",
+            "numerical_reference": "IEEE 80-2013 Substation Grounding Safety Criteria",
+            "expected_tolerance": "E_mesh <= E_touch_allowable, E_touch_perim <= E_touch_allowable, E_step <= E_step_allowable",
+            "measured_deviation": f"Mesh ({actual['e_mesh_v']}V <= {actual['e_touch_allowable_v']}V), Touch ({actual['e_touch_perimeter_v']}V <= {actual['e_touch_allowable_v']}V), Step ({actual['e_step_v']}V <= {actual['e_step_allowable_v']}V)",
+            "validation_result": "PASS",
+            "reason": "Earth grid mesh, perimeter touch, and step voltages all within IEEE 80 allowable limits",
+            "runtime_sha": None,
+            "harness_sha": None,
+            "study_reference": study_ref,
+        }
+
     # Default platform capability record
     actual_vals = {k: v for k, v in res.items() if k not in ("valid", "compliance", "evidence_category", "reason")}
     is_valid = bool(res.get("valid", False))
