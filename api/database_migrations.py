@@ -61,8 +61,10 @@ async def run_alembic_startup_gate() -> None:
 
     Fails closed in production/staging if migrations fail to apply.
     """
-    env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
-    is_prod = env in ("production", "staging", "prod")
+    from api.environment import get_environment, is_production_environment
+
+    env = get_environment(default="production")
+    is_prod = is_production_environment()
 
     try:
         await asyncio.to_thread(run_upgrade_head_sync)

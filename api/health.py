@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from api._messages import ISO_8601_UTC_FMT
+from api.environment import get_environment, is_production_environment
 from core.bootstrap import (
     _failed_count,
     _metrics_lock,
@@ -87,7 +88,7 @@ async def healthz() -> Dict[str, str]:
     """Lightweight liveness probe (no heavy initialization)."""
     return {
         "status": "ok",
-        "environment": os.getenv("ENVIRONMENT", "development"),
+        "environment": get_environment(),
     }
 
 
@@ -184,8 +185,7 @@ async def readyz() -> Dict[str, object]:
     # In single-replica production (e.g. HF Space single-container), Redis is optional
     # and in-memory coordination is used. However, if REDIS_URL is configured but
     # unreachable, the probe fails closed (503) in all topologies.
-    _env = os.getenv("ENVIRONMENT", "development").lower()
-    is_prod = _env in ("production", "prod", "staging")
+    is_prod = is_production_environment()
     multi_replica = _deployment_topology_is_multi_replica()
     redis_required = is_prod and multi_replica
 

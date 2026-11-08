@@ -64,6 +64,22 @@ jobs:
           echo "Target commit verified (CI: '${CI_CONCLUSION:-n/a}', Release Gate: '${RELEASE_GATE_STATUS:-n/a}'): $(git log -1 --oneline "$SHA")"
           echo "target_sha=$SHA" >> "$GITHUB_OUTPUT"
 
+      - name: Verify Database Migration Compatibility Gate
+        env:
+          SHA: ${{ github.event.inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          echo "Evaluating database schema compatibility for rollback to $SHA..."
+          
+          # Check whether target SHA contains migration 019 (hash invitation tokens)
+          if ! git cat-file -e "$SHA:migrations/versions/019_hash_invitation_tokens.py" 2>/dev/null; then
+            echo "::error::Target rollback SHA $SHA precedes Schema 019 (019_hash_invitation_tokens.py)."
+            echo "::error::Rolling back to this application commit would break against current database schema without an approved down-migration or backup restore plan."
+            echo "::error::Fail closed to prevent application runtime database errors (undefined column 'token')."
+            exit 1
+          fi
+          echo "Target commit includes Schema 019: database schema compatibility confirmed."
+
   dispatch-cd:
     name: "Dispatch CD Pipeline with Target SHA"
     needs: [validate]
@@ -100,46 +116,63 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Probe HF Space /healthz and runtime SHA
+      - name: Verify Live Runtime Identity, Readiness, and Security Post-Rollback
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           WANT_SHA: ${{ needs.validate.outputs.target_sha }}
         run: |
           set -euo pipefail
-          # 1) Verify runtime SHA on HuggingFace Space
           python - <<'PY'
-          import os, sys, urllib.request, json
-          token = os.environ.get("HF_TOKEN", "")
-          headers = {"Authorization": "Bearer " + token} if token else {}
-          req = urllib.request.Request(
-              "https://huggingface.co/api/spaces/ahmdelbaz28/AhmedETAP-Platform",
-              headers=headers
-          )
-          try:
-              meta = json.load(urllib.request.urlopen(req))
-              deployed = (meta.get("runtime") or {}).get("sha") or ""
-              want = os.environ["WANT_SHA"]
-              print(f"Space deployed SHA={deployed}, target want={want}")
-              if want[:7] not in deployed:
-                  print("WARNING: HF Space runtime metadata may still be updating...")
-          except Exception as e:
-              print(f"Notice: Space metadata check note: {e}")
-          PY
+          import json, os, sys, time, urllib.request
 
-          # 2) Health probe on real app /healthz
-          echo "Probing /healthz..."
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' \
-              https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz) || code="000"
-            if [ "$code" = "200" ]; then
-              echo "Production /healthz is healthy (HTTP 200) after ${i}0s."
-              exit 0
-            fi
-            echo "Attempt $i: /healthz -> $code. Retrying in 10s..."
-            sleep 10
-          done
-          echo "::error::Production /healthz failed to respond with 200 within 5 minutes"
-          exit 1
+          want_sha = os.environ["WANT_SHA"].strip().lower()
+          base_url = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
+          max_attempts = 30
+          verified_sha = False
+          verified_ready = False
+
+          for i in range(1, max_attempts + 1):
+              print(f"[Attempt {i}/{max_attempts}] Checking live deployment status...")
+              try:
+                  req_ver = urllib.request.Request(f"{base_url}/version", headers={"User-Agent": "RollbackVerifier/1.0"})
+                  with urllib.request.urlopen(req_ver, timeout=10) as resp:
+                      if resp.status == 200:
+                          data = json.loads(resp.read().decode())
+                          live_sha = str(data.get("commit_sha", "")).strip().lower()
+                          print(f"  /version commit_sha: {live_sha} (want: {want_sha})")
+                          if live_sha == want_sha:
+                              verified_sha = True
+                          else:
+                              print(f"  Live SHA mismatch: {live_sha} != {want_sha}. Retrying...")
+              except Exception as exc:
+                  print(f"  /version probe error: {exc}")
+
+              try:
+                  req_ready = urllib.request.Request(f"{base_url}/readyz", headers={"User-Agent": "RollbackVerifier/1.0"})
+                  with urllib.request.urlopen(req_ready, timeout=10) as resp:
+                      if resp.status == 200:
+                          rdata = json.loads(resp.read().decode())
+                          is_ready = rdata.get("ready") is True or rdata.get("status") == "ready"
+                          db_status = str(rdata.get("checks", {}).get("db") or rdata.get("database") or "").lower()
+                          print(f"  /readyz status: ready={is_ready}, db={db_status}")
+                          if is_ready and "ok" in db_status:
+                              verified_ready = True
+              except Exception as exc:
+                  print(f"  /readyz probe error: {exc}")
+
+              if verified_sha and verified_ready:
+                  print("Rollback verification successful: Runtime SHA matched and /readyz confirmed healthy!")
+                  sys.exit(0)
+
+              time.sleep(10)
+
+          if not verified_sha:
+              print(f"FATAL: Rollback failed: Live application commit_sha did not match target {want_sha} within timeout.", file=sys.stderr)
+              sys.exit(1)
+          if not verified_ready:
+              print("FATAL: Rollback failed: Live /readyz did not report healthy state within timeout.", file=sys.stderr)
+              sys.exit(1)
+          PY
 
   notify:
     name: "Notify Rollback Status"

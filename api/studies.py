@@ -265,7 +265,7 @@ def _extract_trusted_identity(
     if user_id and tenant_id and (req is None or getattr(req, "state", None) is None):
         return str(user_id).strip(), str(tenant_id).strip(), "engineer"
 
-    if auth_disabled_allowed() or not is_production_environment():
+    if auth_disabled_allowed():
         return (
             user_id or "service_principal:dev_test",
             tenant_id
