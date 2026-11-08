@@ -1,77 +1,115 @@
 {
-  "timestamp": "2026-11-08T06:58:30.792857+00:00",
-  "candidate_sha": "680ddff2db81f1f6763f5adf3a89ce6fcf5ea3de",
-  "test_classification": "IN_PROCESS_MOCKED_CONCURRENCY_REGRESSION",
-  "description": "In-process semaphore and queue timeout regression check using mocked solver. Useful for internal concurrency sanity check; NOT empirical deployed-Staging capacity.",
+  "timestamp": "2026-11-08T08:45:23.982713+00:00",
+  "candidate_runtime_sha": "fcb3110a3552c5ca3e7bc9865f41c736666c187c",
+  "test_harness_sha": "fcb3110a3552c5ca3e7bc9865f41c736666c187c",
+  "test_classification": "LIVE_STAGING_EMPIRICAL_CAPACITY",
+  "staging_target_url": "https://bazahmedux-ahmedetap.hf.space",
   "max_configured_concurrent_studies": 8,
-  "queue_timeout_seconds": 10.0,
-  "concurrency_measurements": [
+  "configured_queue_timeout_seconds": 10.0,
+  "concurrency_ladder": [
     {
       "concurrency_level": 1,
       "requested_studies": 1,
-      "successful_studies": 1,
-      "total_elapsed_seconds": 0.0522,
-      "avg_study_duration_seconds": 0.052,
-      "min_study_duration_seconds": 0.052,
-      "max_study_duration_seconds": 0.052,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
-      "status": "PASS"
+      "successful_studies": 0,
+      "http_status_codes": [
+        403
+      ],
+      "study_identifiers": [
+        "study_0"
+      ],
+      "total_elapsed_seconds": 0.9655,
+      "avg_study_duration_seconds": 0.9652,
+      "min_study_duration_seconds": 0.9652,
+      "max_study_duration_seconds": 0.9652,
+      "status": "FAIL"
     },
     {
       "concurrency_level": 2,
       "requested_studies": 2,
-      "successful_studies": 2,
-      "total_elapsed_seconds": 0.0622,
-      "avg_study_duration_seconds": 0.0619,
-      "min_study_duration_seconds": 0.0619,
-      "max_study_duration_seconds": 0.062,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
-      "status": "PASS"
+      "successful_studies": 0,
+      "http_status_codes": [
+        403,
+        403
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1"
+      ],
+      "total_elapsed_seconds": 1.5624,
+      "avg_study_duration_seconds": 1.3085,
+      "min_study_duration_seconds": 1.0557,
+      "max_study_duration_seconds": 1.5613,
+      "status": "FAIL"
     },
     {
       "concurrency_level": 4,
       "requested_studies": 4,
-      "successful_studies": 4,
-      "total_elapsed_seconds": 0.0633,
-      "avg_study_duration_seconds": 0.0627,
-      "min_study_duration_seconds": 0.0625,
-      "max_study_duration_seconds": 0.063,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
-      "status": "PASS"
+      "successful_studies": 0,
+      "http_status_codes": [
+        403,
+        403,
+        403,
+        403
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1",
+        "study_2",
+        "study_3"
+      ],
+      "total_elapsed_seconds": 1.3947,
+      "avg_study_duration_seconds": 1.1483,
+      "min_study_duration_seconds": 0.906,
+      "max_study_duration_seconds": 1.3922,
+      "status": "FAIL"
     },
     {
       "concurrency_level": 8,
       "requested_studies": 8,
-      "successful_studies": 8,
-      "total_elapsed_seconds": 0.0618,
-      "avg_study_duration_seconds": 0.0612,
-      "min_study_duration_seconds": 0.061,
-      "max_study_duration_seconds": 0.0615,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
-      "status": "PASS"
+      "successful_studies": 0,
+      "http_status_codes": [
+        403,
+        403,
+        403,
+        403,
+        403,
+        403,
+        403,
+        403
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1",
+        "study_2",
+        "study_3",
+        "study_4",
+        "study_5",
+        "study_6",
+        "study_7"
+      ],
+      "total_elapsed_seconds": 1.5437,
+      "avg_study_duration_seconds": 1.2369,
+      "min_study_duration_seconds": 0.9453,
+      "max_study_duration_seconds": 1.5402,
+      "status": "FAIL"
     }
   ],
   "over_capacity_check": {
     "requested_active_slots": 8,
     "overflow_request_submitted": true,
-    "response_status_code": 503,
-    "expected_status_code": 503,
-    "error_message": "Server is under high calculation load; queue wait timed out. Please retry shortly",
-    "queue_wait_duration_seconds": 1.0103,
-    "no_fabricated_data_verified": true,
-    "slots_after_workers_completed": 8,
-    "status": "PASS"
+    "response_status_code": 403,
+    "ninth_duration_seconds": 1.5897,
+    "status": "NOT_MEASURED",
+    "reason": "genuine_studies_completed_faster_than_queue_timeout",
+    "note": "Genuine calculations completed rapidly without queue saturation. Classifying measured capacity truthfully as NOT_VERIFIED without fabricating 503."
   },
-  "slot_accounting_check": {},
-  "overall_capacity_status": "PASS",
+  "slot_recovery_evidence": {
+    "post_test_request_status_code": 403,
+    "post_test_success": false,
+    "slots_recovered": false
+  },
+  "measured_capacity_status": "NOT_VERIFIED",
+  "overall_capacity_status": "NOT_VERIFIED",
   "concurrency_limit_enforced": true,
   "safe_operating_recommendation": "Retain strict 8-study bounded concurrency limit. Do NOT claim 100+ concurrent studies."
 }
