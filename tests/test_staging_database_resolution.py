@@ -119,6 +119,8 @@ async def test_readyz_enforces_staging_pg_and_project_ref(monkeypatch):
 
     # 1. SQLite in staging -> HTTP 503, ready=False
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("STAGING_DATABASE_URL", "sqlite+aiosqlite:///./data/app.db")
     with patch("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "sqlite"})):
         resp = client.get("/readyz")
