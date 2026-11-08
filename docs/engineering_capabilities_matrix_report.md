@@ -1,13 +1,13 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-05T11:20:46.066269+00:00`
-- **Audit Run End:** `2026-11-05T11:25:26.092430+00:00`
-- **Candidate Release SHA:** `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923`
-- **Tested Source Revision (SHA):** `5ed1d61625b54c6c5934faea7ae92bb289e6b1c3`
-- **Report Generation Source SHA:** `5ed1d61625b54c6c5934faea7ae92bb289e6b1c3`
+- **Audit Run Start:** `2026-11-08T08:58:08.980958+00:00`
+- **Audit Run End:** `2026-11-08T09:03:21.445101+00:00`
+- **Candidate Release SHA:** `fcb3110a3552c5ca3e7bc9865f41c736666c187c`
+- **Tested Source Revision (SHA):** `fcb3110a3552c5ca3e7bc9865f41c736666c187c`
+- **Report Generation Source SHA:** `fcb3110a3552c5ca3e7bc9865f41c736666c187c`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `fcb3110a3552c5ca3e7bc9865f41c736666c187c`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `fcb3110a3552c5ca3e7bc9865f41c736666c187c`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
@@ -17,8 +17,8 @@
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `4482f8bbbbd8eed9c66e84e4b9aed55e5e1ae923` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `fcb3110a3552c5ca3e7bc9865f41c736666c187c` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `fcb3110a3552c5ca3e7bc9865f41c736666c187c` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -61,7 +61,7 @@
 | 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (SAFETY_LIMITS_CHECK_PASSED) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 11 | `renewable_integration` | `production_study` | IEEE 1547-2018 Clause 5 & 6 / IEEE  (IEEE 1547-2018) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 12 | `battery_storage` | `production_study` | IEC 62933-1:2018 / IEC 62933-2-1:20 (IEC 62933-2-1:2017) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 13 | `scada` | `policy_gated` | IEC 61850 (SCADA data mapping and s (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **EXPECTED_POLICY_BLOCK** (HTTP 403) | **EXPECTED_POLICY_BLOCK** (HTTP 403) | `EXPECTED_POLICY_BLOCK` |
