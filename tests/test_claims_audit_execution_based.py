@@ -3,7 +3,7 @@ tests/test_claims_audit_execution_based.py — Unit Tests for Execution-Based Cl
 
 Validates that scripts/claims_audit.py strictly enforces empirical execution evidence
 and rejects benchmark-file-existence shortcuts, failed validations, SHA mismatches,
-missing actual values, missing units, and textual guidance masquerading as empirical passes.
+missing actual values, missing units, missing per-record SHAs, and incomplete Earth Grid evidence.
 """
 
 from __future__ import annotations
@@ -71,14 +71,22 @@ def _build_valid_matrix_fixture(
                     "actual_values": {
                         "e_mesh_v": 283.56,
                         "e_touch_allowable_v": 905.21,
+                        "e_touch_perimeter_v": 641.30,
+                        "e_step_v": 93.84,
+                        "e_step_allowable_v": 2954.73,
+                        "actual_comparison_outcomes": {
+                            "e_mesh_safe": True,
+                            "e_touch_safe": True,
+                            "e_step_safe": True,
+                        },
                         "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
                     },
                     "units": "V",
                     "solver_state": "completed",
                     "validation_category": "ENGINEERING_INVARIANTS_PASS",
-                    "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable)",
-                    "expected_tolerance": "Mesh voltage <= Allowable touch voltage",
-                    "measured_deviation": "Mesh 283.56V <= Allowable touch 905.21V",
+                    "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable, E_touch_perimeter <= E_touch_allowable, E_step <= E_step_allowable)",
+                    "expected_tolerance": "Mesh/Touch <= Allowable touch voltage; Step <= Allowable step voltage",
+                    "measured_deviation": "Mesh 283.56V <= TouchAllow 905.21V (Margin: 621.65V); Step 93.84V <= StepAllow 2954.73V (Margin: 2860.89V)",
                     "validation_result": "PASS",
                     "runtime_sha": runtime_sha,
                     "harness_sha": harness_sha,
@@ -223,7 +231,6 @@ def test_claims_audit_passes_when_all_execution_records_valid():
 def test_claims_audit_fails_when_benchmark_file_exists_but_no_execution_record():
     """Requirement 1: Existing benchmark file with no execution record must fail (no file.is_file() shortcut)."""
     matrix = _build_valid_matrix_fixture()
-    # Remove load_flow capability record entirely
     matrix["capabilities"] = [c for c in matrix["capabilities"] if c["capability_id"] != "load_flow"]
 
     summary = audit_claims(matrix_data=matrix, strict=True)
@@ -238,7 +245,6 @@ def test_claims_audit_fails_when_benchmark_file_exists_but_no_execution_record()
 def test_claims_audit_fails_when_capability_record_missing():
     """Requirement 2: Missing capability record in matrix causes UNVERIFIED verdict and nonzero error count."""
     matrix = _build_valid_matrix_fixture()
-    # Remove short_circuit record
     matrix["capabilities"] = [c for c in matrix["capabilities"] if c["capability_id"] != "short_circuit"]
 
     summary = audit_claims(matrix_data=matrix, strict=True)
@@ -384,3 +390,142 @@ def test_claims_audit_textual_reference_only_never_grants_numerical_or_engineeri
             assert r.validation_result == "UNVERIFIED"
             assert r.audit_verdict == "TEST_REFERENCE_PRESENT"
             assert r.benchmark_status not in ("NUMERICAL_BENCHMARK_MATCH", "ENGINEERING_INVARIANTS_PASS")
+
+
+def test_claims_audit_fails_when_record_omits_runtime_sha():
+    """Task 2: Record missing runtime_sha must cause strict audit failure (no fallback to matrix metadata)."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "load_flow":
+            c["validation_record"]["runtime_sha"] = None
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.stale_or_mismatched_sha_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 3002")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "Missing runtime_sha" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_record_omits_harness_sha():
+    """Task 2: Record missing harness_sha must cause strict audit failure (no fallback to matrix metadata)."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            c["validation_record"]["harness_sha"] = None
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.stale_or_mismatched_sha_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 80")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "Missing harness_sha" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_metadata_has_sha_but_record_omits_it():
+    """Task 2: Valid metadata SHAs must NOT fall back onto records omitting their own SHAs."""
+    matrix = _build_valid_matrix_fixture(
+        runtime_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        harness_sha="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    )
+    # Ensure audit_metadata has valid SHAs
+    assert matrix["audit_metadata"]["candidate_release_sha"] == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    # But strip SHA from one execution record
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "motor_starting":
+            c["validation_record"]["runtime_sha"] = None
+
+    summary = audit_claims(
+        matrix_data=matrix,
+        expected_runtime_sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        expected_harness_sha="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        strict=True,
+    )
+    assert summary.stale_or_mismatched_sha_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 399")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "Missing runtime_sha in execution record" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_earth_grid_touch_perimeter_missing():
+    """Task 2: Earth Grid record missing actual perimeter touch voltage must be rejected."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            del c["validation_record"]["actual_values"]["e_touch_perimeter_v"]
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.missing_evidence_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 80")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "e_touch_perimeter_v" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_earth_grid_step_voltage_missing():
+    """Task 2: Earth Grid record missing actual step voltage must be rejected."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            del c["validation_record"]["actual_values"]["e_step_v"]
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.missing_evidence_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 80")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "e_step_v" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_earth_grid_allowable_step_missing():
+    """Task 2: Earth Grid record missing allowable step voltage must be rejected."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            del c["validation_record"]["actual_values"]["e_step_allowable_v"]
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.missing_evidence_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 80")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "e_step_allowable_v" in r.rejection_reason
+
+
+def test_claims_audit_fails_when_earth_grid_comparisons_missing_or_false():
+    """Task 2: Earth Grid record with missing or failed comparison outcomes must be rejected."""
+    # Case A: comparison outcomes dict missing
+    matrix_a = _build_valid_matrix_fixture()
+    for c in matrix_a["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            del c["validation_record"]["actual_values"]["actual_comparison_outcomes"]
+
+    summary_a = audit_claims(matrix_data=matrix_a, strict=True)
+    assert summary_a.missing_evidence_count >= 1
+    r_a = next(r for r in summary_a.results if r.standard_name == "IEEE 80")
+    assert r_a.benchmark_status == "UNVERIFIED"
+
+    # Case B: one comparison outcome is False
+    matrix_b = _build_valid_matrix_fixture()
+    for c in matrix_b["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            c["validation_record"]["actual_values"]["actual_comparison_outcomes"]["e_mesh_safe"] = False
+
+    summary_b = audit_claims(matrix_data=matrix_b, strict=True)
+    assert summary_b.missing_evidence_count >= 1
+    r_b = next(r for r in summary_b.results if r.standard_name == "IEEE 80")
+    assert r_b.benchmark_status == "UNVERIFIED"
+
+
+def test_claims_audit_fails_when_caller_claims_pass_with_incomplete_earth_grid_data():
+    """Task 2: Caller-supplied validation_result='PASS' is rejected if safety operands are incomplete."""
+    matrix = _build_valid_matrix_fixture()
+    for c in matrix["capabilities"]:
+        if c["capability_id"] == "earth_grid":
+            # Caller says PASS, but stripped step voltage
+            c["validation_record"]["validation_result"] = "PASS"
+            c["validation_record"]["actual_values"] = {
+                "e_mesh_v": 283.56,
+                "e_touch_allowable_v": 905.21,
+            }
+
+    summary = audit_claims(matrix_data=matrix, strict=True)
+    assert summary.missing_evidence_count >= 1
+    r = next(r for r in summary.results if r.standard_name == "IEEE 80")
+    assert r.benchmark_status == "UNVERIFIED"
+    assert "Missing required Earth Grid fields" in r.rejection_reason

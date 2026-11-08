@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -648,10 +649,70 @@ def audit_claims(
                 )
                 continue
 
-            # Rule 9 & 10: Provenance checks
-            rec_runtime = vrec.get("runtime_sha") or meta.get("candidate_release_sha")
-            rec_harness = vrec.get("harness_sha") or meta.get("verification_harness_sha")
-            if declared_runtime_sha and rec_runtime and rec_runtime != declared_runtime_sha:
+            # Rule 9 & 10: Provenance checks — require explicit per-record SHAs (no metadata fallback)
+            rec_runtime = vrec.get("runtime_sha")
+            rec_harness = vrec.get("harness_sha")
+            if not rec_runtime:
+                stale_or_mismatched_sha_count += 1
+                results.append(
+                    StandardAuditResult(
+                        standard_name=std_name,
+                        claim_count=len(claim_list),
+                        test_reference_count=len(test_files),
+                        source_files=src_files,
+                        test_files=test_files,
+                        text_coverage_status=text_status,
+                        benchmark_status="UNVERIFIED",
+                        benchmark_file=bench_file,
+                        tolerance_pct=binfo.get("tolerance_pct"),
+                        max_error_pct=binfo.get("max_error_pct"),
+                        audit_verdict="UNVERIFIED",
+                        notes=f"Missing runtime_sha in execution record for {cap_id}",
+                        actual_output=actual_vals,
+                        expected_reference=num_ref,
+                        units=units_val,
+                        tolerance=exp_tol,
+                        measured_deviation=dev_val,
+                        validation_result="UNVERIFIED",
+                        runtime_sha=None,
+                        harness_sha=rec_harness,
+                        evidence_category=cat,
+                        rejection_reason=f"Missing runtime_sha in execution record for {cap_id}",
+                    )
+                )
+                continue
+
+            if not rec_harness:
+                stale_or_mismatched_sha_count += 1
+                results.append(
+                    StandardAuditResult(
+                        standard_name=std_name,
+                        claim_count=len(claim_list),
+                        test_reference_count=len(test_files),
+                        source_files=src_files,
+                        test_files=test_files,
+                        text_coverage_status=text_status,
+                        benchmark_status="UNVERIFIED",
+                        benchmark_file=bench_file,
+                        tolerance_pct=binfo.get("tolerance_pct"),
+                        max_error_pct=binfo.get("max_error_pct"),
+                        audit_verdict="UNVERIFIED",
+                        notes=f"Missing harness_sha in execution record for {cap_id}",
+                        actual_output=actual_vals,
+                        expected_reference=num_ref,
+                        units=units_val,
+                        tolerance=exp_tol,
+                        measured_deviation=dev_val,
+                        validation_result="UNVERIFIED",
+                        runtime_sha=rec_runtime,
+                        harness_sha=None,
+                        evidence_category=cat,
+                        rejection_reason=f"Missing harness_sha in execution record for {cap_id}",
+                    )
+                )
+                continue
+
+            if declared_runtime_sha and rec_runtime != declared_runtime_sha:
                 stale_or_mismatched_sha_count += 1
                 results.append(
                     StandardAuditResult(
@@ -681,7 +742,7 @@ def audit_claims(
                 )
                 continue
 
-            if declared_harness_sha and rec_harness and rec_harness != declared_harness_sha:
+            if declared_harness_sha and rec_harness != declared_harness_sha:
                 stale_or_mismatched_sha_count += 1
                 results.append(
                     StandardAuditResult(
@@ -984,10 +1045,147 @@ def audit_claims(
                 )
                 continue
 
-            # Rule 9 & 10: Provenance checks
-            rec_runtime = vrec.get("runtime_sha") or meta.get("candidate_release_sha")
-            rec_harness = vrec.get("harness_sha") or meta.get("verification_harness_sha")
-            if declared_runtime_sha and rec_runtime and rec_runtime != declared_runtime_sha:
+            # Special check for Earth Grid (IEEE 80): require all 5 operands and all 3 comparisons
+            if cap_id == "earth_grid":
+                e_mesh = actual_vals.get("e_mesh_v")
+                e_touch_allow = actual_vals.get("e_touch_allowable_v")
+                e_touch_perim = actual_vals.get("e_touch_perimeter_v")
+                e_step = actual_vals.get("e_step_v")
+                e_step_allow = actual_vals.get("e_step_allowable_v")
+                outcomes = actual_vals.get("actual_comparison_outcomes")
+
+                missing_eg = []
+                if e_mesh is None:
+                    missing_eg.append("e_mesh_v")
+                if e_touch_allow is None:
+                    missing_eg.append("e_touch_allowable_v")
+                if e_touch_perim is None:
+                    missing_eg.append("e_touch_perimeter_v")
+                if e_step is None:
+                    missing_eg.append("e_step_v")
+                if e_step_allow is None:
+                    missing_eg.append("e_step_allowable_v")
+
+                all_finite = False
+                if not missing_eg:
+                    try:
+                        all_finite = all(
+                            isinstance(v, (int, float)) and math.isfinite(float(v))
+                            for v in [e_mesh, e_touch_allow, e_touch_perim, e_step, e_step_allow]
+                        )
+                    except (ValueError, TypeError):
+                        all_finite = False
+
+                comparisons_ok = (
+                    isinstance(outcomes, dict)
+                    and outcomes.get("e_mesh_safe") is True
+                    and outcomes.get("e_touch_safe") is True
+                    and outcomes.get("e_step_safe") is True
+                )
+
+                if missing_eg or not all_finite or not comparisons_ok:
+                    missing_evidence_count += 1
+                    rej = (
+                        f"Missing required Earth Grid fields: {', '.join(missing_eg)}"
+                        if missing_eg
+                        else (
+                            "Non-finite Earth Grid safety values"
+                            if not all_finite
+                            else "Earth Grid actual comparisons missing or failed"
+                        )
+                    )
+                    results.append(
+                        StandardAuditResult(
+                            standard_name=std_name,
+                            claim_count=len(claim_list),
+                            test_reference_count=len(test_files),
+                            source_files=src_files,
+                            test_files=test_files,
+                            text_coverage_status=text_status,
+                            benchmark_status="UNVERIFIED",
+                            benchmark_file=bench_file,
+                            tolerance_pct=iinfo.get("tolerance_pct"),
+                            max_error_pct=iinfo.get("max_error_pct"),
+                            audit_verdict="UNVERIFIED",
+                            notes=f"Incomplete Earth Grid safety evidence: {rej}",
+                            actual_output=actual_vals,
+                            expected_reference=num_ref,
+                            units=units_val,
+                            tolerance=exp_tol,
+                            measured_deviation=dev_val,
+                            validation_result="UNVERIFIED",
+                            runtime_sha=declared_runtime_sha,
+                            harness_sha=declared_harness_sha,
+                            evidence_category=cat,
+                            rejection_reason=rej,
+                        )
+                    )
+                    continue
+
+            # Rule 9 & 10: Provenance checks — require explicit per-record SHAs (no metadata fallback)
+            rec_runtime = vrec.get("runtime_sha")
+            rec_harness = vrec.get("harness_sha")
+            if not rec_runtime:
+                stale_or_mismatched_sha_count += 1
+                results.append(
+                    StandardAuditResult(
+                        standard_name=std_name,
+                        claim_count=len(claim_list),
+                        test_reference_count=len(test_files),
+                        source_files=src_files,
+                        test_files=test_files,
+                        text_coverage_status=text_status,
+                        benchmark_status="UNVERIFIED",
+                        benchmark_file=bench_file,
+                        tolerance_pct=iinfo.get("tolerance_pct"),
+                        max_error_pct=iinfo.get("max_error_pct"),
+                        audit_verdict="UNVERIFIED",
+                        notes=f"Missing runtime_sha in execution record for {cap_id}",
+                        actual_output=actual_vals,
+                        expected_reference=num_ref,
+                        units=units_val,
+                        tolerance=exp_tol,
+                        measured_deviation=dev_val,
+                        validation_result="UNVERIFIED",
+                        runtime_sha=None,
+                        harness_sha=rec_harness,
+                        evidence_category=cat,
+                        rejection_reason=f"Missing runtime_sha in execution record for {cap_id}",
+                    )
+                )
+                continue
+
+            if not rec_harness:
+                stale_or_mismatched_sha_count += 1
+                results.append(
+                    StandardAuditResult(
+                        standard_name=std_name,
+                        claim_count=len(claim_list),
+                        test_reference_count=len(test_files),
+                        source_files=src_files,
+                        test_files=test_files,
+                        text_coverage_status=text_status,
+                        benchmark_status="UNVERIFIED",
+                        benchmark_file=bench_file,
+                        tolerance_pct=iinfo.get("tolerance_pct"),
+                        max_error_pct=iinfo.get("max_error_pct"),
+                        audit_verdict="UNVERIFIED",
+                        notes=f"Missing harness_sha in execution record for {cap_id}",
+                        actual_output=actual_vals,
+                        expected_reference=num_ref,
+                        units=units_val,
+                        tolerance=exp_tol,
+                        measured_deviation=dev_val,
+                        validation_result="UNVERIFIED",
+                        runtime_sha=rec_runtime,
+                        harness_sha=None,
+                        evidence_category=cat,
+                        rejection_reason=f"Missing harness_sha in execution record for {cap_id}",
+                    )
+                )
+                continue
+
+            if declared_runtime_sha and rec_runtime != declared_runtime_sha:
                 stale_or_mismatched_sha_count += 1
                 results.append(
                     StandardAuditResult(
@@ -1017,7 +1215,7 @@ def audit_claims(
                 )
                 continue
 
-            if declared_harness_sha and rec_harness and rec_harness != declared_harness_sha:
+            if declared_harness_sha and rec_harness != declared_harness_sha:
                 stale_or_mismatched_sha_count += 1
                 results.append(
                     StandardAuditResult(
@@ -1136,7 +1334,7 @@ def audit_claims(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit engineering claims with execution-based evidence separation")
     parser.add_argument("--json", action="store_true", help="Output JSON format")
-    parser.add_argument("--strict", action="store_true", help="Fail if any standard lacks verified execution evidence")
+    parser.add_argument("--strict", action="store_true", help="Fail if any execution-based standard lacks verified evidence, fails validation, or has mismatched provenance SHAs")
     parser.add_argument("--matrix", type=str, default=None, help="Path to engineering_capabilities_matrix.json")
     parser.add_argument("--runtime-sha", type=str, default=None, help="Expected candidate release SHA")
     parser.add_argument("--harness-sha", type=str, default=None, help="Expected verification harness SHA")

@@ -208,42 +208,108 @@ def validate_target_project(token: str) -> dict:
         return data
 
 
-def verify_live_alias_bundle(asset_hashes: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+def verify_live_alias_bundle(
+    asset_hashes: Dict[str, Dict[str, Any]],
+    client: Optional[httpx.Client] = None,
+) -> Dict[str, Any]:
     """Verify that the stable Staging alias serves the exact freshly built bundle."""
-    with httpx.Client(timeout=15) as client:
-        resp = client.get(STAGING_URL, headers={"Cache-Control": "no-cache"})
+    own_client = False
+    if client is None:
+        client = httpx.Client(timeout=15)
+        own_client = True
+
+    try:
+        try:
+            resp = client.get(STAGING_URL, headers={"Cache-Control": "no-cache"})
+        except Exception as exc:
+            return {
+                "status_code": 0,
+                "error": f"Failed to connect to staging URL: {exc}",
+                "primary_js_asset": None,
+                "primary_js_matched": False,
+                "alias_serves_fresh_bundle": False,
+            }
+
         if resp.status_code != 200:
-            raise RuntimeError(f"Stable staging URL returned HTTP {resp.status_code}")
+            return {
+                "status_code": resp.status_code,
+                "error": f"Stable staging URL returned HTTP {resp.status_code}",
+                "primary_js_asset": None,
+                "primary_js_matched": False,
+                "alias_serves_fresh_bundle": False,
+            }
+
         html = resp.text
+        # Extract JS script tag from HTML (e.g. /assets/index-....js)
+        js_matches = re.findall(r'src=["\'](/assets/index-[^"\']+\.js)["\']', html)
+        if not js_matches:
+            return {
+                "status_code": 200,
+                "error": "No primary JavaScript asset referenced in live HTML",
+                "primary_js_asset": None,
+                "primary_js_matched": False,
+                "alias_serves_fresh_bundle": False,
+            }
 
-    # Extract JS script tag from HTML (e.g. /assets/index-....js)
-    js_matches = re.findall(r'src=["\'](/assets/index-[^"\']+\.js)["\']', html)
-    primary_js_path = js_matches[0].lstrip("/") if js_matches else None
+        primary_js_path = js_matches[0].lstrip("/")
+        local_index_sha = asset_hashes.get("index.html", {}).get("sha256")
+        live_index_sha = hashlib.sha256(html.encode("utf-8")).hexdigest()
 
-    local_index_sha = asset_hashes.get("index.html", {}).get("sha256")
-    live_index_sha = hashlib.sha256(html.encode("utf-8")).hexdigest()
+        if primary_js_path not in asset_hashes:
+            return {
+                "status_code": 200,
+                "error": f"Live JS asset '{primary_js_path}' not found in freshly generated local manifest",
+                "primary_js_asset": primary_js_path,
+                "primary_js_matched": False,
+                "local_primary_js_sha256": None,
+                "live_primary_js_sha256": None,
+                "local_index_html_sha256": local_index_sha,
+                "live_index_html_sha256": live_index_sha,
+                "alias_serves_fresh_bundle": False,
+            }
 
-    js_matched = False
-    live_js_sha = None
-    if primary_js_path and primary_js_path in asset_hashes:
+        expected_js_sha = asset_hashes[primary_js_path]["sha256"]
         js_url = f"{STAGING_URL}/{primary_js_path}"
-        with httpx.Client(timeout=15) as client:
+        try:
             js_resp = client.get(js_url, headers={"Cache-Control": "no-cache"})
-            if js_resp.status_code == 200:
-                live_js_sha = hashlib.sha256(js_resp.content).hexdigest()
-                expected_js_sha = asset_hashes[primary_js_path]["sha256"]
-                js_matched = (live_js_sha == expected_js_sha)
+        except Exception as exc:
+            return {
+                "status_code": 200,
+                "error": f"Failed to fetch live JS asset: {exc}",
+                "primary_js_asset": primary_js_path,
+                "primary_js_matched": False,
+                "local_primary_js_sha256": expected_js_sha,
+                "live_primary_js_sha256": None,
+                "alias_serves_fresh_bundle": False,
+            }
 
-    return {
-        "status_code": 200,
-        "primary_js_asset": primary_js_path,
-        "primary_js_matched": js_matched,
-        "local_primary_js_sha256": asset_hashes.get(primary_js_path, {}).get("sha256") if primary_js_path else None,
-        "live_primary_js_sha256": live_js_sha,
-        "local_index_html_sha256": local_index_sha,
-        "live_index_html_sha256": live_index_sha,
-        "alias_serves_fresh_bundle": js_matched or (primary_js_path in asset_hashes if primary_js_path else False),
-    }
+        if js_resp.status_code != 200:
+            return {
+                "status_code": js_resp.status_code,
+                "error": f"Live JS asset '{primary_js_path}' returned HTTP {js_resp.status_code}",
+                "primary_js_asset": primary_js_path,
+                "primary_js_matched": False,
+                "local_primary_js_sha256": expected_js_sha,
+                "live_primary_js_sha256": None,
+                "alias_serves_fresh_bundle": False,
+            }
+
+        live_js_sha = hashlib.sha256(js_resp.content).hexdigest()
+        js_matched = (live_js_sha == expected_js_sha)
+
+        return {
+            "status_code": 200,
+            "primary_js_asset": primary_js_path,
+            "primary_js_matched": js_matched,
+            "local_primary_js_sha256": expected_js_sha,
+            "live_primary_js_sha256": live_js_sha,
+            "local_index_html_sha256": local_index_sha,
+            "live_index_html_sha256": live_index_sha,
+            "alias_serves_fresh_bundle": bool(js_matched),
+        }
+    finally:
+        if own_client:
+            client.close()
 
 
 def deploy_staging_vercel(token: str, candidate_sha: str) -> Dict[str, Any]:
@@ -322,7 +388,10 @@ def main() -> int:
     parser.add_argument("--verify-only", action="store_true", help="Only verify existing live staging alias")
     args = parser.parse_args()
 
-    token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip() or "REMOVED"
+    token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip()
+    if not token and not args.verify_only:
+        sys.stderr.write("::error::Missing VERCEL_TOKEN or STAGING_VERCEL_TOKEN environment variable.\n")
+        return 1
     candidate_sha = args.sha or get_current_git_head()
 
     if args.verify_only:
@@ -337,7 +406,9 @@ def main() -> int:
         print(f"  URL                    : {STAGING_URL}")
         print(f"  Primary JS Asset       : {verification.get('primary_js_asset')}")
         print(f"  Primary JS Matched     : {verification.get('primary_js_matched')}")
-        print(f"  Serves Fresh Bundle    : {verification.get('alias_serves_fresh_bundle')}")
+        if not verification.get("alias_serves_fresh_bundle"):
+            sys.stderr.write(f"::error::Live alias verification failed: {verification.get('error', 'bundle mismatch')}\n")
+            return 1
         return 0
 
     try:
