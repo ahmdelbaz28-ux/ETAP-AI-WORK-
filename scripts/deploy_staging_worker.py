@@ -165,7 +165,9 @@ def deploy_staging_worker(
     verify_only: bool = False,
 ) -> Dict[str, Any]:
     """Deploy or verify ahmedetap-staging-proxy with explicit WORKER_BUILD_SHA binding."""
-    token = os.environ.get("CLOUDFLARE_API_TOKEN") or "cfut_hCh87YOrPtnpFP1jrUdkzZO1xSunDGqxtscDI1Mx06885dcc"
+    token = os.environ.get("CLOUDFLARE_API_TOKEN") or os.environ.get("CF_API_TOKEN")
+    if not token and not verify_only:
+        raise RuntimeError("Missing required environment variable: CLOUDFLARE_API_TOKEN")
     clean_origin = validate_origin_url(origin_url)
     worker_build_sha = build_sha or get_current_git_head()
     public_url = f"https://{WORKER_NAME}.{CF_SUBDOMAIN}.workers.dev"
@@ -175,10 +177,9 @@ def deploy_staging_worker(
         raise FileNotFoundError(f"Missing worker source file: {worker_js_path}")
     worker_code = worker_js_path.read_text(encoding="utf-8")
 
-    headers = {"Authorization": f"Bearer {token}"}
-    api_url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/workers/scripts/{WORKER_NAME}"
-
     if not verify_only:
+        headers = {"Authorization": f"Bearer {token}"}
+        api_url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/workers/scripts/{WORKER_NAME}"
         metadata = {
             "main_module": "worker.staging.js",
             "bindings": [
