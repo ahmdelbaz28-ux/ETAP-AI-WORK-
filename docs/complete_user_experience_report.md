@@ -6,12 +6,12 @@
   - Staging Database: Supabase PostgreSQL (`guunodspzhcxpmdwwyjv`)
   - Deployed Staging UI: `https://etap-ai-work-staging.vercel.app` (Vercel Production/Staging Alias)
 - **حساب الفحص التشغيلي (Test Engineer Identity):** `staging_tester@ahmedetap.internal` (Role: `engineer`)
-- **كود التشغيل المنتشر (Deployed Runtime SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
-- **كود النسخة المرشحة (Candidate Release SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
-- **كود بيئة الفحص (Verification Harness SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
-- **كود توليد التقرير (Report Generation Source SHA):** `1e3a8c118f82be4778f015fa8bd5e63f637a0a22`
+- **كود التشغيل المنتشر (Deployed Runtime SHA):** `60135dbbbb649591c8eb8e33fed65b778ad6cc94`
+- **كود النسخة المرشحة (Candidate Release SHA):** `60135dbbbb649591c8eb8e33fed65b778ad6cc94` (المطابقة محققة: `VERIFIED_CANDIDATE_DEPLOYED`)
+- **كود بيئة الفحص (Verification Harness SHA):** `60135dbbbb649591c8eb8e33fed65b778ad6cc94`
+- **كود توليد التقرير (Report Generation Source SHA):** `60135dbbbb649591c8eb8e33fed65b778ad6cc94`
 - **معرف إيداع التقرير (Report Artifact Commit SHA):** `null (N/A — containing commit recorded upon commit)`
-- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `PASS` (1/1 PASSED, 0 SKIPPED)
+- **بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS` (1/1 passed, 0 failed, 0 skipped)
 - **حالة القرار النهائي (Launch Readiness Determination):** **GO** (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)
 
 ---
@@ -38,20 +38,20 @@
 | - بدء تشغيل المحركات (Motor Start) | IEEE 399 (Voltage Dip) | هبوط الجهد وتيار البدء<br>`Voltage Dip = 0.01%` | PASS | PASS | **PASS** |
 | - الاستقرار العابر (Transient Stability) | IEEE 399 (Dynamic Simulation) | محاكاة الاستقرار الديناميكي<br>`CCT = 0.1976s` | PASS | PASS | **PASS** |
 | - تحديد مقاطع الكابلات (Cable Sizing) | IEC 60364 (Ampacity & Drop) | التحقق من سعة التيار وهبوط الجهد<br>`Derated Ampacity = 278.0 A` | PASS | PASS | **PASS** |
-| - شبكة التأريض (Earth Grid) | IEEE 80 (Mesh & Touch Voltage) | حساب جهود الخطوة واللمس<br>`Mesh Voltage = 1164.01 V` | PASS | PASS | **PASS** |
+| - شبكة التأريض (Earth Grid) | IEEE 80 (Mesh & Touch Voltage) | حساب جهود الخطوة واللمس<br>`Mesh Voltage = 283.56 V` | PASS | PASS | **PASS** |
 | - الطاقة المتجددة (Renewables) | IEEE 1547 (PV & Wind Integration) | دمج الطاقة المتجددة<br>`AC Capacity = 8500.0 kW` | PASS | PASS | **PASS** |
 | - تخزين الطاقة (BESS) | IEC 62933 (BESS Sizing & Dispatch) | تحسين حجم وتفريغ البطاريات<br>`Capacity = 409.3 kW / 2273.8 kWh` | PASS | PASS | **PASS** |
 | - خبير ETAP الذكي (ETAP Expert) | ETAP Knowledge Base (Rule-based) | إرشادات المطابقة والضبط | PASS | PASS | **PASS** |
-| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (125 tokens / 1.078s, TTFT: 15.156s) | PASS (125 tokens / 1.125s, TTFT: 13.25s) | **PASS** |
+| **4. المساعد الحواري والتدفق اللحظي** | `POST /api/v1/chat/stream` | HTTP 200 `text/event-stream`, NVIDIA NIM Tokens | PASS (180 tokens / 2.25s, TTFT: 15.109s) | PASS (93 tokens / 0.875s, TTFT: 16.672s) | **PASS** |
 | **5. بوابات الحماية والسياسات** | `POST /api/v1/studies/run`, `/api/v1/chat/stream` | حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403) | PASS (401 & 403 محققة بدقة) | PASS (401 & 403 محققة بدقة) | **PASS** |
-| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | PASS (1/1 PASSED over 77.57s) | N/A (Client Browser) | **PASS** |
+| **6. واجهة المستخدم والمسارات (UI E2E)** | Playwright (`smoke`, `navigation`, `login`, `interactive`) | قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app) | VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS (1/1 passed, 0 failed, 0 skipped over 53.6s) | N/A (Client Browser) | **VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS** |
 
 ---
 
 ## 3. بوابات القبول والقرارات الصارمة (Strict Gates Evaluation)
 
 - **بوابة هوية النشر (Deployment Identity Gate):** `VERIFIED_CANDIDATE_DEPLOYED`
-- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_UI_ACCEPTANCE_PASS` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
+- **بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):** `VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS` (الهدف: `https://etap-ai-work-staging.vercel.app`, المحلي المحظور: `NONE`)
 - **بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):** `PASS` (NVIDIA NIM tokens validated; raw error bodies sanitized)
 - **بوابة عزل قاعدة البيانات (Database Isolation Gate):** `VERIFIED_POSTGRESQL` (`guunodspzhcxpmdwwyjv`)
 - **قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):** **GO**
