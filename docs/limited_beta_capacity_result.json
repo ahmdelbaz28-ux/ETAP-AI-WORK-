@@ -1,77 +1,122 @@
 {
-  "timestamp": "2026-11-08T12:44:22.622411+00:00",
-  "candidate_sha": "0c86310263f34fe73cecc9815b6d30d277752cb3",
-  "test_classification": "IN_PROCESS_MOCKED_CONCURRENCY_REGRESSION",
-  "description": "In-process semaphore and queue timeout regression check using mocked solver. Useful for internal concurrency sanity check; NOT empirical deployed-Staging capacity.",
+  "timestamp": "2026-11-08T13:48:44.588984+00:00",
+  "candidate_runtime_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "test_harness_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "test_classification": "LIVE_STAGING_EMPIRICAL_CAPACITY",
+  "staging_target_url": "https://bazahmedux-ahmedetap.hf.space",
+  "authenticated_session": true,
   "max_configured_concurrent_studies": 8,
-  "queue_timeout_seconds": 10.0,
-  "concurrency_measurements": [
+  "configured_queue_timeout_seconds": 10.0,
+  "concurrency_ladder": [
     {
       "concurrency_level": 1,
       "requested_studies": 1,
       "successful_studies": 1,
-      "total_elapsed_seconds": 0.0643,
-      "avg_study_duration_seconds": 0.0642,
-      "min_study_duration_seconds": 0.0642,
-      "max_study_duration_seconds": 0.0642,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
+      "http_status_codes": [
+        200
+      ],
+      "study_identifiers": [
+        "study_0"
+      ],
+      "total_elapsed_seconds": 4.2925,
+      "avg_study_duration_seconds": 4.2895,
+      "min_study_duration_seconds": 4.2895,
+      "max_study_duration_seconds": 4.2895,
       "status": "PASS"
     },
     {
       "concurrency_level": 2,
       "requested_studies": 2,
       "successful_studies": 2,
-      "total_elapsed_seconds": 0.0633,
-      "avg_study_duration_seconds": 0.063,
-      "min_study_duration_seconds": 0.0629,
-      "max_study_duration_seconds": 0.063,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
+      "http_status_codes": [
+        200,
+        200
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1"
+      ],
+      "total_elapsed_seconds": 4.7097,
+      "avg_study_duration_seconds": 4.4158,
+      "min_study_duration_seconds": 4.1249,
+      "max_study_duration_seconds": 4.7066,
       "status": "PASS"
     },
     {
       "concurrency_level": 4,
       "requested_studies": 4,
       "successful_studies": 4,
-      "total_elapsed_seconds": 0.0618,
-      "avg_study_duration_seconds": 0.0614,
-      "min_study_duration_seconds": 0.0613,
-      "max_study_duration_seconds": 0.0616,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
+      "http_status_codes": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1",
+        "study_2",
+        "study_3"
+      ],
+      "total_elapsed_seconds": 5.4965,
+      "avg_study_duration_seconds": 4.9612,
+      "min_study_duration_seconds": 4.348,
+      "max_study_duration_seconds": 5.4917,
       "status": "PASS"
     },
     {
       "concurrency_level": 8,
       "requested_studies": 8,
       "successful_studies": 8,
-      "total_elapsed_seconds": 0.0622,
-      "avg_study_duration_seconds": 0.0616,
-      "min_study_duration_seconds": 0.0614,
-      "max_study_duration_seconds": 0.0618,
-      "slots_before": 8,
-      "slots_after": 8,
-      "leaked_slots": 0,
+      "http_status_codes": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "study_identifiers": [
+        "study_0",
+        "study_1",
+        "study_2",
+        "study_3",
+        "study_4",
+        "study_5",
+        "study_6",
+        "study_7"
+      ],
+      "total_elapsed_seconds": 5.5911,
+      "avg_study_duration_seconds": 4.96,
+      "min_study_duration_seconds": 4.3406,
+      "max_study_duration_seconds": 5.5856,
       "status": "PASS"
     }
   ],
   "over_capacity_check": {
     "requested_active_slots": 8,
     "overflow_request_submitted": true,
-    "response_status_code": 503,
-    "expected_status_code": 503,
-    "error_message": "Server is under high calculation load; queue wait timed out. Please retry shortly",
-    "queue_wait_duration_seconds": 1.0146,
-    "no_fabricated_data_verified": true,
-    "slots_after_workers_completed": 8,
-    "status": "PASS"
+    "response_status_code": 200,
+    "ninth_duration_seconds": 4.5922,
+    "status": "NOT_MEASURED",
+    "reason": "genuine_studies_completed_faster_than_queue_timeout",
+    "note": "Genuine calculations completed rapidly without queue saturation. Classifying measured capacity truthfully as NOT_VERIFIED without fabricating 503."
   },
-  "slot_accounting_check": {},
-  "overall_capacity_status": "PASS",
+  "slot_recovery_evidence": {
+    "post_test_request_status_code": 200,
+    "post_test_success": true,
+    "slots_recovered": true
+  },
+  "measured_capacity_status": "NOT_VERIFIED",
+  "overall_capacity_status": "NOT_VERIFIED",
   "concurrency_limit_enforced": true,
-  "safe_operating_recommendation": "Retain strict 8-study bounded concurrency limit. Do NOT claim 100+ concurrent studies."
+  "safe_operating_recommendation": "Retain strict 8-study bounded concurrency limit. Do NOT claim 100+ concurrent studies.",
+  "unauthenticated_policy_check": {
+    "tested_endpoint": "/api/v1/studies/run",
+    "http_status_code": 401,
+    "expected_status_code": 401,
+    "unauthenticated_rejected_properly": true
+  }
 }

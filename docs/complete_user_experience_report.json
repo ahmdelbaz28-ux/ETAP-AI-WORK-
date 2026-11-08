@@ -1,14 +1,14 @@
 {
-  "execution_timestamp": "2026-11-03T08:33:59.269445+00:00",
-  "candidate_release_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
-  "tested_source_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
-  "verification_harness_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
-  "report_generation_source_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+  "execution_timestamp": "2026-11-08T14:04:57.444434+00:00",
+  "candidate_release_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "tested_source_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "verification_harness_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "report_generation_source_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
   "report_artifact_commit_sha": null,
   "endpoints": {
     "direct_origin": {
       "target_url": "https://bazahmedux-ahmedetap.hf.space",
-      "timestamp": "2026-11-03T08:33:59.670658+00:00",
+      "timestamp": "2026-11-08T14:04:57.836364+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -19,8 +19,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 423.03,
-                "build_time": "2026-11-03T08:26:58.809807+00:00",
+                "uptime_seconds": 3133.7,
+                "build_time": "2026-11-08T13:12:44.553057+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -38,9 +38,9 @@
                   "db": "ok (postgresql)",
                   "project_ref": "guunodspzhcxpmdwwyjv",
                   "redis": "not_configured_single_replica",
-                  "schema_version": "018_invitations_revoked",
-                  "schema_head": "018_invitations_revoked",
-                  "db_migration_revision": "018_invitations_revoked",
+                  "schema_version": "019_hash_invitation_tokens",
+                  "schema_head": "019_hash_invitation_tokens",
+                  "db_migration_revision": "019_hash_invitation_tokens",
                   "feature_flags": "initialized"
                 }
               }
@@ -49,7 +49,7 @@
               "status_code": 200,
               "data": {
                 "version": "2.1.0",
-                "commit_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+                "commit_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
                 "environment": "staging",
                 "status": "ok"
               }
@@ -93,9 +93,9 @@
               }
             }
           },
-          "deployed_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+          "deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
           "sha_valid_40_hex": true,
-          "candidate_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+          "candidate_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
           "candidate_matches_runtime": true
         },
         "2_authentication": {
@@ -104,7 +104,7 @@
           "user": {
             "email": "staging_tester@ahmedetap.internal",
             "role": "engineer",
-            "tenant_id": null
+            "tenant_id": "00000000-0000-0000-0000-000000000000"
           },
           "csrf_acquired": true,
           "login_status": "AUTHENTICATED"
@@ -115,14 +115,14 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 5.196,
+              "duration_sec": 4.177,
               "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 1.363
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 4.473,
+              "duration_sec": 4.064,
               "compliance": "IEC 60909-0:2016",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.01,
@@ -130,7 +130,7 @@
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 3.897,
+              "duration_sec": 3.819,
               "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
@@ -138,21 +138,21 @@
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 3.902,
+              "duration_sec": 3.813,
               "compliance": "IEC 60255-151",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "relay_points_verified": 4
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 3.646,
+              "duration_sec": 3.808,
               "compliance": "IEEE 519-2022",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "max_thd_pct": 2.02
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 3.862,
+              "duration_sec": 3.818,
               "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.0,
@@ -160,14 +160,14 @@
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 3.932,
+              "duration_sec": 3.826,
               "compliance": "IEEE 399-1997",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "voltage_dip_pct": 0.01
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 3.78,
+              "duration_sec": 3.815,
               "compliance": "IEEE 399-1997",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "cct_s": 0.1976,
@@ -175,28 +175,28 @@
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 3.654,
+              "duration_sec": 3.809,
               "compliance": "IEC 60364-5-52:2009",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "derated_ampacity_a": 278.0
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 3.686,
-              "compliance": "IEEE 80-2013",
+              "duration_sec": 3.803,
+              "compliance": "SAFETY_LIMITS_CHECK_PASSED",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
-              "e_mesh_v": 1164.01
+              "e_mesh_v": 283.56
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 3.917,
+              "duration_sec": 3.812,
               "compliance": "IEEE 1547-2018",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "ac_capacity_kw": 8500.0
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 4.943,
+              "duration_sec": 5.015,
               "compliance": "IEC 62933-2-1:2017",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "power_capacity_kw": 409.3,
@@ -204,7 +204,7 @@
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 3.151,
+              "duration_sec": 3.808,
               "compliance": "IEEE / IEC ETAP KB",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS"
             }
@@ -215,10 +215,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 125,
-          "total_packets": 126,
-          "event_span_sec": 1.078,
-          "first_chunk_sec": 15.156,
+          "delta_events": 180,
+          "total_packets": 181,
+          "event_span_sec": 2.25,
+          "first_chunk_sec": 15.109,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -257,7 +257,7 @@
     },
     "worker_proxy": {
       "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "timestamp": "2026-11-03T08:35:37.945257+00:00",
+      "timestamp": "2026-11-08T14:06:32.816984+00:00",
       "stages": {
         "1_infrastructure": {
           "name": "infrastructure_discovery",
@@ -268,8 +268,8 @@
               "data": {
                 "success": true,
                 "status": "healthy",
-                "uptime_seconds": 521.59,
-                "build_time": "2026-11-03T08:26:58.809807+00:00",
+                "uptime_seconds": 3228.85,
+                "build_time": "2026-11-08T13:12:44.553057+00:00",
                 "version": "2.1.0",
                 "platform": "huggingface-spaces",
                 "agents": 25,
@@ -287,9 +287,9 @@
                   "db": "ok (postgresql)",
                   "project_ref": "guunodspzhcxpmdwwyjv",
                   "redis": "not_configured_single_replica",
-                  "schema_version": "018_invitations_revoked",
-                  "schema_head": "018_invitations_revoked",
-                  "db_migration_revision": "018_invitations_revoked",
+                  "schema_version": "019_hash_invitation_tokens",
+                  "schema_head": "019_hash_invitation_tokens",
+                  "db_migration_revision": "019_hash_invitation_tokens",
                   "feature_flags": "initialized"
                 }
               }
@@ -298,7 +298,7 @@
               "status_code": 200,
               "data": {
                 "version": "2.1.0",
-                "commit_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+                "commit_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
                 "environment": "staging",
                 "status": "ok"
               }
@@ -342,9 +342,9 @@
               }
             }
           },
-          "deployed_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+          "deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
           "sha_valid_40_hex": true,
-          "candidate_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+          "candidate_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
           "candidate_matches_runtime": true
         },
         "2_authentication": {
@@ -353,7 +353,7 @@
           "user": {
             "email": "staging_tester@ahmedetap.internal",
             "role": "engineer",
-            "tenant_id": null
+            "tenant_id": "00000000-0000-0000-0000-000000000000"
           },
           "csrf_acquired": true,
           "login_status": "AUTHENTICATED"
@@ -364,14 +364,14 @@
           "studies": {
             "load_flow": {
               "status": "PASS",
-              "duration_sec": 3.615,
+              "duration_sec": 4.181,
               "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 1.363
             },
             "short_circuit": {
               "status": "PASS",
-              "duration_sec": 4.357,
+              "duration_sec": 4.119,
               "compliance": "IEC 60909-0:2016",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.01,
@@ -379,7 +379,7 @@
             },
             "arc_flash": {
               "status": "PASS",
-              "duration_sec": 3.914,
+              "duration_sec": 4.011,
               "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
@@ -387,21 +387,21 @@
             },
             "protection_coordination": {
               "status": "PASS",
-              "duration_sec": 3.791,
+              "duration_sec": 4.005,
               "compliance": "IEC 60255-151",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "relay_points_verified": 4
             },
             "harmonic_analysis": {
               "status": "PASS",
-              "duration_sec": 3.644,
+              "duration_sec": 4.01,
               "compliance": "IEEE 519-2022",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "max_thd_pct": 2.02
             },
             "optimal_power_flow": {
               "status": "PASS",
-              "duration_sec": 3.578,
+              "duration_sec": 4.046,
               "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.0,
@@ -409,14 +409,14 @@
             },
             "motor_starting": {
               "status": "PASS",
-              "duration_sec": 3.948,
+              "duration_sec": 4.112,
               "compliance": "IEEE 399-1997",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "voltage_dip_pct": 0.01
             },
             "transient_stability": {
               "status": "PASS",
-              "duration_sec": 3.735,
+              "duration_sec": 4.086,
               "compliance": "IEEE 399-1997",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "cct_s": 0.1976,
@@ -424,28 +424,28 @@
             },
             "cable_sizing": {
               "status": "PASS",
-              "duration_sec": 4.031,
+              "duration_sec": 4.009,
               "compliance": "IEC 60364-5-52:2009",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "derated_ampacity_a": 278.0
             },
             "earth_grid": {
               "status": "PASS",
-              "duration_sec": 4.074,
-              "compliance": "IEEE 80-2013",
+              "duration_sec": 4.084,
+              "compliance": "SAFETY_LIMITS_CHECK_PASSED",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
-              "e_mesh_v": 1164.01
+              "e_mesh_v": 283.56
             },
             "renewable_integration": {
               "status": "PASS",
-              "duration_sec": 4.065,
+              "duration_sec": 4.078,
               "compliance": "IEEE 1547-2018",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "ac_capacity_kw": 8500.0
             },
             "battery_storage": {
               "status": "PASS",
-              "duration_sec": 4.311,
+              "duration_sec": 4.981,
               "compliance": "IEC 62933-2-1:2017",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS",
               "power_capacity_kw": 409.3,
@@ -453,7 +453,7 @@
             },
             "etap_expert": {
               "status": "PASS",
-              "duration_sec": 3.916,
+              "duration_sec": 4.075,
               "compliance": "IEEE / IEC ETAP KB",
               "evidence_category": "ENGINEERING_INVARIANTS_PASS"
             }
@@ -464,10 +464,10 @@
           "status": "PASS",
           "http_status": 200,
           "content_type": "text/event-stream; charset=utf-8",
-          "delta_events": 125,
-          "total_packets": 126,
-          "event_span_sec": 1.125,
-          "first_chunk_sec": 13.25,
+          "delta_events": 93,
+          "total_packets": 94,
+          "event_span_sec": 0.875,
+          "first_chunk_sec": 16.672,
           "terminal_event_verified": true,
           "provider_requested": "nvidia",
           "provider_configured": "nvidia",
@@ -505,21 +505,21 @@
       "overall_status": "PASS"
     }
   },
-  "direct_deployed_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
-  "worker_deployed_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
-  "tested_runtime_sha": "1e3a8c118f82be4778f015fa8bd5e63f637a0a22",
+  "direct_deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "worker_deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "tested_runtime_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
   "deployment_identity_verdict": "VERIFIED_CANDIDATE_DEPLOYED",
   "playwright_ui_evidence": {
     "passed_gate": true,
     "status": "PASS",
-    "verdict": "VERIFIED_UI_ACCEPTANCE_PASS",
+    "verdict": "VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS",
     "target_url": "https://etap-ai-work-staging.vercel.app",
     "target_url_resolution": "playwright_config_metadata",
     "deployment_environment": "staging",
     "local_webserver_detected": false,
-    "start_time": "2026-11-03T08:32:13.771Z",
-    "end_time": "2026-11-03T08:33:31.336263+00:00",
-    "duration_seconds": 77.57,
+    "start_time": "2026-11-08T14:03:44.937Z",
+    "end_time": "2026-11-08T14:04:38.538241+00:00",
+    "duration_seconds": 53.6,
     "test_counts": {
       "expected": 1,
       "unexpected": 0,
@@ -531,13 +531,15 @@
     "junit_artifact": "ui\\playwright-results.xml",
     "failure_reasons": [],
     "deployed_build_identity_verified": true,
-    "deployed_build_identity_details": "Deployed bundle /assets/studyCategories-BM5fjX_1.js verified with Arc Flash disclaimer",
-    "deployed_bundle_url": "https://etap-ai-work-staging.vercel.app/assets/studyCategories-BM5fjX_1.js"
+    "deployed_build_identity_details": "Deployed bundle /assets/studyCategories-BLniKqFK.js verified with Arc Flash disclaimer",
+    "deployed_bundle_url": "https://etap-ai-work-staging.vercel.app/assets/studyCategories-BLniKqFK.js",
+    "test_scope": "FOCUSED_CUSTOMER_JOURNEY",
+    "scope_description": "Focused end-to-end customer journey acceptance (1 comprehensive test); verifies authentic user journey without claiming full 38-test baseline suite coverage."
   },
   "ui_gate_passed": true,
-  "ui_gate_verdict": "VERIFIED_UI_ACCEPTANCE_PASS",
-  "execution_end_timestamp": "2026-11-03T08:37:17.394244+00:00",
-  "duration_seconds": 198.12,
+  "ui_gate_verdict": "VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS",
+  "execution_end_timestamp": "2026-11-08T14:08:11.118638+00:00",
+  "duration_seconds": 193.67,
   "all_endpoints_passed": true,
   "deployment_identity_passed": true,
   "all_mandatory_gates_passed": true,

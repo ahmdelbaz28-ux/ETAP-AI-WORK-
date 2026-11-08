@@ -319,6 +319,20 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       .first();
     await expect(runLoadFlowBtn, "Run Study button must be visible on Load Flow page").toBeVisible({ timeout: 20_000 });
 
+    // Enable IEEE 9-Bus benchmark switch if project has no saved model
+    const benchmarkToggle = page
+      .getByRole("switch", { name: "IEEE 9-Bus Benchmark Model" })
+      .or(page.locator('button[role="switch"][aria-label="IEEE 9-Bus Benchmark Model"]'))
+      .or(page.locator('text=IEEE 9-Bus Benchmark Model'))
+      .first();
+    if ((await benchmarkToggle.count()) > 0 && (await benchmarkToggle.isVisible())) {
+      const isChecked = await benchmarkToggle.getAttribute("aria-checked");
+      if (isChecked !== "true") {
+        await benchmarkToggle.click();
+      }
+    }
+    await expect(runLoadFlowBtn, "Run Study button must be enabled once benchmark model is selected").toBeEnabled({ timeout: 10_000 });
+
     // Capture the specific Load Flow computation triggered by this user action
     const loadFlowPromise = page.waitForResponse(
       (res) =>
@@ -424,6 +438,15 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       .or(page.locator('button:has-text("تشغيل الدراسة")'))
       .first();
     await expect(runArcFlashBtn, "Run Study button must be visible on Arc Flash page").toBeVisible({ timeout: 20_000 });
+
+    // Click 'Load Educational Demo Parameters' if present to populate parameters
+    const loadArcFlashDemoBtn = page
+      .locator('button:has-text("Load Educational Demo Parameters")')
+      .first();
+    if ((await loadArcFlashDemoBtn.count()) > 0 && (await loadArcFlashDemoBtn.isVisible())) {
+      await loadArcFlashDemoBtn.click();
+    }
+    await expect(runArcFlashBtn, "Run Study button must be enabled on Arc Flash page").toBeEnabled({ timeout: 10_000 });
 
     // Set up listener for the actual Arc Flash computation API request triggered by user click
     const arcFlashPromise = page.waitForResponse(

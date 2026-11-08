@@ -169,6 +169,8 @@ class TestStagingDatabaseGuards:
         from api.config_prod import validate_production_config
 
         monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.delenv("ENV", raising=False)
+        monkeypatch.delenv("APP_ENV", raising=False)
         monkeypatch.delenv("DATABASE_URL", raising=False)
         monkeypatch.setenv(
             "STAGING_DATABASE_URL",
@@ -185,6 +187,8 @@ class TestStagingDatabaseGuards:
         from api.config_prod import validate_production_config
 
         monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.delenv("ENV", raising=False)
+        monkeypatch.delenv("APP_ENV", raising=False)
         monkeypatch.setenv(
             "DATABASE_URL",
             f"postgresql+asyncpg://postgres.{PROD_SUPABASE_PROJECT_REF}:secret"
@@ -198,6 +202,8 @@ class TestStagingDatabaseGuards:
         from api.config_prod import validate_production_config
 
         monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.delenv("ENV", raising=False)
+        monkeypatch.delenv("APP_ENV", raising=False)
         monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///./data/test.db")
         with pytest.raises(RuntimeError, match="Persistent PostgreSQL required"):
             validate_production_config(require_auth_keys=False)
