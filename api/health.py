@@ -88,7 +88,7 @@ async def healthz() -> Dict[str, str]:
     """Lightweight liveness probe (no heavy initialization)."""
     return {
         "status": "ok",
-        "environment": get_environment(),
+        "environment": get_environment(strict=True),
     }
 
 
@@ -185,6 +185,7 @@ async def readyz() -> Dict[str, object]:
     # In single-replica production (e.g. HF Space single-container), Redis is optional
     # and in-memory coordination is used. However, if REDIS_URL is configured but
     # unreachable, the probe fails closed (503) in all topologies.
+    _env = get_environment(strict=True)
     is_prod = is_production_environment()
     multi_replica = _deployment_topology_is_multi_replica()
     redis_required = is_prod and multi_replica

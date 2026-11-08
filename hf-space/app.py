@@ -184,8 +184,8 @@ async def _startup_auth_fail_closed_check() -> None:
 
     from api.environment import resolve_environment
 
-    env = resolve_environment(default="production")
-    if env not in ("production", "staging", "prod"):
+    env = resolve_environment(default="production", strict=True)
+    if env not in ("production", "staging", "prod", "prd", "stg", "stage"):
         eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
             "HF_API_KEY", ""
         )
