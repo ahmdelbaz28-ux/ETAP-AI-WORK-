@@ -707,6 +707,10 @@ def _build_validation_record(
             actual_vals = {
                 "e_mesh_v": res.get("e_mesh_v"),
                 "e_touch_allowable_v": res.get("e_touch_allowable_v"),
+                "e_touch_perimeter_v": res.get("e_touch_perimeter_v"),
+                "e_step_v": res.get("e_step_v"),
+                "e_step_allowable_v": res.get("e_step_allowable_v"),
+                "actual_comparison_outcomes": res.get("actual_comparison_outcomes"),
                 "safety_status": res.get("safety_status", "NOT_EVALUATED"),
             }
         units_val = "V" if capability == "earth_grid" else res.get("units", "N/A")
@@ -915,35 +919,71 @@ def _build_validation_record(
         }
 
     elif capability == "earth_grid":
-        actual = res.get("actual_values")
+        actual = res.get("actual_values") if isinstance(res.get("actual_values"), dict) else {}
         e_mesh = actual.get("e_mesh_v") if isinstance(actual, dict) else res.get("e_mesh_v")
         e_touch_allow = actual.get("e_touch_allowable_v") if isinstance(actual, dict) else res.get("e_touch_allowable_v")
-        if e_mesh is None or e_touch_allow is None:
+        e_touch_perim = actual.get("e_touch_perimeter_v") if isinstance(actual, dict) else res.get("e_touch_perimeter_v")
+        e_step = actual.get("e_step_v") if isinstance(actual, dict) else res.get("e_step_v")
+        e_step_allow = actual.get("e_step_allowable_v") if isinstance(actual, dict) else res.get("e_step_allowable_v")
+        outcomes = actual.get("actual_comparison_outcomes") if isinstance(actual, dict) else res.get("actual_comparison_outcomes")
+
+        required_vals = [e_mesh, e_touch_allow, e_touch_perim, e_step, e_step_allow]
+        all_numeric_present = all(
+            v is not None and isinstance(v, (int, float)) and math.isfinite(float(v))
+            for v in required_vals
+        )
+        all_comparisons_pass = (
+            isinstance(outcomes, dict)
+            and outcomes.get("e_mesh_safe") is True
+            and outcomes.get("e_touch_safe") is True
+            and outcomes.get("e_step_safe") is True
+        )
+        safety_status_passed = res.get("safety_status") == "SAFETY_LIMITS_CHECK_PASSED"
+
+        if not all_numeric_present or not all_comparisons_pass or not safety_status_passed:
+            missing_names = []
+            if e_mesh is None:
+                missing_names.append("e_mesh_v")
+            if e_touch_allow is None:
+                missing_names.append("e_touch_allowable_v")
+            if e_touch_perim is None:
+                missing_names.append("e_touch_perimeter_v")
+            if e_step is None:
+                missing_names.append("e_step_v")
+            if e_step_allow is None:
+                missing_names.append("e_step_allowable_v")
+            reason_str = (
+                f"Missing required safety values: {', '.join(missing_names)}"
+                if missing_names
+                else "Incomplete safety comparisons or safety limits exceeded in earth grid output"
+            )
             return {
                 "capability_id": "earth_grid",
-                "actual_values": actual,
+                "actual_values": actual if actual else None,
                 "units": "V",
                 "solver_state": "failed",
                 "validation_category": "UNVERIFIED",
-                "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable)",
-                "expected_tolerance": "Mesh voltage <= Allowable touch voltage",
+                "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable, E_touch_perimeter <= E_touch_allowable, E_step <= E_step_allowable)",
+                "expected_tolerance": "Mesh/Touch <= Allowable touch voltage; Step <= Allowable step voltage",
                 "measured_deviation": "N/A",
                 "validation_result": "FAIL",
-                "reason": "Missing mesh voltage or allowable touch voltage in earth grid output",
+                "reason": reason_str,
                 "runtime_sha": None,
                 "harness_sha": None,
                 "study_reference": study_ref,
             }
-        margin_v = round(float(e_touch_allow) - float(e_mesh), 2)
+
+        margin_touch = round(float(e_touch_allow) - float(e_mesh), 2)
+        margin_step = round(float(e_step_allow) - float(e_step), 2)
         return {
             "capability_id": "earth_grid",
             "actual_values": actual,
             "units": "V",
             "solver_state": "completed",
             "validation_category": "ENGINEERING_INVARIANTS_PASS",
-            "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable)",
-            "expected_tolerance": "Mesh voltage <= Allowable touch voltage",
-            "measured_deviation": f"Mesh {e_mesh}V <= Allowable touch {e_touch_allow}V (Margin: {margin_v}V)",
+            "numerical_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable, E_touch_perimeter <= E_touch_allowable, E_step <= E_step_allowable)",
+            "expected_tolerance": "Mesh/Touch <= Allowable touch voltage; Step <= Allowable step voltage",
+            "measured_deviation": f"Mesh {e_mesh}V <= TouchAllow {e_touch_allow}V (Margin: {margin_touch}V); Step {e_step}V <= StepAllow {e_step_allow}V (Margin: {margin_step}V)",
             "validation_result": "PASS",
             "reason": "Safety limits check passed: mesh, touch, and step voltages within allowable IEEE 80 thresholds (numerical limit comparison, not third-party certification)",
             "runtime_sha": None,
@@ -1704,24 +1744,8 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 "safety_status": "NOT_EVALUATED",
                 "validation_category": "UNVERIFIED",
             }
-        e_mesh = mv.get("E_mesh_V") or mv.get("mesh_voltage_v") or mv.get("mesh_voltage")
+        e_mesh_raw = mv.get("E_mesh_V") or mv.get("mesh_voltage_v") or mv.get("mesh_voltage") or data.get("E_mesh_V")
         l_eff = mv.get("L_effective_m") or mv.get("L_total_conductor_m")
-        try:
-            e_mesh_f = float(e_mesh) if e_mesh is not None else None
-        except (ValueError, TypeError):
-            return {
-                "valid": False,
-                "reason": f"Malformed mesh voltage: {e_mesh}",
-                "safety_status": "NOT_EVALUATED",
-                "validation_category": "UNVERIFIED",
-            }
-        if e_mesh_f is None or not math.isfinite(e_mesh_f) or e_mesh_f <= 0:
-            return {
-                "valid": False,
-                "reason": f"Invalid mesh voltage: {e_mesh}",
-                "safety_status": "NOT_EVALUATED",
-                "validation_category": "UNVERIFIED",
-            }
 
         # Allowable limits extraction
         allowable = data.get("allowable_limits") or (
@@ -1741,16 +1765,6 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
             or data.get("E_touch_allowable_V")
             or data.get("allowable_touch_voltage_v")
         )
-        try:
-            touch_allow_f = float(touch_allow_raw) if touch_allow_raw is not None else None
-        except (ValueError, TypeError):
-            return {
-                "valid": False,
-                "reason": f"Malformed allowable touch voltage limit: {touch_allow_raw}",
-                "safety_status": "NOT_EVALUATED",
-                "validation_category": "UNVERIFIED",
-                "e_mesh_v": round(e_mesh_f, 2),
-            }
 
         step_allow_raw = (
             (allowable.get("E_step_allowable_V") if isinstance(allowable, dict) else None)
@@ -1758,32 +1772,20 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
             or (data.get("grid_design", {}).get("step_voltage", {}).get("E_step_allowable_V") if isinstance(data.get("grid_design"), dict) and isinstance(data.get("grid_design", {}).get("step_voltage"), dict) else None)
             or data.get("E_step_allowable_V")
         )
-        try:
-            step_allow_f = float(step_allow_raw) if step_allow_raw is not None else None
-        except (ValueError, TypeError):
-            step_allow_f = None
 
         step_v = data.get("step_voltage") or (
             data.get("grid_design", {}).get("step_voltage")
             if isinstance(data.get("grid_design"), dict)
             else None
         )
-        e_step_raw = step_v.get("E_step_V") if isinstance(step_v, dict) else None
-        try:
-            e_step_f = float(e_step_raw) if e_step_raw is not None else None
-        except (ValueError, TypeError):
-            e_step_f = None
+        e_step_raw = (step_v.get("E_step_V") or step_v.get("step_voltage_v")) if isinstance(step_v, dict) else data.get("E_step_V")
 
         touch_v = data.get("touch_voltage") or (
             data.get("grid_design", {}).get("touch_voltage")
             if isinstance(data.get("grid_design"), dict)
             else None
         )
-        e_touch_raw = touch_v.get("E_touch_perimeter_V") if isinstance(touch_v, dict) else None
-        try:
-            e_touch_f = float(e_touch_raw) if e_touch_raw is not None else None
-        except (ValueError, TypeError):
-            e_touch_f = None
+        e_touch_raw = (touch_v.get("E_touch_perimeter_V") or touch_v.get("E_touch_V") or touch_v.get("touch_voltage_v")) if isinstance(touch_v, dict) else (data.get("E_touch_perimeter_V") or data.get("E_touch_V"))
 
         reported_safety_status = data.get("safety_status") or (
             data.get("safety_verification", {}).get("safety_status")
@@ -1791,34 +1793,115 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
             else None
         )
 
-        actual_vals = {
-            "e_mesh_v": round(e_mesh_f, 2),
-            "e_touch_allowable_v": round(touch_allow_f, 2) if touch_allow_f is not None and math.isfinite(touch_allow_f) else None,
-            "e_touch_perimeter_v": round(e_touch_f, 2) if e_touch_f is not None and math.isfinite(e_touch_f) else None,
-            "e_step_v": round(e_step_f, 2) if e_step_f is not None and math.isfinite(e_step_f) else None,
-            "e_step_allowable_v": round(step_allow_f, 2) if step_allow_f is not None and math.isfinite(step_allow_f) else None,
-        }
+        # 1. Verification of presence for ALL 5 mandatory operands
+        missing_params = []
+        if e_mesh_raw is None:
+            missing_params.append("E_mesh_V")
+        if touch_allow_raw is None:
+            missing_params.append("E_touch_allowable_V")
+        if e_touch_raw is None:
+            missing_params.append("E_touch_perimeter_V")
+        if e_step_raw is None:
+            missing_params.append("E_step_V")
+        if step_allow_raw is None:
+            missing_params.append("E_step_allowable_V")
 
-        # Rule E: If required allowable touch limit is missing or invalid -> NOT_EVALUATED, UNVERIFIED, valid=False
-        if touch_allow_f is None or not math.isfinite(touch_allow_f) or touch_allow_f <= 0:
+        if missing_params:
             return {
                 "valid": False,
-                "reason": "Missing or non-positive allowable touch voltage limit (E_touch_allowable_V) required for IEEE 80 safety verification",
+                "reason": f"Missing required safety parameter(s) for IEEE 80 safety verification: {', '.join(missing_params)}",
                 "safety_status": "NOT_EVALUATED",
                 "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
                 "validation_category": "UNVERIFIED",
-                "actual_values": actual_vals,
-                "e_mesh_v": round(e_mesh_f, 2),
+                "actual_values": {
+                    "e_mesh_v": float(e_mesh_raw) if e_mesh_raw is not None and isinstance(e_mesh_raw, (int, float)) else None,
+                    "e_touch_allowable_v": float(touch_allow_raw) if touch_allow_raw is not None and isinstance(touch_allow_raw, (int, float)) else None,
+                    "e_touch_perimeter_v": float(e_touch_raw) if e_touch_raw is not None and isinstance(e_touch_raw, (int, float)) else None,
+                    "e_step_v": float(e_step_raw) if e_step_raw is not None and isinstance(e_step_raw, (int, float)) else None,
+                    "e_step_allowable_v": float(step_allow_raw) if step_allow_raw is not None and isinstance(step_allow_raw, (int, float)) else None,
+                    "safety_status": "NOT_EVALUATED",
+                },
             }
 
-        # Rule F & A: Numerical comparison checks
-        mesh_safe = e_mesh_f <= touch_allow_f
-        touch_safe = (e_touch_f <= touch_allow_f) if (e_touch_f is not None and math.isfinite(e_touch_f)) else True
-        step_safe = (e_step_f <= step_allow_f) if (e_step_f is not None and step_allow_f is not None and math.isfinite(e_step_f) and math.isfinite(step_allow_f)) else True
-        actual_vals["actual_comparison_outcomes"] = {
-            "e_mesh_safe": mesh_safe,
-            "e_touch_safe": touch_safe,
-            "e_step_safe": step_safe,
+        # 2. Conversion to finite float
+        try:
+            e_mesh_f = float(e_mesh_raw)
+            touch_allow_f = float(touch_allow_raw)
+            e_touch_f = float(e_touch_raw)
+            e_step_f = float(e_step_raw)
+            step_allow_f = float(step_allow_raw)
+        except (ValueError, TypeError) as exc:
+            return {
+                "valid": False,
+                "reason": f"Malformed non-numeric safety parameter in earth grid output: {exc}",
+                "safety_status": "NOT_EVALUATED",
+                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "validation_category": "UNVERIFIED",
+            }
+
+        # Check finiteness
+        for name, val in [
+            ("E_mesh_V", e_mesh_f),
+            ("E_touch_allowable_V", touch_allow_f),
+            ("E_touch_perimeter_V", e_touch_f),
+            ("E_step_V", e_step_f),
+            ("E_step_allowable_V", step_allow_f),
+        ]:
+            if not math.isfinite(val):
+                return {
+                    "valid": False,
+                    "reason": f"Non-finite safety parameter {name}: {val}",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                }
+
+        # 3. Physical acceptability checks:
+        # Actual voltages must be non-negative
+        for name, val in [
+            ("E_mesh_V", e_mesh_f),
+            ("E_touch_perimeter_V", e_touch_f),
+            ("E_step_V", e_step_f),
+        ]:
+            if val < 0.0:
+                return {
+                    "valid": False,
+                    "reason": f"Physically invalid negative voltage for {name}: {val:.2f}V",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                }
+
+        # Allowable limits must be strictly positive
+        for name, val in [
+            ("E_touch_allowable_V", touch_allow_f),
+            ("E_step_allowable_V", step_allow_f),
+        ]:
+            if val <= 0.0:
+                return {
+                    "valid": False,
+                    "reason": f"Physically invalid non-positive allowable safety limit for {name}: {val:.2f}V",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                }
+
+        # 4. Numerical comparisons: ALL THREE must be evaluated (no default True)
+        mesh_safe = (e_mesh_f <= touch_allow_f)
+        touch_safe = (e_touch_f <= touch_allow_f)
+        step_safe = (e_step_f <= step_allow_f)
+
+        actual_vals = {
+            "e_mesh_v": round(e_mesh_f, 2),
+            "e_touch_allowable_v": round(touch_allow_f, 2),
+            "e_touch_perimeter_v": round(e_touch_f, 2),
+            "e_step_v": round(e_step_f, 2),
+            "e_step_allowable_v": round(step_allow_f, 2),
+            "actual_comparison_outcomes": {
+                "e_mesh_safe": mesh_safe,
+                "e_touch_safe": touch_safe,
+                "e_step_safe": step_safe,
+            },
         }
 
         # Check for limit violations
@@ -1831,6 +1914,7 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
                 "validation_category": "UNVERIFIED",
                 "actual_values": actual_vals,
+                "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
                 "e_mesh_v": round(e_mesh_f, 2),
                 "e_touch_allowable_v": round(touch_allow_f, 2),
             }
@@ -1843,6 +1927,7 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
                 "validation_category": "UNVERIFIED",
                 "actual_values": actual_vals,
+                "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
                 "e_mesh_v": round(e_mesh_f, 2),
                 "e_touch_allowable_v": round(touch_allow_f, 2),
                 "e_touch_perimeter_v": round(e_touch_f, 2),
@@ -1856,12 +1941,13 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
                 "validation_category": "UNVERIFIED",
                 "actual_values": actual_vals,
+                "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
                 "e_mesh_v": round(e_mesh_f, 2),
                 "e_step_v": round(e_step_f, 2),
                 "e_step_allowable_v": round(step_allow_f, 2),
             }
 
-        # Rule G: Never trust caller-provided flags or pass if solver explicitly declared UNSAFE_LIMITS_EXCEEDED
+        # Rule: Explicit upstream UNSAFE_LIMITS_EXCEEDED must always be preserved as failure
         if reported_safety_status == "UNSAFE_LIMITS_EXCEEDED":
             actual_vals["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
             return {
@@ -1871,14 +1957,21 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
                 "validation_category": "UNVERIFIED",
                 "actual_values": actual_vals,
+                "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
                 "e_mesh_v": round(e_mesh_f, 2),
                 "e_touch_allowable_v": round(touch_allow_f, 2),
             }
 
         if l_eff is not None and (not math.isfinite(float(l_eff)) or float(l_eff) <= 0):
-            return {"valid": False, "reason": f"Invalid grounding conductor length: {l_eff}"}
+            return {
+                "valid": False,
+                "reason": f"Invalid grounding conductor length: {l_eff}",
+                "safety_status": "NOT_EVALUATED",
+                "validation_category": "UNVERIFIED",
+                "actual_values": actual_vals,
+            }
 
-        # PASS: Genuine numeric comparison verified
+        # PASS: Genuine numeric comparisons all verified
         actual_vals["safety_status"] = "SAFETY_LIMITS_CHECK_PASSED"
         return {
             "valid": True,
@@ -1888,9 +1981,9 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
             "actual_values": actual_vals,
             "e_mesh_v": round(e_mesh_f, 2),
             "e_touch_allowable_v": round(touch_allow_f, 2),
-            "e_touch_perimeter_v": round(e_touch_f, 2) if e_touch_f is not None else None,
-            "e_step_v": round(e_step_f, 2) if e_step_f is not None else None,
-            "e_step_allowable_v": round(step_allow_f, 2) if step_allow_f is not None else None,
+            "e_touch_perimeter_v": round(e_touch_f, 2),
+            "e_step_v": round(e_step_f, 2),
+            "e_step_allowable_v": round(step_allow_f, 2),
             "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
         }
 

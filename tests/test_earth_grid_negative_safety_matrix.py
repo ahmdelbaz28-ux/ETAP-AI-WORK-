@@ -1,20 +1,24 @@
 """tests/test_earth_grid_negative_safety_matrix.py — Mandatory Earth Grid Safety & Negative Gate Tests.
 
 Validates:
-1. Mesh voltage below allowable touch limit -> PASS only if all required comparisons pass.
-2. Mesh voltage above allowable touch limit -> FAIL (valid=False, validation_result=FAIL).
-3. Actual touch voltage above limit -> FAIL.
-4. Actual step voltage above limit -> FAIL.
+1. Complete valid input -> PASS (all required operands present, all comparisons pass).
+2. Mesh voltage exceeds allowable touch limit -> FAIL (valid=False, validation_result=FAIL).
+3. Actual perimeter touch voltage exceeds allowable touch limit -> FAIL.
+4. Actual step voltage exceeds allowable step limit -> FAIL.
 5. Missing allowable touch limit -> NOT_EVALUATED, never PASS.
-6. Missing required actual values -> UNVERIFIED, never PASS.
-7. Explicit UNSAFE_LIMITS_EXCEEDED -> FAIL, never valid=True.
-8. Non-finite, negative, or malformed inputs -> reject safely.
+6. Missing allowable step limit -> NOT_EVALUATED, never PASS (assert rec['validation_result'] != 'PASS').
+7. Missing actual touch voltage -> NOT_EVALUATED, never PASS.
+8. Missing actual step voltage -> NOT_EVALUATED, never PASS.
+9. Missing multiple measurements -> NOT_EVALUATED, never PASS.
+10. Caller claims PASS but numeric values contradict it -> FAIL.
+11. Caller claims PASS but required numeric values are absent -> NOT_EVALUATED, never PASS.
+12. Non-finite, negative, zero allowable limit, or malformed inputs -> reject safely (valid=False).
+13. Equality at an allowable limit -> follow `<=` exactly (PASS).
 """
 
 from __future__ import annotations
 
 import math
-
 import pytest
 
 from scripts.test_all_engineering_capabilities import (
@@ -23,9 +27,8 @@ from scripts.test_all_engineering_capabilities import (
 )
 
 
-def test_1_mesh_voltage_below_allowable_touch_passes():
-    """1. Mesh voltage below allowable touch limit -> PASS only if all required comparisons pass."""
-    data = {
+def _canonical_valid_earth_grid_data() -> dict:
+    return {
         "grid_design": {
             "mesh_voltage": {"E_mesh_V": 283.56, "L_effective_m": 500.0},
             "touch_voltage": {"E_touch_perimeter_V": 641.30, "R_grid_ohm": 0.85},
@@ -37,6 +40,11 @@ def test_1_mesh_voltage_below_allowable_touch_passes():
         },
         "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
     }
+
+
+def test_1_complete_valid_input_passes():
+    """1. Complete valid input: All 5 operands present and all 3 comparisons pass -> PASS."""
+    data = _canonical_valid_earth_grid_data()
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is True, f"Expected valid=True, got: {val_res}"
     assert val_res["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
@@ -47,91 +55,71 @@ def test_1_mesh_voltage_below_allowable_touch_passes():
     assert rec["validation_result"] == "PASS"
     assert rec["actual_values"]["e_mesh_v"] == 283.56
     assert rec["actual_values"]["e_touch_allowable_v"] == 905.21
+    assert rec["actual_values"]["e_touch_perimeter_v"] == 641.30
+    assert rec["actual_values"]["e_step_v"] == 93.84
+    assert rec["actual_values"]["e_step_allowable_v"] == 2954.73
     assert rec["actual_values"]["actual_comparison_outcomes"]["e_mesh_safe"] is True
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_touch_safe"] is True
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_step_safe"] is True
 
 
 def test_2_mesh_voltage_above_allowable_touch_fails():
     """2. Mesh voltage above allowable touch limit -> FAIL."""
-    data = {
-        "grid_design": {
-            "mesh_voltage": {"E_mesh_V": 1200.0, "L_effective_m": 500.0},
-            "touch_voltage": {"E_touch_perimeter_V": 600.0},
-            "step_voltage": {"E_step_V": 100.0, "E_step_allowable_V": 2954.73},
-            "allowable_limits": {
-                "E_touch_allowable_V": 905.21,
-                "E_step_allowable_V": 2954.73,
-            },
-        },
-        "safety_status": "UNSAFE_LIMITS_EXCEEDED",
-    }
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["mesh_voltage"]["E_mesh_V"] = 1200.0  # Exceeds 905.21V
+    data["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False
+    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
     assert "exceeds allowable touch voltage" in val_res["reason"].lower()
 
     rec = _build_validation_record("earth_grid", data, val_res)
     assert rec["validation_result"] == "FAIL"
-    # Actual values and comparison failure must be preserved in evidence record
-    assert rec["actual_values"] is not None
     assert rec["actual_values"]["e_mesh_v"] == 1200.0
     assert rec["actual_values"]["e_touch_allowable_v"] == 905.21
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_mesh_safe"] is False
 
 
 def test_3_actual_touch_voltage_above_limit_fails():
-    """3. Actual touch voltage above limit -> FAIL."""
-    data = {
-        "grid_design": {
-            "mesh_voltage": {"E_mesh_V": 400.0, "L_effective_m": 500.0},
-            "touch_voltage": {"E_touch_perimeter_V": 1100.0},  # Exceeds 905.21V
-            "step_voltage": {"E_step_V": 100.0, "E_step_allowable_V": 2954.73},
-            "allowable_limits": {
-                "E_touch_allowable_V": 905.21,
-                "E_step_allowable_V": 2954.73,
-            },
-        },
-        "safety_status": "UNSAFE_LIMITS_EXCEEDED",
-    }
+    """3. Actual perimeter touch voltage above allowable touch limit -> FAIL."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["touch_voltage"]["E_touch_perimeter_V"] = 1100.0  # Exceeds 905.21V
+    data["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False
-    assert "touch voltage" in val_res["reason"].lower()
+    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+    assert "perimeter touch voltage" in val_res["reason"].lower()
     assert "exceeds" in val_res["reason"].lower()
 
     rec = _build_validation_record("earth_grid", data, val_res)
     assert rec["validation_result"] == "FAIL"
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_touch_safe"] is False
 
 
 def test_4_actual_step_voltage_above_limit_fails():
-    """4. Actual step voltage above limit -> FAIL."""
-    data = {
-        "grid_design": {
-            "mesh_voltage": {"E_mesh_V": 400.0, "L_effective_m": 500.0},
-            "touch_voltage": {"E_touch_perimeter_V": 500.0},
-            "step_voltage": {"E_step_V": 3500.0},  # Exceeds 2954.73V
-            "allowable_limits": {
-                "E_touch_allowable_V": 905.21,
-                "E_step_allowable_V": 2954.73,
-            },
-        },
-        "safety_status": "UNSAFE_LIMITS_EXCEEDED",
-    }
+    """4. Actual step voltage above allowable step limit -> FAIL."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["step_voltage"]["E_step_V"] = 3500.0  # Exceeds 2954.73V
+    data["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False
+    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
     assert "step voltage" in val_res["reason"].lower()
     assert "exceeds" in val_res["reason"].lower()
 
     rec = _build_validation_record("earth_grid", data, val_res)
     assert rec["validation_result"] == "FAIL"
+    assert rec["actual_values"]["actual_comparison_outcomes"]["e_step_safe"] is False
 
 
 def test_5_missing_allowable_touch_limit_not_evaluated_never_pass():
     """5. Missing allowable touch limit -> NOT_EVALUATED, never PASS."""
-    # Data only contains mesh voltage calculation, allowable limits missing
-    data = {
-        "mesh_voltage": {
-            "E_mesh_V": 1164.01,
-            "L_effective_m": 250.0,
-        },
-        # No allowable_limits provided
-    }
+    data = _canonical_valid_earth_grid_data()
+    del data["grid_design"]["allowable_limits"]["E_touch_allowable_V"]
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False
     assert val_res["safety_status"] == "NOT_EVALUATED"
@@ -142,94 +130,73 @@ def test_5_missing_allowable_touch_limit_not_evaluated_never_pass():
     assert rec["validation_result"] in ("FAIL", "UNVERIFIED")
 
 
-def test_6_missing_allowable_step_limit_handled_safely():
-    """6. Missing allowable step limit when step voltage evaluated -> NOT_EVALUATED or UNVERIFIED."""
-    data = {
-        "grid_design": {
-            "mesh_voltage": {"E_mesh_V": 283.56},
-            "step_voltage": {"E_step_V": 93.84},  # Step voltage present, but allowable step limit missing
-            "allowable_limits": {
-                "E_touch_allowable_V": 905.21,
-                # E_step_allowable_V missing
-            },
-        },
-    }
+def test_6_missing_allowable_step_limit_not_evaluated_never_pass():
+    """6. Missing allowable step limit -> NOT_EVALUATED, never PASS (assert rec['validation_result'] != 'PASS')."""
+    data = _canonical_valid_earth_grid_data()
+    del data["grid_design"]["allowable_limits"]["E_step_allowable_V"]
+    if "E_step_allowable_V" in data["grid_design"]["step_voltage"]:
+        del data["grid_design"]["step_voltage"]["E_step_allowable_V"]
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, "Missing allowable step limit must cause valid=False!"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert val_res["validation_category"] == "UNVERIFIED"
+
     rec = _build_validation_record("earth_grid", data, val_res)
-    # The record must explicitly preserve that step allowable was missing
+    assert rec["validation_result"] != "PASS", "Missing allowable step limit MUST NOT return PASS!"
+    assert rec["validation_result"] in ("FAIL", "UNVERIFIED")
     assert rec["actual_values"]["e_step_allowable_v"] is None
 
 
-def test_7_missing_required_actual_values_unverified_never_pass():
-    """7. Missing actual touch or step result -> UNVERIFIED, never PASS."""
-    # mesh_voltage dict is empty
+def test_7_missing_actual_touch_not_evaluated_never_pass():
+    """7. Missing actual perimeter touch voltage -> NOT_EVALUATED, never PASS."""
+    data = _canonical_valid_earth_grid_data()
+    del data["grid_design"]["touch_voltage"]
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+    assert rec["validation_result"] in ("FAIL", "UNVERIFIED")
+
+
+def test_8_missing_actual_step_not_evaluated_never_pass():
+    """8. Missing actual step voltage -> NOT_EVALUATED, never PASS."""
+    data = _canonical_valid_earth_grid_data()
+    del data["grid_design"]["step_voltage"]["E_step_V"]
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+    assert rec["validation_result"] in ("FAIL", "UNVERIFIED")
+
+
+def test_9_missing_multiple_measurements_not_evaluated_never_pass():
+    """9. Missing multiple measurements -> NOT_EVALUATED, never PASS."""
     data = {
-        "mesh_voltage": {},
-        "allowable_limits": {"E_touch_allowable_V": 905.21},
+        "mesh_voltage": {"E_mesh_V": 400.0},
+        # No touch_voltage, no step_voltage, no allowable_limits
     }
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert val_res["validation_category"] == "UNVERIFIED"
 
     rec = _build_validation_record("earth_grid", data, val_res)
     assert rec["validation_result"] != "PASS"
 
 
-def test_8_explicit_unsafe_limits_exceeded_while_numerical_outputs_exist():
-    """8. Explicit UNSAFE_LIMITS_EXCEEDED while numerical outputs exist -> FAIL, never valid=True."""
-    # Even if mesh voltage seems low, caller or solver flagged UNSAFE_LIMITS_EXCEEDED
-    data = {
-        "mesh_voltage": {"E_mesh_V": 400.0},
-        "allowable_limits": {"E_touch_allowable_V": 905.21},
-        "safety_status": "UNSAFE_LIMITS_EXCEEDED",
-    }
-    val_res = _validate_engineering_output_internal("earth_grid", data)
-    assert val_res["valid"] is False
-    assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
-
-    rec = _build_validation_record("earth_grid", data, val_res)
-    assert rec["validation_result"] == "FAIL"
-
-
-def test_9_non_finite_negative_or_malformed_inputs_rejected_safely():
-    """9. Non-finite, negative, or malformed inputs -> reject safely."""
-    # Case A: NaN / Infinite mesh voltage
-    data_nan = {
-        "mesh_voltage": {"E_mesh_V": float("nan")},
-        "allowable_limits": {"E_touch_allowable_V": 905.21},
-    }
-    assert _validate_engineering_output_internal("earth_grid", data_nan)["valid"] is False
-
-    # Case B: Negative mesh voltage
-    data_neg = {
-        "mesh_voltage": {"E_mesh_V": -150.0},
-        "allowable_limits": {"E_touch_allowable_V": 905.21},
-    }
-    assert _validate_engineering_output_internal("earth_grid", data_neg)["valid"] is False
-
-    # Case C: Non-numeric / malformed allowable touch limit
-    data_mal = {
-        "mesh_voltage": {"E_mesh_V": 400.0},
-        "allowable_limits": {"E_touch_allowable_V": "NOT_A_NUMBER"},
-    }
-    assert _validate_engineering_output_internal("earth_grid", data_mal)["valid"] is False
-
-    # Case D: Malformed non-dict data
-    assert _validate_engineering_output_internal("earth_grid", "invalid string data")["valid"] is False
-
-
 def test_10_conflicting_reported_status_and_actual_numerical_comparisons():
-    """10. Conflicting reported status and actual numerical comparisons:
-    If caller reports SAFETY_LIMITS_CHECK_PASSED but numerical comparison violates limit (E_mesh > E_touch_allowable),
-    the validator MUST reject caller claim and return FAIL.
-    """
-    data = {
-        "grid_design": {
-            "mesh_voltage": {"E_mesh_V": 1450.0},
-            "allowable_limits": {"E_touch_allowable_V": 905.21},
-        },
-        # Conflicting malicious/buggy upstream status:
-        "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
-    }
+    """10. Caller claims PASS but numeric values contradict it -> FAIL."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["mesh_voltage"]["E_mesh_V"] = 1450.0  # Exceeds 905.21V
+    data["safety_status"] = "SAFETY_LIMITS_CHECK_PASSED"  # Caller falsely claims PASS
+
     val_res = _validate_engineering_output_internal("earth_grid", data)
     assert val_res["valid"] is False, "Must NOT trust caller safety_status when numeric comparison fails!"
     assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
@@ -240,3 +207,76 @@ def test_10_conflicting_reported_status_and_actual_numerical_comparisons():
     assert rec["actual_values"]["e_touch_allowable_v"] == 905.21
     assert rec["actual_values"]["actual_comparison_outcomes"]["e_mesh_safe"] is False
 
+
+def test_11_caller_claims_pass_but_required_values_absent():
+    """11. Caller claims PASS but required numeric values are absent -> NOT_EVALUATED, never PASS."""
+    data = {
+        "mesh_voltage": {"E_mesh_V": 283.56},
+        "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
+        # touch, step, allowable limits missing
+    }
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+def test_12_non_finite_negative_or_malformed_inputs_rejected_safely():
+    """12. Non-finite, negative, zero allowable limit, and malformed values -> reject safely."""
+    # Case A: NaN / Infinite mesh voltage
+    data_nan = _canonical_valid_earth_grid_data()
+    data_nan["grid_design"]["mesh_voltage"]["E_mesh_V"] = float("nan")
+    assert _validate_engineering_output_internal("earth_grid", data_nan)["valid"] is False
+
+    # Case B: Negative mesh voltage
+    data_neg = _canonical_valid_earth_grid_data()
+    data_neg["grid_design"]["mesh_voltage"]["E_mesh_V"] = -150.0
+    assert _validate_engineering_output_internal("earth_grid", data_neg)["valid"] is False
+
+    # Case C: Zero allowable touch limit (must be strictly positive)
+    data_zero_lim = _canonical_valid_earth_grid_data()
+    data_zero_lim["grid_design"]["allowable_limits"]["E_touch_allowable_V"] = 0.0
+    assert _validate_engineering_output_internal("earth_grid", data_zero_lim)["valid"] is False
+
+    # Case D: Non-numeric / malformed allowable touch limit
+    data_mal = _canonical_valid_earth_grid_data()
+    data_mal["grid_design"]["allowable_limits"]["E_touch_allowable_V"] = "NOT_A_NUMBER"
+    assert _validate_engineering_output_internal("earth_grid", data_mal)["valid"] is False
+
+    # Case E: Explicit UNSAFE_LIMITS_EXCEEDED reported while numerical outputs exist
+    data_unsafe = _canonical_valid_earth_grid_data()
+    data_unsafe["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+    val_res_unsafe = _validate_engineering_output_internal("earth_grid", data_unsafe)
+    assert val_res_unsafe["valid"] is False
+    assert val_res_unsafe["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+    assert _build_validation_record("earth_grid", data_unsafe, val_res_unsafe)["validation_result"] == "FAIL"
+
+    # Case F: Malformed non-dict data
+    assert _validate_engineering_output_internal("earth_grid", "invalid string data")["valid"] is False
+
+
+def test_13_equality_at_allowable_limits_passes():
+    """13. Equality at an allowable limit: Follow documented <= comparison exactly (PASS)."""
+    data = {
+        "grid_design": {
+            "mesh_voltage": {"E_mesh_V": 905.21, "L_effective_m": 500.0},
+            "touch_voltage": {"E_touch_perimeter_V": 905.21, "R_grid_ohm": 0.85},
+            "step_voltage": {"E_step_V": 2954.73, "E_step_allowable_V": 2954.73},
+            "allowable_limits": {
+                "E_touch_allowable_V": 905.21,
+                "E_step_allowable_V": 2954.73,
+            },
+        },
+        "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
+    }
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is True, f"Equality at limits should pass (<=), got: {val_res}"
+    assert val_res["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
+    assert val_res["actual_comparison_outcomes"]["e_mesh_safe"] is True
+    assert val_res["actual_comparison_outcomes"]["e_touch_safe"] is True
+    assert val_res["actual_comparison_outcomes"]["e_step_safe"] is True
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] == "PASS"
