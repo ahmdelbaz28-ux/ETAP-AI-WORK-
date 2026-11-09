@@ -107,6 +107,7 @@ def main() -> int:
 
     import shutil
 
+    xml_out_file = REPO_ROOT / "docs" / "targeted_verification_results.xml"
     pytest_bin = shutil.which("pytest") or "pytest"
     # Run pytest across the target suites with consolidated junit-xml output
     cmd = [
