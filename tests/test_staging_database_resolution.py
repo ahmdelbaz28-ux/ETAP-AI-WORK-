@@ -45,6 +45,8 @@ _UNKNOWN_REF_PG_URL = (
 def test_staging_resolves_canonical_pg_url_from_staging_database_url(monkeypatch):
     """When ENVIRONMENT=staging and DATABASE_URL is unset, resolves STAGING_DATABASE_URL canonically."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("STAGING_DATABASE_URL", _VALID_STAGING_PG_URL)
 
@@ -63,6 +65,8 @@ def test_staging_resolves_canonical_pg_url_from_staging_database_url(monkeypatch
 def test_staging_database_resolution_rejects_sqlite(monkeypatch):
     """When ENVIRONMENT=staging, SQLite connection string raises StagingGuardError."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("STAGING_DATABASE_URL", "sqlite+aiosqlite:///./data/app.db")
 
@@ -76,6 +80,8 @@ def test_staging_database_resolution_rejects_sqlite(monkeypatch):
 def test_staging_database_resolution_rejects_missing_url(monkeypatch):
     """When ENVIRONMENT=staging and no database URL is set, raises StagingGuardError."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("STAGING_DATABASE_URL", raising=False)
 
@@ -86,6 +92,8 @@ def test_staging_database_resolution_rejects_missing_url(monkeypatch):
 def test_staging_database_resolution_rejects_production_project(monkeypatch):
     """When ENVIRONMENT=staging and URL targets production project, raises StagingGuardError."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("STAGING_DATABASE_URL", _PROD_PG_URL)
 
@@ -99,6 +107,8 @@ def test_staging_database_resolution_rejects_production_project(monkeypatch):
 def test_staging_database_resolution_rejects_unknown_project(monkeypatch):
     """When ENVIRONMENT=staging and URL targets an unknown project, raises StagingGuardError."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("STAGING_DATABASE_URL", _UNKNOWN_REF_PG_URL)
 
@@ -149,3 +159,144 @@ async def test_readyz_enforces_staging_pg_and_project_ref(monkeypatch):
         data = resp.json()
         assert data["ready"] is True
         assert data["checks"]["project_ref"] == DEFAULT_STAGING_PROJECT_REF
+
+
+@pytest.mark.parametrize(
+    ("var_name", "var_val"),
+    [
+        ("ENVIRONMENT", "stagin"),
+        ("ENV", "unknown"),
+        ("APP_ENV", "stageing"),
+    ],
+)
+def test_unknown_singleton_environment_fails_closed(monkeypatch, var_name: str, var_val: str):
+    """Unknown singleton environment values must raise RuntimeError and fail closed."""
+    from api.environment import resolve_environment
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv(var_name, var_val)
+
+    with pytest.raises(RuntimeError, match="(Unknown or unapproved environment|Unknown environment)"):
+        resolve_environment()
+
+    with pytest.raises(RuntimeError, match="(Unknown or unapproved environment|Unknown environment)"):
+        resolve_environment(strict=True)
+
+
+@pytest.mark.parametrize(
+    ("known_var", "known_val", "unknown_var", "unknown_val"),
+    [
+        ("ENVIRONMENT", "staging", "ENV", "unknown"),
+        ("ENVIRONMENT", "development", "APP_ENV", "stagin"),
+        ("ENV", "production", "APP_ENV", "stageing"),
+    ],
+)
+def test_unknown_variable_combined_with_recognized_fails_closed(
+    monkeypatch, known_var: str, known_val: str, unknown_var: str, unknown_val: str
+):
+    """Unknown variable combined with recognized variable must raise RuntimeError and fail closed."""
+    from api.environment import resolve_environment
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv(known_var, known_val)
+    monkeypatch.setenv(unknown_var, unknown_val)
+
+    with pytest.raises(RuntimeError, match="(Contradictory environment configuration|Unknown or unapproved environment)"):
+        resolve_environment()
+
+
+def test_app_env_staging_without_environment(monkeypatch):
+    """APP_ENV=staging without ENVIRONMENT or ENV resolves STAGING_DATABASE_URL canonically."""
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.setenv("STAGING_DATABASE_URL", _VALID_STAGING_PG_URL)
+
+    raw = get_raw_canonical_database_url(validate_staging=True)
+    assert raw == _VALID_STAGING_PG_URL
+
+    canonical = get_canonical_database_url(validate_staging=True)
+    assert DEFAULT_STAGING_PROJECT_REF in canonical
+
+
+@pytest.mark.parametrize("stg_alias", ["stg", "stage"])
+def test_environment_stg_and_stage_with_staging_database_url(monkeypatch, stg_alias: str):
+    """ENVIRONMENT=stg or stage resolves STAGING_DATABASE_URL canonically."""
+    monkeypatch.setenv("ENVIRONMENT", stg_alias)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("STAGING_DATABASE_URL", _VALID_STAGING_PG_URL)
+
+    raw = get_raw_canonical_database_url(validate_staging=True)
+    assert raw == _VALID_STAGING_PG_URL
+
+    canonical = get_canonical_database_url(validate_staging=True)
+    assert DEFAULT_STAGING_PROJECT_REF in canonical
+
+
+@pytest.mark.parametrize(
+    "env_vars",
+    [
+        {"ENVIRONMENT": "production", "ENV": "staging"},
+        {"ENVIRONMENT": "staging", "APP_ENV": "development"},
+    ],
+)
+def test_contradictory_environments_fail_closed_before_db(monkeypatch, env_vars: dict[str, str]):
+    """Contradictory environment configurations must raise RuntimeError before any DB access."""
+    from api.environment import resolve_environment
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    for k, v in env_vars.items():
+        monkeypatch.setenv(k, v)
+
+    with pytest.raises(RuntimeError, match="Contradictory environment configuration"):
+        resolve_environment()
+
+
+def test_validate_production_config_rejects_unknown_environment(monkeypatch):
+    """validate_production_config must raise RuntimeError when environment is unknown."""
+    from api.config_prod import validate_production_config
+
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "stagin")
+
+    with pytest.raises(RuntimeError, match="(Unknown or unapproved environment|Unknown environment)"):
+        validate_production_config()
+
+
+@pytest.mark.asyncio
+async def test_startup_lifespan_aborts_before_db_init_on_invalid_environment(monkeypatch):
+    """CRITICAL INTEGRATION ASSERTION:
+    When environment resolution fails at startup, prove that database initialization (init_db)
+    and migration functions (run_alembic_startup_gate) were NEVER called.
+    """
+    import importlib
+    app_module = importlib.import_module("hf-space.app")
+
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "stagin")
+
+    mock_init_db = AsyncMock()
+    mock_alembic_gate = AsyncMock()
+
+    with (
+        patch("api.database.init_db", mock_init_db),
+        patch("api.database_migrations.run_alembic_startup_gate", mock_alembic_gate),
+    ):
+        with pytest.raises(RuntimeError, match="(Unknown or unapproved environment|Unknown environment)"):
+            async with app_module.lifespan(app_module.app):
+                pass
+
+        mock_init_db.assert_not_called()
+        mock_alembic_gate.assert_not_called()
+

@@ -111,31 +111,31 @@ async def lifespan(_app: FastAPI):
     )
     logger.info("Active agents: %d", AGENT_COUNT)
 
-    # Create database tables on startup. Without this, /api/v1/auth/register
-    # and /login fail with 500 because the `users` table doesn't exist.
+    # STEP 1: Centralized Environment & Security Configuration Check (FIRST!)
+    # Fails closed immediately before any database engine initialization, connection, init_db, or migration.
+    await _startup_auth_fail_closed_check()
+
+    # STEP 2: Create database tables on startup.
     try:
         from api.database import init_db
 
         await init_db()
-    except Exception:
-        # SECURITY AUDIT 2026-07-29 (self-critique pass, RR-04):
-        # Previous code was `logger.exception("Database init failed: %s")` —
-        # a dangling `%s` format specifier with no argument. logging.exception
-        # already captures the active exception via exc_info, so the message
-        # string must NOT contain `%s` (it would raise logging.Formatter
-        # "no arguments found" → strip the format token silently, masking
-        # the original intent). This is the fix that audit "Fix-04" claimed
-        # to apply but never actually did. Verified by reading line 112.
-        logger.exception("Database init failed")
+    except Exception as exc:
+        logger.exception("Database init failed: %s", exc)
+        from api.environment import is_production_environment
 
-    # FIX-27: Alembic startup migration gate — ensure schema is fully upgraded to head
+        if is_production_environment():
+            raise RuntimeError(f"Database init failed in production/staging environment: {exc}") from exc
+
+    # STEP 3: Alembic startup migration gate — ensure schema is fully upgraded to head
     # Protected by distributed lock to prevent race conditions across multi-worker deployments
     try:
         from api.database_migrations import run_alembic_startup_gate
+        from api.environment import is_production_environment, resolve_environment
         from core.redis_state import LockManager, get_redis_state_client
 
         redis_client = await get_redis_state_client()
-        env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
+        env = resolve_environment(default="production", strict=True)
         is_staging = env == "staging"
 
         from api.database import get_canonical_database_url
@@ -166,11 +166,10 @@ async def lifespan(_app: FastAPI):
             await run_alembic_startup_gate()
     except Exception as exc:
         logger.exception("Alembic startup migration gate failed: %s", exc)
-        env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
-        if env in ("production", "staging", "prod"):
-            raise
+        from api.environment import is_production_environment
 
-    await _startup_auth_fail_closed_check()
+        if is_production_environment():
+            raise
 
     yield
     logger.info("AhmedETAP shutting down")

@@ -46,13 +46,15 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ---------------------------------------------------------------------------
 
+from api.environment import resolve_environment
+
 _DEFAULT_DB_URL = (
     "sqlite+aiosqlite:////tmp/data/etap_platform.db"
     if os.path.exists("/tmp/data")
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
-_env_name = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
+_env_name = resolve_environment(default="development", strict=True)
 
 import re
 from urllib.parse import urlparse
@@ -76,26 +78,53 @@ def _normalise_url(raw: str) -> str:
 def get_raw_canonical_database_url(validate_staging: bool = True) -> str:
     """Return the raw canonical database URL based on environment.
 
-    In staging (ENVIRONMENT=staging), STAGING_DATABASE_URL is supported when
+    In staging (ENVIRONMENT=staging, stg, stage), STAGING_DATABASE_URL is supported when
     DATABASE_URL is unset or contains SQLite.
     If validate_staging=True and environment is staging, confirms the URL passes
     api.staging_guard.parse_and_validate_staging_db_url.
+    Staging strictly requires dedicated Staging PostgreSQL and NEVER falls back to
+    SQLite, production DATABASE_URL, or implicit development defaults.
     """
-    env = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").strip().lower()
+    env = resolve_environment(default="development", strict=True)
     raw = os.getenv("DATABASE_URL", "").strip().strip("\"'").strip()
+
     if env == "staging":
+        from api.staging_guard import (
+            DEFAULT_STAGING_PROJECT_REF,
+            PROD_SUPABASE_PROJECT_REF,
+            StagingGuardError,
+            parse_and_validate_staging_db_url,
+        )
+
         staging_url = os.getenv("STAGING_DATABASE_URL", "").strip().strip("\"'").strip()
-        if not raw or raw.startswith("sqlite") or ("guunodspzhcxpmdwwyjv" in staging_url and "guunodspzhcxpmdwwyjv" not in raw):
-            if staging_url:
-                raw = staging_url
+
+        # Fail closed if DATABASE_URL points to production Supabase in staging
+        if raw and PROD_SUPABASE_PROJECT_REF in raw:
+            raise StagingGuardError(
+                f"DATABASE_URL targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF}). "
+                "Production database reference is strictly forbidden in Staging. Fail closed."
+            )
+
+        if staging_url:
+            raw = staging_url
+        elif not raw or raw.startswith("sqlite"):
+            if validate_staging:
+                raise StagingGuardError(
+                    f"Missing database configuration: Staging environment requires dedicated Staging PostgreSQL "
+                    f"database URL (STAGING_DATABASE_URL pointing to '{DEFAULT_STAGING_PROJECT_REF}'). "
+                    "SQLite and fallback to implicit development defaults are strictly forbidden in Staging. Fail closed."
+                )
+
+        if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+            raw = "postgresql://" + raw
+
+        if validate_staging:
+            parse_and_validate_staging_db_url(raw)
+
+        return raw
 
     if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
         raw = "postgresql://" + raw
-
-    if env == "staging" and validate_staging:
-        from api.staging_guard import parse_and_validate_staging_db_url
-
-        parse_and_validate_staging_db_url(raw)
 
     return raw or _DEFAULT_DB_URL
 
@@ -145,14 +174,21 @@ try:
     make_url(_raw_db_url)
     DATABASE_URL: str = _normalise_url(_raw_db_url)
 except Exception:
+    if _env_name in ("staging", "production"):
+        raise RuntimeError(
+            f"Failed to parse database URL in {_env_name} environment: {_raw_db_url}. Fail closed."
+        )
     DATABASE_URL = _DEFAULT_DB_URL
 
 _IS_POSTGRES = DATABASE_URL.startswith("postgresql+asyncpg")
 _IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
+if _env_name == "staging" and _IS_SQLITE:
+    raise RuntimeError("SQLite is strictly forbidden in Staging. Persistent PostgreSQL is required.")
+
 from api.config_prod import validate_production_config
 
-if _env_name in ("production", "staging", "prod") or _IS_SQLITE:
+if _env_name in ("production", "staging") or _IS_SQLITE:
     validate_production_config(require_auth_keys=False)
 
 if _IS_SQLITE:
