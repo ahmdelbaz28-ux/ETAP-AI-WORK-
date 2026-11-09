@@ -1,0 +1,370 @@
+{
+  "metadata": {
+    "title": "AhmedETAP Targeted Security & Engineering Verification Matrix",
+    "runtime_deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+    "test_harness_sha": "5d3eb81c3ff7acb64392b14527dab5ddc0668faf",
+    "test_specification_sha": "5d3eb81c3ff7acb64392b14527dab5ddc0668faf",
+    "report_generation_sha": "5d3eb81c3ff7acb64392b14527dab5ddc0668faf",
+    "evidence_artifact_commit_sha": "5d3eb81c3ff7acb64392b14527dab5ddc0668faf",
+    "start_time": "2026-11-09T07:34:22.497103+00:00",
+    "end_time": "2026-11-09T07:39:45.837825+00:00",
+    "total_elapsed_seconds": 323.34,
+    "overall_status": "PASS",
+    "summary": {
+      "total_suites": 4,
+      "total_tests": 77,
+      "passed": 77,
+      "failed": 0
+    }
+  },
+  "suites": {
+    "tests/test_auth_disabled_fail_closed.py": {
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 112.03,
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "test_cases": [
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[development]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[dev]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[local]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[test]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[testing]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_allowed_in_dev_allowlist[ci]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[qa]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[live]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[preview]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[staging-eu]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[prod]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_outside_dev_allowlist[production]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_rejected_when_environment_unset",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_auth_disabled_var_unset_is_false",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_startup_exits_nonzero_when_auth_disabled_in_qa",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_startup_accepts_auth_disabled_in_development",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars0]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars1]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars2]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars3]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars4]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_cross_variable_contradictions_fail_closed[env_vars5]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_consistent_environment_aliases_across_variables",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_environment_precedence_order",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_development_plus_unknown_fails_closed",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_stg_and_prd_alias_handling",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_dev_plus_development_aliases_agree",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_missing_and_empty_environment_handling",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_contradictory_app_env",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_auth_disabled_fail_closed.py::test_mixed_development_and_test_policy",
+          "status": "PASSED"
+        }
+      ]
+    },
+    "tests/test_earth_grid_negative_safety_matrix.py": {
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 79.908,
+      "total": 22,
+      "passed": 22,
+      "failed": 0,
+      "test_cases": [
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_1_complete_valid_input_passes",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_2_mesh_voltage_above_allowable_touch_fails",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_3_actual_touch_voltage_above_limit_fails",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_4_actual_step_voltage_above_limit_fails",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_5_missing_allowable_touch_limit_not_evaluated_never_pass",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_6_missing_allowable_step_limit_not_evaluated_never_pass",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_7_missing_actual_touch_not_evaluated_never_pass",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_8_missing_actual_step_not_evaluated_never_pass",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_9_missing_multiple_measurements_not_evaluated_never_pass",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_10_conflicting_reported_status_and_actual_numerical_comparisons",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_11_caller_claims_pass_but_required_values_absent",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_12_non_finite_negative_or_malformed_inputs_rejected_safely",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_13_equality_at_allowable_limits_passes",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_14_conflicting_nested_vs_toplevel_operands_rejected",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_14b_conflicting_object_to_object_sources_rejected[mesh_voltage",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_14b_conflicting_object_to_object_sources_rejected[touch_voltage",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_14b_conflicting_object_to_object_sources_rejected[step_voltage",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_14b_conflicting_object_to_object_sources_rejected[allowable_limits",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_15_zero_valued_actual_measurements_rejected",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_16_zero_valued_allowable_limits_rejected",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_17_forged_comparison_booleans_ignored_and_rejected",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_negative_safety_matrix.py::test_18_authoritative_evaluator_consistency",
+          "status": "PASSED"
+        }
+      ]
+    },
+    "tests/test_staging_database_resolution.py": {
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 75.99,
+      "total": 19,
+      "passed": 19,
+      "failed": 0,
+      "test_cases": [
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_staging_resolves_canonical_pg_url_from_staging_database_url",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_staging_database_resolution_rejects_sqlite",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_staging_database_resolution_rejects_missing_url",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_staging_database_resolution_rejects_production_project",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_staging_database_resolution_rejects_unknown_project",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_readyz_enforces_staging_pg_and_project_ref",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_singleton_environment_fails_closed[ENVIRONMENT-stagin]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_singleton_environment_fails_closed[ENV-unknown]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_singleton_environment_fails_closed[APP_ENV-stageing]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-staging-ENV-unknown]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-development-APP_ENV-stagin]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_unknown_variable_combined_with_recognized_fails_closed[ENV-production-APP_ENV-stageing]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_app_env_staging_without_environment",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_environment_stg_and_stage_with_staging_database_url[stg]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_environment_stg_and_stage_with_staging_database_url[stage]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_contradictory_environments_fail_closed_before_db[env_vars0]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_contradictory_environments_fail_closed_before_db[env_vars1]",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_validate_production_config_rejects_unknown_environment",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_staging_database_resolution.py::test_startup_lifespan_aborts_before_db_init_on_invalid_environment",
+          "status": "PASSED"
+        }
+      ]
+    },
+    "tests/test_earth_grid_runtime_integration.py": {
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 55.412,
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "test_cases": [
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_earth_grid_agent_direct_execution_safe_design",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_study_executor_dispatch_to_earth_grid_agent",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_execution_orchestrator_canonical_pipeline_earth_grid",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_earth_grid_unsafe_design_fails_closed",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_earth_grid_missing_safety_inputs_reports_not_evaluated",
+          "status": "PASSED"
+        },
+        {
+          "node_id": "tests/test_earth_grid_runtime_integration.py::test_evaluator_ignores_caller_supplied_safety_booleans",
+          "status": "PASSED"
+        }
+      ]
+    }
+  }
+}
