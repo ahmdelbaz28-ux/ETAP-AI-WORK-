@@ -254,12 +254,14 @@ def run_checks(
     if junit_xml_path.exists():
         junit_xml_path.unlink()
 
-    cmd = [sys.executable, "-m", "pytest"] + SUITE_FILES + ["-v", f"--junitxml={str(junit_xml_path)}"]
+    import shutil
+    pytest_bin = shutil.which("pytest") or "pytest"
+    cmd = [pytest_bin] + SUITE_FILES + ["-v", f"--junitxml={str(junit_xml_path)}"]
     cmd_str = " ".join(cmd)
     print(f"Executing single consolidated substitute test command:\n  {cmd_str}\n")
 
     t_start = datetime.datetime.now(datetime.timezone.utc)
-    res = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=str(repo_root), capture_output=True, text=True, shell=sys.platform == "win32")
     t_end = datetime.datetime.now(datetime.timezone.utc)
 
     stdout = res.stdout

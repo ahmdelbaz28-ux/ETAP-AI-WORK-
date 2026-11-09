@@ -36,7 +36,7 @@ from api.dependencies import (
     get_api_key,
     get_optional_current_user_from_header,
 )
-from api.environment import auth_disabled_allowed, is_production_environment
+from api.environment import auth_disabled_allowed
 from api.feature_flags import get_disabled_studies
 from core.metrics import count_executions, track_skill_operation
 from core_model.bus import Bus  # noqa: F401 — re-exported for backward compat
