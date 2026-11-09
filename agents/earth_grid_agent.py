@@ -207,47 +207,77 @@ def evaluate_earth_grid_safety(data: Any) -> Dict[str, Any]:
             "actual_comparison_outcomes": None,
         }
 
-    l_eff = (
-        top_mv.get("L_effective_m")
-        or top_mv.get("L_total_conductor_m")
-        or gd_mv.get("L_effective_m")
-        or gd_mv.get("L_total_conductor_m")
-        or (gd.get("L_effective_m") if isinstance(gd, dict) else None)
-        or data.get("L_effective_m")
-    )
-    if l_eff is not None:
-        if isinstance(l_eff, bool):
-            return {
-                "valid": False,
-                "reason": f"Boolean value forbidden for grounding conductor length: {l_eff}",
-                "safety_status": "NOT_EVALUATED",
-                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
-                "validation_category": "UNVERIFIED",
-                "actual_values": initial_actual_vals,
-                "actual_comparison_outcomes": None,
-            }
-        try:
-            l_eff_f = float(l_eff)
-            if not math.isfinite(l_eff_f) or l_eff_f <= 0:
+    # Explicit None extraction and conflict detection for grounding conductor length
+    l_eff_candidates = [
+        ("data.mesh_voltage.L_effective_m", top_mv.get("L_effective_m")),
+        ("data.grid_design.mesh_voltage.L_effective_m", gd_mv.get("L_effective_m")),
+        ("data.grid_design.L_effective_m", gd.get("L_effective_m") if isinstance(gd, dict) else None),
+        ("data.L_effective_m", data.get("L_effective_m")),
+    ]
+    l_eff_raw, conflict_l_eff = _extract_field(l_eff_candidates)
+    if conflict_l_eff:
+        return {
+            "valid": False,
+            "reason": conflict_l_eff,
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    l_tot_candidates = [
+        ("data.mesh_voltage.L_total_conductor_m", top_mv.get("L_total_conductor_m")),
+        ("data.grid_design.mesh_voltage.L_total_conductor_m", gd_mv.get("L_total_conductor_m")),
+        ("data.grid_design.L_total_conductor_m", gd.get("L_total_conductor_m") if isinstance(gd, dict) else None),
+        ("data.L_total_conductor_m", data.get("L_total_conductor_m")),
+    ]
+    l_tot_raw, conflict_l_tot = _extract_field(l_tot_candidates)
+    if conflict_l_tot:
+        return {
+            "valid": False,
+            "reason": conflict_l_tot,
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    for name, val in [("L_effective_m", l_eff_raw), ("L_total_conductor_m", l_tot_raw)]:
+        if val is not None:
+            if isinstance(val, bool):
                 return {
                     "valid": False,
-                    "reason": f"Invalid grounding conductor length: {l_eff}",
+                    "reason": f"Boolean value forbidden for grounding conductor length ({name}): {val}",
                     "safety_status": "NOT_EVALUATED",
                     "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
                     "validation_category": "UNVERIFIED",
                     "actual_values": initial_actual_vals,
                     "actual_comparison_outcomes": None,
                 }
-        except (ValueError, TypeError):
-            return {
-                "valid": False,
-                "reason": f"Invalid grounding conductor length: {l_eff}",
-                "safety_status": "NOT_EVALUATED",
-                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
-                "validation_category": "UNVERIFIED",
-                "actual_values": initial_actual_vals,
-                "actual_comparison_outcomes": None,
-            }
+            try:
+                l_f = float(val)
+                if not math.isfinite(l_f) or l_f <= 0:
+                    return {
+                        "valid": False,
+                        "reason": f"Invalid grounding conductor length ({name}): {val}",
+                        "safety_status": "NOT_EVALUATED",
+                        "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                        "validation_category": "UNVERIFIED",
+                        "actual_values": initial_actual_vals,
+                        "actual_comparison_outcomes": None,
+                    }
+            except (ValueError, TypeError):
+                return {
+                    "valid": False,
+                    "reason": f"Invalid grounding conductor length ({name}): {val}",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                    "actual_values": initial_actual_vals,
+                    "actual_comparison_outcomes": None,
+                }
 
     raw_dict = {
         "E_mesh_V": e_mesh_raw,

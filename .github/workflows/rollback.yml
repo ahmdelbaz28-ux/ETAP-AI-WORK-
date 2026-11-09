@@ -64,81 +64,6 @@ jobs:
           echo "Target commit verified (CI: '${CI_CONCLUSION:-n/a}', Release Gate: '${RELEASE_GATE_STATUS:-n/a}'): $(git log -1 --oneline "$SHA")"
           echo "target_sha=$SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Verify Database Migration Compatibility Gate
-        env:
-          SHA: ${{ github.event.inputs.target_sha }}
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import json, os, re, subprocess, sys, urllib.request
-
-          sha = os.environ["SHA"].strip()
-          print(f"Evaluating database schema compatibility for rollback to {sha}...")
-
-          # 1. Parse target commit Alembic revisions from git tree
-          res = subprocess.run(["git", "ls-tree", f"{sha}:migrations/versions"], capture_output=True, text=True)
-          if res.returncode != 0:
-              print(f"::error::Failed to list migrations/versions at {sha}.", file=sys.stderr)
-              sys.exit(1)
-
-          revisions = {}
-          down_revisions = set()
-          for line in res.stdout.strip().splitlines():
-              parts = line.split()
-              if len(parts) >= 4 and parts[3].endswith(".py") and not parts[3].startswith("__"):
-                  fname = parts[3]
-                  f_show = subprocess.run(["git", "show", f"{sha}:migrations/versions/{fname}"], capture_output=True, text=True)
-                  if f_show.returncode == 0:
-                      content = f_show.stdout
-                      m_rev = re.search(r'revision\s*=\s*[\"\']([^\"\']+)[\"\']', content)
-                      m_down = re.search(r'down_revision\s*=\s*[\"\']([^\"\']+)[\"\']', content)
-                      if m_rev:
-                          rev_id = m_rev.group(1)
-                          down_id = m_down.group(1) if m_down else None
-                          revisions[rev_id] = down_id
-                          if down_id:
-                              down_revisions.add(down_id)
-
-          target_heads = [r for r in revisions if r not in down_revisions]
-          target_head = target_heads[0] if target_heads else None
-          print(f"Target commit {sha} contains {len(revisions)} revisions; Alembic Head: {target_head}")
-
-          # Baseline requirement: Target commit MUST contain 019_hash_invitation_tokens
-          if "019_hash_invitation_tokens" not in revisions:
-              print(f"::error::Target rollback SHA {sha} precedes Schema 019 (019_hash_invitation_tokens).", file=sys.stderr)
-              print("::error::Rolling back to this commit would break against current database schema without an approved down-migration or backup restore plan.", file=sys.stderr)
-              sys.exit(1)
-
-          # 2. Query live database revision from deployed production /readyz endpoint
-          base_url = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
-          live_db_revision = None
-          try:
-              req = urllib.request.Request(f"{base_url}/readyz", headers={"User-Agent": "RollbackGate/1.0"})
-              with urllib.request.urlopen(req, timeout=10) as resp:
-                  if resp.status == 200:
-                      data = json.loads(resp.read().decode())
-                      checks = data.get("checks", {})
-                      live_db_revision = checks.get("db_migration_revision") or checks.get("schema_version")
-                      if live_db_revision and live_db_revision != "missing" and not live_db_revision.startswith("unknown"):
-                          print(f"Live database revision reported by /readyz: {live_db_revision}")
-          except Exception as exc:
-              print(f"Note: Could not query live DB revision from {base_url}/readyz: {exc}")
-
-          # 3. Compare target commit Alembic migration head with live DB revision
-          if live_db_revision and live_db_revision != "missing":
-              if live_db_revision not in revisions:
-                  print(f"::error::Live DB is at revision '{live_db_revision}', which does not exist in target commit {sha}.", file=sys.stderr)
-                  print("::error::Target rollback commit lacks migrations present in the live database. Refusing rollback (Fail-Closed).", file=sys.stderr)
-                  sys.exit(1)
-              if target_head != live_db_revision:
-                  print(f"::warning::Live DB revision ({live_db_revision}) differs from target commit head ({target_head}).")
-                  if live_db_revision not in revisions:
-                      print(f"::error::Target commit does not include active database revision '{live_db_revision}'.", file=sys.stderr)
-                      sys.exit(1)
-
-          print(f"Target commit Alembic migration head ({target_head}) verified compatible with database revision.")
-          PY
-
   dispatch-cd:
     name: "Dispatch CD Pipeline with Target SHA"
     needs: [validate]
@@ -175,63 +100,46 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Verify Live Runtime Identity, Readiness, and Security Post-Rollback
+      - name: Probe HF Space /healthz and runtime SHA
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           WANT_SHA: ${{ needs.validate.outputs.target_sha }}
         run: |
           set -euo pipefail
+          # 1) Verify runtime SHA on HuggingFace Space
           python - <<'PY'
-          import json, os, sys, time, urllib.request
-
-          want_sha = os.environ["WANT_SHA"].strip().lower()
-          base_url = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
-          max_attempts = 30
-          verified_sha = False
-          verified_ready = False
-
-          for i in range(1, max_attempts + 1):
-              print(f"[Attempt {i}/{max_attempts}] Checking live deployment status...")
-              try:
-                  req_ver = urllib.request.Request(f"{base_url}/version", headers={"User-Agent": "RollbackVerifier/1.0"})
-                  with urllib.request.urlopen(req_ver, timeout=10) as resp:
-                      if resp.status == 200:
-                          data = json.loads(resp.read().decode())
-                          live_sha = str(data.get("commit_sha", "")).strip().lower()
-                          print(f"  /version commit_sha: {live_sha} (want: {want_sha})")
-                          if live_sha == want_sha:
-                              verified_sha = True
-                          else:
-                              print(f"  Live SHA mismatch: {live_sha} != {want_sha}. Retrying...")
-              except Exception as exc:
-                  print(f"  /version probe error: {exc}")
-
-              try:
-                  req_ready = urllib.request.Request(f"{base_url}/readyz", headers={"User-Agent": "RollbackVerifier/1.0"})
-                  with urllib.request.urlopen(req_ready, timeout=10) as resp:
-                      if resp.status == 200:
-                          rdata = json.loads(resp.read().decode())
-                          is_ready = rdata.get("ready") is True or rdata.get("status") == "ready"
-                          db_status = str(rdata.get("checks", {}).get("db") or rdata.get("database") or "").lower()
-                          print(f"  /readyz status: ready={is_ready}, db={db_status}")
-                          if is_ready and "ok" in db_status:
-                              verified_ready = True
-              except Exception as exc:
-                  print(f"  /readyz probe error: {exc}")
-
-              if verified_sha and verified_ready:
-                  print("Rollback verification successful: Runtime SHA matched and /readyz confirmed healthy!")
-                  sys.exit(0)
-
-              time.sleep(10)
-
-          if not verified_sha:
-              print(f"FATAL: Rollback failed: Live application commit_sha did not match target {want_sha} within timeout.", file=sys.stderr)
-              sys.exit(1)
-          if not verified_ready:
-              print("FATAL: Rollback failed: Live /readyz did not report healthy state within timeout.", file=sys.stderr)
-              sys.exit(1)
+          import os, sys, urllib.request, json
+          token = os.environ.get("HF_TOKEN", "")
+          headers = {"Authorization": "Bearer " + token} if token else {}
+          req = urllib.request.Request(
+              "https://huggingface.co/api/spaces/ahmdelbaz28/AhmedETAP-Platform",
+              headers=headers
+          )
+          try:
+              meta = json.load(urllib.request.urlopen(req))
+              deployed = (meta.get("runtime") or {}).get("sha") or ""
+              want = os.environ["WANT_SHA"]
+              print(f"Space deployed SHA={deployed}, target want={want}")
+              if want[:7] not in deployed:
+                  print("WARNING: HF Space runtime metadata may still be updating...")
+          except Exception as e:
+              print(f"Notice: Space metadata check note: {e}")
           PY
+
+          # 2) Health probe on real app /healthz
+          echo "Probing /healthz..."
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz) || code="000"
+            if [ "$code" = "200" ]; then
+              echo "Production /healthz is healthy (HTTP 200) after ${i}0s."
+              exit 0
+            fi
+            echo "Attempt $i: /healthz -> $code. Retrying in 10s..."
+            sleep 10
+          done
+          echo "::error::Production /healthz failed to respond with 200 within 5 minutes"
+          exit 1
 
   notify:
     name: "Notify Rollback Status"

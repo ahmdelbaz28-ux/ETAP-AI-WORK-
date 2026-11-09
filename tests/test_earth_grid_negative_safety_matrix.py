@@ -566,3 +566,102 @@ def test_23_conflicts_across_all_supported_aliases(alias_setup, alias_desc: str)
     assert rec["validation_result"] != "PASS"
 
 
+@pytest.mark.parametrize(
+    "field_name,bool_val",
+    [
+        ("L_effective_m", True),
+        ("L_effective_m", False),
+        ("L_total_conductor_m", True),
+        ("L_total_conductor_m", False),
+    ],
+)
+def test_24_grounding_conductor_length_boolean_rejected(field_name: str, bool_val: bool):
+    """24. Boolean values in grounding conductor length must be rejected fail-closed."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["mesh_voltage"][field_name] = bool_val
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "boolean value forbidden" in val_res["reason"].lower() or "invalid boolean" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+@pytest.mark.parametrize(
+    "field_name,bad_val",
+    [
+        ("L_effective_m", 0.0),
+        ("L_effective_m", -10.0),
+        ("L_total_conductor_m", 0.0),
+        ("L_total_conductor_m", -50.0),
+    ],
+)
+def test_25_grounding_conductor_length_zero_or_negative_rejected(field_name: str, bad_val: float):
+    """25. Zero or negative grounding conductor lengths must be rejected fail-closed."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["mesh_voltage"][field_name] = bad_val
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "invalid grounding conductor length" in val_res["reason"].lower() or "non-positive" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+@pytest.mark.parametrize(
+    "field_name,nonfinite_val,desc",
+    [
+        ("L_effective_m", float("nan"), "NaN in L_effective_m"),
+        ("L_effective_m", float("inf"), "Inf in L_effective_m"),
+        ("L_effective_m", "bad_length_str", "string in L_effective_m"),
+        ("L_total_conductor_m", float("nan"), "NaN in L_total_conductor_m"),
+        ("L_total_conductor_m", float("inf"), "Inf in L_total_conductor_m"),
+        ("L_total_conductor_m", "bad_length_str", "string in L_total_conductor_m"),
+    ],
+)
+def test_26_grounding_conductor_length_nan_inf_malformed_rejected(field_name: str, nonfinite_val, desc: str):
+    """26. Non-finite or malformed grounding conductor length must be rejected fail-closed."""
+    data = _canonical_valid_earth_grid_data()
+    data["grid_design"]["mesh_voltage"][field_name] = nonfinite_val
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Expected rejection for {desc}"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+def test_27_grounding_conductor_length_conflicting_duplicate_sources_rejected():
+    """27. Conflicting duplicate sources for conductor length cannot be silently ignored."""
+    # Test L_effective_m conflict between nested and top-level
+    data1 = _canonical_valid_earth_grid_data()
+    data1["grid_design"]["mesh_voltage"]["L_effective_m"] = 500.0
+    data1["L_effective_m"] = 300.0  # conflicting duplicate
+
+    val_res1 = _validate_engineering_output_internal("earth_grid", data1)
+    assert val_res1["valid"] is False
+    assert val_res1["safety_status"] == "NOT_EVALUATED"
+    assert "conflicting values detected" in val_res1["reason"].lower()
+
+    rec1 = _build_validation_record("earth_grid", data1, val_res1)
+    assert rec1["validation_result"] != "PASS"
+
+    # Test L_total_conductor_m conflict between nested and top-level
+    data2 = _canonical_valid_earth_grid_data()
+    data2["grid_design"]["mesh_voltage"]["L_total_conductor_m"] = 450.0
+    data2["L_total_conductor_m"] = 200.0  # conflicting duplicate
+
+    val_res2 = _validate_engineering_output_internal("earth_grid", data2)
+    assert val_res2["valid"] is False
+    assert val_res2["safety_status"] == "NOT_EVALUATED"
+    assert "conflicting values detected" in val_res2["reason"].lower()
+
+    rec2 = _build_validation_record("earth_grid", data2, val_res2)
+    assert rec2["validation_result"] != "PASS"
+
+
