@@ -105,20 +105,19 @@ def main() -> int:
     start_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
     t0 = time.perf_counter()
 
-    xml_out_file = REPO_ROOT / "docs" / "targeted_verification_results.xml"
+    import shutil
 
+    pytest_bin = shutil.which("pytest") or "pytest"
     # Run pytest across the target suites with consolidated junit-xml output
     cmd = [
-        sys.executable,
-        "-m",
-        "pytest",
+        pytest_bin,
         *TARGET_SUITES,
         "-v",
         "--tb=short",
         f"--junitxml={xml_out_file}",
     ]
     print(f"Executing targeted suites command: {' '.join(cmd)}")
-    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, shell=sys.platform == "win32")
 
     total_dur = time.perf_counter() - t0
     end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
