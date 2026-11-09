@@ -18,8 +18,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.dependencies import CurrentUser
 import api.shared_handlers as sh
+from api.dependencies import CurrentUser
 from services.execution_request import CanonicalExecutionResult
 
 

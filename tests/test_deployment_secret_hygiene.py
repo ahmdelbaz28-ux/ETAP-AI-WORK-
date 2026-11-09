@@ -12,6 +12,7 @@ import os
 import re
 from pathlib import Path
 from typing import Dict, List, Tuple
+
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -73,7 +74,7 @@ def test_no_hardcoded_tokens_in_deployment_scripts():
                 all_findings.append(f"{file_path.name}:{line_no} [{sec_type}]")
 
     assert not all_findings, (
-        f"Security violation: Hard-coded provider secrets detected in scripts without rotation:\n"
+        "Security violation: Hard-coded provider secrets detected in scripts without rotation:\n"
         + "\n".join(all_findings)
     )
 
