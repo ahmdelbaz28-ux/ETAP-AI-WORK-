@@ -38,7 +38,14 @@ logger = logging.getLogger(__name__)
 try:
     from dotenv import load_dotenv
 
+    _existing_env_keys = {
+        k: os.environ.get(k) for k in ("ENVIRONMENT", "ENV", "APP_ENV") if k in os.environ
+    }
     load_dotenv()
+    if _existing_env_keys:
+        for k in ("ENVIRONMENT", "ENV", "APP_ENV"):
+            if k not in _existing_env_keys and k in os.environ:
+                del os.environ[k]
 except ImportError:
     pass
 

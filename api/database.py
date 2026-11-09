@@ -54,7 +54,8 @@ _DEFAULT_DB_URL = (
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
-_env_name = resolve_environment(default="development", strict=True)
+_is_hf = bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+_env_name = resolve_environment(default="development", strict=True, require_explicit=_is_hf)
 
 import re
 from urllib.parse import urlparse
@@ -154,7 +155,8 @@ def sanitize_database_url_for_logging(url: str | None) -> str:
     if not url:
         return "<unset>"
     try:
-        parsed = urlparse(url)
+        clean_str = re.sub(r":([^/@]+)@", ":***@", str(url))
+        parsed = urlparse(clean_str)
         scheme = parsed.scheme or "unknown"
         if "sqlite" in scheme:
             return f"{scheme}://{parsed.path}"
@@ -167,7 +169,7 @@ def sanitize_database_url_for_logging(url: str | None) -> str:
             user_info = f"[{user_part}:***]@"
         return f"{scheme}://{user_info}{host}{port}/{db_name}"
     except Exception:
-        return "<malformed_url>"
+        return re.sub(r":([^/@]+)@", ":***@", str(url))
 
 
 try:
@@ -175,9 +177,10 @@ try:
     DATABASE_URL: str = _normalise_url(_raw_db_url)
 except Exception:
     if _env_name in ("staging", "production"):
+        clean_err = sanitize_database_url_for_logging(_raw_db_url)
         raise RuntimeError(
-            f"Failed to parse database URL in {_env_name} environment: {_raw_db_url}. Fail closed."
-        )
+            f"Failed to parse database URL in {_env_name} environment: {clean_err}. Fail closed."
+        ) from None
     DATABASE_URL = _DEFAULT_DB_URL
 
 _IS_POSTGRES = DATABASE_URL.startswith("postgresql+asyncpg")
@@ -189,7 +192,7 @@ if _env_name == "staging" and _IS_SQLITE:
 from api.config_prod import validate_production_config
 
 if _env_name in ("production", "staging") or _IS_SQLITE:
-    validate_production_config(require_auth_keys=False)
+    validate_production_config(require_auth_keys=False, default_environment=_env_name)
 
 if _IS_SQLITE:
     _sqlite_prefix = "sqlite+aiosqlite:///"

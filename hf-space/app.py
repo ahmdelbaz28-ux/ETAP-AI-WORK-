@@ -32,6 +32,11 @@ import time
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Optional
 
+from api.environment import precheck_deployment_environment
+
+# Mandatory deployment precheck: aborts before database engine or ORM construction
+precheck_deployment_environment()
+
 import aiofiles  # async file I/O for S7493 compliance
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing_extensions import Annotated

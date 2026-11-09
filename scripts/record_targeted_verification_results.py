@@ -7,11 +7,14 @@ Executes the 4 mandatory targeted security and engineering regression suites:
 4. tests/test_earth_grid_runtime_integration.py (Actual Earth Grid API execution validation)
 
 Produces machine-readable JSON artifact: docs/targeted_verification_results.json
+and JUnit XML artifact: docs/targeted_verification_results.xml
 recording distinct SHAs:
 - runtime_deployed_sha
+- source_commit_sha
 - test_harness_sha
 - test_specification_sha
 - report_generation_sha
+- evidence_artifact_commit_sha (null inside artifact; identified after commit)
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import json
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +37,7 @@ TARGET_SUITES = [
 ]
 
 DEPLOYED_RUNTIME_SHA = "60135dbbbb649591c8eb8e33fed65b778ad6cc94"
-PREVIOUS_HEAD_SHA = "5d3eb81c3ff7acb64392b14527dab5ddc0668faf"
+TEST_SPECIFICATION_FILE = "ui/tests/customer-journey.spec.ts"
 
 
 def get_git_sha() -> str:
@@ -50,75 +54,182 @@ def get_git_sha() -> str:
         return "UNKNOWN_SHA"
 
 
-def main() -> int:
-    current_head = get_git_sha()
-    start_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    t0 = time.perf_counter()
-
-    results_by_suite: dict[str, dict] = {}
-    total_passed = 0
-    total_failed = 0
-    total_tests = 0
-
-    for suite in TARGET_SUITES:
-        print(f"Running {suite}...")
-        t_suite_0 = time.perf_counter()
-        proc = subprocess.run(
-            ["pytest", suite, "-v", "--tb=short"],
+def get_file_commit_sha(filepath: str) -> str:
+    try:
+        res = subprocess.run(
+            ["git", "log", "-1", "--format=%H", "--", filepath],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
+            check=True,
         )
-        t_suite_dur = time.perf_counter() - t_suite_0
+        sha = res.stdout.strip()
+        return sha if sha else get_git_sha()
+    except Exception:
+        return get_git_sha()
 
-        lines = proc.stdout.splitlines()
-        test_cases = []
-        for line in lines:
-            if "::" in line and ("PASSED" in line or "FAILED" in line):
-                parts = line.split()
-                node_id = parts[0]
-                status = "PASSED" if "PASSED" in line else "FAILED"
-                test_cases.append({"node_id": node_id, "status": status})
 
-        suite_passed = sum(1 for tc in test_cases if tc["status"] == "PASSED")
-        suite_failed = sum(1 for tc in test_cases if tc["status"] == "FAILED")
-        suite_status = "PASS" if proc.returncode == 0 and suite_failed == 0 else "FAIL"
+def check_clean_worktree() -> tuple[bool, str]:
+    try:
+        res = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        dirty_lines = [
+            line for line in res.stdout.splitlines()
+            if not line.endswith("targeted_verification_results.json")
+            and not line.endswith("targeted_verification_results.xml")
+        ]
+        return len(dirty_lines) == 0, "\n".join(dirty_lines)
+    except Exception as e:
+        return False, str(e)
 
-        total_passed += suite_passed
-        total_failed += suite_failed
-        total_tests += len(test_cases)
 
-        results_by_suite[suite] = {
-            "status": suite_status,
-            "exit_code": proc.returncode,
-            "duration_seconds": round(t_suite_dur, 3),
-            "total": len(test_cases),
-            "passed": suite_passed,
-            "failed": suite_failed,
-            "test_cases": test_cases,
-        }
-        print(f"  {suite}: {suite_passed}/{len(test_cases)} passed ({suite_status}) in {t_suite_dur:.2f}s")
+def main() -> int:
+    is_clean, dirty_output = check_clean_worktree()
+    if not is_clean and "--allow-dirty" not in sys.argv:
+        print("ERROR: Working tree contains uncommitted changes. Aborting evidence generation.")
+        print("Uncommitted changes:")
+        print(dirty_output)
+        print("\nPlease commit all source and test changes before running evidence generation.")
+        return 1
+
+    source_head = get_git_sha()
+    test_harness_sha = get_file_commit_sha("scripts/record_targeted_verification_results.py")
+    test_spec_sha = get_file_commit_sha(TEST_SPECIFICATION_FILE)
+    report_gen_sha = source_head
+
+    start_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    t0 = time.perf_counter()
+
+    xml_out_file = REPO_ROOT / "docs" / "targeted_verification_results.xml"
+
+    # Run pytest across the target suites with consolidated junit-xml output
+    cmd = [
+        sys.executable,
+        "-m",
+        "pytest",
+        *TARGET_SUITES,
+        "-v",
+        "--tb=short",
+        f"--junitxml={xml_out_file}",
+    ]
+    print(f"Executing targeted suites command: {' '.join(cmd)}")
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
 
     total_dur = time.perf_counter() - t0
     end_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    # Parse JUnit XML for individual test cases, execution times, skipped/error counts, exit codes
+    results_by_suite: dict[str, dict] = {suite: {
+        "status": "PASS",
+        "exit_code": 0,
+        "duration_seconds": 0.0,
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "test_cases": [],
+    } for suite in TARGET_SUITES}
+
+    total_passed = 0
+    total_failed = 0
+    total_errors = 0
+    total_skipped = 0
+    total_tests = 0
+
+    if xml_out_file.exists():
+        tree = ET.parse(xml_out_file)
+        root = tree.getroot()
+
+        # Iterate over test cases
+        for tc in root.iter("testcase"):
+            classname = tc.get("classname", "")
+            name = tc.get("name", "")
+            tc_time = float(tc.get("time", "0.0"))
+
+            # Determine suite file
+            matching_suite = None
+            for suite in TARGET_SUITES:
+                suite_stem = Path(suite).stem
+                if suite_stem in classname:
+                    matching_suite = suite
+                    break
+
+            if not matching_suite:
+                matching_suite = TARGET_SUITES[0]
+
+            tc_status = "PASSED"
+            if tc.find("failure") is not None:
+                tc_status = "FAILED"
+            elif tc.find("error") is not None:
+                tc_status = "ERROR"
+            elif tc.find("skipped") is not None:
+                tc_status = "SKIPPED"
+
+            tc_rec = {
+                "node_id": f"{classname}::{name}",
+                "name": name,
+                "duration_seconds": tc_time,
+                "status": tc_status,
+            }
+
+            s_data = results_by_suite[matching_suite]
+            s_data["test_cases"].append(tc_rec)
+            s_data["duration_seconds"] = round(s_data["duration_seconds"] + tc_time, 3)
+            s_data["total"] += 1
+
+            if tc_status == "PASSED":
+                s_data["passed"] += 1
+                total_passed += 1
+            elif tc_status == "FAILED":
+                s_data["failed"] += 1
+                total_failed += 1
+            elif tc_status == "ERROR":
+                s_data["errors"] += 1
+                total_errors += 1
+            elif tc_status == "SKIPPED":
+                s_data["skipped"] += 1
+                total_skipped += 1
+            total_tests += 1
+
+    # Update suite-level verdicts and exit codes
+    overall_exit_code = proc.returncode
+    for suite, s_data in results_by_suite.items():
+        if s_data["failed"] > 0 or s_data["errors"] > 0:
+            s_data["status"] = "FAIL"
+            s_data["exit_code"] = 1
+        else:
+            s_data["status"] = "PASS"
+            s_data["exit_code"] = 0
+
+    overall_passed = (total_failed == 0 and total_errors == 0 and overall_exit_code == 0)
 
     output = {
         "metadata": {
             "title": "AhmedETAP Targeted Security & Engineering Verification Matrix",
             "runtime_deployed_sha": DEPLOYED_RUNTIME_SHA,
-            "test_harness_sha": current_head,
-            "test_specification_sha": PREVIOUS_HEAD_SHA,
-            "report_generation_sha": current_head,
-            "evidence_artifact_commit_sha": current_head,
+            "source_commit_sha": source_head,
+            "test_harness_sha": test_harness_sha,
+            "test_specification_sha": test_spec_sha,
+            "report_generation_sha": report_gen_sha,
+            "evidence_artifact_commit_sha": None,  # Kept null inside artifact; identified after commit
             "start_time": start_time,
             "end_time": end_time,
             "total_elapsed_seconds": round(total_dur, 3),
-            "overall_status": "PASS" if total_failed == 0 else "FAIL",
+            "exit_code": overall_exit_code,
+            "overall_status": "PASS" if overall_passed else "FAIL",
             "summary": {
                 "total_suites": len(TARGET_SUITES),
                 "total_tests": total_tests,
                 "passed": total_passed,
                 "failed": total_failed,
+                "errors": total_errors,
+                "skipped": total_skipped,
             },
         },
         "suites": results_by_suite,
@@ -129,8 +240,9 @@ def main() -> int:
         json.dump(output, f, indent=2)
 
     print(f"\nWritten targeted verification results to {out_file}")
+    print(f"Written JUnit XML results to {xml_out_file}")
     print(f"Overall status: {output['metadata']['overall_status']} ({total_passed}/{total_tests} passed)")
-    return 0 if total_failed == 0 else 1
+    return 0 if overall_passed else 1
 
 
 if __name__ == "__main__":
