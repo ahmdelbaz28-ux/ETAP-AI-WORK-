@@ -408,3 +408,161 @@ def test_18_authoritative_evaluator_consistency():
         rec = _build_validation_record("earth_grid", input_data, val_res)
         assert rec["validation_result"] == expected_result
 
+
+@pytest.mark.parametrize("bool_val", [True, False])
+@pytest.mark.parametrize(
+    ("operand_name", "locator"),
+    [
+        ("E_mesh_V", lambda d, v: d["grid_design"]["mesh_voltage"].__setitem__("E_mesh_V", v)),
+        ("E_touch_allowable_V", lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_touch_allowable_V", v)),
+        ("E_touch_perimeter_V", lambda d, v: d["grid_design"]["touch_voltage"].__setitem__("E_touch_perimeter_V", v)),
+        ("E_step_V", lambda d, v: d["grid_design"]["step_voltage"].__setitem__("E_step_V", v)),
+        ("E_step_allowable_V", lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_step_allowable_V", v)),
+    ],
+)
+def test_19_boolean_values_in_five_operands_rejected(bool_val: bool, operand_name: str, locator):
+    """19. Reject Python Boolean values (True/False) as engineering numerical operands across all 5 operands."""
+    data = _canonical_valid_earth_grid_data()
+    locator(data, bool_val)
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Boolean {bool_val} for {operand_name} must produce valid=False"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "boolean" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS", f"Boolean {bool_val} for {operand_name} must NEVER produce PASS"
+
+
+@pytest.mark.parametrize(
+    ("operand_name", "nested_locator", "toplevel_key"),
+    [
+        ("E_mesh_V", lambda d, v: d["grid_design"]["mesh_voltage"].__setitem__("E_mesh_V", v), "E_mesh_V"),
+        ("E_touch_allowable_V", lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_touch_allowable_V", v), "E_touch_allowable_V"),
+        ("E_touch_perimeter_V", lambda d, v: d["grid_design"]["touch_voltage"].__setitem__("E_touch_perimeter_V", v), "E_touch_perimeter_V"),
+        ("E_step_V", lambda d, v: d["grid_design"]["step_voltage"].__setitem__("E_step_V", v), "E_step_V"),
+        ("E_step_allowable_V", lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_step_allowable_V", v), "E_step_allowable_V"),
+    ],
+)
+def test_20_finite_toplevel_conflicting_with_nested_nan(operand_name: str, nested_locator, toplevel_key: str):
+    """20. A finite top-level operand conflicting with nested NaN must be rejected (never silently ignored)."""
+    data = _canonical_valid_earth_grid_data()
+    nested_locator(data, float("nan"))
+    data[toplevel_key] = 500.0  # finite candidate at top-level
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Nested NaN for {operand_name} must not be ignored in favor of top-level finite"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "non-finite" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+@pytest.mark.parametrize(
+    ("operand_name", "nested_val", "nested_locator", "toplevel_key"),
+    [
+        ("E_mesh_V", 283.56, lambda d, v: d["grid_design"]["mesh_voltage"].__setitem__("E_mesh_V", v), "E_mesh_V"),
+        ("E_touch_allowable_V", 905.21, lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_touch_allowable_V", v), "E_touch_allowable_V"),
+        ("E_touch_perimeter_V", 641.30, lambda d, v: d["grid_design"]["touch_voltage"].__setitem__("E_touch_perimeter_V", v), "E_touch_perimeter_V"),
+        ("E_step_V", 93.84, lambda d, v: d["grid_design"]["step_voltage"].__setitem__("E_step_V", v), "E_step_V"),
+        ("E_step_allowable_V", 2954.73, lambda d, v: d["grid_design"]["allowable_limits"].__setitem__("E_step_allowable_V", v), "E_step_allowable_V"),
+    ],
+)
+def test_21_finite_nested_conflicting_with_toplevel_nan(operand_name: str, nested_val: float, nested_locator, toplevel_key: str):
+    """21. A finite nested operand conflicting with top-level NaN must be rejected (never silently ignored)."""
+    data = _canonical_valid_earth_grid_data()
+    nested_locator(data, nested_val)
+    data[toplevel_key] = float("nan")
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Top-level NaN for {operand_name} must not be ignored"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "non-finite" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
+@pytest.mark.parametrize(
+    ("bad_val", "desc"),
+    [
+        (float("inf"), "positive infinity"),
+        (float("-inf"), "negative infinity"),
+        ("not_a_number", "string malformed value"),
+        ({"invalid": "structure"}, "nested dict as value"),
+    ],
+)
+def test_22_infinity_and_malformed_values_in_duplicate_sources(bad_val, desc: str):
+    """22. Infinity and malformed values in duplicate sources must fail closed."""
+    # Test top-level bad value with valid nested value
+    data = _canonical_valid_earth_grid_data()
+    data["E_mesh_V"] = bad_val
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Top-level {desc} must fail closed"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+    # Test nested bad value with valid top-level value
+    data2 = _canonical_valid_earth_grid_data()
+    data2["grid_design"]["mesh_voltage"]["E_mesh_V"] = bad_val
+    data2["E_mesh_V"] = 283.56
+
+    val_res2 = _validate_engineering_output_internal("earth_grid", data2)
+    assert val_res2["valid"] is False, f"Nested {desc} must fail closed even with valid top-level"
+    assert val_res2["safety_status"] == "NOT_EVALUATED"
+
+    rec2 = _build_validation_record("earth_grid", data2, val_res2)
+    assert rec2["validation_result"] != "PASS"
+
+
+@pytest.mark.parametrize(
+    ("alias_setup", "alias_desc"),
+    [
+        (
+            lambda d: d.update({"mesh_voltage_v": 300.0}),
+            "data.mesh_voltage_v vs nested E_mesh_V (283.56)",
+        ),
+        (
+            lambda d: d["grid_design"]["mesh_voltage"].update({"mesh_voltage_v": 450.0}),
+            "grid_design.mesh_voltage.mesh_voltage_v vs E_mesh_V",
+        ),
+        (
+            lambda d: d.update({"E_touch_V": 700.0}),
+            "data.E_touch_V vs nested E_touch_perimeter_V (641.30)",
+        ),
+        (
+            lambda d: d["grid_design"]["touch_voltage"].update({"E_touch_V": 750.0}),
+            "grid_design.touch_voltage.E_touch_V vs E_touch_perimeter_V",
+        ),
+        (
+            lambda d: d.update({"step_voltage_v": 150.0}),
+            "data.step_voltage_v vs nested E_step_V (93.84)",
+        ),
+        (
+            lambda d: d["grid_design"]["step_voltage"].update({"step_voltage_v": 200.0}),
+            "grid_design.step_voltage.step_voltage_v vs E_step_V",
+        ),
+        (
+            lambda d: d.update({"allowable_touch_voltage_v": 800.0}),
+            "data.allowable_touch_voltage_v vs nested E_touch_allowable_V (905.21)",
+        ),
+    ],
+)
+def test_23_conflicts_across_all_supported_aliases(alias_setup, alias_desc: str):
+    """23. Conflicts across all supported nested/top-level aliases must be detected and rejected."""
+    data = _canonical_valid_earth_grid_data()
+    alias_setup(data)
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Conflict in {alias_desc} must produce valid=False"
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    assert "conflicting values detected" in val_res["reason"].lower()
+
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+

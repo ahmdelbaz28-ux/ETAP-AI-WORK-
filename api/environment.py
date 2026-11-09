@@ -223,6 +223,43 @@ def is_dev_environment() -> bool:
         return False
 
 
+def is_hf_deployment() -> bool:
+    """Return True if running inside a Hugging Face Space deployment."""
+    return bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+
+
+def precheck_deployment_environment() -> str:
+    """Establish deployment environment precheck before importing database or ORM engines.
+
+    1. In Hugging Face Spaces (SPACE_ID/HF_SPACE_ID detected), an explicit, valid environment
+       (e.g., ENVIRONMENT=staging or production) is mandatory. Missing environment variables
+       fail closed immediately (no silent fallback to development/SQLite).
+    2. Unknown singleton variables and contradictory environment configurations abort startup.
+    3. If resolved environment is Staging or Production, executes production config validation
+       before database engine construction, ensuring dedicated Staging PostgreSQL and rejecting
+       production database references in Staging.
+    4. Preserves local development and test behavior when not in a deployment.
+    """
+    is_hf = is_hf_deployment()
+    env = resolve_environment(
+        default="development",
+        strict=True,
+        require_explicit=is_hf,
+    )
+    if is_hf and env not in ("production", "staging", "prod", "prd", "stg", "stage"):
+        allow_dev = os.getenv("ALLOW_DEV_ON_HF_SPACE", "").strip().lower() in ("1", "true", "yes")
+        if not allow_dev:
+            raise RuntimeError(
+                f"Environment '{env}' is not permitted in Hugging Face Space deployment. "
+                "Explicit Staging or Production environment is required. Fail closed."
+            )
+    if env in ("production", "staging", "prod", "prd", "stg", "stage"):
+        from api.config_prod import validate_production_config
+
+        validate_production_config(require_auth_keys=False, default_environment=env)
+    return env
+
+
 def is_production_environment() -> bool:
     """True inside the explicit production/staging allow-list. Fails closed (True) on contradiction."""
     try:

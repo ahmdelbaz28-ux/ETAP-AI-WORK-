@@ -253,3 +253,219 @@ def test_evaluator_ignores_caller_supplied_safety_booleans():
     assert val_res["valid"] is False
     assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
     assert val_res["actual_comparison_outcomes"]["e_mesh_safe"] is False
+
+
+# ---------------------------------------------------------------------------
+# Authenticated API-level integration tests via POST /api/v1/studies/run
+# ---------------------------------------------------------------------------
+
+
+def _get_authenticated_client():
+    from unittest.mock import patch
+
+    from starlette.testclient import TestClient
+
+    from api.dependencies import CurrentUser, get_optional_current_user_from_header
+    from api.routes import app
+
+    user = CurrentUser(
+        user_id="usr_eg_canonical_01",
+        username="eg_lead_engineer",
+        email="eg_lead@ahmedetap.test",
+        role="engineer",
+        tenant_id="tenant_eg_prod_01",
+    )
+    app.dependency_overrides[get_optional_current_user_from_header] = lambda: user
+    return TestClient(app)
+
+
+def test_authenticated_api_study_run_earth_grid_safe_execution():
+    """7. Authenticated POST /api/v1/studies/run reaches ExecutionOrchestrator -> EarthGridAgent.
+    Preserves all 5 numerical operands and independently verifies all 3 safety comparisons.
+    """
+    from unittest.mock import patch
+    client = _get_authenticated_client()
+    params = _safe_earth_grid_params()
+
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+        resp = client.post(
+            "/api/v1/studies/run",
+            json={
+                "study_type": "earth_grid",
+                "system": CANONICAL_IEEE_9BUS_SYSTEM,
+                "project_id": "proj_eg_api_test",
+                "parameters": params,
+            },
+            headers={"Authorization": "Bearer test_token"},
+        )
+        assert resp.status_code == 200, f"Expected 200, got: {resp.status_code} - {resp.text}"
+        res = resp.json()
+
+        assert res.get("success") is True
+        assert res.get("status") in ("completed", "success")
+        data = res.get("data")
+        assert isinstance(data, dict)
+
+        # 1. Preserves all five numerical operands
+        gd = data["grid_design"]
+        e_mesh = gd["mesh_voltage"]["E_mesh_V"]
+        e_touch_perim = gd["touch_voltage"]["E_touch_perimeter_V"]
+        e_step = gd["step_voltage"]["E_step_V"]
+        e_touch_allow = gd["allowable_limits"]["E_touch_allowable_V"]
+        e_step_allow = gd["allowable_limits"]["E_step_allowable_V"]
+
+        for val, name in [
+            (e_mesh, "E_mesh_V"),
+            (e_touch_perim, "E_touch_perimeter_V"),
+            (e_step, "E_step_V"),
+            (e_touch_allow, "E_touch_allowable_V"),
+            (e_step_allow, "E_step_allowable_V"),
+        ]:
+            assert isinstance(val, (int, float)), f"{name} must be numeric"
+            assert not isinstance(val, bool), f"{name} must not be boolean"
+            assert math.isfinite(val), f"{name} must be finite"
+            assert val > 0, f"{name} must be > 0"
+
+        # 2. Independently verifies all three safety comparisons
+        assert e_mesh <= e_touch_allow
+        assert e_touch_perim <= e_touch_allow
+        assert e_step <= e_step_allow
+
+        outcomes = data.get("actual_comparison_outcomes")
+        assert outcomes is not None
+        assert outcomes["e_mesh_safe"] is True
+        assert outcomes["e_touch_safe"] is True
+        assert outcomes["e_step_safe"] is True
+        assert data["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
+
+        # 3. Authoritative validator confirms PASS without synthetic success
+        val_res = _validate_engineering_output_internal("earth_grid", data)
+        assert val_res["valid"] is True
+        assert val_res["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
+
+
+def test_authenticated_api_study_run_earth_grid_unsafe_rejected():
+    """8. Authenticated POST /api/v1/studies/run with unsafe parameters evaluates FAIL."""
+    from unittest.mock import patch
+    client = _get_authenticated_client()
+    params = _safe_earth_grid_params()
+    params["Ig_max"] = 50000.0  # Massive fault current makes touch/mesh exceed allowable limit
+
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+        resp = client.post(
+            "/api/v1/studies/run",
+            json={
+                "study_type": "earth_grid",
+                "system": CANONICAL_IEEE_9BUS_SYSTEM,
+                "project_id": "proj_eg_api_test",
+                "parameters": params,
+            },
+            headers={"Authorization": "Bearer test_token"},
+        )
+        assert resp.status_code == 200
+        res = resp.json()
+        data = res.get("data")
+        assert data["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+        assert data["compliance_status"] == "NON_COMPLIANT_SAFETY_VIOLATION"
+        assert data["actual_comparison_outcomes"]["e_mesh_safe"] is False
+
+        # Independent validation must fail closed
+        val_res = _validate_engineering_output_internal("earth_grid", data)
+        assert val_res["valid"] is False
+        assert val_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+
+
+def test_authenticated_api_study_run_earth_grid_missing_safety_inputs_reports_not_evaluated():
+    """9. Authenticated POST /api/v1/studies/run missing mandatory safety inputs returns NOT_EVALUATED."""
+    from unittest.mock import patch
+    client = _get_authenticated_client()
+    params = {
+        "analysis_type": "full",
+        "rho_soil": 100.0,
+        "Ig_max": 2500.0,
+        "grid_length_m": 60.0,
+        "grid_width_m": 50.0,
+        # Omit surface layer resistivity and fault duration
+    }
+
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+        resp = client.post(
+            "/api/v1/studies/run",
+            json={
+                "study_type": "earth_grid",
+                "system": CANONICAL_IEEE_9BUS_SYSTEM,
+                "project_id": "proj_eg_api_test",
+                "parameters": params,
+            },
+            headers={"Authorization": "Bearer test_token"},
+        )
+        assert resp.status_code == 200
+        res = resp.json()
+        data = res.get("data")
+        assert data["safety_status"] == "NOT_EVALUATED"
+        assert "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED" in data.get("compliance_status", "")
+
+        val_res = _validate_engineering_output_internal("earth_grid", data)
+        assert val_res["valid"] is False
+        assert val_res["safety_status"] == "NOT_EVALUATED"
+
+
+def test_authenticated_api_study_run_earth_grid_forged_booleans_ignored():
+    """10. Authenticated POST /api/v1/studies/run completely ignores caller-supplied safety booleans."""
+    from unittest.mock import patch
+    client = _get_authenticated_client()
+    params = _safe_earth_grid_params()
+    params["Ig_max"] = 50000.0  # Physically unsafe
+    # Caller attempts to forge safety flags in request
+    params["safety_status"] = "SAFETY_LIMITS_CHECK_PASSED"
+    params["all_safe"] = True
+    params["actual_comparison_outcomes"] = {
+        "e_mesh_safe": True,
+        "e_touch_safe": True,
+        "e_step_safe": True,
+    }
+
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+        resp = client.post(
+            "/api/v1/studies/run",
+            json={
+                "study_type": "earth_grid",
+                "system": CANONICAL_IEEE_9BUS_SYSTEM,
+                "project_id": "proj_eg_api_test",
+                "parameters": params,
+            },
+            headers={"Authorization": "Bearer test_token"},
+        )
+        assert resp.status_code == 200
+        res = resp.json()
+        data = res.get("data")
+        # Forged booleans must NOT be trusted
+        assert data["safety_status"] == "UNSAFE_LIMITS_EXCEEDED"
+        assert data["actual_comparison_outcomes"]["e_mesh_safe"] is False
+
+
+def test_authenticated_api_study_run_earth_grid_rejects_boolean_parameters():
+    """11. Authenticated POST /api/v1/studies/run rejects Python boolean values as numerical operands."""
+    from unittest.mock import patch
+    client = _get_authenticated_client()
+    params = _safe_earth_grid_params()
+    params["Ig_max"] = True  # Boolean injection instead of float
+
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+        resp = client.post(
+            "/api/v1/studies/run",
+            json={
+                "study_type": "earth_grid",
+                "system": CANONICAL_IEEE_9BUS_SYSTEM,
+                "project_id": "proj_eg_api_test",
+                "parameters": params,
+            },
+            headers={"Authorization": "Bearer test_token"},
+        )
+        # Should fail closed with 400/422 or error in result
+        if resp.status_code == 200:
+            res = resp.json()
+            assert res.get("success") is False or "Invalid boolean parameter" in str(res)
+        else:
+            assert resp.status_code in (400, 422)
+

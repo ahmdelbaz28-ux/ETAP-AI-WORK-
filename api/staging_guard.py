@@ -92,7 +92,7 @@ def parse_and_validate_staging_db_url(
     try:
         parsed = urlparse(cleaned_url)
     except Exception as exc:
-        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from exc
+        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from None
 
     scheme = (parsed.scheme or "").lower()
     valid_pg_schemes = (
@@ -109,6 +109,11 @@ def parse_and_validate_staging_db_url(
 
     if not parsed.hostname:
         raise StagingGuardError("Malformed database URL: missing hostname in connection string.")
+
+    try:
+        port = parsed.port
+    except ValueError:
+        raise StagingGuardError("Malformed database URL: invalid port in connection string.") from None
 
     project_ref = extract_project_ref(parsed)
 
@@ -135,7 +140,7 @@ def parse_and_validate_staging_db_url(
     return DatabaseTargetInfo(
         scheme=scheme,
         host=parsed.hostname,
-        port=parsed.port,
+        port=port,
         database=db_name,
         project_ref=project_ref,
         is_staging=True,
@@ -180,7 +185,7 @@ def parse_and_validate_production_db_url(
     try:
         parsed = urlparse(cleaned_url)
     except Exception as exc:
-        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from exc
+        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from None
 
     scheme = (parsed.scheme or "").lower()
     valid_pg_schemes = (
@@ -197,6 +202,11 @@ def parse_and_validate_production_db_url(
 
     if not parsed.hostname:
         raise StagingGuardError("Malformed database URL: missing hostname in connection string.")
+
+    try:
+        port = parsed.port
+    except ValueError:
+        raise StagingGuardError("Malformed database URL: invalid port in connection string.") from None
 
     project_ref = extract_project_ref(parsed)
 
@@ -224,7 +234,7 @@ def parse_and_validate_production_db_url(
     return DatabaseTargetInfo(
         scheme=scheme,
         host=parsed.hostname,
-        port=parsed.port,
+        port=port,
         database=db_name,
         project_ref=project_ref,
         is_staging=False,
