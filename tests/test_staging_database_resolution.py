@@ -300,3 +300,172 @@ async def test_startup_lifespan_aborts_before_db_init_on_invalid_environment(mon
         mock_init_db.assert_not_called()
         mock_alembic_gate.assert_not_called()
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Mandatory Fresh-Process Subprocess Tests (P0-A Verification)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _run_fresh_process_app_import(
+    env_vars: dict[str, str | None],
+) -> tuple[int, str, str, int, bool]:
+    """Execute python in a fresh subprocess to import hf-space/app.py with environment configured
+    BEFORE import, instrumenting sqlalchemy.create_async_engine.
+
+    Returns:
+        (returncode, stdout, stderr, engine_call_count, api_database_imported)
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent
+
+    sub_env = dict(os.environ)
+    for k in (
+        "ENVIRONMENT",
+        "ENV",
+        "APP_ENV",
+        "SPACE_ID",
+        "HF_SPACE_ID",
+        "DATABASE_URL",
+        "STAGING_DATABASE_URL",
+        "ALLOW_DEV_ON_HF_SPACE",
+    ):
+        sub_env.pop(k, None)
+
+    for k, v in env_vars.items():
+        if v is None:
+            sub_env.pop(k, None)
+        else:
+            sub_env[k] = v
+
+    runner_code = (
+        "import sys\n"
+        "import os\n"
+        "engine_calls = 0\n"
+        "try:\n"
+        "    import sqlalchemy.ext.asyncio as sa_async\n"
+        "    orig = sa_async.create_async_engine\n"
+        "    def tracked_create_engine(*args, **kwargs):\n"
+        "        global engine_calls\n"
+        "        engine_calls += 1\n"
+        "        return orig(*args, **kwargs)\n"
+        "    sa_async.create_async_engine = tracked_create_engine\n"
+        "except Exception:\n"
+        "    pass\n"
+        "import importlib\n"
+        "err = None\n"
+        "try:\n"
+        "    importlib.import_module('hf-space.app')\n"
+        "except Exception as exc:\n"
+        "    err = exc\n"
+        "    sys.stderr.write(f'{type(exc).__name__}: {exc}\\n')\n"
+        "db_imported = 'api.database' in sys.modules\n"
+        "print(f'ENGINE_CALLS:{engine_calls}')\n"
+        "print(f'DB_IMPORTED:{db_imported}')\n"
+        "if err is not None:\n"
+        "    sys.exit(1)\n"
+        "sys.exit(0)\n"
+    )
+
+    proc = subprocess.run(
+        [sys.executable, "-c", runner_code],
+        cwd=str(repo_root),
+        env=sub_env,
+        capture_output=True,
+        text=True,
+    )
+
+    calls = 0
+    db_imported = False
+    for line in proc.stdout.splitlines():
+        if line.startswith("ENGINE_CALLS:"):
+            calls = int(line.split(":", 1)[1].strip())
+        elif line.startswith("DB_IMPORTED:"):
+            db_imported = line.split(":", 1)[1].strip() == "True"
+
+    return proc.returncode, proc.stdout, proc.stderr, calls, db_imported
+
+
+@pytest.mark.parametrize(
+    "invalid_env_key, invalid_env_val",
+    [
+        ("ENVIRONMENT", "stagin"),
+        ("ENV", "unknown"),
+        ("APP_ENV", "stageing"),
+    ],
+)
+def test_fresh_process_unknown_environment_aborts_before_engine(invalid_env_key: str, invalid_env_val: str):
+    """P0-A: Unknown environment variable in fresh subprocess aborts before create_async_engine."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import({invalid_env_key: invalid_env_val})
+    assert code != 0, f"Expected non-zero exit for {invalid_env_key}={invalid_env_val}, got {code}"
+    assert calls == 0, f"create_async_engine must NEVER be called, got {calls}"
+    assert not db_imported, "api.database must not be imported on invalid environment"
+
+
+@pytest.mark.parametrize(
+    "contradictory_vars",
+    [
+        {"ENVIRONMENT": "production", "ENV": "staging"},
+        {"ENVIRONMENT": "staging", "APP_ENV": "development"},
+    ],
+)
+def test_fresh_process_contradictory_environments_abort_before_engine(contradictory_vars: dict[str, str]):
+    """P0-A: Contradictory environment configurations abort in fresh subprocess before engine creation."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import(contradictory_vars)
+    assert code != 0
+    assert calls == 0
+    assert not db_imported
+    assert "Contradictory" in stderr
+
+
+def test_fresh_process_hf_space_all_envs_missing_aborts_before_engine():
+    """P0-A: On HF Space, missing environment variables must NOT select development/SQLite."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import({"SPACE_ID": "bazahmedux/AHMEDETAP"})
+    assert code != 0
+    assert calls == 0
+    assert not db_imported
+    assert ("explicit" in stderr.lower() or "deployment" in stderr.lower())
+
+
+def test_fresh_process_app_env_staging_with_dedicated_pg():
+    """P0-A: APP_ENV=staging with dedicated Staging PostgreSQL succeeds."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import(
+        {"APP_ENV": "staging", "STAGING_DATABASE_URL": _VALID_STAGING_PG_URL}
+    )
+    assert code == 0, f"Expected success for APP_ENV=staging with valid PG URL, got {code}. Stderr: {stderr}"
+    assert db_imported is True
+
+
+@pytest.mark.parametrize("stg_alias", ["stg", "stage"])
+def test_fresh_process_environment_stg_and_stage_with_dedicated_pg(stg_alias: str):
+    """P0-A: ENVIRONMENT=stg and ENVIRONMENT=stage succeed with dedicated Staging PostgreSQL."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import(
+        {"ENVIRONMENT": stg_alias, "STAGING_DATABASE_URL": _VALID_STAGING_PG_URL}
+    )
+    assert code == 0, f"Expected success for ENVIRONMENT={stg_alias}, got {code}. Stderr: {stderr}"
+    assert db_imported is True
+
+
+def test_fresh_process_production_reference_in_staging_aborts():
+    """P0-A: Production database reference presented to Staging aborts before engine creation."""
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import(
+        {"ENVIRONMENT": "staging", "STAGING_DATABASE_URL": _PROD_PG_URL}
+    )
+    assert code != 0
+    assert calls == 0
+    assert "production" in stderr.lower()
+
+
+def test_fresh_process_malformed_url_with_password_masks_credentials():
+    """P0-A: Malformed database URL with password fails closed and NEVER leaks credentials."""
+    malformed_url_with_pass = "postgresql://user:SecretPass123@invalid:notaport/db"
+    code, stdout, stderr, calls, db_imported = _run_fresh_process_app_import(
+        {"ENVIRONMENT": "staging", "STAGING_DATABASE_URL": malformed_url_with_pass}
+    )
+    assert code != 0
+    assert calls == 0
+    assert "SecretPass123" not in stdout, "Password leaked in stdout!"
+    assert "SecretPass123" not in stderr, "Password leaked in stderr!"
+
+
