@@ -1,15 +1,15 @@
 {
   "metadata": {
     "title": "AhmedETAP Targeted Security & Engineering Verification Matrix",
-    "runtime_deployed_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
-    "source_commit_sha": "d1ed5c517448c7943a02bf51c5b13981015648e0",
+    "runtime_deployed_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+    "source_commit_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
     "test_harness_sha": "e085e76827aefb212a58d0164f450c0b70761dd1",
     "test_specification_sha": "5d3eb81c3ff7acb64392b14527dab5ddc0668faf",
-    "report_generation_sha": "d1ed5c517448c7943a02bf51c5b13981015648e0",
+    "report_generation_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
     "evidence_artifact_commit_sha": null,
-    "start_time": "2026-11-09T13:54:00.954698+00:00",
-    "end_time": "2026-11-09T14:01:29.692949+00:00",
-    "total_elapsed_seconds": 448.763,
+    "start_time": "2026-11-09T15:04:57.827737+00:00",
+    "end_time": "2026-11-09T15:10:48.520159+00:00",
+    "total_elapsed_seconds": 350.705,
     "exit_code": 0,
     "overall_status": "PASS",
     "summary": {
@@ -25,7 +25,7 @@
     "tests/test_auth_disabled_fail_closed.py": {
       "status": "PASS",
       "exit_code": 0,
-      "duration_seconds": 111.008,
+      "duration_seconds": 72.235,
       "total": 30,
       "passed": 30,
       "failed": 0,
@@ -35,181 +35,181 @@
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[development]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[development]",
-          "duration_seconds": 19.954,
+          "duration_seconds": 13.454,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[dev]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[dev]",
-          "duration_seconds": 2.679,
+          "duration_seconds": 1.493,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[local]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[local]",
-          "duration_seconds": 2.661,
+          "duration_seconds": 1.692,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[test]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[test]",
-          "duration_seconds": 2.587,
+          "duration_seconds": 1.589,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[testing]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[testing]",
-          "duration_seconds": 2.579,
+          "duration_seconds": 1.763,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_allowed_in_dev_allowlist[ci]",
           "name": "test_auth_disabled_allowed_in_dev_allowlist[ci]",
-          "duration_seconds": 2.288,
+          "duration_seconds": 1.868,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[qa]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[qa]",
-          "duration_seconds": 2.703,
+          "duration_seconds": 1.366,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[live]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[live]",
-          "duration_seconds": 2.882,
+          "duration_seconds": 1.573,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[preview]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[preview]",
-          "duration_seconds": 2.267,
+          "duration_seconds": 1.588,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[staging-eu]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[staging-eu]",
-          "duration_seconds": 2.321,
+          "duration_seconds": 1.688,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[prod]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[prod]",
-          "duration_seconds": 2.41,
+          "duration_seconds": 1.547,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_outside_dev_allowlist[production]",
           "name": "test_auth_disabled_rejected_outside_dev_allowlist[production]",
-          "duration_seconds": 2.903,
+          "duration_seconds": 1.594,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_rejected_when_environment_unset",
           "name": "test_auth_disabled_rejected_when_environment_unset",
-          "duration_seconds": 2.815,
+          "duration_seconds": 1.425,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_auth_disabled_var_unset_is_false",
           "name": "test_auth_disabled_var_unset_is_false",
-          "duration_seconds": 2.841,
+          "duration_seconds": 1.456,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_startup_exits_nonzero_when_auth_disabled_in_qa",
           "name": "test_startup_exits_nonzero_when_auth_disabled_in_qa",
-          "duration_seconds": 4.07,
+          "duration_seconds": 2.134,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_startup_accepts_auth_disabled_in_development",
           "name": "test_startup_accepts_auth_disabled_in_development",
-          "duration_seconds": 15.687,
+          "duration_seconds": 8.284,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars0]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars0]",
-          "duration_seconds": 2.152,
+          "duration_seconds": 1.95,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars1]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars1]",
-          "duration_seconds": 2.899,
+          "duration_seconds": 2.053,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars2]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars2]",
-          "duration_seconds": 2.571,
+          "duration_seconds": 2.026,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars3]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars3]",
-          "duration_seconds": 2.569,
+          "duration_seconds": 2.218,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars4]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars4]",
-          "duration_seconds": 2.662,
+          "duration_seconds": 2.064,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_cross_variable_contradictions_fail_closed[env_vars5]",
           "name": "test_cross_variable_contradictions_fail_closed[env_vars5]",
-          "duration_seconds": 2.61,
+          "duration_seconds": 1.72,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_consistent_environment_aliases_across_variables",
           "name": "test_consistent_environment_aliases_across_variables",
-          "duration_seconds": 3.037,
+          "duration_seconds": 1.919,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_environment_precedence_order",
           "name": "test_environment_precedence_order",
-          "duration_seconds": 2.596,
+          "duration_seconds": 2.216,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_development_plus_unknown_fails_closed",
           "name": "test_development_plus_unknown_fails_closed",
-          "duration_seconds": 2.549,
+          "duration_seconds": 1.86,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_stg_and_prd_alias_handling",
           "name": "test_stg_and_prd_alias_handling",
-          "duration_seconds": 2.715,
+          "duration_seconds": 1.891,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_dev_plus_development_aliases_agree",
           "name": "test_dev_plus_development_aliases_agree",
-          "duration_seconds": 2.392,
+          "duration_seconds": 2.099,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_missing_and_empty_environment_handling",
           "name": "test_missing_and_empty_environment_handling",
-          "duration_seconds": 2.393,
+          "duration_seconds": 1.686,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_contradictory_app_env",
           "name": "test_contradictory_app_env",
-          "duration_seconds": 3.162,
+          "duration_seconds": 1.964,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_auth_disabled_fail_closed::test_mixed_development_and_test_policy",
           "name": "test_mixed_development_and_test_policy",
-          "duration_seconds": 3.054,
+          "duration_seconds": 2.055,
           "status": "PASSED"
         }
       ]
@@ -217,7 +217,7 @@
     "tests/test_earth_grid_negative_safety_matrix.py": {
       "status": "PASS",
       "exit_code": 0,
-      "duration_seconds": 168.919,
+      "duration_seconds": 143.787,
       "total": 68,
       "passed": 68,
       "failed": 0,
@@ -227,409 +227,409 @@
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_1_complete_valid_input_passes",
           "name": "test_1_complete_valid_input_passes",
-          "duration_seconds": 2.623,
+          "duration_seconds": 2.141,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_2_mesh_voltage_above_allowable_touch_fails",
           "name": "test_2_mesh_voltage_above_allowable_touch_fails",
-          "duration_seconds": 2.724,
+          "duration_seconds": 2.248,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_3_actual_touch_voltage_above_limit_fails",
           "name": "test_3_actual_touch_voltage_above_limit_fails",
-          "duration_seconds": 2.483,
+          "duration_seconds": 1.971,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_4_actual_step_voltage_above_limit_fails",
           "name": "test_4_actual_step_voltage_above_limit_fails",
-          "duration_seconds": 2.859,
+          "duration_seconds": 2.091,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_5_missing_allowable_touch_limit_not_evaluated_never_pass",
           "name": "test_5_missing_allowable_touch_limit_not_evaluated_never_pass",
-          "duration_seconds": 2.625,
+          "duration_seconds": 2.329,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_6_missing_allowable_step_limit_not_evaluated_never_pass",
           "name": "test_6_missing_allowable_step_limit_not_evaluated_never_pass",
-          "duration_seconds": 2.936,
+          "duration_seconds": 2.075,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_7_missing_actual_touch_not_evaluated_never_pass",
           "name": "test_7_missing_actual_touch_not_evaluated_never_pass",
-          "duration_seconds": 2.995,
+          "duration_seconds": 1.909,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_8_missing_actual_step_not_evaluated_never_pass",
           "name": "test_8_missing_actual_step_not_evaluated_never_pass",
-          "duration_seconds": 2.703,
+          "duration_seconds": 2.324,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_9_missing_multiple_measurements_not_evaluated_never_pass",
           "name": "test_9_missing_multiple_measurements_not_evaluated_never_pass",
-          "duration_seconds": 2.644,
+          "duration_seconds": 1.953,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_10_conflicting_reported_status_and_actual_numerical_comparisons",
           "name": "test_10_conflicting_reported_status_and_actual_numerical_comparisons",
-          "duration_seconds": 2.571,
+          "duration_seconds": 1.797,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_11_caller_claims_pass_but_required_values_absent",
           "name": "test_11_caller_claims_pass_but_required_values_absent",
-          "duration_seconds": 2.391,
+          "duration_seconds": 1.619,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_12_non_finite_negative_or_malformed_inputs_rejected_safely",
           "name": "test_12_non_finite_negative_or_malformed_inputs_rejected_safely",
-          "duration_seconds": 3.09,
+          "duration_seconds": 2.417,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_13_equality_at_allowable_limits_passes",
           "name": "test_13_equality_at_allowable_limits_passes",
-          "duration_seconds": 2.67,
+          "duration_seconds": 2.234,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_14_conflicting_nested_vs_toplevel_operands_rejected",
           "name": "test_14_conflicting_nested_vs_toplevel_operands_rejected",
-          "duration_seconds": 2.671,
+          "duration_seconds": 1.81,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_14b_conflicting_object_to_object_sources_rejected[mesh_voltage object conflict-<lambda>]",
           "name": "test_14b_conflicting_object_to_object_sources_rejected[mesh_voltage object conflict-<lambda>]",
-          "duration_seconds": 2.668,
+          "duration_seconds": 2.118,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_14b_conflicting_object_to_object_sources_rejected[touch_voltage object conflict-<lambda>]",
           "name": "test_14b_conflicting_object_to_object_sources_rejected[touch_voltage object conflict-<lambda>]",
-          "duration_seconds": 2.287,
+          "duration_seconds": 1.975,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_14b_conflicting_object_to_object_sources_rejected[step_voltage object conflict-<lambda>]",
           "name": "test_14b_conflicting_object_to_object_sources_rejected[step_voltage object conflict-<lambda>]",
-          "duration_seconds": 2.271,
+          "duration_seconds": 2.211,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_14b_conflicting_object_to_object_sources_rejected[allowable_limits object conflict-<lambda>]",
           "name": "test_14b_conflicting_object_to_object_sources_rejected[allowable_limits object conflict-<lambda>]",
-          "duration_seconds": 2.445,
+          "duration_seconds": 1.881,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_15_zero_valued_actual_measurements_rejected",
           "name": "test_15_zero_valued_actual_measurements_rejected",
-          "duration_seconds": 2.426,
+          "duration_seconds": 2.205,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_16_zero_valued_allowable_limits_rejected",
           "name": "test_16_zero_valued_allowable_limits_rejected",
-          "duration_seconds": 2.362,
+          "duration_seconds": 2.307,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_17_forged_comparison_booleans_ignored_and_rejected",
           "name": "test_17_forged_comparison_booleans_ignored_and_rejected",
-          "duration_seconds": 2.412,
+          "duration_seconds": 2.172,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_18_authoritative_evaluator_consistency",
           "name": "test_18_authoritative_evaluator_consistency",
-          "duration_seconds": 2.465,
+          "duration_seconds": 1.954,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_mesh_V-<lambda>-True]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_mesh_V-<lambda>-True]",
-          "duration_seconds": 2.738,
+          "duration_seconds": 2.393,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_mesh_V-<lambda>-False]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_mesh_V-<lambda>-False]",
-          "duration_seconds": 2.455,
+          "duration_seconds": 2.204,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_touch_allowable_V-<lambda>-True]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_touch_allowable_V-<lambda>-True]",
-          "duration_seconds": 2.704,
+          "duration_seconds": 1.974,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_touch_allowable_V-<lambda>-False]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_touch_allowable_V-<lambda>-False]",
-          "duration_seconds": 2.49,
+          "duration_seconds": 2.271,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_touch_perimeter_V-<lambda>-True]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_touch_perimeter_V-<lambda>-True]",
-          "duration_seconds": 2.529,
+          "duration_seconds": 2.124,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_touch_perimeter_V-<lambda>-False]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_touch_perimeter_V-<lambda>-False]",
-          "duration_seconds": 2.572,
+          "duration_seconds": 2.204,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_step_V-<lambda>-True]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_step_V-<lambda>-True]",
-          "duration_seconds": 2.973,
+          "duration_seconds": 2.32,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_step_V-<lambda>-False]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_step_V-<lambda>-False]",
-          "duration_seconds": 2.544,
+          "duration_seconds": 2.431,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_step_allowable_V-<lambda>-True]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_step_allowable_V-<lambda>-True]",
-          "duration_seconds": 2.708,
+          "duration_seconds": 1.589,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_19_boolean_values_in_five_operands_rejected[E_step_allowable_V-<lambda>-False]",
           "name": "test_19_boolean_values_in_five_operands_rejected[E_step_allowable_V-<lambda>-False]",
-          "duration_seconds": 2.619,
+          "duration_seconds": 2.209,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_20_finite_toplevel_conflicting_with_nested_nan[E_mesh_V-<lambda>-E_mesh_V]",
           "name": "test_20_finite_toplevel_conflicting_with_nested_nan[E_mesh_V-<lambda>-E_mesh_V]",
-          "duration_seconds": 2.391,
+          "duration_seconds": 2.332,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_20_finite_toplevel_conflicting_with_nested_nan[E_touch_allowable_V-<lambda>-E_touch_allowable_V]",
           "name": "test_20_finite_toplevel_conflicting_with_nested_nan[E_touch_allowable_V-<lambda>-E_touch_allowable_V]",
-          "duration_seconds": 2.272,
+          "duration_seconds": 1.9,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_20_finite_toplevel_conflicting_with_nested_nan[E_touch_perimeter_V-<lambda>-E_touch_perimeter_V]",
           "name": "test_20_finite_toplevel_conflicting_with_nested_nan[E_touch_perimeter_V-<lambda>-E_touch_perimeter_V]",
-          "duration_seconds": 2.362,
+          "duration_seconds": 2.233,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_20_finite_toplevel_conflicting_with_nested_nan[E_step_V-<lambda>-E_step_V]",
           "name": "test_20_finite_toplevel_conflicting_with_nested_nan[E_step_V-<lambda>-E_step_V]",
-          "duration_seconds": 2.428,
+          "duration_seconds": 2.392,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_20_finite_toplevel_conflicting_with_nested_nan[E_step_allowable_V-<lambda>-E_step_allowable_V]",
           "name": "test_20_finite_toplevel_conflicting_with_nested_nan[E_step_allowable_V-<lambda>-E_step_allowable_V]",
-          "duration_seconds": 2.618,
+          "duration_seconds": 1.831,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_21_finite_nested_conflicting_with_toplevel_nan[E_mesh_V-283.56-<lambda>-E_mesh_V]",
           "name": "test_21_finite_nested_conflicting_with_toplevel_nan[E_mesh_V-283.56-<lambda>-E_mesh_V]",
-          "duration_seconds": 2.25,
+          "duration_seconds": 1.788,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_21_finite_nested_conflicting_with_toplevel_nan[E_touch_allowable_V-905.21-<lambda>-E_touch_allowable_V]",
           "name": "test_21_finite_nested_conflicting_with_toplevel_nan[E_touch_allowable_V-905.21-<lambda>-E_touch_allowable_V]",
-          "duration_seconds": 2.381,
+          "duration_seconds": 2.176,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_21_finite_nested_conflicting_with_toplevel_nan[E_touch_perimeter_V-641.3-<lambda>-E_touch_perimeter_V]",
           "name": "test_21_finite_nested_conflicting_with_toplevel_nan[E_touch_perimeter_V-641.3-<lambda>-E_touch_perimeter_V]",
-          "duration_seconds": 2.424,
+          "duration_seconds": 2.028,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_21_finite_nested_conflicting_with_toplevel_nan[E_step_V-93.84-<lambda>-E_step_V]",
           "name": "test_21_finite_nested_conflicting_with_toplevel_nan[E_step_V-93.84-<lambda>-E_step_V]",
-          "duration_seconds": 2.278,
+          "duration_seconds": 2.103,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_21_finite_nested_conflicting_with_toplevel_nan[E_step_allowable_V-2954.73-<lambda>-E_step_allowable_V]",
           "name": "test_21_finite_nested_conflicting_with_toplevel_nan[E_step_allowable_V-2954.73-<lambda>-E_step_allowable_V]",
-          "duration_seconds": 2.446,
+          "duration_seconds": 2.012,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_22_infinity_and_malformed_values_in_duplicate_sources[inf-positive infinity]",
           "name": "test_22_infinity_and_malformed_values_in_duplicate_sources[inf-positive infinity]",
-          "duration_seconds": 2.398,
+          "duration_seconds": 2.326,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_22_infinity_and_malformed_values_in_duplicate_sources[-inf-negative infinity]",
           "name": "test_22_infinity_and_malformed_values_in_duplicate_sources[-inf-negative infinity]",
-          "duration_seconds": 2.598,
+          "duration_seconds": 2.098,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_22_infinity_and_malformed_values_in_duplicate_sources[not_a_number-string malformed value]",
           "name": "test_22_infinity_and_malformed_values_in_duplicate_sources[not_a_number-string malformed value]",
-          "duration_seconds": 1.994,
+          "duration_seconds": 2.108,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_22_infinity_and_malformed_values_in_duplicate_sources[bad_val3-nested dict as value]",
           "name": "test_22_infinity_and_malformed_values_in_duplicate_sources[bad_val3-nested dict as value]",
-          "duration_seconds": 2.351,
+          "duration_seconds": 1.936,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-data.mesh_voltage_v vs nested E_mesh_V (283.56)]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-data.mesh_voltage_v vs nested E_mesh_V (283.56)]",
-          "duration_seconds": 2.368,
+          "duration_seconds": 1.934,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.mesh_voltage.mesh_voltage_v vs E_mesh_V]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.mesh_voltage.mesh_voltage_v vs E_mesh_V]",
-          "duration_seconds": 2.384,
+          "duration_seconds": 2.144,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-data.E_touch_V vs nested E_touch_perimeter_V (641.30)]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-data.E_touch_V vs nested E_touch_perimeter_V (641.30)]",
-          "duration_seconds": 2.458,
+          "duration_seconds": 2.142,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.touch_voltage.E_touch_V vs E_touch_perimeter_V]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.touch_voltage.E_touch_V vs E_touch_perimeter_V]",
-          "duration_seconds": 2.63,
+          "duration_seconds": 1.946,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-data.step_voltage_v vs nested E_step_V (93.84)]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-data.step_voltage_v vs nested E_step_V (93.84)]",
-          "duration_seconds": 2.255,
+          "duration_seconds": 2.156,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.step_voltage.step_voltage_v vs E_step_V]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-grid_design.step_voltage.step_voltage_v vs E_step_V]",
-          "duration_seconds": 2.402,
+          "duration_seconds": 2.197,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_23_conflicts_across_all_supported_aliases[<lambda>-data.allowable_touch_voltage_v vs nested E_touch_allowable_V (905.21)]",
           "name": "test_23_conflicts_across_all_supported_aliases[<lambda>-data.allowable_touch_voltage_v vs nested E_touch_allowable_V (905.21)]",
-          "duration_seconds": 2.358,
+          "duration_seconds": 2.447,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_24_grounding_conductor_length_boolean_rejected[L_effective_m-True]",
           "name": "test_24_grounding_conductor_length_boolean_rejected[L_effective_m-True]",
-          "duration_seconds": 2.101,
+          "duration_seconds": 2.202,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_24_grounding_conductor_length_boolean_rejected[L_effective_m-False]",
           "name": "test_24_grounding_conductor_length_boolean_rejected[L_effective_m-False]",
-          "duration_seconds": 2.229,
+          "duration_seconds": 2.09,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_24_grounding_conductor_length_boolean_rejected[L_total_conductor_m-True]",
           "name": "test_24_grounding_conductor_length_boolean_rejected[L_total_conductor_m-True]",
-          "duration_seconds": 2.458,
+          "duration_seconds": 2.322,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_24_grounding_conductor_length_boolean_rejected[L_total_conductor_m-False]",
           "name": "test_24_grounding_conductor_length_boolean_rejected[L_total_conductor_m-False]",
-          "duration_seconds": 2.466,
+          "duration_seconds": 2.3,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_25_grounding_conductor_length_zero_or_negative_rejected[L_effective_m-0.0]",
           "name": "test_25_grounding_conductor_length_zero_or_negative_rejected[L_effective_m-0.0]",
-          "duration_seconds": 2.091,
+          "duration_seconds": 2.281,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_25_grounding_conductor_length_zero_or_negative_rejected[L_effective_m--10.0]",
           "name": "test_25_grounding_conductor_length_zero_or_negative_rejected[L_effective_m--10.0]",
-          "duration_seconds": 2.069,
+          "duration_seconds": 2.171,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_25_grounding_conductor_length_zero_or_negative_rejected[L_total_conductor_m-0.0]",
           "name": "test_25_grounding_conductor_length_zero_or_negative_rejected[L_total_conductor_m-0.0]",
-          "duration_seconds": 2.376,
+          "duration_seconds": 2.014,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_25_grounding_conductor_length_zero_or_negative_rejected[L_total_conductor_m--50.0]",
           "name": "test_25_grounding_conductor_length_zero_or_negative_rejected[L_total_conductor_m--50.0]",
-          "duration_seconds": 2.55,
+          "duration_seconds": 2.155,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-nan-NaN in L_effective_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-nan-NaN in L_effective_m]",
-          "duration_seconds": 2.724,
+          "duration_seconds": 2.172,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-inf-Inf in L_effective_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-inf-Inf in L_effective_m]",
-          "duration_seconds": 2.509,
+          "duration_seconds": 1.762,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-bad_length_str-string in L_effective_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_effective_m-bad_length_str-string in L_effective_m]",
-          "duration_seconds": 2.183,
+          "duration_seconds": 1.836,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-nan-NaN in L_total_conductor_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-nan-NaN in L_total_conductor_m]",
-          "duration_seconds": 2.129,
+          "duration_seconds": 2.275,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-inf-Inf in L_total_conductor_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-inf-Inf in L_total_conductor_m]",
-          "duration_seconds": 2.386,
+          "duration_seconds": 2.334,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-bad_length_str-string in L_total_conductor_m]",
           "name": "test_26_grounding_conductor_length_nan_inf_malformed_rejected[L_total_conductor_m-bad_length_str-string in L_total_conductor_m]",
-          "duration_seconds": 2.357,
+          "duration_seconds": 2.316,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_negative_safety_matrix::test_27_grounding_conductor_length_conflicting_duplicate_sources_rejected",
           "name": "test_27_grounding_conductor_length_conflicting_duplicate_sources_rejected",
-          "duration_seconds": 2.592,
+          "duration_seconds": 1.868,
           "status": "PASSED"
         }
       ]
@@ -637,7 +637,7 @@
     "tests/test_staging_database_resolution.py": {
       "status": "PASS",
       "exit_code": 0,
-      "duration_seconds": 85.572,
+      "duration_seconds": 65.88,
       "total": 30,
       "passed": 30,
       "failed": 0,
@@ -647,181 +647,181 @@
         {
           "node_id": "tests.test_staging_database_resolution::test_staging_resolves_canonical_pg_url_from_staging_database_url",
           "name": "test_staging_resolves_canonical_pg_url_from_staging_database_url",
-          "duration_seconds": 2.076,
+          "duration_seconds": 2.052,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_staging_database_resolution_rejects_sqlite",
           "name": "test_staging_database_resolution_rejects_sqlite",
-          "duration_seconds": 2.114,
+          "duration_seconds": 1.942,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_staging_database_resolution_rejects_missing_url",
           "name": "test_staging_database_resolution_rejects_missing_url",
-          "duration_seconds": 2.638,
+          "duration_seconds": 2.176,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_staging_database_resolution_rejects_production_project",
           "name": "test_staging_database_resolution_rejects_production_project",
-          "duration_seconds": 2.606,
+          "duration_seconds": 1.584,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_staging_database_resolution_rejects_unknown_project",
           "name": "test_staging_database_resolution_rejects_unknown_project",
-          "duration_seconds": 2.256,
+          "duration_seconds": 1.281,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_readyz_enforces_staging_pg_and_project_ref",
           "name": "test_readyz_enforces_staging_pg_and_project_ref",
-          "duration_seconds": 2.086,
+          "duration_seconds": 1.561,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_singleton_environment_fails_closed[ENVIRONMENT-stagin]",
           "name": "test_unknown_singleton_environment_fails_closed[ENVIRONMENT-stagin]",
-          "duration_seconds": 1.945,
+          "duration_seconds": 1.471,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_singleton_environment_fails_closed[ENV-unknown]",
           "name": "test_unknown_singleton_environment_fails_closed[ENV-unknown]",
-          "duration_seconds": 1.299,
+          "duration_seconds": 1.212,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_singleton_environment_fails_closed[APP_ENV-stageing]",
           "name": "test_unknown_singleton_environment_fails_closed[APP_ENV-stageing]",
-          "duration_seconds": 1.865,
+          "duration_seconds": 1.062,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-staging-ENV-unknown]",
           "name": "test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-staging-ENV-unknown]",
-          "duration_seconds": 2.424,
+          "duration_seconds": 1.421,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-development-APP_ENV-stagin]",
           "name": "test_unknown_variable_combined_with_recognized_fails_closed[ENVIRONMENT-development-APP_ENV-stagin]",
-          "duration_seconds": 1.565,
+          "duration_seconds": 1.796,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_unknown_variable_combined_with_recognized_fails_closed[ENV-production-APP_ENV-stageing]",
           "name": "test_unknown_variable_combined_with_recognized_fails_closed[ENV-production-APP_ENV-stageing]",
-          "duration_seconds": 1.455,
+          "duration_seconds": 1.452,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_app_env_staging_without_environment",
           "name": "test_app_env_staging_without_environment",
-          "duration_seconds": 2.084,
+          "duration_seconds": 1.206,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_environment_stg_and_stage_with_staging_database_url[stg]",
           "name": "test_environment_stg_and_stage_with_staging_database_url[stg]",
-          "duration_seconds": 2.13,
+          "duration_seconds": 1.02,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_environment_stg_and_stage_with_staging_database_url[stage]",
           "name": "test_environment_stg_and_stage_with_staging_database_url[stage]",
-          "duration_seconds": 1.655,
+          "duration_seconds": 1.137,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_contradictory_environments_fail_closed_before_db[env_vars0]",
           "name": "test_contradictory_environments_fail_closed_before_db[env_vars0]",
-          "duration_seconds": 1.597,
+          "duration_seconds": 1.764,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_contradictory_environments_fail_closed_before_db[env_vars1]",
           "name": "test_contradictory_environments_fail_closed_before_db[env_vars1]",
-          "duration_seconds": 1.973,
+          "duration_seconds": 1.184,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_validate_production_config_rejects_unknown_environment",
           "name": "test_validate_production_config_rejects_unknown_environment",
-          "duration_seconds": 2.086,
+          "duration_seconds": 1.03,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_startup_lifespan_aborts_before_db_init_on_invalid_environment",
           "name": "test_startup_lifespan_aborts_before_db_init_on_invalid_environment",
-          "duration_seconds": 1.591,
+          "duration_seconds": 1.214,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_unknown_environment_aborts_before_engine[ENVIRONMENT-stagin]",
           "name": "test_fresh_process_unknown_environment_aborts_before_engine[ENVIRONMENT-stagin]",
-          "duration_seconds": 1.986,
+          "duration_seconds": 1.775,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_unknown_environment_aborts_before_engine[ENV-unknown]",
           "name": "test_fresh_process_unknown_environment_aborts_before_engine[ENV-unknown]",
-          "duration_seconds": 2.918,
+          "duration_seconds": 2.641,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_unknown_environment_aborts_before_engine[APP_ENV-stageing]",
           "name": "test_fresh_process_unknown_environment_aborts_before_engine[APP_ENV-stageing]",
-          "duration_seconds": 2.647,
+          "duration_seconds": 1.714,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_contradictory_environments_abort_before_engine[contradictory_vars0]",
           "name": "test_fresh_process_contradictory_environments_abort_before_engine[contradictory_vars0]",
-          "duration_seconds": 2.041,
+          "duration_seconds": 1.732,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_contradictory_environments_abort_before_engine[contradictory_vars1]",
           "name": "test_fresh_process_contradictory_environments_abort_before_engine[contradictory_vars1]",
-          "duration_seconds": 2.098,
+          "duration_seconds": 1.989,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_hf_space_all_envs_missing_aborts_before_engine",
           "name": "test_fresh_process_hf_space_all_envs_missing_aborts_before_engine",
-          "duration_seconds": 2.638,
+          "duration_seconds": 1.963,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_app_env_staging_with_dedicated_pg",
           "name": "test_fresh_process_app_env_staging_with_dedicated_pg",
-          "duration_seconds": 9.223,
+          "duration_seconds": 7.897,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_environment_stg_and_stage_with_dedicated_pg[stg]",
           "name": "test_fresh_process_environment_stg_and_stage_with_dedicated_pg[stg]",
-          "duration_seconds": 10.777,
+          "duration_seconds": 8.425,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_environment_stg_and_stage_with_dedicated_pg[stage]",
           "name": "test_fresh_process_environment_stg_and_stage_with_dedicated_pg[stage]",
-          "duration_seconds": 8.709,
+          "duration_seconds": 6.865,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_production_reference_in_staging_aborts",
           "name": "test_fresh_process_production_reference_in_staging_aborts",
-          "duration_seconds": 2.218,
+          "duration_seconds": 1.384,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_staging_database_resolution::test_fresh_process_malformed_url_with_password_masks_credentials",
           "name": "test_fresh_process_malformed_url_with_password_masks_credentials",
-          "duration_seconds": 2.872,
+          "duration_seconds": 1.93,
           "status": "PASSED"
         }
       ]
@@ -829,7 +829,7 @@
     "tests/test_earth_grid_runtime_integration.py": {
       "status": "PASS",
       "exit_code": 0,
-      "duration_seconds": 67.951,
+      "duration_seconds": 61.488,
       "total": 11,
       "passed": 11,
       "failed": 0,
@@ -839,67 +839,67 @@
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_earth_grid_agent_direct_execution_safe_design",
           "name": "test_earth_grid_agent_direct_execution_safe_design",
-          "duration_seconds": 1.598,
+          "duration_seconds": 1.778,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_study_executor_dispatch_to_earth_grid_agent",
           "name": "test_study_executor_dispatch_to_earth_grid_agent",
-          "duration_seconds": 1.821,
+          "duration_seconds": 2.137,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_execution_orchestrator_canonical_pipeline_earth_grid",
           "name": "test_execution_orchestrator_canonical_pipeline_earth_grid",
-          "duration_seconds": 10.257,
+          "duration_seconds": 10.0,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_earth_grid_unsafe_design_fails_closed",
           "name": "test_earth_grid_unsafe_design_fails_closed",
-          "duration_seconds": 2.321,
+          "duration_seconds": 0.978,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_earth_grid_missing_safety_inputs_reports_not_evaluated",
           "name": "test_earth_grid_missing_safety_inputs_reports_not_evaluated",
-          "duration_seconds": 2.181,
+          "duration_seconds": 1.005,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_evaluator_ignores_caller_supplied_safety_booleans",
           "name": "test_evaluator_ignores_caller_supplied_safety_booleans",
-          "duration_seconds": 2.111,
+          "duration_seconds": 1.021,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_authenticated_api_study_run_earth_grid_safe_execution",
           "name": "test_authenticated_api_study_run_earth_grid_safe_execution",
-          "duration_seconds": 14.788,
+          "duration_seconds": 13.421,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_authenticated_api_study_run_earth_grid_unsafe_rejected",
           "name": "test_authenticated_api_study_run_earth_grid_unsafe_rejected",
-          "duration_seconds": 6.847,
+          "duration_seconds": 5.582,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_authenticated_api_study_run_earth_grid_missing_safety_inputs_reports_not_evaluated",
           "name": "test_authenticated_api_study_run_earth_grid_missing_safety_inputs_reports_not_evaluated",
-          "duration_seconds": 14.287,
+          "duration_seconds": 13.41,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_authenticated_api_study_run_earth_grid_forged_booleans_ignored",
           "name": "test_authenticated_api_study_run_earth_grid_forged_booleans_ignored",
-          "duration_seconds": 5.789,
+          "duration_seconds": 5.993,
           "status": "PASSED"
         },
         {
           "node_id": "tests.test_earth_grid_runtime_integration::test_authenticated_api_study_run_earth_grid_rejects_boolean_parameters",
           "name": "test_authenticated_api_study_run_earth_grid_rejects_boolean_parameters",
-          "duration_seconds": 5.951,
+          "duration_seconds": 6.163,
           "status": "PASSED"
         }
       ]

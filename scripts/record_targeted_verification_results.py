@@ -36,7 +36,7 @@ TARGET_SUITES = [
     "tests/test_earth_grid_runtime_integration.py",
 ]
 
-DEPLOYED_RUNTIME_SHA = "60135dbbbb649591c8eb8e33fed65b778ad6cc94"
+DEPLOYED_RUNTIME_SHA = "0532a83d5d63df99a96f9f8019ff10e6ba03eac9"
 TEST_SPECIFICATION_FILE = "ui/tests/customer-journey.spec.ts"
 
 
@@ -96,6 +96,13 @@ def main() -> int:
         print(dirty_output)
         print("\nPlease commit all source and test changes before running evidence generation.")
         return 1
+
+    deployed_runtime_sha = DEPLOYED_RUNTIME_SHA
+    for idx, arg in enumerate(sys.argv):
+        if arg == "--runtime-sha" and idx + 1 < len(sys.argv):
+            deployed_runtime_sha = sys.argv[idx + 1]
+        elif arg.startswith("--runtime-sha="):
+            deployed_runtime_sha = arg.split("=", 1)[1]
 
     source_head = get_git_sha()
     test_harness_sha = get_file_commit_sha("scripts/record_targeted_verification_results.py")
@@ -212,7 +219,7 @@ def main() -> int:
     output = {
         "metadata": {
             "title": "AhmedETAP Targeted Security & Engineering Verification Matrix",
-            "runtime_deployed_sha": DEPLOYED_RUNTIME_SHA,
+            "runtime_deployed_sha": deployed_runtime_sha,
             "source_commit_sha": source_head,
             "test_harness_sha": test_harness_sha,
             "test_specification_sha": test_spec_sha,
