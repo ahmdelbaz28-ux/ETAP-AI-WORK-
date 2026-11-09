@@ -13,6 +13,7 @@ Validates that verify_live_alias_bundle in scripts/deploy_staging_vercel.py is s
 from __future__ import annotations
 
 import hashlib
+
 import httpx
 import pytest
 
@@ -23,7 +24,7 @@ def test_exact_matching_live_bundle_passes():
     """Verify exact matching live bundle passes with alias_serves_fresh_bundle: True."""
     js_content = b"console.log('fresh staging bundle');"
     js_sha = hashlib.sha256(js_content).hexdigest()
-    html_content = f'<!DOCTYPE html><html><head><script type="module" src="/assets/index-abc12345.js"></script></head><body></body></html>'.encode("utf-8")
+    html_content = b'<!DOCTYPE html><html><head><script type="module" src="/assets/index-abc12345.js"></script></head><body></body></html>'
 
     asset_hashes = {
         "index.html": {"sha256": hashlib.sha256(html_content).hexdigest(), "size_bytes": len(html_content)},
