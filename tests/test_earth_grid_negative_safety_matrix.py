@@ -302,6 +302,42 @@ def test_14_conflicting_nested_vs_toplevel_operands_rejected():
     assert "conflicting values detected" in val_res2["reason"].lower()
 
 
+@pytest.mark.parametrize(
+    ("conflict_desc", "mutator"),
+    [
+        (
+            "mesh_voltage object conflict",
+            lambda d: d.update({"mesh_voltage": {"E_mesh_V": 400.0, "mesh_voltage_v": 400.0}}),
+        ),
+        (
+            "touch_voltage object conflict",
+            lambda d: d.update({"touch_voltage": {"E_touch_perimeter_V": 400.0, "E_touch_V": 400.0}}),
+        ),
+        (
+            "step_voltage object conflict",
+            lambda d: d.update({"step_voltage": {"E_step_V": 400.0, "step_voltage_v": 400.0}}),
+        ),
+        (
+            "allowable_limits object conflict",
+            lambda d: d.update({"allowable_limits": {"E_touch_allowable_V": 400.0, "E_step_allowable_V": 1500.0}}),
+        ),
+    ],
+)
+def test_14b_conflicting_object_to_object_sources_rejected(conflict_desc: str, mutator):
+    """14b. Conflicting object-to-object sources (e.g. data.mesh_voltage vs data.grid_design.mesh_voltage)
+    must fail closed (valid=False, safety_status='NOT_EVALUATED') without picking one silently.
+    """
+    data = _canonical_valid_earth_grid_data()
+    mutator(data)
+
+    val_res = _validate_engineering_output_internal("earth_grid", data)
+    assert val_res["valid"] is False, f"Expected conflict rejection for {conflict_desc}"
+    assert "conflicting values detected" in val_res["reason"].lower()
+    assert val_res["safety_status"] == "NOT_EVALUATED"
+    rec = _build_validation_record("earth_grid", data, val_res)
+    assert rec["validation_result"] != "PASS"
+
+
 def test_15_zero_valued_actual_measurements_rejected():
     """15. Zero-valued actual measurements must be rejected under fault injection."""
     for field, path in [

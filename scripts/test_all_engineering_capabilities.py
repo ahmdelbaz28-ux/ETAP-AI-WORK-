@@ -745,52 +745,65 @@ def _evaluate_earth_grid_safety(data: Any) -> Dict[str, Any]:
                         return None, f"Conflicting values detected for field: {first_name}={first_val} vs {other_name}={other_val}"
         return present[0][1], None
 
-    # Extraction with canonical source paths
+    # Extraction with canonical source paths across all available containers
     gd = data.get("grid_design") if isinstance(data.get("grid_design"), dict) else {}
-    mv = data.get("mesh_voltage") if isinstance(data.get("mesh_voltage"), dict) else gd.get("mesh_voltage", {})
-    tv = data.get("touch_voltage") if isinstance(data.get("touch_voltage"), dict) else gd.get("touch_voltage", {})
-    sv = data.get("step_voltage") if isinstance(data.get("step_voltage"), dict) else gd.get("step_voltage", {})
-    al = (
-        data.get("allowable_limits")
-        if isinstance(data.get("allowable_limits"), dict)
-        else gd.get("allowable_limits", {})
-    )
-    if not al and isinstance(data.get("safety_verification"), dict):
-        al = data["safety_verification"].get("allowable_limits", {})
+    top_mv = data.get("mesh_voltage") if isinstance(data.get("mesh_voltage"), dict) else {}
+    gd_mv = gd.get("mesh_voltage") if isinstance(gd.get("mesh_voltage"), dict) else {}
+
+    top_tv = data.get("touch_voltage") if isinstance(data.get("touch_voltage"), dict) else {}
+    gd_tv = gd.get("touch_voltage") if isinstance(gd.get("touch_voltage"), dict) else {}
+
+    top_sv = data.get("step_voltage") if isinstance(data.get("step_voltage"), dict) else {}
+    gd_sv = gd.get("step_voltage") if isinstance(gd.get("step_voltage"), dict) else {}
+
+    top_al = data.get("allowable_limits") if isinstance(data.get("allowable_limits"), dict) else {}
+    gd_al = gd.get("allowable_limits") if isinstance(gd.get("allowable_limits"), dict) else {}
+    if not top_al and not gd_al and isinstance(data.get("safety_verification"), dict):
+        top_al = data["safety_verification"].get("allowable_limits", {})
 
     mesh_candidates = [
-        ("mesh_voltage.E_mesh_V", mv.get("E_mesh_V") if isinstance(mv, dict) else None),
-        ("mesh_voltage.mesh_voltage_v", mv.get("mesh_voltage_v") if isinstance(mv, dict) else None),
+        ("data.mesh_voltage.E_mesh_V", top_mv.get("E_mesh_V")),
+        ("data.grid_design.mesh_voltage.E_mesh_V", gd_mv.get("E_mesh_V")),
+        ("data.mesh_voltage.mesh_voltage_v", top_mv.get("mesh_voltage_v")),
+        ("data.grid_design.mesh_voltage.mesh_voltage_v", gd_mv.get("mesh_voltage_v")),
         ("data.E_mesh_V", data.get("E_mesh_V")),
     ]
     e_mesh_raw, conflict_mesh = _extract_field(mesh_candidates)
 
     touch_allow_candidates = [
-        ("allowable_limits.E_touch_allowable_V", al.get("E_touch_allowable_V") if isinstance(al, dict) else None),
-        ("mesh_voltage.E_touch_allowable_V", mv.get("E_touch_allowable_V") if isinstance(mv, dict) else None),
+        ("data.allowable_limits.E_touch_allowable_V", top_al.get("E_touch_allowable_V")),
+        ("data.grid_design.allowable_limits.E_touch_allowable_V", gd_al.get("E_touch_allowable_V")),
+        ("data.mesh_voltage.E_touch_allowable_V", top_mv.get("E_touch_allowable_V")),
+        ("data.grid_design.mesh_voltage.E_touch_allowable_V", gd_mv.get("E_touch_allowable_V")),
         ("data.E_touch_allowable_V", data.get("E_touch_allowable_V")),
         ("data.allowable_touch_voltage_v", data.get("allowable_touch_voltage_v")),
     ]
     touch_allow_raw, conflict_touch_allow = _extract_field(touch_allow_candidates)
 
     touch_perim_candidates = [
-        ("touch_voltage.E_touch_perimeter_V", tv.get("E_touch_perimeter_V") if isinstance(tv, dict) else None),
-        ("touch_voltage.E_touch_V", tv.get("E_touch_V") if isinstance(tv, dict) else None),
+        ("data.touch_voltage.E_touch_perimeter_V", top_tv.get("E_touch_perimeter_V")),
+        ("data.grid_design.touch_voltage.E_touch_perimeter_V", gd_tv.get("E_touch_perimeter_V")),
+        ("data.touch_voltage.E_touch_V", top_tv.get("E_touch_V")),
+        ("data.grid_design.touch_voltage.E_touch_V", gd_tv.get("E_touch_V")),
         ("data.E_touch_perimeter_V", data.get("E_touch_perimeter_V")),
         ("data.E_touch_V", data.get("E_touch_V")),
     ]
     e_touch_raw, conflict_touch = _extract_field(touch_perim_candidates)
 
     step_candidates = [
-        ("step_voltage.E_step_V", sv.get("E_step_V") if isinstance(sv, dict) else None),
-        ("step_voltage.step_voltage_v", sv.get("step_voltage_v") if isinstance(sv, dict) else None),
+        ("data.step_voltage.E_step_V", top_sv.get("E_step_V")),
+        ("data.grid_design.step_voltage.E_step_V", gd_sv.get("E_step_V")),
+        ("data.step_voltage.step_voltage_v", top_sv.get("step_voltage_v")),
+        ("data.grid_design.step_voltage.step_voltage_v", gd_sv.get("step_voltage_v")),
         ("data.E_step_V", data.get("E_step_V")),
     ]
     e_step_raw, conflict_step = _extract_field(step_candidates)
 
     step_allow_candidates = [
-        ("allowable_limits.E_step_allowable_V", al.get("E_step_allowable_V") if isinstance(al, dict) else None),
-        ("step_voltage.E_step_allowable_V", sv.get("E_step_allowable_V") if isinstance(sv, dict) else None),
+        ("data.allowable_limits.E_step_allowable_V", top_al.get("E_step_allowable_V")),
+        ("data.grid_design.allowable_limits.E_step_allowable_V", gd_al.get("E_step_allowable_V")),
+        ("data.step_voltage.E_step_allowable_V", top_sv.get("E_step_allowable_V")),
+        ("data.grid_design.step_voltage.E_step_allowable_V", gd_sv.get("E_step_allowable_V")),
         ("data.E_step_allowable_V", data.get("E_step_allowable_V")),
     ]
     step_allow_raw, conflict_step_allow = _extract_field(step_allow_candidates)
@@ -844,8 +857,10 @@ def _evaluate_earth_grid_safety(data: Any) -> Dict[str, Any]:
 
     # Grounding conductor length check if provided
     l_eff = (
-        mv.get("L_effective_m")
-        or mv.get("L_total_conductor_m")
+        top_mv.get("L_effective_m")
+        or top_mv.get("L_total_conductor_m")
+        or gd_mv.get("L_effective_m")
+        or gd_mv.get("L_total_conductor_m")
         or (gd.get("L_effective_m") if isinstance(gd, dict) else None)
         or data.get("L_effective_m")
     )

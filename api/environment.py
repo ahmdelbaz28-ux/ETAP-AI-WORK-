@@ -134,12 +134,19 @@ def resolve_environment(
         norm_default = ENV_ALIASES.get(default.strip().lower(), default.strip().lower())
         return norm_default
 
-    # Rule 1: Unknown secondary environment variable must NEVER be silently ignored.
-    # If any variable has an unknown value while other variables are also set, fail closed.
-    if unknown_specified and len(specified) > 1:
+    # Rule 1: Unknown environment variables must NEVER be allowed or silently ignored.
+    # Fail closed on any unknown environment variable (singleton or combined).
+    if unknown_specified:
+        if len(specified) > 1:
+            raise RuntimeError(
+                f"Contradictory environment configuration detected across variables: unrecognized environment "
+                f"{unknown_specified} conflicts with configured environments: {specified}. Fail closed."
+            )
+        first_k = next(iter(unknown_specified))
+        raw_val = unknown_specified[first_k]
         raise RuntimeError(
-            f"Contradictory environment configuration detected across variables: unrecognized environment "
-            f"{unknown_specified} conflicts with configured environments: {specified}. Fail closed."
+            f"Unknown or unapproved environment '{raw_val}' specified in {first_k}. "
+            f"Approved environments: {sorted(ENV_ALIASES.keys())}. Fail closed."
         )
 
     # Rule 2: Cross-category contradiction check

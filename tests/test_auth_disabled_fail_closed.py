@@ -73,7 +73,11 @@ def test_startup_exits_nonzero_when_auth_disabled_in_qa() -> None:
     assert result.returncode != 0, (
         f"expected non-zero exit, got {result.returncode}: {result.stderr}"
     )
-    assert "NOT allowed" in result.stderr or "unrecognized environment" in result.stderr
+    assert (
+        "NOT allowed" in result.stderr
+        or "unrecognized environment" in result.stderr
+        or "Unknown environment" in result.stderr
+    )
 
 
 def test_startup_accepts_auth_disabled_in_development() -> None:
