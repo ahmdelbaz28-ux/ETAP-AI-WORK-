@@ -120,10 +120,19 @@ def scan_file(  # NOSONAR
     try:
         with open(filepath, encoding="utf-8", errors="ignore") as f:
             content = f.read()
+            in_blocklist_definition = False
             for i, line in enumerate(content.split("\n"), 1):
                 # Skip lines with allowlist annotation
                 if any(marker in line for marker in ALLOWLIST_MARKERS):
                     continue
+                # Track whether we are inside a rejected placeholders or blocklist set/list
+                if re.search(
+                    r"(?:known_placeholders|weak_passwords|forbidden_passwords|denylist|blocklist)\s*=\s*[\{\[]",
+                    line,
+                    re.IGNORECASE,
+                ):
+                    in_blocklist_definition = True
+
                 for pattern, desc in SECRET_PATTERNS:
                     if re.search(pattern, line, re.IGNORECASE):
                         if any(x in line for x in ["os.environ", "getenv", "get("]):
@@ -132,7 +141,13 @@ def scan_file(  # NOSONAR
                             continue
                         if "auth_scheme" in line and "<key>" in line:
                             continue
+                        # If weak default password appears inside a rejected-placeholder/blocklist context, skip it
+                        if desc == "Weak default password" and in_blocklist_definition:
+                            continue
                         issues.append(f"{filepath}:{i}, {desc}: {line.strip()[:60]}")
+
+                if in_blocklist_definition and any(delim in line for delim in ("}", "]")):
+                    in_blocklist_definition = False
     except Exception:
         pass
     return issues

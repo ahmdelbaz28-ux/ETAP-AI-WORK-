@@ -538,6 +538,92 @@ def build_platform_info() -> dict[str, Any]:
     }
 
 
+def build_study_types_catalog() -> dict[str, Any]:
+    """Construct authoritative study-types catalog reflecting effective feature flags and policy gates.
+
+    Invariants (P0-B):
+    - A disabled study must never be represented as currently available in study_types.
+    - Each disabled study includes explicit availability/blocked status and description.
+    - Permanent policy-gated capabilities are strictly classified as blocked/policy_denied.
+    - Matches effective state evaluated by ExecutionOrchestrator and AgentEngineeringExecutor.
+    """
+    from api.feature_flags import (
+        GATED_CAPABILITY_KEYS,
+        get_flag_metadata,
+        is_strict_feature_enabled,
+    )
+    from engine.capability_registry import get_capability_registry
+
+    cap_reg = get_capability_registry()
+    available_studies: list[str] = []
+    disabled_studies: list[dict[str, Any]] = []
+
+    for study in STUDY_TYPES:
+        study_lower = study.lower()
+        cap = cap_reg.get(study) or cap_reg.get(study_lower)
+
+        # 1. Policy Gate (Permanent Deny)
+        if study_lower in GATED_CAPABILITY_KEYS or (cap and (cap.agent_key or "").lower() in GATED_CAPABILITY_KEYS):
+            disabled_studies.append({
+                "study_type": study,
+                "status": "policy_gated",
+                "reason": "POLICY_DENIED",
+                "description": f"Capability '{study}' is permanently restricted by policy and cannot be executed.",
+            })
+            continue
+
+        # 2. Capability registered in canonical registry
+        if cap is None:
+            disabled_studies.append({
+                "study_type": study,
+                "status": "unavailable",
+                "reason": "CAPABILITY_NOT_FOUND",
+                "description": f"Capability '{study}' is not registered in canonical capability registry.",
+            })
+            continue
+
+        cap_status = (
+            cap.lifecycle_status.value
+            if hasattr(cap.lifecycle_status, "value")
+            else str(cap.lifecycle_status).lower()
+        )
+        if cap_status in ("disabled", "unavailable"):
+            disabled_studies.append({
+                "study_type": study,
+                "status": "disabled",
+                "reason": "CAPABILITY_DISABLED",
+                "description": f"Capability '{study}' is marked as {cap_status.upper()}.",
+            })
+            continue
+
+        # 3. Feature Flag Gate: check if flag exists and is enabled
+        flag_key = cap.feature_flag or study_lower
+        if cap.feature_flag or flag_key in GATED_CAPABILITY_KEYS:
+            effective_enabled = is_strict_feature_enabled(flag_key)
+            if not effective_enabled:
+                flag_meta = get_flag_metadata(flag_key) or {}
+                desc = flag_meta.get("description") or f"Feature flag '{flag_key}' is disabled."
+                reason = "PILOT_FEATURE_FLAG_DISABLED" if cap_status == "pilot" else "FEATURE_FLAG_DISABLED"
+                disabled_studies.append({
+                    "study_type": study,
+                    "status": cap_status if cap_status != "production" else "disabled",
+                    "reason": reason,
+                    "description": desc,
+                })
+                continue
+
+        # Passes all gates -> Available
+        available_studies.append(study)
+
+    return {
+        "success": True,
+        "study_types": available_studies,
+        "disabled_studies": disabled_studies,
+        "total_available": len(available_studies),
+        "total_disabled": len(disabled_studies),
+    }
+
+
 def build_knowledge_info() -> dict[str, Any]:
     """Return knowledge-base metadata."""
     return {

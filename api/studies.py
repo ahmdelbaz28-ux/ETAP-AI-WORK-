@@ -37,7 +37,6 @@ from api.dependencies import (
     get_optional_current_user_from_header,
 )
 from api.environment import auth_disabled_allowed
-from api.feature_flags import get_disabled_studies
 from core.metrics import count_executions, track_skill_operation
 from core_model.bus import Bus  # noqa: F401 — re-exported for backward compat
 from core_model.generator import Generator  # noqa: F401
@@ -706,13 +705,9 @@ async def get_task_status(
 @router.get("/types")
 async def get_study_types(request: Request):
     """Return the list of supported power system study types."""
-    disabled = {d["study_type"] for d in get_disabled_studies()}
-    from api.shared_handlers import STUDY_TYPES
+    from api.shared_handlers import build_study_types_catalog
 
-    return {
-        "study_types": [t for t in STUDY_TYPES if t not in disabled],
-        "disabled_studies": get_disabled_studies(),
-    }
+    return build_study_types_catalog()
 
 
 class StudyReRunRequest(BaseModel):
