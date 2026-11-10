@@ -25,7 +25,7 @@ export const weatherTool = createTool({
   id: 'weather',
   description: 'Get current weather for a location',
   inputSchema: z.object({
-    location: z.string().describe('City name'),
+    location: z.string().max(200).describe('City name'),
   }),
   execute: async ({ location }) => {
     return await getWeather(location);

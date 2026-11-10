@@ -211,20 +211,20 @@ const codeGuardAgent = created['code-guard-agent'];
 
 // Goal Planner — no tools, no memory, but has an output schema.
 const goalPlannerOutputSchema = z.object({
-  problem_understanding: z.string(),
+  problem_understanding: z.string().max(10000),
   tasks: z.array(
     z.object({
-      name: z.string(),
-      estimated_duration_hours: z.number(),
-      priority: z.string(),
-      dependencies: z.array(z.string()).optional(),
-      notes: z.string().optional(),
+      name: z.string().max(500),
+      estimated_duration_hours: z.number().min(0).max(10000),
+      priority: z.string().max(50),
+      dependencies: z.array(z.string().max(500)).max(50).optional(),
+      notes: z.string().max(2000).optional(),
     }),
-  ),
-  prioritization_logic: z.string(),
-  daily_plan: z.array(z.string()),
-  risks: z.array(z.string()),
-  recommendations: z.array(z.string()),
+  ).max(100),
+  prioritization_logic: z.string().max(5000),
+  daily_plan: z.array(z.string().max(1000)).max(50),
+  risks: z.array(z.string().max(1000)).max(50),
+  recommendations: z.array(z.string().max(1000)).max(50),
 });
 
 const goalPlannerAgent = await createAgent({

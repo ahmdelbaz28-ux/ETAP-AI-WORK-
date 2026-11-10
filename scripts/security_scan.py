@@ -117,83 +117,114 @@ def scan_file(  # NOSONAR
     filepath,
 ):  # NOSONAR cognitive complexity; scheduled for refactoring sprint (extract helpers / early returns)
     issues = []
-    try:
-        with open(filepath, encoding="utf-8", errors="ignore") as f:
-            content = f.read()
-            in_blocklist_definition = False
-            for i, line in enumerate(content.split("\n"), 1):
-                # Skip lines with allowlist annotation
-                if any(marker in line for marker in ALLOWLIST_MARKERS):
+    with open(filepath, encoding="utf-8", errors="ignore") as f:
+        content = f.read()
+
+    in_blocklist_definition = False
+    for i, line in enumerate(content.split("\n"), 1):
+        # Skip lines with allowlist annotation
+        if any(marker in line for marker in ALLOWLIST_MARKERS):
+            continue
+        # Track whether we are inside a rejected placeholders or blocklist set/list
+        if re.search(
+            r"(?:known_placeholders|weak_passwords|forbidden_passwords|denylist|blocklist)\s*=\s*[\{\[]",
+            line,
+            re.IGNORECASE,
+        ):
+            in_blocklist_definition = True
+
+        for pattern, desc in SECRET_PATTERNS:
+            if re.search(pattern, line, re.IGNORECASE):
+                if any(x in line for x in ["os.environ", "getenv", "get("]):
                     continue
-                # Track whether we are inside a rejected placeholders or blocklist set/list
-                if re.search(
-                    r"(?:known_placeholders|weak_passwords|forbidden_passwords|denylist|blocklist)\s*=\s*[\{\[]",
-                    line,
-                    re.IGNORECASE,
-                ):
-                    in_blocklist_definition = True
+                if "example" in line.lower() or "placeholder" in line.lower():
+                    continue
+                if "auth_scheme" in line and "<key>" in line:
+                    continue
+                # If weak default password appears inside a rejected-placeholder/blocklist context, skip it
+                if desc == "Weak default password" and in_blocklist_definition:
+                    continue
+                issues.append(f"{filepath}:{i}, {desc}: {line.strip()[:60]}")
 
-                for pattern, desc in SECRET_PATTERNS:
-                    if re.search(pattern, line, re.IGNORECASE):
-                        if any(x in line for x in ["os.environ", "getenv", "get("]):
-                            continue
-                        if "example" in line.lower() or "placeholder" in line.lower():
-                            continue
-                        if "auth_scheme" in line and "<key>" in line:
-                            continue
-                        # If weak default password appears inside a rejected-placeholder/blocklist context, skip it
-                        if desc == "Weak default password" and in_blocklist_definition:
-                            continue
-                        issues.append(f"{filepath}:{i}, {desc}: {line.strip()[:60]}")
-
-                if in_blocklist_definition and any(delim in line for delim in ("}", "]")):
-                    in_blocklist_definition = False
-    except Exception:
-        pass
+        if in_blocklist_definition and any(delim in line for delim in ("}", "]")):
+            in_blocklist_definition = False
     return issues
 
 
 def main():  # NOSONAR cognitive complexity; scheduled for refactoring sprint (extract helpers / early returns)
+    total_files_discovered = 0
+    scanned_files = 0
+    skipped_by_file = 0
+    skipped_by_path = 0
+    skipped_by_extension = 0
+    unreadable_files: list[tuple[str, str]] = []
     all_issues = []
+
     for root, dirs, files in os.walk("."):
         dirs[:] = [
             d for d in dirs if d not in EXCLUDED_DIRS and not d.startswith((".venv", "venv"))
         ]
         for f in files:
+            total_files_discovered += 1
             if (
                 f in EXCLUDED_FILES
                 or f.startswith("test_")
                 or f.endswith("_test.py")
                 or f.startswith("test")
             ):
+                skipped_by_file += 1
                 continue
-            if f.endswith((".py", ".yml", ".yaml", ".json", ".env", ".toml")):
-                full_path = os.path.join(root, f)
-                # Normalize to forward slashes for matching
-                rel_path = os.path.relpath(full_path).replace(os.sep, "/")
-                # Check if the path matches any excluded path
-                excluded = False
-                for excluded_path in EXCLUDED_PATHS:
-                    # Handle both relative paths and ETAP-AI-WORK- prefixed paths
-                    if rel_path == excluded_path or rel_path.endswith(excluded_path):
-                        excluded = True
-                        break
-                    # Handle backslash paths from scan_file output
-                    if full_path.replace(os.sep, "/").endswith(excluded_path):
-                        excluded = True
-                        break
-                if excluded:
-                    continue
+            if not f.endswith((".py", ".yml", ".yaml", ".json", ".env", ".toml")):
+                skipped_by_extension += 1
+                continue
+
+            full_path = os.path.join(root, f)
+            # Normalize to forward slashes for matching
+            rel_path = os.path.relpath(full_path).replace(os.sep, "/")
+            # Check if the path matches any excluded path
+            excluded = False
+            for excluded_path in EXCLUDED_PATHS:
+                # Handle both relative paths and ETAP-AI-WORK- prefixed paths
+                if rel_path == excluded_path or rel_path.endswith(excluded_path):
+                    excluded = True
+                    break
+                # Handle backslash paths from scan_file output
+                if full_path.replace(os.sep, "/").endswith(excluded_path):
+                    excluded = True
+                    break
+            if excluded:
+                skipped_by_path += 1
+                continue
+
+            try:
                 issues = scan_file(full_path)
+                scanned_files += 1
                 all_issues.extend(issues)
+            except Exception as exc:
+                unreadable_files.append((full_path, str(exc)))
+
+    print("=== Security Scanner File Accounting Summary ===")
+    print(f"Total discovered candidate files in tree: {total_files_discovered}")
+    print(f"Skipped files (excluded name or test pattern): {skipped_by_file}")
+    print(f"Skipped files (non-target extension): {skipped_by_extension}")
+    print(f"Skipped files (audited excluded path): {skipped_by_path}")
+    print(f"Successfully scanned eligible files: {scanned_files}")
+    print(f"Unreadable files: {len(unreadable_files)}")
+
+    if unreadable_files:
+        print("[FAIL] UNREADABLE FILES ENCOUNTERED (silent error suppression forbidden):")
+        for u_path, err_msg in unreadable_files:
+            print(f"  {u_path}: {err_msg}")
 
     if all_issues:
         print("[FAIL] SECURITY ISSUES FOUND:")
         for issue in all_issues:
             print(f"  {issue}")
+
+    if unreadable_files or all_issues:
         sys.exit(1)
     else:
-        print("[PASS] No hardcoded secrets detected.")
+        print("[PASS] No hardcoded secrets detected across all scanned files.")
         sys.exit(0)
 
 

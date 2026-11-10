@@ -902,25 +902,22 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
         from engine.capability_registry import get_capability_registry
 
         cap_reg = get_capability_registry()
-        cap = cap_reg.get(request.capability_id)
-        agent_key = (cap.agent_key if cap else None) or request.capability_id
-
         # Resolve aliases
         alias_map = {
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
+            "fault": "short_circuit",
+            "fault_analysis": "short_circuit",
+            "coordination": "protection_coordination",
         }
+        resolved_cap_id = alias_map.get(request.capability_id, request.capability_id)
+        cap = cap_reg.get(resolved_cap_id)
+        agent_key = (cap.agent_key if cap else None) or resolved_cap_id
         agent_key = alias_map.get(agent_key, agent_key)
 
-        agents = self._get_agents()
-        agent = agents.get(agent_key)
-        if agent is None:
-            raise SpecializedExecutionUnavailableError(
-                request.capability_id,
-                f"No agent registered for key '{agent_key}' in canonical agent registry",
-            )
-        # Defense-in-depth: Validate lifecycle & feature flag before agent dispatch
+        # Defense-in-depth: Validate lifecycle & feature flag BEFORE agent resolution/dispatch
         if cap:
             cap_status = (
                 cap.lifecycle_status.value
@@ -932,14 +929,34 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
                     request.capability_id,
                     f"Capability '{request.capability_id}' is {cap_status.upper()} in capability registry",
                 )
-            if cap.feature_flag:
+            if cap_status in ("pilot", "experimental"):
+                if not cap.feature_flag:
+                    raise SpecializedExecutionUnavailableError(
+                        request.capability_id,
+                        f"PILOT_FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' is in {cap_status.upper()} status and has no governing feature flag binding.",
+                    )
                 from api.feature_flags import is_strict_feature_enabled
 
                 if not is_strict_feature_enabled(cap.feature_flag):
-                    prefix = "PILOT_FEATURE_FLAG_DISABLED" if cap_status == "pilot" else "FEATURE_FLAG_DISABLED"
                     raise SpecializedExecutionUnavailableError(
                         request.capability_id,
-                        f"{prefix}: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
+                        f"PILOT_FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
+                    )
+                # Pilot authorization check: must rely strictly on server-derived role
+                raw_role = getattr(request, "user_role", None)
+                user_role = str(raw_role or "").lower().strip()
+                if user_role not in ("admin", "lead_engineer", "pilot_tester"):
+                    raise SpecializedExecutionUnavailableError(
+                        request.capability_id,
+                        f"AUTHORIZATION_DENIED: Capability '{request.capability_id}' is in {cap_status.upper()} status and requires explicit pilot access authorization.",
+                    )
+            elif cap.feature_flag:
+                from api.feature_flags import is_strict_feature_enabled
+
+                if not is_strict_feature_enabled(cap.feature_flag):
+                    raise SpecializedExecutionUnavailableError(
+                        request.capability_id,
+                        f"FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
                     )
             if cap_status == "pilot":
                 if cap.approval_policy in ("maker_checker", "dual_control"):
@@ -949,6 +966,14 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
                             request.capability_id,
                             f"Capability '{request.capability_id}' requires verified dual-control server-side approval: {err_msg}",
                         )
+
+        agents = self._get_agents()
+        agent = agents.get(agent_key)
+        if agent is None:
+            raise SpecializedExecutionUnavailableError(
+                request.capability_id,
+                f"No agent registered for key '{agent_key}' in canonical agent registry",
+            )
 
         params = request.get_parameters()
         system = request.get_system()
@@ -1755,9 +1780,8 @@ class ExecutionOrchestrator:
         # ── 4. Validate Authorization ────────────────────────────────────────
         if cap.authorization_policy:
             auth_policy = str(cap.authorization_policy).lower().strip()
-            raw_role = getattr(request, "user_role", None) or (request.metadata or {}).get(
-                "role", ""
-            )
+            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
+            raw_role = getattr(request, "user_role", None)
             user_role = str(raw_role or "").lower().strip()
             if not user_role:
                 return self._build_rejection(
@@ -1862,8 +1886,8 @@ class ExecutionOrchestrator:
                 raise_on_error=False,
             )
         elif status_str == "internal":
-            # INTERNAL: reject on public-user paths
-            caller_role = getattr(request, "user_role", None) or (request.metadata or {}).get("role", "")
+            # INTERNAL: reject on public-user paths; rely strictly on server-derived claims
+            caller_role = getattr(request, "user_role", None)
             if caller_role not in ("admin", "system", "internal"):
                 exc = SpecializedExecutionUnavailableError(
                     request.capability_id,
@@ -1878,6 +1902,26 @@ class ExecutionOrchestrator:
                     cap=cap,
                     raise_on_error=False,
                 )
+        elif status_str in ("pilot", "experimental"):
+            # Pilot / Experimental capabilities must fail closed:
+            # 1. Missing Feature Flag binding must fail closed.
+            if not cap.feature_flag:
+                reason_code = "PILOT_FEATURE_FLAG_DISABLED"
+                err_msg = (
+                    f"{reason_code}: Capability '{request.capability_id}' is in {status_str.upper()} status "
+                    f"and has no governing feature flag binding. Uncontrolled execution prohibited."
+                )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason=reason_code,
+                    message=err_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
+
         # ── 6a. Enforce Deterministic Production Maturity Gate for demands ───
         caller_demands_prod = (
             bool((request.metadata or {}).get("demand_production_certification", False))
@@ -1916,10 +1960,10 @@ class ExecutionOrchestrator:
                 flag_enabled = False
 
             if not flag_enabled:
-                reason_code = "PILOT_FEATURE_FLAG_DISABLED" if status_str == "pilot" else "FEATURE_FLAG_DISABLED"
+                reason_code = "PILOT_FEATURE_FLAG_DISABLED" if status_str in ("pilot", "experimental") else "FEATURE_FLAG_DISABLED"
                 err_msg = (
-                    f"{reason_code}: Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled."
-                    if status_str == "pilot"
+                    f"{reason_code}: Capability '{request.capability_id}' is in {status_str.upper()} status and its feature flag '{cap.feature_flag}' is disabled."
+                    if status_str in ("pilot", "experimental")
                     else f"{reason_code}: Capability '{request.capability_id}' requires feature flag '{cap.feature_flag}' to be enabled."
                 )
                 exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
@@ -1933,7 +1977,29 @@ class ExecutionOrchestrator:
                     raise_on_error=False,
                 )
 
-        if status_str == "pilot":
+        if status_str in ("pilot", "experimental"):
+            # Explicit authorization check for pilot / experimental access
+            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
+            raw_role = getattr(request, "user_role", None)
+            user_role = str(raw_role or "").lower().strip()
+            allow_pilot = user_role in ("admin", "lead_engineer", "pilot_tester")
+            if not allow_pilot:
+                reason_code = "AUTHORIZATION_DENIED"
+                err_msg = (
+                    f"AUTHORIZATION_DENIED: Capability '{request.capability_id}' is in {status_str.upper()} status "
+                    f"and requires explicit pilot access authorization."
+                )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason=reason_code,
+                    message=err_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
+
             # PILOT dual-control approval gate (must have verified server approval context)
             if cap.approval_policy in ("maker_checker", "dual_control"):
                 ok, err_code, err_msg = await self.verify_server_approval(request, cap)

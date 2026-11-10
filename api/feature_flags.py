@@ -293,6 +293,12 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "description": "Breaker Duty evaluation per IEC 62271-100 against catalog switchgear limits",
         "rollout_percentage": 0,
     },
+    "optimization": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "Metaheuristic Swarm Optimization (PSO filter design and placement) - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
     "digital_twin": {
         "enabled": False,
         "status": "pilot",
