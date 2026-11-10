@@ -735,6 +735,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             requires_system=False,
             required_params=(),
             agent_key="optimization",
+            feature_flag="optimization",
             benchmark_status="PENDING",
             standards_scope="Metaheuristic Swarm Optimization (PSO filter design and placement)",
             validation_evidence="Optimization agent test suite",
