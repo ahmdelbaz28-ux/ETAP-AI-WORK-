@@ -1,4 +1,4 @@
-{
+﻿{
   "total_standards_cited": 16,
   "numerical_benchmarks_verified_count": 3,
   "physical_invariants_verified_count": 8,
@@ -7,8 +7,8 @@
   "failed_validations_count": 0,
   "stale_or_mismatched_sha_count": 0,
   "untested_claims_count": 0,
-  "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-  "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+  "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
   "methodology_notice": "HONEST EVIDENCE NOTICE: Standards are categorized by empirical verification level. NUMERICAL_BENCHMARK_MATCH: Executed against textbook benchmark with explicit tolerance. ENGINEERING_INVARIANTS_PASS: Physical invariants and parametric safety boundaries verified. TEST_REFERENCE_PRESENT: Reference citations in test suite only; does NOT constitute certification.",
   "results": [
     {
@@ -35,8 +35,8 @@
       "tolerance": null,
       "measured_deviation": null,
       "validation_result": "UNVERIFIED",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "TEXTUAL_GUIDANCE_REFERENCE",
       "rejection_reason": null
     },
@@ -116,8 +116,8 @@
       "tolerance": "CTI >= 0.20s",
       "measured_deviation": "Min CTI margin: 0.768s (>= 0.20s required)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -165,8 +165,8 @@
       "tolerance": "Exact formula verification",
       "measured_deviation": "0.00%",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -239,8 +239,8 @@
       "tolerance": "<= 5.0%",
       "measured_deviation": "0.01% (1.767 kA ref)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "rejection_reason": null
     },
@@ -283,8 +283,8 @@
       "tolerance": null,
       "measured_deviation": null,
       "validation_result": "UNVERIFIED",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "TEXTUAL_GUIDANCE_REFERENCE",
       "rejection_reason": null
     },
@@ -327,8 +327,8 @@
       "tolerance": "Energy conservation & state-of-charge limits",
       "measured_deviation": "In-bounds operation (P=409.3 kW, E=2273.8 kWh)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -357,8 +357,8 @@
       "tolerance": null,
       "measured_deviation": null,
       "validation_result": "UNVERIFIED",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "TEXTUAL_GUIDANCE_REFERENCE",
       "rejection_reason": null
     },
@@ -403,8 +403,8 @@
       "tolerance": "0.80 <= V_poi <= 1.20 pu",
       "measured_deviation": "V_poi=1.0 pu, PF=0.95",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -483,8 +483,8 @@
       "tolerance": "Parametric screening model",
       "measured_deviation": "Simplified educational model (screening only; no certified PPE labeling)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
       "rejection_reason": null
     },
@@ -515,8 +515,8 @@
       "tolerance": null,
       "measured_deviation": null,
       "validation_result": "UNVERIFIED",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "TEXTUAL_GUIDANCE_REFERENCE",
       "rejection_reason": null
     },
@@ -569,8 +569,8 @@
       "tolerance": "<= 2.0%",
       "measured_deviation": "max error 1.363% across 9 buses",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "rejection_reason": null
     },
@@ -642,8 +642,8 @@
       "tolerance": "<= 2.0%",
       "measured_deviation": "max error 1.363% across 9 buses",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "REFERENCE_BENCHMARK_MATCH",
       "rejection_reason": null
     },
@@ -686,8 +686,8 @@
       "tolerance": "0.0 < dip <= 25.0%",
       "measured_deviation": "0.01% dip",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -737,15 +737,15 @@
       "tolerance": "<= 5.0%",
       "measured_deviation": "2.02% THD (<= 5.0% limit)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
     {
       "standard_name": "IEEE 80",
-      "claim_count": 50,
-      "test_reference_count": 7,
+      "claim_count": 51,
+      "test_reference_count": 8,
       "source_files": [
         "agents\\__init__.py",
         "agents\\ahmed_etap_orchestrator.py",
@@ -759,6 +759,7 @@
         "tests\\test_beta_customer_onboarding_and_isolation.py",
         "tests\\test_claims_audit_execution_based.py",
         "tests\\test_earth_grid_acceptance.py",
+        "tests\\test_earth_grid_runtime_integration.py",
         "tests\\test_engineering_validation_rejection_fixtures.py",
         "tests\\test_new_agents.py",
         "tests\\test_phase_a_rag_and_schema.py"
@@ -783,13 +784,13 @@
         },
         "safety_status": "SAFETY_LIMITS_CHECK_PASSED"
       },
-      "expected_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable)",
+      "expected_reference": "IEEE 80-2013 Annex B Grounding Grid Equations (Safety Limits Check: E_mesh <= E_touch_allowable, E_touch_perimeter <= E_touch_allowable, E_step <= E_step_allowable)",
       "units": "V",
-      "tolerance": "Mesh voltage <= Allowable touch voltage",
-      "measured_deviation": "Mesh 283.56V <= Allowable touch 905.21V (Margin: 621.65V)",
+      "tolerance": "Mesh/Touch <= Allowable touch voltage; Step <= Allowable step voltage",
+      "measured_deviation": "Mesh 283.56V <= TouchAllow 905.21V (Margin: 621.65V); Step 93.84V <= StepAllow 2954.73V (Margin: 2860.89V)",
       "validation_result": "PASS",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "ENGINEERING_INVARIANTS_PASS",
       "rejection_reason": null
     },
@@ -825,8 +826,8 @@
       "tolerance": null,
       "measured_deviation": null,
       "validation_result": "UNVERIFIED",
-      "runtime_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
-      "harness_sha": "9df3ea267ddb04bf79efe6d433581097b3d42f89",
+      "runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+      "harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
       "evidence_category": "TEXTUAL_GUIDANCE_REFERENCE",
       "rejection_reason": null
     }

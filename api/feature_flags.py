@@ -516,7 +516,14 @@ def _get_effective_flags() -> dict[str, dict[str, Any]]:
 
 def _format_flag_item(key: str, cfg: dict[str, Any], env: str) -> dict[str, Any]:
     enabled = bool(cfg.get("enabled", False))
-    effective = True if env in ("development", "dev", "test") else enabled
+    if key in GATED_CAPABILITY_KEYS:
+        effective = False
+    elif env in ("development", "dev", "test"):
+        override = _check_env_override(key)
+        effective = override if override is not None else True
+    else:
+        # Diagnostic API reports actual effective flag state used by execution
+        effective = is_strict_feature_enabled(key, default=False)
     return {
         "key": key,
         "flag_id": key,
@@ -551,19 +558,18 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     1. Gated capabilities (scada, digital_twin, etap_gui, generative_design,
        ahmed_etap_orchestration, ahmed_etap) are permanently denied (return False).
     2. An uninitialized PostgreSQL snapshot MUST NEVER result in an enabled feature
-       (returns False, ignoring default=True).
+       (returns False, env override cannot enable).
     3. A key missing from the authoritative snapshot MUST fail closed (returns False,
-       ignoring default=True).
-    4. Otherwise returns the stored boolean value.
+       env override cannot enable).
+    4. Otherwise returns the stored boolean value (or env override if DB initialized and key exists).
     """
     if key in GATED_CAPABILITY_KEYS:
         return False
 
-    override = _check_env_override(key)
-    if override is not None:
-        return override
-
     if _is_dev_test_env():
+        override = _check_env_override(key)
+        if override is not None:
+            return override
         return True
 
     # In Staging / Production: Fail-closed semantics strictly enforced
@@ -581,6 +587,10 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
         )
         return False
 
+    override = _check_env_override(key)
+    if override is not None:
+        return override
+
     return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
 
 
@@ -589,16 +599,13 @@ def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
 
     In Staging/Production:
     - Gated capabilities always return False.
-    - If PostgreSQL snapshot is uninitialized, fails closed (returns False, ignoring default=True).
-    - If key is absent from authoritative snapshot, fails closed (returns False, ignoring default=True).
+    - If PostgreSQL snapshot is uninitialized, fails closed (returns False, env override cannot enable).
+    - If key is absent from authoritative snapshot, fails closed (returns False, env override cannot enable).
+    - If env override is present, it can only override an existing, initialized flag.
     - Otherwise returns the stored boolean value.
     """
     if key in GATED_CAPABILITY_KEYS:
         return False
-
-    override = _check_env_override(key)
-    if override is not None:
-        return override
 
     if not _is_dev_test_env():
         if not _FLAGS_INITIALIZED_FROM_DB:
@@ -613,7 +620,14 @@ def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
                 key,
             )
             return False
+        override = _check_env_override(key)
+        if override is not None:
+            return override
         return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
+
+    override = _check_env_override(key)
+    if override is not None:
+        return override
 
     flags = _get_effective_flags()
     if key in flags:

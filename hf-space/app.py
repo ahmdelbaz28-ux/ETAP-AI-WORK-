@@ -62,7 +62,6 @@ from api.shared_handlers import (
     ETAP_MANUAL_COUNT,
     PUBLIC_PATHS,
     START_TIME,
-    STUDY_TYPES,
     SUPPORTED_STANDARDS,
     VERSION,
     ZENON_GUIDE_COUNT,
@@ -1497,7 +1496,9 @@ async def etap_gui_siem_events(limit: int = 50):
 # -- Studies ------------------------------------------------------------------
 @app.get("/api/v1/studies/types", tags=["Studies"])
 async def study_types():
-    return {"study_types": STUDY_TYPES}
+    from api.shared_handlers import build_study_types_catalog
+
+    return build_study_types_catalog()
 
 
 # -- CRITICAL #2 fix (AhmedETAP_Error_Report_AR.pdf):
