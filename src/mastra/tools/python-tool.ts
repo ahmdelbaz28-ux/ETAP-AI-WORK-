@@ -16,7 +16,7 @@ export const run_python = createTool({
     'NOTE: Strictly advisory-only. CANNOT execute authoritative engineering studies (Load Flow, Short Circuit, Arc Flash, Relay Coordination). ' +
     'Authoritative studies must route through the canonical ExecutionOrchestrator. All code is audited and validated against security policies.',
   inputSchema: z.object({
-    code: z.string().describe('The Python code to execute for advisory intermediate calculations only'),
+    code: z.string().max(10000).describe('The Python code to execute for advisory intermediate calculations only'),
   }),
   execute: async ({ code }: { code: string }, context?: any) => {
     // 1. Token budget enforcement — fail fast

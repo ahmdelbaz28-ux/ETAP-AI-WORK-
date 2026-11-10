@@ -736,6 +736,14 @@ class StudyExecutor:
             return BreakerDutyEvaluator().execute_study(parameters)
 
         if canonical in ("ahmed_etap_orchestration", "ahmed_etap", "optimization"):
+            if canonical == "optimization":
+                from api.feature_flags import is_strict_feature_enabled
+
+                if not is_strict_feature_enabled("optimization", default=False):
+                    raise SpecializedExecutionUnavailableError(
+                        "optimization",
+                        "PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in PILOT status and currently disabled.",
+                    )
             return self._dispatch_agent(canonical, parameters)
 
         if registration.handler_type == "native":
@@ -874,6 +882,13 @@ class StudyExecutor:
                 ) from exc
 
         if study_type == "optimization":
+            from api.feature_flags import is_strict_feature_enabled
+
+            if not is_strict_feature_enabled("optimization", default=False):
+                raise SpecializedExecutionUnavailableError(
+                    study_type,
+                    "PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in PILOT status and currently disabled.",
+                )
             if not parameters:
                 raise SpecializedExecutionUnavailableError(
                     study_type, "Study type 'optimization' requires specific parameters; empty parameters provided"
