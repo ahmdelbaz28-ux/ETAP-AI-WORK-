@@ -48,3 +48,34 @@ def test_synthetic_secret_inserted_in_policy_is_detected(tmp_path: Path):
     assert any("OpenAI-style key" in issue or "leak_test_secret" in issue for issue in issues), (
         f"Unexpected issue format: {issues}"
     )
+
+
+def test_admin123_inside_blocklist_is_ignored(tmp_path: Path):
+    """Verify that admin123 declared inside a rejected placeholders or blocklist set/list is ignored."""
+    code = '''
+known_placeholders = {
+    "admin123",
+    "password123",
+}
+'''
+    temp_file = tmp_path / "blocklist_sample.py"
+    temp_file.write_text(code, encoding="utf-8")
+
+    issues = security_scan.scan_file(str(temp_file))
+    assert issues == [], f"Expected no issues for admin123 inside blocklist, but got: {issues}"
+
+
+def test_admin123_outside_blocklist_is_flagged(tmp_path: Path):
+    """Verify that admin123 outside a blocklist is detected as a hardcoded secret."""
+    code = '''
+def authenticate():
+    password = "admin123"
+    return password
+'''
+    temp_file = tmp_path / "unprotected_sample.py"
+    temp_file.write_text(code, encoding="utf-8")
+
+    issues = security_scan.scan_file(str(temp_file))
+    assert len(issues) >= 1, f"Expected issue for unprotected password, got: {issues}"
+    assert any("Weak default password" in issue for issue in issues)
+

@@ -932,14 +932,16 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
                     request.capability_id,
                     f"Capability '{request.capability_id}' is {cap_status.upper()} in capability registry",
                 )
-            if cap_status == "pilot":
+            if cap.feature_flag:
                 from api.feature_flags import is_strict_feature_enabled
 
-                if cap.feature_flag and not is_strict_feature_enabled(cap.feature_flag):
+                if not is_strict_feature_enabled(cap.feature_flag):
+                    prefix = "PILOT_FEATURE_FLAG_DISABLED" if cap_status == "pilot" else "FEATURE_FLAG_DISABLED"
                     raise SpecializedExecutionUnavailableError(
                         request.capability_id,
-                        f"Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled",
+                        f"{prefix}: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
                     )
+            if cap_status == "pilot":
                 if cap.approval_policy in ("maker_checker", "dual_control"):
                     ok, err_code, err_msg = await _verify_server_approval(request, cap)
                     if not ok:
@@ -1896,42 +1898,59 @@ class ExecutionOrchestrator:
                 raise_on_error=raise_on_error,
             )
 
-        if status_str == "pilot":
-            # PILOT: reject by default; allow only via authoritative server-side policy:
-            # 1. Feature Flag gate (must be strictly enabled on server; client cannot bypass)
-            # 2. Dual-control approval gate (must have verified server approval context)
-            pilot_allowed = True
-            if cap.feature_flag:
-                try:
-                    from api.feature_flags import is_strict_feature_enabled
+        # Central Feature-Flag Authorization Enforcement (P0-A)
+        # Every capability with a non-empty feature_flag must be strictly enabled
+        if cap.feature_flag:
+            flag_enabled = False
+            try:
+                from api.feature_flags import is_strict_feature_enabled
 
-                    if not is_strict_feature_enabled(cap.feature_flag):
-                        pilot_allowed = False
-                except Exception:
-                    pilot_allowed = False
-
-            if cap.approval_policy in ("maker_checker", "dual_control"):
-                ok, err_code, err_msg = await self.verify_server_approval(request, cap)
-                if not ok:
-                    pilot_allowed = False
-
-            if not cap.feature_flag and cap.approval_policy not in ("maker_checker", "dual_control"):
-                pilot_allowed = False
-
-            if not pilot_allowed:
-                exc = SpecializedExecutionUnavailableError(
+                flag_enabled = is_strict_feature_enabled(cap.feature_flag)
+            except Exception as flag_err:
+                logger.error(
+                    "Error evaluating feature flag '%s' for capability '%s': %s",
+                    cap.feature_flag,
                     request.capability_id,
-                    f"Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled.",
+                    flag_err,
                 )
+                flag_enabled = False
+
+            if not flag_enabled:
+                reason_code = "PILOT_FEATURE_FLAG_DISABLED" if status_str == "pilot" else "FEATURE_FLAG_DISABLED"
+                err_msg = (
+                    f"{reason_code}: Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled."
+                    if status_str == "pilot"
+                    else f"{reason_code}: Capability '{request.capability_id}' requires feature flag '{cap.feature_flag}' to be enabled."
+                )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
                 if raise_on_error:
                     raise exc
                 return self._build_rejection(
                     request,
-                    reason="PILOT_FEATURE_FLAG_DISABLED",
-                    message=str(exc),
+                    reason=reason_code,
+                    message=err_msg,
                     cap=cap,
                     raise_on_error=False,
                 )
+
+        if status_str == "pilot":
+            # PILOT dual-control approval gate (must have verified server approval context)
+            if cap.approval_policy in ("maker_checker", "dual_control"):
+                ok, err_code, err_msg = await self.verify_server_approval(request, cap)
+                if not ok:
+                    exc = SpecializedExecutionUnavailableError(
+                        request.capability_id,
+                        f"Capability '{request.capability_id}' requires verified dual-control server-side approval: {err_msg}",
+                    )
+                    if raise_on_error:
+                        raise exc
+                    return self._build_rejection(
+                        request,
+                        reason="APPROVAL_REQUIRED",
+                        message=str(exc),
+                        cap=cap,
+                        raise_on_error=False,
+                    )
         elif status_str == "production":
             is_eligible = getattr(cap, "is_production_eligible", lambda: False)()
             if not is_eligible:
