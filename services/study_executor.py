@@ -726,24 +726,28 @@ class StudyExecutor:
 
         if canonical == "breaker_duty":
             from api.feature_flags import is_strict_feature_enabled
+            from engine.capability_registry import get_capability_registry
 
-            if not is_strict_feature_enabled("breaker_duty"):
+            cap = get_capability_registry().get("breaker_duty")
+            status_val = (
+                cap.lifecycle_status.value
+                if cap and hasattr(cap.lifecycle_status, "value")
+                else str(getattr(cap, "lifecycle_status", "disabled")).lower()
+            )
+            if status_val == "disabled" or not is_strict_feature_enabled("breaker_duty"):
                 raise SpecializedExecutionUnavailableError(
-                    "breaker_duty", "Study type 'breaker_duty' is disabled by feature flag"
+                    "breaker_duty", "Study type 'breaker_duty' is disabled by feature flag and capability lifecycle"
                 )
             from breaker_duty.evaluator import BreakerDutyEvaluator
 
             return BreakerDutyEvaluator().execute_study(parameters)
 
-        if canonical in ("ahmed_etap_orchestration", "ahmed_etap", "optimization"):
-            if canonical == "optimization":
-                from api.feature_flags import is_strict_feature_enabled
+        if canonical == "generative_design":
+            raise SpecializedExecutionUnavailableError(
+                "generative_design", "Capability 'generative_design' is DISABLED and cannot be executed."
+            )
 
-                if not is_strict_feature_enabled("optimization", default=False):
-                    raise SpecializedExecutionUnavailableError(
-                        "optimization",
-                        "PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in PILOT status and currently disabled.",
-                    )
+        if canonical in ("ahmed_etap_orchestration", "ahmed_etap", "optimization"):
             return self._dispatch_agent(canonical, parameters)
 
         if registration.handler_type == "native":
@@ -827,7 +831,28 @@ class StudyExecutor:
                 raise ValueError("'question' field is required for study_type='etap_expert'")
             return agent.answer(question)
 
+        if study_type == "generative_design":
+            raise SpecializedExecutionUnavailableError(
+                "generative_design", "Capability 'generative_design' is DISABLED and cannot be executed."
+            )
+
         if study_type == "etap_gui":
+            from api.feature_flags import is_strict_feature_enabled
+
+            if not is_strict_feature_enabled("etap_gui", default=False):
+                raise SpecializedExecutionUnavailableError(
+                    "etap_gui", "PILOT_FEATURE_FLAG_DISABLED: Capability 'etap_gui' is in PILOT status and currently disabled."
+                )
+            from services.pilot_entitlements import get_pilot_store
+
+            u_id = str(parameters.get("user_id", "")).strip() if isinstance(parameters, dict) else ""
+            t_id = str(parameters.get("tenant_id", "")).strip() if isinstance(parameters, dict) else ""
+            has_grant, grant_msg, _ = get_pilot_store().verify_grant(
+                user_id=u_id, tenant_id=t_id, capability_id="etap_gui"
+            )
+            if not has_grant:
+                raise SpecializedExecutionUnavailableError("etap_gui", f"PILOT_GRANT_REQUIRED: {grant_msg}")
+
             from agents.etap_gui_agent import ETAPGUIAgent
 
             agent = ETAPGUIAgent()
@@ -837,6 +862,23 @@ class StudyExecutor:
             return agent.answer(question)
 
         if study_type in ("ahmed_etap_orchestration", "ahmed_etap"):
+            from api.feature_flags import is_strict_feature_enabled
+
+            if not is_strict_feature_enabled("ahmed_etap_orchestration", default=False):
+                raise SpecializedExecutionUnavailableError(
+                    study_type,
+                    "PILOT_FEATURE_FLAG_DISABLED: Capability 'ahmed_etap_orchestration' is in PILOT status and currently disabled.",
+                )
+            from services.pilot_entitlements import get_pilot_store
+
+            u_id = str(parameters.get("user_id", "")).strip() if isinstance(parameters, dict) else ""
+            t_id = str(parameters.get("tenant_id", "")).strip() if isinstance(parameters, dict) else ""
+            has_grant, grant_msg, _ = get_pilot_store().verify_grant(
+                user_id=u_id, tenant_id=t_id, capability_id="ahmed_etap_orchestration"
+            )
+            if not has_grant:
+                raise SpecializedExecutionUnavailableError(study_type, f"PILOT_GRANT_REQUIRED: {grant_msg}")
+
             try:
                 from agents.ahmed_etap_orchestrator import AhmedETAPSkillAgent
                 from agents.models import EngineeringTask, StudyType
@@ -889,6 +931,16 @@ class StudyExecutor:
                     study_type,
                     "PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in PILOT status and currently disabled.",
                 )
+            from services.pilot_entitlements import get_pilot_store
+
+            u_id = str(parameters.get("user_id", "")).strip() if isinstance(parameters, dict) else ""
+            t_id = str(parameters.get("tenant_id", "")).strip() if isinstance(parameters, dict) else ""
+            has_grant, grant_msg, _ = get_pilot_store().verify_grant(
+                user_id=u_id, tenant_id=t_id, capability_id="optimization"
+            )
+            if not has_grant:
+                raise SpecializedExecutionUnavailableError(study_type, f"PILOT_GRANT_REQUIRED: {grant_msg}")
+
             if not parameters:
                 raise SpecializedExecutionUnavailableError(
                     study_type, "Study type 'optimization' requires specific parameters; empty parameters provided"

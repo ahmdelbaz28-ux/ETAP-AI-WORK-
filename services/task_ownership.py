@@ -66,7 +66,7 @@ def record_task_ownership(
     task_id: str,
     user_id: str,
     tenant_id: str,
-    user_role: str = "engineer",
+    user_role: str = "",
     study_type: str = "unknown",
     metadata: Optional[Dict[str, Any]] = None,
     ttl_seconds: int = 604800,  # 7 days
