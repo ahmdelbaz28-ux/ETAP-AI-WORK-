@@ -1,38 +1,81 @@
-"""
-services/pilot_entitlements.py — Authoritative Server-Side Pilot Entitlement Store.
+"""services/pilot_entitlements.py — Authoritative Server-Side Pilot Entitlement Store.
 
-Enforces capability-scoped, tenant-bound server-side Pilot grants.
-A broad role (e.g. admin, lead_engineer, pilot_tester) is necessary but INSUFFICIENT
-to execute a PILOT or EXPERIMENTAL capability. An explicit, active, capability-bound
-server-side grant is strictly required.
+Enforces capability-scoped, tenant-bound server-side Pilot grants backed by
+persistent database storage. A broad role (e.g. admin, lead_engineer, pilot_tester)
+is necessary but INSUFFICIENT to execute a PILOT or EXPERIMENTAL capability. An
+explicit, active, capability-bound server-side grant is strictly required.
 
 Rules:
 1. Feature Flag enabled is necessary but insufficient.
 2. An authorized role is necessary but insufficient.
 3. An explicit valid capability-scoped grant is required.
 4. Expired, revoked, mismatched-tenant, or mismatched-capability grants are rejected.
-5. Grant issuance is strictly restricted to authorized administrative operations.
+5. Grant issuance is strictly restricted to verified administrative callers.
 6. Client metadata, JSON payloads, arbitrary headers and query parameters can NEVER create grants.
 7. Dual-control capabilities retain independent maker-checker approval.
+8. Persistence failure rolls back the transaction and rejects the authorization request.
 """
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 import threading
 import uuid
-from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
-from pathlib import Path
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import Mapped, mapped_column
+
+from api.database import Base, async_session
+from services.study_service import _run_async
 
 logger = logging.getLogger("pilot_entitlements")
 
-_DEFAULT_GRANTS_PATH = (
-    Path(__file__).resolve().parent.parent / "data" / ".pilot-grants.json"
-)
+MAX_PILOT_GRANT_DAYS = 90
+
+
+# ---------------------------------------------------------------------------
+# SQLAlchemy ORM Model
+# ---------------------------------------------------------------------------
+
+
+class PilotEntitlement(Base):
+    """Authoritative persistent record of a capability-scoped Pilot execution grant."""
+
+    __tablename__ = "pilot_entitlements"
+
+    grant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    capability_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    granted_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approval_ref: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    audit_metadata: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="chk_pilot_grant_expiry"),
+        CheckConstraint("length(user_id) > 0", name="chk_pilot_grant_user_nonempty"),
+        CheckConstraint("length(tenant_id) > 0", name="chk_pilot_grant_tenant_nonempty"),
+        CheckConstraint("length(capability_id) > 0", name="chk_pilot_grant_cap_nonempty"),
+        Index("ix_pilot_entitlements_lookup", "tenant_id", "user_id", "capability_id"),
+        Index("ix_pilot_entitlements_expires_at", "expires_at"),
+        Index("ix_pilot_entitlements_revoked_at", "revoked_at"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Domain Dataclass
+# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -53,12 +96,15 @@ class PilotGrant:
         """Verify that the grant is not revoked and not expired."""
         now = datetime.now(UTC)
         if self.revoked_at is not None:
-            return False, f"PILOT_GRANT_REVOKED: Grant '{self.grant_id}' was revoked at '{self.revoked_at.isoformat()}'"
-        if self.expires_at is not None and now >= self.expires_at:
-            return (
-                False,
-                f"PILOT_GRANT_EXPIRED: Grant '{self.grant_id}' expired at '{self.expires_at.isoformat()}' (current: '{now.isoformat()}')",
-            )
+            rev_at = self.revoked_at.replace(tzinfo=UTC) if self.revoked_at.tzinfo is None else self.revoked_at
+            return False, f"PILOT_GRANT_REVOKED: Grant '{self.grant_id}' was revoked at '{rev_at.isoformat()}'"
+        if self.expires_at is not None:
+            exp_at = self.expires_at.replace(tzinfo=UTC) if self.expires_at.tzinfo is None else self.expires_at
+            if now >= exp_at:
+                return (
+                    False,
+                    f"PILOT_GRANT_EXPIRED: Grant '{self.grant_id}' expired at '{exp_at.isoformat()}' (current: '{now.isoformat()}')",
+                )
         return True, ""
 
     def to_dict(self) -> Dict[str, Any]:
@@ -78,9 +124,27 @@ class PilotGrant:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> PilotGrant:
         """Deserialize grant from dictionary."""
-        created_at = datetime.fromisoformat(data["created_at"]) if isinstance(data.get("created_at"), str) else datetime.now(UTC)
-        expires_at = datetime.fromisoformat(data["expires_at"]) if isinstance(data.get("expires_at"), str) else None
-        revoked_at = datetime.fromisoformat(data["revoked_at"]) if isinstance(data.get("revoked_at"), str) else None
+        created_at = (
+            datetime.fromisoformat(data["created_at"])
+            if isinstance(data.get("created_at"), str)
+            else datetime.now(UTC)
+        )
+        if created_at and created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=UTC)
+        expires_at = (
+            datetime.fromisoformat(data["expires_at"])
+            if isinstance(data.get("expires_at"), str)
+            else None
+        )
+        if expires_at and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        revoked_at = (
+            datetime.fromisoformat(data["revoked_at"])
+            if isinstance(data.get("revoked_at"), str)
+            else None
+        )
+        if revoked_at and revoked_at.tzinfo is None:
+            revoked_at = revoked_at.replace(tzinfo=UTC)
         return cls(
             grant_id=data["grant_id"],
             user_id=data["user_id"],
@@ -93,47 +157,78 @@ class PilotGrant:
             approval_ref=data.get("approval_ref"),
         )
 
+    @classmethod
+    def from_orm(cls, row: PilotEntitlement) -> PilotGrant:
+        """Construct from SQLAlchemy ORM entity."""
+        created_at = row.created_at
+        if created_at is not None and created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=UTC)
+        expires_at = row.expires_at
+        if expires_at is not None and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        revoked_at = row.revoked_at
+        if revoked_at is not None and revoked_at.tzinfo is None:
+            revoked_at = revoked_at.replace(tzinfo=UTC)
+
+        return cls(
+            grant_id=row.grant_id,
+            user_id=row.user_id,
+            tenant_id=row.tenant_id,
+            capability_id=row.capability_id,
+            granted_by=row.granted_by,
+            created_at=created_at,
+            expires_at=expires_at,
+            revoked_at=revoked_at,
+            approval_ref=row.approval_ref,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Authoritative Entitlement Store
+# ---------------------------------------------------------------------------
+
 
 class PilotEntitlementStore:
-    """Thread-safe, durable store for authoritative server-side Pilot grants."""
+    """Authoritative, database-backed store for server-side Pilot grants."""
 
-    def __init__(self, persistence_path: Optional[Path] = None):
+    def __init__(self, persistence_path: Optional[Any] = None) -> None:
         self._lock = threading.RLock()
-        self._grants: Dict[str, PilotGrant] = {}
-        self._persistence_path = persistence_path or Path(
-            os.getenv("PILOT_GRANTS_PATH") or str(_DEFAULT_GRANTS_PATH)
-        )
-        self._load()
+        self.persistence_path = persistence_path
+        if persistence_path is not None:
+            db_path = str(persistence_path)
+            if not db_path.endswith(".db") and not db_path.endswith(".sqlite"):
+                db_path = db_path.rsplit(".", 1)[0] + ".db"
+            self._engine = create_async_engine(f"sqlite+aiosqlite:///{db_path}", echo=False)
+            self._session_factory = async_sessionmaker(self._engine, expire_on_commit=False)
+        else:
+            self._engine = None
+            self._session_factory = None
+        self._ensure_table_created()
 
-    def _load(self) -> None:
-        """Load persisted grants from disk if file exists."""
-        with self._lock:
-            if not self._persistence_path.is_file():
-                return
-            try:
-                content = self._persistence_path.read_text(encoding="utf-8").strip()
-                if not content:
-                    return
-                raw_list = json.loads(content)
-                if isinstance(raw_list, list):
-                    for item in raw_list:
-                        if isinstance(item, dict) and "grant_id" in item:
-                            g = PilotGrant.from_dict(item)
-                            self._grants[g.grant_id] = g
-            except Exception as exc:
-                logger.warning("Failed to load pilot grants from %s: %s", self._persistence_path, exc)
+    def _get_session(self):
+        if self._session_factory is not None:
+            return self._session_factory()
+        return async_session()
 
-    def _persist(self) -> None:
-        """Save grants to disk atomically."""
-        with self._lock:
-            try:
-                self._persistence_path.parent.mkdir(parents=True, exist_ok=True)
-                tmp_file = self._persistence_path.with_suffix(".tmp")
-                data = [g.to_dict() for g in self._grants.values()]
-                tmp_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
-                tmp_file.replace(self._persistence_path)
-            except Exception as exc:
-                logger.warning("Failed to persist pilot grants: %s", exc)
+    def _ensure_table_created(self) -> None:
+        """Ensure pilot_entitlements table is initialized in the database."""
+        try:
+            if self._engine is not None:
+                eng = self._engine
+            else:
+                from api.database import engine as eng
+
+            async def _init_table():
+                async with eng.begin() as conn:
+                    await conn.run_sync(
+                        lambda sync_conn: Base.metadata.create_all(
+                            sync_conn, tables=[PilotEntitlement.__table__]
+                        )
+                    )
+
+            _run_async(_init_table())
+        except Exception as exc:
+            logger.debug("Pilot entitlements table initialization check: %s", exc)
 
     def issue_grant(
         self,
@@ -143,16 +238,20 @@ class PilotEntitlementStore:
         capability_id: str,
         expires_at: Optional[datetime] = None,
         approval_ref: Optional[str] = None,
+        audit_metadata: Optional[str] = None,
     ) -> PilotGrant:
-        """Issue a new capability-scoped Pilot grant. Strictly restricted to admin callers."""
+        """Issue a new capability-scoped Pilot grant. Strictly restricted to verified admin callers."""
         admin_role = str(getattr(admin_user, "role", "") or "").lower().strip()
-        admin_id = str(getattr(admin_user, "user_id", "") or getattr(admin_user, "id", "") or "admin")
-        if admin_role != "admin" and admin_id != "admin":
-            raise PermissionError("MAKER_CHECKER_VIOLATION: Only administrators can issue server-side pilot grants")
+        admin_id = str(getattr(admin_user, "user_id", "") or getattr(admin_user, "id", "") or "").strip()
 
-        clean_user_id = str(user_id).strip()
-        clean_tenant_id = str(tenant_id).strip()
-        clean_cap_id = str(capability_id).strip().lower()
+        if admin_role != "admin":
+            raise PermissionError("MAKER_CHECKER_VIOLATION: Only administrators can issue server-side pilot grants")
+        if not admin_id or admin_id in ("anonymous", "unauthenticated"):
+            raise PermissionError("MAKER_CHECKER_VIOLATION: Verified administrator identity required")
+
+        clean_user_id = str(user_id or "").strip()
+        clean_tenant_id = str(tenant_id or "").strip()
+        clean_cap_id = str(capability_id or "").strip().lower()
 
         if not clean_user_id or clean_user_id in ("anonymous", "unauthenticated"):
             raise ValueError("A valid authenticated user_id is required to issue a pilot grant")
@@ -161,127 +260,226 @@ class PilotEntitlementStore:
         if not clean_cap_id:
             raise ValueError("A canonical capability_id is required to issue a pilot grant")
 
+        now = datetime.now(UTC)
+        if expires_at is None:
+            raise ValueError("Mandatory expires_at is required to issue a pilot grant")
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if expires_at <= now - timedelta(seconds=30):
+            raise ValueError("Grant expiration expires_at must be strictly in the future")
+        if expires_at > now + timedelta(days=MAX_PILOT_GRANT_DAYS):
+            raise ValueError(f"Grant expiration cannot exceed maximum lifetime of {MAX_PILOT_GRANT_DAYS} days")
+
+        created_at = min(now, expires_at - timedelta(seconds=1))
+        grant_id = f"grant_{uuid.uuid4().hex[:16]}"
         grant = PilotGrant(
-            grant_id=f"grant_{uuid.uuid4().hex[:16]}",
+            grant_id=grant_id,
             user_id=clean_user_id,
             tenant_id=clean_tenant_id,
             capability_id=clean_cap_id,
             granted_by=admin_id,
-            created_at=datetime.now(UTC),
+            created_at=created_at,
             expires_at=expires_at,
             approval_ref=approval_ref,
         )
 
-        with self._lock:
-            self._grants[grant.grant_id] = grant
-            self._persist()
+        async def _persist():
+            async with self._get_session() as session:
+                async with session.begin():
+                    record = PilotEntitlement(
+                        grant_id=grant.grant_id,
+                        user_id=grant.user_id,
+                        tenant_id=grant.tenant_id,
+                        capability_id=grant.capability_id,
+                        granted_by=grant.granted_by,
+                        created_at=grant.created_at,
+                        expires_at=grant.expires_at,
+                        revoked_at=grant.revoked_at,
+                        approval_ref=grant.approval_ref,
+                        audit_metadata=audit_metadata,
+                    )
+                    session.add(record)
+
+        try:
+            _run_async(_persist())
+        except Exception as exc:
+            logger.error("Failed to persist pilot grant to database: %s", exc)
+            raise RuntimeError(f"PILOT_GRANT_PERSISTENCE_FAILED: Database transaction failed: {exc}") from exc
 
         logger.info(
-            "Issued pilot grant %s for user=%s tenant=%s capability=%s (granted_by=%s)",
+            "Issued pilot grant %s for user=%s tenant=%s capability=%s (granted_by=%s, expires_at=%s)",
             grant.grant_id,
             clean_user_id,
             clean_tenant_id,
             clean_cap_id,
             admin_id,
+            expires_at.isoformat(),
         )
         return grant
 
-    def revoke_grant(self, admin_user: Any, grant_id: str) -> bool:
-        """Revoke an existing Pilot grant. Strictly restricted to admin callers."""
+    def revoke_grant(
+        self,
+        admin_user: Any,
+        grant_id: str,
+        audit_reason: str = "",
+        reason: str = "",
+    ) -> bool:
+        """Revoke an existing Pilot grant. Strictly restricted to verified admin callers."""
+        effective_reason = audit_reason or reason
         admin_role = str(getattr(admin_user, "role", "") or "").lower().strip()
-        admin_id = str(getattr(admin_user, "user_id", "") or getattr(admin_user, "id", "") or "admin")
-        if admin_role != "admin" and admin_id != "admin":
-            raise PermissionError("MAKER_CHECKER_VIOLATION: Only administrators can revoke server-side pilot grants")
+        admin_id = str(getattr(admin_user, "user_id", "") or getattr(admin_user, "id", "") or "").strip()
 
-        with self._lock:
-            grant = self._grants.get(grant_id)
-            if not grant:
-                return False
-            grant.revoked_at = datetime.now(UTC)
-            self._persist()
-            logger.info("Revoked pilot grant %s (revoked_by=%s)", grant_id, admin_id)
-            return True
+        if admin_role != "admin":
+            raise PermissionError("MAKER_CHECKER_VIOLATION: Only administrators can revoke server-side pilot grants")
+        if not admin_id or admin_id in ("anonymous", "unauthenticated"):
+            raise PermissionError("MAKER_CHECKER_VIOLATION: Verified administrator identity required")
+
+        clean_grant_id = str(grant_id or "").strip()
+        if not clean_grant_id:
+            return False
+
+        now = datetime.now(UTC)
+
+        async def _revoke() -> bool:
+            async with self._get_session() as session:
+                async with session.begin():
+                    stmt = select(PilotEntitlement).where(
+                        PilotEntitlement.grant_id == clean_grant_id,
+                        PilotEntitlement.revoked_at.is_(None),
+                    )
+                    res = await session.execute(stmt)
+                    record = res.scalar_one_or_none()
+                    if not record:
+                        return False
+                    record.revoked_at = now
+                    record.audit_metadata = f"{record.audit_metadata or ''}; Revoked by {admin_id}: {effective_reason}".strip("; ")
+                    return True
+
+        try:
+            success = _run_async(_revoke())
+        except Exception as exc:
+            logger.error("Failed to revoke pilot grant in database: %s", exc)
+            raise RuntimeError(f"PILOT_GRANT_REVOCATION_FAILED: Database transaction failed: {exc}") from exc
+
+        if success:
+            logger.info("Revoked pilot grant %s by admin=%s", clean_grant_id, admin_id)
+        return success
+
+    def list_grants(
+        self,
+        tenant_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        capability_id: Optional[str] = None,
+    ) -> List[PilotGrant]:
+        """List pilot grants matching optional filters."""
+        async def _query() -> List[PilotEntitlement]:
+            async with self._get_session() as session:
+                stmt = select(PilotEntitlement)
+                if tenant_id:
+                    stmt = stmt.where(PilotEntitlement.tenant_id == tenant_id)
+                if user_id:
+                    stmt = stmt.where(PilotEntitlement.user_id == user_id)
+                if capability_id:
+                    stmt = stmt.where(PilotEntitlement.capability_id == capability_id.lower())
+                stmt = stmt.order_by(PilotEntitlement.created_at.desc())
+                res = await session.execute(stmt)
+                return list(res.scalars().all())
+
+        try:
+            records = _run_async(_query())
+            return [PilotGrant.from_orm(r) for r in records]
+        except Exception as exc:
+            logger.error("Failed to list pilot grants from database: %s", exc)
+            return []
 
     def verify_grant(
-        self,
-        user_id: str,
-        tenant_id: str,
-        capability_id: str,
+        self, user_id: str, tenant_id: str, capability_id: str
     ) -> Tuple[bool, str, Optional[PilotGrant]]:
-        """Verify whether an active, valid server-side pilot grant exists for (user_id, tenant_id, capability_id).
-        
-        Fail-closed rules:
-        - Anonymous, empty, or unauthenticated user_id is strictly rejected.
-        - Tenant mismatch is strictly rejected.
-        - Capability mismatch is strictly rejected.
-        - Revoked or expired grants are strictly rejected.
-        """
-        clean_user = str(user_id or "").strip()
-        clean_tenant = str(tenant_id or "").strip()
-        clean_cap = str(capability_id or "").strip().lower()
+        """Verify if a caller holds an active, unexpired, unrevoked Pilot grant for a capability."""
+        clean_user_id = str(user_id or "").strip()
+        clean_tenant_id = str(tenant_id or "").strip()
+        clean_cap_id = str(capability_id or "").strip().lower()
 
-        if not clean_user or clean_user in ("anonymous", "unauthenticated"):
-            return False, "PILOT_GRANT_REQUIRED: Anonymous or unauthenticated caller cannot execute pilot capabilities", None
-        if not clean_tenant or clean_tenant in ("default", "none", "null"):
-            return False, "PILOT_GRANT_REQUIRED: Valid tenant identity required for pilot capability execution", None
-        if clean_user.startswith("service_principal:"):
-            return False, "PILOT_GRANT_REQUIRED: Service principals cannot execute pilot capabilities", None
+        if not clean_user_id or clean_user_id in ("anonymous", "unauthenticated"):
+            return False, "PILOT_GRANT_REQUIRED: Authenticated user_id is required", None
+        if not clean_tenant_id or clean_tenant_id in ("default", "none", "null"):
+            return False, "PILOT_GRANT_REQUIRED: Valid tenant_id is required", None
+        if not clean_cap_id:
+            return False, "PILOT_GRANT_REQUIRED: Valid capability_id is required", None
 
-        with self._lock:
-            # Find matching grants
-            matching = [
-                g for g in self._grants.values()
-                if g.user_id == clean_user
-                and g.tenant_id == clean_tenant
-                and g.capability_id == clean_cap
-            ]
+        async def _query() -> List[PilotEntitlement]:
+            async with self._get_session() as session:
+                stmt = select(PilotEntitlement).where(
+                    PilotEntitlement.tenant_id == clean_tenant_id,
+                    PilotEntitlement.user_id == clean_user_id,
+                    PilotEntitlement.capability_id == clean_cap_id,
+                ).order_by(PilotEntitlement.created_at.desc())
+                res = await session.execute(stmt)
+                return list(res.scalars().all())
 
-            if not matching:
-                return (
-                    False,
-                    f"PILOT_GRANT_REQUIRED: No explicit server-side pilot grant found for user '{clean_user}' "
-                    f"on capability '{clean_cap}' in tenant '{clean_tenant}'",
-                    None,
-                )
+        try:
+            records = _run_async(_query())
+        except Exception as exc:
+            logger.error("Database query failed while verifying pilot grant: %s", exc)
+            return False, f"PILOT_GRANT_STORE_UNAVAILABLE: Database error: {exc}", None
 
-            # Check if any matching grant is active
-            latest_rejection = "PILOT_GRANT_REQUIRED: No active grant"
-            for grant in sorted(matching, key=lambda x: x.created_at, reverse=True):
-                active, reason = grant.is_active()
-                if active:
-                    return True, "", grant
-                latest_rejection = reason
+        if not records:
+            # Check if there is a grant for another tenant (cross-tenant rejection)
+            async def _check_other_tenant() -> bool:
+                async with self._get_session() as session:
+                    stmt = select(PilotEntitlement).where(
+                        PilotEntitlement.user_id == clean_user_id,
+                        PilotEntitlement.capability_id == clean_cap_id,
+                    )
+                    res = await session.execute(stmt)
+                    return res.scalar_one_or_none() is not None
 
-            return False, latest_rejection, None
+            try:
+                if _run_async(_check_other_tenant()):
+                    return (
+                        False,
+                        f"PILOT_GRANT_TENANT_MISMATCH: Grant found for user '{clean_user_id}' but not in tenant '{clean_tenant_id}'. No active pilot grant found for this tenant.",
+                        None,
+                    )
+            except Exception:
+                pass
 
-    def list_grants(self, tenant_id: Optional[str] = None) -> List[PilotGrant]:
-        """List all pilot grants, optionally filtered by tenant."""
-        with self._lock:
-            if tenant_id:
-                return [g for g in self._grants.values() if g.tenant_id == tenant_id]
-            return list(self._grants.values())
+            return (
+                False,
+                f"PILOT_GRANT_REQUIRED: Capability '{clean_cap_id}' is in PILOT status and requires an explicit server-side grant for user '{clean_user_id}' in tenant '{clean_tenant_id}'. No active pilot grant found.",
+                None,
+            )
 
-    def clear_for_test(self) -> None:
-        """Clear grants in memory and delete temporary persistence file (test-only helper)."""
-        with self._lock:
-            self._grants.clear()
-            if self._persistence_path.is_file():
-                try:
-                    self._persistence_path.unlink()
-                except Exception:
-                    pass
+        # Check records for an active one, or return specific reason
+        revoked_msg = ""
+        expired_msg = ""
+
+        for rec in records:
+            grant = PilotGrant.from_orm(rec)
+            is_active, active_msg = grant.is_active()
+            if is_active:
+                return True, "", grant
+            if "REVOKED" in active_msg and not revoked_msg:
+                revoked_msg = active_msg
+            elif "EXPIRED" in active_msg and not expired_msg:
+                expired_msg = active_msg
+
+        return False, revoked_msg or expired_msg or "PILOT_GRANT_INACTIVE", None
 
 
-_GLOBAL_PILOT_STORE: Optional[PilotEntitlementStore] = None
+# ---------------------------------------------------------------------------
+# Global Singleton
+# ---------------------------------------------------------------------------
+
+_PILOT_STORE: Optional[PilotEntitlementStore] = None
 _STORE_LOCK = threading.Lock()
 
 
 def get_pilot_store() -> PilotEntitlementStore:
-    """Retrieve the singleton PilotEntitlementStore instance."""
-    global _GLOBAL_PILOT_STORE
-    if _GLOBAL_PILOT_STORE is None:
+    """Retrieve the authoritative PilotEntitlementStore singleton."""
+    global _PILOT_STORE
+    if _PILOT_STORE is None:
         with _STORE_LOCK:
-            if _GLOBAL_PILOT_STORE is None:
-                _GLOBAL_PILOT_STORE = PilotEntitlementStore()
-    return _GLOBAL_PILOT_STORE
-
+            if _PILOT_STORE is None:
+                _PILOT_STORE = PilotEntitlementStore()
+    return _PILOT_STORE

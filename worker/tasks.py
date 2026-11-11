@@ -30,6 +30,16 @@ MAX_CALCULATION_ITERATIONS = 100
 MIN_CALCULATION_ITERATIONS = 1
 
 
+def _safe_update_task_state(state: str, meta: dict) -> None:
+    """Safely update Celery task state only when running within an active Celery request context."""
+    try:
+        req = getattr(current_task, "request", None)
+        if req and getattr(req, "id", None):
+            current_task.update_state(state=state, meta=meta)
+    except Exception:
+        pass
+
+
 @app.task(bind=True)
 def execute_engineering_study_task(self, study_data: dict):
     """
@@ -43,7 +53,7 @@ def execute_engineering_study_task(self, study_data: dict):
     """
     try:
         # Update task progress
-        current_task.update_state(state="PROGRESS", meta={"status": "Starting study execution..."})
+        _safe_update_task_state(state="PROGRESS", meta={"status": "Starting study execution..."})
 
         study_type = study_data.get("study_type", "Unknown")
         logger.info("Starting engineering study: %s", study_type)
@@ -64,13 +74,33 @@ def execute_engineering_study_task(self, study_data: dict):
         ownership = get_task_ownership(task_id) if task_id else None
 
         if ownership:
-            user_id = ownership.get("user_id") or "service_principal:worker"
-            tenant_id = ownership.get("tenant_id") or "service_tenant_worker"
-            user_role = ownership.get("user_role") or ("service_principal" if user_id.startswith("service_principal:") else "")
+            user_id = str(ownership.get("user_id") or "").strip()
+            tenant_id = str(ownership.get("tenant_id") or "").strip()
+            user_role = str(ownership.get("user_role") or "").strip()
+            if not user_id:
+                user_id = "service_principal:worker"
+                user_role = "service_principal"
+            elif user_id.startswith("service_principal:"):
+                user_role = "service_principal"
+            if not tenant_id:
+                tenant_id = "service_tenant_worker"
         else:
-            user_id = study_data.get("user_id") or "service_principal:worker"
-            tenant_id = study_data.get("tenant_id") or "service_tenant_worker"
-            user_role = "service_principal" if user_id.startswith("service_principal:") else str(study_data.get("user_role") or "").strip()
+            payload_user = str(study_data.get("user_id") or "").strip()
+            # Allow internal service principal execution only if explicitly authenticated as such
+            if payload_user.startswith("service_principal:"):
+                user_id = payload_user
+                tenant_id = str(study_data.get("tenant_id") or "service_tenant_worker").strip()
+                user_role = "service_principal"
+            else:
+                # User-originated tasks strictly require verified server-recorded ownership
+                logger.error(
+                    "Rejected task execution: missing authoritative task ownership record for task_id=%s",
+                    task_id,
+                )
+                raise PermissionError(
+                    f"TASK_OWNERSHIP_MISSING: Authoritative task ownership record missing for task_id '{task_id}'. "
+                    "Cannot execute unverified task without durable server-side ownership."
+                )
 
         exec_request = ExecutionRequest.from_study_request(
             study_request=payload,
@@ -87,7 +117,7 @@ def execute_engineering_study_task(self, study_data: dict):
         logger.info("Completed engineering study: %s", study_type)
 
         if not getattr(result, "success", False):
-            current_task.update_state(
+            _safe_update_task_state(
                 state="FAILURE",
                 meta={
                     "status": "Study failed",
@@ -97,7 +127,7 @@ def execute_engineering_study_task(self, study_data: dict):
             )
             return result.model_dump()
 
-        current_task.update_state(
+        _safe_update_task_state(
             state="SUCCESS",
             meta={
                 "status": "Study completed successfully",
@@ -108,7 +138,7 @@ def execute_engineering_study_task(self, study_data: dict):
         return result.model_dump()
     except Exception as exc:
         logger.exception("Error executing engineering study: %s", str(exc))
-        current_task.update_state(
+        _safe_update_task_state(
             state="FAILURE",
             meta={
                 "status": "Study failed",

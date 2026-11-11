@@ -82,40 +82,44 @@ def record_task_ownership(
         "metadata": metadata or {},
     }
 
-    # 1. Thread-safe in-memory store
+    # 1. Thread-safe local cache
     with _OWNERSHIP_LOCK:
         _IN_MEMORY_TASK_OWNERSHIP[task_id] = record
 
-    # 2. Redis store if configured
+    # 2. Durable Redis store when configured
     r = _get_redis()
     if r is not None:
         try:
             r.setex(f"etap:task_owner:{task_id}", ttl_seconds, json.dumps(record))
         except Exception as e:
-            logger.error("Failed to write task ownership to Redis: %s", e)
+            logger.warning("Failed to write task ownership to Redis; retaining in-memory record: %s", e)
 
     return record
 
 
 def get_task_ownership(task_id: str) -> Optional[Dict[str, Any]]:
     """Retrieve task ownership record durably."""
-    # Check in-memory store first
-    with _OWNERSHIP_LOCK:
-        if task_id in _IN_MEMORY_TASK_OWNERSHIP:
-            return dict(_IN_MEMORY_TASK_OWNERSHIP[task_id])
+    clean_task_id = str(task_id or "").strip()
+    if not clean_task_id:
+        return None
 
-    # Check Redis
+    # Check durable Redis store first for authoritative cross-worker state
     r = _get_redis()
     if r is not None:
         try:
-            data = r.get(f"etap:task_owner:{task_id}")
+            data = r.get(f"etap:task_owner:{clean_task_id}")
             if data:
                 parsed = json.loads(data)
                 with _OWNERSHIP_LOCK:
-                    _IN_MEMORY_TASK_OWNERSHIP[task_id] = parsed
+                    _IN_MEMORY_TASK_OWNERSHIP[clean_task_id] = parsed
                 return parsed
         except Exception as e:
             logger.error("Failed to read task ownership from Redis: %s", e)
+
+    # Fall back to thread-safe local cache
+    with _OWNERSHIP_LOCK:
+        if clean_task_id in _IN_MEMORY_TASK_OWNERSHIP:
+            return dict(_IN_MEMORY_TASK_OWNERSHIP[clean_task_id])
 
     return None
 
@@ -124,7 +128,7 @@ def verify_task_access(
     task_id: str,
     caller_user_id: str,
     caller_tenant_id: str,
-    caller_role: str = "engineer",
+    caller_role: str = "",
 ) -> Dict[str, Any]:
     """Verify caller is authorized to view or access this task.
 
