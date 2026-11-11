@@ -85,26 +85,6 @@ class EngineeringTaskOwnership(Base):
     )
 
 
-def _ensure_table_created() -> None:
-    """Ensure engineering_task_ownership table is initialized in the database."""
-    try:
-        from api.database import engine as eng
-
-        async def _init_table():
-            async with eng.begin() as conn:
-                await conn.run_sync(
-                    lambda sync_conn: Base.metadata.create_all(
-                        sync_conn, tables=[EngineeringTaskOwnership.__table__]
-                    )
-                )
-
-        _run_async(_init_table())
-    except Exception as exc:
-        logger.debug("Task ownership table initialization check: %s", exc)
-
-
-_ensure_table_created()
-
 
 # ---------------------------------------------------------------------------
 # Exceptions
