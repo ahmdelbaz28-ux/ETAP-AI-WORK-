@@ -286,7 +286,7 @@ def _populate_request_identity_from_headers(request: Request) -> None:
     if not getattr(request.state, "tenant_id", None):
         request.state.tenant_id = request.headers.get("x-tenant-id") or "service_tenant_async"
     if not getattr(request.state, "user_role", None):
-        request.state.user_role = request.headers.get("x-user-role") or "engineer"
+        request.state.user_role = "service_principal"
 
 
 def _require_api_key(request: Request) -> None:

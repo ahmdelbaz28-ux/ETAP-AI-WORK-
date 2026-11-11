@@ -57,12 +57,26 @@ def execute_engineering_study_task(self, study_data: dict):
         payload = StudyRequest(**payload_dict) if isinstance(payload_dict, dict) else payload_dict
 
         from services.execution_request import ExecutionRequest
+        from services.task_ownership import get_task_ownership
+
+        # Re-derive trusted identity from server-recorded task ownership to prevent caller tampering
+        task_id = getattr(getattr(current_task, "request", None), "id", None) or study_data.get("task_id")
+        ownership = get_task_ownership(task_id) if task_id else None
+
+        if ownership:
+            user_id = ownership.get("user_id") or "service_principal:worker"
+            tenant_id = ownership.get("tenant_id") or "service_tenant_worker"
+            user_role = ownership.get("user_role") or ("service_principal" if user_id.startswith("service_principal:") else "")
+        else:
+            user_id = study_data.get("user_id") or "service_principal:worker"
+            tenant_id = study_data.get("tenant_id") or "service_tenant_worker"
+            user_role = "service_principal" if user_id.startswith("service_principal:") else str(study_data.get("user_role") or "").strip()
 
         exec_request = ExecutionRequest.from_study_request(
             study_request=payload,
-            user_id=study_data.get("user_id") or "service_principal:worker",
-            tenant_id=study_data.get("tenant_id") or "service_tenant_worker",
-            user_role=study_data.get("user_role") or "engineer",
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
             trace_id=trace_id,
         )
 

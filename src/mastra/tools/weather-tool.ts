@@ -28,6 +28,16 @@ export const weatherTool = createTool({
     location: z.string().max(200).describe('City name'),
   }),
   execute: async ({ location }) => {
+    // Fail-closed enforcement: 'weather' is a PILOT capability and disabled by default
+    const allowPilotWeather =
+      typeof process !== 'undefined' &&
+      (process.env?.ENABLE_PILOT_WEATHER === 'true' ||
+        process.env?.FEATURE_FLAG_WEATHER === 'true');
+    if (!allowPilotWeather) {
+      throw new Error(
+        "PILOT_AUTHORIZATION_REQUIRED: Capability 'weather' is in PILOT status and currently disabled."
+      );
+    }
     return await getWeather(location);
   },
 });

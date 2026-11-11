@@ -130,7 +130,7 @@ async def execute_study_re_run(
     )
     tenant_id = getattr(user, "tenant_id", None) or getattr(project, "tenant_id", None) or "default"
 
-    user_role = str(getattr(user, "role", "engineer"))
+    user_role = str(getattr(user, "role", "") or "").strip()
 
     exec_req = ExecutionRequest.from_study_request(
         study_request=request_payload,

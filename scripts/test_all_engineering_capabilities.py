@@ -2303,6 +2303,16 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
         metadata={"caller": "test_all_engineering_capabilities"},
     )
 
+    # For canonical production studies that have feature flags, align local test
+    # environment with verified Staging Supabase configuration (enabled=True) using env overrides
+    flag_key = cap_def.feature_flag if cap_def and cap_def.feature_flag else None
+    is_prod_study_flag = bool(flag_key and capability in CANONICAL_PROD_13_KEYS)
+    orig_env_flag = None
+    if is_prod_study_flag:
+        env_var_name = f"FEATURE_FLAG_{flag_key.upper()}"
+        orig_env_flag = os.environ.get(env_var_name)
+        os.environ[env_var_name] = "true"
+
     try:
         orchestrator = get_execution_orchestrator()
         res = _run_async(orchestrator.execute(req))
@@ -2385,6 +2395,13 @@ def test_canonical_local_execution(capability: str, cap_def: Any) -> Dict[str, A
             "duration_sec": round(dt, 3),
             "evidence": sanitize_evidence(exc),
         }
+    finally:
+        if is_prod_study_flag:
+            env_var_name = f"FEATURE_FLAG_{flag_key.upper()}"
+            if orig_env_flag is not None:
+                os.environ[env_var_name] = orig_env_flag
+            else:
+                os.environ.pop(env_var_name, None)
 
 
 def _request_with_retry(
@@ -4369,8 +4386,8 @@ def main():
             "",
             "## Standards Compliance & Forensic Evidence",
             "- **Arc Flash (`arc_flash`):** Strictly classified as `NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`. Uses IEEE 1584-2018 Annex D point hazard equations. NOT compliant with full IEEE 1584-2018; must not be used for industrial labeling or PPE selection.",
-            "- **Policy-Gated Capabilities:** `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty` properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.",
-            "- **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.",
+            "- **Canonical Policy-Gated & Pilot Capabilities:** `scada` (PILOT, prod_supported=False), `digital_twin` (PILOT, prod_supported=False), `etap_gui` (PILOT, prod_supported=False), `generative_design` (DISABLED, prod_supported=False), `ahmed_etap_orchestration` (PILOT, prod_supported=False), `optimization` (PILOT, prod_supported=False), `breaker_duty` (DISABLED, prod_supported=False) properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.",
+            "- **Platform Capabilities:** `etap_execution` (PILOT COM bridge), `validation` (PRODUCTION, prod_supported=True), `report` (PRODUCTION, prod_supported=True), `anomaly` (INTERNAL, prod_supported=False), `predictive` (INTERNAL, prod_supported=False), `weather` (PILOT, prod_supported=False), `goal_planner` (PRODUCTION, prod_supported=True), `code_guard` (PRODUCTION, prod_supported=True) execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.",
             "",
             "## Mandatory Acceptance Gates & Blockers",
             f"- **Release Acceptance Verdict:** `{verdict}`",
