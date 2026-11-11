@@ -1894,7 +1894,7 @@ class ExecutionOrchestrator:
                 )
 
             if auth_policy == "admin":
-                if user_role != "admin" and request.user_id != "admin":
+                if user_role != "admin":
                     return self._build_rejection(
                         request,
                         reason="AUTHORIZATION_DENIED",

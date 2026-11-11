@@ -24,12 +24,11 @@ Mandatory Sequence Enforced Before Any Agent/Solver Construction:
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from api.feature_flags import is_strict_feature_enabled
 from engine.capability_registry import (
     CapabilityDefinition,
-    LifecycleStatus,
     get_capability_registry,
 )
 from services.pilot_entitlements import get_pilot_store
@@ -185,7 +184,7 @@ def evaluate_canonical_execution_policy(
                     cap,
                 )
             if auth_policy == "admin":
-                if clean_role != "admin" and clean_user != "admin":
+                if clean_role != "admin":
                     return (
                         False,
                         "AUTHORIZATION_DENIED",

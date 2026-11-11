@@ -562,6 +562,7 @@ def _extract_caller_identity(
     return user_id, tenant_id, user_role
 
 
+@router.post("/run-async", include_in_schema=False)
 @router.post(
     "/run_async",
     responses={
@@ -589,18 +590,43 @@ async def run_study_async(
 
     user_id, tenant_id, user_role = _extract_caller_identity(req, user)
     trace_id = getattr(req.state, "trace_id", None) or str(uuid.uuid4())
+    task_id = str(uuid.uuid4())
+
+    # 1. Preallocate task_id and record authoritative task ownership BEFORE making task visible to worker
+    from services.task_ownership import record_task_ownership
 
     try:
-        task = execute_engineering_study_task.delay(
-            {
-                "study_type": payload.study_type,
-                "data": payload.model_dump(),
-                "trace_id": trace_id,
-                "user_id": user_id,
-                "tenant_id": tenant_id,
-                "user_role": user_role,
-                "request_timestamp": str(time.time()),
-            }
+        record_task_ownership(
+            task_id=task_id,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
+            study_type=payload.study_type,
+            metadata={"trace_id": trace_id},
+        )
+    except Exception as own_err:
+        logger.exception("Failed to record authoritative task ownership: %s", own_err)
+        raise HTTPException(
+            status_code=500,
+            detail="TASK_OWNERSHIP_PERSISTENCE_FAILED: Failed to record task ownership before enqueue",
+        ) from own_err
+
+    # 2. Enqueue Celery task with preallocated task_id
+    try:
+        execute_engineering_study_task.apply_async(
+            args=[
+                {
+                    "study_type": payload.study_type,
+                    "data": payload.model_dump(),
+                    "trace_id": trace_id,
+                    "task_id": task_id,
+                    "user_id": user_id,
+                    "tenant_id": tenant_id,
+                    "user_role": user_role,
+                    "request_timestamp": str(time.time()),
+                }
+            ],
+            task_id=task_id,
         )
     except Exception as exc:
         logger.exception("Failed to enqueue async study task: %s", exc)
@@ -609,27 +635,16 @@ async def run_study_async(
             detail="Failed to enqueue async study task to message broker",
         ) from exc
 
-    from services.task_ownership import record_task_ownership
-
-    record_task_ownership(
-        task_id=task.id,
-        user_id=user_id,
-        tenant_id=tenant_id,
-        user_role=user_role,
-        study_type=payload.study_type,
-        metadata={"trace_id": trace_id},
-    )
-
     logger.info(
         "Enqueued async study task_id=%s study_type=%s user_id=%s tenant_id=%s",
-        task.id,
+        task_id,
         payload.study_type,
         user_id,
         tenant_id,
     )
 
     return {
-        "task_id": task.id,
+        "task_id": task_id,
         "status": "accepted",
         "study_type": payload.study_type,
         "submitted_at": str(time.time()),
