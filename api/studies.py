@@ -630,6 +630,9 @@ async def run_study_async(
         )
     except Exception as exc:
         logger.exception("Failed to enqueue async study task: %s", exc)
+        from services.task_ownership import update_task_status
+
+        update_task_status(task_id, "enqueue_failed")
         raise HTTPException(
             status_code=503,
             detail="Failed to enqueue async study task to message broker",

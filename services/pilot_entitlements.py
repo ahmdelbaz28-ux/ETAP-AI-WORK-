@@ -211,18 +211,20 @@ class PilotEntitlementStore:
         return async_session()
 
     def _ensure_table_created(self) -> None:
-        """Ensure pilot_entitlements table is initialized in the database."""
+        """Ensure pilot_entitlements and pending_actions tables are initialized in the database."""
         try:
             if self._engine is not None:
                 eng = self._engine
             else:
                 from api.database import engine as eng
 
+            from api.approvals import PendingAction
+
             async def _init_table():
                 async with eng.begin() as conn:
                     await conn.run_sync(
                         lambda sync_conn: Base.metadata.create_all(
-                            sync_conn, tables=[PilotEntitlement.__table__]
+                            sync_conn, tables=[PilotEntitlement.__table__, PendingAction.__table__]
                         )
                     )
 
@@ -265,12 +267,53 @@ class PilotEntitlementStore:
             raise ValueError("Mandatory expires_at is required to issue a pilot grant")
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
-        if expires_at <= now - timedelta(seconds=30):
+        if expires_at <= now:
             raise ValueError("Grant expiration expires_at must be strictly in the future")
         if expires_at > now + timedelta(days=MAX_PILOT_GRANT_DAYS):
             raise ValueError(f"Grant expiration cannot exceed maximum lifetime of {MAX_PILOT_GRANT_DAYS} days")
 
-        created_at = min(now, expires_at - timedelta(seconds=1))
+        created_at = now
+
+        # Enforce canonical CapabilityRegistry eligibility
+        from engine.capability_registry import LifecycleStatus, get_capability_registry
+
+        reg = get_capability_registry()
+        try:
+            cap_def = reg.get_capability_definition(clean_cap_id)
+        except KeyError:
+            raise ValueError(f"Capability '{clean_cap_id}' does not exist in canonical CapabilityRegistry")
+
+        cap_lifecycle = (
+            cap_def.lifecycle_status.value
+            if isinstance(cap_def.lifecycle_status, LifecycleStatus)
+            else str(cap_def.lifecycle_status).lower()
+        )
+
+        if cap_lifecycle not in ("pilot", "experimental"):
+            raise ValueError(
+                f"Capability '{clean_cap_id}' with lifecycle status '{cap_lifecycle}' is not eligible for Pilot grants. "
+                "Only PILOT or EXPERIMENTAL capabilities can receive Pilot grants."
+            )
+
+        if cap_def.production_supported:
+            raise ValueError(
+                f"Capability '{clean_cap_id}' is certified for production and does not accept Pilot grants."
+            )
+
+        if not cap_def.feature_flag:
+            raise ValueError(
+                f"Capability '{clean_cap_id}' does not have a governing feature flag and cannot receive Pilot grants."
+            )
+
+        # Maker-Checker verification for dual_control / maker_checker policies
+        clean_approval_ref = str(approval_ref or "").strip() or None
+        if cap_def.approval_policy in ("maker_checker", "dual_control") or cap_def.risk_class == "critical":
+            if not clean_approval_ref:
+                raise PermissionError(
+                    f"MAKER_CHECKER_VIOLATION: Capability '{clean_cap_id}' requires dual-control maker-checker approval. "
+                    "Missing mandatory approval_ref."
+                )
+
         grant_id = f"grant_{uuid.uuid4().hex[:16]}"
         grant = PilotGrant(
             grant_id=grant_id,
@@ -280,12 +323,47 @@ class PilotEntitlementStore:
             granted_by=admin_id,
             created_at=created_at,
             expires_at=expires_at,
-            approval_ref=approval_ref,
+            approval_ref=clean_approval_ref,
         )
 
         async def _persist():
             async with self._get_session() as session:
                 async with session.begin():
+                    if (
+                        cap_def.approval_policy in ("maker_checker", "dual_control")
+                        or cap_def.risk_class == "critical"
+                    ):
+                        from api.approvals import PendingAction
+
+                        stmt = select(PendingAction).where(PendingAction.id == clean_approval_ref)
+                        res = await session.execute(stmt)
+                        action = res.scalar_one_or_none()
+                        if not action:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' not found in pending_actions store."
+                            )
+                        if action.status != "approved":
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has status '{action.status}', must be 'approved'."
+                            )
+                        req_user = str(action.requested_by_user_id or "").strip()
+                        dec_user = str(action.decided_by_user_id or "").strip()
+                        if not dec_user:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' lacks deciding user identity."
+                            )
+                        if req_user and req_user == dec_user:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Self-approval detected on approval reference '{clean_approval_ref}' "
+                                f"(requested_by={req_user}, decided_by={dec_user}). Dual-control strictly prohibits self-approval."
+                            )
+                        dec_role = str(action.decided_by_role or "").lower().strip()
+                        if dec_role != "admin":
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved by role '{dec_role}', "
+                                "must be approved by 'admin'."
+                            )
+
                     record = PilotEntitlement(
                         grant_id=grant.grant_id,
                         user_id=grant.user_id,
@@ -302,6 +380,8 @@ class PilotEntitlementStore:
 
         try:
             _run_async(_persist())
+        except (ValueError, PermissionError):
+            raise
         except Exception as exc:
             logger.error("Failed to persist pilot grant to database: %s", exc)
             raise RuntimeError(f"PILOT_GRANT_PERSISTENCE_FAILED: Database transaction failed: {exc}") from exc
@@ -390,7 +470,7 @@ class PilotEntitlementStore:
             return [PilotGrant.from_orm(r) for r in records]
         except Exception as exc:
             logger.error("Failed to list pilot grants from database: %s", exc)
-            return []
+            raise RuntimeError(f"PILOT_GRANT_STORE_UNAVAILABLE: Database query failed: {exc}") from exc
 
     def verify_grant(
         self, user_id: str, tenant_id: str, capability_id: str
