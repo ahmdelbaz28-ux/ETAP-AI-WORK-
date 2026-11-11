@@ -917,55 +917,27 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
         agent_key = (cap.agent_key if cap else None) or resolved_cap_id
         agent_key = alias_map.get(agent_key, agent_key)
 
-        # Defense-in-depth: Validate lifecycle & feature flag BEFORE agent resolution/dispatch
-        if cap:
-            cap_status = (
-                cap.lifecycle_status.value
-                if isinstance(cap.lifecycle_status, LifecycleStatus)
-                else str(cap.lifecycle_status).lower()
+        # Defense-in-depth: Validate lifecycle, feature flag, pilot grants, & approvals BEFORE agent resolution/dispatch
+        from services.execution_policy import evaluate_canonical_execution_policy
+
+        approval_ok = True
+        approval_err = None
+        if cap and cap.approval_policy in ("maker_checker", "dual_control"):
+            approval_ok, _, approval_err = await _verify_server_approval(request, cap)
+
+        allowed, reason, err_msg, cap_def = evaluate_canonical_execution_policy(
+            capability_id=request.capability_id,
+            user_id=request.user_id,
+            tenant_id=request.tenant_id,
+            user_role=getattr(request, "user_role", ""),
+            is_public_ingress=True,
+            approval_verified=approval_ok,
+            approval_error=approval_err,
+        )
+        if not allowed:
+            raise SpecializedExecutionUnavailableError(
+                request.capability_id, f"{reason}: {err_msg}"
             )
-            if cap_status in ("disabled", "unavailable"):
-                raise SpecializedExecutionUnavailableError(
-                    request.capability_id,
-                    f"Capability '{request.capability_id}' is {cap_status.upper()} in capability registry",
-                )
-            if cap_status in ("pilot", "experimental"):
-                if not cap.feature_flag:
-                    raise SpecializedExecutionUnavailableError(
-                        request.capability_id,
-                        f"PILOT_FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' is in {cap_status.upper()} status and has no governing feature flag binding.",
-                    )
-                from api.feature_flags import is_strict_feature_enabled
-
-                if not is_strict_feature_enabled(cap.feature_flag):
-                    raise SpecializedExecutionUnavailableError(
-                        request.capability_id,
-                        f"PILOT_FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
-                    )
-                # Pilot authorization check: must rely strictly on server-derived role
-                raw_role = getattr(request, "user_role", None)
-                user_role = str(raw_role or "").lower().strip()
-                if user_role not in ("admin", "lead_engineer", "pilot_tester"):
-                    raise SpecializedExecutionUnavailableError(
-                        request.capability_id,
-                        f"AUTHORIZATION_DENIED: Capability '{request.capability_id}' is in {cap_status.upper()} status and requires explicit pilot access authorization.",
-                    )
-            elif cap.feature_flag:
-                from api.feature_flags import is_strict_feature_enabled
-
-                if not is_strict_feature_enabled(cap.feature_flag):
-                    raise SpecializedExecutionUnavailableError(
-                        request.capability_id,
-                        f"FEATURE_FLAG_DISABLED: Capability '{request.capability_id}' feature flag '{cap.feature_flag}' is disabled",
-                    )
-            if cap_status == "pilot":
-                if cap.approval_policy in ("maker_checker", "dual_control"):
-                    ok, err_code, err_msg = await _verify_server_approval(request, cap)
-                    if not ok:
-                        raise SpecializedExecutionUnavailableError(
-                            request.capability_id,
-                            f"Capability '{request.capability_id}' requires verified dual-control server-side approval: {err_msg}",
-                        )
 
         agents = self._get_agents()
         agent = agents.get(agent_key)
@@ -1777,78 +1749,7 @@ class ExecutionOrchestrator:
                 raise_on_error=raise_on_error,
             )
 
-        # ── 4. Validate Authorization ────────────────────────────────────────
-        if cap.authorization_policy:
-            auth_policy = str(cap.authorization_policy).lower().strip()
-            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
-            raw_role = getattr(request, "user_role", None)
-            user_role = str(raw_role or "").lower().strip()
-            if not user_role:
-                return self._build_rejection(
-                    request,
-                    reason="AUTHORIZATION_DENIED",
-                    message=f"Missing trusted user role for capability protected by policy '{auth_policy}'",
-                    cap=cap,
-                    raise_on_error=raise_on_error,
-                )
-
-            if auth_policy == "admin":
-                if user_role != "admin" and request.user_id != "admin":
-                    return self._build_rejection(
-                        request,
-                        reason="AUTHORIZATION_DENIED",
-                        message="Administrator privileges required for this capability",
-                        cap=cap,
-                        raise_on_error=raise_on_error,
-                    )
-            elif auth_policy in ("lead_engineer", "lead"):
-                if user_role not in ("lead_engineer", "lead", "admin", "service_principal"):
-                    return self._build_rejection(
-                        request,
-                        reason="AUTHORIZATION_DENIED",
-                        message=f"Lead engineer role required for capability '{request.capability_id}' (current: '{user_role}')",
-                        cap=cap,
-                        raise_on_error=raise_on_error,
-                    )
-            elif auth_policy in ("engineer", "standard"):
-                if user_role not in (
-                    "engineer",
-                    "lead_engineer",
-                    "lead",
-                    "admin",
-                    "service_principal",
-                ):
-                    return self._build_rejection(
-                        request,
-                        reason="AUTHORIZATION_DENIED",
-                        message=f"Engineer role required for capability '{request.capability_id}' (current: '{user_role}')",
-                        cap=cap,
-                        raise_on_error=raise_on_error,
-                    )
-            elif auth_policy in ("viewer", "read_only", "any"):
-                pass
-            else:
-                return self._build_rejection(
-                    request,
-                    reason="AUTHORIZATION_DENIED",
-                    message=f"Unknown authorization policy '{auth_policy}' for capability '{request.capability_id}'",
-                    cap=cap,
-                    raise_on_error=raise_on_error,
-                )
-
-        # ── 5. Validate Approval Requirements ────────────────────────────────
-        if cap.approval_policy in ("maker_checker", "dual_control"):
-            ok, err_code, err_msg = await self.verify_server_approval(request, cap)
-            if not ok:
-                return self._build_rejection(
-                    request,
-                    reason=err_code,
-                    message=err_msg,
-                    cap=cap,
-                    raise_on_error=raise_on_error,
-                )
-
-        # ── 6. Validate Lifecycle State ──────────────────────────────────────
+        # ── 3b. Validate Lifecycle State & Feature Flag Binding ──────────────
         status_str = (
             cap.lifecycle_status.value
             if isinstance(cap.lifecycle_status, LifecycleStatus)
@@ -1922,7 +1823,7 @@ class ExecutionOrchestrator:
                     raise_on_error=False,
                 )
 
-        # ── 6a. Enforce Deterministic Production Maturity Gate for demands ───
+        # ── 3c. Enforce Deterministic Production Maturity Gate for demands ───
         caller_demands_prod = (
             bool((request.metadata or {}).get("demand_production_certification", False))
             or str(request.execution_policy or "").lower() in ("strict_production", "production_certified")
@@ -1942,7 +1843,7 @@ class ExecutionOrchestrator:
                 raise_on_error=raise_on_error,
             )
 
-        # Central Feature-Flag Authorization Enforcement (P0-A)
+        # ── 3d. Central Feature-Flag Authorization Enforcement (P0-A) ────────
         # Every capability with a non-empty feature_flag must be strictly enabled
         if cap.feature_flag:
             flag_enabled = False
@@ -1977,6 +1878,78 @@ class ExecutionOrchestrator:
                     raise_on_error=False,
                 )
 
+        # ── 4. Validate Authorization ────────────────────────────────────────
+        if cap.authorization_policy:
+            auth_policy = str(cap.authorization_policy).lower().strip()
+            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
+            raw_role = getattr(request, "user_role", None)
+            user_role = str(raw_role or "").lower().strip()
+            if not user_role:
+                return self._build_rejection(
+                    request,
+                    reason="AUTHORIZATION_DENIED",
+                    message=f"Missing trusted user role for capability protected by policy '{auth_policy}'",
+                    cap=cap,
+                    raise_on_error=raise_on_error,
+                )
+
+            if auth_policy == "admin":
+                if user_role != "admin" and request.user_id != "admin":
+                    return self._build_rejection(
+                        request,
+                        reason="AUTHORIZATION_DENIED",
+                        message="Administrator privileges required for this capability",
+                        cap=cap,
+                        raise_on_error=raise_on_error,
+                    )
+            elif auth_policy in ("lead_engineer", "lead"):
+                if user_role not in ("lead_engineer", "lead", "admin", "service_principal"):
+                    return self._build_rejection(
+                        request,
+                        reason="AUTHORIZATION_DENIED",
+                        message=f"Lead engineer role required for capability '{request.capability_id}' (current: '{user_role}')",
+                        cap=cap,
+                        raise_on_error=raise_on_error,
+                    )
+            elif auth_policy in ("engineer", "standard"):
+                if user_role not in (
+                    "engineer",
+                    "lead_engineer",
+                    "lead",
+                    "admin",
+                    "service_principal",
+                ):
+                    return self._build_rejection(
+                        request,
+                        reason="AUTHORIZATION_DENIED",
+                        message=f"Engineer role required for capability '{request.capability_id}' (current: '{user_role}')",
+                        cap=cap,
+                        raise_on_error=raise_on_error,
+                    )
+            elif auth_policy in ("viewer", "read_only", "any"):
+                pass
+            else:
+                return self._build_rejection(
+                    request,
+                    reason="AUTHORIZATION_DENIED",
+                    message=f"Unknown authorization policy '{auth_policy}' for capability '{request.capability_id}'",
+                    cap=cap,
+                    raise_on_error=raise_on_error,
+                )
+
+        # ── 5. Validate Approval Requirements ────────────────────────────────
+        if cap.approval_policy in ("maker_checker", "dual_control"):
+            ok, err_code, err_msg = await self.verify_server_approval(request, cap)
+            if not ok:
+                return self._build_rejection(
+                    request,
+                    reason=err_code,
+                    message=err_msg,
+                    cap=cap,
+                    raise_on_error=raise_on_error,
+                )
+
+        # ── 6. Pilot Authorization & Entitlement Grant Enforcement ───────────
         if status_str in ("pilot", "experimental"):
             # Explicit authorization check for pilot / experimental access
             # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
@@ -1996,6 +1969,26 @@ class ExecutionOrchestrator:
                     request,
                     reason=reason_code,
                     message=err_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
+
+            # Authoritative capability-scoped Pilot Grant verification from PilotEntitlementStore
+            from services.pilot_entitlements import get_pilot_store
+
+            has_grant, grant_msg, _ = get_pilot_store().verify_grant(
+                user_id=str(request.user_id or "").strip(),
+                tenant_id=str(request.tenant_id or "").strip(),
+                capability_id=cap.capability_id,
+            )
+            if not has_grant:
+                exc = SpecializedExecutionUnavailableError(request.capability_id, grant_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason="PILOT_GRANT_REQUIRED",
+                    message=grant_msg,
                     cap=cap,
                     raise_on_error=False,
                 )

@@ -1003,7 +1003,7 @@ async def _canonical_orchestrator_executor(
     req = ExecutionRequest(
         user_id=user_id,
         tenant_id=caller_tenant,
-        user_role=ctx.get("role") or ctx.get("user_role") or "engineer",
+        user_role=ctx.get("role") or ctx.get("user_role") or ("service_principal" if user_id.startswith("service_principal:") else ""),
         capability_id=capability_id,
         input={
             "system": system_data,

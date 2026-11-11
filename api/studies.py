@@ -249,7 +249,13 @@ def _extract_trusted_identity(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Trusted tenant identity required for authenticated user execution",
             )
-        urole = str(getattr(user, "role", "engineer"))
+        raw_role = getattr(user, "role", None)
+        if not raw_role or not str(raw_role).strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing role in authenticated user identity",
+            )
+        urole = str(raw_role).strip()
         return uid, tid, urole
 
     if api_key:
@@ -262,7 +268,7 @@ def _extract_trusted_identity(
         return uid, tid, urole
 
     if user_id and tenant_id and (req is None or getattr(req, "state", None) is None):
-        return str(user_id).strip(), str(tenant_id).strip(), "engineer"
+        return str(user_id).strip(), str(tenant_id).strip(), "service_principal"
 
     if auth_disabled_allowed():
         return (
@@ -270,7 +276,7 @@ def _extract_trusted_identity(
             tenant_id
             or (getattr(req.state, "tenant_id", "") if req and hasattr(req, "state") else "")
             or "service_tenant_dev",
-            "engineer",
+            "service_principal",
         )
 
     raise HTTPException(
@@ -339,7 +345,6 @@ async def run_study(
             trace_id=trace_id,
         )
         exec_request.user_role = user_role
-        exec_request.metadata["role"] = user_role
 
         orchestrator = get_execution_orchestrator()
 
@@ -438,6 +443,7 @@ async def run_study(
                 or "APPROVAL_REQUIRED" in err_msg
                 or "MAKER_CHECKER_VIOLATION" in err_msg
                 or "PILOT_FEATURE_FLAG_DISABLED" in err_msg
+                or "PILOT_GRANT_REQUIRED" in err_msg
                 or "CAPABILITY_DISABLED" in err_msg
                 or "FEATURE_FLAG_DISABLED" in err_msg
                 or "POLICY_DENIED" in err_msg
@@ -536,17 +542,23 @@ def _extract_caller_identity(
     user: Optional[CurrentUser],
 ) -> tuple[str, str, str]:
     """Extract authoritative caller identity and tenant. Never trust raw unverified headers."""
-    if user is not None:
+    if user is not None and getattr(user, "user_id", None):
         user_id = str(user.user_id).strip()
         tenant_id = str(user.tenant_id).strip() or "default"
-        role = str(user.role).strip() or "engineer"
+        raw_role = getattr(user, "role", None)
+        if not raw_role or not str(raw_role).strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing role in authenticated user identity",
+            )
+        role = str(raw_role).strip()
         return user_id, tenant_id, role
 
     # Service-principal authentication via valid API key
     req_state = getattr(request, "state", None)
     tenant_id = (getattr(req_state, "tenant_id", "") if req_state else "") or "service_tenant_async"
     user_id = (getattr(req_state, "user_id", "") if req_state else "") or "service_principal:api_caller"
-    user_role = (getattr(req_state, "user_role", "") if req_state else "") or "admin"
+    user_role = (getattr(req_state, "user_role", "") if req_state else "") or "service_principal"
     return user_id, tenant_id, user_role
 
 
