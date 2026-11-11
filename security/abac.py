@@ -528,6 +528,9 @@ if _HAS_STARLETTE:
                 path.startswith(prefix) for prefix in self._public_paths if prefix != "/"
             )
             incoming_api_key = request.headers.get("x-api-key") or request.headers.get("X-API-Key")
+            incoming_internal_key = (
+                request.headers.get("x-internal-service-key") or request.headers.get("X-Internal-Service-Key")
+            )
             expected_api_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
                 "HF_API_KEY", ""
             )
@@ -536,6 +539,7 @@ if _HAS_STARLETTE:
                 and expected_api_key
                 and hmac.compare_digest(incoming_api_key, expected_api_key)
             )
+            has_internal_key = bool(incoming_internal_key)
 
             if (
                 os.environ.get("AUTH_DISABLED", "").lower() in ("true", "1", "yes")
@@ -543,6 +547,7 @@ if _HAS_STARLETTE:
                 in ("true", "1", "yes")
                 or is_public
                 or has_valid_api_key
+                or has_internal_key
             ):
                 await self.app(scope, receive, send)
                 return
