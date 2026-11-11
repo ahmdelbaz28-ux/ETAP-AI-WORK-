@@ -340,27 +340,113 @@ class PilotEntitlementStore:
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' not found in pending_actions store."
                             )
+
+                        # 1. Single-use consumption & status check
+                        if action.status == "completed":
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has already been consumed."
+                            )
                         if action.status != "approved":
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has status '{action.status}', must be 'approved'."
                             )
+
+                        # 2. Expiration check
+                        act_exp = action.expires_at
+                        if act_exp is not None:
+                            if act_exp.tzinfo is None:
+                                act_exp = act_exp.replace(tzinfo=UTC)
+                            if act_exp <= now:
+                                raise PermissionError(
+                                    f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' expired at {act_exp.isoformat()}."
+                                )
+
+                        # 3. Tenant matching & isolation
+                        action_tenant = str(action.tenant_id or "").strip()
+                        if not action_tenant or action_tenant != clean_tenant_id:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' tenant '{action_tenant}' "
+                                f"does not match grant tenant '{clean_tenant_id}'."
+                            )
+
+                        # 4. Approval purpose verification
+                        action_args = action.args if isinstance(action.args, dict) else {}
+                        purpose = str(action_args.get("purpose") or action.tool or "").strip().lower()
+                        if purpose != "pilot_entitlement_grant" and str(action.tool or "").strip().lower() != "pilot_entitlement_grant":
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' is for tool/purpose '{action.tool}', "
+                                "must be dedicated 'pilot_entitlement_grant'."
+                            )
+
+                        # 5. Capability ID binding
+                        appr_cap = str(action_args.get("capability_id") or "").strip().lower()
+                        if appr_cap != clean_cap_id:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved for capability '{appr_cap}', "
+                                f"cannot be used for capability '{clean_cap_id}'."
+                            )
+
+                        # 6. Target user binding
+                        appr_user = str(action_args.get("target_user_id") or action_args.get("user_id") or "").strip()
+                        if appr_user != clean_user_id:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved for user '{appr_user}', "
+                                f"cannot be used for user '{clean_user_id}'."
+                            )
+
+                        # 7. Expiration / Duration bound check
+                        appr_exp_val = action_args.get("expires_at")
+                        if appr_exp_val:
+                            try:
+                                if isinstance(appr_exp_val, str):
+                                    appr_exp = datetime.fromisoformat(appr_exp_val.replace("Z", "+00:00"))
+                                elif isinstance(appr_exp_val, datetime):
+                                    appr_exp = appr_exp_val
+                                else:
+                                    appr_exp = None
+                                if appr_exp is not None:
+                                    if appr_exp.tzinfo is None:
+                                        appr_exp = appr_exp.replace(tzinfo=UTC)
+                                    req_exp = expires_at
+                                    if req_exp.tzinfo is None:
+                                        req_exp = req_exp.replace(tzinfo=UTC)
+                                    if req_exp > appr_exp:
+                                        raise PermissionError(
+                                            f"MAKER_CHECKER_VIOLATION: Requested grant expiration {req_exp.isoformat()} "
+                                            f"exceeds approved expiration {appr_exp.isoformat()}."
+                                        )
+                            except (ValueError, TypeError) as parse_err:
+                                if isinstance(parse_err, PermissionError):
+                                    raise
+                                logger.warning("Could not parse approved expires_at value '%s': %s", appr_exp_val, parse_err)
+
+                        # 8. Maker-Checker distinct identity enforcement (no self-approval)
                         req_user = str(action.requested_by_user_id or "").strip()
                         dec_user = str(action.decided_by_user_id or "").strip()
+                        if not req_user:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' lacks authenticated requester identity."
+                            )
                         if not dec_user:
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' lacks deciding user identity."
                             )
-                        if req_user and req_user == dec_user:
+                        if req_user == dec_user:
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Self-approval detected on approval reference '{clean_approval_ref}' "
                                 f"(requested_by={req_user}, decided_by={dec_user}). Dual-control strictly prohibits self-approval."
                             )
+
+                        # 9. Approver role authorization
                         dec_role = str(action.decided_by_role or "").lower().strip()
                         if dec_role != "admin":
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved by role '{dec_role}', "
                                 "must be approved by 'admin'."
                             )
+
+                        # 10. Atomic consumption — mark approval as completed
+                        action.status = "completed"
 
                     record = PilotEntitlement(
                         grant_id=grant.grant_id,

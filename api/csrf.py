@@ -256,6 +256,13 @@ class CSRFMiddleware(_PureASGIMiddleware):
                 await self.app(scope, receive, send)
                 return
 
+        _current_internal_key = os.environ.get("INTERNAL_SERVICE_KEY", "")
+        if _current_internal_key:
+            provided_int_key = request.headers.get("x-internal-service-key", "")
+            if provided_int_key and hmac.compare_digest(provided_int_key, _current_internal_key):
+                await self.app(scope, receive, send)
+                return
+
         # Skip when auth is disabled (local development & test environments only).
         # auth_disabled_allowed() already fail-closes outside the dev allow-list.
         if auth_disabled_allowed():

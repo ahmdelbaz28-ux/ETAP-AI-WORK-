@@ -154,6 +154,12 @@ async def readyz() -> Dict[str, object]:
             checks["redis"] = "ok"
     except Exception as exc:
         checks["redis"] = f"fail: {type(exc).__name__}: {exc}"
+
+    # Async execution availability: Celery/Redis background execution is not deployed
+    # in this runtime profile (lightweight HF Space Gunicorn profile); synchronous
+    # execution remains fully operational.
+    checks["async_execution"] = "unavailable_lightweight_profile"
+
     # Schema check: read live alembic_version from database without head fallback
     current_rev = None
     head_rev = None
@@ -215,26 +221,20 @@ async def readyz() -> Dict[str, object]:
             all_ready = False
 
     # In staging, readiness strictly requires persistent PostgreSQL, approved staging project ref,
-    # and compatible migration head 017_feature_flags
+    # and exact Alembic head match (head is 021_add_task_ownership; older revisions rejected)
     if _env == "staging":
         from api.staging_guard import DEFAULT_STAGING_PROJECT_REF, PROD_SUPABASE_PROJECT_REF
 
         db_backend = str(checks.get("db", "")).lower()
         proj_ref = checks.get("project_ref")
         schema_version = str(checks.get("schema_version", ""))
+        schema_matches_head = bool(head_rev and (schema_version == head_rev or current_rev == head_rev))
         if (
             "sqlite" in db_backend
             or "postgres" not in db_backend
             or proj_ref == PROD_SUPABASE_PROJECT_REF
             or proj_ref != DEFAULT_STAGING_PROJECT_REF
-            or not (
-                schema_version.startswith("017_feature_flags")
-                or schema_version.startswith("018_invitations")
-                or schema_version.startswith("019_hash_invitation")
-                or schema_version.startswith("020_add_pilot_entitlements")
-                or schema_version.startswith("021_add_task_ownership")
-                or (head_rev and schema_version == head_rev)
-            )
+            or not schema_matches_head
         ):
             all_ready = False
 
