@@ -325,6 +325,14 @@ def main(argv: list[str] | None = None) -> int:
     verify_staging_branch_context(repo_root)
     candidate_sha = verify_candidate_sha_matches_head(repo_root, args.sha)
 
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(repo_root / ".env")
+        load_dotenv(repo_root / ".env.staging")
+    except ImportError:
+        pass
+
     token = os.environ.get("STAGING_HF_TOKEN", "").strip() or os.environ.get("HF_TOKEN", "").strip()
     if not token and not args.dry_run:
         sys.stderr.write("::error::Missing STAGING_HF_TOKEN or HF_TOKEN environment variable.\n")
