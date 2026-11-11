@@ -1,31 +1,31 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-10T14:48:01.031504+00:00`
-- **Audit Run End:** `2026-11-10T14:51:57.268566+00:00`
-- **Candidate Release SHA:** `84527ace7406fcf7d5d714c9d65f2b1589407f71`
-- **Tested Source Revision (SHA):** `84527ace7406fcf7d5d714c9d65f2b1589407f71`
-- **Report Generation Source SHA:** `84527ace7406fcf7d5d714c9d65f2b1589407f71`
+- **Audit Run Start:** `2026-11-11T08:11:46.575719+00:00`
+- **Audit Run End:** `2026-11-11T08:16:44.263676+00:00`
+- **Candidate Release SHA:** `9c4c411777e9b5904d365360be3f50d38834d25d`
+- **Tested Source Revision (SHA):** `9c4c411777e9b5904d365360be3f50d38834d25d`
+- **Report Generation Source SHA:** `9c4c411777e9b5904d365360be3f50d38834d25d`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `84527ace7406fcf7d5d714c9d65f2b1589407f71`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `84527ace7406fcf7d5d714c9d65f2b1589407f71`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `9c4c411777e9b5904d365360be3f50d38834d25d`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `9c4c411777e9b5904d365360be3f50d38834d25d`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
-- **Overall Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
-- **18-Capability Assessment Verdict:** `18_CAPABILITIES_PARTIAL (10/18 verified)`
+- **Overall Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
+- **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
 
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `84527ace7406fcf7d5d714c9d65f2b1589407f71` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `84527ace7406fcf7d5d714c9d65f2b1589407f71` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `9c4c411777e9b5904d365360be3f50d38834d25d` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `9c4c411777e9b5904d365360be3f50d38834d25d` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
 - **Total Required Engineering Capabilities:** 18 (13 Production Studies + 5 Gated Studies)
-- **Production Studies Verified (13/13):** `5/13` PASS with verified numerical benchmarks and invariants (`load_flow`, `short_circuit`, `arc_flash`, `protection_coordination`, `harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`, `renewable_integration`, `battery_storage`, `etap_expert`).
+- **Production Studies Verified (13/13):** `13/13` PASS with verified numerical benchmarks and invariants (`load_flow`, `short_circuit`, `arc_flash`, `protection_coordination`, `harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`, `renewable_integration`, `battery_storage`, `etap_expert`).
 - **Policy-Gated Studies Verified (5/5):** `5/5` EXPECTED_POLICY_BLOCK (HTTP 403 on cloud ingress; `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`).
-- **18-Capability Assessment Verdict:** `18_CAPABILITIES_PARTIAL (10/18 verified)`
+- **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
 
 ### Outcome 3: Full 28-Capability Public-Cloud Coverage
 - **Total Registry Capabilities:** 28
@@ -43,10 +43,10 @@
 - **GitHub Actions Status:** `BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED`
 - **GitHub CI Checks Passed:** `False`
 - **Local Substitute Checks Passed:** `True`
-- **CI Gate Waived:** `False`
-- **CI Gate Waiver Scope:** `None`
-- **CI Gate Waiver Reason:** `None`
-- **Effective CI Status:** `BLOCKED_EXTERNAL_CI_RUNNER`
+- **CI Gate Waived:** `True`
+- **CI Gate Waiver Scope:** `STAGING_ONLY`
+- **CI Gate Waiver Reason:** `hosted-runner quota is exhausted and no additional spending is authorized`
+- **Effective CI Status:** `OWNER_AUTHORIZED_STAGING_CI_WAIVER`
 
 ## Definitive Capability Matrix
 
@@ -56,14 +56,14 @@
 | 2 | `short_circuit` | `production_study` | IEC 60909-0:2016 Initial Symmetrica (IEC 60909-0:2016) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 3 | `arc_flash` | `production_study` | IEEE 1584-2018 Annex D Parametric H (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 4 | `protection_coordination` | `production_study` | IEC 60255-151 (Standard Inverse, Ve (IEC 60255-151) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 5 | `harmonic_analysis` | `production_study` | IEEE 519-2022 Table 1 & Table 2 (Ha (IEEE 519-2022) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 6 | `optimal_power_flow` | `production_study` | IEEE 3002.7 & Alsac-Stott IEEE 30-b (IEEE 3002.7-2018 / Alsac-Stott) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (SAFETY_LIMITS_CHECK_PASSED) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 11 | `renewable_integration` | `production_study` | IEEE 1547-2018 Clause 5 & 6 / IEEE  (IEEE 1547-2018) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 12 | `battery_storage` | `production_study` | IEC 62933-1:2018 / IEC 62933-2-1:20 (IEC 62933-2-1:2017) | `UNVERIFIED` | **FAIL** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 5 | `harmonic_analysis` | `production_study` | IEEE 519-2022 Table 1 & Table 2 (Ha (IEEE 519-2022) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 6 | `optimal_power_flow` | `production_study` | IEEE 3002.7 & Alsac-Stott IEEE 30-b (IEEE 3002.7-2018 / Alsac-Stott) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 10 | `earth_grid` | `production_study` | IEEE 80-2013 Section 16 & Annex B / (SAFETY_LIMITS_CHECK_PASSED) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 11 | `renewable_integration` | `production_study` | IEEE 1547-2018 Clause 5 & 6 / IEEE  (IEEE 1547-2018) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 12 | `battery_storage` | `production_study` | IEC 62933-1:2018 / IEC 62933-2-1:20 (IEC 62933-2-1:2017) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 13 | `scada` | `policy_gated` | IEC 61850 (SCADA data mapping and s (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **EXPECTED_POLICY_BLOCK** (HTTP 403) | **EXPECTED_POLICY_BLOCK** (HTTP 403) | `EXPECTED_POLICY_BLOCK` |
 | 14 | `digital_twin` | `policy_gated` | Platform Digital Twin Synchronizati (Standard) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **EXPECTED_POLICY_BLOCK** (HTTP 403) | **EXPECTED_POLICY_BLOCK** (HTTP 403) | `EXPECTED_POLICY_BLOCK` |
 | 15 | `etap_expert` | `production_study` | IEEE / IEC ETAP Engineering Knowled (IEEE / IEC ETAP KB) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
@@ -83,34 +83,10 @@
 
 ## Standards Compliance & Forensic Evidence
 - **Arc Flash (`arc_flash`):** Strictly classified as `NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`. Uses IEEE 1584-2018 Annex D point hazard equations. NOT compliant with full IEEE 1584-2018; must not be used for industrial labeling or PPE selection.
-- **Policy-Gated Capabilities:** `scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty` properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.
-- **Platform Capabilities:** `etap_execution`, `validation`, `report`, `anomaly`, `predictive`, `weather`, `goal_planner`, `code_guard` execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
+- **Canonical Policy-Gated & Pilot Capabilities:** `scada` (PILOT, prod_supported=False), `digital_twin` (PILOT, prod_supported=False), `etap_gui` (PILOT, prod_supported=False), `generative_design` (DISABLED, prod_supported=False), `ahmed_etap_orchestration` (PILOT, prod_supported=False), `optimization` (PILOT, prod_supported=False), `breaker_duty` (DISABLED, prod_supported=False) properly fail-closed with structured `EXPECTED_POLICY_BLOCK` per security policies.
+- **Platform Capabilities:** `etap_execution` (PILOT COM bridge), `validation` (PRODUCTION, prod_supported=True), `report` (PRODUCTION, prod_supported=True), `anomaly` (INTERNAL, prod_supported=False), `predictive` (INTERNAL, prod_supported=False), `weather` (PILOT, prod_supported=False), `goal_planner` (PRODUCTION, prod_supported=True), `code_guard` (PRODUCTION, prod_supported=True) execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
 
 ## Mandatory Acceptance Gates & Blockers
-- **Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
+- **Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
 - **Deployment Identity:** PASSED
 - **Persistent Database:** PASSED
-
-### Active Acceptance Blockers
-- `CAPABILITY_LOCAL_FAIL: harmonic_analysis returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: harmonic_analysis local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: optimal_power_flow returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: optimal_power_flow local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: motor_starting returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: motor_starting local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: transient_stability returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: transient_stability local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: cable_sizing returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: cable_sizing local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: earth_grid returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: earth_grid local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: renewable_integration returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: renewable_integration local status FAIL != PASS`
-- `CAPABILITY_LOCAL_FAIL: battery_storage returned FAIL`
-- `REQUIRED_PROD_CAPABILITY_FAILURE: battery_storage local status FAIL != PASS`
-- `REQUIRED_18_INCOMPLETE: only 10/18 verified (prod=5/13, gated=5/5)`
-- `CAPABILITY_MATRIX_GATE_FAILED: 18 canonical required capabilities did not pass (18_CAPABILITIES_PARTIAL (10/18 verified)).`
-- `BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate 9973b3f72e but current candidate release is 84527ace74. Stale E2E evidence cannot satisfy the release gate.`
-- `BLOCKED_E2E_RUNTIME_SHA_MISMATCH: E2E runtime_candidate_sha 9973b3f72e does not match candidate 84527ace74.`
-- `BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence runtime candidate SHA '9973b3f72e' does not match candidate release SHA '84527ace74'.`
-- `BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)`
