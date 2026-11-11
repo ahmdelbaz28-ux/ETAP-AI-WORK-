@@ -211,17 +211,15 @@ class PilotEntitlementStore:
         return async_session()
 
     def _ensure_table_created(self) -> None:
-        """Ensure pilot_entitlements and pending_actions tables are initialized in the database."""
+        """Ensure pilot_entitlements and pending_actions tables are initialized in the custom SQLite database."""
+        if self._engine is None:
+            # Table initialization for global engine is handled by init_db() or Alembic migrations
+            return
         try:
-            if self._engine is not None:
-                eng = self._engine
-            else:
-                from api.database import engine as eng
-
             from api.approvals import PendingAction
 
             async def _init_table():
-                async with eng.begin() as conn:
+                async with self._engine.begin() as conn:
                     await conn.run_sync(
                         lambda sync_conn: Base.metadata.create_all(
                             sync_conn, tables=[PilotEntitlement.__table__, PendingAction.__table__]
