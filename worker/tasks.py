@@ -85,22 +85,14 @@ def execute_engineering_study_task(self, study_data: dict):
             if not tenant_id:
                 tenant_id = "service_tenant_worker"
         else:
-            payload_user = str(study_data.get("user_id") or "").strip()
-            # Allow internal service principal execution only if explicitly authenticated as such
-            if payload_user.startswith("service_principal:"):
-                user_id = payload_user
-                tenant_id = str(study_data.get("tenant_id") or "service_tenant_worker").strip()
-                user_role = "service_principal"
-            else:
-                # User-originated tasks strictly require verified server-recorded ownership
-                logger.error(
-                    "Rejected task execution: missing authoritative task ownership record for task_id=%s",
-                    task_id,
-                )
-                raise PermissionError(
-                    f"TASK_OWNERSHIP_MISSING: Authoritative task ownership record missing for task_id '{task_id}'. "
-                    "Cannot execute unverified task without durable server-side ownership."
-                )
+            logger.error(
+                "Rejected task execution: missing authoritative task ownership record for task_id=%s",
+                task_id,
+            )
+            raise PermissionError(
+                f"TASK_OWNERSHIP_MISSING: Authoritative task ownership record missing for task_id '{task_id}'. "
+                "Cannot execute unverified task without durable server-side ownership."
+            )
 
         exec_request = ExecutionRequest.from_study_request(
             study_request=payload,
