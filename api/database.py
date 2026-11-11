@@ -532,6 +532,8 @@ async def init_db() -> None:
     import api.rbac  # noqa: F401  - registers Role Permission and UserRole models
     import api.study_versions  # noqa: F401  - registers StudyVersion model
     import api.tenants  # noqa: F401  - registers Tenant model (V-07 Phase 2)
+    import services.pilot_entitlements  # noqa: F401 - registers PilotEntitlement model
+    import services.task_ownership  # noqa: F401 - registers EngineeringTaskOwnership model
 
     # StudyJob table for persistent task queue — optional import (core.models
     # may not be available in stripped-down deployments).

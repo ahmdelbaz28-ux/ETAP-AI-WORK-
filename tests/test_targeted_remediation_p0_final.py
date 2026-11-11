@@ -12,6 +12,7 @@ Validates the final critical defect remediations:
 from __future__ import annotations
 
 import os
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -366,3 +367,226 @@ def test_task_ownership_ordering_in_async_endpoint():
             mock_task_fn.apply_async.assert_called_once()
             _, kwargs = mock_task_fn.apply_async.call_args
             assert kwargs.get("task_id") == task_id
+
+
+# ===========================================================================
+# 6. Expiry Boundary, Capability Eligibility & Dual-Control Verification
+# ===========================================================================
+
+
+def test_pilot_grant_expiry_boundary():
+    """Exact boundary enforcement: past and current timestamps are strictly rejected."""
+    store = get_pilot_store()
+    admin_user = CurrentUser(
+        user_id="admin_1", username="admin_1", email="admin1@example.com", role="admin", tenant_id="tenant_1"
+    )
+
+    now = datetime.now(UTC)
+
+    # 1. 1 second in the past -> must be rejected
+    with pytest.raises(ValueError, match="strictly in the future"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_1",
+            tenant_id="tenant_1",
+            capability_id="etap_gui",
+            expires_at=now - timedelta(seconds=1),
+        )
+
+    # 2. Exactly now (or past by microsecond) -> must be rejected
+    with pytest.raises(ValueError, match="strictly in the future"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_1",
+            tenant_id="tenant_1",
+            capability_id="etap_gui",
+            expires_at=now,
+        )
+
+    # 3. Strictly future -> succeeds
+    grant = store.issue_grant(
+        admin_user=admin_user,
+        user_id="user_1",
+        tenant_id="tenant_1",
+        capability_id="etap_gui",
+        expires_at=now + timedelta(seconds=60),
+    )
+    assert grant.grant_id
+    assert grant.expires_at > grant.created_at
+
+
+def test_pilot_grant_capability_eligibility():
+    """Enforce capability eligibility against canonical CapabilityRegistry."""
+    store = get_pilot_store()
+    admin_user = CurrentUser(
+        user_id="admin_1", username="admin_1", email="admin1@example.com", role="admin", tenant_id="tenant_1"
+    )
+    future = datetime.now(UTC) + timedelta(days=1)
+
+    # Production capabilities must be rejected
+    for prod_cap in ("load_flow", "harmonic_analysis", "optimal_power_flow", "motor_starting"):
+        with pytest.raises(ValueError, match="not eligible for Pilot grants|certified for production"):
+            store.issue_grant(
+                admin_user=admin_user,
+                user_id="user_1",
+                tenant_id="tenant_1",
+                capability_id=prod_cap,
+                expires_at=future,
+            )
+
+    # Disabled capabilities must be rejected
+    for dis_cap in ("breaker_duty", "generative_design"):
+        with pytest.raises(ValueError, match="not eligible for Pilot grants"):
+            store.issue_grant(
+                admin_user=admin_user,
+                user_id="user_1",
+                tenant_id="tenant_1",
+                capability_id=dis_cap,
+                expires_at=future,
+            )
+
+    # Internal capabilities must be rejected
+    for int_cap in ("anomaly", "predictive"):
+        with pytest.raises(ValueError, match="not eligible for Pilot grants"):
+            store.issue_grant(
+                admin_user=admin_user,
+                user_id="user_1",
+                tenant_id="tenant_1",
+                capability_id=int_cap,
+                expires_at=future,
+            )
+
+
+def test_pilot_grant_dual_control_pending_action_enforcement():
+    """Dual-control capabilities strictly require a valid approved PendingAction record."""
+    store = get_pilot_store()
+    admin_user = CurrentUser(
+        user_id="admin_1", username="admin_1", email="admin1@example.com", role="admin", tenant_id="tenant_1"
+    )
+    future = datetime.now(UTC) + timedelta(days=1)
+
+    # 1. SCADA without approval_ref -> rejected
+    with pytest.raises(PermissionError, match="MAKER_CHECKER_VIOLATION"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_1",
+            tenant_id="tenant_1",
+            capability_id="scada",
+            expires_at=future,
+            approval_ref=None,
+        )
+
+    # 2. SCADA with non-existent approval_ref -> rejected
+    with pytest.raises(PermissionError, match="MAKER_CHECKER_VIOLATION"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_1",
+            tenant_id="tenant_1",
+            capability_id="scada",
+            expires_at=future,
+            approval_ref="non_existent_approval_123",
+        )
+
+    # 3. Create a PendingAction in the test DB
+    from api.approvals import PendingAction
+    from services.study_service import _run_async
+
+    approval_id = f"appr_{uuid.uuid4().hex[:12]}"
+
+    async def _insert_pending_action(status_val="approved", req="user_requester", dec="admin_decider", role="admin"):
+        async with async_session() as session:
+            async with session.begin():
+                action = PendingAction(
+                    id=approval_id,
+                    tenant_id="tenant_1",
+                    session_id="session_test",
+                    tool="scada",
+                    args_hash="hash123",
+                    risk_class="critical",
+                    status=status_val,
+                    expires_at=future,
+                    requested_by_user_id=req,
+                    requested_by_role="engineer",
+                    decided_by_user_id=dec,
+                    decided_by_role=role,
+                )
+                await session.merge(action)
+
+    # Self-approval (req == dec) -> rejected
+    _run_async(_insert_pending_action(req="admin_1", dec="admin_1", role="admin"))
+    with pytest.raises(PermissionError, match="Self-approval detected"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_1",
+            tenant_id="tenant_1",
+            capability_id="scada",
+            expires_at=future,
+            approval_ref=approval_id,
+        )
+
+    # Valid distinct maker-checker -> succeeds
+    _run_async(_insert_pending_action(req="engineer_maker", dec="admin_checker", role="admin"))
+    grant = store.issue_grant(
+        admin_user=admin_user,
+        user_id="user_1",
+        tenant_id="tenant_1",
+        capability_id="scada",
+        expires_at=future,
+        approval_ref=approval_id,
+    )
+    assert grant.grant_id
+    assert grant.approval_ref == approval_id
+
+
+def test_task_ownership_database_durability():
+    """Task ownership persists to PostgreSQL and is recoverable even after memory cache is cleared."""
+    from services.task_ownership import (
+        _IN_MEMORY_TASK_OWNERSHIP,
+        _OWNERSHIP_LOCK,
+        get_task_ownership,
+    )
+
+    task_id = f"durability_task_{uuid.uuid4().hex[:12]}"
+    record_task_ownership(
+        task_id=task_id,
+        user_id="durable_user",
+        tenant_id="durable_tenant",
+        user_role="engineer",
+        study_type="load_flow",
+    )
+
+    # Wipe in-memory cache to simulate separate process / worker instance
+    with _OWNERSHIP_LOCK:
+        if task_id in _IN_MEMORY_TASK_OWNERSHIP:
+            del _IN_MEMORY_TASK_OWNERSHIP[task_id]
+
+    # Query get_task_ownership — must retrieve from persistent database table
+    recovered = get_task_ownership(task_id)
+    assert recovered is not None
+    assert recovered["task_id"] == task_id
+    assert recovered["user_id"] == "durable_user"
+    assert recovered["tenant_id"] == "durable_tenant"
+    assert recovered["user_role"] == "engineer"
+
+
+def test_worker_rejects_payload_service_principal_fallback():
+    """Worker task execution rejects unowned tasks even if payload claims service_principal."""
+    from worker.tasks import execute_engineering_study_task
+
+    unowned_sp_task = {
+        "study_type": "load_flow",
+        "data": {
+            "study_type": "load_flow",
+            "system": {
+                "buses": [{"bus_id": "1", "nominal_kv": 11.0, "bus_type": "slack"}],
+                "loads": [],
+                "lines": [],
+            },
+        },
+        "task_id": "unowned_sp_task_777",
+        "user_id": "service_principal:spoofed_caller",
+        "tenant_id": "service_tenant_worker",
+    }
+
+    with pytest.raises(PermissionError, match="TASK_OWNERSHIP_MISSING"):
+        execute_engineering_study_task(unowned_sp_task)

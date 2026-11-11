@@ -73,6 +73,17 @@ async def issue_pilot_grant(
             status_code=status.HTTP_400_BAD_REQUEST if isinstance(exc, ValueError) else status.HTTP_403_FORBIDDEN,
             detail=str(exc),
         ) from exc
+    except RuntimeError as r_err:
+        err_msg = str(r_err)
+        if "PILOT_GRANT_STORE_UNAVAILABLE" in err_msg or "PILOT_GRANT_PERSISTENCE_FAILED" in err_msg:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=err_msg,
+            ) from r_err
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to issue pilot grant: {r_err}",
+        ) from r_err
     except Exception as exc:
         logger.exception("Failed to issue pilot grant: %s", exc)
         raise HTTPException(
@@ -102,12 +113,30 @@ async def list_pilot_grants(
         effective_tenant = current_user.tenant_id
         effective_user = current_user.user_id
 
-    grants = store.list_grants(
-        tenant_id=effective_tenant,
-        user_id=effective_user,
-        capability_id=capability_id,
-    )
-    return [g.to_dict() for g in grants]
+    try:
+        grants = store.list_grants(
+            tenant_id=effective_tenant,
+            user_id=effective_user,
+            capability_id=capability_id,
+        )
+        return [g.to_dict() for g in grants]
+    except RuntimeError as r_err:
+        err_msg = str(r_err)
+        if "PILOT_GRANT_STORE_UNAVAILABLE" in err_msg:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=err_msg,
+            ) from r_err
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to list pilot grants: {r_err}",
+        ) from r_err
+    except Exception as exc:
+        logger.exception("Failed to list pilot grants: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to list pilot grants: {exc}",
+        ) from exc
 
 
 @router.delete(

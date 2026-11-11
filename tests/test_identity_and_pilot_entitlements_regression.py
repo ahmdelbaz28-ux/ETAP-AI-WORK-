@@ -31,7 +31,6 @@ from services.pilot_entitlements import (
 )
 from services.study_executor import StudyExecutor
 
-
 # -----------------------------------------------------------------------------
 # 1. Identity & Role Extraction Regression
 # -----------------------------------------------------------------------------
@@ -127,18 +126,17 @@ def test_valid_pilot_grant_allows_pilot_capability_when_flag_enabled(tmp_path):
         admin_user=admin_actor,
         user_id="engineer_bob",
         tenant_id="tenant_alpha",
-        capability_id="scada",
+        capability_id="digital_twin",
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
 
     with patch("services.execution_policy.get_pilot_store", return_value=store):
         with patch("services.execution_policy.is_strict_feature_enabled", return_value=True):
             allowed, reason, msg, cap = evaluate_canonical_execution_policy(
-                capability_id="scada",
+                capability_id="digital_twin",
                 user_id="engineer_bob",
                 tenant_id="tenant_alpha",
                 user_role="lead_engineer",
-                approval_verified=True,  # scada requires dual_control
             )
             assert allowed is True
             assert reason == ""
@@ -146,20 +144,38 @@ def test_valid_pilot_grant_allows_pilot_capability_when_flag_enabled(tmp_path):
 
 
 def test_expired_pilot_grant_is_rejected(tmp_path):
-    """Verify that an expired pilot grant is rejected with PILOT_GRANT_REQUIRED."""
+    """Verify that an expired pilot grant cannot be issued, and expired grants are rejected with PILOT_GRANT_REQUIRED."""
     store = PilotEntitlementStore(persistence_path=tmp_path / "grants.json")
     admin_actor = MagicMock(role="admin", user_id="admin_alice")
-    store.issue_grant(
+    now = datetime.now(timezone.utc)
+
+    # 1. Attempting to issue an already-expired grant must fail-closed with ValueError
+    with pytest.raises(ValueError, match="strictly in the future"):
+        store.issue_grant(
+            admin_user=admin_actor,
+            user_id="engineer_bob",
+            tenant_id="tenant_alpha",
+            capability_id="digital_twin",
+            expires_at=now - timedelta(seconds=10),
+        )
+
+    # 2. Issue a valid grant expiring in 2 seconds
+    grant = store.issue_grant(
         admin_user=admin_actor,
         user_id="engineer_bob",
         tenant_id="tenant_alpha",
-        capability_id="scada",
-        expires_at=datetime.now(timezone.utc) - timedelta(seconds=10),
+        capability_id="digital_twin",
+        expires_at=now + timedelta(seconds=2),
     )
 
-    has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_alpha", "scada")
-    assert has_grant is False
-    assert "expired" in msg.lower()
+    # When time advances past expires_at, verify_grant must reject
+    future_time = now + timedelta(seconds=10)
+    with patch("services.pilot_entitlements.datetime") as mock_dt:
+        mock_dt.now.return_value = future_time
+        mock_dt.side_effect = lambda *args, **kw: datetime(*args, **kw)
+        has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_alpha", "digital_twin")
+        assert has_grant is False
+        assert "expired" in msg.lower()
 
 
 def test_revoked_pilot_grant_is_rejected(tmp_path):
@@ -170,12 +186,12 @@ def test_revoked_pilot_grant_is_rejected(tmp_path):
         admin_user=admin_actor,
         user_id="engineer_bob",
         tenant_id="tenant_alpha",
-        capability_id="scada",
+        capability_id="digital_twin",
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
     store.revoke_grant(admin_user=admin_actor, grant_id=grant.grant_id)
 
-    has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_alpha", "scada")
+    has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_alpha", "digital_twin")
     assert has_grant is False
     assert "revoked" in msg.lower()
 
@@ -188,11 +204,11 @@ def test_cross_tenant_pilot_grant_is_rejected(tmp_path):
         admin_user=admin_actor,
         user_id="engineer_bob",
         tenant_id="tenant_alpha",
-        capability_id="scada",
+        capability_id="digital_twin",
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
     )
 
-    has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_beta", "scada")
+    has_grant, msg, _ = store.verify_grant("engineer_bob", "tenant_beta", "digital_twin")
     assert has_grant is False
     assert "pilot grant found" in msg.lower()
 

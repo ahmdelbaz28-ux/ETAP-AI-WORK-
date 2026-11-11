@@ -232,6 +232,7 @@ async def readyz() -> Dict[str, object]:
                 or schema_version.startswith("018_invitations")
                 or schema_version.startswith("019_hash_invitation")
                 or schema_version.startswith("020_add_pilot_entitlements")
+                or schema_version.startswith("021_add_task_ownership")
                 or (head_rev and schema_version == head_rev)
             )
         ):
