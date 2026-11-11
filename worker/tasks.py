@@ -7,6 +7,7 @@ import logging
 import os
 import time
 import uuid
+from datetime import UTC, datetime
 
 import numpy as np
 from celery import (
@@ -69,22 +70,30 @@ def execute_engineering_study_task(self, study_data: dict):
         from services.execution_request import ExecutionRequest
         from services.task_ownership import get_task_ownership
 
-        # Re-derive trusted identity from server-recorded task ownership to prevent caller tampering
-        task_id = getattr(getattr(current_task, "request", None), "id", None) or study_data.get("task_id")
-        ownership = get_task_ownership(task_id) if task_id else None
+        # 1. Authoritative Task Identity: obtain exclusively from Celery request
+        celery_req = getattr(current_task, "request", None)
+        task_id = getattr(celery_req, "id", None)
+        if not task_id or not str(task_id).strip():
+            logger.error("Rejected task execution: missing authoritative Celery request.id")
+            raise PermissionError("TASK_IDENTITY_INVALID: Authoritative Celery request.id is missing")
 
-        if ownership:
-            user_id = str(ownership.get("user_id") or "").strip()
-            tenant_id = str(ownership.get("tenant_id") or "").strip()
-            user_role = str(ownership.get("user_role") or "").strip()
-            if not user_id:
-                user_id = "service_principal:worker"
-                user_role = "service_principal"
-            elif user_id.startswith("service_principal:"):
-                user_role = "service_principal"
-            if not tenant_id:
-                tenant_id = "service_tenant_worker"
-        else:
+        task_id = str(task_id).strip()
+
+        # 2. Reject if payload attempts to spoof or specify a conflicting task_id
+        payload_task_id = str(study_data.get("task_id") or "").strip()
+        if payload_task_id and payload_task_id != task_id:
+            logger.error(
+                "Rejected task execution: payload task_id '%s' differs from authoritative Celery request.id '%s'",
+                payload_task_id,
+                task_id,
+            )
+            raise PermissionError(
+                f"TASK_IDENTITY_MISMATCH: Payload task_id '{payload_task_id}' does not match authoritative Celery request.id '{task_id}'"
+            )
+
+        # 3. Authoritative Ownership Lookup from database
+        ownership = get_task_ownership(task_id)
+        if not ownership:
             logger.error(
                 "Rejected task execution: missing authoritative task ownership record for task_id=%s",
                 task_id,
@@ -92,6 +101,61 @@ def execute_engineering_study_task(self, study_data: dict):
             raise PermissionError(
                 f"TASK_OWNERSHIP_MISSING: Authoritative task ownership record missing for task_id '{task_id}'. "
                 "Cannot execute unverified task without durable server-side ownership."
+            )
+
+        # 4. Strict identity field validation — NEVER fabricate fallback identities
+        user_id = str(ownership.get("user_id") or "").strip()
+        tenant_id = str(ownership.get("tenant_id") or "").strip()
+        user_role = str(ownership.get("user_role") or "").strip()
+
+        if not user_id or user_id.lower() in ("anonymous", "unauthenticated", "none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid user_id"
+            )
+        if not tenant_id or tenant_id.lower() in ("default", "none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid tenant_id"
+            )
+        if not user_role or user_role.lower() in ("none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid user_role"
+            )
+
+        # 5. Strict expiration validation before any calculation
+        expires_at = ownership.get("expires_at")
+        created_at = ownership.get("created_at")
+        now_ts = time.time()
+        is_expired = False
+        if expires_at is not None:
+            if isinstance(expires_at, (int, float)):
+                is_expired = float(expires_at) <= now_ts
+            elif isinstance(expires_at, datetime):
+                exp_dt = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=UTC)
+                is_expired = exp_dt.timestamp() <= now_ts
+            elif isinstance(expires_at, str):
+                try:
+                    exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                    if not exp_dt.tzinfo:
+                        exp_dt = exp_dt.replace(tzinfo=UTC)
+                    is_expired = exp_dt.timestamp() <= now_ts
+                except Exception:
+                    is_expired = False
+        elif created_at is not None:
+            if isinstance(created_at, (int, float)):
+                is_expired = (float(created_at) + 14400) <= now_ts
+            elif isinstance(created_at, datetime):
+                c_dt = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+                is_expired = (c_dt.timestamp() + 14400) <= now_ts
+
+        if is_expired:
+            logger.error(
+                "Rejected task execution: ownership record for task_id=%s expired at %s (now=%s)",
+                task_id,
+                expires_at,
+                now_ts,
+            )
+            raise PermissionError(
+                f"TASK_OWNERSHIP_EXPIRED: Task ownership record for task '{task_id}' expired at {expires_at}"
             )
 
         exec_request = ExecutionRequest.from_study_request(

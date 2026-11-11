@@ -101,30 +101,40 @@ async def _get_api_key_or_user(request: Request) -> AuthPrincipal:
 
 
 async def _require_internal_service_principal(request: Request) -> AuthPrincipal:
-    """Internal service authorization dependency (Option A).
+    """Internal service authorization dependency.
 
     Protects INTERNAL lifecycle capabilities (anomaly, predictive, fault analysis).
-    Permits only authorized internal service identities (valid service API key
-    or JWT possessing an internal service / admin role). Ordinary customer JWTs
-    are rejected with HTTP 403 Forbidden per canonical CapabilityRegistry lifecycle rules.
+    Permits only verified internal service identities:
+    1. Dedicated INTERNAL_SERVICE_KEY (ENGINEERING_SERVICE_API_KEY is strictly rejected).
+       If INTERNAL_SERVICE_KEY is unconfigured, fail closed.
+    2. JWT possessing an explicit global platform/system role ('system', 'internal',
+       or 'admin' with explicit global platform admin scope).
+       Ordinary customer JWTs and tenant administrators are rejected with HTTP 403 Forbidden.
     """
     import os
 
     # 1. Check internal service API key
-    api_key = request.headers.get("x-api-key", "")
-    expected_key = os.getenv("ENGINEERING_SERVICE_API_KEY", "")
-    internal_key = os.getenv("INTERNAL_SERVICE_KEY", "")
-
-    if api_key and (
-        (expected_key and hmac.compare_digest(api_key, expected_key))
-        or (internal_key and hmac.compare_digest(api_key, internal_key))
-    ):
-        return AuthPrincipal(auth_type="internal_service", identity="service_principal:internal")
+    api_key = (request.headers.get("x-internal-service-key") or request.headers.get("x-api-key", "")).strip()
+    if api_key:
+        internal_key = os.getenv("INTERNAL_SERVICE_KEY", "").strip()
+        if not internal_key:
+            logger.error("Internal service route rejected: INTERNAL_SERVICE_KEY is not configured")
+            raise HTTPException(
+                status_code=503,
+                detail="INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured.",
+            )
+        if hmac.compare_digest(api_key, internal_key):
+            return AuthPrincipal(auth_type="internal_service", identity="service_principal:internal")
+        # Reject invalid API key immediately (never fall back to generic key or JWT)
+        raise HTTPException(
+            status_code=401,
+            detail="INVALID_INTERNAL_CREDENTIALS: Invalid internal service API key.",
+        )
 
     # 2. Check JWT Bearer token
-    auth_header = request.headers.get("authorization", "")
+    auth_header = request.headers.get("authorization", "").strip()
     if auth_header.lower().startswith("bearer "):
-        token = auth_header.split(" ", 1)[1]
+        token = auth_header.split(" ", 1)[1].strip()
         try:
             from api.dependencies import _validate_jwt_access_token
 
@@ -136,19 +146,47 @@ async def _require_internal_service_principal(request: Request) -> AuthPrincipal
                 raise HTTPException(status_code=401, detail="Invalid token type")
 
             user_role = str(payload.get("role", "")).lower().strip()
-            # Ordinary customer users are rejected from internal capabilities
-            if user_role not in ("admin", "system", "internal"):
-                raise HTTPException(
-                    status_code=403,
-                    detail="INTERNAL_CAPABILITY: Capability is an internal service capability and cannot be executed via public routes.",
+            is_global_platform_admin = bool(
+                payload.get("is_platform_admin")
+                or payload.get("is_global_admin")
+                or payload.get("scope") in ("platform", "internal")
+                or str(payload.get("tenant_id") or "").lower() in ("system", "platform")
+            )
+
+            # System and internal service principals are always accepted
+            if user_role in ("system", "internal"):
+                return AuthPrincipal(
+                    auth_type="jwt_internal",
+                    identity=str(payload.get("sub", "service_principal:internal")),
                 )
-            return AuthPrincipal(auth_type="jwt_internal", identity=str(payload.get("sub", "unknown")))
+
+            # Admin role: strictly require verified global platform scope (tenant admins rejected)
+            if user_role == "admin":
+                if not is_global_platform_admin:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="INTERNAL_CAPABILITY: Tenant admin credentials are not authorized for internal platform ML capabilities. Global platform authorization required.",
+                    )
+                return AuthPrincipal(
+                    auth_type="jwt_platform_admin",
+                    identity=str(payload.get("sub", "platform_admin")),
+                )
+
+            # All customer roles (engineer, viewer, operator, etc.) are rejected
+            raise HTTPException(
+                status_code=403,
+                detail="INTERNAL_CAPABILITY: Capability is an internal service capability and cannot be executed via public routes.",
+            )
         except HTTPException:
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Internal route JWT validation failure: %s", exc)
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or malformed authorization token.",
+            ) from exc
 
-    # Allow anonymous dev bypass ONLY when no credentials were provided and dev mode allows it
+    # Allow anonymous dev bypass ONLY when no credentials were provided and dev mode explicitly allows it
     if auth_disabled_allowed():
         return AuthPrincipal(auth_type="dev_bypass", identity="anonymous")
 

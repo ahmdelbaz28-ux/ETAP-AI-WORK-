@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import time
 import uuid
 from typing import Any, Dict, Optional
@@ -580,13 +581,23 @@ async def run_study_async(
     user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)],
 ) -> dict[str, Any]:
     """Execute an engineering study asynchronously using Celery with durable task ownership."""
-    _validate_study_request(payload)
-
-    _, execute_engineering_study_task, _ = get_celery_components()
-    if not execute_engineering_study_task:
+    # Deterministic fail-closed: verify broker is deployed and configured in runtime profile
+    _, execute_engineering_study_task, celery_app = get_celery_components()
+    if not execute_engineering_study_task or not celery_app:
         raise HTTPException(
-            status_code=503, detail="Celery is not available for async processing"
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ASYNC_EXECUTION_UNAVAILABLE: Asynchronous Celery execution is not available in this deployment profile.",
         )
+
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    is_hf = bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+    if is_hf or (not redis_url and not os.environ.get("CELERY_ALWAYS_EAGER")):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ASYNC_EXECUTION_UNAVAILABLE: Message broker is not deployed in this runtime profile (BLOCKED_NOT_DEPLOYED_ON_HF_PROFILE).",
+        )
+
+    _validate_study_request(payload)
 
     user_id, tenant_id, user_role = _extract_caller_identity(req, user)
     trace_id = getattr(req.state, "trace_id", None) or str(uuid.uuid4())
