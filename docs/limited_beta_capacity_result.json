@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-11-08T13:48:44.588984+00:00",
-  "candidate_runtime_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
-  "test_harness_sha": "60135dbbbb649591c8eb8e33fed65b778ad6cc94",
+  "timestamp": "2026-11-12T14:43:08.657158+00:00",
+  "candidate_runtime_sha": "e7bcb10b2b8f54c4ecf66e69ad19ce702c486fac",
+  "test_harness_sha": "e7bcb10b2b8f54c4ecf66e69ad19ce702c486fac",
   "test_classification": "LIVE_STAGING_EMPIRICAL_CAPACITY",
   "staging_target_url": "https://bazahmedux-ahmedetap.hf.space",
   "authenticated_session": true,
@@ -18,10 +18,10 @@
       "study_identifiers": [
         "study_0"
       ],
-      "total_elapsed_seconds": 4.2925,
-      "avg_study_duration_seconds": 4.2895,
-      "min_study_duration_seconds": 4.2895,
-      "max_study_duration_seconds": 4.2895,
+      "total_elapsed_seconds": 4.5955,
+      "avg_study_duration_seconds": 4.5928,
+      "min_study_duration_seconds": 4.5928,
+      "max_study_duration_seconds": 4.5928,
       "status": "PASS"
     },
     {
@@ -36,10 +36,10 @@
         "study_0",
         "study_1"
       ],
-      "total_elapsed_seconds": 4.7097,
-      "avg_study_duration_seconds": 4.4158,
-      "min_study_duration_seconds": 4.1249,
-      "max_study_duration_seconds": 4.7066,
+      "total_elapsed_seconds": 5.2916,
+      "avg_study_duration_seconds": 4.7555,
+      "min_study_duration_seconds": 4.2227,
+      "max_study_duration_seconds": 5.2884,
       "status": "PASS"
     },
     {
@@ -58,10 +58,10 @@
         "study_2",
         "study_3"
       ],
-      "total_elapsed_seconds": 5.4965,
-      "avg_study_duration_seconds": 4.9612,
-      "min_study_duration_seconds": 4.348,
-      "max_study_duration_seconds": 5.4917,
+      "total_elapsed_seconds": 5.2887,
+      "avg_study_duration_seconds": 4.7672,
+      "min_study_duration_seconds": 4.3188,
+      "max_study_duration_seconds": 5.2842,
       "status": "PASS"
     },
     {
@@ -88,10 +88,10 @@
         "study_6",
         "study_7"
       ],
-      "total_elapsed_seconds": 5.5911,
-      "avg_study_duration_seconds": 4.96,
-      "min_study_duration_seconds": 4.3406,
-      "max_study_duration_seconds": 5.5856,
+      "total_elapsed_seconds": 8.1205,
+      "avg_study_duration_seconds": 7.4302,
+      "min_study_duration_seconds": 6.7228,
+      "max_study_duration_seconds": 8.1153,
       "status": "PASS"
     }
   ],
@@ -99,7 +99,7 @@
     "requested_active_slots": 8,
     "overflow_request_submitted": true,
     "response_status_code": 200,
-    "ninth_duration_seconds": 4.5922,
+    "ninth_duration_seconds": 5.1618,
     "status": "NOT_MEASURED",
     "reason": "genuine_studies_completed_faster_than_queue_timeout",
     "note": "Genuine calculations completed rapidly without queue saturation. Classifying measured capacity truthfully as NOT_VERIFIED without fabricating 503."
