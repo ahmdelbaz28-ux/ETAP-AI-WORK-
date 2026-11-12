@@ -30,7 +30,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from api.environment import precheck_deployment_environment
 
@@ -413,6 +413,18 @@ app.add_middleware(
         "x-user-llm-provider",
     ],
 )
+
+# ─── Security middleware: RASP + ABAC ─────────────────────────────
+try:
+    from security.wiring import install_security_middleware
+
+    install_security_middleware(app)
+except ImportError:
+    logger.warning("security.wiring not available — RASP + ABAC middleware not registered.")
+except Exception as _sec_exc:
+    logger.error("Failed to install security middleware: %s", _sec_exc)
+    if os.environ.get("ENVIRONMENT") == "production":
+        raise
 
 
 # -- Security headers middleware ----------------------------------------------
@@ -2073,8 +2085,14 @@ async def ml_capabilities():
     return result
 
 
+from api.ai_ml import _require_internal_service_principal
+
+
 @app.post("/api/v1/predict/load", tags=["AI/ML"])
-async def predict_load(request: Request):
+async def predict_load(
+    request: Request,
+    _principal: Any = Depends(_require_internal_service_principal),
+):
     """Predict future load using Prophet/LSTM/Linear LoadForecaster."""
     body = await request.json()
     result = handle_predict_load(body)
@@ -2085,7 +2103,10 @@ async def predict_load(request: Request):
 
 
 @app.post("/api/v1/predict/anomaly", tags=["AI/ML"])
-async def detect_anomalies(request: Request):
+async def detect_anomalies(
+    request: Request,
+    _principal: Any = Depends(_require_internal_service_principal),
+):
     """Detect anomalies using Isolation Forest / PyOD."""
     body = await request.json()
     result = handle_detect_anomalies(body)

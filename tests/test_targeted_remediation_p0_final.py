@@ -852,20 +852,28 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
         )
 
 
-def test_pilot_grant_concurrent_consumption_atomic():
+def test_pilot_grant_concurrent_consumption_atomic(tmp_path):
     """Verify atomic single-consumer concurrency guarantee under concurrent transactions.
 
     GIVEN an approved PendingAction
-    WHEN two grant issuance attempts execute concurrently using the exact same approval
-    THEN exactly one attempt succeeds
-    AND the losing attempt fails with MAKER_CHECKER_VIOLATION
-    AND exactly one PilotGrant is persisted in the database.
+    WHEN 10 independent grant issuance attempts execute concurrently using the exact same approval
+         using independent Store instances
+    THEN exactly 1 attempt succeeds
+    AND exactly 9 attempts fail with MAKER_CHECKER_VIOLATION
+    AND exactly 1 PilotGrant is persisted in the database
+    AND the PendingAction ends with status='completed'
+    AND subsequent replay attempts are strictly rejected.
     """
     import asyncio
     from api.approvals import compute_args_hash
-    from services.pilot_entitlements import PilotEntitlement
+    from services.pilot_entitlements import PilotEntitlement, PilotEntitlementStore
+    from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+    from sqlalchemy import select
 
-    store = get_pilot_store()
+    db_file = tmp_path / f"test_concurrent_{uuid.uuid4().hex[:8]}.db"
+    test_engine = create_async_engine(f"sqlite+aiosqlite:///{db_file}")
+    test_session_factory = async_sessionmaker(test_engine, expire_on_commit=False)
+
     admin_user = CurrentUser(
         user_id="admin_issuer", username="admin_issuer", email="admin@example.com", role="admin", tenant_id="tenant_concurrent"
     )
@@ -881,8 +889,11 @@ def test_pilot_grant_concurrent_consumption_atomic():
     }
     args_hash = compute_args_hash(action_args)
 
-    async def _setup_action():
-        async with async_session() as session:
+    async def _run_atomic_test():
+        async with test_engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+        async with test_session_factory() as session:
             async with session.begin():
                 action = PendingAction(
                     id=act_id,
@@ -901,54 +912,39 @@ def test_pilot_grant_concurrent_consumption_atomic():
                 )
                 await session.merge(action)
 
-    _run_async(_setup_action())
+        # 2. Execute 10 grant-issuance attempts concurrently with independent Store instances
+        stores = [PilotEntitlementStore(persistence_path=db_file) for _ in range(10)]
 
-    # 2. Execute two grant-issuance attempts concurrently
-    async def _attempt_both():
-        return await asyncio.gather(
-            store.issue_grant_async(
+        tasks = [
+            store_i.issue_grant_async(
                 admin_user=admin_user,
                 user_id="user_concurrent",
                 tenant_id="tenant_concurrent",
                 capability_id="scada",
                 expires_at=future,
                 approval_ref=act_id,
-            ),
-            store.issue_grant_async(
-                admin_user=admin_user,
-                user_id="user_concurrent",
-                tenant_id="tenant_concurrent",
-                capability_id="scada",
-                expires_at=future,
-                approval_ref=act_id,
-            ),
-            return_exceptions=True,
-        )
+            )
+            for store_i in stores
+        ]
+        attempts = await asyncio.gather(*tasks, return_exceptions=True)
+        successes = [res for res in attempts if not isinstance(res, Exception)]
+        failures = [res for res in attempts if isinstance(res, Exception)]
 
-    attempts = _run_async(_attempt_both())
-    successes = [res for res in attempts if not isinstance(res, Exception)]
-    failures = [res for res in attempts if isinstance(res, Exception)]
+        # 3. Exactly one must succeed, exactly nine must fail
+        assert len(successes) == 1, f"Expected exactly 1 success, got {len(successes)}: {successes}"
+        assert len(failures) == 9, f"Expected exactly 9 failures, got {len(failures)}: {failures}"
 
-    # 3. Exactly one must succeed, exactly one must fail
-    assert len(successes) == 1, f"Expected exactly 1 success, got {len(successes)}: {successes}"
-    assert len(failures) == 1, f"Expected exactly 1 failure, got {len(failures)}: {failures}"
+        for err in failures:
+            assert isinstance(err, PermissionError), f"Expected PermissionError, got {type(err)}"
+            assert "MAKER_CHECKER_VIOLATION" in str(err)
+            assert ("has already been consumed" in str(err) or "could not be consumed atomically" in str(err))
 
-    err = failures[0]
-    assert isinstance(err, PermissionError), f"Expected PermissionError, got {type(err)}"
-    assert "MAKER_CHECKER_VIOLATION" in str(err)
-    assert ("could not be consumed atomically" in str(err) or "has already been consumed" in str(err))
-
-    # 4. Verify database state after both transactions complete
-    async def _verify_db():
-        from sqlalchemy import select
-
-        async with async_session() as session:
-            # Check PendingAction status
+        # 4. Verify database state after all 10 transactions complete
+        async with test_session_factory() as session:
             res_act = await session.execute(select(PendingAction).where(PendingAction.id == act_id))
             final_action = res_act.scalar_one()
             assert final_action.status == "completed"
 
-            # Check PilotEntitlement count
             res_grants = await session.execute(
                 select(PilotEntitlement).where(PilotEntitlement.approval_ref == act_id)
             )
@@ -956,6 +952,26 @@ def test_pilot_grant_concurrent_consumption_atomic():
             assert len(persisted_grants) == 1
             assert persisted_grants[0].grant_id == successes[0].grant_id
 
-    _run_async(_verify_db())
+        # 5. Verify replay attempt is strictly rejected
+        replay_store = PilotEntitlementStore(persistence_path=db_file)
+        replay_rejected = False
+        try:
+            await replay_store.issue_grant_async(
+                admin_user=admin_user,
+                user_id="user_concurrent",
+                tenant_id="tenant_concurrent",
+                capability_id="scada",
+                expires_at=future,
+                approval_ref=act_id,
+            )
+        except PermissionError as replay_err:
+            replay_rejected = True
+            assert "MAKER_CHECKER_VIOLATION" in str(replay_err)
+            assert "has already been consumed" in str(replay_err)
+
+        assert replay_rejected, "Replay attempt on completed approval reference was not rejected!"
+        await test_engine.dispose()
+
+    _run_async(_run_atomic_test())
 
 
