@@ -1,0 +1,132 @@
+[
+  {
+    "capability_id": "load_flow",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794467989",
+    "input_payload_sha256": "3359a8ceee3a8fcb0100a0e22428626c1980ee548649bb56029934a4dbd822ab",
+    "output_sha256": "ec29718fb69f8ab99fb42fe443b77907907564aa742edfac46f9a6306636ae18",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "short_circuit",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468001",
+    "input_payload_sha256": "f4f888cad762db2bd660b6c3117d89a3885ba94ea4f1d7d3a06a21bc18dad7ba",
+    "output_sha256": "569efff26d576524b6a94ae31070ed0efe1aa4a02181d8034842a0d84669fe47",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "arc_flash",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468022",
+    "input_payload_sha256": "53197ce2e71c7849e7c07266e89e1446dfcfeb10bb06449288042bc2eccd55d9",
+    "output_sha256": "7914100a0dc577ef3ec2e3a43260f69cb70d769188dc429de7559fbb828cb202",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "protection_coordination",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468031",
+    "input_payload_sha256": "772815d35074b6e80b332a73a0e825ba33bd7b4346ece96b68cdd92d6519d559",
+    "output_sha256": "b544fbcc91d3055dcd3ee280e1b7db77ed7519c6554ba1e45eabdb01fbbcb64e",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "harmonic_analysis",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468040",
+    "input_payload_sha256": "8346dcbebd0e72c2d5b44a6503c611e4f23e3f44f81f559cab2f5892eaf30500",
+    "output_sha256": "989cda3cf71bd24fd4decfa2e16544810b6335901824459a20ef393caefcee7e",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "optimal_power_flow",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468048",
+    "input_payload_sha256": "2a10718e75202f448f2b82a9e46dd80730cd87cd1a355a85aaef0bffb879e6f4",
+    "output_sha256": "58fddf48af2e37b9c20c53b339a9d636f66a37dd4be6bb1641bb3d33733b3c9b",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "motor_starting",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468056",
+    "input_payload_sha256": "c95ef0d491793d038957d23e8f0753a9f9dd150fb8b909d6809cc6435c79e22b",
+    "output_sha256": "22512f719ddb7aad11dff5bbfc0e09dbb96ba63a66da07a65b40db7457f991ef",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "transient_stability",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468065",
+    "input_payload_sha256": "43203e6d63a436f73f5e3d017d7fddf23d0ba9952313a0b01d9dccf583576172",
+    "output_sha256": "b3f8ee1d6b29dd4d6ecf914c0d130f282328a2defc8ad0a7f2441191850bb66a",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "cable_sizing",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468073",
+    "input_payload_sha256": "0b89c6d1fcc3c3377a6bb3205445be5194ceeae321df1423b5a0b4a34c9a8501",
+    "output_sha256": "ed55b7d3dcf3137363cea0f0a034d842c8d011d3831bb35d85c9d366d144feb8",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "earth_grid",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468081",
+    "input_payload_sha256": "1ca14749ec3654041da7956971f19a8a6dbe653f5d6a9fefcfd969989900eea0",
+    "output_sha256": "7ae7381a2ab1df73057dcf3597d8136f176060be4a484226f89840d3664e176e",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "renewable_integration",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468092",
+    "input_payload_sha256": "0803c0dccaf052532a935c371cb878b446196c045fe965cb586099e167caaa85",
+    "output_sha256": "f3a39ef745096711cea3bb3782f004acfe90fd5e8bc0f8b9c4b9a77845ec66c7",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "battery_storage",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "STUDY-1794468101",
+    "input_payload_sha256": "83d592fdb8a92e5687a55838e1e76b0850b141cab02c4421681bf14498d1dde0",
+    "output_sha256": "89e371a97823d1b05e9d8f2899c358e1ba9012616bf619c8b267f40f5d761eec",
+    "validation_status": "PASS"
+  },
+  {
+    "capability_id": "etap_expert",
+    "direct_http_status": 200,
+    "worker_http_status": 200,
+    "execution_status": "completed",
+    "result_id": "ETAP-EXPERT-1794468114",
+    "input_payload_sha256": "1e4cd6f16275913ee1eb96ffb3b31ed4aee2ba62bad6288083e7239ec2e4c04c",
+    "output_sha256": "ef1e3e2c3944e6d25f3aa3d5f7393c17e11fa51b0f9de657191417e3b7b1fdf1",
+    "validation_status": "PASS"
+  }
+]
