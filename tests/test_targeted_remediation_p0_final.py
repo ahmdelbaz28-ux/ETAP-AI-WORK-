@@ -668,7 +668,18 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
         dec_user="admin_carol",
         dec_role="admin",
         expires_at=future,
+        args_hash=None,
     ):
+        from api.approvals import compute_args_hash
+
+        action_args = {
+            "purpose": purpose,
+            "capability_id": capability_id,
+            "target_user_id": target_user_id,
+            "expires_at": expires_at.isoformat(),
+        }
+        effective_args_hash = args_hash if args_hash is not None else compute_args_hash(action_args)
+
         async with async_session() as session:
             async with session.begin():
                 action = PendingAction(
@@ -676,13 +687,8 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
                     tenant_id=tenant_id,
                     session_id="sess_123",
                     tool=tool,
-                    args={
-                        "purpose": purpose,
-                        "capability_id": capability_id,
-                        "target_user_id": target_user_id,
-                        "expires_at": expires_at.isoformat(),
-                    },
-                    args_hash="hash_abc",
+                    args=action_args,
+                    args_hash=effective_args_hash,
                     risk_class="critical",
                     status=status_val,
                     expires_at=expires_at,
@@ -713,6 +719,19 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
             capability_id="scada",
             expires_at=future,
             approval_ref="non_existent_approval",
+        )
+
+    # 2b. Tampered args hash (integrity violation)
+    act_tampered_args = f"appr_{uuid.uuid4().hex[:10]}"
+    _run_async(_insert_action(act_tampered_args, args_hash="tampered_corrupted_hash"))
+    with pytest.raises(PermissionError, match="MAKER_CHECKER_VIOLATION.*args_hash integrity check failed"):
+        store.issue_grant(
+            admin_user=admin_user,
+            user_id="user_bob",
+            tenant_id="tenant_acme",
+            capability_id="scada",
+            expires_at=future,
+            approval_ref=act_tampered_args,
         )
 
     # 3. Wrong tenant
@@ -757,7 +776,7 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
     # 6. Wrong tool / purpose (unrelated action)
     act_wrong_purpose = f"appr_{uuid.uuid4().hex[:10]}"
     _run_async(_insert_action(act_wrong_purpose, tool="etap_draw", purpose="etap_draw"))
-    with pytest.raises(PermissionError, match="MAKER_CHECKER_VIOLATION.*must be dedicated 'pilot_entitlement_grant'"):
+    with pytest.raises(PermissionError, match="MAKER_CHECKER_VIOLATION.*dedicated.*pilot_entitlement_grant"):
         store.issue_grant(
             admin_user=admin_user,
             user_id="user_bob",
@@ -831,3 +850,112 @@ def test_pilot_grant_dual_control_maker_checker_comprehensive():
             expires_at=future,
             approval_ref=act_valid,
         )
+
+
+def test_pilot_grant_concurrent_consumption_atomic():
+    """Verify atomic single-consumer concurrency guarantee under concurrent transactions.
+
+    GIVEN an approved PendingAction
+    WHEN two grant issuance attempts execute concurrently using the exact same approval
+    THEN exactly one attempt succeeds
+    AND the losing attempt fails with MAKER_CHECKER_VIOLATION
+    AND exactly one PilotGrant is persisted in the database.
+    """
+    import asyncio
+    from api.approvals import compute_args_hash
+    from services.pilot_entitlements import PilotEntitlement
+
+    store = get_pilot_store()
+    admin_user = CurrentUser(
+        user_id="admin_issuer", username="admin_issuer", email="admin@example.com", role="admin", tenant_id="tenant_concurrent"
+    )
+    future = datetime.now(UTC) + timedelta(days=2)
+    act_id = f"appr_concurrent_{uuid.uuid4().hex[:10]}"
+
+    # 1. Prepare one approved PendingAction
+    action_args = {
+        "purpose": "pilot_entitlement_grant",
+        "capability_id": "scada",
+        "target_user_id": "user_concurrent",
+        "expires_at": future.isoformat(),
+    }
+    args_hash = compute_args_hash(action_args)
+
+    async def _setup_action():
+        async with async_session() as session:
+            async with session.begin():
+                action = PendingAction(
+                    id=act_id,
+                    tenant_id="tenant_concurrent",
+                    session_id="sess_concurrent",
+                    tool="pilot_entitlement_grant",
+                    args=action_args,
+                    args_hash=args_hash,
+                    risk_class="critical",
+                    status="approved",
+                    expires_at=future,
+                    requested_by_user_id="engineer_requester",
+                    requested_by_role="engineer",
+                    decided_by_user_id="admin_approver",
+                    decided_by_role="admin",
+                )
+                await session.merge(action)
+
+    _run_async(_setup_action())
+
+    # 2. Execute two grant-issuance attempts concurrently
+    async def _attempt_both():
+        return await asyncio.gather(
+            store.issue_grant_async(
+                admin_user=admin_user,
+                user_id="user_concurrent",
+                tenant_id="tenant_concurrent",
+                capability_id="scada",
+                expires_at=future,
+                approval_ref=act_id,
+            ),
+            store.issue_grant_async(
+                admin_user=admin_user,
+                user_id="user_concurrent",
+                tenant_id="tenant_concurrent",
+                capability_id="scada",
+                expires_at=future,
+                approval_ref=act_id,
+            ),
+            return_exceptions=True,
+        )
+
+    attempts = _run_async(_attempt_both())
+    successes = [res for res in attempts if not isinstance(res, Exception)]
+    failures = [res for res in attempts if isinstance(res, Exception)]
+
+    # 3. Exactly one must succeed, exactly one must fail
+    assert len(successes) == 1, f"Expected exactly 1 success, got {len(successes)}: {successes}"
+    assert len(failures) == 1, f"Expected exactly 1 failure, got {len(failures)}: {failures}"
+
+    err = failures[0]
+    assert isinstance(err, PermissionError), f"Expected PermissionError, got {type(err)}"
+    assert "MAKER_CHECKER_VIOLATION" in str(err)
+    assert ("could not be consumed atomically" in str(err) or "has already been consumed" in str(err))
+
+    # 4. Verify database state after both transactions complete
+    async def _verify_db():
+        from sqlalchemy import select
+
+        async with async_session() as session:
+            # Check PendingAction status
+            res_act = await session.execute(select(PendingAction).where(PendingAction.id == act_id))
+            final_action = res_act.scalar_one()
+            assert final_action.status == "completed"
+
+            # Check PilotEntitlement count
+            res_grants = await session.execute(
+                select(PilotEntitlement).where(PilotEntitlement.approval_ref == act_id)
+            )
+            persisted_grants = res_grants.scalars().all()
+            assert len(persisted_grants) == 1
+            assert persisted_grants[0].grant_id == successes[0].grant_id
+
+    _run_async(_verify_db())
+
+

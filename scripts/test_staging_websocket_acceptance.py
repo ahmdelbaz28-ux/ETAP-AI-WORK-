@@ -132,24 +132,52 @@ async def probe_endpoint_websocket(http_url: str, ws_url: str, label: str) -> Di
             res["error"] = f"WebSocket session interaction error: {exc}"
             return res
 
-        # 5. Verify reused ticket is strictly rejected
+        def _extract_status_code(exc: Exception) -> int | None:
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                code = getattr(resp, "status_code", None)
+                if isinstance(code, int):
+                    return code
+            code = getattr(exc, "status_code", None)
+            if isinstance(code, int):
+                return code
+            msg = str(exc)
+            if "HTTP 403" in msg or "status 403" in msg or "code = 403" in msg:
+                return 403
+            if "HTTP 502" in msg or "status 502" in msg:
+                return 502
+            return None
+
+        # 5. Verify reused ticket is strictly rejected with explicit HTTP 403
         try:
             async with websockets.connect(target_ws_url, open_timeout=5.0):
                 res["reused_ticket_rejected"] = False
                 res["error"] = "Reused ticket was unexpectedly accepted"
-        except (InvalidStatus, Exception) as exc:
-            res["reused_ticket_rejected"] = True
-            res["details"]["reused_ticket_rejection"] = str(exc)
+        except Exception as exc:
+            status_code = _extract_status_code(exc)
+            if status_code == 403:
+                res["reused_ticket_rejected"] = True
+                res["details"]["reused_ticket_rejection"] = f"HTTP 403 Forbidden ({exc})"
+            else:
+                res["reused_ticket_rejected"] = False
+                res["error"] = f"Reused ticket rejection failed: expected HTTP 403, got status={status_code}: {exc}"
+                res["details"]["reused_ticket_rejection"] = f"FAIL (status={status_code}): {exc}"
 
-        # 6. Verify invalid ticket is strictly rejected
+        # 6. Verify invalid ticket is strictly rejected with explicit HTTP 403
         invalid_ws_url = f"{ws_url}/ws/sessions/{session_id}?ticket=invalid_ticket_payload"
         try:
             async with websockets.connect(invalid_ws_url, open_timeout=5.0):
                 res["invalid_ticket_rejected"] = False
                 res["error"] = "Invalid ticket was unexpectedly accepted"
-        except (InvalidStatus, Exception) as exc:
-            res["invalid_ticket_rejected"] = True
-            res["details"]["invalid_ticket_rejection"] = str(exc)
+        except Exception as exc:
+            status_code = _extract_status_code(exc)
+            if status_code == 403:
+                res["invalid_ticket_rejected"] = True
+                res["details"]["invalid_ticket_rejection"] = f"HTTP 403 Forbidden ({exc})"
+            else:
+                res["invalid_ticket_rejected"] = False
+                res["error"] = f"Invalid ticket rejection failed: expected HTTP 403, got status={status_code}: {exc}"
+                res["details"]["invalid_ticket_rejection"] = f"FAIL (status={status_code}): {exc}"
 
     if (
         res["handshake_http_101"]

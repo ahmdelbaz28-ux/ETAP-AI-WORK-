@@ -237,3 +237,104 @@ class TestPolicyFactories:
         policy = make_clearance_policy(name="level_5_required")
         assert policy is not None
         assert isinstance(policy, ABACPolicy)
+
+
+class TestABACMiddlewareInternalKey:
+    """Regression tests for ABAC internal-service key handling in ABACMiddleware."""
+
+    @pytest.fixture
+    def test_app(self, monkeypatch):
+        from starlette.applications import Starlette
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+        from security.abac import ABACMiddleware, create_default_etap_abac_engine
+
+        monkeypatch.setenv("INTERNAL_SERVICE_KEY", "correct-dedicated-internal-key-12345")
+        monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "generic-engineering-key-67890")
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+
+        async def internal_handler(request):
+            return JSONResponse({"status": "internal_ok"})
+
+        async def customer_handler(request):
+            return JSONResponse({"status": "customer_ok"})
+
+        app = Starlette(
+            routes=[
+                Route("/predict/anomaly", internal_handler, methods=["POST"]),
+                Route("/api/v1/studies/run", customer_handler, methods=["POST"]),
+            ]
+        )
+        app.add_middleware(ABACMiddleware)
+        return app
+
+    def test_no_internal_key_denied(self, test_app):
+        from starlette.testclient import TestClient
+        client = TestClient(test_app)
+        res = client.post("/predict/anomaly")
+        assert res.status_code == 401
+        assert "Authorization" in res.json().get("detail", "")
+
+    def test_random_internal_key_denied(self, test_app):
+        from starlette.testclient import TestClient
+        client = TestClient(test_app)
+        res = client.post(
+            "/predict/anomaly",
+            headers={"X-Internal-Service-Key": "random-arbitrary-unauthorized-key"}
+        )
+        assert res.status_code == 401
+        assert "Authorization" in res.json().get("detail", "")
+
+    def test_generic_api_key_does_not_acquire_internal_authorization(self, test_app):
+        from starlette.testclient import TestClient
+        client = TestClient(test_app)
+        res = client.post(
+            "/predict/anomaly",
+            headers={"X-Internal-Service-Key": "generic-engineering-key-67890"}
+        )
+        assert res.status_code == 401
+
+    def test_unconfigured_internal_key_fails_closed(self, monkeypatch):
+        from starlette.applications import Starlette
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+        from starlette.testclient import TestClient
+        from security.abac import ABACMiddleware, create_default_etap_abac_engine
+
+        monkeypatch.delenv("INTERNAL_SERVICE_KEY", raising=False)
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+
+        async def internal_handler(request):
+            return JSONResponse({"status": "internal_ok"})
+
+        app = Starlette(routes=[Route("/predict/anomaly", internal_handler, methods=["POST"])])
+        app.add_middleware(ABACMiddleware)
+        client = TestClient(app)
+
+        res = client.post(
+            "/predict/anomaly",
+            headers={"X-Internal-Service-Key": "some-key"}
+        )
+        assert res.status_code == 401
+
+    def test_correct_dedicated_internal_key_accepted_on_internal_path(self, test_app):
+        from starlette.testclient import TestClient
+        client = TestClient(test_app)
+        res = client.post(
+            "/predict/anomaly",
+            headers={"X-Internal-Service-Key": "correct-dedicated-internal-key-12345"}
+        )
+        assert res.status_code == 200
+        assert res.json() == {"status": "internal_ok"}
+
+    def test_internal_key_cannot_bypass_customer_routes(self, test_app):
+        from starlette.testclient import TestClient
+        client = TestClient(test_app)
+        res = client.post(
+            "/api/v1/studies/run",
+            headers={"X-Internal-Service-Key": "correct-dedicated-internal-key-12345"}
+        )
+        assert res.status_code == 401
+

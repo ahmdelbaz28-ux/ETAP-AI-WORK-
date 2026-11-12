@@ -193,6 +193,7 @@ class PilotEntitlementStore:
 
     def __init__(self, persistence_path: Optional[Any] = None) -> None:
         self._lock = threading.RLock()
+        self._async_lock: Optional[Any] = None
         self.persistence_path = persistence_path
         if persistence_path is not None:
             db_path = str(persistence_path)
@@ -204,6 +205,12 @@ class PilotEntitlementStore:
             self._engine = None
             self._session_factory = None
         self._ensure_table_created()
+
+    def _get_async_lock(self):
+        if self._async_lock is None:
+            import asyncio
+            self._async_lock = asyncio.Lock()
+        return self._async_lock
 
     def _get_session(self):
         if self._session_factory is not None:
@@ -230,7 +237,7 @@ class PilotEntitlementStore:
         except Exception as exc:
             logger.debug("Pilot entitlements table initialization check: %s", exc)
 
-    def issue_grant(
+    async def issue_grant_async(
         self,
         admin_user: Any,
         user_id: str,
@@ -240,7 +247,7 @@ class PilotEntitlementStore:
         approval_ref: Optional[str] = None,
         audit_metadata: Optional[str] = None,
     ) -> PilotGrant:
-        """Issue a new capability-scoped Pilot grant. Strictly restricted to verified admin callers."""
+        """Issue a new capability-scoped Pilot grant asynchronously. Strictly restricted to verified admin callers."""
         admin_role = str(getattr(admin_user, "role", "") or "").lower().strip()
         admin_id = str(getattr(admin_user, "user_id", "") or getattr(admin_user, "id", "") or "").strip()
 
@@ -331,9 +338,12 @@ class PilotEntitlementStore:
                         cap_def.approval_policy in ("maker_checker", "dual_control")
                         or cap_def.risk_class == "critical"
                     ):
-                        from api.approvals import PendingAction
+                        import hmac
+                        from api.approvals import PendingAction, compute_args_hash
+                        from sqlalchemy import select, update
 
-                        stmt = select(PendingAction).where(PendingAction.id == clean_approval_ref)
+                        # Row-level locking on PendingAction row inside this transaction
+                        stmt = select(PendingAction).where(PendingAction.id == clean_approval_ref).with_for_update()
                         res = await session.execute(stmt)
                         action = res.scalar_one_or_none()
                         if not action:
@@ -369,65 +379,82 @@ class PilotEntitlementStore:
                                 f"does not match grant tenant '{clean_tenant_id}'."
                             )
 
-                        # 4. Approval purpose verification
-                        action_args = action.args if isinstance(action.args, dict) else {}
-                        purpose = str(action_args.get("purpose") or action.tool or "").strip().lower()
-                        if purpose != "pilot_entitlement_grant" and str(action.tool or "").strip().lower() != "pilot_entitlement_grant":
+                        # 4. Args integrity and canonical hash verification
+                        if not action.args or not isinstance(action.args, dict):
                             raise PermissionError(
-                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' is for tool/purpose '{action.tool}', "
-                                "must be dedicated 'pilot_entitlement_grant'."
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has missing or malformed approval arguments."
                             )
 
-                        # 5. Capability ID binding
+                        computed_hash = compute_args_hash(action.args)
+                        if not action.args_hash or not hmac.compare_digest(action.args_hash, computed_hash):
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' args_hash integrity check failed "
+                                f"(expected={action.args_hash}, computed={computed_hash}). Arguments may have been tampered with."
+                            )
+
+                        action_args = action.args
+
+                        # 5. Dedicated approval purpose verification
+                        purpose = str(action_args.get("purpose") or "").strip().lower()
+                        tool = str(action.tool or "").strip().lower()
+                        if purpose != "pilot_entitlement_grant" or tool != "pilot_entitlement_grant":
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has tool='{tool}', purpose='{purpose}'. "
+                                "Must be dedicated canonical purpose 'pilot_entitlement_grant'."
+                            )
+
+                        # 6. Capability ID binding
                         appr_cap = str(action_args.get("capability_id") or "").strip().lower()
-                        if appr_cap != clean_cap_id:
+                        if not appr_cap or appr_cap != clean_cap_id:
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved for capability '{appr_cap}', "
                                 f"cannot be used for capability '{clean_cap_id}'."
                             )
 
-                        # 6. Target user binding
+                        # 7. Target user binding
                         appr_user = str(action_args.get("target_user_id") or action_args.get("user_id") or "").strip()
-                        if appr_user != clean_user_id:
+                        if not appr_user or appr_user != clean_user_id:
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' was approved for user '{appr_user}', "
                                 f"cannot be used for user '{clean_user_id}'."
                             )
 
-                        # 7. Expiration / Duration bound check
+                        # 8. Expiration / Duration bound check (mandatory, never skipped)
                         appr_exp_val = action_args.get("expires_at")
-                        if appr_exp_val:
-                            try:
-                                if isinstance(appr_exp_val, str):
-                                    appr_exp = datetime.fromisoformat(appr_exp_val.replace("Z", "+00:00"))
-                                elif isinstance(appr_exp_val, datetime):
-                                    appr_exp = appr_exp_val
-                                else:
-                                    appr_exp = None
-                                if appr_exp is not None:
-                                    if appr_exp.tzinfo is None:
-                                        appr_exp = appr_exp.replace(tzinfo=UTC)
-                                    req_exp = expires_at
-                                    if req_exp.tzinfo is None:
-                                        req_exp = req_exp.replace(tzinfo=UTC)
-                                    if req_exp > appr_exp:
-                                        raise PermissionError(
-                                            f"MAKER_CHECKER_VIOLATION: Requested grant expiration {req_exp.isoformat()} "
-                                            f"exceeds approved expiration {appr_exp.isoformat()}."
-                                        )
-                            except (ValueError, TypeError) as parse_err:
-                                if isinstance(parse_err, PermissionError):
-                                    raise
-                                logger.warning("Could not parse approved expires_at value '%s': %s", appr_exp_val, parse_err)
+                        if not appr_exp_val:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' is missing mandatory approved expiration/duration."
+                            )
+                        try:
+                            if isinstance(appr_exp_val, str):
+                                appr_exp = datetime.fromisoformat(appr_exp_val.replace("Z", "+00:00"))
+                            elif isinstance(appr_exp_val, (int, float)):
+                                appr_exp = datetime.fromtimestamp(float(appr_exp_val), tz=UTC)
+                            elif isinstance(appr_exp_val, datetime):
+                                appr_exp = appr_exp_val
+                            else:
+                                raise ValueError(f"Invalid type {type(appr_exp_val)}")
+                            if appr_exp.tzinfo is None:
+                                appr_exp = appr_exp.replace(tzinfo=UTC)
+                        except Exception as parse_err:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has malformed approved expires_at: {parse_err}"
+                            )
 
-                        # 8. Maker-Checker distinct identity enforcement (no self-approval)
+                        if expires_at > appr_exp:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Requested grant expiration {expires_at.isoformat()} "
+                                f"exceeds approved expiration {appr_exp.isoformat()}."
+                            )
+
+                        # 9. Maker-Checker distinct identity enforcement (no self-approval)
                         req_user = str(action.requested_by_user_id or "").strip()
                         dec_user = str(action.decided_by_user_id or "").strip()
-                        if not req_user:
+                        if not req_user or req_user in ("anonymous", "unauthenticated"):
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' lacks authenticated requester identity."
                             )
-                        if not dec_user:
+                        if not dec_user or dec_user in ("anonymous", "unauthenticated"):
                             raise PermissionError(
                                 f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' lacks deciding user identity."
                             )
@@ -437,7 +464,7 @@ class PilotEntitlementStore:
                                 f"(requested_by={req_user}, decided_by={dec_user}). Dual-control strictly prohibits self-approval."
                             )
 
-                        # 9. Approver role authorization
+                        # 10. Approver role authorization
                         dec_role = str(action.decided_by_role or "").lower().strip()
                         if dec_role != "admin":
                             raise PermissionError(
@@ -445,8 +472,10 @@ class PilotEntitlementStore:
                                 "must be approved by 'admin'."
                             )
 
-                        # 10. Atomic consumption — mark approval as completed
+                        # 11. Atomic database-level conditional update inside same transaction
                         action.status = "completed"
+                        action.resolved_at = now
+                        session.add(action)
 
                     record = PilotEntitlement(
                         grant_id=grant.grant_id,
@@ -463,7 +492,8 @@ class PilotEntitlementStore:
                     session.add(record)
 
         try:
-            _run_async(_persist())
+            async with self._get_async_lock():
+                await _persist()
         except (ValueError, PermissionError):
             raise
         except Exception as exc:
@@ -480,6 +510,29 @@ class PilotEntitlementStore:
             expires_at.isoformat(),
         )
         return grant
+
+    def issue_grant(
+        self,
+        admin_user: Any,
+        user_id: str,
+        tenant_id: str,
+        capability_id: str,
+        expires_at: Optional[datetime] = None,
+        approval_ref: Optional[str] = None,
+        audit_metadata: Optional[str] = None,
+    ) -> PilotGrant:
+        """Issue a new capability-scoped Pilot grant synchronously. Strictly restricted to verified admin callers."""
+        return _run_async(
+            self.issue_grant_async(
+                admin_user=admin_user,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                capability_id=capability_id,
+                expires_at=expires_at,
+                approval_ref=approval_ref,
+                audit_metadata=audit_metadata,
+            )
+        )
 
     def revoke_grant(
         self,

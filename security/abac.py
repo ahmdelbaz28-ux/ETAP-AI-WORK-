@@ -534,12 +534,28 @@ if _HAS_STARLETTE:
             expected_api_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
                 "HF_API_KEY", ""
             )
+            expected_internal_key = os.environ.get("INTERNAL_SERVICE_KEY", "").strip()
+
             has_valid_api_key = bool(
                 incoming_api_key
                 and expected_api_key
-                and hmac.compare_digest(incoming_api_key, expected_api_key)
+                and hmac.compare_digest(incoming_api_key.strip(), expected_api_key.strip())
             )
-            has_internal_key = bool(incoming_internal_key)
+
+            is_internal_service_path = any(
+                path.startswith(prefix)
+                for prefix in (
+                    "/predict/",
+                    "/api/v1/predict/",
+                )
+            )
+
+            has_valid_internal_key = bool(
+                incoming_internal_key
+                and expected_internal_key
+                and is_internal_service_path
+                and hmac.compare_digest(incoming_internal_key.strip(), expected_internal_key)
+            )
 
             if (
                 os.environ.get("AUTH_DISABLED", "").lower() in ("true", "1", "yes")
@@ -547,7 +563,7 @@ if _HAS_STARLETTE:
                 in ("true", "1", "yes")
                 or is_public
                 or has_valid_api_key
-                or has_internal_key
+                or has_valid_internal_key
             ):
                 await self.app(scope, receive, send)
                 return

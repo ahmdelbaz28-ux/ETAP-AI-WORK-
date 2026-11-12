@@ -317,6 +317,9 @@ export default {
 
         const upstreamWs = upstreamResp.webSocket;
         if (!upstreamWs) {
+          const upstreamStatus = (upstreamResp.status >= 400 && upstreamResp.status < 600)
+            ? upstreamResp.status
+            : 502;
           return new Response(
             JSON.stringify({
               error: "UPSTREAM_WEBSOCKET_HANDSHAKE_FAILED",
@@ -324,7 +327,7 @@ export default {
               upstream_status: upstreamResp.status,
             }),
             {
-              status: 502,
+              status: upstreamStatus,
               headers: {
                 "Content-Type": "application/json",
                 "Cache-Control": "no-store",
