@@ -1,24 +1,24 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-11T08:11:46.575719+00:00`
-- **Audit Run End:** `2026-11-11T08:16:44.263676+00:00`
-- **Candidate Release SHA:** `ce9bccabe27dd16423569fd32b049f2c13755c91`
-- **Tested Source Revision (SHA):** `ce9bccabe27dd16423569fd32b049f2c13755c91`
-- **Report Generation Source SHA:** `ce9bccabe27dd16423569fd32b049f2c13755c91`
+- **Audit Run Start:** `2026-11-12T06:51:46.348549+00:00`
+- **Audit Run End:** `2026-11-12T06:56:51.545538+00:00`
+- **Candidate Release SHA:** `eef3c3b4bb6ffd0fd73df47332d262300da6e39a`
+- **Tested Source Revision (SHA):** `eef3c3b4bb6ffd0fd73df47332d262300da6e39a`
+- **Report Generation Source SHA:** `eef3c3b4bb6ffd0fd73df47332d262300da6e39a`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `ce9bccabe27dd16423569fd32b049f2c13755c91`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `ce9bccabe27dd16423569fd32b049f2c13755c91`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `eef3c3b4bb6ffd0fd73df47332d262300da6e39a`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `eef3c3b4bb6ffd0fd73df47332d262300da6e39a`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
-- **Overall Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
+- **Overall Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
 - **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
 
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `ce9bccabe27dd16423569fd32b049f2c13755c91` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `ce9bccabe27dd16423569fd32b049f2c13755c91` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `eef3c3b4bb6ffd0fd73df47332d262300da6e39a` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `eef3c3b4bb6ffd0fd73df47332d262300da6e39a` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -43,10 +43,10 @@
 - **GitHub Actions Status:** `BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED`
 - **GitHub CI Checks Passed:** `False`
 - **Local Substitute Checks Passed:** `True`
-- **CI Gate Waived:** `True`
-- **CI Gate Waiver Scope:** `STAGING_ONLY`
-- **CI Gate Waiver Reason:** `hosted-runner quota is exhausted and no additional spending is authorized`
-- **Effective CI Status:** `OWNER_AUTHORIZED_STAGING_CI_WAIVER`
+- **CI Gate Waived:** `False`
+- **CI Gate Waiver Scope:** `None`
+- **CI Gate Waiver Reason:** `None`
+- **Effective CI Status:** `BLOCKED_EXTERNAL_CI_RUNNER`
 
 ## Definitive Capability Matrix
 
@@ -87,6 +87,11 @@
 - **Platform Capabilities:** `etap_execution` (PILOT COM bridge), `validation` (PRODUCTION, prod_supported=True), `report` (PRODUCTION, prod_supported=True), `anomaly` (INTERNAL, prod_supported=False), `predictive` (INTERNAL, prod_supported=False), `weather` (PILOT, prod_supported=False), `goal_planner` (PRODUCTION, prod_supported=True), `code_guard` (PRODUCTION, prod_supported=True) execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
 
 ## Mandatory Acceptance Gates & Blockers
-- **Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
+- **Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)`
 - **Deployment Identity:** PASSED
 - **Persistent Database:** PASSED
+
+### Active Acceptance Blockers
+- `BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate 9c4c411777 but current candidate release is eef3c3b4bb. Stale E2E evidence cannot satisfy the release gate.`
+- `BLOCKED_E2E_RUNTIME_SHA_MISMATCH: E2E runtime_candidate_sha 9c4c411777 does not match candidate eef3c3b4bb.`
+- `BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)`
