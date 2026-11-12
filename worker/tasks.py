@@ -3,6 +3,7 @@ Celery tasks for executing heavy engineering computations.
 These tasks run asynchronously to prevent blocking the API.
 """
 
+from datetime import UTC, datetime
 import logging
 import os
 import time
