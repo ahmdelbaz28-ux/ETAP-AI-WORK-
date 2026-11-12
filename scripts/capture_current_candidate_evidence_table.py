@@ -94,39 +94,81 @@ def main():
         r_direct = harness._request_with_retry(
             client, "POST", f"{DIRECT_URL}/api/v1/studies/run", idempotent=True, json=req_data, headers=headers, timeout=35.0
         )
-        output_bytes = r_direct.content
-        output_sha256 = hashlib.sha256(output_bytes).hexdigest()
+        direct_output_bytes = r_direct.content
+        direct_output_sha256 = hashlib.sha256(direct_output_bytes).hexdigest()
+
+        if r_direct.status_code == 200:
+            try:
+                direct_json = r_direct.json()
+                direct_success = bool(direct_json.get("success", False))
+                direct_execution_status = direct_json.get("status", "completed" if direct_success else "failed")
+                direct_result_id = str(direct_json.get("reference") or direct_json.get("task_id") or direct_json.get("study_id") or "N/A")
+                direct_data = direct_json.get("results") or direct_json.get("data")
+                direct_val = harness.validate_engineering_output(cap, direct_data)
+                direct_validation_status = "PASS" if (direct_val.get("valid") and direct_execution_status == "completed" and direct_success) else f"FAIL ({direct_val.get('reason')})"
+            except Exception as parse_err:
+                direct_success = False
+                direct_execution_status = "parse_error"
+                direct_result_id = "N/A"
+                direct_validation_status = f"FAIL (json_parse_error: {parse_err})"
+        else:
+            direct_success = False
+            direct_execution_status = "http_error"
+            direct_result_id = "N/A"
+            direct_validation_status = f"FAIL (HTTP {r_direct.status_code})"
 
         # Run on Worker Proxy
         r_worker = harness._request_with_retry(
             client, "POST", f"{WORKER_URL}/api/v1/studies/run", idempotent=True, json=req_data, headers=headers_w, timeout=35.0
         )
+        worker_output_bytes = r_worker.content
+        worker_output_sha256 = hashlib.sha256(worker_output_bytes).hexdigest()
 
-        if r_direct.status_code == 200 and r_worker.status_code == 200:
-            res_json = r_direct.json()
-            exec_status = res_json.get("status", "completed" if res_json.get("success") else "failed")
-            result_id = str(res_json.get("reference") or res_json.get("task_id") or res_json.get("study_id") or "N/A")
-            res_data = res_json.get("results") or res_json.get("data")
-            val = harness.validate_engineering_output(cap, res_data)
-            val_status = "PASS" if val.get("valid") else f"FAIL ({val.get('reason')})"
+        if r_worker.status_code == 200:
+            try:
+                worker_json = r_worker.json()
+                worker_success = bool(worker_json.get("success", False))
+                worker_execution_status = worker_json.get("status", "completed" if worker_success else "failed")
+                worker_result_id = str(worker_json.get("reference") or worker_json.get("task_id") or worker_json.get("study_id") or "N/A")
+                worker_data = worker_json.get("results") or worker_json.get("data")
+                worker_val = harness.validate_engineering_output(cap, worker_data)
+                worker_validation_status = "PASS" if (worker_val.get("valid") and worker_execution_status == "completed" and worker_success) else f"FAIL ({worker_val.get('reason')})"
+            except Exception as parse_err:
+                worker_success = False
+                worker_execution_status = "parse_error"
+                worker_result_id = "N/A"
+                worker_validation_status = f"FAIL (json_parse_error: {parse_err})"
         else:
-            exec_status = "error"
-            result_id = "N/A"
-            val_status = f"FAIL (Direct HTTP {r_direct.status_code}, Worker HTTP {r_worker.status_code})"
+            worker_success = False
+            worker_execution_status = "http_error"
+            worker_result_id = "N/A"
+            worker_validation_status = f"FAIL (HTTP {r_worker.status_code})"
 
         rec = {
             "capability_id": cap,
             "direct_http_status": r_direct.status_code,
+            "direct_execution_status": direct_execution_status,
+            "direct_success": direct_success,
+            "direct_result_id": direct_result_id,
+            "direct_input_payload_sha256": input_sha256,
+            "direct_output_sha256": direct_output_sha256,
+            "direct_validation_status": direct_validation_status,
             "worker_http_status": r_worker.status_code,
-            "execution_status": exec_status,
-            "result_id": result_id,
-            "input_payload_sha256": input_sha256,
-            "output_sha256": output_sha256,
-            "validation_status": val_status,
+            "worker_execution_status": worker_execution_status,
+            "worker_success": worker_success,
+            "worker_result_id": worker_result_id,
+            "worker_input_payload_sha256": input_sha256,
+            "worker_output_sha256": worker_output_sha256,
+            "worker_validation_status": worker_validation_status,
         }
         records.append(rec)
 
-        print(f"{cap:<25} | {r_direct.status_code:<11} | {r_worker.status_code:<11} | {exec_status:<10} | {result_id:<20} | {input_sha256[:10]}... | {output_sha256[:10]}... | {val_status}")
+        print(
+            f"{cap:<25} | "
+            f"D:HTTP={r_direct.status_code} ({direct_execution_status}, {direct_validation_status}) | "
+            f"W:HTTP={r_worker.status_code} ({worker_execution_status}, {worker_validation_status}) | "
+            f"D_hash={direct_output_sha256[:8]}... W_hash={worker_output_sha256[:8]}..."
+        )
 
     with open("docs/current_candidate_13_production_evidence.json", "w", encoding="utf-8") as f:
         json.dump(records, f, indent=2)
