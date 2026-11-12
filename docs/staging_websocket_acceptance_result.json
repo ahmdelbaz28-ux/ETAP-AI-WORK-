@@ -1,7 +1,7 @@
 {
   "suite": "AhmedETAP Staging WebSocket Acceptance Probe",
-  "timestamp": "2026-11-12T11:57:12.374555+00:00",
-  "duration_sec": 30.753,
+  "timestamp": "2026-11-12T14:29:03.332854+00:00",
+  "duration_sec": 29.46,
   "overall_status": "FAIL",
   "endpoints": {
     "direct_origin": {
@@ -20,8 +20,8 @@
         "session_init": {
           "seq": 1,
           "type": "session_init",
-          "session_id": "stg_ws_102da578726d",
-          "ts": "2026-11-12T11:56:51.929295+00:00",
+          "session_id": "stg_ws_ce543895672f",
+          "ts": "2026-11-12T14:28:43.591945+00:00",
           "payload": {
             "status": {
               "connected_clients": 1,
@@ -31,7 +31,7 @@
             "authenticated_as": "0858cee5-7202-41b8-963f-28fbb81d656d"
           }
         },
-        "pong_received": "2026-11-12T11:56:52.358053+00:00",
+        "pong_received": "2026-11-12T14:28:44.135878+00:00",
         "reused_ticket_rejection": "HTTP 403 Forbidden (server rejected WebSocket connection: HTTP 403)",
         "invalid_ticket_rejection": "HTTP 403 Forbidden (server rejected WebSocket connection: HTTP 403)"
       },
@@ -53,8 +53,8 @@
         "session_init": {
           "seq": 1,
           "type": "session_init",
-          "session_id": "stg_ws_72b96583cd99",
-          "ts": "2026-11-12T11:57:07.815013+00:00",
+          "session_id": "stg_ws_44bb8be1344b",
+          "ts": "2026-11-12T14:28:58.202510+00:00",
           "payload": {
             "status": {
               "connected_clients": 1,
@@ -64,7 +64,7 @@
             "authenticated_as": "0858cee5-7202-41b8-963f-28fbb81d656d"
           }
         },
-        "pong_received": "2026-11-12T11:57:08.264865+00:00",
+        "pong_received": "2026-11-12T14:28:58.850666+00:00",
         "reused_ticket_rejection": "FAIL (status=502): server rejected WebSocket connection: HTTP 502",
         "invalid_ticket_rejection": "FAIL (status=502): server rejected WebSocket connection: HTTP 502"
       },
