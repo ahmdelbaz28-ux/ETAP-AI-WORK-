@@ -736,9 +736,9 @@ _ENGINEERING_THREAD_POOL = concurrent.futures.ThreadPoolExecutor(
 )
 
 
-def _sync_build_and_dispatch(study_executor, study_type, system_input, params):
+def _sync_build_and_dispatch(study_executor, study_type, system_input, params, execution_context=None):
     built = _validate_and_build_system(system_input, study_executor)
-    return study_executor._dispatch(study_type, built, params)
+    return study_executor._dispatch(study_type, built, params, execution_context=execution_context)
 
 
 class NativeEngineeringExecutor(IEngineeringExecutor):
@@ -780,9 +780,10 @@ class NativeEngineeringExecutor(IEngineeringExecutor):
                     study_type,
                     system_input,
                     params,
+                    request,
                 )
             else:
-                data = _sync_build_and_dispatch(executor, study_type, system_input, params)
+                data = _sync_build_and_dispatch(executor, study_type, system_input, params, execution_context=request)
         except Exception as exc:
             logger.exception("Native dispatch error for %s: %s", study_type, exc)
             return CanonicalExecutionResult(
