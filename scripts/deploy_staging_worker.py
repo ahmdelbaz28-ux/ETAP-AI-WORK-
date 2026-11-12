@@ -166,6 +166,8 @@ def deploy_staging_worker(
 ) -> Dict[str, Any]:
     """Deploy or verify ahmedetap-staging-proxy with explicit WORKER_BUILD_SHA binding."""
     token = os.environ.get("CLOUDFLARE_API_TOKEN") or os.environ.get("CF_API_TOKEN")
+    if token and (token.startswith("vault:") or token == "[REDACTED]"):
+        token = None
     if not token and not verify_only:
         raise RuntimeError("Missing required environment variable: CLOUDFLARE_API_TOKEN")
     clean_origin = validate_origin_url(origin_url)
