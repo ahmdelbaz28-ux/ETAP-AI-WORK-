@@ -470,6 +470,7 @@ if _HAS_STARLETTE:
                 "/healthz",
                 "/ready",
                 "/readyz",
+                "/version",
                 "/api/health",
                 "/metrics",
                 "/prometheus",
@@ -480,9 +481,14 @@ if _HAS_STARLETTE:
                 "/api/v1/docs",
                 "/api/v1/redoc",
                 "/api/v1/openapi.json",
+                "/api/v1/version",
+                "/api/v1/info",
                 "/api/v1/csrf",
                 "/api/v1/csrf/token",
                 "/api/v1/auth",
+                "/assets",
+                "/static",
+                "/favicon",
             ]
 
         def add_policy(self, policy: ABACPolicy) -> None:
@@ -524,8 +530,17 @@ if _HAS_STARLETTE:
 
             # Skip public paths, test mode (AUTH_DISABLED), or requests with valid X-API-Key
             path = scope.get("path") or request.url.path
-            is_public = path == "/" or any(
-                path.startswith(prefix) for prefix in self._public_paths if prefix != "/"
+            is_internal_service_path = any(
+                path.startswith(prefix)
+                for prefix in (
+                    "/predict/",
+                    "/api/v1/predict/",
+                )
+            )
+            is_public = (
+                path == "/"
+                or (not path.startswith("/api/") and not path.startswith("/predict/"))
+                or any(path.startswith(prefix) for prefix in self._public_paths if prefix != "/")
             )
             incoming_api_key = request.headers.get("x-api-key") or request.headers.get("X-API-Key")
             incoming_internal_key = (
@@ -539,15 +554,8 @@ if _HAS_STARLETTE:
             has_valid_api_key = bool(
                 incoming_api_key
                 and expected_api_key
+                and not is_internal_service_path
                 and hmac.compare_digest(incoming_api_key.strip(), expected_api_key.strip())
-            )
-
-            is_internal_service_path = any(
-                path.startswith(prefix)
-                for prefix in (
-                    "/predict/",
-                    "/api/v1/predict/",
-                )
             )
 
             has_valid_internal_key = bool(
@@ -557,13 +565,31 @@ if _HAS_STARLETTE:
                 and hmac.compare_digest(incoming_internal_key.strip(), expected_internal_key)
             )
 
+            if is_internal_service_path:
+                if has_valid_internal_key:
+                    await self.app(scope, receive, send)
+                    return
+                if path.startswith("/api/v1/predict/") and incoming_internal_key and not expected_internal_key:
+                    response = JSONResponse(
+                        status_code=503,
+                        content={"detail": "INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured."},
+                    )
+                    await response(scope, receive, send)
+                    return
+                if incoming_api_key or incoming_internal_key:
+                    response = JSONResponse(
+                        status_code=401,
+                        content={"detail": "Authorization failed: INVALID_INTERNAL_CREDENTIALS: Dedicated internal service key required."},
+                    )
+                    await response(scope, receive, send)
+                    return
+
             if (
                 os.environ.get("AUTH_DISABLED", "").lower() in ("true", "1", "yes")
                 or os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").lower()
                 in ("true", "1", "yes")
                 or is_public
                 or has_valid_api_key
-                or has_valid_internal_key
             ):
                 await self.app(scope, receive, send)
                 return

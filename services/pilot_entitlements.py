@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, select
+from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, UniqueConstraint, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,6 +67,7 @@ class PilotEntitlement(Base):
         CheckConstraint("length(user_id) > 0", name="chk_pilot_grant_user_nonempty"),
         CheckConstraint("length(tenant_id) > 0", name="chk_pilot_grant_tenant_nonempty"),
         CheckConstraint("length(capability_id) > 0", name="chk_pilot_grant_cap_nonempty"),
+        UniqueConstraint("approval_ref", name="uq_pilot_entitlements_approval_ref"),
         Index("ix_pilot_entitlements_lookup", "tenant_id", "user_id", "capability_id"),
         Index("ix_pilot_entitlements_expires_at", "expires_at"),
         Index("ix_pilot_entitlements_revoked_at", "revoked_at"),
@@ -473,9 +474,25 @@ class PilotEntitlementStore:
                             )
 
                         # 11. Atomic database-level conditional update inside same transaction
+                        update_stmt = (
+                            update(PendingAction)
+                            .where(
+                                PendingAction.id == clean_approval_ref,
+                                PendingAction.status == "approved",
+                                PendingAction.args_hash == action.args_hash,
+                            )
+                            .values(
+                                status="completed",
+                                resolved_at=now,
+                            )
+                        )
+                        update_res = await session.execute(update_stmt)
+                        if update_res.rowcount != 1:
+                            raise PermissionError(
+                                f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has already been consumed."
+                            )
                         action.status = "completed"
                         action.resolved_at = now
-                        session.add(action)
 
                     record = PilotEntitlement(
                         grant_id=grant.grant_id,
@@ -492,8 +509,7 @@ class PilotEntitlementStore:
                     session.add(record)
 
         try:
-            async with self._get_async_lock():
-                await _persist()
+            await _persist()
         except (ValueError, PermissionError):
             raise
         except Exception as exc:
