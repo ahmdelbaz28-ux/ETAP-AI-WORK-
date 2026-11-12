@@ -1,8 +1,8 @@
 {
   "suite": "AhmedETAP Staging WebSocket Acceptance Probe",
-  "timestamp": "2026-11-12T07:02:43.083180+00:00",
-  "duration_sec": 28.663,
-  "overall_status": "PASS",
+  "timestamp": "2026-11-12T11:57:12.374555+00:00",
+  "duration_sec": 30.753,
+  "overall_status": "FAIL",
   "endpoints": {
     "direct_origin": {
       "label": "Direct Space Origin",
@@ -20,8 +20,8 @@
         "session_init": {
           "seq": 1,
           "type": "session_init",
-          "session_id": "stg_ws_b0cf3e5bc295",
-          "ts": "2026-11-12T07:02:24.245275+00:00",
+          "session_id": "stg_ws_102da578726d",
+          "ts": "2026-11-12T11:56:51.929295+00:00",
           "payload": {
             "status": {
               "connected_clients": 1,
@@ -31,9 +31,9 @@
             "authenticated_as": "0858cee5-7202-41b8-963f-28fbb81d656d"
           }
         },
-        "pong_received": "2026-11-12T07:02:24.790397+00:00",
-        "reused_ticket_rejection": "server rejected WebSocket connection: HTTP 403",
-        "invalid_ticket_rejection": "server rejected WebSocket connection: HTTP 403"
+        "pong_received": "2026-11-12T11:56:52.358053+00:00",
+        "reused_ticket_rejection": "HTTP 403 Forbidden (server rejected WebSocket connection: HTTP 403)",
+        "invalid_ticket_rejection": "HTTP 403 Forbidden (server rejected WebSocket connection: HTTP 403)"
       },
       "error": null
     },
@@ -41,20 +41,20 @@
       "label": "Cloudflare Worker Proxy",
       "http_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
       "ws_url": "wss://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-      "status": "PASS",
+      "status": "FAIL",
       "handshake_http_101": true,
       "session_init_received": true,
       "ping_pong_verified": true,
-      "reused_ticket_rejected": true,
-      "invalid_ticket_rejected": true,
+      "reused_ticket_rejected": false,
+      "invalid_ticket_rejected": false,
       "clean_close": true,
       "details": {
         "ticket_ttl": 60,
         "session_init": {
           "seq": 1,
           "type": "session_init",
-          "session_id": "stg_ws_14d88376ee98",
-          "ts": "2026-11-12T07:02:38.610162+00:00",
+          "session_id": "stg_ws_72b96583cd99",
+          "ts": "2026-11-12T11:57:07.815013+00:00",
           "payload": {
             "status": {
               "connected_clients": 1,
@@ -64,11 +64,11 @@
             "authenticated_as": "0858cee5-7202-41b8-963f-28fbb81d656d"
           }
         },
-        "pong_received": "2026-11-12T07:02:38.958338+00:00",
-        "reused_ticket_rejection": "server rejected WebSocket connection: HTTP 502",
-        "invalid_ticket_rejection": "server rejected WebSocket connection: HTTP 502"
+        "pong_received": "2026-11-12T11:57:08.264865+00:00",
+        "reused_ticket_rejection": "FAIL (status=502): server rejected WebSocket connection: HTTP 502",
+        "invalid_ticket_rejection": "FAIL (status=502): server rejected WebSocket connection: HTTP 502"
       },
-      "error": null
+      "error": "Invalid ticket rejection failed: expected HTTP 403, got status=502: server rejected WebSocket connection: HTTP 502"
     }
   }
 }
