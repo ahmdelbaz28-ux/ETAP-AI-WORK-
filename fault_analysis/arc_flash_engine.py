@@ -648,16 +648,19 @@ class ArcFlashEngine:
         t = arc_duration_sec
         D = working_distance_mm
 
-        # Ralph Lee method for incident energy (cal/cm^2) per IEEE 1584 Annex D
-        E = (2.142e6 * V * Ibf * t) / (D**2)
+        # Ralph Lee method for incident energy per IEEE 1584 Annex D / Lee (1982).
+        # Formula yields Joules/cm^2: E_J_cm2 = (2.142e6 * V * Ibf * t) / (D**2)
+        # Canonical conversion to cal/cm^2: 1 cal = 4.184 J => E_cal_cm2 = E_J_cm2 / 4.184
+        E_joules_cm2 = (2.142e6 * V * Ibf * t) / (D**2)
+        E_cal_cm2 = E_joules_cm2 / 4.184
 
-        # Arc flash boundary (mm) where incident energy = 1.2 cal/cm^2
+        # Arc flash boundary (mm) where incident energy = 1.2 cal/cm^2 (= 5.0208 J/cm^2)
         d_boundary = (
-            ((2.142e6 * V * Ibf * t) / 1.2) ** 0.5
-        )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
+            ((2.142e6 * V * Ibf * t) / (1.2 * 4.184)) ** 0.5
+        )  # NOSONAR physics/engineering notation
 
         try:
-            ppe_level, ppe_description = ArcFlashEngine.determine_ppe_level(E)
+            ppe_level, ppe_description = ArcFlashEngine.determine_ppe_level(E_cal_cm2)
         except ValueError as err:
             ppe_level = "REJECTED"
             ppe_description = str(err)
@@ -668,9 +671,9 @@ class ArcFlashEngine:
         iarc_reduced = float(bolted_fault_current_ka)
 
         return ArcFlashResult(
-            incident_energy_cal_cm2=round(E, 4),
-            incident_energy_at_full_arc_current=round(E, 4),
-            incident_energy_at_reduced_arc_current=round(E, 4),
+            incident_energy_cal_cm2=round(E_cal_cm2, 4),
+            incident_energy_at_full_arc_current=round(E_cal_cm2, 4),
+            incident_energy_at_reduced_arc_current=round(E_cal_cm2, 4),
             arc_flash_boundary_mm=round(d_boundary, 1),
             arc_flash_boundary_in=round(d_boundary / 25.4, 1),
             arc_current_ka=round(iarc, 4),

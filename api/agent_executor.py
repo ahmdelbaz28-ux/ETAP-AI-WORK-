@@ -485,10 +485,12 @@ async def submit_plan(
         )
 
         rag = get_rag_retriever()
+        effective_tenant = str(getattr(plan, "tenant_id", None) or (plan.args or {}).get("tenant_id") or "default")
         historical = await rag.retrieve(
             query=str((plan.args or {}).get("goal", "")),
             system_context=(plan.args or {}).get("system"),
             agent_handle=canonical,
+            tenant_id=effective_tenant,
         )
         # Attach to plan for downstream use
         if historical:
@@ -561,10 +563,12 @@ async def submit_plan(
 
         if is_feature_enabled("token_governance"):
             rag = get_rag_retriever()
+            effective_tenant = str(raw_args.get("tenant_id") or "default")
             rag_results = await rag.retrieve(
                 query=str(raw_args),
                 system_context=raw_args,
                 agent_handle=canonical,
+                tenant_id=effective_tenant,
             )
             if rag_results:
                 response_payload["historical_context"] = [r.to_dict() for r in rag_results]

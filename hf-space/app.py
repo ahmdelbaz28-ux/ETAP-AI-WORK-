@@ -115,6 +115,18 @@ async def lifespan(_app: FastAPI):
     )
     logger.info("Active agents: %d", AGENT_COUNT)
 
+    # STEP 0: Multi-worker / Redis state topology guard
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    if not redis_url:
+        workers = os.environ.get("WEB_CONCURRENCY") or os.environ.get("WORKERS")
+        if workers and int(workers) > 1:
+            raise RuntimeError(
+                f"Multi-worker execution ({workers} workers) is not supported without REDIS_URL. "
+                "In-memory state and rate limits cannot be coordinated across workers. "
+                "Either provide REDIS_URL or run with 1 worker."
+            )
+        logger.info("HF Space runtime starting with single-worker / in-memory state backend")
+
     # STEP 1: Centralized Environment & Security Configuration Check (FIRST!)
     # Fails closed immediately before any database engine initialization, connection, init_db, or migration.
     await _startup_auth_fail_closed_check()
@@ -1296,20 +1308,39 @@ async def websocket_dual_control_approve(websocket: WebSocket):
         reject_request,
     )
 
-    # Auth via query param token — fail closed per FIX-10
+    # Auth via query param token — support JWT access token or ENGINEERING_SERVICE_API_KEY
     token = websocket.query_params.get("token", "")
-    expected = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
-    if not expected:
-        logger.error("Dual-control WS rejected: ENGINEERING_SERVICE_API_KEY not configured")
-        await websocket.close(code=1011, reason="Server authentication not configured")
-        return
-    if not hmac.compare_digest(token, expected):
-        logger.warning("Dual-control WS rejected: invalid or missing token")
-        await websocket.close(code=4001, reason="Invalid or missing token")
+    if not token:
+        logger.warning("Dual-control WS rejected: missing token query param")
+        await websocket.close(code=4001, reason="Missing token query param")
         return
 
+    verified_user_id = ""
+    verified_role = ""
+
+    # Check if token is a valid JWT access token
+    jwt_authenticated = False
+    try:
+        from api.dependencies import _validate_jwt_access_token
+        payload = await _validate_jwt_access_token(token, require_sub=True)
+        verified_user_id = str(payload.get("sub", "")).strip()
+        verified_role = str(payload.get("role", "")).strip()
+        if not verified_user_id or verified_role not in ("admin", "engineer", "checker"):
+            await websocket.close(code=4003, reason="Insufficient permissions for approval")
+            return
+        jwt_authenticated = True
+    except Exception:
+        jwt_authenticated = False
+
+    if not jwt_authenticated:
+        expected = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
+        if not expected or not hmac.compare_digest(token, expected):
+            logger.warning("Dual-control WS rejected: invalid token")
+            await websocket.close(code=4001, reason="Invalid token")
+            return
+
     await websocket.accept()
-    logger.info("Dual-control WS client connected")
+    logger.info("Dual-control WS client connected (user=%s, role=%s)", verified_user_id or "service", verified_role or "service")
     try:
         while True:
             raw = await websocket.receive_text()
@@ -1324,15 +1355,23 @@ async def websocket_dual_control_approve(websocket: WebSocket):
                 pending = get_pending_approvals()
                 await websocket.send_json({"type": "pending_list", "data": pending})
             elif action == "approve":
+                approver = verified_user_id if verified_user_id else str(msg.get("approver_id", "")).strip()
+                if not approver:
+                    await websocket.send_json({"type": "error", "message": "approver_id required"})
+                    continue
                 result = approve_request(
                     msg.get("request_id", ""),
-                    msg.get("approver_id", ""),
+                    approver,
                 )
                 await websocket.send_json({"type": "approve_result", "data": result})
             elif action == "reject":
+                rejector = verified_user_id if verified_user_id else str(msg.get("rejector_id", "")).strip()
+                if not rejector:
+                    await websocket.send_json({"type": "error", "message": "rejector_id required"})
+                    continue
                 result = reject_request(
                     msg.get("request_id", ""),
-                    msg.get("rejector_id", ""),
+                    rejector,
                     msg.get("reason", ""),
                 )
                 await websocket.send_json({"type": "reject_result", "data": result})

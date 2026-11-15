@@ -411,25 +411,19 @@ class StudyEngine:
         incident_energy_cal_cm2 = result.incident_energy_cal_cm2
         boundary_mm = result.arc_flash_boundary_mm
 
-        cat_int, cat_desc = classify_nfpa70e_ppe(incident_energy_cal_cm2)
-        if cat_int == -1:
-            ppe_category = "Dangerous (> 40 cal/cm²)"
-            ppe_level = "DANGER"
-        elif cat_int == 0:
-            ppe_category = "Category 0 (No PPE)"
-            ppe_level = "0"
-        else:
-            ppe_category = f"Category {cat_int}"
-            ppe_level = str(cat_int)
-
+        # Engineering safety guard: block certified PPE category determination from
+        # simplified educational model (IEEE 1584 Track-2 / Annex D approximation).
+        # Field PPE selection requires fully certified engineering study.
         return {
             "incident_energy_cal_cm2": round(incident_energy_cal_cm2, 2),
             "arc_flash_boundary_mm": round(boundary_mm, 1),
-            "ppe_category": ppe_category,
-            "ppe_level": ppe_level,
+            "ppe_category": "NOT_EVALUATED (Simplified Educational Model)",
+            "ppe_level": "NOT_EVALUATED",
             "working_distance_mm": working_distance_mm,
-            "standard": "IEEE 1584-2018",
+            "standard": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+            "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
             "method": result.method,
+            "warning": "Simplified Annex D educational model. Not certified for industrial hazard labeling or PPE selection.",
         }, []
 
     async def _run_cable_sizing(

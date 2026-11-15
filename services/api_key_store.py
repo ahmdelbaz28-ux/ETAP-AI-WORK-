@@ -57,6 +57,7 @@ import hashlib
 import ipaddress
 import logging
 import os
+import socket
 import sqlite3
 import threading
 from dataclasses import dataclass
@@ -165,7 +166,7 @@ def validate_provider_base_url(base_url: str) -> str:
     unchecked URL is a server-side request forgery vector. This rejects
     non-HTTP schemes, hostless URLs, loopback / metadata hosts and — unless
     ``PROVIDER_BASE_URL_ALLOW_PRIVATE`` is explicitly enabled — private,
-    loopback, link-local, reserved and multicast IP literals.
+    loopback, link-local, reserved and multicast IP literals and DNS addresses.
 
     Raises:
         ValueError: when the URL is unusable or points at a blocked host.
@@ -181,7 +182,12 @@ def validate_provider_base_url(base_url: str) -> str:
     hostname = (parsed.hostname or "").strip().lower()
     if not hostname:
         raise ValueError("The base URL must contain a host name.")
-    if hostname in BLOCKED_PROVIDER_HOSTS or hostname.endswith(".localhost"):
+    if (
+        hostname in BLOCKED_PROVIDER_HOSTS
+        or hostname.endswith(".localhost")
+        or hostname.endswith(".local")
+        or hostname.endswith(".internal")
+    ):
         raise ValueError("The base URL must not point at a local or metadata host.")
 
     allow_private = os.environ.get(
@@ -204,6 +210,27 @@ def validate_provider_base_url(base_url: str) -> str:
             raise ValueError(
                 "The base URL must not point at a private, loopback or link-local address.",
             )
+    elif ip is None and not allow_private:
+        # Hostname is a domain name: resolve DNS to prevent DNS rebinding / SSRF
+        try:
+            addr_info = socket.getaddrinfo(hostname, None)
+            for _, _, _, _, sockaddr in addr_info:
+                resolved_ip_str = sockaddr[0]
+                resolved_ip = ipaddress.ip_address(resolved_ip_str)
+                if (
+                    resolved_ip.is_private
+                    or resolved_ip.is_loopback
+                    or resolved_ip.is_link_local
+                    or resolved_ip.is_reserved
+                    or resolved_ip.is_multicast
+                    or resolved_ip.is_unspecified
+                ):
+                    raise ValueError(
+                        f"The base URL resolves to a private or loopback address ({resolved_ip})."
+                    )
+        except socket.gaierror:
+            # In isolated/offline environments without network, allow valid domain names
+            logger.debug("DNS resolution for %s failed (offline/test environment)", hostname)
 
     return url.rstrip("/")
 
@@ -220,6 +247,8 @@ class APIKeyConfig:
     base_url: str | None = None
     model_name: str | None = None
     is_active: bool = True
+    tenant_id: str = "default"
+    user_id: str = "default"
     created_at: str | None = None
     updated_at: str | None = None
 
@@ -233,6 +262,8 @@ class APIKeyConfig:
             "base_url": self.base_url,
             "model_name": self.model_name,
             "is_active": self.is_active,
+            "tenant_id": self.tenant_id,
+            "user_id": self.user_id,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -369,23 +400,69 @@ class APIKeyStore:
     # ─── Database setup ────────────────────────────────────────────────────
 
     def _init_db(self) -> None:
-        """Create the api_keys table if it doesn't exist."""
+        """Create or migrate the api_keys table with tenant and user scoping."""
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS api_keys (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    provider TEXT UNIQUE NOT NULL,
-                    encrypted_key TEXT NOT NULL,
-                    base_url TEXT,
-                    model_name TEXT,
-                    is_active BOOLEAN DEFAULT 1,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+            cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='api_keys'")
+            table_exists = cur.fetchone() is not None
+            if not table_exists:
+                conn.execute(
+                    """
+                    CREATE TABLE api_keys (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        provider TEXT NOT NULL,
+                        tenant_id TEXT NOT NULL DEFAULT 'default',
+                        user_id TEXT NOT NULL DEFAULT 'default',
+                        encrypted_key TEXT NOT NULL,
+                        base_url TEXT,
+                        model_name TEXT,
+                        is_active BOOLEAN DEFAULT 1,
+                        is_platform BOOLEAN DEFAULT 0,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        UNIQUE(tenant_id, user_id, provider)
+                    )
+                    """
                 )
-                """,
-            )
+            else:
+                cur = conn.execute("PRAGMA table_info(api_keys)")
+                cols = {row[1] for row in cur.fetchall()}
+                cur = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_keys'")
+                row = cur.fetchone()
+                table_sql = (row[0] if row else "").lower()
+                needs_rebuild = "provider text unique" in table_sql or "tenant_id" not in cols or "user_id" not in cols
+                if needs_rebuild:
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS api_keys_new (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            provider TEXT NOT NULL,
+                            tenant_id TEXT NOT NULL DEFAULT 'default',
+                            user_id TEXT NOT NULL DEFAULT 'default',
+                            encrypted_key TEXT NOT NULL,
+                            base_url TEXT,
+                            model_name TEXT,
+                            is_active BOOLEAN DEFAULT 1,
+                            is_platform BOOLEAN DEFAULT 0,
+                            created_at TEXT NOT NULL,
+                            updated_at TEXT NOT NULL,
+                            UNIQUE(tenant_id, user_id, provider)
+                        )
+                        """
+                    )
+                    src_tenant = "tenant_id" if "tenant_id" in cols else "'default'"
+                    src_user = "user_id" if "user_id" in cols else "'default'"
+                    src_platform = "is_platform" if "is_platform" in cols else "0"
+                    conn.execute(
+                        f"""
+                        INSERT OR IGNORE INTO api_keys_new (id, provider, tenant_id, user_id, encrypted_key, base_url, model_name, is_active, is_platform, created_at, updated_at)
+                        SELECT id, provider, {src_tenant}, {src_user}, encrypted_key, base_url, model_name, is_active, {src_platform}, created_at, updated_at
+                        FROM api_keys
+                        """
+                    )
+                    conn.execute("DROP TABLE api_keys")
+                    conn.execute("ALTER TABLE api_keys_new RENAME TO api_keys")
+
             conn.commit()
             conn.close()
 
@@ -398,8 +475,11 @@ class APIKeyStore:
         base_url: str | None = None,
         model_name: str | None = None,
         is_active: bool = True,
+        tenant_id: str = "default",
+        user_id: str = "default",
+        is_platform: bool = False,
     ) -> bool:
-        """Save or update an API key.
+        """Save or update an API key scoped by tenant and user.
 
         Args:
             provider: Union['openai', 'gemini'] | 'anthropic'
@@ -407,6 +487,9 @@ class APIKeyStore:
             base_url: optional custom endpoint URL
             model_name: optional model name override
             is_active: whether this key should be used
+            tenant_id: tenant identifier
+            user_id: user identifier
+            is_platform: whether this is a platform-level fallback key
 
         Returns:
             True if saved successfully.
@@ -417,6 +500,9 @@ class APIKeyStore:
             raise ValueError(
                 f"Unsupported provider '{provider}'. Must be one of: {sorted(supported)}",
             )
+
+        eff_tenant = str(tenant_id or "default").strip()
+        eff_user = str(user_id or "default").strip()
 
         normalized_base_url = (base_url or "").strip()
         if normalized_base_url:
@@ -435,40 +521,54 @@ class APIKeyStore:
             conn = sqlite3.connect(str(self.db_path))
             conn.execute(
                 """
-                INSERT INTO api_keys (provider, encrypted_key, base_url, model_name, is_active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(provider) DO UPDATE SET
+                INSERT INTO api_keys (provider, tenant_id, user_id, encrypted_key, base_url, model_name, is_active, is_platform, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(tenant_id, user_id, provider) DO UPDATE SET
                     encrypted_key = excluded.encrypted_key,
                     base_url = excluded.base_url,
                     model_name = excluded.model_name,
                     is_active = excluded.is_active,
+                    is_platform = excluded.is_platform,
                     updated_at = excluded.updated_at
                 """,
-                (provider, encrypted, normalized_base_url or None, model_name, is_active, now, now),
+                (provider, eff_tenant, eff_user, encrypted, normalized_base_url or None, model_name, is_active, is_platform, now, now),
             )
             conn.commit()
             conn.close()
 
-        logger.info("API key saved for provider '%s' (active=%s)", provider, is_active)
+        logger.info("API key saved for provider '%s' (tenant=%s, user=%s, active=%s)", provider, eff_tenant, eff_user, is_active)
         return True
 
-    def get_key(self, provider: str) -> APIKeyConfig | None:
-        """Retrieve a decrypted API key configuration.
-
-        Args:
-            provider: Union['openai', 'gemini'] | 'anthropic'
-
-        Returns:
-            APIKeyConfig with decrypted api_key, or None if not found/inactive.
-        """
+    def get_key(
+        self,
+        provider: str,
+        tenant_id: str = "default",
+        user_id: str | None = None,
+    ) -> APIKeyConfig | None:
+        """Retrieve a decrypted API key configuration scoped by tenant and user."""
         provider = provider.lower().strip()
+        eff_tenant = str(tenant_id or "default").strip()
+        eff_user = str(user_id or "default").strip() if user_id else None
+
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
             conn.row_factory = sqlite3.Row
-            row = conn.execute(
-                "SELECT * FROM api_keys WHERE provider = ? AND is_active = 1",
-                (provider,),
-            ).fetchone()
+            row = None
+            if eff_user:
+                row = conn.execute(
+                    "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = ? AND user_id = ? AND is_active = 1",
+                    (provider, eff_tenant, eff_user),
+                ).fetchone()
+            if not row:
+                row = conn.execute(
+                    "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = ? AND user_id = 'default' AND is_active = 1",
+                    (provider, eff_tenant),
+                ).fetchone()
+            if not row and eff_tenant != "default":
+                row = conn.execute(
+                    "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = 'default' AND is_active = 1",
+                    (provider,),
+                ).fetchone()
             conn.close()
 
         if not row:
@@ -485,25 +585,39 @@ class APIKeyStore:
             base_url=row["base_url"],
             model_name=row["model_name"],
             is_active=bool(row["is_active"]),
+            tenant_id=row["tenant_id"],
+            user_id=row["user_id"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
 
-    def get_all_keys(self) -> dict[str, dict]:
-        """Get all stored API keys (masked, for frontend display).
-
-        Returns dict keyed by provider name, with masked keys.
-        """
+    def get_all_keys(
+        self,
+        tenant_id: str = "default",
+        user_id: str | None = None,
+    ) -> dict[str, dict]:
+        """Get all stored API keys (masked) visible to tenant and user."""
         result: dict[str, dict] = {}
+        eff_tenant = str(tenant_id or "default").strip()
+        eff_user = str(user_id or "default").strip() if user_id else None
+
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
             conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT * FROM api_keys").fetchall()
+            if eff_user:
+                rows = conn.execute(
+                    "SELECT * FROM api_keys WHERE tenant_id = ? AND (user_id = ? OR user_id = 'default')",
+                    (eff_tenant, eff_user),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM api_keys WHERE tenant_id = ?",
+                    (eff_tenant,),
+                ).fetchall()
             conn.close()
 
         for row in rows:
             provider = row["provider"]
-            # Decrypt to get masking
             decrypted = self._decrypt(row["encrypted_key"])
             config = APIKeyConfig(
                 provider=provider,
@@ -511,6 +625,8 @@ class APIKeyStore:
                 base_url=row["base_url"],
                 model_name=row["model_name"],
                 is_active=bool(row["is_active"]),
+                tenant_id=row["tenant_id"],
+                user_id=row["user_id"],
                 created_at=row["created_at"],
                 updated_at=row["updated_at"],
             )
@@ -518,40 +634,53 @@ class APIKeyStore:
 
         return result
 
-    def delete_key(self, provider: str) -> bool:
-        """Delete an API key.
-
-        Args:
-            provider: Union['openai', 'gemini'] | 'anthropic'
-
-        Returns:
-            True if deleted, False if not found.
-        """
+    def delete_key(
+        self,
+        provider: str,
+        tenant_id: str = "default",
+        user_id: str = "default",
+    ) -> bool:
+        """Delete an API key for a specific tenant and user."""
         provider = provider.lower().strip()
+        eff_tenant = str(tenant_id or "default").strip()
+        eff_user = str(user_id or "default").strip()
+
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
-            cursor = conn.execute("DELETE FROM api_keys WHERE provider = ?", (provider,))
+            cursor = conn.execute(
+                "DELETE FROM api_keys WHERE provider = ? AND tenant_id = ? AND user_id = ?",
+                (provider, eff_tenant, eff_user),
+            )
             conn.commit()
             deleted = cursor.rowcount > 0
             conn.close()
 
         if deleted:
-            logger.info("API key deleted for provider '%s'", provider)
+            logger.info("API key deleted for provider '%s' (tenant=%s, user=%s)", provider, eff_tenant, eff_user)
         return deleted
 
-    def set_active(self, provider: str, is_active: bool) -> bool:
-        """Enable or disable a key without deleting it."""
+    def set_active(
+        self,
+        provider: str,
+        is_active: bool,
+        tenant_id: str = "default",
+        user_id: str = "default",
+    ) -> bool:
+        """Enable or disable a key for a specific tenant and user."""
         provider = provider.lower().strip()
+        eff_tenant = str(tenant_id or "default").strip()
+        eff_user = str(user_id or "default").strip()
         now = datetime.now(UTC).isoformat()
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
             cursor = conn.execute(
-                "UPDATE api_keys SET is_active = ?, updated_at = ? WHERE provider = ?",
-                (is_active, now, provider),
+                "UPDATE api_keys SET is_active = ?, updated_at = ? WHERE provider = ? AND tenant_id = ? AND user_id = ?",
+                (is_active, now, provider, eff_tenant, eff_user),
             )
             conn.commit()
             updated = cursor.rowcount > 0
             conn.close()
+        return updated
         return updated
 
     def health_check(self) -> dict:

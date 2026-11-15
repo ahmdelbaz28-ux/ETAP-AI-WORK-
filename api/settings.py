@@ -67,7 +67,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from api.dependencies import get_api_key
+from api.dependencies import (
+    CurrentUser,
+    get_api_key,
+    get_optional_current_user_from_header,
+)
 from services.api_key_store import APIKeyStore, api_key_store
 
 _SAFE_LOG_RE = _re_for_log.compile(r"[\x00-\x1f\x7f]")
@@ -178,12 +182,13 @@ ROTATABLE_PROVIDER_KEYS: frozenset[str] = frozenset(
 @router.get("/keys")
 async def list_keys(
     _: ApiKeyDep,
-) -> (
-    JSONResponse
-):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-    """List all stored API keys (masked — never returns plaintext)."""
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> JSONResponse:
+    """List all stored API keys (masked — never returns plaintext) scoped to tenant/user."""
     try:
-        keys = api_key_store.get_all_keys()
+        tenant_id = current_user.tenant_id if current_user else "default"
+        user_id = current_user.user_id if current_user else None
+        keys = api_key_store.get_all_keys(tenant_id=tenant_id, user_id=user_id)
         return JSONResponse(
             content={
                 "success": True,
@@ -205,19 +210,21 @@ async def list_keys(
 
 @router.get("/keys/{provider}")
 async def get_key(
-    provider: str, _: ApiKeyDep
-) -> (
-    JSONResponse
-):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-    """Get a single API key (masked — never returns plaintext)."""
+    provider: str,
+    _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> JSONResponse:
+    """Get a single API key (masked — never returns plaintext) scoped to tenant/user."""
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
-        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        raise HTTPException(
             status_code=400,
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    config = api_key_store.get_key(provider)
+    tenant_id = current_user.tenant_id if current_user else "default"
+    user_id = current_user.user_id if current_user else None
+    config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
     if not config:
         return JSONResponse(
             content={
@@ -235,14 +242,19 @@ async def save_key(
     provider: str,
     request: SaveKeyRequest,
     _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
 ) -> JSONResponse:
-    """Save or update an API key (encrypted with AES-256)."""
+    """Save or update an API key (encrypted with AES-256) scoped to tenant/user."""
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
-        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        raise HTTPException(
             status_code=400,
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
+
+    tenant_id = current_user.tenant_id if current_user else "default"
+    user_id = current_user.user_id if current_user else "default"
+    is_platform = (current_user.role == "admin") if current_user else False
 
     try:
         api_key_store.set_key(
@@ -251,9 +263,12 @@ async def save_key(
             base_url=request.base_url,
             model_name=request.model_name,
             is_active=request.is_active,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            is_platform=is_platform,
         )
         # Return masked version (never the plaintext)
-        config = api_key_store.get_key(provider)
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         masked = config.to_masked_dict() if config else None
         return JSONResponse(
             content={
@@ -282,19 +297,21 @@ async def save_key(
 
 @router.delete("/keys/{provider}")
 async def delete_key(
-    provider: str, _: ApiKeyDep
-) -> (
-    JSONResponse
-):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    provider: str,
+    _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> JSONResponse:
     """Delete an API key permanently."""
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
-        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        raise HTTPException(
             status_code=400,
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    deleted = api_key_store.delete_key(provider)
+    tenant_id = current_user.tenant_id if current_user else "default"
+    user_id = current_user.user_id if current_user else "default"
+    deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
             "success": deleted,
@@ -310,16 +327,19 @@ async def activate_key(
     provider: str,
     request: ActivateKeyRequest,
     _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
 ) -> JSONResponse:
     """Enable or disable a key without deleting it."""
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
-        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        raise HTTPException(
             status_code=400,
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    updated = api_key_store.set_active(provider, request.is_active)
+    tenant_id = current_user.tenant_id if current_user else "default"
+    user_id = current_user.user_id if current_user else "default"
+    updated = api_key_store.set_active(provider, request.is_active, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
             "success": updated,
@@ -332,6 +352,7 @@ async def activate_key(
 async def rotate_secret(
     request: RotateKeyRequest,
     _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
 ) -> JSONResponse:
     """Rotate a secret by NAME.
 
@@ -373,11 +394,15 @@ async def rotate_secret(
                     ),
                 },
             )
-        deleted = api_key_store.delete_key(provider)
+        tenant_id = current_user.tenant_id if current_user else "default"
+        user_id = current_user.user_id if current_user else "default"
+        deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
         logger.info(
-            "provider_key_rotated key=%s provider=%s deleted=%s",
+            "provider_key_rotated key=%s provider=%s tenant=%s user=%s deleted=%s",
             key,
             provider,
+            tenant_id,
+            user_id,
             deleted,
         )
         return JSONResponse(
@@ -436,33 +461,24 @@ async def rotate_secret(
 
 @router.post("/keys/{provider}/test")
 async def test_key(
-    provider: str, request: fastapi.Request, _: ApiKeyDep
-) -> (
-    JSONResponse
-):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-    """Test an API key by making a minimal upstream API call.
-
-    The probe strategy is NOT hard-coded per provider: it is derived from
-    the ``probe`` block of ``config/llm-provider-policy.json`` (see
-    ``services/provider_probe.py``). Every provider the key store supports
-    therefore has a real, reachable probe — no provider can answer with a
-    fabricated "unknown provider" string.
-
-    Response envelope:
-        ``{"success": <endpoint outcome>, "data": {...}}`` where the inner
-        ``data.success`` reflects the KEY outcome and ``data.reason`` carries
-        a machine-readable classification (``ok``, ``invalid_key``,
-        ``network``, ``rate_limited``, ``unsupported``, ``model_retired``).
-    """
+    provider: str,
+    request: fastapi.Request,
+    _: ApiKeyDep,
+    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+) -> JSONResponse:
+    """Test an API key by making a minimal upstream API call."""
     provider = provider.lower().strip()
     if provider not in APIKeyStore.SUPPORTED_PROVIDERS:
-        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        raise HTTPException(
             status_code=400,
             detail=(
                 f"Unsupported provider '{provider}'. Must be one of: "
                 f"{sorted(APIKeyStore.SUPPORTED_PROVIDERS)}"
             ),
         )
+
+    tenant_id = current_user.tenant_id if current_user else "default"
+    user_id = current_user.user_id if current_user else None
 
     inline_config = None
     try:
@@ -478,6 +494,8 @@ async def test_key(
                     base_url=body.get("base_url"),
                     model_name=body.get("model_name"),
                     is_active=True,
+                    tenant_id=tenant_id,
+                    user_id=user_id or "default",
                 )
     except Exception:
         inline_config = None
@@ -485,7 +503,7 @@ async def test_key(
     if inline_config is not None:
         config = inline_config
     else:
-        config = api_key_store.get_key(provider)
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         if not config:
             return JSONResponse(
                 status_code=400,
