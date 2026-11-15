@@ -349,8 +349,10 @@ class TestArcFlashUnification:
 
     def test_study_executor_missing_electrode_config_fails_closed(self):
         """StudyExecutor._dispatch must reject arc flash without electrode_config (no silent VCB)."""
+        from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
         executor = StudyExecutor()
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",
@@ -366,12 +368,15 @@ class TestArcFlashUnification:
                     "enclosure_height_mm": 508.0,
                     "enclosure_depth_mm": 508.0,
                 },
+                execution_context=ctx,
             )
 
     def test_study_executor_missing_box_dims_fails_closed(self):
         """StudyExecutor._dispatch must reject box enclosure without dimensions (no silent 508mm)."""
+        from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
         executor = StudyExecutor()
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",
@@ -385,6 +390,7 @@ class TestArcFlashUnification:
                     "electrode_config": "VCB",
                     "enclosure_type": "box",
                 },
+                execution_context=ctx,
             )
 
     def test_study_service_missing_electrode_config_fails_closed(self):

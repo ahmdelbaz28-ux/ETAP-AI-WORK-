@@ -451,7 +451,8 @@ def test_earth_grid_safety_acceptance_integrity():
         }
     }
     val1 = validate_engineering_output("earth_grid", calc_only_data)
-    assert val1["valid"] is True
+    assert val1["valid"] is False
+    assert "Missing required safety parameter" in val1["reason"]
     assert val1["compliance"] == "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED"
     assert val1["safety_status"] == "NOT_EVALUATED"
 
@@ -461,7 +462,14 @@ def test_earth_grid_safety_acceptance_integrity():
             "E_mesh_V": 850.0,
             "E_touch_allowable_V": 500.0,
             "L_effective_m": 420.0,
-        }
+        },
+        "touch_voltage": {
+            "E_touch_perimeter_V": 400.0,
+        },
+        "step_voltage": {
+            "E_step_V": 200.0,
+            "E_step_allowable_V": 1000.0,
+        },
     }
     val2 = validate_engineering_output("earth_grid", unsafe_data)
     assert val2["valid"] is False
@@ -473,7 +481,14 @@ def test_earth_grid_safety_acceptance_integrity():
             "E_mesh_V": 350.0,
             "E_touch_allowable_V": 500.0,
             "L_effective_m": 420.0,
-        }
+        },
+        "touch_voltage": {
+            "E_touch_perimeter_V": 400.0,
+        },
+        "step_voltage": {
+            "E_step_V": 200.0,
+            "E_step_allowable_V": 1000.0,
+        },
     }
     val3 = validate_engineering_output("earth_grid", safe_data)
     assert val3["valid"] is True

@@ -244,19 +244,32 @@ async function handleNonStreamingMode(res, endpoint, headers, requestBody) {
 }
 
 export default async function handler(req, res) {
-  // SECURITY: Restrict CORS to same-origin (was "*" — allowed any website to use the proxy)
-  const allowedOrigin = process.env.LLM_PROXY_ALLOWED_ORIGIN || "";
-  const requestOrigin = req.headers.origin || "";
-  // In production, only allow the configured origin. In development, allow all.
-  const isProd =
-    (process.env.ENVIRONMENT || process.env.ENV || "development").toLowerCase() !== "development";
-  if (isProd && allowedOrigin && requestOrigin !== allowedOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
-  } else {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+  // SECURITY: Restrict CORS to authorized origins (fail closed in production)
+  const allowedOriginsStr = process.env.LLM_PROXY_ALLOWED_ORIGIN || process.env.ALLOWED_ORIGINS || "";
+  const allowedOrigins = allowedOriginsStr.split(",").map(o => o.trim()).filter(Boolean);
+  const requestOrigin = (req.headers.origin || "").trim();
+  const envName = (process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "development").toLowerCase();
+  const isProd = envName !== "development" && envName !== "test";
+
+  let matchedOrigin = "";
+  if (!isProd) {
+    matchedOrigin = requestOrigin || "*";
+  } else if (allowedOrigins.length > 0) {
+    if (allowedOrigins.includes(requestOrigin)) {
+      matchedOrigin = requestOrigin;
+    } else {
+      matchedOrigin = allowedOrigins[0];
+    }
+  }
+
+  if (matchedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", matchedOrigin);
+    res.setHeader("Vary", "Origin");
+  } else if (isProd) {
+    return res.status(403).json({ error: "Origin not allowed by CORS policy" });
   }
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

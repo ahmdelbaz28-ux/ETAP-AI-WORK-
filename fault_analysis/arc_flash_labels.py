@@ -52,13 +52,44 @@ class ArcFlashLabelSpec:
             ppe = str(result.ppe_level)
             ppe_desc = str(result.ppe_description)
         else:
-            energy = float(result.get("incident_energy_cal_per_cm2", result.get("incident_energy_cal_cm2", 0.0)))
-            boundary_mm = float(result.get("arc_flash_boundary_mm", 0.0))
-            voltage = float(result.get("voltage_kv", 0.48))
-            fault_ka = float(result.get("bolted_fault_current_ka", 20.0))
-            wd_mm = float(result.get("working_distance_mm", 457.0))
-            ppe = str(result.get("ppe_level", "0"))
-            ppe_desc = str(result.get("ppe_description", "Standard cotton workwear"))
+            # Require all life-safety parameters — NO SILENT DEFAULTS to 0.48 kV, 20 kA, or Category 0 cotton
+            energy_val = result.get("incident_energy_cal_per_cm2", result.get("incident_energy_cal_cm2"))
+            if energy_val is None:
+                raise ValueError("Label generation blocked: missing incident energy value.")
+            energy = float(energy_val)
+
+            boundary_val = result.get("arc_flash_boundary_mm")
+            if boundary_val is None:
+                raise ValueError("Label generation blocked: missing arc flash boundary value.")
+            boundary_mm = float(boundary_val)
+
+            volt_val = result.get("voltage_kv")
+            if volt_val is None:
+                raise ValueError("Label generation blocked: missing voltage_kv parameter.")
+            voltage = float(volt_val)
+
+            fault_val = result.get("bolted_fault_current_ka")
+            if fault_val is None:
+                raise ValueError("Label generation blocked: missing bolted_fault_current_ka parameter.")
+            fault_ka = float(fault_val)
+
+            wd_val = result.get("working_distance_mm")
+            if wd_val is None:
+                raise ValueError("Label generation blocked: missing working_distance_mm parameter.")
+            wd_mm = float(wd_val)
+
+            ppe_val = result.get("ppe_level")
+            if ppe_val is None:
+                raise ValueError(
+                    "Label generation blocked: missing PPE determination. Silent Category 0 default is prohibited."
+                )
+            ppe = str(ppe_val)
+            ppe_desc = str(result.get("ppe_description", ""))
+
+        if energy <= 0.0 or voltage <= 0.0 or fault_ka <= 0.0 or wd_mm <= 0.0:
+            raise ValueError(
+                "Label generation blocked: physical operands must be strictly positive."
+            )
 
         is_danger = energy > 40.0 or ppe.upper() == "DANGER"
         return cls(

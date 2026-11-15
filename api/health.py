@@ -159,6 +159,7 @@ async def readyz() -> Dict[str, object]:
     # in this runtime profile (lightweight HF Space Gunicorn profile); synchronous
     # execution remains fully operational.
     checks["async_execution"] = "unavailable_lightweight_profile"
+    checks["state_backend"] = "redis_distributed" if checks.get("redis") == "ok" else "in_memory_single_worker"
 
     # Schema check: read live alembic_version from database without head fallback
     current_rev = None
