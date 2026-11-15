@@ -55,8 +55,8 @@ class RAGRetriever:
         self.top_k = top_k
         self.threshold = similarity_threshold
         self._lock = threading.RLock()
-        # id -> {summary, metadata, agent_handle, embedding}
-        self._index: Dict[str, Dict[str, Any]] = {}
+        # tenant_id -> {result_id -> {summary, metadata, agent_handle, embedding, tenant_id}}
+        self._index: Dict[str, Dict[str, Dict[str, Any]]] = {}
 
     def _extract_tokens(self, text: str) -> List[str]:
         """Extract words and stem endings from text."""
@@ -110,12 +110,17 @@ class RAGRetriever:
         result_id: str,
         summary: Dict[str, Any],
         metadata: Optional[Dict[str, Any]] = None,
+        tenant_id: str = "default",
     ) -> None:
-        """Add a study result to the RAG vector index."""
+        """Add a study result to the RAG vector index for a specific tenant."""
         await asyncio.sleep(0)
         if not result_id:
             return
         meta = metadata or {}
+        effective_tenant = str(tenant_id or meta.get("tenant_id") or "").strip()
+        if not effective_tenant:
+            raise ValueError("tenant_id is required for RAG index")
+
         agent_handle = str(meta.get("agent_handle") or meta.get("study_type") or "").strip().lower()
 
         # Build indexable text representation
@@ -126,13 +131,15 @@ class RAGRetriever:
         emb = self._embed(tokens)
 
         with self._lock:
-            self._index[result_id] = {
+            tenant_store = self._index.setdefault(effective_tenant, {})
+            tenant_store[result_id] = {
                 "summary": copy.deepcopy(summary),
                 "metadata": copy.deepcopy(meta),
                 "agent_handle": agent_handle,
                 "tokens_set": set(tokens),
                 "embedding": emb,
                 "indexed_at": time.time(),
+                "tenant_id": effective_tenant,
             }
 
     async def retrieve(
@@ -140,9 +147,14 @@ class RAGRetriever:
         query: str,
         system_context: Optional[Dict[str, Any]] = None,
         agent_handle: str = "unknown",
+        tenant_id: str = "default",
     ) -> List[RAGResult]:
-        """Retrieve top_k matching historical results above similarity threshold."""
+        """Retrieve top_k matching historical results strictly for the given tenant."""
         await asyncio.sleep(0)
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant:
+            raise ValueError("tenant_id is required for RAG retrieval")
+
         start_time = time.time()
         norm_handle = agent_handle.strip().lower()
         context_str = json.dumps(system_context or {}, default=str)
@@ -153,7 +165,8 @@ class RAGRetriever:
         matches: List[RAGResult] = []
 
         with self._lock:
-            for rid, item in self._index.items():
+            tenant_store = self._index.get(effective_tenant, {})
+            for rid, item in tenant_store.items():
                 stored_handle = item.get("agent_handle", "")
                 if (
                     stored_handle
@@ -184,9 +197,10 @@ class RAGRetriever:
 
         elapsed_ms = (time.time() - start_time) * 1000.0
         logger.debug(
-            "RAG retrieved %d items for %s in %.2fms",
+            "RAG retrieved %d items for %s (tenant: %s) in %.2fms",
             len(results),
             norm_handle,
+            effective_tenant,
             elapsed_ms,
         )
 
@@ -195,10 +209,13 @@ class RAGRetriever:
 
         return results
 
-    def clear(self) -> None:
-        """Clear indexed items (test helper)."""
+    def clear(self, tenant_id: Optional[str] = None) -> None:
+        """Clear indexed items (test helper). If tenant_id provided, clears only that tenant."""
         with self._lock:
-            self._index.clear()
+            if tenant_id:
+                self._index.pop(tenant_id, None)
+            else:
+                self._index.clear()
 
 
 # Global singleton instance

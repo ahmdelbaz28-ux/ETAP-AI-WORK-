@@ -338,6 +338,7 @@ async def create_result(
                     "project_id": project_id,
                     "tenant_id": tenant_id,
                 },
+                tenant_id=tenant_id,
             )
         except Exception as e:
             logger.debug("RAG indexing skipped: %s", e)

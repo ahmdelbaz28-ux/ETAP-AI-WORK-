@@ -210,7 +210,8 @@ class AIMemoryService:
         DeterministicFallbackEmbeddings, which produces semantically
         meaningless vectors. In dev/test, fallback is still allowed.
         """
-        _is_production = os.environ.get("ETAP_ENV", "").lower() in ("production", "prod")
+        from api.environment import is_production_environment
+        _is_production = is_production_environment() or os.environ.get("ETAP_ENV", "").lower() in ("production", "prod")
 
         if not LANGCHAIN_CORE_AVAILABLE:
             if _is_production:
@@ -263,7 +264,8 @@ class AIMemoryService:
         of returning a dummy. In dev/test, DummyLLM is still allowed but
         logs a CRITICAL warning so operators notice.
         """
-        _is_production = os.environ.get("ETAP_ENV", "").lower() in ("production", "prod")
+        from api.environment import is_production_environment
+        _is_production = is_production_environment() or os.environ.get("ETAP_ENV", "").lower() in ("production", "prod")
 
         if not self.openai_api_key:
             if _is_production:
