@@ -366,65 +366,16 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 # CSRF middleware — validates X-CSRF-Token on state-changing requests.
-# Added BEFORE CORSMiddleware so that CORS becomes the outermost layer
-# (SonarCloud S8414: CORSMiddleware must be added LAST so it runs FIRST
-# on inbound requests and handles OPTIONS preflight before any other
-# middleware touches the request). In Starlette, the LAST middleware
-# added via add_middleware() wraps all previous middleware — i.e. it is
 app.add_middleware(CSRFMiddleware)
-
-app.add_middleware(
-    CORSMiddleware,
-    # SECURITY AUDIT 2026-07-29 (self-critique pass, HB-06):
-    # Previous `allow_origins` included "https://*.hf.space" — a wildcard
-    # that allowed ANY Hugging Face Space (including attacker-controlled
-    # ones) to issue authenticated cross-origin requests from a victim's
-    # browser. Combined with `allow_credentials=False` the blast radius
-    # is reduced, but the wildcard still enabled CSRF-style data exfil
-    # via unauthenticated GET endpoints that returned user-specific data.
-    #
-    # Fix: pin to the exact production HF Space origin, plus a configurable
-    # extra-origins env var for staging/preview spaces. Wildcards are
-    # rejected by Starlette's CORSMiddleware for `allow_origins` (it only
-    # supports `allow_origin_regex` for pattern matching), so the previous
-    # entry was ALSO silently ineffective — but per the audit, the
-    # fix is to enumerate explicitly.
-    allow_origins=[
-        "https://huggingface.co",
-        # Production HF Space (pinned):
-        "https://ahmdelbaz28-ahmedetap-platform.hf.space",
-        "http://localhost:3000",
-        "http://localhost:5173",
-        *[
-            origin.strip()
-            for origin in os.getenv("EXTRA_CORS_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-    ],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
-    allow_headers=[
-        "x-api-key",
-        "x-trace-id",
-        "content-type",
-        "authorization",
-        "x-csrf-token",
-        "x-user-llm-key",
-        "x-user-llm-provider",
-    ],
-)
 
 # ─── Security middleware: RASP + ABAC ─────────────────────────────
 try:
-    from security.wiring import install_security_middleware
+    from security.wiring import install_security_middleware, verify_security_wiring
 
     install_security_middleware(app)
-except ImportError:
-    logger.warning("security.wiring not available — RASP + ABAC middleware not registered.")
 except Exception as _sec_exc:
-    logger.error("Failed to install security middleware: %s", _sec_exc)
-    if os.environ.get("ENVIRONMENT") == "production":
-        raise
+    logger.critical("Failed to install security middleware: %s", _sec_exc)
+    raise RuntimeError(f"Failed to install security middleware: {_sec_exc}") from _sec_exc
 
 
 # -- Security headers middleware ----------------------------------------------
@@ -591,6 +542,61 @@ else:
     )
 
 app.middleware("http")(cloudflare_protection_middleware)
+
+# ─── CORS Middleware (Outermost Layer) ────────────────────────────
+# CORSMiddleware must be registered LAST so it becomes the outermost
+# layer in the Starlette middleware stack (reversed execution order).
+# This guarantees that CORS handles OPTIONS preflight before any auth,
+# ABAC, RASP, or rate-limiting middleware can intercept or reject it.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://huggingface.co",
+        "https://ahmdelbaz28-ahmedetap-platform.hf.space",
+        "https://bazahmedux-ahmedetap.hf.space",
+        "https://etap-ai-work-staging.vercel.app",
+        "https://etap-ai-work.vercel.app",
+        "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+        "http://localhost:3000",
+        "http://localhost:5173",
+        *[
+            origin.strip()
+            for origin in os.getenv("EXTRA_CORS_ORIGINS", "").split(",")
+            if origin.strip()
+        ],
+        *[
+            origin.strip()
+            for origin in os.getenv("ENGINEERING_SERVICE_CORS_ORIGINS", "").split(",")
+            if origin.strip()
+        ],
+        *[
+            origin.strip()
+            for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+            if origin.strip()
+        ],
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+    allow_headers=[
+        "x-api-key",
+        "x-trace-id",
+        "content-type",
+        "authorization",
+        "x-csrf-token",
+        "x-user-llm-key",
+        "x-user-llm-provider",
+        "x-active-provider",
+        "x-active-key",
+        "x-active-url",
+        "x-active-model",
+    ],
+    expose_headers=["x-trace-id"],
+)
+
+# Runtime verification: prove that security wiring and CORS ordering are strictly verified.
+from security.wiring import verify_security_wiring  # noqa: E402
+wiring_status = verify_security_wiring(app)
+logger.info("🛡️ Security wiring verified: %s", wiring_status)
 
 
 # -- Root ---------------------------------------------------------------------
