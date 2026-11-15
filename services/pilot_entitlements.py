@@ -192,11 +192,19 @@ class PilotGrant:
 class PilotEntitlementStore:
     """Authoritative, database-backed store for server-side Pilot grants."""
 
-    def __init__(self, persistence_path: Optional[Any] = None) -> None:
+    def __init__(
+        self,
+        persistence_path: Optional[Any] = None,
+        engine: Optional[Any] = None,
+        session_factory: Optional[Any] = None,
+    ) -> None:
         self._lock = threading.RLock()
         self._async_lock: Optional[Any] = None
         self.persistence_path = persistence_path
-        if persistence_path is not None:
+        if engine is not None and session_factory is not None:
+            self._engine = engine
+            self._session_factory = session_factory
+        elif persistence_path is not None:
             db_path = str(persistence_path)
             if not db_path.endswith(".db") and not db_path.endswith(".sqlite"):
                 db_path = db_path.rsplit(".", 1)[0] + ".db"
@@ -220,8 +228,8 @@ class PilotEntitlementStore:
 
     def _ensure_table_created(self) -> None:
         """Ensure pilot_entitlements and pending_actions tables are initialized in the custom SQLite database."""
-        if self._engine is None:
-            # Table initialization for global engine is handled by init_db() or Alembic migrations
+        if self._engine is None or self.persistence_path is None:
+            # Table initialization for global or injected engine is handled by init_db() or Alembic migrations
             return
         try:
             from api.approvals import PendingAction
@@ -336,7 +344,8 @@ class PilotEntitlementStore:
             async with self._get_session() as session:
                 async with session.begin():
                     if (
-                        cap_def.approval_policy in ("maker_checker", "dual_control")
+                        clean_approval_ref is not None
+                        or cap_def.approval_policy in ("maker_checker", "dual_control")
                         or cap_def.risk_class == "critical"
                     ):
                         import hmac
@@ -513,6 +522,11 @@ class PilotEntitlementStore:
         except (ValueError, PermissionError):
             raise
         except Exception as exc:
+            err_str = str(exc)
+            if "uq_pilot_entitlements_approval_ref" in err_str or ("unique" in err_str.lower() and "approval_ref" in err_str.lower()):
+                raise PermissionError(
+                    f"MAKER_CHECKER_VIOLATION: Approval reference '{clean_approval_ref}' has already been consumed."
+                ) from exc
             logger.error("Failed to persist pilot grant to database: %s", exc)
             raise RuntimeError(f"PILOT_GRANT_PERSISTENCE_FAILED: Database transaction failed: {exc}") from exc
 

@@ -706,9 +706,31 @@ app.add_middleware(CorrelationIdMiddleware)
 app.add_middleware(_BodySizeLimitMiddleware)
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(SlowAPIMiddleware)
+
+# ---------------------------------------------------------------------------
+# Host validation and Security headers middleware
+# ---------------------------------------------------------------------------
+app.add_middleware(HostValidationMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
+# ─── Security middleware: RASP + ABAC ─────────────────────────────
+try:
+    from security.wiring import install_security_middleware, verify_security_wiring
+
+    install_security_middleware(app)
+except Exception as _sec_exc:
+    logger.error("Failed to install security middleware: %s", _sec_exc)
+    _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "")).lower()
+    if _ENV in ("production", "staging", "prod"):
+        raise RuntimeError(f"Failed to install security middleware: {_sec_exc}") from _sec_exc
+
+# ─── CORS Middleware (Outermost Layer) ────────────────────────────
+# CORSMiddleware must be registered LAST so it becomes the outermost
+# layer in the Starlette middleware stack (reversed execution order).
+# This guarantees that CORS handles OPTIONS preflight before any auth,
+# ABAC, RASP, or rate-limiting middleware can intercept or reject it.
 if not _cors_origin_list or _CORS_ORIGINS == "":
-    # Don't allow credentials when no origins are configured
-    app.add_middleware(  # NOSONAR CORSMiddleware added last to make it outermost in the middleware chain
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origin_list,
         allow_credentials=False,
@@ -729,8 +751,7 @@ if not _cors_origin_list or _CORS_ORIGINS == "":
         expose_headers=["x-trace-id"],
     )
 else:
-    # Allow credentials only when specific origins are configured
-    app.add_middleware(  # NOSONAR CORSMiddleware added last to make it outermost in the middleware chain
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origin_list,
         allow_credentials=True,
@@ -751,32 +772,7 @@ else:
         expose_headers=["x-trace-id"],
     )
 
-
-# ---------------------------------------------------------------------------
-# Host validation and Security headers middleware — outermost defense (D7)
-# ---------------------------------------------------------------------------
-app.add_middleware(HostValidationMiddleware)
-app.add_middleware(SecurityHeadersMiddleware)
-
-
-# ─── Security middleware: RASP + ABAC ─────────────────────────────
-# These were previously written (security/rasp.py 288 LOC, security/abac.py
-# 823 LOC) but NEVER registered on the FastAPI app — making them dead code.
-# Now registered via security/wiring.py.
-# See: PRODUCTION_PLAN/01_SELF_CRITICISM.md §3.6 #23-24
-try:
-    from security.wiring import install_security_middleware
-
-    install_security_middleware(app)
-except ImportError:
-    logger.warning(
-        "security.wiring not available — RASP + ABAC middleware not registered. "
-        "Install security/ module for production."
-    )
-except Exception as _sec_exc:
-    logger.error("Failed to install security middleware: %s", _sec_exc)
-    if os.environ.get("ENVIRONMENT") == "production":
-        raise
+verify_security_wiring(app)
 
 
 # Global exception handler to prevent raw exception exposure
