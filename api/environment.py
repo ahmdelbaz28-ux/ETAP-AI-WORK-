@@ -270,10 +270,10 @@ def is_production_environment() -> bool:
 
 
 def auth_disabled_allowed() -> bool:
-    """Whether the ``ENGINEERING_SERVICE_AUTH_DISABLED`` bypass may be honoured.
+    """Whether the ``ENGINEERING_SERVICE_AUTH_DISABLED`` or ``AUTH_DISABLED`` bypass may be honoured.
 
     Strict Fail-Closed Invariants:
-    1. Returns False if ENGINEERING_SERVICE_AUTH_DISABLED is not explicitly truthy ("1", "true", "yes").
+    1. Returns False if neither ENGINEERING_SERVICE_AUTH_DISABLED nor AUTH_DISABLED is explicitly truthy ("1", "true", "yes").
     2. Returns False if NO environment variable (ENVIRONMENT, ENV, APP_ENV) is explicitly set
        (never allows implicit default development bypass).
     3. Returns False if ANY configured variable is unknown or not in DEV_ENVIRONMENTS allow-list.
@@ -281,8 +281,9 @@ def auth_disabled_allowed() -> bool:
     5. Returns False if resolved environment is in production/staging (production, prod, prd, staging, stage, stg).
     6. Returns True ONLY if all configured variables strictly resolve to approved DEV_ENVIRONMENTS.
     """
-    raw_flag = os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").strip().lower()
-    if raw_flag not in ("1", "true", "yes"):
+    flag_1 = os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").strip().lower()
+    flag_2 = os.environ.get("AUTH_DISABLED", "").strip().lower()
+    if flag_1 not in ("1", "true", "yes") and flag_2 not in ("1", "true", "yes"):
         return False
 
     env_keys = ("ENVIRONMENT", "ENV", "APP_ENV")
@@ -306,3 +307,76 @@ def auth_disabled_allowed() -> bool:
         return False
 
     return resolved in DEV_ENVIRONMENTS
+
+
+def get_allowed_cors_origins(env: str | None = None) -> list[str]:
+    """Return explicit, environment-isolated CORS origins.
+
+    Staging and Production origins are strictly separated:
+    - Staging NEVER implicitly includes Production origins.
+    - Production NEVER includes Staging origins.
+    - Localhost is strictly forbidden in Staging and Production.
+    - Wildcard origins ('*') are rejected.
+    """
+    from urllib.parse import urlparse
+
+    if env is None:
+        try:
+            target_env = get_environment()
+        except Exception:
+            target_env = "production"
+    else:
+        target_env = ENV_ALIASES.get(env.strip().lower(), env.strip().lower())
+
+    origins: list[str] = []
+
+    if target_env in ("staging", "stage", "stg"):
+        origins.extend([
+            "https://etap-ai-work-staging.vercel.app",
+            "https://bazahmedux-ahmedetap.hf.space",
+            "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+            "https://huggingface.co",
+        ])
+    elif target_env in ("production", "prod", "prd"):
+        origins.extend([
+            "https://etap-ai-work.vercel.app",
+            "https://ahmdelbaz28-ahmedetap-platform.hf.space",
+            "https://huggingface.co",
+        ])
+    else:
+        # Development / Test
+        origins.extend([
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:5173",
+            "https://etap-ai-work-staging.vercel.app",
+            "https://bazahmedux-ahmedetap.hf.space",
+            "https://huggingface.co",
+        ])
+
+    # Validate and merge extra origins from environment
+    extra_sources = [
+        os.getenv("EXTRA_CORS_ORIGINS", ""),
+        os.getenv("ENGINEERING_SERVICE_CORS_ORIGINS", ""),
+        os.getenv("CORS_ALLOWED_ORIGINS", ""),
+    ]
+    for source in extra_sources:
+        for raw in source.split(","):
+            cleaned = raw.strip()
+            if not cleaned or cleaned == "*":
+                continue
+            parsed = urlparse(cleaned)
+            # Must be valid http/https URL with host
+            if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                continue
+            # Localhost is never permitted in staging/production via extra origins
+            if target_env in _PROD_ENVIRONMENTS:
+                hostname = parsed.hostname or ""
+                if hostname in ("localhost", "127.0.0.1") or hostname.endswith(".localhost"):
+                    continue
+            norm_origin = f"{parsed.scheme}://{parsed.netloc}"
+            if norm_origin not in origins:
+                origins.append(norm_origin)
+
+    return origins
