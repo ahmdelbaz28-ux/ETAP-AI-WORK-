@@ -43,12 +43,18 @@ class ArcFlashLabelSpec:
         upstream_device: str = "Main Circuit Breaker",
     ) -> ArcFlashLabelSpec:
         """Create a label specification from ArcFlashResult or result dict."""
+        import math
+
         compliance = getattr(result, "compliance", None) or (
             result.get("compliance") if isinstance(result, dict) else None
         )
-        if compliance == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL":
+        if not compliance:
             raise ValueError(
-                "Cannot generate certified Arc Flash label: calculation is marked NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL."
+                "Cannot generate certified Arc Flash label: calculation is missing compliance metadata."
+            )
+        if compliance == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" or "NON_COMPLIANT" in str(compliance).upper():
+            raise ValueError(
+                f"Cannot generate certified Arc Flash label: calculation is marked {compliance}."
             )
 
         if hasattr(result, "incident_energy_cal_cm2"):
@@ -99,10 +105,17 @@ class ArcFlashLabelSpec:
         if ppe.upper() in ("NOT_EVALUATED", "REJECTED", "NONE", "") or not ppe:
             raise ValueError("Cannot generate certified Arc Flash label: PPE level is NOT_EVALUATED.")
 
-        if energy <= 0.0 or voltage <= 0.0 or fault_ka <= 0.0 or wd_mm <= 0.0:
-            raise ValueError(
-                "Label generation blocked: physical operands must be strictly positive."
-            )
+        for name, val in [
+            ("incident_energy", energy),
+            ("arc_flash_boundary_mm", boundary_mm),
+            ("voltage_kv", voltage),
+            ("bolted_fault_ka", fault_ka),
+            ("working_distance_mm", wd_mm),
+        ]:
+            if not math.isfinite(val):
+                raise ValueError(f"Label generation blocked: {name} must be finite (got {val}).")
+            if val <= 0.0:
+                raise ValueError("Label generation blocked: physical operands must be strictly positive.")
 
         is_danger = energy > 40.0 or ppe.upper() == "DANGER"
         return cls(

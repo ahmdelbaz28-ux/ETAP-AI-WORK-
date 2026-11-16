@@ -312,7 +312,21 @@ class SharedImpactAnalysisRequest(BaseModel):
 # Paths that should skip authentication
 # ---------------------------------------------------------------------------
 
-PUBLIC_PATHS: frozenset[str] = frozenset(
+_DOCS_AND_METRICS_PATHS: frozenset[str] = frozenset(
+    {
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+        "/metrics",
+        "/prometheus",
+        "/prometheus/metrics",
+    }
+)
+
+_CORE_PUBLIC_PATHS: frozenset[str] = frozenset(
     {
         "/",
         "/version",
@@ -321,14 +335,6 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
         "/health",
         "/ready",
         "/api/health",
-        "/docs",
-        "/redoc",
-        "/openapi.json",
-        "/api/v1/docs",
-        "/api/v1/redoc",
-        "/api/v1/openapi.json",
-        "/metrics",
-        "/prometheus/metrics",
         "/api/v1/csrf/token",
         # Auth endpoints must be public — they ARE the authentication.
         # If these required an API key, no user could ever register or log in.
@@ -337,8 +343,19 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
         "/api/v1/auth/token",
         "/api/v1/auth/refresh",
         "/api/v1/auth/me",  # JWT-protected (not API-key-protected)
-    },
+    }
 )
+
+
+def get_public_paths() -> frozenset[str]:
+    from api.environment import is_production_environment
+
+    if is_production_environment():
+        return _CORE_PUBLIC_PATHS
+    return _CORE_PUBLIC_PATHS | _DOCS_AND_METRICS_PATHS
+
+
+PUBLIC_PATHS: frozenset[str] = get_public_paths()
 
 # ---------------------------------------------------------------------------
 # API Key validation
@@ -369,7 +386,7 @@ def verify_api_key(
         401 if the key is configured but missing / incorrect.
     """
     expected_key = os.environ.get(env_var, "")
-    _skip = skip_paths if skip_paths is not None else PUBLIC_PATHS
+    _skip = skip_paths if skip_paths is not None else get_public_paths()
     if not expected_key:
         # Fail CLOSED by default: an unconfigured key must NOT grant open access to
         # engineering endpoints outside local development. Public/health paths stay exempt.
@@ -428,7 +445,7 @@ async def verify_api_key_async(
 ) -> None:
     """Async variant of verify_api_key for ASGI middleware that checks async revocation."""
     expected_key = os.environ.get(env_var, "")
-    _skip = skip_paths if skip_paths is not None else PUBLIC_PATHS
+    _skip = skip_paths if skip_paths is not None else get_public_paths()
     if not expected_key:
         _env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
         if _env not in ("development", "dev", "local") and request.url.path not in _skip:

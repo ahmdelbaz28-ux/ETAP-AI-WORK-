@@ -125,7 +125,16 @@ async def authenticate_cua_confirmation_ws(websocket: WebSocket) -> bool:
         )
         return False
 
-    provided_key = websocket.headers.get("x-api-key") or websocket.query_params.get("token", "")
+    from api.environment import is_production_environment
+
+    query_token = websocket.query_params.get("token", "")
+    if query_token and is_production_environment():
+        await websocket.close(
+            code=_WS_CODE_POLICY_VIOLATION,
+            reason="Query token forbidden in production/staging; use x-api-key header",
+        )
+        return False
+    provided_key = websocket.headers.get("x-api-key") or query_token
     if not provided_key or not hmac.compare_digest(provided_key, expected_key):
         await websocket.close(
             code=_WS_CODE_POLICY_VIOLATION,
@@ -546,31 +555,64 @@ async def cua_confirmation_ws(websocket: WebSocket) -> None:
         await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Origin not allowed")
         return
 
-    # Extract token from query param or Authorization header
-    token = websocket.query_params.get("token", "")
-    if not token:
-        auth_header = websocket.headers.get("authorization", "")
-        if auth_header.lower().startswith("bearer "):
-            token = auth_header.split(" ", 1)[1].strip()
+    from api.environment import is_production_environment
 
-    if not token:
+    ticket = websocket.query_params.get("ticket", "").strip()
+    token = ""
+    auth_header = websocket.headers.get("authorization", "").strip()
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+
+    payload = None
+    if ticket:
+        try:
+            from api.session_stream import consume_ws_ticket
+
+            ticket_data = consume_ws_ticket(ticket, "cua_confirmation")
+            if not ticket_data:
+                await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid or expired ticket")
+                return
+            user_id = ticket_data.get("user_id")
+            tenant_id = ticket_data.get("tenant_id", "")
+            payload = {"sub": user_id, "tenant_id": tenant_id}
+        except Exception:
+            await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Ticket validation failed")
+            return
+    elif token:
+        try:
+            from api.dependencies import _validate_jwt_access_token
+
+            payload = await _validate_jwt_access_token(token)
+            user_id = payload.get("sub")
+            tenant_id = str(payload.get("tenant_id") or payload.get("tid") or "")
+        except HTTPException:
+            await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid or expired token")
+            return
+    elif websocket.query_params.get("token"):
+        if is_production_environment():
+            await websocket.close(
+                code=_WS_CODE_POLICY_VIOLATION,
+                reason="Query token forbidden in production/staging; use ticket or Authorization header",
+            )
+            return
+        token = websocket.query_params.get("token", "").strip()
+        try:
+            from api.dependencies import _validate_jwt_access_token
+
+            payload = await _validate_jwt_access_token(token)
+            user_id = payload.get("sub")
+            tenant_id = str(payload.get("tenant_id") or payload.get("tid") or "")
+        except HTTPException:
+            await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid or expired token")
+            return
+    else:
         await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Authentication required")
         return
 
-    # Validate JWT
-    try:
-        from api.dependencies import _validate_jwt_access_token
-
-        payload = await _validate_jwt_access_token(token)
-        user_id = payload.get("sub")
-        # SECURITY: Validate user_id format before deriving session_id.
-        if not isinstance(user_id, str) or not all(c.isalnum() or c in "-_" for c in user_id):
-            logger.error("Invalid user_id in JWT: %r", user_id)
-            await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid user_id")
-            return
-        tenant_id = str(payload.get("tenant_id") or payload.get("tid") or "")
-    except HTTPException:
-        await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid or expired token")
+    # SECURITY: Validate user_id format before deriving session_id.
+    if not isinstance(user_id, str) or not all(c.isalnum() or c in "-_" for c in user_id):
+        logger.error("Invalid user_id in JWT/ticket: %r", user_id)
+        await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="Invalid user_id")
         return
 
     await confirmation_broker.connect(websocket, tenant_id=tenant_id)
