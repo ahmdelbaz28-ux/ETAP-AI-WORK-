@@ -325,20 +325,29 @@ _consumed_tickets: Dict[str, float] = {}
 
 
 def issue_ws_ticket(
-    session_id: str, user_id: str, ttl_seconds: int = WS_TICKET_TTL_SECONDS
+    session_id: str,
+    user_id: str,
+    ttl_seconds: int = WS_TICKET_TTL_SECONDS,
+    role: Optional[str] = None,
+    tenant_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Mint a short-lived, single-use, HMAC-signed WebSocket ticket.
 
     Returns ``{"ticket", "expires_at", "ttl_seconds"}``.
     """
     expires_at = datetime.now(UTC) + timedelta(seconds=ttl_seconds)
+    data: Dict[str, Any] = {
+        "tid": uuid.uuid4().hex,
+        "sid": session_id,
+        "uid": user_id,
+        "exp": expires_at.timestamp(),
+    }
+    if role:
+        data["role"] = str(role)
+    if tenant_id:
+        data["tenant_id"] = str(tenant_id)
     payload_compact = json.dumps(
-        {
-            "tid": uuid.uuid4().hex,
-            "sid": session_id,
-            "uid": user_id,
-            "exp": expires_at.timestamp(),
-        },
+        data,
         separators=(",", ":"),
         sort_keys=True,
     )
@@ -400,7 +409,12 @@ def consume_ws_ticket(ticket: str, session_id: str) -> Optional[Dict[str, str]]:
         return None
 
     _consumed_tickets[tid] = exp
-    return {"session_id": sid, "user_id": uid}
+    res: Dict[str, str] = {"session_id": sid, "user_id": uid}
+    if "role" in claims:
+        res["role"] = str(claims["role"])
+    if "tenant_id" in claims:
+        res["tenant_id"] = str(claims["tenant_id"])
+    return res
 
 
 def reset_ws_tickets() -> None:

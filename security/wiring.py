@@ -80,19 +80,30 @@ if _HAS_STARLETTE:
                     logger.error("Failed to import RASPEngine: %s", exc)
                     engine = None
             self.engine = engine
-            self._public_paths = public_paths or [
-                "/health",
-                "/health/deep",
-                "/ready",
-                "/docs",
-                "/redoc",
-                "/openapi.json",
-                "/api/v1/docs",
-                "/api/v1/redoc",
-                "/api/v1/openapi.json",
-                "/metrics",
-                "/prometheus",
-            ]
+            if public_paths:
+                self._public_paths = list(public_paths)
+            else:
+                from api.environment import is_production_environment
+
+                base_paths = [
+                    "/health",
+                    "/health/deep",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                ]
+                if not is_production_environment():
+                    base_paths.extend([
+                        "/docs",
+                        "/redoc",
+                        "/openapi.json",
+                        "/api/v1/docs",
+                        "/api/v1/redoc",
+                        "/api/v1/openapi.json",
+                        "/metrics",
+                        "/prometheus",
+                    ])
+                self._public_paths = base_paths
 
         def _extract_multipart_boundary(self, content_type: str) -> bytes | None:
             """Extract boundary bytes from multipart Content-Type header."""

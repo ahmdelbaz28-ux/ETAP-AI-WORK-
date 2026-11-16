@@ -15,7 +15,7 @@
 import { type StoreApi, create } from "zustand";
 import { request } from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
-import { getChatSessionId, streamFromServerChat, CHAT_STREAM_TIMEOUT_MS } from "../lib/llm-chat";
+import { getChatSessionId, streamFromServerChat } from "../lib/llm-chat";
 import {
   type TokenBudgetState,
   calculateTokenBudgetState,
@@ -744,11 +744,6 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     const controller = new AbortController();
     activeChatAbort = controller;
 
-    // Unified timeout: 15s in test environment, 45s in browser / production
-    const timeoutTimer = setTimeout(() => {
-      controller.abort(new Error(`Chat stream timed out after ${Math.round(CHAT_STREAM_TIMEOUT_MS / 1000)}s`));
-    }, CHAT_STREAM_TIMEOUT_MS);
-
     const userMessage: ChatMessage = {
       id: generateId(),
       role: "user",
@@ -775,11 +770,9 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       finalizeStreamCompletion(acc, get, set);
       return true;
     } catch (err) {
-      clearTimeout(timeoutTimer);
       handleStreamError(err, controller, get, set);
       return false;
     } finally {
-      clearTimeout(timeoutTimer);
       if (activeChatAbort === controller) activeChatAbort = null;
     }
   },

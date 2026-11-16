@@ -29,7 +29,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._messages import MSG_INTERNAL_ERROR
 from api.database import get_db
-from api.dependencies import CurrentUser, get_api_key, get_optional_current_user_from_header
+from api.dependencies import (
+    CurrentUser,
+    get_api_key,
+    get_optional_current_user_from_header,
+    require_role,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -819,9 +824,9 @@ def _get_life_safety_status() -> dict:
 async def etap_gui_activate_kill_switch(
     request: Request,
     reason: str = "manual_api_call",
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(
+        require_role("admin", "engineer", "safety_officer", "checker")
+    ),
 ):
     """🚨 EMERGENCY STOP — Activate the CUA kill switch.
 
@@ -856,9 +861,7 @@ async def etap_gui_activate_kill_switch(
 
 @router.post("/etap-gui/kill-switch/deactivate", tags=["Agents", "Safety"])
 async def etap_gui_deactivate_kill_switch(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin")),
 ):
     """Deactivate the CUA kill switch.
 

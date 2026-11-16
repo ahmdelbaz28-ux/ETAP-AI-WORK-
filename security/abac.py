@@ -231,7 +231,7 @@ class ABACPolicyEngine:
         if rule.rule_type == RuleType.ROLE:
             context: dict[str, Any] = {"role": subject.get("role", ""), **subject}
         elif rule.rule_type == RuleType.ATTRIBUTE:
-            context = subject
+            context = {"action": action, **subject}
         elif rule.rule_type == RuleType.RESOURCE:
             context = {"resource": resource, **resource}
         elif rule.rule_type == RuleType.TIME or rule.rule_type == RuleType.IP:
@@ -464,32 +464,41 @@ if _HAS_STARLETTE:
             else:
                 self.engine = create_default_etap_abac_engine()
             self._jwt_decode_fn = jwt_decode_fn
-            self._public_paths = public_paths or [
-                "/",
-                "/health",
-                "/healthz",
-                "/ready",
-                "/readyz",
-                "/version",
-                "/api/health",
-                "/metrics",
-                "/prometheus",
-                "/prometheus/metrics",
-                "/docs",
-                "/redoc",
-                "/openapi.json",
-                "/api/v1/docs",
-                "/api/v1/redoc",
-                "/api/v1/openapi.json",
-                "/api/v1/version",
-                "/api/v1/info",
-                "/api/v1/csrf",
-                "/api/v1/csrf/token",
-                "/api/v1/auth",
-                "/assets",
-                "/static",
-                "/favicon",
-            ]
+            if public_paths:
+                self._public_paths = list(public_paths)
+            else:
+                from api.environment import is_production_environment
+
+                base_paths = [
+                    "/",
+                    "/health",
+                    "/healthz",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                    "/api/health",
+                    "/api/v1/version",
+                    "/api/v1/info",
+                    "/api/v1/csrf",
+                    "/api/v1/csrf/token",
+                    "/api/v1/auth",
+                    "/assets",
+                    "/static",
+                    "/favicon",
+                ]
+                if not is_production_environment():
+                    base_paths.extend([
+                        "/metrics",
+                        "/prometheus",
+                        "/prometheus/metrics",
+                        "/docs",
+                        "/redoc",
+                        "/openapi.json",
+                        "/api/v1/docs",
+                        "/api/v1/redoc",
+                        "/api/v1/openapi.json",
+                    ])
+                self._public_paths = base_paths
 
         def add_policy(self, policy: ABACPolicy) -> None:
             """Add a policy at runtime."""
@@ -907,20 +916,24 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="viewer_read",
             allowed_roles=["viewer"],
+            actions=["read", "view", "get", "list"],
             priority=40,
         ),
     )
 
-    # Internal network allow
-    engine.add_policy(
-        make_ip_allowlist_policy(
-            name="internal_network",
-            allowed_cidrs=list(
-                _PRIVATE_NETWORK_CIDRS
-            ),  # NOSONAR S1313: RFC1918 ranges (10/8, 172.16/12, 192.168/16); not user-facing
-            priority=30,
-        ),
-    )
+    # Internal network allow (only in non-hardened environments or when explicitly configured)
+    from api.environment import is_production_environment
+
+    if not is_production_environment() and os.environ.get("ABAC_ENABLE_INTERNAL_NETWORK_ALLOW", "false").lower() in ("true", "1", "yes"):
+        engine.add_policy(
+            make_ip_allowlist_policy(
+                name="internal_network",
+                allowed_cidrs=list(
+                    _PRIVATE_NETWORK_CIDRS
+                ),  # NOSONAR S1313: RFC1918 ranges (10/8, 172.16/12, 192.168/16); not user-facing
+                priority=30,
+            ),
+        )
 
     # Business hours deny (opt-in via env var so 24/7 cloud services and CI are not blocked)
     if os.environ.get("ABAC_ENFORCE_BUSINESS_HOURS", "false").lower() in ("true", "1", "yes"):

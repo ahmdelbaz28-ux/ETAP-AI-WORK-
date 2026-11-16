@@ -342,9 +342,9 @@ async def create_result(
                     "agent_handle": summary_json.get("study_type"),
                     "tokens_used": summary_json.get("tokens_used", 2000),
                     "project_id": project_id,
-                    "tenant_id": tenant_id,
+                    "tenant_id": clean_tenant,
                 },
-                tenant_id=tenant_id,
+                tenant_id=clean_tenant,
             )
         except Exception as e:
             logger.debug("RAG indexing skipped: %s", e)

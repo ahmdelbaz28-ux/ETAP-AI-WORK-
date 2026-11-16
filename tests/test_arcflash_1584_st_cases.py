@@ -153,3 +153,33 @@ class TestArcFlashLabels:
                 equipment_name="MCC-01 Main Bus",
                 result=calc_res,
             )
+
+    def test_label_rejected_when_nan_or_missing_compliance(self):
+        """Verify that NaN or missing compliance metadata blocks label generation."""
+        engine = ArcFlashEngine()
+        calc_res = engine.calculate(
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            arc_gap_mm=25.0,
+        )
+        calc_res.compliance = None
+        calc_res.ppe_level = "Category 1"
+        calc_res.ppe_description = "4 cal/cm²"
+
+        # Missing compliance rejected
+        with pytest.raises(ValueError, match="missing compliance metadata"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+            )
+
+        # NaN energy rejected
+        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+        calc_res.incident_energy_cal_cm2 = float("nan")
+        with pytest.raises(ValueError, match="must be finite"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+            )

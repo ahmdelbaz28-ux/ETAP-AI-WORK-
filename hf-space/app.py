@@ -212,6 +212,8 @@ async def _startup_auth_fail_closed_check() -> None:
 
 
 # -- App Init -----------------------------------------------------------------
+from api.environment import is_production_environment  # noqa: E402
+
 app = FastAPI(
     title="AhmedETAP - Enterprise Engineering Intelligence",
     description=(
@@ -224,9 +226,9 @@ app = FastAPI(
     version=VERSION,
     contact={"name": "Eng. Ahmed Elbaz", "email": "ahmdelbaz28@gmail.com"},
     license_info={"name": "MIT"},
-    docs_url=_DOCS_PATH,  # NOSONAR
-    redoc_url=_REDOC_PATH,  # NOSONAR
-    openapi_url="/openapi.json",
+    docs_url=None if is_production_environment() else _DOCS_PATH,  # NOSONAR
+    redoc_url=None if is_production_environment() else _REDOC_PATH,  # NOSONAR
+    openapi_url=None if is_production_environment() else "/openapi.json",
     lifespan=lifespan,
 )
 
@@ -832,13 +834,22 @@ async def ready():
     return build_ready_response()
 
 
+async def _require_metrics_access(request: Request) -> None:
+    """Protect metrics in production/staging environments."""
+    if not is_production_environment():
+        return
+    from api.ai_ml import _require_internal_service_principal
+
+    await _require_internal_service_principal(request)
+
+
 # -- Metrics ------------------------------------------------------------------
-@app.get("/metrics", tags=["Monitoring"])
+@app.get("/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
 async def metrics():
     return build_metrics_response(platform="huggingface-spaces")
 
-@app.get("/prometheus/metrics", tags=["Monitoring"])
-@app.head("/prometheus/metrics", tags=["Monitoring"])
+@app.get("/prometheus/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
+@app.head("/prometheus/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
 async def prometheus_metrics() -> Response:
     """Prometheus metrics endpoint exposing counters, histograms, and gauges
     from ``core.metrics`` in standard Prometheus exposition format."""
@@ -945,25 +956,15 @@ async def etap_gui_chat(request: SharedETAPGUIChatRequest):
 def _validate_cua_url(start_url: Optional[str]) -> Optional[JSONResponse]:
     if not start_url:
         return None
-    from urllib.parse import urlparse
-
-    parsed = urlparse(start_url)
-    if parsed.scheme not in ("https", "http"):
-        return JSONResponse(
-            status_code=400, content={"success": False, "error": "Invalid URL scheme"}
-        )
-    hostname = parsed.hostname or ""
-    import ipaddress
+    from agents.browser_cua_executor import _validate_safe_browser_url
 
     try:
-        ip = ipaddress.ip_address(hostname)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return JSONResponse(
-                status_code=400,
-                content={"success": False, "error": "Private/internal URLs are not allowed"},
-            )
-    except ValueError:
-        pass
+        _validate_safe_browser_url(start_url)
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": str(exc)},
+        )
     return None
 
 
@@ -1180,7 +1181,12 @@ async def etap_gui_health():
 
 
 @app.post("/api/v1/agents/etap-gui/kill-switch/activate", tags=["Agents", "Safety"])
-async def etap_gui_activate_kill_switch(reason: str = "manual_api_call"):
+async def etap_gui_activate_kill_switch(
+    reason: str = "manual_api_call",
+    current_user: CurrentUser = Depends(
+        require_role("admin", "engineer", "safety_officer", "checker")
+    ),
+):
     """🚨 EMERGENCY STOP — Activate the CUA kill switch on HF Space.
 
     Once activated, the CUA Loop will abort on the next action check.
@@ -1206,7 +1212,9 @@ async def etap_gui_activate_kill_switch(reason: str = "manual_api_call"):
 
 
 @app.post("/api/v1/agents/etap-gui/kill-switch/deactivate", tags=["Agents", "Safety"])
-async def etap_gui_deactivate_kill_switch():
+async def etap_gui_deactivate_kill_switch(
+    current_user: CurrentUser = Depends(require_role("admin")),
+):
     """Deactivate the CUA kill switch.
 
     Use with caution — only after the safety issue has been resolved.
@@ -1333,6 +1341,10 @@ async def websocket_dual_control_approve(websocket: WebSocket):
                 logger.debug("Failed to lookup user from DB for ticket: %s", exc)
 
     elif token:
+        if is_production_environment():
+            logger.warning("Dual-control WS rejected: query token forbidden in production/staging; use ticket")
+            await websocket.close(code=4001, reason="Query token forbidden in production/staging; use ticket")
+            return
         try:
             from api.dependencies import _validate_jwt_access_token
             payload = await _validate_jwt_access_token(token, require_sub=True)
@@ -1538,7 +1550,10 @@ async def dual_control_qr(
 
 
 @app.get("/api/v1/agents/etap-gui/siem/events", tags=["Agents", "Safety"])
-async def etap_gui_siem_events(limit: int = 50):
+async def etap_gui_siem_events(
+    limit: int = 50,
+    current_user: CurrentUser = Depends(require_role("admin", "auditor")),
+):
     """Read recent SIEM events from the logging-only JSONL file on HF Space."""
     import json
     import os
