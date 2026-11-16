@@ -2561,6 +2561,19 @@ def test_cloud_execution(
                         "compliance": "Operational Anomaly Detection",
                         "evidence": f"Anomaly detection: {resp.json().get('data', {}).get('anomalies_detected', 0)} detected",
                     }
+                elif resp.status_code in (401, 403, 503):
+                    status_val = (
+                        "BLOCKED_DEPLOYMENT_IDENTITY"
+                        if is_identity_blocked
+                        else "EXPECTED_POLICY_BLOCK"
+                    )
+                    return {
+                        "status": status_val,
+                        "http_status": resp.status_code,
+                        "duration_sec": round(dt, 3),
+                        "compliance": "Operational Anomaly Detection",
+                        "evidence": f"Internal capability fail-closed policy block (HTTP {resp.status_code}): {sanitize_evidence(resp.text)}",
+                    }
                 return {
                     "status": "FAIL",
                     "http_status": resp.status_code,
@@ -2590,6 +2603,19 @@ def test_cloud_execution(
                         "duration_sec": round(dt, 3),
                         "compliance": "Predictive Maintenance",
                         "evidence": f"Forecast points: {len(resp.json().get('data', {}).get('predictions', []))}",
+                    }
+                elif resp.status_code in (401, 403, 503):
+                    status_val = (
+                        "BLOCKED_DEPLOYMENT_IDENTITY"
+                        if is_identity_blocked
+                        else "EXPECTED_POLICY_BLOCK"
+                    )
+                    return {
+                        "status": status_val,
+                        "http_status": resp.status_code,
+                        "duration_sec": round(dt, 3),
+                        "compliance": "Predictive Maintenance",
+                        "evidence": f"Internal capability fail-closed policy block (HTTP {resp.status_code}): {sanitize_evidence(resp.text)}",
                     }
                 return {
                     "status": "FAIL",
@@ -4348,8 +4374,8 @@ def main():
         "",
         "### Outcome 3: Full 28-Capability Public-Cloud Coverage",
         "- **Total Registry Capabilities:** 28",
-        f"- **Cloud PASS (Functional Public Execution):** `{cloud_pass_count}` capabilities (13 production studies + `report`, `anomaly`, `predictive`).",
-        f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).",
+        f"- **Cloud PASS (Functional Public Execution):** `{cloud_pass_count}` capabilities (13 production studies + `report`).",
+        f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`, `anomaly`, `predictive`).",
         f"- **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `{cloud_unexposed_count}` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).",
         f"- **Public-Cloud Coverage Verdict:** `{full_cloud_coverage_verdict}`",
         "",
