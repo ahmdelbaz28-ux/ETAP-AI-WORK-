@@ -119,15 +119,19 @@ overrides:
   # HIGH: markdown-it quadratic rendering (GHSA-gfr2-rv44-r23c)
   markdown-it: ^14.3.3
   # HIGH: follow-redirects credential stripping bypass & regex escaping (GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c)
-  follow-redirects: ^1.16.1
+  follow-redirects: ^1.16.2
   '@vitest/mocker': ^4.1.11
   vitest: ^4.1.11
   '@vitest/coverage-v8': ^4.1.11
   '@mastra/loggers': 1.2.0
   # FOSSA quality: cross-env outdated (7.0.3 → 10.1.0)
   cross-env: ^10.1.0
-  # FOSSA quality: joi outdated (18.2.8 → 18.2.9)
-  joi: ^18.2.9
+  # FOSSA quality: joi outdated
+  joi: ^18.3.1
+  # HIGH: re2js ReDoS vulnerability
+  re2js: '>=2.8.7'
+  # HIGH: systeminformation command injection
+  systeminformation: ^5.33.16
   # FOSSA scan failure: @isaacs/cliui 8.0.2 uses fake aliases string-width-cjs, strip-ansi-cjs, wrap-ansi-cjs
   # Bumping to ^9.0.0 has zero dependencies and completely removes all *-cjs packages.
   '@isaacs/cliui': ^9.0.0
