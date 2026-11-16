@@ -70,7 +70,7 @@ from pydantic import BaseModel, Field
 from api.dependencies import (
     CurrentUser,
     get_api_key,
-    get_optional_current_user_from_header,
+    get_current_user_from_header,
 )
 from services.api_key_store import APIKeyStore, api_key_store
 
@@ -120,6 +120,10 @@ class SaveKeyRequest(BaseModel):
     is_active: bool = Field(
         default=True,
         description="Whether this key should be used by the CUA Loop",
+    )
+    is_platform: bool = Field(
+        default=False,
+        description="Whether this is a platform-wide fallback key (admin only)",
     )
 
 
@@ -179,15 +183,31 @@ ROTATABLE_PROVIDER_KEYS: frozenset[str] = frozenset(
 # ─── Endpoints ─────────────────────────────────────────────────────────────
 
 
+def _require_user_tenant(current_user: CurrentUser) -> tuple[str, str]:
+    """Validate that caller has an authenticated, non-default tenant and user identity."""
+    tenant_id = str(current_user.tenant_id or "").strip()
+    if not tenant_id or tenant_id.lower() == "default":
+        raise HTTPException(
+            status_code=403,
+            detail="Valid, non-default tenant_id is required",
+        )
+    user_id = str(current_user.user_id or "").strip()
+    if not user_id:
+        raise HTTPException(
+            status_code=401,
+            detail="Authenticated user_id is required",
+        )
+    return tenant_id, user_id
+
+
 @router.get("/keys")
 async def list_keys(
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """List all stored API keys (masked — never returns plaintext) scoped to tenant/user."""
     try:
-        tenant_id = current_user.tenant_id if current_user else "default"
-        user_id = current_user.user_id if current_user else None
+        tenant_id, user_id = _require_user_tenant(current_user)
         keys = api_key_store.get_all_keys(tenant_id=tenant_id, user_id=user_id)
         return JSONResponse(
             content={
@@ -196,6 +216,8 @@ async def list_keys(
                 "providers": list(keys.keys()),
             },
         )
+    except HTTPException:
+        raise
     except Exception:  # noqa: BLE001
         logger.exception("Failed to list API keys")
         return JSONResponse(
@@ -212,7 +234,7 @@ async def list_keys(
 async def get_key(
     provider: str,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Get a single API key (masked — never returns plaintext) scoped to tenant/user."""
     provider = provider.lower().strip()
@@ -222,8 +244,7 @@ async def get_key(
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    tenant_id = current_user.tenant_id if current_user else "default"
-    user_id = current_user.user_id if current_user else None
+    tenant_id, user_id = _require_user_tenant(current_user)
     config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
     if not config:
         return JSONResponse(
@@ -242,7 +263,7 @@ async def save_key(
     provider: str,
     request: SaveKeyRequest,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Save or update an API key (encrypted with AES-256) scoped to tenant/user."""
     provider = provider.lower().strip()
@@ -252,9 +273,8 @@ async def save_key(
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    tenant_id = current_user.tenant_id if current_user else "default"
-    user_id = current_user.user_id if current_user else "default"
-    is_platform = (current_user.role == "admin") if current_user else False
+    tenant_id, user_id = _require_user_tenant(current_user)
+    is_platform = (current_user.role == "admin" and bool(request.is_platform))
 
     try:
         api_key_store.set_key(
@@ -299,7 +319,7 @@ async def save_key(
 async def delete_key(
     provider: str,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Delete an API key permanently."""
     provider = provider.lower().strip()
@@ -309,8 +329,7 @@ async def delete_key(
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    tenant_id = current_user.tenant_id if current_user else "default"
-    user_id = current_user.user_id if current_user else "default"
+    tenant_id, user_id = _require_user_tenant(current_user)
     deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
@@ -327,7 +346,7 @@ async def activate_key(
     provider: str,
     request: ActivateKeyRequest,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Enable or disable a key without deleting it."""
     provider = provider.lower().strip()
@@ -337,8 +356,7 @@ async def activate_key(
             detail=f"Unsupported provider '{provider}'. Must be one of: {APIKeyStore.SUPPORTED_PROVIDERS}",
         )
 
-    tenant_id = current_user.tenant_id if current_user else "default"
-    user_id = current_user.user_id if current_user else "default"
+    tenant_id, user_id = _require_user_tenant(current_user)
     updated = api_key_store.set_active(provider, request.is_active, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
@@ -352,7 +370,7 @@ async def activate_key(
 async def rotate_secret(
     request: RotateKeyRequest,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Rotate a secret by NAME.
 
@@ -373,6 +391,7 @@ async def rotate_secret(
     Any key not in the union of the two allowlists is rejected with 400 to
     prevent probing of arbitrary environment variables.
     """
+    tenant_id, user_id = _require_user_tenant(current_user)
     # Normalize: env var names are uppercase, alphanumeric + underscore only.
     key = request.key.upper().strip()
 
@@ -394,8 +413,6 @@ async def rotate_secret(
                     ),
                 },
             )
-        tenant_id = current_user.tenant_id if current_user else "default"
-        user_id = current_user.user_id if current_user else "default"
         deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
         logger.info(
             "provider_key_rotated key=%s provider=%s tenant=%s user=%s deleted=%s",
@@ -464,7 +481,7 @@ async def test_key(
     provider: str,
     request: fastapi.Request,
     _: ApiKeyDep,
-    current_user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    current_user: CurrentUser = Depends(get_current_user_from_header),
 ) -> JSONResponse:
     """Test an API key by making a minimal upstream API call."""
     provider = provider.lower().strip()
@@ -477,8 +494,7 @@ async def test_key(
             ),
         )
 
-    tenant_id = current_user.tenant_id if current_user else "default"
-    user_id = current_user.user_id if current_user else None
+    tenant_id, user_id = _require_user_tenant(current_user)
 
     inline_config = None
     try:
@@ -495,7 +511,7 @@ async def test_key(
                     model_name=body.get("model_name"),
                     is_active=True,
                     tenant_id=tenant_id,
-                    user_id=user_id or "default",
+                    user_id=user_id,
                 )
     except Exception:
         inline_config = None

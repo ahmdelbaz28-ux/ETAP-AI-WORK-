@@ -43,6 +43,14 @@ class ArcFlashLabelSpec:
         upstream_device: str = "Main Circuit Breaker",
     ) -> ArcFlashLabelSpec:
         """Create a label specification from ArcFlashResult or result dict."""
+        compliance = getattr(result, "compliance", None) or (
+            result.get("compliance") if isinstance(result, dict) else None
+        )
+        if compliance == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL":
+            raise ValueError(
+                "Cannot generate certified Arc Flash label: calculation is marked NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL."
+            )
+
         if hasattr(result, "incident_energy_cal_cm2"):
             energy = float(result.incident_energy_cal_cm2)
             boundary_mm = float(result.arc_flash_boundary_mm)
@@ -51,6 +59,7 @@ class ArcFlashLabelSpec:
             wd_mm = float(result.working_distance_mm)
             ppe = str(result.ppe_level)
             ppe_desc = str(result.ppe_description)
+            standard = getattr(result, "standard", "NFPA 70E / IEEE 1584-2018")
         else:
             # Require all life-safety parameters — NO SILENT DEFAULTS to 0.48 kV, 20 kA, or Category 0 cotton
             energy_val = result.get("incident_energy_cal_per_cm2", result.get("incident_energy_cal_cm2"))
@@ -85,6 +94,10 @@ class ArcFlashLabelSpec:
                 )
             ppe = str(ppe_val)
             ppe_desc = str(result.get("ppe_description", ""))
+            standard = result.get("standard", "NFPA 70E / IEEE 1584-2018")
+
+        if ppe.upper() in ("NOT_EVALUATED", "REJECTED", "NONE", "") or not ppe:
+            raise ValueError("Cannot generate certified Arc Flash label: PPE level is NOT_EVALUATED.")
 
         if energy <= 0.0 or voltage <= 0.0 or fault_ka <= 0.0 or wd_mm <= 0.0:
             raise ValueError(
@@ -104,6 +117,7 @@ class ArcFlashLabelSpec:
             ppe_level=ppe,
             ppe_description=ppe_desc,
             upstream_device=upstream_device,
+            standard=standard,
             is_danger=is_danger,
         )
 

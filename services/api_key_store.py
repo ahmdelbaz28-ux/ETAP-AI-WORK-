@@ -190,10 +190,15 @@ def validate_provider_base_url(base_url: str) -> str:
     ):
         raise ValueError("The base URL must not point at a local or metadata host.")
 
-    allow_private = os.environ.get(
-        ALLOW_PRIVATE_PROVIDER_BASE_URLS_ENV,
-        "",
-    ).strip().lower() in {"1", "true", "yes", "on"}
+    from api.environment import get_environment, is_production_environment
+    env = get_environment()
+    is_hardened = env in ("production", "prod", "prd", "staging", "stage", "stg") or is_production_environment()
+
+    allow_private = False if is_hardened else (
+        os.environ.get(ALLOW_PRIVATE_PROVIDER_BASE_URLS_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    )
+    metadata_ips = {"169.254.169.254", "fd00:ec2::254"}
+
     try:
         ip = ipaddress.ip_address(hostname)
     except ValueError:
@@ -206,9 +211,10 @@ def validate_provider_base_url(base_url: str) -> str:
             or ip.is_reserved
             or ip.is_multicast
             or ip.is_unspecified
+            or str(ip) in metadata_ips
         ):
             raise ValueError(
-                "The base URL must not point at a private, loopback or link-local address.",
+                "The base URL must not point at a private, loopback, link-local, or cloud metadata address.",
             )
     elif ip is None and not allow_private:
         # Hostname is a domain name: resolve DNS to prevent DNS rebinding / SSRF
@@ -224,11 +230,14 @@ def validate_provider_base_url(base_url: str) -> str:
                     or resolved_ip.is_reserved
                     or resolved_ip.is_multicast
                     or resolved_ip.is_unspecified
+                    or str(resolved_ip) in metadata_ips
                 ):
                     raise ValueError(
                         f"The base URL resolves to a private or loopback address ({resolved_ip})."
                     )
-        except socket.gaierror:
+        except socket.gaierror as exc:
+            if is_hardened:
+                raise ValueError(f"DNS resolution failed for '{hostname}': endpoint unreachable or invalid") from exc
             # In isolated/offline environments without network, allow valid domain names
             logger.debug("DNS resolution for %s failed (offline/test environment)", hostname)
 
@@ -479,21 +488,7 @@ class APIKeyStore:
         user_id: str = "default",
         is_platform: bool = False,
     ) -> bool:
-        """Save or update an API key scoped by tenant and user.
-
-        Args:
-            provider: Union['openai', 'gemini'] | 'anthropic'
-            api_key: the API key (will be encrypted)
-            base_url: optional custom endpoint URL
-            model_name: optional model name override
-            is_active: whether this key should be used
-            tenant_id: tenant identifier
-            user_id: user identifier
-            is_platform: whether this is a platform-level fallback key
-
-        Returns:
-            True if saved successfully.
-        """
+        """Save or update an API key scoped by tenant and user."""
         provider = provider.lower().strip()
         supported = self.supported_providers()
         if provider not in supported:
@@ -544,6 +539,7 @@ class APIKeyStore:
         provider: str,
         tenant_id: str = "default",
         user_id: str | None = None,
+        allow_platform_fallback: bool = False,
     ) -> APIKeyConfig | None:
         """Retrieve a decrypted API key configuration scoped by tenant and user."""
         provider = provider.lower().strip()
@@ -559,14 +555,15 @@ class APIKeyStore:
                     "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = ? AND user_id = ? AND is_active = 1",
                     (provider, eff_tenant, eff_user),
                 ).fetchone()
-            if not row:
+            if not row and eff_user != "default":
                 row = conn.execute(
                     "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = ? AND user_id = 'default' AND is_active = 1",
                     (provider, eff_tenant),
                 ).fetchone()
-            if not row and eff_tenant != "default":
+            # Cross-tenant fallback to platform key is ONLY permitted if allow_platform_fallback=True AND is_platform=1
+            if not row and allow_platform_fallback:
                 row = conn.execute(
-                    "SELECT * FROM api_keys WHERE provider = ? AND tenant_id = 'default' AND is_active = 1",
+                    "SELECT * FROM api_keys WHERE provider = ? AND is_platform = 1 AND is_active = 1 LIMIT 1",
                     (provider,),
                 ).fetchone()
             conn.close()
@@ -593,13 +590,16 @@ class APIKeyStore:
 
     def get_all_keys(
         self,
-        tenant_id: str = "default",
+        tenant_id: str | None = None,
         user_id: str | None = None,
     ) -> dict[str, dict]:
         """Get all stored API keys (masked) visible to tenant and user."""
         result: dict[str, dict] = {}
-        eff_tenant = str(tenant_id or "default").strip()
-        eff_user = str(user_id or "default").strip() if user_id else None
+        eff_tenant = str(tenant_id or "").strip()
+        eff_user = str(user_id or "").strip() if user_id else None
+
+        if not eff_tenant:
+            return result
 
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
@@ -637,13 +637,15 @@ class APIKeyStore:
     def delete_key(
         self,
         provider: str,
-        tenant_id: str = "default",
-        user_id: str = "default",
+        tenant_id: str | None = None,
+        user_id: str | None = None,
     ) -> bool:
         """Delete an API key for a specific tenant and user."""
         provider = provider.lower().strip()
-        eff_tenant = str(tenant_id or "default").strip()
-        eff_user = str(user_id or "default").strip()
+        eff_tenant = str(tenant_id or "").strip()
+        eff_user = str(user_id or "").strip()
+        if not eff_tenant or not eff_user:
+            return False
 
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
@@ -663,13 +665,15 @@ class APIKeyStore:
         self,
         provider: str,
         is_active: bool,
-        tenant_id: str = "default",
-        user_id: str = "default",
+        tenant_id: str | None = None,
+        user_id: str | None = None,
     ) -> bool:
         """Enable or disable a key for a specific tenant and user."""
         provider = provider.lower().strip()
-        eff_tenant = str(tenant_id or "default").strip()
-        eff_user = str(user_id or "default").strip()
+        eff_tenant = str(tenant_id or "").strip()
+        eff_user = str(user_id or "").strip()
+        if not eff_tenant or not eff_user:
+            return False
         now = datetime.now(UTC).isoformat()
         with self._lock:
             conn = sqlite3.connect(str(self.db_path))
@@ -680,7 +684,6 @@ class APIKeyStore:
             conn.commit()
             updated = cursor.rowcount > 0
             conn.close()
-        return updated
         return updated
 
     def health_check(self) -> dict:

@@ -414,6 +414,15 @@ async def submit_plan(
         {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
     )
 
+    # ── Gate 0: Authoritative tenant identity verification ──────────────────
+    effective_tenant = str(user.tenant_id or "").strip()
+    if not effective_tenant or effective_tenant.lower() == "default":
+        raise _http_error(
+            "INVALID_TENANT_IDENTITY",
+            "Authenticated user must have a valid non-default tenant_id for tool execution",
+            status.HTTP_403_FORBIDDEN,
+        )
+
     # ── Gate 1: hard-denied tools (independent of the policy table) ───────
     if (
         policy.get("deny_in_agent_exec")
@@ -485,7 +494,6 @@ async def submit_plan(
         )
 
         rag = get_rag_retriever()
-        effective_tenant = str(getattr(plan, "tenant_id", None) or (plan.args or {}).get("tenant_id") or "default")
         historical = await rag.retrieve(
             query=str((plan.args or {}).get("goal", "")),
             system_context=(plan.args or {}).get("system"),
@@ -563,7 +571,6 @@ async def submit_plan(
 
         if is_feature_enabled("token_governance"):
             rag = get_rag_retriever()
-            effective_tenant = str(raw_args.get("tenant_id") or "default")
             rag_results = await rag.retrieve(
                 query=str(raw_args),
                 system_context=raw_args,

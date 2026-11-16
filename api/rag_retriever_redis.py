@@ -87,14 +87,14 @@ class DistributedRAGRetriever:
         result_id: str,
         summary: Dict[str, Any],
         metadata: Optional[Dict[str, Any]] = None,
-        tenant_id: str = "default",
+        tenant_id: Optional[str] = None,
     ) -> None:
         if not result_id:
             return
         meta = metadata or {}
-        effective_tenant = str(tenant_id or meta.get("tenant_id") or "").strip()
-        if not effective_tenant:
-            raise ValueError("tenant_id is required for RAG index")
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant or effective_tenant.lower() == "default":
+            raise ValueError(f"Valid, non-default tenant_id is required for RAG index (got {tenant_id!r})")
 
         agent_handle = str(meta.get("agent_handle") or meta.get("study_type") or "").strip().lower()
 
@@ -188,11 +188,11 @@ class DistributedRAGRetriever:
         query: str,
         system_context: Optional[Dict[str, Any]] = None,
         agent_handle: str = "unknown",
-        tenant_id: str = "default",
+        tenant_id: Optional[str] = None,
     ) -> List[RAGResult]:
         effective_tenant = str(tenant_id or "").strip()
-        if not effective_tenant:
-            raise ValueError("tenant_id is required for RAG retrieval")
+        if not effective_tenant or effective_tenant.lower() == "default":
+            raise ValueError(f"Valid, non-default tenant_id is required for RAG retrieval (got {tenant_id!r})")
 
         start_time = time.time()
         norm_handle = agent_handle.strip().lower()

@@ -115,6 +115,7 @@ def create_approval_request(
     operator_id: str,
     *,
     authenticated_user_id: str | None = None,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Create a new dual-control approval request.
 
@@ -143,6 +144,7 @@ def create_approval_request(
         "request_id": request_id,
         "action": action,
         "requested_by": operator_id,
+        "tenant_id": str(tenant_id).strip() if tenant_id else None,
         "status": "pending",  # pending | approved | rejected | expired
         "approved_by": None,
         "approved_at": None,
@@ -181,6 +183,7 @@ def approve_request(
     secret: str | None = None,
     *,
     authenticated_user_id: str | None = None,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Approve a dual-control request.
 
@@ -218,6 +221,18 @@ def approve_request(
         if time.time() > request["expires_at"]:
             request["status"] = "expired"
             return {"success": False, "error": "Approval request has expired (5 min timeout)"}
+
+        # Cross-tenant approval prevention
+        eff_approver_tenant = str(tenant_id or "").strip()
+        eff_req_tenant = str(request.get("tenant_id") or "").strip()
+        if eff_approver_tenant and eff_req_tenant and eff_approver_tenant != eff_req_tenant:
+            logger.warning(
+                "dual_control_cross_tenant_blocked request=%s req_tenant=%s approver_tenant=%s",
+                _sanitize_for_log(request_id),
+                _sanitize_for_log(eff_req_tenant),
+                _sanitize_for_log(eff_approver_tenant),
+            )
+            return {"success": False, "error": "Cross-tenant approval is forbidden"}
 
         # V-17: Self-approval prevention — CRITICAL
         if approver_id == request["requested_by"]:
@@ -263,6 +278,7 @@ def reject_request(
     reason: str,
     *,
     authenticated_user_id: str | None = None,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Reject a dual-control request.
 
@@ -296,6 +312,18 @@ def reject_request(
         if request["status"] != "pending":
             return {"success": False, "error": f"Request is already {request['status']}"}
 
+        # Cross-tenant rejection prevention
+        eff_rejector_tenant = str(tenant_id or "").strip()
+        eff_req_tenant = str(request.get("tenant_id") or "").strip()
+        if eff_rejector_tenant and eff_req_tenant and eff_rejector_tenant != eff_req_tenant:
+            logger.warning(
+                "dual_control_cross_tenant_reject_blocked request=%s req_tenant=%s rejector_tenant=%s",
+                _sanitize_for_log(request_id),
+                _sanitize_for_log(eff_req_tenant),
+                _sanitize_for_log(eff_rejector_tenant),
+            )
+            return {"success": False, "error": "Cross-tenant rejection is forbidden"}
+
         request["status"] = "rejected"
         request["rejected_by"] = rejector_id
         request["rejected_reason"] = reason
@@ -319,16 +347,20 @@ def reject_request(
     return {"success": True, "request": request}
 
 
-def get_pending_approvals() -> list[dict[str, Any]]:
-    """Get all pending approvals (non-expired)."""
+def get_pending_approvals(tenant_id: str | None = None) -> list[dict[str, Any]]:
+    """Get all pending approvals (non-expired), optionally filtered by tenant."""
     now = time.time()
     results = []
+    eff_tenant = str(tenant_id or "").strip()
 
     with _store_lock:
         for req_id, req in _pending_approvals.items():
             if now > req["expires_at"] and req["status"] == "pending":
                 req["status"] = "expired"
             if req["status"] == "pending":
+                req_t = str(req.get("tenant_id") or "").strip()
+                if eff_tenant and req_t and req_t != eff_tenant:
+                    continue
                 results.append(req)
 
     return results

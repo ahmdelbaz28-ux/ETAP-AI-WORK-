@@ -585,6 +585,7 @@ app.add_middleware(
 
 # Runtime verification: prove that security wiring and CORS ordering are strictly verified.
 from security.wiring import verify_security_wiring  # noqa: E402
+
 wiring_status = verify_security_wiring(app)
 logger.info("🛡️ Security wiring verified: %s", wiring_status)
 
@@ -1271,12 +1272,12 @@ async def etap_gui_siem_health():
 async def websocket_dual_control_approve(websocket: WebSocket):
     """WebSocket endpoint for real-time dual-control approval.
 
-    Accepts WebSocket connections authenticated via a query param ``token``.
-    Listens for JSON messages:
+    Accepts WebSocket connections authenticated via query param ``token`` (JWT)
+    or ``ticket`` (single-use WS ticket). Listens for JSON messages:
 
-      - ``{"action": "list"}`` → returns all pending approvals
-      - ``{"action": "approve", "request_id": "...", "approver_id": "..."}`` → approve
-      - ``{"action": "reject", "request_id": "...", "rejector_id": "...", "reason": "..."}`` → reject
+      - ``{"action": "list"}`` → returns pending approvals for caller's tenant
+      - ``{"action": "approve", "request_id": "...", "secret": "..."}`` → approve
+      - ``{"action": "reject", "request_id": "...", "reason": "..."}`` → reject
 
     Sends real-time ``approval_update`` events when any approval status changes.
     """
@@ -1285,40 +1286,90 @@ async def websocket_dual_control_approve(websocket: WebSocket):
         get_pending_approvals,
         reject_request,
     )
+    from api.environment import get_allowed_cors_origins
 
-    # Auth via query param token — support JWT access token or ENGINEERING_SERVICE_API_KEY
-    token = websocket.query_params.get("token", "")
-    if not token:
-        logger.warning("Dual-control WS rejected: missing token query param")
-        await websocket.close(code=4001, reason="Missing token query param")
-        return
+    # 1. Validate Origin to prevent Cross-Site WebSocket Hijacking (CSWSH)
+    origin = websocket.headers.get("origin")
+    allowed_origins = get_allowed_cors_origins()
+    if origin and allowed_origins and "*" not in allowed_origins:
+        clean_origin = origin.strip().rstrip("/")
+        if clean_origin not in [o.rstrip("/") for o in allowed_origins]:
+            logger.warning("Dual-control WS rejected: origin '%s' not permitted", origin)
+            await websocket.close(code=4003, reason="Origin not allowed")
+            return
+
+    # 2. Strict Authentication: require verified user JWT or single-use WS ticket
+    token = websocket.query_params.get("token", "").strip()
+    ticket = websocket.query_params.get("ticket", "").strip()
 
     verified_user_id = ""
     verified_role = ""
+    verified_tenant_id = ""
 
-    # Check if token is a valid JWT access token
-    jwt_authenticated = False
-    try:
-        from api.dependencies import _validate_jwt_access_token
-        payload = await _validate_jwt_access_token(token, require_sub=True)
-        verified_user_id = str(payload.get("sub", "")).strip()
-        verified_role = str(payload.get("role", "")).strip()
-        if not verified_user_id or verified_role not in ("admin", "engineer", "checker"):
-            await websocket.close(code=4003, reason="Insufficient permissions for approval")
+    if ticket:
+        from api.session_stream import consume_ws_ticket
+        ticket_claims = consume_ws_ticket(ticket, "dual-control")
+        if not ticket_claims:
+            logger.warning("Dual-control WS rejected: invalid or expired ticket")
+            await websocket.close(code=4001, reason="Invalid or expired ticket")
             return
-        jwt_authenticated = True
-    except Exception:
-        jwt_authenticated = False
+        verified_user_id = str(ticket_claims.get("uid") or ticket_claims.get("user_id") or "").strip()
+        verified_role = str(ticket_claims.get("role") or "").strip()
+        verified_tenant_id = str(ticket_claims.get("tenant_id") or "").strip()
 
-    if not jwt_authenticated:
-        expected = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
-        if not expected or not hmac.compare_digest(token, expected):
-            logger.warning("Dual-control WS rejected: invalid token")
+        if not verified_role or not verified_tenant_id:
+            try:
+                from sqlalchemy import select
+
+                from api.database import get_db_context
+                from api.models import User
+                async with get_db_context() as db:
+                    result = await db.execute(select(User).where(User.id == verified_user_id))
+                    user_record = result.scalar_one_or_none()
+                    if user_record:
+                        verified_role = verified_role or user_record.role
+                        verified_tenant_id = verified_tenant_id or user_record.tenant_id
+            except Exception as exc:
+                logger.debug("Failed to lookup user from DB for ticket: %s", exc)
+
+    elif token:
+        try:
+            from api.dependencies import _validate_jwt_access_token
+            payload = await _validate_jwt_access_token(token, require_sub=True)
+            verified_user_id = str(payload.get("sub", "")).strip()
+            verified_role = str(payload.get("role", "")).strip()
+            verified_tenant_id = str(payload.get("tenant_id", "")).strip()
+        except Exception as exc:
+            logger.warning("Dual-control WS rejected: invalid JWT token: %s", exc)
             await websocket.close(code=4001, reason="Invalid token")
             return
+    else:
+        logger.warning("Dual-control WS rejected: missing token or ticket query param")
+        await websocket.close(code=4001, reason="Missing token or ticket query param")
+        return
+
+    # Reject shared API key — human approvals require verified human identity
+    if not verified_user_id or verified_role not in ("admin", "engineer", "checker"):
+        logger.warning(
+            "Dual-control WS rejected: insufficient permissions (user=%s, role=%s)",
+            verified_user_id,
+            verified_role,
+        )
+        await websocket.close(code=4003, reason="Insufficient permissions for approval")
+        return
+
+    if not verified_tenant_id or verified_tenant_id.lower() == "default":
+        logger.warning("Dual-control WS rejected: invalid tenant_id '%s'", verified_tenant_id)
+        await websocket.close(code=4003, reason="Valid, non-default tenant_id is required")
+        return
 
     await websocket.accept()
-    logger.info("Dual-control WS client connected (user=%s, role=%s)", verified_user_id or "service", verified_role or "service")
+    logger.info(
+        "Dual-control WS client connected (user=%s, role=%s, tenant=%s)",
+        verified_user_id,
+        verified_role,
+        verified_tenant_id,
+    )
     try:
         while True:
             raw = await websocket.receive_text()
@@ -1330,33 +1381,30 @@ async def websocket_dual_control_approve(websocket: WebSocket):
 
             action = msg.get("action")
             if action == "list":
-                pending = get_pending_approvals()
+                pending = get_pending_approvals(tenant_id=verified_tenant_id)
                 await websocket.send_json({"type": "pending_list", "data": pending})
             elif action == "approve":
-                approver = verified_user_id if verified_user_id else str(msg.get("approver_id", "")).strip()
-                if not approver:
-                    await websocket.send_json({"type": "error", "message": "approver_id required"})
-                    continue
                 result = approve_request(
-                    msg.get("request_id", ""),
-                    approver,
+                    request_id=msg.get("request_id", ""),
+                    approver_id=verified_user_id,
+                    secret=msg.get("secret"),
+                    authenticated_user_id=verified_user_id,
+                    tenant_id=verified_tenant_id,
                 )
                 await websocket.send_json({"type": "approve_result", "data": result})
             elif action == "reject":
-                rejector = verified_user_id if verified_user_id else str(msg.get("rejector_id", "")).strip()
-                if not rejector:
-                    await websocket.send_json({"type": "error", "message": "rejector_id required"})
-                    continue
                 result = reject_request(
-                    msg.get("request_id", ""),
-                    rejector,
-                    msg.get("reason", ""),
+                    request_id=msg.get("request_id", ""),
+                    rejector_id=verified_user_id,
+                    reason=msg.get("reason", ""),
+                    authenticated_user_id=verified_user_id,
+                    tenant_id=verified_tenant_id,
                 )
                 await websocket.send_json({"type": "reject_result", "data": result})
             else:
                 await websocket.send_json({"type": "error", "message": f"unknown action: {action}"})
     except WebSocketDisconnect:
-        logger.info("Dual-control WS client disconnected")
+        logger.info("Dual-control WS client disconnected (user=%s)", verified_user_id)
     except Exception as exc:
         logger.exception("Dual-control WS error: %s", exc)
 
@@ -1381,6 +1429,8 @@ async def dual_control_create_request(
     result = create_approval_request(
         action=body.get("action", {}),
         operator_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
     )
     return {"success": True, "data": result}
 
@@ -1406,6 +1456,8 @@ async def dual_control_approve(
     result = approve_request(
         request_id=request_id,
         approver_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
         secret=body.get("secret"),
     )
     return result
@@ -1430,6 +1482,8 @@ async def dual_control_reject(
     result = reject_request(
         request_id=request_id,
         rejector_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
         reason=body.get("reason", ""),
     )
     return result
@@ -1439,6 +1493,11 @@ async def dual_control_reject(
 async def dual_control_pending(
     user: CurrentUser = Depends(require_role("admin", "engineer")),  # noqa: B008
 ):
+    """List all pending approval requests scoped to tenant."""
+    from api.dual_control import get_pending_approvals
+
+    pending = get_pending_approvals(tenant_id=user.tenant_id)
+    return {"success": True, "data": pending}
     """List all pending approval requests.
 
     SECURITY (CONDITION A — Phase-2 P0):
