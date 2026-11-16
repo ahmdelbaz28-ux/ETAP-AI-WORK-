@@ -501,6 +501,11 @@ class APIKeyStore:
 
         normalized_base_url = (base_url or "").strip()
         if normalized_base_url:
+            if not _policy_is_custom_endpoint(provider):
+                raise ValueError(
+                    f"Provider '{provider}' is a standard provider and does not accept a custom base_url. "
+                    "Custom endpoints are only supported for custom-endpoint providers."
+                )
             normalized_base_url = validate_provider_base_url(normalized_base_url)
         elif _policy_is_custom_endpoint(provider):
             raise ValueError(
