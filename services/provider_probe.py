@@ -497,7 +497,14 @@ def validate_redirect_target(target_url: str) -> str:
     if hostname in BLOCKED_REDIRECT_HOSTNAMES or hostname.endswith(".localhost"):
         raise ValueError(f"Redirect to blocked host '{hostname}' is forbidden.")
 
-    allowed_private = hostname in _get_allowed_private_hosts()
+    from api.environment import get_environment, is_production_environment
+    try:
+        env = get_environment()
+        is_hardened = env in ("production", "prod", "prd", "staging", "stage", "stg") or is_production_environment()
+    except Exception:
+        is_hardened = True
+
+    allowed_private = False if is_hardened else (hostname in _get_allowed_private_hosts())
 
     # Determine IP(s)
     try:
@@ -550,7 +557,14 @@ class SafeSyncBackend:
         if hostname in BLOCKED_REDIRECT_HOSTNAMES or hostname.endswith(".localhost"):
             raise ValueError(f"Connection to blocked host '{hostname}' is forbidden.")
 
-        allowed_private = hostname in _get_allowed_private_hosts()
+        from api.environment import get_environment, is_production_environment
+        try:
+            env = get_environment()
+            is_hardened = env in ("production", "prod", "prd", "staging", "stage", "stg") or is_production_environment()
+        except Exception:
+            is_hardened = True
+
+        allowed_private = False if is_hardened else (hostname in _get_allowed_private_hosts())
 
         # Resolve and validate all A/AAAA records
         try:

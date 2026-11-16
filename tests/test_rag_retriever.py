@@ -36,13 +36,14 @@ async def test_rag_index_and_retrieve_under_200ms():
         "project": "Substation 11kV Expansion",
     }
 
-    await rag.index_result(result_id, summary, metadata)
+    await rag.index_result(result_id, summary, metadata, tenant_id="tenant-test")
 
     start = time.perf_counter()
     results = await rag.retrieve(
         query="Substation 11kV Expansion load flow bus count voltage",
         system_context={"buses": 14},
         agent_handle="load_flow_agent",
+        tenant_id="tenant-test",
     )
     elapsed_ms = (time.perf_counter() - start) * 1000.0
 
@@ -67,6 +68,7 @@ async def test_rag_filters_irrelevant_or_cross_agent_queries():
         "sc_001",
         {"study_type": "short_circuit", "ikss_ka": 31.5},
         {"agent_handle": "short_circuit_agent"},
+        tenant_id="tenant-test",
     )
 
     # Querying for arc flash with unrelated context shouldn't return short circuit result
@@ -74,6 +76,7 @@ async def test_rag_filters_irrelevant_or_cross_agent_queries():
         query="arc flash PPE boundary incident energy cal/cm2",
         system_context={"working_distance_mm": 450},
         agent_handle="arcflash_agent",
+        tenant_id="tenant-test",
     )
     assert len(results) == 0
 
@@ -86,11 +89,13 @@ async def test_rag_respects_top_k():
             f"id_{i}",
             {"study_type": "protection_coordination", "relay_curve": f"51-{i}"},
             {"agent_handle": "protection_agent"},
+            tenant_id="tenant-test",
         )
 
     results = await rag.retrieve(
         query="protection coordination relay curve 51",
         system_context={},
         agent_handle="protection_agent",
+        tenant_id="tenant-test",
     )
     assert len(results) <= 2
