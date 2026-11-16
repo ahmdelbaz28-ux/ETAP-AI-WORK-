@@ -19,6 +19,12 @@ from api.environment import auth_disabled_allowed, is_dev_environment
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+@pytest.fixture(autouse=True)
+def clean_auth_disabled_env(monkeypatch):
+    """Ensure baseline isolation by unsetting global AUTH_DISABLED unless explicitly set by test."""
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
+
+
 @pytest.mark.parametrize("env_value", ["development", "dev", "local", "test", "testing", "ci"])
 def test_auth_disabled_allowed_in_dev_allowlist(monkeypatch, env_value: str) -> None:
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "true")

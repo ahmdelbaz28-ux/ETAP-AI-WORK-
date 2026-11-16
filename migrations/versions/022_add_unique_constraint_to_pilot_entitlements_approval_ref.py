@@ -29,25 +29,29 @@ def upgrade() -> None:
     existing_tables = inspector.get_table_names()
 
     if TABLE_NAME not in existing_tables:
-        logger.info("Table '%s' does not exist yet; skipping constraint addition.", TABLE_NAME)
-        return
+        msg = f"MIGRATION_HALTED: Table '{TABLE_NAME}' does not exist. Cannot apply unique constraint '{CONSTRAINT_NAME}'."
+        logger.critical(msg)
+        raise RuntimeError(msg)
 
-    # 1. Pre-flight check: scan for duplicate non-null approval references.
+    # 1. Pre-flight check: scan for duplicate non-null approval references (including empty strings).
     # Fail-closed without auto-modifying or deleting conflicting data.
     dup_check_sql = sa.text(
         f"SELECT {COLUMN_NAME}, count(*) as cnt "
         f"FROM {TABLE_NAME} "
-        f"WHERE {COLUMN_NAME} IS NOT NULL AND {COLUMN_NAME} != '' "
+        f"WHERE {COLUMN_NAME} IS NOT NULL "
         f"GROUP BY {COLUMN_NAME} "
         f"HAVING count(*) > 1"
     )
     duplicates = conn.execute(dup_check_sql).fetchall()
     if duplicates:
-        details = [f"ref='{row[0]}' count={row[1]}" for row in duplicates]
+        sanitized_details = [
+            f"ref='{str(row[0])[:8]}...' count={row[1]}" if row[0] else f"ref='' count={row[1]}"
+            for row in duplicates
+        ]
         msg = (
             f"MIGRATION_HALTED: Found {len(duplicates)} duplicate non-null '{COLUMN_NAME}' values "
             f"in table '{TABLE_NAME}'. Cannot safely apply unique constraint '{CONSTRAINT_NAME}'. "
-            f"Conflicting records: {', '.join(details)}. "
+            f"Conflicting records (sanitized): {', '.join(sanitized_details)}. "
             f"Manual investigation and resolution strictly required."
         )
         logger.critical(msg)

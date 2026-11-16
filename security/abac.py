@@ -565,32 +565,30 @@ if _HAS_STARLETTE:
                 and hmac.compare_digest(incoming_internal_key.strip(), expected_internal_key)
             )
 
+            from api.environment import auth_disabled_allowed
+
             if is_internal_service_path:
                 if has_valid_internal_key:
                     await self.app(scope, receive, send)
                     return
-                if path.startswith("/api/v1/predict/") and incoming_internal_key and not expected_internal_key:
+                if auth_disabled_allowed():
+                    await self.app(scope, receive, send)
+                    return
+                if not expected_internal_key:
                     response = JSONResponse(
                         status_code=503,
                         content={"detail": "INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured."},
                     )
                     await response(scope, receive, send)
                     return
-                if incoming_api_key or incoming_internal_key:
-                    response = JSONResponse(
-                        status_code=401,
-                        content={"detail": "Authorization failed: INVALID_INTERNAL_CREDENTIALS: Dedicated internal service key required."},
-                    )
-                    await response(scope, receive, send)
-                    return
+                response = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authorization failed: INVALID_INTERNAL_CREDENTIALS: Dedicated internal service key required."},
+                )
+                await response(scope, receive, send)
+                return
 
-            if (
-                os.environ.get("AUTH_DISABLED", "").lower() in ("true", "1", "yes")
-                or os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").lower()
-                in ("true", "1", "yes")
-                or is_public
-                or has_valid_api_key
-            ):
+            if auth_disabled_allowed() or is_public or has_valid_api_key:
                 await self.app(scope, receive, send)
                 return
 

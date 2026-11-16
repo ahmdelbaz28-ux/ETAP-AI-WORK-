@@ -271,8 +271,13 @@ def _filter_safe_headers(headers: Any) -> dict[str, str]:
 
 
 def _is_hardened_environment() -> bool:
-    env = (os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or "").strip().lower()
-    return env in ("production", "staging", "prod")
+    try:
+        from api.environment import _PROD_ENVIRONMENTS, get_environment
+
+        return get_environment() in _PROD_ENVIRONMENTS
+    except Exception:
+        env = (os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or "").strip().lower()
+        return env in ("production", "staging", "prod", "stage", "stg", "prd")
 
 
 def _register_rasp_middleware(app: Any, enabled: bool) -> None:
@@ -349,6 +354,10 @@ def install_security_middleware(app: Any) -> None:
     """
     rasp_enabled = os.environ.get("RASP_ENABLED", "true").lower() == "true"
     abac_enabled = os.environ.get("ABAC_ENABLED", "true").lower() == "true"
+    if _is_hardened_environment():
+        # In hardened environments (production, staging), RASP and ABAC cannot be disabled via config
+        rasp_enabled = True
+        abac_enabled = True
 
     _register_rasp_middleware(app, rasp_enabled)
     _register_abac_middleware(app, abac_enabled)
@@ -390,13 +399,13 @@ def verify_security_wiring(app: Any) -> dict[str, Any]:
     }
 
     if _is_hardened_environment():
-        rasp_enabled = os.environ.get("RASP_ENABLED", "true").lower() == "true"
-        abac_enabled = os.environ.get("ABAC_ENABLED", "true").lower() == "true"
-        if rasp_enabled and not rasp_present:
+        if not cors_present:
+            raise RuntimeError(f"CORSMiddleware is required in production/staging but missing: {middleware_names}")
+        if not rasp_present:
             raise RuntimeError(f"RASPMiddleware is required in production/staging but missing: {middleware_names}")
-        if abac_enabled and not abac_present:
+        if not abac_present:
             raise RuntimeError(f"ABACMiddleware is required in production/staging but missing: {middleware_names}")
-        if cors_present and not cors_outermost:
+        if not cors_outermost:
             raise RuntimeError(f"CORSMiddleware must be the outermost layer wrapping ABAC and RASP: {middleware_names}")
 
     return result
