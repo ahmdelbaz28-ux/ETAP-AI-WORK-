@@ -140,6 +140,9 @@ _BLOCKED_BROWSER_HOSTS = frozenset({
 })
 
 
+_METADATA_IPS = frozenset({"169.254.169.254", "fd00:ec2::254"})
+
+
 def _validate_safe_browser_url(url: str) -> str:
     """Validate that start_url does not point to internal metadata or loopback addresses."""
     cleaned = (url or "").strip()
@@ -159,7 +162,14 @@ def _validate_safe_browser_url(url: str) -> str:
     ):
         raise ValueError(f"Browser navigation rejected: target host '{hostname}' is blocked.")
 
-    allow_private = os.environ.get("BROWSER_CUA_ALLOW_PRIVATE", "").strip().lower() in {"1", "true", "yes"}
+    from api.environment import get_environment, is_production_environment
+    try:
+        env = get_environment()
+        is_hardened = env in ("production", "prod", "prd", "staging", "stage", "stg") or is_production_environment()
+    except Exception:
+        is_hardened = True
+
+    allow_private = False if is_hardened else (os.environ.get("BROWSER_CUA_ALLOW_PRIVATE", "").strip().lower() in {"1", "true", "yes"})
     try:
         ip = ipaddress.ip_address(hostname)
     except ValueError:
@@ -173,6 +183,7 @@ def _validate_safe_browser_url(url: str) -> str:
             or ip.is_reserved
             or ip.is_multicast
             or ip.is_unspecified
+            or str(ip) in _METADATA_IPS
         ):
             raise ValueError(f"Browser navigation rejected: IP '{ip}' is a private or loopback address.")
     elif not allow_private:
@@ -186,12 +197,14 @@ def _validate_safe_browser_url(url: str) -> str:
                     or resolved_ip.is_reserved
                     or resolved_ip.is_multicast
                     or resolved_ip.is_unspecified
+                    or str(resolved_ip) in _METADATA_IPS
                 ):
                     raise ValueError(
                         f"Browser navigation rejected: host '{hostname}' resolves to private address {resolved_ip}."
                     )
-        except socket.gaierror:
-            pass
+        except socket.gaierror as exc:
+            if is_hardened:
+                raise ValueError(f"Browser navigation rejected: DNS resolution failed for '{hostname}': {exc}") from exc
 
     return cleaned
 
@@ -312,6 +325,20 @@ class BrowserCUAExecutor(BaseCUAExecutor):
                 )
                 self._page = browser.new_page(viewport=self.viewport)
                 self._page.set_default_timeout(self.DEFAULT_NAV_TIMEOUT)
+
+                def _handle_route(route: Any) -> None:
+                    req_url = route.request.url
+                    try:
+                        _validate_safe_browser_url(req_url)
+                        route.continue_()
+                    except Exception as err:
+                        logger.warning("Browser request blocked to %s: %s", req_url, err)
+                        route.abort("blockedbyclient")
+
+                try:
+                    self._page.route("**/*", _handle_route)
+                except Exception:
+                    pass
 
                 if start_url:
                     try:

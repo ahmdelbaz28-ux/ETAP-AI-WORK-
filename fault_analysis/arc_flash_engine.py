@@ -643,10 +643,15 @@ class ArcFlashEngine:
         Returns:
         ArcFlashResult: Arc flash analysis result using Ralph Lee method.
         """
-        V = voltage_kv
-        Ibf = bolted_fault_current_ka  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
-        t = arc_duration_sec
-        D = working_distance_mm
+        V = float(voltage_kv)
+        Ibf = float(bolted_fault_current_ka)  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
+        t = float(arc_duration_sec)
+        D = float(working_distance_mm)
+
+        if not (math.isfinite(V) and math.isfinite(Ibf) and math.isfinite(t) and math.isfinite(D)):
+            raise ValueError("All Ralph Lee parameters must be finite numbers.")
+        if V <= 0.0 or Ibf <= 0.0 or t <= 0.0 or D <= 0.0:
+            raise ValueError("Physical parameters for Ralph Lee method must be strictly positive.")
 
         # Ralph Lee method for incident energy per IEEE 1584 Annex D / Lee (1982).
         # Formula yields Joules/cm^2: E_J_cm2 = (2.142e6 * V * Ibf * t) / (D**2)

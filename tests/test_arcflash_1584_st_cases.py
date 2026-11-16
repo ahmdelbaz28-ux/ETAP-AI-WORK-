@@ -75,6 +75,18 @@ class TestArcFlashLabels:
             working_distance_mm=457.0,
             arc_gap_mm=25.0,
         )
+        # Safety Gate: Default simplified engine is NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+        with pytest.raises(ValueError, match="NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+                upstream_device="CB-101",
+            )
+
+        # When certified/compliant result is provided
+        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+        calc_res.ppe_level = "Category 1"
+        calc_res.ppe_description = "4 cal/cm² AR shirt and pants"
         label = ArcFlashLabelSpec.from_calculation_result(
             equipment_name="MCC-01 Main Bus",
             result=calc_res,
@@ -97,6 +109,17 @@ class TestArcFlashLabels:
             working_distance_mm=457.0,
             arc_gap_mm=25.0,
         )
+        # Safety Gate: Default simplified engine is NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+        with pytest.raises(ValueError, match="NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="SWG-480V Bus A",
+                result=calc_res,
+            )
+
+        # When certified/compliant result is provided
+        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+        calc_res.ppe_level = "DANGER"
+        calc_res.ppe_description = ">40 cal/cm² No PPE Available"
         label = ArcFlashLabelSpec.from_calculation_result(
             equipment_name="SWG-480V Bus A",
             result=calc_res,
@@ -104,3 +127,29 @@ class TestArcFlashLabels:
         assert label.is_danger is True
         svg = label.to_svg()
         assert "DANGER" in svg
+
+    def test_label_rejected_when_ppe_not_evaluated(self):
+        """Verify that NOT_EVALUATED or REJECTED PPE blocks certified label generation."""
+        engine = ArcFlashEngine()
+        calc_res = engine.calculate(
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            arc_gap_mm=25.0,
+        )
+        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+        calc_res.ppe_level = "NOT_EVALUATED"
+
+        with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+            )
+
+        calc_res.ppe_level = "REJECTED"
+        with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+            )

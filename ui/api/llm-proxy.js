@@ -67,6 +67,11 @@ const PRIVATE_IP_PATTERNS = [
   /^fd/, // IPv6 unique-local
 ];
 
+function isProductionEnv() {
+  const env = (process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "development").toLowerCase().trim();
+  return ["production", "prod", "prd", "staging", "stage", "stg"].includes(env) || (env !== "development" && env !== "test");
+}
+
 /**
  * Validate the endpoint URL against the allowlist and block private IPs.
  * Returns { valid: true } or { valid: false, reason: string }.
@@ -83,8 +88,7 @@ function validateEndpoint(endpoint) {
   }
 
   // Only HTTPS allowed (HTTP only in non-production for localhost)
-  const isProd =
-    (process.env.ENVIRONMENT || process.env.ENV || "development").toLowerCase() !== "development";
+  const isProd = isProductionEnv();
   if (url.protocol !== "https:") {
     if (
       url.protocol === "http:" &&
@@ -109,10 +113,11 @@ function validateEndpoint(endpoint) {
     }
   }
 
-  // Check against allowlist
+  // Check against allowlist with strict DNS label boundaries
   const isAllowed = ALLOWED_LLM_DOMAINS.some((domain) => {
     if (domain.startsWith("*.")) {
-      return hostname.endsWith(domain.slice(2)) || hostname === domain.slice(2);
+      const suffix = domain.slice(2);
+      return hostname === suffix || hostname.endsWith("." + suffix);
     }
     return hostname === domain;
   });
@@ -186,6 +191,7 @@ async function handleStreamingMode(res, endpoint, headers, requestBody) {
     method: "POST",
     headers,
     body: requestBody,
+    redirect: "manual",
   });
 
   if (!response.ok) {
@@ -229,6 +235,7 @@ async function handleNonStreamingMode(res, endpoint, headers, requestBody) {
     method: "POST",
     headers,
     body: requestBody,
+    redirect: "manual",
   });
 
   const responseText = await response.text();
@@ -248,25 +255,24 @@ export default async function handler(req, res) {
   const allowedOriginsStr = process.env.LLM_PROXY_ALLOWED_ORIGIN || process.env.ALLOWED_ORIGINS || "";
   const allowedOrigins = allowedOriginsStr.split(",").map(o => o.trim()).filter(Boolean);
   const requestOrigin = (req.headers.origin || "").trim();
-  const envName = (process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "development").toLowerCase();
-  const isProd = envName !== "development" && envName !== "test";
+  const isProd = isProductionEnv();
 
   let matchedOrigin = "";
   if (!isProd) {
     matchedOrigin = requestOrigin || "*";
   } else if (allowedOrigins.length > 0) {
-    if (allowedOrigins.includes(requestOrigin)) {
+    if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
       matchedOrigin = requestOrigin;
     } else {
-      matchedOrigin = allowedOrigins[0];
+      return res.status(403).json({ error: "Origin not allowed by CORS policy" });
     }
+  } else {
+    return res.status(403).json({ error: "CORS policy not configured for production" });
   }
 
   if (matchedOrigin) {
     res.setHeader("Access-Control-Allow-Origin", matchedOrigin);
     res.setHeader("Vary", "Origin");
-  } else if (isProd) {
-    return res.status(403).json({ error: "Origin not allowed by CORS policy" });
   }
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
