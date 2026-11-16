@@ -8,6 +8,7 @@ Create Date: 2026-11-15 13:30:00.000000
 from __future__ import annotations
 
 import logging
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -57,16 +58,35 @@ def upgrade() -> None:
         logger.critical(msg)
         raise RuntimeError(msg)
 
-    # 2. Check if constraint already exists
-    existing_constraints = [c["name"] for c in inspector.get_unique_constraints(TABLE_NAME)]
-    if CONSTRAINT_NAME in existing_constraints:
-        logger.info("Unique constraint '%s' already exists on '%s'.", CONSTRAINT_NAME, TABLE_NAME)
+    # 2. Check if constraint or index already exists
+    existing_unique_constraints = {
+        c.get("name") for c in inspector.get_unique_constraints(TABLE_NAME) if c.get("name")
+    }
+    existing_indexes = {
+        idx.get("name") for idx in inspector.get_indexes(TABLE_NAME) if idx.get("name")
+    }
+    if CONSTRAINT_NAME in existing_unique_constraints or CONSTRAINT_NAME in existing_indexes:
+        logger.info("Unique constraint/index '%s' already exists on '%s'.", CONSTRAINT_NAME, TABLE_NAME)
         return
 
-    # 3. Create unique constraint
+    # 3. Create unique constraint (dialect-aware: SQLite requires batch mode, PostgreSQL uses native DDL)
     logger.info("Applying unique constraint '%s' to '%s'.", CONSTRAINT_NAME, TABLE_NAME)
-    with op.batch_alter_table(TABLE_NAME) as batch_op:
-        batch_op.create_unique_constraint(CONSTRAINT_NAME, [COLUMN_NAME])
+    is_sqlite = (conn.dialect.name == "sqlite")
+    try:
+        if is_sqlite:
+            with op.batch_alter_table(TABLE_NAME) as batch_op:
+                batch_op.create_unique_constraint(CONSTRAINT_NAME, [COLUMN_NAME])
+        else:
+            op.create_unique_constraint(CONSTRAINT_NAME, TABLE_NAME, [COLUMN_NAME])
+        logger.info("Successfully applied unique constraint '%s' to '%s'.", CONSTRAINT_NAME, TABLE_NAME)
+    except Exception as exc:
+        logger.critical(
+            "MIGRATION_HALTED: Failed to apply unique constraint '%s' to '%s': %s",
+            CONSTRAINT_NAME,
+            TABLE_NAME,
+            exc,
+        )
+        raise
 
 
 def downgrade() -> None:
@@ -75,9 +95,15 @@ def downgrade() -> None:
     existing_tables = inspector.get_table_names()
 
     if TABLE_NAME in existing_tables:
-        existing_constraints = [c["name"] for c in inspector.get_unique_constraints(TABLE_NAME)]
-        if CONSTRAINT_NAME in existing_constraints:
+        existing_unique_constraints = {
+            c.get("name") for c in inspector.get_unique_constraints(TABLE_NAME) if c.get("name")
+        }
+        if CONSTRAINT_NAME in existing_unique_constraints:
             logger.info("Dropping unique constraint '%s' from '%s'.", CONSTRAINT_NAME, TABLE_NAME)
-            with op.batch_alter_table(TABLE_NAME) as batch_op:
-                batch_op.drop_constraint(CONSTRAINT_NAME, type_="unique")
+            is_sqlite = (conn.dialect.name == "sqlite")
+            if is_sqlite:
+                with op.batch_alter_table(TABLE_NAME) as batch_op:
+                    batch_op.drop_constraint(CONSTRAINT_NAME, type_="unique")
+            else:
+                op.drop_constraint(CONSTRAINT_NAME, TABLE_NAME, type_="unique")
 
