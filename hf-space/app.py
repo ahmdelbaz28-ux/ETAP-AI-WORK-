@@ -560,33 +560,11 @@ app.middleware("http")(cloudflare_protection_middleware)
 # layer in the Starlette middleware stack (reversed execution order).
 # This guarantees that CORS handles OPTIONS preflight before any auth,
 # ABAC, RASP, or rate-limiting middleware can intercept or reject it.
+from api.environment import get_allowed_cors_origins  # noqa: E402
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://huggingface.co",
-        "https://ahmdelbaz28-ahmedetap-platform.hf.space",
-        "https://bazahmedux-ahmedetap.hf.space",
-        "https://etap-ai-work-staging.vercel.app",
-        "https://etap-ai-work.vercel.app",
-        "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
-        "http://localhost:3000",
-        "http://localhost:5173",
-        *[
-            origin.strip()
-            for origin in os.getenv("EXTRA_CORS_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-        *[
-            origin.strip()
-            for origin in os.getenv("ENGINEERING_SERVICE_CORS_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-        *[
-            origin.strip()
-            for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-    ],
+    allow_origins=get_allowed_cors_origins(),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
     allow_headers=[

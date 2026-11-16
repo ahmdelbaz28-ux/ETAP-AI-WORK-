@@ -15,13 +15,17 @@ Validates:
 from __future__ import annotations
 
 import asyncio
+import importlib
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
 import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from api.approvals import PendingAction, compute_args_hash
@@ -29,6 +33,10 @@ from api.dependencies import CurrentUser
 from services.pilot_entitlements import PilotEntitlement, PilotEntitlementStore
 
 UTC = timezone.utc
+
+migration_022 = importlib.import_module(
+    "migrations.versions.022_add_unique_constraint_to_pilot_entitlements_approval_ref"
+)
 
 PG_TEST_URL = os.environ.get(
     "POSTGRES_TEST_URL",
@@ -47,6 +55,12 @@ async def pg_engine():
     )
     yield engine
     await engine.dispose()
+
+
+def _run_migration_022_upgrade(sync_conn):
+    ctx = MigrationContext.configure(sync_conn)
+    with Operations.context(ctx):
+        migration_022.upgrade()
 
 
 @pytest.mark.asyncio
@@ -71,9 +85,132 @@ async def test_postgresql_migration_and_unique_constraint(pg_engine):
         res = await conn.execute(constraint_query)
         rows = res.fetchall()
         assert len(rows) == 1, f"Expected constraint uq_pilot_entitlements_approval_ref on PostgreSQL, got {rows}"
-        # In asyncpg / postgres, contype is 'u' (unique)
         contype_val = rows[0][1].decode("utf-8") if isinstance(rows[0][1], bytes) else str(rows[0][1])
         assert contype_val == "u", f"Expected unique constraint ('u'), got contype='{contype_val}'"
+
+
+@pytest.mark.asyncio
+async def test_alembic_migration_022_real_upgrade_on_postgresql(pg_engine):
+    """Test real Alembic upgrade 022 on PostgreSQL from schema without constraint to schema with constraint."""
+    async with pg_engine.begin() as conn:
+        # Ensure base tables exist
+        await conn.run_sync(
+            lambda sync_conn: sa.schema.MetaData().create_all(
+                sync_conn,
+                tables=[PendingAction.__table__, PilotEntitlement.__table__],
+                checkfirst=True,
+            )
+        )
+        # Drop constraint to simulate pre-022 state
+        await conn.execute(
+            text("ALTER TABLE pilot_entitlements DROP CONSTRAINT IF EXISTS uq_pilot_entitlements_approval_ref;")
+        )
+
+        # Clean existing test data from table
+        await conn.execute(text("DELETE FROM pilot_entitlements;"))
+
+        # Pre-populate rows: 1 non-null distinct ref, and 2 NULL refs
+        future = datetime.now(UTC) + timedelta(days=2)
+        await conn.execute(
+            text(
+                "INSERT INTO pilot_entitlements (grant_id, user_id, tenant_id, capability_id, granted_by, created_at, expires_at, approval_ref) "
+                "VALUES "
+                "('grant_m1', 'user_m1', 'tenant_m', 'scada', 'admin', NOW(), :exp, 'ref_unique_1'), "
+                "('grant_m2', 'user_m2', 'tenant_m', 'scada', 'admin', NOW(), :exp, NULL), "
+                "('grant_m3', 'user_m3', 'tenant_m', 'scada', 'admin', NOW(), :exp, NULL);"
+            ),
+            {"exp": future},
+        )
+
+        # Run migration 022 upgrade
+        await conn.run_sync(_run_migration_022_upgrade)
+
+        # Confirm constraint now exists in pg_constraint
+        res = await conn.execute(
+            text(
+                "SELECT conname, contype FROM pg_constraint "
+                "WHERE conrelid = 'pilot_entitlements'::regclass "
+                "AND conname = 'uq_pilot_entitlements_approval_ref';"
+            )
+        )
+        rows = res.fetchall()
+        assert len(rows) == 1
+        contype_val = rows[0][1].decode("utf-8") if isinstance(rows[0][1], bytes) else str(rows[0][1])
+        assert contype_val == "u"
+
+        # Verify multiple NULLs are still allowed
+        await conn.execute(
+            text(
+                "INSERT INTO pilot_entitlements (grant_id, user_id, tenant_id, capability_id, granted_by, created_at, expires_at, approval_ref) "
+                "VALUES ('grant_m4', 'user_m4', 'tenant_m', 'scada', 'admin', NOW(), :exp, NULL);"
+            ),
+            {"exp": future},
+        )
+
+        # Verify duplicate non-null is strictly rejected by PostgreSQL constraint
+        with pytest.raises(IntegrityError):
+            await conn.execute(
+                text(
+                    "INSERT INTO pilot_entitlements (grant_id, user_id, tenant_id, capability_id, granted_by, created_at, expires_at, approval_ref) "
+                    "VALUES ('grant_m5', 'user_m5', 'tenant_m', 'scada', 'admin', NOW(), :exp, 'ref_unique_1');"
+                ),
+                {"exp": future},
+            )
+
+    # Verify idempotency by running upgrade again on separate connection
+    async with pg_engine.begin() as conn2:
+        await conn2.run_sync(_run_migration_022_upgrade)
+
+
+@pytest.mark.asyncio
+async def test_alembic_migration_022_duplicate_preflight_fails_closed(pg_engine):
+    """Test that pre-flight check halts migration if duplicate non-null approval_refs exist."""
+    async with pg_engine.begin() as conn:
+        # Drop constraint to simulate pre-022 state with dirty data
+        await conn.execute(
+            text("ALTER TABLE pilot_entitlements DROP CONSTRAINT IF EXISTS uq_pilot_entitlements_approval_ref;")
+        )
+        await conn.execute(text("DELETE FROM pilot_entitlements;"))
+
+        future = datetime.now(UTC) + timedelta(days=2)
+        # Insert two duplicate approval_refs
+        await conn.execute(
+            text(
+                "INSERT INTO pilot_entitlements (grant_id, user_id, tenant_id, capability_id, granted_by, created_at, expires_at, approval_ref) "
+                "VALUES "
+                "('grant_d1', 'user_d1', 'tenant_d', 'scada', 'admin', NOW(), :exp, 'conflict_ref_99'), "
+                "('grant_d2', 'user_d2', 'tenant_d', 'scada', 'admin', NOW(), :exp, 'conflict_ref_99');"
+            ),
+            {"exp": future},
+        )
+
+        with pytest.raises(RuntimeError) as excinfo:
+            await conn.run_sync(_run_migration_022_upgrade)
+
+        assert "MIGRATION_HALTED" in str(excinfo.value)
+        assert "duplicate non-null" in str(excinfo.value)
+
+        # Cleanup dirty data and re-apply constraint so database is clean for subsequent tests
+        await conn.execute(text("DELETE FROM pilot_entitlements;"))
+        await conn.run_sync(_run_migration_022_upgrade)
+
+
+@pytest.mark.asyncio
+async def test_alembic_migration_022_missing_table_fails_closed(pg_engine):
+    """Test that migration halts if pilot_entitlements table is missing entirely."""
+    async with pg_engine.begin() as conn:
+        await conn.execute(text("CREATE SCHEMA IF NOT EXISTS test_isolated_schema;"))
+        await conn.execute(text("SET search_path TO test_isolated_schema;"))
+
+        with pytest.raises(RuntimeError) as excinfo:
+            await conn.run_sync(_run_migration_022_upgrade)
+
+        assert "MIGRATION_HALTED" in str(excinfo.value)
+        assert "Table 'pilot_entitlements' does not exist" in str(excinfo.value)
+
+        # Reset search_path
+        await conn.execute(text("SET search_path TO public;"))
+        await conn.execute(text("DROP SCHEMA test_isolated_schema CASCADE;"))
 
 
 @pytest.mark.asyncio

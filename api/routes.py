@@ -657,35 +657,12 @@ else:
     logger.info("Privacy mode enabled - external telemetry disabled", extra={"trace_id": "startup"})
 
 
-# CORS — restrict origins; default allows only same-origin.
-# Set ENGINEERING_SERVICE_CORS_ORIGINS or CORS_ALLOWED_ORIGINS to a comma-separated list of allowed origins.
-# Example: ENGINEERING_SERVICE_CORS_ORIGINS=https://yourapp.example.com,https://worker.example.com
-_CORS_ORIGINS = os.environ.get(
-    "ENGINEERING_SERVICE_CORS_ORIGINS",
-    os.environ.get("CORS_ALLOWED_ORIGINS", ""),
-).strip()
-_cors_origin_list = (
-    [o.strip() for o in _CORS_ORIGINS.split(",") if o.strip()] if _CORS_ORIGINS else []
-)
-if is_production_environment():
-    # Disallow wildcard '*' in production to protect credentialed requests
-    _cors_origin_list = [o for o in _cors_origin_list if o != "*"]
+# CORS — restrict origins using central environment-isolated configuration.
+# Set ENGINEERING_SERVICE_CORS_ORIGINS or CORS_ALLOWED_ORIGINS to add extra allowed origins.
+from api.environment import get_allowed_cors_origins  # noqa: E402
 
-if not _cors_origin_list:
-    _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
-    if _ENV in ("production", "prod", "staging"):
-        logger.warning(
-            "CORS: No origins configured in %s environment. "
-            "Set ENGINEERING_SERVICE_CORS_ORIGINS to your frontend URL(s). "
-            "CORS is currently restrictive (no origins allowed).",
-            _ENV,
-        )
-    else:
-        logger.info(
-            "CORS: No origins configured (development mode). "
-            "Set ENGINEERING_SERVICE_CORS_ORIGINS for production.",
-        )
-    _cors_origin_list = []  # No origins allowed = restrictive by default
+_cors_origin_list = get_allowed_cors_origins()
+_CORS_ORIGINS = ",".join(_cors_origin_list)
 # NOTE: In Starlette/FastAPI, middleware added LAST is the OUTERMOST layer
 # (first executed on incoming requests). Execution order:
 #   CORSMiddleware (preflight) → CSRFMiddleware → BodySizeLimit →
