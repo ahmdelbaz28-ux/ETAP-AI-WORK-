@@ -76,6 +76,45 @@ def method_to_canonical_action(method: str) -> str:
     return _METHOD_TO_CANONICAL_ACTION.get(method.upper(), "read")
 
 
+_HUMAN_ONLY_PREFIXES: tuple[str, ...] = (
+    "/api/v1/dual-control",
+    "/api/v1/settings",
+    "/api/v1/agents/etap-gui/safety",
+    "/api/v1/approvals",
+)
+
+
+def resolve_action(method: str, path: str = "") -> str:
+    """Map HTTP method and request path to granular canonical action."""
+    path_lower = str(path or "").lower()
+    method_upper = str(method or "GET").upper()
+
+    if path_lower.startswith("/api/v1/studies/run"):
+        return "study_execute"
+    if path_lower.startswith("/api/v1/dual-control/request"):
+        return "dual_control_create"
+    if path_lower.startswith("/api/v1/dual-control/approve"):
+        return "dual_control_approve"
+    if path_lower.startswith("/api/v1/dual-control/reject"):
+        return "dual_control_reject"
+    if path_lower.startswith("/api/v1/dual-control/pending"):
+        return "dual_control_read"
+    if path_lower.startswith("/api/v1/dual-control/qr"):
+        return "dual_control_qr_read"
+    if path_lower.startswith("/api/v1/settings/keys"):
+        return "manage_api_keys"
+    if "/safety/kill-switch/deactivate" in path_lower:
+        return "kill_switch_deactivate"
+    if "/safety/kill-switch" in path_lower:
+        return "kill_switch_activate"
+    if path_lower.startswith("/api/v1/agents/etap-gui/safety"):
+        return "safety_audit_read"
+    if path_lower.startswith("/api/v1/agents/etap-gui/siem"):
+        return "siem_read"
+
+    return method_to_canonical_action(method_upper)
+
+
 # ---------------------------------------------------------------------------
 # Rule definitions
 # ---------------------------------------------------------------------------
@@ -631,7 +670,13 @@ if _HAS_STARLETTE:
                 await response(scope, receive, send)
                 return
 
-            if auth_disabled_allowed() or is_public or has_valid_api_key:
+            is_human_only_endpoint = any(path.startswith(prefix) for prefix in _HUMAN_ONLY_PREFIXES)
+
+            if auth_disabled_allowed() or is_public:
+                await self.app(scope, receive, send)
+                return
+
+            if has_valid_api_key and not is_human_only_endpoint:
                 await self.app(scope, receive, send)
                 return
 
@@ -664,8 +709,8 @@ if _HAS_STARLETTE:
                 "clearance_level": claims.get("clearance_level", 0),
             }
 
-            # Derive canonical action from HTTP method
-            action = method_to_canonical_action(request.method)
+            # Derive canonical action from HTTP method and path
+            action = resolve_action(request.method, path)
 
             # Resource: query params + path info
             resource: dict[str, Any] = {
@@ -927,11 +972,99 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         ),
     )
 
-    # Engineer and operator full access to engineering features
+    # Engineer access
     engine.add_policy(
         make_role_policy(
             name="engineer_engineering_access",
-            allowed_roles=["engineer", "operator"],
+            allowed_roles=["engineer"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "execute",
+                "update",
+                "study_execute",
+                "dual_control_create",
+                "dual_control_approve",
+                "dual_control_reject",
+                "dual_control_read",
+                "dual_control_qr_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Operator access
+    engine.add_policy(
+        make_role_policy(
+            name="operator_access",
+            allowed_roles=["operator"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "execute",
+                "update",
+                "study_execute",
+                "dual_control_create",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Checker access
+    engine.add_policy(
+        make_role_policy(
+            name="checker_access",
+            allowed_roles=["checker"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "dual_control_approve",
+                "dual_control_reject",
+                "dual_control_read",
+                "dual_control_qr_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Safety officer access
+    engine.add_policy(
+        make_role_policy(
+            name="safety_officer_access",
+            allowed_roles=["safety_officer"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "kill_switch_activate",
+                "kill_switch_deactivate",
+                "safety_audit_read",
+                "siem_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Auditor access
+    engine.add_policy(
+        make_role_policy(
+            name="auditor_access",
+            allowed_roles=["auditor"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "safety_audit_read",
+                "siem_read",
+            ],
             priority=50,
         ),
     )
@@ -941,6 +1074,7 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="analyst_access",
             allowed_roles=["analyst"],
+            actions=["read", "view", "get", "list"],
             priority=50,
         ),
     )

@@ -1575,30 +1575,15 @@ async def dual_control_qr(
     * Strict tenant check: caller tenant must match request tenant.
     * QR secret is a second auth factor for mobile approval flows.
     """
-    from api.dual_control import _pending_approvals, _store_lock
+    from api.dual_control import get_approval_request_qr
 
-    if not user.tenant_id or str(user.tenant_id).strip().lower() == "default":
+    res = get_approval_request_qr(request_id=request_id, tenant_id=user.tenant_id)
+    if not res.get("success"):
         return JSONResponse(
-            status_code=403, content={"success": False, "error": "Valid non-default tenant_id required"}
+            status_code=res.get("status_code", 400),
+            content={"success": False, "error": res.get("error")},
         )
-
-    with _store_lock:
-        req = _pending_approvals.get(request_id)
-        if not req:
-            return JSONResponse(
-                status_code=404, content={"success": False, "error": "Request not found"}
-            )
-        if str(req.get("tenant_id") or "").strip() != str(user.tenant_id).strip():
-            return JSONResponse(
-                status_code=403, content={"success": False, "error": "Cross-tenant access forbidden"}
-            )
-        if req["status"] != "pending":
-            return JSONResponse(
-                status_code=400, content={"success": False, "error": f"Request is {req['status']}"}
-            )
-        qr_secret = req["qr_secret"]
-
-    return {"success": True, "data": {"request_id": request_id, "qr_secret": qr_secret}}
+    return {"success": True, "data": res.get("data")}
 
 
 @app.get("/api/v1/agents/etap-gui/siem/events", tags=["Agents", "Safety"])

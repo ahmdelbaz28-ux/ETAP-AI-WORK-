@@ -158,8 +158,14 @@ def _ensure_alembic_version_capacity(connection: Connection) -> None:
                     elif connection.dialect.name != "sqlite":
                         connection.execute(sa.text("ALTER TABLE alembic_version MODIFY version_num VARCHAR(64)"))
     except Exception as exc:
+        if connection.dialect.name == "postgresql":
+            raise RuntimeError(
+                f"Failed to ensure alembic_version.version_num capacity of at least VARCHAR(64) on PostgreSQL: {exc}"
+            ) from exc
         import logging
-        logging.getLogger("alembic.runtime.migration").debug("Could not auto-widen alembic_version in env: %s", exc)
+        logging.getLogger("alembic.runtime.migration").warning(
+            "Could not auto-widen alembic_version on non-PostgreSQL dialect: %s", exc
+        )
 
 
 def _do_run_migrations(connection: Connection) -> None:

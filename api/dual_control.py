@@ -55,9 +55,44 @@ def _sanitize_for_log(value: str) -> str:
     return re.sub(r"[\r\n\t\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", "_", value)
 
 
+def _run_sync_or_async(coro: Any) -> Any:
+    """Execute coroutine synchronously or offload to worker thread if an event loop is running."""
+    import asyncio
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop is not None and loop.is_running():
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(asyncio.run, coro).result()
+    else:
+        return asyncio.run(coro)
+
+
+class _ApprovalsStore(dict):
+    """In-memory cache for dual-control approvals backed by persistent database storage."""
+
+    def clear(self) -> None:
+        super().clear()
+        try:
+            async def _clear_db():
+                from sqlalchemy import delete
+
+                from api.approvals import PendingAction
+                from api.database import get_db_context
+                async with get_db_context() as session:
+                    await session.execute(delete(PendingAction))
+                    await session.commit()
+            _run_sync_or_async(_clear_db())
+        except Exception:
+            pass
+
+
 # In-memory store for pending approvals
 # In production this should use Redis, but for HF Space we use memory
-_pending_approvals: dict[str, dict[str, Any]] = {}
+_pending_approvals: dict[str, dict[str, Any]] = _ApprovalsStore()
 _websocket_clients: dict[str, list] = {}  # session_id -> [websocket connections]
 
 AUTO_REJECT_SECONDS = 300  # 5 minutes
@@ -104,82 +139,247 @@ def _add_audit_entry(
             logger.debug("dual_control_audit_chain_failed: %s", exc)
 
 
-def _schedule_db_persist(request: dict[str, Any]) -> None:
-    """Schedule asynchronous database persistence of the dual-control request."""
-    import asyncio
+async def _persist_request_to_db(request: dict[str, Any]) -> None:
+    """Durably persist dual-control request to PendingAction table."""
+    import hashlib
+    import json
 
-    async def _do_persist():
+    from api.approvals import PendingAction
+    from api.database import get_db_context
+
+    action_id = request.get("request_id")
+    if not action_id:
+        return
+
+    action_dict = request.get("action") or {}
+    args_payload = {
+        "action": action_dict,
+        "qr_secret": request.get("qr_secret"),
+        "rejected_reason": request.get("rejected_reason"),
+    }
+    args_json = json.dumps(action_dict, sort_keys=True)
+    args_hash = hashlib.sha256(args_json.encode()).hexdigest()
+
+    exp_ts = request.get("expires_at", time.time() + AUTO_REJECT_SECONDS)
+    exp_dt = datetime.fromtimestamp(exp_ts, UTC)
+
+    created_raw = request.get("created_at")
+    if isinstance(created_raw, str):
         try:
-            import hashlib
-            import json
+            created_dt = datetime.fromisoformat(created_raw)
+        except Exception:
+            created_dt = datetime.now(UTC)
+    else:
+        created_dt = datetime.now(UTC)
 
-            from api.approvals import PendingAction
-            from api.database import get_db_context
+    status_val = str(request.get("status", "pending"))
+    resolved_dt = (
+        datetime.now(UTC)
+        if status_val in ("approved", "rejected", "expired")
+        else None
+    )
+    decided_user = request.get("approved_by") or request.get("rejected_by")
+    decided_role = "checker" if decided_user else None
 
-            async with get_db_context() as session:
-                action_id = request.get("request_id")
-                if not action_id:
-                    return
-                existing = await session.get(PendingAction, action_id)
-                action_dict = request.get("action") or {}
-                args_json = json.dumps(action_dict, sort_keys=True)
-                args_hash = hashlib.sha256(args_json.encode()).hexdigest()
+    async with get_db_context() as session:
+        existing = await session.get(PendingAction, action_id)
+        if existing is None:
+            new_pa = PendingAction(
+                id=action_id,
+                tenant_id=request.get("tenant_id"),
+                session_id=f"dual-control-{action_id}",
+                tool=str(action_dict.get("type", "life_safety_dual_control")),
+                args_hash=args_hash,
+                risk_class="CRITICAL",
+                status=status_val,
+                expires_at=exp_dt,
+                created_at=created_dt,
+                resolved_at=resolved_dt,
+                requested_by_user_id=str(request.get("requested_by", "unknown")),
+                requested_by_role="engineer",
+                decided_by_user_id=decided_user,
+                decided_by_role=decided_role,
+                args=args_payload,
+            )
+            session.add(new_pa)
+        else:
+            existing.status = status_val
+            existing.args = args_payload
+            if resolved_dt:
+                existing.resolved_at = resolved_dt
+                existing.decided_by_user_id = decided_user
+                existing.decided_by_role = decided_role
+        await session.commit()
 
-                exp_ts = request.get("expires_at", time.time() + AUTO_REJECT_SECONDS)
-                exp_dt = datetime.fromtimestamp(exp_ts, UTC)
 
-                created_raw = request.get("created_at")
-                if isinstance(created_raw, str):
-                    try:
-                        created_dt = datetime.fromisoformat(created_raw)
-                    except Exception:
-                        created_dt = datetime.now(UTC)
-                else:
-                    created_dt = datetime.now(UTC)
+async def _db_conditional_update(
+    action_id: str,
+    tenant_id: str,
+    new_status: str,
+    decided_by: str,
+    reason: str | None = None,
+) -> bool:
+    """Conditionally update PendingAction status in database atomically."""
+    from sqlalchemy import update
 
-                status_val = str(request.get("status", "pending"))
-                resolved_dt = (
-                    datetime.now(UTC)
-                    if status_val in ("approved", "rejected", "expired")
-                    else None
-                )
-                decided_user = request.get("approved_by") or request.get("rejected_by")
-                decided_role = "checker" if decided_user else None
+    from api.approvals import PendingAction
+    from api.database import get_db_context
 
-                if existing is None:
-                    new_pa = PendingAction(
-                        id=action_id,
-                        tenant_id=request.get("tenant_id"),
-                        session_id=f"dual-control-{action_id}",
-                        tool=str(action_dict.get("type", "life_safety_dual_control")),
-                        args_hash=args_hash,
-                        risk_class="CRITICAL",
-                        status=status_val,
-                        expires_at=exp_dt,
-                        created_at=created_dt,
-                        resolved_at=resolved_dt,
-                        requested_by_user_id=str(request.get("requested_by", "unknown")),
-                        requested_by_role="engineer",
-                        decided_by_user_id=decided_user,
-                        decided_by_role=decided_role,
-                        args=action_dict,
-                    )
-                    session.add(new_pa)
-                else:
-                    existing.status = status_val
-                    if resolved_dt:
-                        existing.resolved_at = resolved_dt
-                        existing.decided_by_user_id = decided_user
-                        existing.decided_by_role = decided_role
-                await session.commit()
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("Dual-control DB persistence skipped: %s", exc)
+    async with get_db_context() as session:
+        existing = await session.get(PendingAction, action_id)
+        if not existing:
+            return False
+        if str(existing.tenant_id or "").strip() != tenant_id:
+            return False
+        if existing.status != "pending":
+            return False
+
+        new_args = dict(existing.args or {})
+        if reason is not None:
+            new_args["rejected_reason"] = reason
+
+        resolved_dt = datetime.now(UTC)
+        stmt = (
+            update(PendingAction)
+            .where(
+                PendingAction.id == action_id,
+                PendingAction.status == "pending",
+                PendingAction.tenant_id == tenant_id,
+            )
+            .values(
+                status=new_status,
+                decided_by_user_id=decided_by,
+                decided_by_role="checker",
+                resolved_at=resolved_dt,
+                args=new_args,
+            )
+        )
+        res = await session.execute(stmt)
+        await session.commit()
+        return res.rowcount > 0
+
+
+async def _fetch_pending_approvals_from_db(tenant_id: str) -> list[dict[str, Any]]:
+    """Query persistent database for pending, non-expired approvals for tenant."""
+    from sqlalchemy import select
+
+    from api.approvals import PendingAction
+    from api.database import get_db_context
+
+    now_dt = datetime.now(UTC)
+    async with get_db_context() as session:
+        stmt = (
+            select(PendingAction)
+            .where(
+                PendingAction.tenant_id == tenant_id,
+                PendingAction.status == "pending",
+                PendingAction.expires_at > now_dt,
+            )
+            .order_by(PendingAction.created_at.desc())
+        )
+        rows = (await session.execute(stmt)).scalars().all()
+        out = []
+        for r in rows:
+            args_payload = r.args or {}
+            action_dict = args_payload.get("action") or {}
+            out.append(
+                {
+                    "request_id": r.id,
+                    "action": action_dict,
+                    "requested_by": r.requested_by_user_id,
+                    "tenant_id": r.tenant_id,
+                    "status": r.status,
+                    "approved_by": r.decided_by_user_id if r.status == "approved" else None,
+                    "approved_at": r.resolved_at.isoformat() if (r.status == "approved" and r.resolved_at) else None,
+                    "rejected_by": r.decided_by_user_id if r.status == "rejected" else None,
+                    "rejected_reason": args_payload.get("rejected_reason"),
+                    "created_at": r.created_at.isoformat() if r.created_at else now_dt.isoformat(),
+                    "expires_at": r.expires_at.timestamp() if r.expires_at else time.time() + AUTO_REJECT_SECONDS,
+                }
+            )
+        return out
+
+
+def get_approval_request_qr(request_id: str, tenant_id: str | None = None) -> dict[str, Any]:
+    """Retrieve QR secret for a pending approval request (for mobile approval flow)."""
+    eff_tenant = str(tenant_id or "").strip()
+    if not eff_tenant or eff_tenant.lower() == "default":
+        return {"success": False, "status_code": 403, "error": "Valid non-default tenant_id required"}
+    if not _validate_request_id(request_id):
+        return {"success": False, "status_code": 400, "error": "Invalid request ID format"}
+
+    async def _fetch_qr():
+        from api.approvals import PendingAction
+        from api.database import get_db_context
+
+        async with get_db_context() as session:
+            pa = await session.get(PendingAction, request_id)
+            if not pa:
+                return {"success": False, "status_code": 404, "error": "Request not found"}
+            if str(pa.tenant_id or "").strip() != eff_tenant:
+                return {"success": False, "status_code": 403, "error": "Cross-tenant access forbidden"}
+            if pa.status != "pending":
+                return {"success": False, "status_code": 400, "error": f"Request is {pa.status}"}
+            qr_sec = (pa.args or {}).get("qr_secret")
+            return {"success": True, "data": {"request_id": request_id, "qr_secret": qr_sec}}
 
     try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(_do_persist())
-    except RuntimeError:
-        pass
+        return _run_sync_or_async(_fetch_qr())
+    except Exception as exc:
+        logger.debug("get_approval_request_qr fallback to memory: %s", exc)
+        with _store_lock:
+            req = _pending_approvals.get(request_id)
+            if not req:
+                return {"success": False, "status_code": 404, "error": "Request not found"}
+            if str(req.get("tenant_id") or "").strip() != eff_tenant:
+                return {"success": False, "status_code": 403, "error": "Cross-tenant access forbidden"}
+            if req["status"] != "pending":
+                return {"success": False, "status_code": 400, "error": f"Request is {req['status']}"}
+            return {"success": True, "data": {"request_id": request_id, "qr_secret": req.get("qr_secret")}}
+
+
+def rehydrate_pending_approvals_from_db() -> int:
+    """Rehydrate active pending requests from database into in-memory store."""
+    async def _do_rehydrate():
+        from sqlalchemy import select
+
+        from api.approvals import PendingAction
+        from api.database import get_db_context
+
+        now_dt = datetime.now(UTC)
+        async with get_db_context() as session:
+            stmt = select(PendingAction).where(
+                PendingAction.status == "pending",
+                PendingAction.expires_at > now_dt,
+            )
+            rows = (await session.execute(stmt)).scalars().all()
+            loaded = 0
+            with _store_lock:
+                for r in rows:
+                    args_payload = r.args or {}
+                    action_dict = args_payload.get("action") or {}
+                    _pending_approvals[r.id] = {
+                        "request_id": r.id,
+                        "action": action_dict,
+                        "requested_by": r.requested_by_user_id,
+                        "tenant_id": r.tenant_id,
+                        "status": r.status,
+                        "approved_by": None,
+                        "approved_at": None,
+                        "rejected_by": None,
+                        "rejected_reason": None,
+                        "created_at": r.created_at.isoformat() if r.created_at else now_dt.isoformat(),
+                        "expires_at": r.expires_at.timestamp() if r.expires_at else time.time() + AUTO_REJECT_SECONDS,
+                        "qr_secret": args_payload.get("qr_secret", secrets.token_urlsafe(16)),
+                    }
+                    loaded += 1
+            return loaded
+
+    try:
+        return _run_sync_or_async(_do_rehydrate())
+    except Exception as exc:
+        logger.debug("rehydrate_pending_approvals_from_db failed or skipped: %s", exc)
+        return 0
 
 
 def _cleanup_expired_approvals() -> int:
@@ -277,7 +477,8 @@ def create_approval_request(
         AUTO_REJECT_SECONDS,
     )
 
-    _schedule_db_persist(request)
+    # Durable persistence in database before returning
+    _run_sync_or_async(_persist_request_to_db(request))
 
     return request
 
@@ -362,6 +563,22 @@ def approve_request(
         if secret and secret != request["qr_secret"]:
             return {"success": False, "error": "Invalid QR secret"}
 
+        # Database conditional atomic update MUST succeed
+        try:
+            db_updated = _run_sync_or_async(
+                _db_conditional_update(
+                    action_id=request_id,
+                    tenant_id=eff_approver_tenant,
+                    new_status="approved",
+                    decided_by=approver_id,
+                )
+            )
+            if not db_updated:
+                return {"success": False, "error": "Approval request state conflict in database"}
+        except Exception as db_exc:
+            logger.error("dual_control_approve_db_error: %s", db_exc)
+            return {"success": False, "error": f"Database persistence failure: {db_exc}"}
+
         request["status"] = "approved"
         request["approved_by"] = approver_id
         request["approved_at"] = datetime.now(UTC).isoformat()
@@ -381,8 +598,6 @@ def approve_request(
         _sanitize_for_log(request_id),
         _sanitize_for_log(approver_id),
     )  # noqa: S5145
-
-    _schedule_db_persist(request)
 
     # Notify WebSocket clients
     _notify_clients(request_id, request)
@@ -448,6 +663,23 @@ def reject_request(
             )
             return {"success": False, "error": "Cross-tenant rejection is forbidden"}
 
+        # Database conditional atomic update MUST succeed
+        try:
+            db_updated = _run_sync_or_async(
+                _db_conditional_update(
+                    action_id=request_id,
+                    tenant_id=eff_rejector_tenant,
+                    new_status="rejected",
+                    decided_by=rejector_id,
+                    reason=reason,
+                )
+            )
+            if not db_updated:
+                return {"success": False, "error": "Rejection request state conflict in database"}
+        except Exception as db_exc:
+            logger.error("dual_control_reject_db_error: %s", db_exc)
+            return {"success": False, "error": f"Database persistence failure: {db_exc}"}
+
         request["status"] = "rejected"
         request["rejected_by"] = rejector_id
         request["rejected_reason"] = reason
@@ -469,8 +701,6 @@ def reject_request(
         _sanitize_for_log(reason),
     )  # NOSONAR pythonsecurity:S5145
 
-    _schedule_db_persist(request)
-
     _notify_clients(request_id, request)
 
     return {"success": True, "request": request}
@@ -480,10 +710,26 @@ def get_pending_approvals(tenant_id: str | None = None) -> list[dict[str, Any]]:
     """Get all pending approvals (non-expired), strictly scoped to a non-default tenant.
 
     Sanitizes each returned item to never reveal qr_secret in bulk listings.
+    Queries database directly as authoritative source of truth.
     """
     eff_tenant = str(tenant_id or "").strip()
     if not eff_tenant or eff_tenant.lower() == "default":
         return []
+
+    try:
+        db_results = _run_sync_or_async(_fetch_pending_approvals_from_db(eff_tenant))
+        if db_results is not None:
+            with _store_lock:
+                for item in db_results:
+                    req_id = item["request_id"]
+                    if req_id not in _pending_approvals:
+                        _pending_approvals[req_id] = {
+                            **item,
+                            "qr_secret": secrets.token_urlsafe(16),
+                        }
+            return db_results
+    except Exception as exc:
+        logger.debug("get_pending_approvals DB query fallback: %s", exc)
 
     now = time.time()
     results = []
