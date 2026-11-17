@@ -1235,7 +1235,9 @@ async def etap_gui_deactivate_kill_switch(
 
 
 @app.get("/api/v1/agents/etap-gui/safety/health", tags=["Agents", "Safety"])
-async def etap_gui_safety_health():
+async def etap_gui_safety_health(
+    current_user: CurrentUser = Depends(require_role("admin", "safety_officer", "checker", "engineer", "auditor")),
+):
     """Get the life safety system status on HF Space."""
     from agents.life_safety import life_safety_guard
 
@@ -1243,7 +1245,9 @@ async def etap_gui_safety_health():
 
 
 @app.get("/api/v1/agents/etap-gui/safety/audit/verify", tags=["Agents", "Safety"])
-async def etap_gui_safety_audit_verify():
+async def etap_gui_safety_audit_verify(
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer", "checker")),
+):
     """Verify the integrity of the tamper-evident audit log on HF Space.
 
     Returns is_valid=True if the SHA-256 chain is intact, plus any
@@ -1266,7 +1270,9 @@ async def etap_gui_safety_audit_verify():
 
 
 @app.get("/api/v1/agents/etap-gui/siem/health", tags=["Agents", "Safety"])
-async def etap_gui_siem_health():
+async def etap_gui_siem_health(
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
+):
     """Get the SIEM Syslog forwarder status on HF Space."""
     from integrations.siem_syslog import siem_forwarder
 
@@ -1299,12 +1305,29 @@ async def websocket_dual_control_approve(websocket: WebSocket):
     # 1. Validate Origin to prevent Cross-Site WebSocket Hijacking (CSWSH)
     origin = websocket.headers.get("origin")
     allowed_origins = get_allowed_cors_origins()
-    if origin and allowed_origins and "*" not in allowed_origins:
+    is_hardened = (
+        is_production_environment()
+        or os.getenv("ENVIRONMENT", "").lower() in ("production", "staging")
+    )
+
+    if is_hardened:
+        if not origin:
+            logger.warning("Dual-control WS rejected: missing origin header in hardened environment")
+            await websocket.close(code=4003, reason="Origin header required")
+            return
         clean_origin = origin.strip().rstrip("/")
-        if clean_origin not in [o.rstrip("/") for o in allowed_origins]:
+        clean_allowed = [o.rstrip("/") for o in allowed_origins if o != "*"]
+        if clean_origin not in clean_allowed:
             logger.warning("Dual-control WS rejected: origin '%s' not permitted", origin)
             await websocket.close(code=4003, reason="Origin not allowed")
             return
+    else:
+        if origin and allowed_origins and "*" not in allowed_origins:
+            clean_origin = origin.strip().rstrip("/")
+            if clean_origin not in [o.rstrip("/") for o in allowed_origins]:
+                logger.warning("Dual-control WS rejected: origin '%s' not permitted", origin)
+                await websocket.close(code=4003, reason="Origin not allowed")
+                return
 
     # 2. Strict Authentication: require verified user JWT or single-use WS ticket
     token = websocket.query_params.get("token", "").strip()
@@ -1315,10 +1338,13 @@ async def websocket_dual_control_approve(websocket: WebSocket):
     verified_tenant_id = ""
 
     if ticket:
-        from api.session_stream import consume_ws_ticket
-        ticket_claims = consume_ws_ticket(ticket, "dual-control")
+        from api.session_stream import consume_dual_control_ticket, consume_ws_ticket
+        ticket_claims = consume_dual_control_ticket(ticket)
         if not ticket_claims:
-            logger.warning("Dual-control WS rejected: invalid or expired ticket")
+            ticket_claims = consume_ws_ticket(ticket, "dual-control")
+
+        if not ticket_claims:
+            logger.warning("Dual-control WS rejected: invalid, expired, or non-dual-control ticket")
             await websocket.close(code=4001, reason="Invalid or expired ticket")
             return
         verified_user_id = str(ticket_claims.get("uid") or ticket_claims.get("user_id") or "").strip()
@@ -1421,6 +1447,31 @@ async def websocket_dual_control_approve(websocket: WebSocket):
         logger.exception("Dual-control WS error: %s", exc)
 
 
+@app.post("/api/v1/dual-control/ws-ticket", tags=["Dual Control"])
+async def dual_control_ws_ticket(
+    user: CurrentUser = Depends(require_role("admin", "engineer", "checker")),  # noqa: B008
+):
+    """Issue a 60-second single-use ticket for dual-control WebSocket.
+
+    Binds user_id, tenant_id, role, purpose='dual-control-approval'.
+    """
+    from api.session_stream import issue_dual_control_ticket
+
+    if not user.tenant_id or str(user.tenant_id).strip().lower() == "default":
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: valid non-default tenant_id required for dual-control",
+        )
+    try:
+        return issue_dual_control_ticket(
+            user_id=user.user_id,
+            tenant_id=user.tenant_id,
+            role=user.role,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+
 @app.post("/api/v1/dual-control/request", tags=["Dual Control"])
 async def dual_control_create_request(
     request: Request,
@@ -1510,16 +1561,6 @@ async def dual_control_pending(
 
     pending = get_pending_approvals(tenant_id=user.tenant_id)
     return {"success": True, "data": pending}
-    """List all pending approval requests.
-
-    SECURITY (CONDITION A — Phase-2 P0):
-    * Requires authenticated ``admin`` or ``engineer`` role.
-    * Pending requests may contain sensitive action metadata
-      (breaker IDs, protection settings) — restricted to operators.
-    """
-    from api.dual_control import get_pending_approvals
-
-    return {"success": True, "data": get_pending_approvals()}
 
 
 @app.get("/api/v1/dual-control/qr/{request_id}", tags=["Dual Control"])
@@ -1529,30 +1570,41 @@ async def dual_control_qr(
 ):
     """Return QR secret for a pending approval request (for mobile approval).
 
-    SECURITY (CONDITION A — Phase-2 P0):
+    SECURITY:
     * Requires authenticated ``admin`` or ``engineer`` role.
-    * The QR secret is a second auth factor for mobile approval flows;
-      restricting retrieval to admins/engineers prevents a low-privilege
-      user from grabbing the secret and approving their own request.
+    * Strict tenant check: caller tenant must match request tenant.
+    * QR secret is a second auth factor for mobile approval flows.
     """
-    from api.dual_control import _pending_approvals
+    from api.dual_control import _pending_approvals, _store_lock
 
-    req = _pending_approvals.get(request_id)
-    if not req:
+    if not user.tenant_id or str(user.tenant_id).strip().lower() == "default":
         return JSONResponse(
-            status_code=404, content={"success": False, "error": "Request not found"}
+            status_code=403, content={"success": False, "error": "Valid non-default tenant_id required"}
         )
-    if req["status"] != "pending":
-        return JSONResponse(
-            status_code=400, content={"success": False, "error": f"Request is {req['status']}"}
-        )
-    return {"success": True, "data": {"request_id": request_id, "qr_secret": req["qr_secret"]}}
+
+    with _store_lock:
+        req = _pending_approvals.get(request_id)
+        if not req:
+            return JSONResponse(
+                status_code=404, content={"success": False, "error": "Request not found"}
+            )
+        if str(req.get("tenant_id") or "").strip() != str(user.tenant_id).strip():
+            return JSONResponse(
+                status_code=403, content={"success": False, "error": "Cross-tenant access forbidden"}
+            )
+        if req["status"] != "pending":
+            return JSONResponse(
+                status_code=400, content={"success": False, "error": f"Request is {req['status']}"}
+            )
+        qr_secret = req["qr_secret"]
+
+    return {"success": True, "data": {"request_id": request_id, "qr_secret": qr_secret}}
 
 
 @app.get("/api/v1/agents/etap-gui/siem/events", tags=["Agents", "Safety"])
 async def etap_gui_siem_events(
     limit: int = 50,
-    current_user: CurrentUser = Depends(require_role("admin", "auditor")),
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
 ):
     """Read recent SIEM events from the logging-only JSONL file on HF Space."""
     import json

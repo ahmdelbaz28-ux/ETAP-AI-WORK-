@@ -88,13 +88,27 @@ def test_dual_control_in_memory_tenant_isolation():
     assert res_cross_rej["success"] is False
     assert "Cross-tenant rejection is forbidden" in res_cross_rej["error"]
 
-    # Pending list filtered by tenant
+    # Pending list filtered by tenant and sanitized (no qr_secret)
     pending_b = get_pending_approvals(tenant_id="tenant_b")
     assert len(pending_b) == 0
 
     pending_a = get_pending_approvals(tenant_id="tenant_a")
     assert len(pending_a) == 1
     assert pending_a[0]["request_id"] == req_id
+    assert "qr_secret" not in pending_a[0]
+
+    # Default tenant cannot create or list requests
+    res_def_create = create_approval_request(
+        action={"type": "breaker_trip", "breaker_id": "CB-101"},
+        operator_id="operator_def",
+        authenticated_user_id="operator_def",
+        tenant_id="default",
+    )
+    assert res_def_create["success"] is False
+    assert "Valid non-default tenant_id" in res_def_create["error"]
+
+    pending_def = get_pending_approvals(tenant_id="default")
+    assert len(pending_def) == 0
 
     # Authorized approval within same tenant
     res_ok = approve_request(
@@ -184,3 +198,116 @@ def test_websocket_dual_control_workflow(hf_app):
         assert approve_resp["type"] == "approve_result"
         assert approve_resp["data"]["success"] is True
         assert approve_resp["data"]["request"]["status"] == "approved"
+
+
+def test_dedicated_dual_control_ticket_workflow(hf_app):
+    """Test dedicated dual-control ticket issuance, consumption, and single-use."""
+    from api.session_stream import issue_dual_control_ticket
+
+    req = create_approval_request(
+        action={"type": "relay_trip", "relay_id": "SEL-751"},
+        operator_id="operator_relay",
+        authenticated_user_id="operator_relay",
+        tenant_id="substation_west",
+    )
+    req_id = req["request_id"]
+
+    ticket_data = issue_dual_control_ticket(
+        user_id="checker_relay",
+        tenant_id="substation_west",
+        role="checker",
+    )
+    ticket = ticket_data["ticket"]
+
+    client = TestClient(hf_app)
+    with client.websocket_connect(f"/ws/dual-control/approve?ticket={ticket}") as ws:
+        ws.send_json({"action": "approve", "request_id": req_id})
+        approve_resp = ws.receive_json()
+        assert approve_resp["type"] == "approve_result"
+        assert approve_resp["data"]["success"] is True
+
+    # Single-use check: reusing same ticket must be rejected
+    with pytest.raises(WebSocketDisconnect) as excinfo:
+        with client.websocket_connect(f"/ws/dual-control/approve?ticket={ticket}"):
+            pass
+    assert excinfo.value.code == 4001
+
+
+def test_chat_ticket_cannot_access_dual_control_ws(hf_app):
+    """A generic chat session ticket must be rejected for dual-control WS."""
+    from api.session_stream import issue_ws_ticket
+
+    chat_ticket = issue_ws_ticket(session_id="chat-session-999", user_id="user_1")["ticket"]
+
+    client = TestClient(hf_app)
+    with pytest.raises(WebSocketDisconnect) as excinfo:
+        with client.websocket_connect(f"/ws/dual-control/approve?ticket={chat_ticket}"):
+            pass
+    assert excinfo.value.code == 4001
+
+
+def test_hardened_environment_rejects_missing_origin(hf_app, monkeypatch):
+    """In hardened staging/production environment, missing origin header is rejected."""
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://app.ahmedetap.com")
+
+    checker_jwt = AuthService.create_access_token(
+        user_id="checker_stg", role="checker", tenant_id="tenant_stg"
+    )
+
+    client = TestClient(hf_app)
+    # Missing origin header in staging
+    with pytest.raises(WebSocketDisconnect) as excinfo:
+        with client.websocket_connect(f"/ws/dual-control/approve?token={checker_jwt}"):
+            pass
+    assert excinfo.value.code == 4003
+
+
+def test_dual_control_qr_endpoint_tenant_isolation(hf_app):
+    """QR secret retrieval must enforce tenant isolation."""
+    from api.dependencies import CurrentUser, get_current_user_from_header
+
+    req = create_approval_request(
+        action={"type": "breaker_close", "breaker_id": "CB-202"},
+        operator_id="operator_iso",
+        authenticated_user_id="operator_iso",
+        tenant_id="tenant_iso_a",
+    )
+    req_id = req["request_id"]
+
+    client = TestClient(hf_app)
+
+    try:
+        # Cross-tenant engineer request QR -> 403 Forbidden
+        user_b = CurrentUser(
+            user_id="eng_other",
+            username="eng_other",
+            email="eng_other@example.com",
+            role="engineer",
+            is_active=True,
+            tenant_id="tenant_iso_b",
+        )
+        hf_app.dependency_overrides[get_current_user_from_header] = lambda: user_b
+
+        resp_cross = client.get(f"/api/v1/dual-control/qr/{req_id}")
+        assert resp_cross.status_code == 403
+        assert resp_cross.json()["error"] == "Cross-tenant access forbidden"
+
+        # Same-tenant engineer request QR -> 200 OK
+        user_a = CurrentUser(
+            user_id="eng_same",
+            username="eng_same",
+            email="eng_same@example.com",
+            role="engineer",
+            is_active=True,
+            tenant_id="tenant_iso_a",
+        )
+        hf_app.dependency_overrides[get_current_user_from_header] = lambda: user_a
+
+        resp_same = client.get(f"/api/v1/dual-control/qr/{req_id}")
+        assert resp_same.status_code == 200
+        assert "qr_secret" in resp_same.json()["data"]
+        assert resp_same.json()["data"]["qr_secret"] == req["qr_secret"]
+    finally:
+        hf_app.dependency_overrides.pop(get_current_user_from_header, None)
+

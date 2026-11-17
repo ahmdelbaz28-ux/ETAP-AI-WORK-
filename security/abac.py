@@ -60,6 +60,21 @@ _OPS: dict[str, Callable[[Any, Any], bool]] = {
     "matches": lambda val, pattern: bool(re.search(pattern, str(val))),
 }
 
+_METHOD_TO_CANONICAL_ACTION: dict[str, str] = {
+    "GET": "read",
+    "HEAD": "read",
+    "OPTIONS": "read",
+    "POST": "execute",
+    "PUT": "update",
+    "PATCH": "update",
+    "DELETE": "delete",
+}
+
+
+def method_to_canonical_action(method: str) -> str:
+    """Map HTTP method to canonical action."""
+    return _METHOD_TO_CANONICAL_ACTION.get(method.upper(), "read")
+
 
 # ---------------------------------------------------------------------------
 # Rule definitions
@@ -229,9 +244,10 @@ class ABACPolicyEngine:
         """
         # Select the context dict based on rule type
         if rule.rule_type == RuleType.ROLE:
-            context: dict[str, Any] = {"role": subject.get("role", ""), **subject}
+            context: dict[str, Any] = {**subject, "role": subject.get("role", "")}
         elif rule.rule_type == RuleType.ATTRIBUTE:
-            context = {"action": action, **subject}
+            # Server-derived action ALWAYS overrides subject claims to prevent claim spoofing
+            context = {**subject, "action": action}
         elif rule.rule_type == RuleType.RESOURCE:
             context = {"resource": resource, **resource}
         elif rule.rule_type == RuleType.TIME or rule.rule_type == RuleType.IP:
@@ -260,6 +276,16 @@ class ABACPolicyEngine:
                 resolved_value = _resolve_path(environment, template_path[len("environment.") :])
             if resolved_value is None:
                 return False
+
+        # Canonical action matching enhancements
+        if rule.field_path == "action" and rule.operator == "in" and isinstance(resolved_value, (list, tuple, set)):
+            if actual in resolved_value:
+                return True
+            if actual == "execute" and ("create" in resolved_value or "run_study" in resolved_value):
+                return True
+            if actual == "create" and ("execute" in resolved_value or "run_study" in resolved_value):
+                return True
+            return actual == "read" and any(k in resolved_value for k in ("view", "get", "list"))
 
         op_fn = _OPS.get(rule.operator)
         if op_fn is None:
@@ -540,17 +566,25 @@ if _HAS_STARLETTE:
             # Skip public paths, test mode (AUTH_DISABLED), or requests with valid X-API-Key
             path = scope.get("path") or request.url.path
             is_internal_service_path = any(
-                path.startswith(prefix)
+                path == prefix or path.startswith(prefix.rstrip("/") + "/")
                 for prefix in (
-                    "/predict/",
-                    "/api/v1/predict/",
+                    "/predict",
+                    "/api/v1/predict",
                 )
             )
-            is_public = (
-                path == "/"
-                or (not path.startswith("/api/") and not path.startswith("/predict/"))
-                or any(path.startswith(prefix) for prefix in self._public_paths if prefix != "/")
-            )
+
+            def _is_bounded_public_path(p: str, allowed_paths: list[str]) -> bool:
+                if p == "/":
+                    return True
+                for prefix in allowed_paths:
+                    if prefix == "/":
+                        continue
+                    clean = prefix.rstrip("/")
+                    if p == clean or p.startswith(clean + "/"):
+                        return True
+                return False
+
+            is_public = _is_bounded_public_path(path, self._public_paths)
             incoming_api_key = request.headers.get("x-api-key") or request.headers.get("X-API-Key")
             incoming_internal_key = (
                 request.headers.get("x-internal-service-key") or request.headers.get("X-Internal-Service-Key")
@@ -583,7 +617,7 @@ if _HAS_STARLETTE:
                 if auth_disabled_allowed():
                     await self.app(scope, receive, send)
                     return
-                if not expected_internal_key:
+                if not expected_internal_key and path.startswith("/api/v1/predict/"):
                     response = JSONResponse(
                         status_code=503,
                         content={"detail": "INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured."},
@@ -630,8 +664,8 @@ if _HAS_STARLETTE:
                 "clearance_level": claims.get("clearance_level", 0),
             }
 
-            # Derive action from HTTP method + path
-            action = f"{request.method.lower()}:{path}"
+            # Derive canonical action from HTTP method
+            action = method_to_canonical_action(request.method)
 
             # Resource: query params + path info
             resource: dict[str, Any] = {
@@ -712,14 +746,14 @@ def make_role_policy(
             description=f"Role must be one of {allowed_roles}",
         ),
     ]
-    if actions:
+    if actions is not None:
         rules.append(
             ABACRule(
                 rule_type=RuleType.ATTRIBUTE,
                 field_path="action",
                 operator="in",
-                value=actions,
-                description=f"Action must be one of {actions}",
+                value=list(actions),
+                description=f"Action must be one of {actions}" if actions else "No actions allowed",
             ),
         )
     return ABACPolicy(name=name, rules=rules, priority=priority, effect="allow")

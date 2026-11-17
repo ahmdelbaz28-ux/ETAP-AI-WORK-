@@ -498,17 +498,46 @@ def test_earth_grid_safety_acceptance_integrity():
 
 @pytest.mark.asyncio
 async def test_initial_admin_email_bootstrap_under_invite_only(beta_test_harness, monkeypatch):
-    """P0: Configured INITIAL_ADMIN_EMAIL can bootstrap as admin under INVITE_ONLY mode without invite token."""
+    """P0: Configured INITIAL_ADMIN_EMAIL requires INITIAL_ADMIN_TOKEN to bootstrap under INVITE_ONLY mode."""
     transport = httpx.ASGITransport(app=app)
     admin_email = "bootstrap_owner@platform.internal"
+    admin_token = "secure-bootstrap-token-test-2026"
     monkeypatch.setenv("INITIAL_ADMIN_EMAIL", admin_email)
     csrf = beta_test_harness["csrf"]
 
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        # Owner registers without invite_token
-        res = await client.post(
+        # 1. Registration fails closed without INITIAL_ADMIN_TOKEN configured
+        monkeypatch.delenv("INITIAL_ADMIN_TOKEN", raising=False)
+        res_no_tok = await client.post(
             "/api/v1/auth/register",
             headers={"X-CSRF-Token": csrf},
+            json={
+                "username": "platform_owner",
+                "email": admin_email,
+                "password": "StrongPassword123!",
+            },
+        )
+        assert res_no_tok.status_code == 403
+        assert "INITIAL_ADMIN_TOKEN is not configured" in res_no_tok.text
+
+        # 2. Registration fails with wrong token header
+        monkeypatch.setenv("INITIAL_ADMIN_TOKEN", admin_token)
+        res_wrong_tok = await client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": csrf, "X-Initial-Admin-Token": "invalid-token"},
+            json={
+                "username": "platform_owner",
+                "email": admin_email,
+                "password": "StrongPassword123!",
+            },
+        )
+        assert res_wrong_tok.status_code == 403
+        assert "valid X-Initial-Admin-Token" in res_wrong_tok.text
+
+        # 3. Registration succeeds with correct token header
+        res = await client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": csrf, "X-Initial-Admin-Token": admin_token},
             json={
                 "username": "platform_owner",
                 "email": admin_email,

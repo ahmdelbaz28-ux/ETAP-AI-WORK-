@@ -247,6 +247,7 @@ class TestABACMiddlewareInternalKey:
         from starlette.applications import Starlette
         from starlette.responses import JSONResponse
         from starlette.routing import Route
+
         from security.abac import ABACMiddleware, create_default_etap_abac_engine
 
         monkeypatch.setenv("INTERNAL_SERVICE_KEY", "correct-dedicated-internal-key-12345")
@@ -300,6 +301,7 @@ class TestABACMiddlewareInternalKey:
         from starlette.responses import JSONResponse
         from starlette.routing import Route
         from starlette.testclient import TestClient
+
         from security.abac import ABACMiddleware, create_default_etap_abac_engine
 
         monkeypatch.delenv("INTERNAL_SERVICE_KEY", raising=False)
@@ -337,4 +339,96 @@ class TestABACMiddlewareInternalKey:
             headers={"X-Internal-Service-Key": "correct-dedicated-internal-key-12345"}
         )
         assert res.status_code == 401
+
+
+class TestABACSecurityHardening:
+    """Explicit tests for the 4 ABAC P0 fixes:
+    1. Canonical action mapping from HTTP methods
+    2. Server-derived action overrides subject claims (anti-spoofing)
+    3. make_role_policy with empty actions allows NO action
+    4. Exact bounded public paths (no loose negative prefix bypass)
+    """
+
+    def test_method_to_canonical_action_mapping(self):
+        from security.abac import method_to_canonical_action
+
+        assert method_to_canonical_action("GET") == "read"
+        assert method_to_canonical_action("HEAD") == "read"
+        assert method_to_canonical_action("POST") == "execute"
+        assert method_to_canonical_action("PUT") == "update"
+        assert method_to_canonical_action("PATCH") == "update"
+        assert method_to_canonical_action("DELETE") == "delete"
+
+    def test_server_action_overrides_subject_claims(self):
+        """Subject cannot spoof action claim to bypass policy check."""
+        engine = ABACPolicyEngine([
+            make_role_policy(
+                name="viewer_read_only",
+                allowed_roles=["viewer"],
+                actions=["read"],
+            )
+        ])
+
+        # Malicious subject contains "action": "read", but attempted action is "delete"
+        malicious_subject = {"role": "viewer", "action": "read"}
+        allowed = engine.evaluate(
+            subject=malicious_subject,
+            action="delete",
+            resource={"path": "/items/1"},
+            environment={},
+        )
+        # Must be DENIED because actual action is "delete", overriding subject's "read"
+        assert allowed is False
+
+    def test_make_role_policy_empty_actions_allows_nothing(self):
+        """make_role_policy with actions=[] must not permit any action."""
+        engine = ABACPolicyEngine([
+            make_role_policy(
+                name="locked_role",
+                allowed_roles=["guest"],
+                actions=[],  # Empty actions = NO actions
+            )
+        ])
+
+        for attempted_action in ("read", "execute", "create", "update", "delete"):
+            assert engine.evaluate(
+                subject={"role": "guest"},
+                action=attempted_action,
+                resource={},
+                environment={},
+            ) is False
+
+    def test_exact_bounded_public_paths_in_middleware(self, monkeypatch):
+        """Paths not in public_paths must NOT bypass ABAC even if not starting with /api/."""
+        from starlette.applications import Starlette
+        from starlette.responses import JSONResponse
+        from starlette.routing import Route
+        from starlette.testclient import TestClient
+
+        from security.abac import ABACMiddleware
+
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+
+        async def handler(request):
+            return JSONResponse({"status": "ok"})
+
+        app = Starlette(
+            routes=[
+                Route("/health", handler, methods=["GET"]),
+                Route("/secret-admin-console", handler, methods=["GET"]),
+            ]
+        )
+        app.add_middleware(ABACMiddleware, public_paths=["/health"])
+        client = TestClient(app)
+
+        # /health is explicitly in public_paths -> 200 OK
+        res_health = client.get("/health")
+        assert res_health.status_code == 200
+
+        # /secret-admin-console does NOT start with /api/, but is NOT in public_paths -> 401 Unauthorized
+        res_secret = client.get("/secret-admin-console")
+        assert res_secret.status_code == 401
+
 

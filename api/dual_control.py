@@ -72,7 +72,7 @@ def _validate_request_id(request_id: str) -> bool:
 def _add_audit_entry(
     event_type: str, request_id: str, user_id: str, details: dict[str, Any] | None = None
 ) -> None:
-    """V-19: Add an entry to the persistent audit trail."""
+    """V-19: Add an entry to the persistent audit trail and tamper-evident chain."""
     entry = {
         "timestamp": datetime.now(UTC).isoformat(),
         "event_type": event_type,
@@ -91,6 +91,95 @@ def _add_audit_entry(
         _sanitize_for_log(request_id),
         _sanitize_for_log(user_id),
     )
+    chain = _get_security_audit_logger()
+    if chain is not None:
+        try:
+            chain.log_event(
+                event_type,
+                action_id=_sanitize_for_log(request_id),
+                user_id=_sanitize_for_log(user_id),
+                details=dict(details or {}),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("dual_control_audit_chain_failed: %s", exc)
+
+
+def _schedule_db_persist(request: dict[str, Any]) -> None:
+    """Schedule asynchronous database persistence of the dual-control request."""
+    import asyncio
+
+    async def _do_persist():
+        try:
+            import hashlib
+            import json
+
+            from api.approvals import PendingAction
+            from api.database import get_db_context
+
+            async with get_db_context() as session:
+                action_id = request.get("request_id")
+                if not action_id:
+                    return
+                existing = await session.get(PendingAction, action_id)
+                action_dict = request.get("action") or {}
+                args_json = json.dumps(action_dict, sort_keys=True)
+                args_hash = hashlib.sha256(args_json.encode()).hexdigest()
+
+                exp_ts = request.get("expires_at", time.time() + AUTO_REJECT_SECONDS)
+                exp_dt = datetime.fromtimestamp(exp_ts, UTC)
+
+                created_raw = request.get("created_at")
+                if isinstance(created_raw, str):
+                    try:
+                        created_dt = datetime.fromisoformat(created_raw)
+                    except Exception:
+                        created_dt = datetime.now(UTC)
+                else:
+                    created_dt = datetime.now(UTC)
+
+                status_val = str(request.get("status", "pending"))
+                resolved_dt = (
+                    datetime.now(UTC)
+                    if status_val in ("approved", "rejected", "expired")
+                    else None
+                )
+                decided_user = request.get("approved_by") or request.get("rejected_by")
+                decided_role = "checker" if decided_user else None
+
+                if existing is None:
+                    new_pa = PendingAction(
+                        id=action_id,
+                        tenant_id=request.get("tenant_id"),
+                        session_id=f"dual-control-{action_id}",
+                        tool=str(action_dict.get("type", "life_safety_dual_control")),
+                        args_hash=args_hash,
+                        risk_class="CRITICAL",
+                        status=status_val,
+                        expires_at=exp_dt,
+                        created_at=created_dt,
+                        resolved_at=resolved_dt,
+                        requested_by_user_id=str(request.get("requested_by", "unknown")),
+                        requested_by_role="engineer",
+                        decided_by_user_id=decided_user,
+                        decided_by_role=decided_role,
+                        args=action_dict,
+                    )
+                    session.add(new_pa)
+                else:
+                    existing.status = status_val
+                    if resolved_dt:
+                        existing.resolved_at = resolved_dt
+                        existing.decided_by_user_id = decided_user
+                        existing.decided_by_role = decided_role
+                await session.commit()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Dual-control DB persistence skipped: %s", exc)
+
+    try:
+        loop = asyncio.get_running_loop()
+        loop.create_task(_do_persist())
+    except RuntimeError:
+        pass
 
 
 def _cleanup_expired_approvals() -> int:
@@ -136,6 +225,16 @@ def create_approval_request(
         )
         return {"success": False, "error": "Operator ID must match authenticated user"}
 
+    # Strict tenant check: life-safety operations require a non-default tenant
+    eff_tenant = str(tenant_id or "").strip()
+    if not eff_tenant or eff_tenant.lower() == "default":
+        logger.warning(
+            "dual_control_create_invalid_tenant operator=%s tenant=%s",
+            _sanitize_for_log(operator_id),
+            _sanitize_for_log(eff_tenant),
+        )
+        return {"success": False, "error": "Valid non-default tenant_id is required"}
+
     request_id = f"apr_{secrets.token_hex(8)}"
     now = datetime.now(UTC).isoformat()
     expires_at = time.time() + AUTO_REJECT_SECONDS
@@ -144,7 +243,7 @@ def create_approval_request(
         "request_id": request_id,
         "action": action,
         "requested_by": operator_id,
-        "tenant_id": str(tenant_id).strip() if tenant_id else None,
+        "tenant_id": eff_tenant,
         "status": "pending",  # pending | approved | rejected | expired
         "approved_by": None,
         "approved_at": None,
@@ -161,18 +260,24 @@ def create_approval_request(
             _cleanup_expired_approvals()
         _pending_approvals[request_id] = request
 
-    # V-19: Audit trail
+    # V-19: Audit trail & tamper-evident chain
     _add_audit_entry(
-        "request_created", request_id, operator_id, {"action_type": action.get("type", "unknown")}
+        "request_created",
+        request_id,
+        operator_id,
+        {"action_type": action.get("type", "unknown"), "tenant_id": eff_tenant},
     )
 
     logger.info(
-        "Dual-control request %s: %s by %s (expires in %ds)",
+        "Dual-control request %s: %s by %s tenant=%s (expires in %ds)",
         _sanitize_for_log(request_id),
         _sanitize_for_log(action.get("type", "unknown")),
         _sanitize_for_log(operator_id),
+        _sanitize_for_log(eff_tenant),
         AUTO_REJECT_SECONDS,
     )
+
+    _schedule_db_persist(request)
 
     return request
 
@@ -222,10 +327,16 @@ def approve_request(
             request["status"] = "expired"
             return {"success": False, "error": "Approval request has expired (5 min timeout)"}
 
-        # Cross-tenant approval prevention
+        # Cross-tenant approval prevention (strict non-default enforcement)
         eff_approver_tenant = str(tenant_id or "").strip()
         eff_req_tenant = str(request.get("tenant_id") or "").strip()
-        if eff_approver_tenant and eff_req_tenant and eff_approver_tenant != eff_req_tenant:
+        if (
+            not eff_approver_tenant
+            or eff_approver_tenant.lower() == "default"
+            or not eff_req_tenant
+            or eff_req_tenant.lower() == "default"
+            or eff_approver_tenant != eff_req_tenant
+        ):
             logger.warning(
                 "dual_control_cross_tenant_blocked request=%s req_tenant=%s approver_tenant=%s",
                 _sanitize_for_log(request_id),
@@ -255,8 +366,13 @@ def approve_request(
         request["approved_by"] = approver_id
         request["approved_at"] = datetime.now(UTC).isoformat()
 
-    # V-19: Audit trail
-    _add_audit_entry("request_approved", request_id, approver_id)
+    # V-19: Audit trail & tamper-evident chain
+    _add_audit_entry(
+        "request_approved",
+        request_id,
+        approver_id,
+        {"tenant_id": eff_approver_tenant},
+    )
 
     # request_id is server-generated (apr_ prefix + token_hex); approver_id is
     # sanitized by _sanitize_for_log() (S5145: no CR/LF can reach the log).
@@ -265,6 +381,8 @@ def approve_request(
         _sanitize_for_log(request_id),
         _sanitize_for_log(approver_id),
     )  # noqa: S5145
+
+    _schedule_db_persist(request)
 
     # Notify WebSocket clients
     _notify_clients(request_id, request)
@@ -312,10 +430,16 @@ def reject_request(
         if request["status"] != "pending":
             return {"success": False, "error": f"Request is already {request['status']}"}
 
-        # Cross-tenant rejection prevention
+        # Cross-tenant rejection prevention (strict non-default enforcement)
         eff_rejector_tenant = str(tenant_id or "").strip()
         eff_req_tenant = str(request.get("tenant_id") or "").strip()
-        if eff_rejector_tenant and eff_req_tenant and eff_rejector_tenant != eff_req_tenant:
+        if (
+            not eff_rejector_tenant
+            or eff_rejector_tenant.lower() == "default"
+            or not eff_req_tenant
+            or eff_req_tenant.lower() == "default"
+            or eff_rejector_tenant != eff_req_tenant
+        ):
             logger.warning(
                 "dual_control_cross_tenant_reject_blocked request=%s req_tenant=%s rejector_tenant=%s",
                 _sanitize_for_log(request_id),
@@ -328,9 +452,12 @@ def reject_request(
         request["rejected_by"] = rejector_id
         request["rejected_reason"] = reason
 
-    # V-19: Audit trail
+    # V-19: Audit trail & tamper-evident chain
     _add_audit_entry(
-        "request_rejected", request_id, rejector_id, {"reason": _sanitize_for_log(reason)[:200]}
+        "request_rejected",
+        request_id,
+        rejector_id,
+        {"reason": _sanitize_for_log(reason)[:200], "tenant_id": eff_rejector_tenant},
     )
 
     # request_id is server-generated; rejector_id and reason are sanitized by
@@ -342,16 +469,24 @@ def reject_request(
         _sanitize_for_log(reason),
     )  # NOSONAR pythonsecurity:S5145
 
+    _schedule_db_persist(request)
+
     _notify_clients(request_id, request)
 
     return {"success": True, "request": request}
 
 
 def get_pending_approvals(tenant_id: str | None = None) -> list[dict[str, Any]]:
-    """Get all pending approvals (non-expired), optionally filtered by tenant."""
+    """Get all pending approvals (non-expired), strictly scoped to a non-default tenant.
+
+    Sanitizes each returned item to never reveal qr_secret in bulk listings.
+    """
+    eff_tenant = str(tenant_id or "").strip()
+    if not eff_tenant or eff_tenant.lower() == "default":
+        return []
+
     now = time.time()
     results = []
-    eff_tenant = str(tenant_id or "").strip()
 
     with _store_lock:
         for req_id, req in _pending_approvals.items():
@@ -359,9 +494,10 @@ def get_pending_approvals(tenant_id: str | None = None) -> list[dict[str, Any]]:
                 req["status"] = "expired"
             if req["status"] == "pending":
                 req_t = str(req.get("tenant_id") or "").strip()
-                if eff_tenant and req_t and req_t != eff_tenant:
-                    continue
-                results.append(req)
+                if req_t == eff_tenant:
+                    # Sanitize pending approval listings: never return qr_secret
+                    sanitized = {k: v for k, v in req.items() if k != "qr_secret"}
+                    results.append(sanitized)
 
     return results
 
@@ -420,12 +556,14 @@ def _notify_clients(request_id: str, request: dict) -> None:
     import asyncio
     import json
 
+    sanitized_request = {k: v for k, v in request.items() if k != "qr_secret"}
+
     message = json.dumps(
         {
             "type": "dual_control_update",
             "request_id": request_id,
             "status": request.get("status"),
-            "request": _serialisable_request(request),
+            "request": _serialisable_request(sanitized_request),
         }
     )
 
