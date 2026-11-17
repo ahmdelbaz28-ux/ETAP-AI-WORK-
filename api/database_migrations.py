@@ -13,9 +13,35 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.ddl.impl import DefaultImpl
 from alembic.script import ScriptDirectory
+
+
+# Ensure alembic_version table is created with VARCHAR(64) across all entry points
+def _wide_version_table_impl(
+    self,
+    *,
+    version_table: str,
+    version_table_schema: str | None,
+    version_table_pk: bool,
+    **kw: Any,
+) -> sa.Table:
+    vt = sa.Table(
+        version_table,
+        sa.MetaData(),
+        sa.Column("version_num", sa.String(64), nullable=False),
+        schema=version_table_schema,
+    )
+    if version_table_pk:
+        vt.append_constraint(
+            sa.PrimaryKeyConstraint("version_num", name=f"{version_table}_pkc")
+        )
+    return vt
+
+DefaultImpl.version_table_impl = _wide_version_table_impl
 
 logger = logging.getLogger("api.database_migrations")
 

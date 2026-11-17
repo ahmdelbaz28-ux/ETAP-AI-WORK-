@@ -63,7 +63,7 @@ except ImportError:
 
 import re as _re_for_log
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -274,7 +274,17 @@ async def save_key(
         )
 
     tenant_id, user_id = _require_user_tenant(current_user)
-    is_platform = (current_user.role == "admin" and bool(request.is_platform))
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only tenant administrators can configure API keys.",
+        )
+    if request.is_platform:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant administrators are restricted to tenant-scoped keys and cannot configure platform-wide keys.",
+        )
+    is_platform = False
 
     try:
         api_key_store.set_key(
@@ -330,6 +340,11 @@ async def delete_key(
         )
 
     tenant_id, user_id = _require_user_tenant(current_user)
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only tenant administrators can delete API keys.",
+        )
     deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
@@ -357,6 +372,11 @@ async def activate_key(
         )
 
     tenant_id, user_id = _require_user_tenant(current_user)
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only tenant administrators can activate or deactivate API keys.",
+        )
     updated = api_key_store.set_active(provider, request.is_active, tenant_id=tenant_id, user_id=user_id)
     return JSONResponse(
         content={
@@ -392,6 +412,11 @@ async def rotate_secret(
     prevent probing of arbitrary environment variables.
     """
     tenant_id, user_id = _require_user_tenant(current_user)
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only tenant administrators can rotate secrets.",
+        )
     # Normalize: env var names are uppercase, alphanumeric + underscore only.
     key = request.key.upper().strip()
 

@@ -2561,7 +2561,7 @@ def test_cloud_execution(
                         "compliance": "Operational Anomaly Detection",
                         "evidence": f"Anomaly detection: {resp.json().get('data', {}).get('anomalies_detected', 0)} detected",
                     }
-                elif resp.status_code in (401, 403, 503):
+                elif resp.status_code in (401, 403):
                     status_val = (
                         "BLOCKED_DEPLOYMENT_IDENTITY"
                         if is_identity_blocked
@@ -2573,6 +2573,14 @@ def test_cloud_execution(
                         "duration_sec": round(dt, 3),
                         "compliance": "Operational Anomaly Detection",
                         "evidence": f"Internal capability fail-closed policy block (HTTP {resp.status_code}): {sanitize_evidence(resp.text)}",
+                    }
+                elif resp.status_code == 503:
+                    return {
+                        "status": "BLOCKED_CONFIGURATION",
+                        "http_status": 503,
+                        "duration_sec": round(dt, 3),
+                        "compliance": "Operational Anomaly Detection",
+                        "evidence": f"Internal capability unconfigured/unavailable (HTTP 503): {sanitize_evidence(resp.text)}",
                     }
                 return {
                     "status": "FAIL",
@@ -2604,7 +2612,7 @@ def test_cloud_execution(
                         "compliance": "Predictive Maintenance",
                         "evidence": f"Forecast points: {len(resp.json().get('data', {}).get('predictions', []))}",
                     }
-                elif resp.status_code in (401, 403, 503):
+                elif resp.status_code in (401, 403):
                     status_val = (
                         "BLOCKED_DEPLOYMENT_IDENTITY"
                         if is_identity_blocked
@@ -2616,6 +2624,14 @@ def test_cloud_execution(
                         "duration_sec": round(dt, 3),
                         "compliance": "Predictive Maintenance",
                         "evidence": f"Internal capability fail-closed policy block (HTTP {resp.status_code}): {sanitize_evidence(resp.text)}",
+                    }
+                elif resp.status_code == 503:
+                    return {
+                        "status": "BLOCKED_CONFIGURATION",
+                        "http_status": 503,
+                        "duration_sec": round(dt, 3),
+                        "compliance": "Predictive Maintenance",
+                        "evidence": f"Internal capability unconfigured/unavailable (HTTP 503): {sanitize_evidence(resp.text)}",
                     }
                 return {
                     "status": "FAIL",
@@ -2763,8 +2779,14 @@ def test_cloud_execution(
             }
 
         elif resp.status_code == 503:
+            err_lower = resp.text.lower()
+            status_val = (
+                "BLOCKED_CONFIGURATION"
+                if ("unconfigured" in err_lower or "config" in err_lower or "key" in err_lower)
+                else "BLOCKED_INFRASTRUCTURE"
+            )
             return {
-                "status": "BLOCKED_INFRASTRUCTURE",
+                "status": status_val,
                 "http_status": 503,
                 "duration_sec": round(dt, 3),
                 "evidence": sanitize_evidence(resp.text),

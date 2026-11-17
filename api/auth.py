@@ -1412,21 +1412,7 @@ class UserService:
                 detail="Email already registered",
             )
 
-        # P0 REMEDIATION: Remove automatic admin elevation on user_count == 0.
-        # Only INITIAL_ADMIN_EMAIL or explicit admin provisioning can grant admin role.
-        initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
-        if role == "viewer" and initial_admin_email and normalised_email == initial_admin_email:
-            existing_admin = (
-                await db.execute(select(User).where(User.role == "admin").limit(1))
-            ).scalar_one_or_none()
-            if existing_admin is None:
-                role = "admin"
-                _logger.warning(
-                    "Elevating user %s (%s) to administrator role matching INITIAL_ADMIN_EMAIL.",
-                    username,
-                    normalised_email,
-                )
-
+        # Strict RBAC: No implicit elevation. Caller must pass explicit role.
         user = User(
             id=str(uuid.uuid4()),
             tenant_id=tenant_id,
@@ -1533,44 +1519,47 @@ async def register(
     is_initial_admin = bool(initial_admin_email and norm_email == initial_admin_email)
 
     reg_mode = os.getenv("REGISTRATION_MODE", REGISTRATION_MODE).strip().upper()
-    if reg_mode == "INVITE_ONLY" and not invite_token:
-        if is_initial_admin:
-            if initial_admin_token:
-                req_token = request.headers.get("x-initial-admin-token", "").strip()
-                if not (req_token and hmac.compare_digest(req_token, initial_admin_token)):
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Initial admin bootstrap requires valid X-Initial-Admin-Token header.",
-                    )
-            existing_admin = (
-                await db.execute(select(User).where(User.role == "admin").limit(1))
-            ).scalar_one_or_none()
-            if existing_admin is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Initial admin bootstrap is disabled: an administrator already exists.",
-                )
-
-            from api.tenants import Tenant
-
-            tenant_slug = f"admin-{uuid.uuid4().hex[:8]}"
-            admin_tenant = Tenant(
-                id=str(uuid.uuid4()),
-                name=f"Platform Administration ({norm_email})",
-                slug=tenant_slug,
-                plan="enterprise",
-                max_projects=100,
-                max_users=20,
-            )
-            db.add(admin_tenant)
-            await db.flush()
-            assigned_tenant_id = admin_tenant.id
-            assigned_role = "admin"
-        else:
+    if is_initial_admin and not invite_token:
+        if not initial_admin_token:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
+                detail="Initial admin bootstrap is disabled: INITIAL_ADMIN_TOKEN is not configured on the server.",
             )
+        req_token = request.headers.get("x-initial-admin-token", "").strip()
+        if not (req_token and hmac.compare_digest(req_token, initial_admin_token)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial admin bootstrap requires valid X-Initial-Admin-Token header.",
+            )
+        existing_admin = (
+            await db.execute(select(User).where(User.role == "admin").limit(1))
+        ).scalar_one_or_none()
+        if existing_admin is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial admin bootstrap is disabled: an administrator already exists.",
+            )
+
+        from api.tenants import Tenant
+
+        tenant_slug = f"admin-{uuid.uuid4().hex[:8]}"
+        admin_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=f"Platform Administration ({norm_email})",
+            slug=tenant_slug,
+            plan="enterprise",
+            max_projects=100,
+            max_users=20,
+        )
+        db.add(admin_tenant)
+        await db.flush()
+        assigned_tenant_id = admin_tenant.id
+        assigned_role = "admin"
+    elif reg_mode == "INVITE_ONLY" and not invite_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
+        )
     elif invite_token:
         token_digest = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
         now_utc = datetime.now(UTC)

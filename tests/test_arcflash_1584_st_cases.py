@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from fault_analysis.arc_flash_engine import ArcFlashEngine
+from fault_analysis.arc_flash_engine import ArcFlashEngine, ArcFlashResult
 from fault_analysis.arc_flash_labels import ArcFlashLabelSpec
 
 GOLD_CASES_DIR = os.path.join(os.path.dirname(__file__), "gold_cases")
@@ -83,13 +83,36 @@ class TestArcFlashLabels:
                 upstream_device="CB-101",
             )
 
-        # When certified/compliant result is provided
+        # Anti-forgery check: Simply modifying compliance attribute on simplified result must FAIL
         calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-        calc_res.ppe_level = "Category 1"
-        calc_res.ppe_description = "4 cal/cm² AR shirt and pants"
+        with pytest.raises(ValueError, match="not certified"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+                upstream_device="CB-101",
+            )
+
+        # Certified IEEE 1584-2018 result with authentic cryptographic provenance
+        cert_res = ArcFlashResult.create_certified_result(
+            incident_energy_cal_cm2=3.85,
+            incident_energy_at_full_arc_current=3.85,
+            incident_energy_at_reduced_arc_current=3.20,
+            arc_flash_boundary_mm=1250.0,
+            arc_flash_boundary_in=49.2,
+            arc_current_ka=14.5,
+            reduced_arc_current_ka=12.2,
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            ppe_level="Category 1",
+            ppe_description="4 cal/cm² AR shirt and pants",
+        )
+        assert cert_res.verify_provenance() is True
+
         label = ArcFlashLabelSpec.from_calculation_result(
             equipment_name="MCC-01 Main Bus",
-            result=calc_res,
+            result=cert_res,
             upstream_device="CB-101",
         )
         assert label.equipment_name == "MCC-01 Main Bus"
@@ -116,13 +139,25 @@ class TestArcFlashLabels:
                 result=calc_res,
             )
 
-        # When certified/compliant result is provided
-        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-        calc_res.ppe_level = "DANGER"
-        calc_res.ppe_description = ">40 cal/cm² No PPE Available"
+        # Certified result with high incident energy (>40 cal/cm2)
+        cert_danger_res = ArcFlashResult.create_certified_result(
+            incident_energy_cal_cm2=48.5,
+            incident_energy_at_full_arc_current=48.5,
+            incident_energy_at_reduced_arc_current=42.0,
+            arc_flash_boundary_mm=5200.0,
+            arc_flash_boundary_in=204.7,
+            arc_current_ka=25.0,
+            reduced_arc_current_ka=21.0,
+            voltage_kv=0.48,
+            bolted_fault_current_ka=40.0,
+            arc_duration_sec=8.0,
+            working_distance_mm=457.0,
+            ppe_level="DANGER",
+            ppe_description=">40 cal/cm² No PPE Available",
+        )
         label = ArcFlashLabelSpec.from_calculation_result(
             equipment_name="SWG-480V Bus A",
-            result=calc_res,
+            result=cert_danger_res,
         )
         assert label.is_danger is True
         svg = label.to_svg()
@@ -130,28 +165,46 @@ class TestArcFlashLabels:
 
     def test_label_rejected_when_ppe_not_evaluated(self):
         """Verify that NOT_EVALUATED or REJECTED PPE blocks certified label generation."""
-        engine = ArcFlashEngine()
-        calc_res = engine.calculate(
+        cert_res = ArcFlashResult.create_certified_result(
+            incident_energy_cal_cm2=3.85,
+            incident_energy_at_full_arc_current=3.85,
+            incident_energy_at_reduced_arc_current=3.20,
+            arc_flash_boundary_mm=1250.0,
+            arc_flash_boundary_in=49.2,
+            arc_current_ka=14.5,
+            reduced_arc_current_ka=12.2,
             voltage_kv=0.48,
             bolted_fault_current_ka=20.0,
             arc_duration_sec=0.1,
             working_distance_mm=457.0,
-            arc_gap_mm=25.0,
+            ppe_level="NOT_EVALUATED",
+            ppe_description="",
         )
-        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-        calc_res.ppe_level = "NOT_EVALUATED"
-
         with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
             ArcFlashLabelSpec.from_calculation_result(
                 equipment_name="MCC-01 Main Bus",
-                result=calc_res,
+                result=cert_res,
             )
 
-        calc_res.ppe_level = "REJECTED"
+        cert_rejected = ArcFlashResult.create_certified_result(
+            incident_energy_cal_cm2=3.85,
+            incident_energy_at_full_arc_current=3.85,
+            incident_energy_at_reduced_arc_current=3.20,
+            arc_flash_boundary_mm=1250.0,
+            arc_flash_boundary_in=49.2,
+            arc_current_ka=14.5,
+            reduced_arc_current_ka=12.2,
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            ppe_level="REJECTED",
+            ppe_description="Out of standard scope",
+        )
         with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
             ArcFlashLabelSpec.from_calculation_result(
                 equipment_name="MCC-01 Main Bus",
-                result=calc_res,
+                result=cert_rejected,
             )
 
     def test_label_rejected_when_nan_or_missing_compliance(self):
@@ -182,4 +235,32 @@ class TestArcFlashLabels:
             ArcFlashLabelSpec.from_calculation_result(
                 equipment_name="MCC-01 Main Bus",
                 result=calc_res,
+            )
+
+    def test_label_rejected_when_tampered(self):
+        """Verify that modifying physical parameters after certification invalidates provenance."""
+        cert_res = ArcFlashResult.create_certified_result(
+            incident_energy_cal_cm2=3.85,
+            incident_energy_at_full_arc_current=3.85,
+            incident_energy_at_reduced_arc_current=3.20,
+            arc_flash_boundary_mm=1250.0,
+            arc_flash_boundary_in=49.2,
+            arc_current_ka=14.5,
+            reduced_arc_current_ka=12.2,
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            ppe_level="Category 1",
+            ppe_description="4 cal/cm² AR shirt and pants",
+        )
+        assert cert_res.verify_provenance() is True
+
+        # Tampering with incident_energy_cal_cm2 invalidates provenance
+        cert_res.incident_energy_cal_cm2 = 1.05
+        assert cert_res.verify_provenance() is False
+        with pytest.raises(ValueError, match="provenance signature is invalid or has been tampered with"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=cert_res,
             )

@@ -887,9 +887,7 @@ async def etap_gui_deactivate_kill_switch(
 
 @router.get("/etap-gui/safety/health", tags=["Agents", "Safety"])
 async def etap_gui_safety_health(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "safety_officer", "checker", "engineer", "auditor")),
 ):
     """Get the life safety system status.
 
@@ -907,9 +905,7 @@ async def etap_gui_safety_health(
 
 @router.get("/etap-gui/safety/audit/verify", tags=["Agents", "Safety"])
 async def etap_gui_safety_audit_verify(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer", "checker")),
 ):
     """Verify the integrity of the tamper-evident audit log.
 
@@ -943,9 +939,7 @@ async def etap_gui_safety_audit_verify(
 
 @router.get("/etap-gui/siem/health", tags=["Agents", "Safety"])
 async def etap_gui_siem_health(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
 ):
     """Get the SIEM Syslog forwarder status.
 
@@ -960,9 +954,7 @@ async def etap_gui_siem_health(
 @router.get("/etap-gui/siem/events", tags=["Agents", "Safety"])
 async def etap_gui_siem_events(
     limit: int = 50,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
 ):
     """Read recent SIEM events from the logging-only JSONL file.
 

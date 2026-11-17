@@ -67,9 +67,23 @@ const PRIVATE_IP_PATTERNS = [
   /^fd/, // IPv6 unique-local
 ];
 
+const VALID_ENVIRONMENTS = new Set([
+  "production", "prod", "prd",
+  "staging", "stage", "stg",
+  "development", "dev", "test"
+]);
+
 function isProductionEnv() {
-  const env = (process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "development").toLowerCase().trim();
-  return ["production", "prod", "prd", "staging", "stage", "stg"].includes(env) || (env !== "development" && env !== "test");
+  const rawEnv = (process.env.VERCEL_ENV || process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "").toLowerCase().trim();
+  if (!rawEnv) {
+    // Fail-closed: missing environment variable must be treated as production
+    return true;
+  }
+  if (!VALID_ENVIRONMENTS.has(rawEnv)) {
+    // Fail-closed: unrecognized environment variable must be treated as production
+    return true;
+  }
+  return rawEnv !== "development" && rawEnv !== "dev" && rawEnv !== "test";
 }
 
 /**
