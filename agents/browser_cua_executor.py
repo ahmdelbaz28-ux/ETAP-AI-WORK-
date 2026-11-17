@@ -337,8 +337,13 @@ class BrowserCUAExecutor(BaseCUAExecutor):
 
                 try:
                     self._page.route("**/*", _handle_route)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.error("Failed to install network safety route interceptor: %s", exc)
+                    browser.close()
+                    return CUAExecutionResult(
+                        success=False,
+                        aborted_reason=f"Security failure: route interceptor installation failed: {exc}",
+                    )
 
                 if start_url:
                     try:

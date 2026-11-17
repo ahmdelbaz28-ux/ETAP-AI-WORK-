@@ -26,6 +26,17 @@ COLUMN_NAME = "approval_ref"
 
 def upgrade() -> None:
     conn = op.get_bind()
+
+    # 0. Ensure alembic_version.version_num is at least VARCHAR(64) before Alembic stamps this revision.
+    # Revision ID '022_add_uq_pilot_entitlements_approval_ref' is 42 chars; default Alembic column is VARCHAR(32).
+    try:
+        if conn.dialect.name == "postgresql":
+            conn.execute(sa.text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(64)"))
+        elif conn.dialect.name != "sqlite":
+            conn.execute(sa.text("ALTER TABLE alembic_version MODIFY version_num VARCHAR(64)"))
+    except Exception as exc:
+        logger.debug("Auto-widen alembic_version.version_num in migration 022: %s", exc)
+
     inspector = sa.inspect(conn)
     existing_tables = inspector.get_table_names()
 
@@ -58,15 +69,51 @@ def upgrade() -> None:
         logger.critical(msg)
         raise RuntimeError(msg)
 
-    # 2. Check if constraint or index already exists
-    existing_unique_constraints = {
-        c.get("name") for c in inspector.get_unique_constraints(TABLE_NAME) if c.get("name")
-    }
-    existing_indexes = {
-        idx.get("name") for idx in inspector.get_indexes(TABLE_NAME) if idx.get("name")
-    }
-    if CONSTRAINT_NAME in existing_unique_constraints or CONSTRAINT_NAME in existing_indexes:
-        logger.info("Unique constraint/index '%s' already exists on '%s'.", CONSTRAINT_NAME, TABLE_NAME)
+    # 2. Check if constraint or index already exists with strict attribute validation
+    has_valid_unique = False
+
+    # 2a. Check existing unique constraints
+    for uc in inspector.get_unique_constraints(TABLE_NAME):
+        uc_name = uc.get("name")
+        uc_cols = uc.get("column_names") or []
+        if uc_name == CONSTRAINT_NAME or uc_cols == [COLUMN_NAME]:
+            if uc_cols == [COLUMN_NAME]:
+                logger.info("Unique constraint '%s' on column '%s' already exists on '%s'.", uc_name, COLUMN_NAME, TABLE_NAME)
+                has_valid_unique = True
+                break
+            else:
+                msg = (
+                    f"MIGRATION_HALTED: Existing unique constraint '{uc_name}' on '{TABLE_NAME}' "
+                    f"covers columns {uc_cols}, expected strictly ['{COLUMN_NAME}']."
+                )
+                logger.critical(msg)
+                raise RuntimeError(msg)
+
+    # 2b. Check existing indexes for name collision or matching uniqueness
+    if not has_valid_unique:
+        for idx in inspector.get_indexes(TABLE_NAME):
+            idx_name = idx.get("name")
+            idx_unique = bool(idx.get("unique"))
+            idx_cols = idx.get("column_names") or []
+            if idx_name == CONSTRAINT_NAME:
+                if idx_unique and idx_cols == [COLUMN_NAME]:
+                    logger.info("Unique index '%s' on column '%s' already exists on '%s'.", idx_name, COLUMN_NAME, TABLE_NAME)
+                    has_valid_unique = True
+                    break
+                else:
+                    msg = (
+                        f"MIGRATION_HALTED: An index named '{idx_name}' already exists on '{TABLE_NAME}' "
+                        f"but is invalid: unique={idx_unique} (expected True), columns={idx_cols} (expected ['{COLUMN_NAME}']). "
+                        f"Cannot safely create unique constraint '{CONSTRAINT_NAME}'."
+                    )
+                    logger.critical(msg)
+                    raise RuntimeError(msg)
+            elif idx_unique and idx_cols == [COLUMN_NAME]:
+                logger.info("Unique index '%s' covering column '%s' already exists on '%s'.", idx_name, COLUMN_NAME, TABLE_NAME)
+                has_valid_unique = True
+                break
+
+    if has_valid_unique:
         return
 
     # 3. Create unique constraint (dialect-aware: SQLite requires batch mode, PostgreSQL uses native DDL)

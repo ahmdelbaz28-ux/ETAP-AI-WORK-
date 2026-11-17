@@ -151,3 +151,153 @@ def test_cua_url_validation_rejects_ssrf():
     res = _validate_cua_url("http://10.0.0.5:3000")
     assert res is not None
     assert res.status_code == 400
+
+
+def test_browser_cua_interceptor_failure_fails_closed():
+    """Verify that route interceptor failure aborts execution fail-closed."""
+    from agents.browser_cua_executor import BrowserCUAExecutor
+
+    executor = BrowserCUAExecutor(headless=True)
+    mock_page = MagicMock()
+    mock_page.route.side_effect = RuntimeError("Playwright route interception unsupported")
+    mock_browser = MagicMock()
+    mock_browser.new_page.return_value = mock_page
+
+    mock_p = MagicMock()
+    mock_p.chromium.launch.return_value = mock_browser
+
+    mock_sync_pw = MagicMock()
+    mock_sync_pw.return_value.__enter__.return_value = mock_p
+
+    with patch("agents.browser_cua_executor._import_playwright", return_value=(mock_sync_pw, None)):
+        res = executor.execute_loop(objective="Test safety failure")
+        assert res.success is False
+        assert "route interceptor installation failed" in res.aborted_reason
+        mock_browser.close.assert_called_once()
+
+
+def test_tenant_admin_cannot_set_platform_byok_key():
+    """Verify that tenant admins cannot set platform-wide API keys, and non-admins cannot configure keys."""
+    from fastapi import FastAPI
+
+    from api.dependencies import CurrentUser, get_api_key, get_current_user_from_header
+    from api.settings import router as settings_router
+
+    test_app = FastAPI()
+    test_app.include_router(settings_router)
+    test_app.dependency_overrides[get_api_key] = lambda: "valid-key"
+
+    # 1. Non-admin user (engineer) cannot set API keys (HTTP 403)
+    engineer_user = CurrentUser(
+        user_id="user_eng_1",
+        username="engineer1",
+        email="eng@tenant.com",
+        role="engineer",
+        tenant_id="tenant-cust-001",
+    )
+    test_app.dependency_overrides[get_current_user_from_header] = lambda: engineer_user
+    client = TestClient(test_app)
+
+    res = client.post(
+        "/api/v1/settings/keys/openai",
+        json={"api_key": "sk-12345678", "is_platform": False},
+    )
+    assert res.status_code == 403
+    assert "Only tenant administrators can configure API keys" in res.json()["detail"]
+
+    # 2. Tenant admin cannot set is_platform=True (HTTP 403)
+    admin_user = CurrentUser(
+        user_id="user_admin_1",
+        username="admin1",
+        email="admin@tenant.com",
+        role="admin",
+        tenant_id="tenant-cust-001",
+    )
+    test_app.dependency_overrides[get_current_user_from_header] = lambda: admin_user
+
+    res_platform = client.post(
+        "/api/v1/settings/keys/openai",
+        json={"api_key": "sk-12345678", "is_platform": True},
+    )
+    assert res_platform.status_code == 403
+    assert "cannot configure platform-wide keys" in res_platform.json()["detail"]
+
+
+def test_safety_and_siem_endpoints_require_safety_roles():
+    """Safety and SIEM endpoints must enforce explicit human safety roles (admin, auditor, safety_officer)."""
+    from fastapi import FastAPI
+
+    from api.agents import router as agents_router
+    from api.dependencies import CurrentUser, get_current_user_from_header
+
+    test_app = FastAPI()
+    test_app.include_router(agents_router)
+
+    # 1. Viewer is blocked (HTTP 403) from safety audit and SIEM endpoints
+    viewer_user = CurrentUser(
+        user_id="user_v",
+        username="viewer1",
+        email="viewer@test.com",
+        role="viewer",
+        tenant_id="tenant-123",
+    )
+    test_app.dependency_overrides[get_current_user_from_header] = lambda: viewer_user
+    client = TestClient(test_app)
+
+    res_audit = client.get("/api/v1/agents/etap-gui/safety/audit/verify")
+    assert res_audit.status_code == 403
+
+    res_siem = client.get("/api/v1/agents/etap-gui/siem/health")
+    assert res_siem.status_code == 403
+
+    # 2. Safety role (safety_officer) is permitted (HTTP 200)
+    safety_user = CurrentUser(
+        user_id="user_s",
+        username="safety1",
+        email="safety@test.com",
+        role="safety_officer",
+        tenant_id="tenant-123",
+    )
+    test_app.dependency_overrides[get_current_user_from_header] = lambda: safety_user
+
+    res_safety_ok = client.get("/api/v1/agents/etap-gui/safety/health")
+    assert res_safety_ok.status_code == 200
+
+    res_siem_ok = client.get("/api/v1/agents/etap-gui/siem/health")
+    assert res_siem_ok.status_code == 200
+
+
+def test_llm_proxy_environment_fails_closed():
+    """Verify that ui/api/llm-proxy.js fails closed when environment is missing or unknown."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    proxy_js = Path(__file__).resolve().parent.parent / "ui" / "api" / "llm-proxy.js"
+    assert proxy_js.exists()
+
+    js_path_literal = json.dumps(str(proxy_js))
+    script = f"""
+    import fs from 'fs';
+    const code = fs.readFileSync({js_path_literal}, 'utf8');
+    const fnCode = code.match(/const VALID_ENVIRONMENTS[\\s\\S]*?return rawEnv !== "development"[\\s\\S]*?\\n\\}}/)[0];
+    const testFn = new Function('process', fnCode + '; return isProductionEnv;');
+
+    const isProdMissing = testFn({{ env: {{}} }})();
+    if (isProdMissing !== true) throw new Error('Missing env must be true');
+
+    const isProdUnknown = testFn({{ env: {{ NODE_ENV: 'custom_staging_unknown' }} }})();
+    if (isProdUnknown !== true) throw new Error('Unknown env must be true');
+
+    const isProdDev = testFn({{ env: {{ NODE_ENV: 'development' }} }})();
+    if (isProdDev !== false) throw new Error('Development env must be false');
+    console.log('OK');
+    """
+
+    res = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "OK" in res.stdout

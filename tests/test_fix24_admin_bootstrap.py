@@ -73,9 +73,10 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch
 
     assert first_user.role == "viewer"  # First user CANNOT become admin simply because user_count == 0
 
-    # 2. When INITIAL_ADMIN_EMAIL is configured, designated email is elevated
+    # 2. When INITIAL_ADMIN_EMAIL is configured, UserService.create does NOT implicitly elevate
+    # (Removes legacy implicit elevation; callers must pass explicit role)
     monkeypatch.setenv("INITIAL_ADMIN_EMAIL", "designated_admin@etap-ai.internal")
-    admin_user = await UserService.create(
+    admin_candidate = await UserService.create(
         db=async_db,
         username="designated_admin",
         email="designated_admin@etap-ai.internal",
@@ -84,9 +85,21 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch
     )
     await async_db.commit()
 
+    assert admin_candidate.role == "viewer"  # Fail-closed: caller must explicitly pass role='admin'
+
+    # 3. Explicit creation with role='admin' succeeds
+    admin_user = await UserService.create(
+        db=async_db,
+        username="explicit_admin",
+        email="explicit_admin@etap-ai.internal",
+        password="SuperSecureAdminPass2026!",
+        role="admin",
+    )
+    await async_db.commit()
+
     assert admin_user.role == "admin"
 
-    # 3. Subsequent user created as viewer remains viewer
+    # 4. Subsequent user created as viewer remains viewer
     second_user = await UserService.create(
         db=async_db,
         username="regular_viewer",
@@ -98,7 +111,7 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch
 
     assert second_user.role == "viewer"
 
-    # 4. Explicit promote to admin
+    # 5. Explicit promote to admin
     second_user.role = "admin"
     await async_db.commit()
 
@@ -109,16 +122,10 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch
 
 @pytest.mark.asyncio
 async def test_concurrent_admin_bootstrap_with_pinned_email(async_db: AsyncSession, monkeypatch):
-    """Verify that in concurrent multi-worker registration, INITIAL_ADMIN_EMAIL deterministically pins the admin.
-
-    Note on Cold-Start Concurrency:
-    Pure user_count == 0 bootstrap is intended for single-process sequential initial setup.
-    In multi-worker environments, INITIAL_ADMIN_EMAIL must be configured in environment variables
-    to guarantee that exactly the intended user receives administrative privileges under race conditions.
-    """
+    """Verify that UserService.create does not elevate without explicit role assignment."""
     monkeypatch.setenv("INITIAL_ADMIN_EMAIL", "designated_lead@etap-ai.internal")
 
-    # Simulate concurrent registration of two users before either is committed
+    # Simulate concurrent registration of two users with viewer role
     user_a = await UserService.create(
         db=async_db,
         username="designated_lead",
@@ -135,6 +142,6 @@ async def test_concurrent_admin_bootstrap_with_pinned_email(async_db: AsyncSessi
     )
     await async_db.commit()
 
-    # The designated email MUST become admin, while candidate must remain viewer
-    assert user_a.role == "admin"
+    # Neither user implicitly elevates to admin
+    assert user_a.role == "viewer"
     assert user_b.role == "viewer"
