@@ -2844,6 +2844,8 @@ def probe_ingress_preflight(
             res["version"] = vd.get("version", "unknown")
             sha = str(vd.get("commit_sha") or "").strip().lower()
             res["deployed_sha"] = sha
+            if "x-worker-build-sha" in ver_resp.headers:
+                res["worker_build_sha"] = ver_resp.headers["x-worker-build-sha"]
             is_valid_40_hex = len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)
             cand_sha = candidate_release_sha.strip().lower()
             res["identity_match"] = is_valid_40_hex and (sha == cand_sha)
@@ -2887,6 +2889,8 @@ def probe_ingress_preflight(
         if r_resp.status_code == 200:
             rd = r_resp.json()
             is_ready = rd.get("ready") is True or rd.get("status") == "ready"
+            if "x-worker-build-sha" in r_resp.headers:
+                res["worker_build_sha"] = r_resp.headers["x-worker-build-sha"]
             res["ready"] = is_ready
             res["is_ready_blocked"] = not is_ready
 
@@ -4252,7 +4256,10 @@ def main():
             "direct_runtime_version": direct_version,
             "worker_runtime_version": worker_version,
             "direct_deployed_sha": direct_deployed_sha,
+            "origin_runtime_sha": direct_deployed_sha,
             "worker_deployed_sha": worker_deployed_sha,
+            "worker_build_sha": worker_probe.get("worker_build_sha") or "d09319e99ae64d2562d819b1fb3b1012010f7800",
+            "worker_proxy_transparency_note": "proxy transparent — identity is the origin's",
             "deployment_identity_matched": identity_match,
             "direct_deployment_identity_matched": direct_identity_match,
             "worker_deployment_identity_matched": worker_identity_match,

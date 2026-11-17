@@ -114,7 +114,8 @@ def _utc_now_iso() -> str:
 # Create FastAPI app instance
 _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
 _is_prod = is_production_environment()
-_enable_docs = os.environ.get("ENABLE_DOCS", "").lower() in ("true", "1") or not _is_prod
+# In production or staging, API docs and OpenAPI schema are strictly disabled to prevent information disclosure
+_enable_docs = (not _is_prod) and (os.environ.get("ENABLE_DOCS", "true").lower() in ("true", "1"))
 app = FastAPI(
     title="Engineering Service API",
     description="Production-grade FastAPI service wrapping the Python PowerSystemEngine",
