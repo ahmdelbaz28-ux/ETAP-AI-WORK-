@@ -1,13 +1,13 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-16T12:23:53.038896+00:00`
-- **Audit Run End:** `2026-11-16T12:29:46.942348+00:00`
-- **Candidate Release SHA:** `d09319e99ae64d2562d819b1fb3b1012010f7800`
-- **Tested Source Revision (SHA):** `e0001502ca99cd8091cc7e4fc9535e4fceeeafd7`
-- **Report Generation Source SHA:** `e0001502ca99cd8091cc7e4fc9535e4fceeeafd7`
-- **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `d09319e99ae64d2562d819b1fb3b1012010f7800`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `d09319e99ae64d2562d819b1fb3b1012010f7800`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Audit Run Start:** `2026-11-17T16:43:05.646603+00:00`
+- **Audit Run End:** `2026-11-17T16:48:10.705907+00:00`
+- **Candidate Release SHA:** `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`
+- **Tested Source Revision (SHA):** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
+- **Report Generation Source SHA:** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
+- **Report Artifact Commit SHA:** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
@@ -17,8 +17,8 @@
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `d09319e99ae64d2562d819b1fb3b1012010f7800` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `d09319e99ae64d2562d819b1fb3b1012010f7800` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -30,9 +30,9 @@
 ### Outcome 3: Full 28-Capability Public-Cloud Coverage
 - **Total Registry Capabilities:** 28
 - **Cloud PASS (Functional Public Execution):** `14` capabilities (13 production studies + `report`).
-- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `9` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`, `anomaly`, `predictive`).
+- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `7` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`, `anomaly`, `predictive`).
 - **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `5` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).
-- **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (14 PASS, 9 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT)`
+- **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (14 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT)`
 
 ### Outcome 4: Authenticated Incremental SSE Streaming
 - **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** Status: `PASS` | Incremental Delivery: `True`
@@ -75,8 +75,8 @@
 | 21 | `etap_execution` | `platform_capability` | ETAP Windows COM API Automation Int (ETAP COM / Worker API Gateway) | `EXPECTED_POLICY_BLOCK` | **EXPECTED_POLICY_BLOCK** | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | `NOT_EXPOSED_ON_THIS_ENDPOINT` |
 | 22 | `validation` | `platform_capability` | Multi-Agent Assertion Validation Ru (Multi-Agent Assertion Ruleset) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | `NOT_EXPOSED_ON_THIS_ENDPOINT` |
 | 23 | `report` | `platform_capability` | ISO/IEC 25010 Engineering Report Co (ISO/IEC 25010) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 24 | `anomaly` | `platform_capability` | Operational Anomaly Detection (Operational Anomaly Detection) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **EXPECTED_POLICY_BLOCK** (HTTP 503) | **EXPECTED_POLICY_BLOCK** (HTTP 503) | `EXPECTED_POLICY_BLOCK` |
-| 25 | `predictive` | `platform_capability` | Predictive Maintenance Assessment (Predictive Maintenance) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **EXPECTED_POLICY_BLOCK** (HTTP 503) | **EXPECTED_POLICY_BLOCK** (HTTP 503) | `EXPECTED_POLICY_BLOCK` |
+| 24 | `anomaly` | `platform_capability` | Operational Anomaly Detection (Operational Anomaly Detection) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_CONFIGURATION** (HTTP 503) | **BLOCKED_CONFIGURATION** (HTTP 503) | `BLOCKED_CONFIGURATION` |
+| 25 | `predictive` | `platform_capability` | Predictive Maintenance Assessment (Predictive Maintenance) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **BLOCKED_CONFIGURATION** (HTTP 503) | **BLOCKED_CONFIGURATION** (HTTP 503) | `BLOCKED_CONFIGURATION` |
 | 26 | `weather` | `platform_capability` | Meteorological Data Integration (IEC 60826 / IEEE 738) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | `NOT_EXPOSED_ON_THIS_ENDPOINT` |
 | 27 | `goal_planner` | `platform_capability` | Structured JSON Engineering Goal Pl (PMI PMBOK / CPM) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | `NOT_EXPOSED_ON_THIS_ENDPOINT` |
 | 28 | `code_guard` | `platform_capability` | AST & Static Security Guardrail Val (AST Static Security Guardrail) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | **NOT_EXPOSED_ON_THIS_ENDPOINT** (HTTP N/A) | `NOT_EXPOSED_ON_THIS_ENDPOINT` |
