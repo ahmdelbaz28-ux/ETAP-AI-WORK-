@@ -457,6 +457,23 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+@contextlib.asynccontextmanager
+async def get_db_context() -> AsyncGenerator[AsyncSession, None]:
+    """Async context manager that yields an async database session.
+
+    Commits on successful completion, rolls back on exception, and guarantees closure.
+    """
+    async with async_session() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
 # ---------------------------------------------------------------------------
 # Health check helper
 # ---------------------------------------------------------------------------

@@ -31,9 +31,21 @@ from typing import Any
 
 import numpy as np
 
-ARC_FLASH_PROVENANCE_KEY = os.getenv(
-    "ARC_FLASH_SIGNING_KEY", "ahmedetap-arcflash-certified-provenance-v1"
-).encode("utf-8")
+
+def _get_signing_key() -> bytes:
+    key = os.getenv("ARC_FLASH_SIGNING_KEY")
+    if key and key.strip():
+        return key.strip().encode("utf-8")
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="development")
+    if env in ("production", "staging"):
+        raise ValueError(
+            "ARC_FLASH_SIGNING_KEY must be configured in production/staging environments. "
+            "Hardcoded fallback signing keys are strictly forbidden."
+        )
+    # Testing / local development fallback only — never used in prod/staging
+    return b"ahmedetap-dev-testing-ephemeral-key"
 
 
 def compute_arc_flash_provenance(
@@ -55,7 +67,7 @@ def compute_arc_flash_provenance(
         f"{float(voltage_kv):.4f}|{float(bolted_fault_ka):.4f}|"
         f"{float(working_distance_mm):.1f}|{str(ppe_level)}|{float(arc_duration_sec):.4f}"
     )
-    return hmac.new(ARC_FLASH_PROVENANCE_KEY, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(_get_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 class ElectrodeConfig(Enum):
