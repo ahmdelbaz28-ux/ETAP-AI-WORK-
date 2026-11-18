@@ -1,17 +1,17 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-17T16:43:05.646603+00:00`
-- **Audit Run End:** `2026-11-17T16:48:10.705907+00:00`
+- **Audit Run Start:** `2026-11-18T14:50:24.575854+00:00`
+- **Audit Run End:** `2026-11-18T14:55:16.271496+00:00`
 - **Candidate Release SHA:** `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`
-- **Tested Source Revision (SHA):** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
-- **Report Generation Source SHA:** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
-- **Report Artifact Commit SHA:** `8b944289fee2db1574694b08e95ae9a0ac494fc9`
+- **Tested Source Revision (SHA):** `e858c182509efa4d915075f039d75f8d86aa56c7`
+- **Report Generation Source SHA:** `e858c182509efa4d915075f039d75f8d86aa56c7`
+- **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
 - **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `efcd9b149d80fbba1a42ecc6dff1f2434fb0f778`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
-- **Overall Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
+- **Overall Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (HOSTED RUNNER QUOTA EXHAUSTED)`
 - **18-Capability Assessment Verdict:** `18_CAPABILITIES_VERIFIED`
 
 ## Acceptance Outcomes Summary
@@ -39,14 +39,13 @@
 - **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** Status: `PASS` | Incremental Delivery: `True`
 - **Streaming Gate Verdict:** `VERIFIED_STREAMING_PASS`
 
-### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver
-- **GitHub Actions Status:** `BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED`
+### Outcome 5: CI Gate & Release Verification
 - **GitHub CI Checks Passed:** `False`
+- **GitHub CI Status:** `BLOCKED_HOSTED_RUNNER_QUOTA`
 - **Local Substitute Checks Passed:** `True`
-- **CI Gate Waived:** `True`
-- **CI Gate Waiver Scope:** `STAGING_ONLY`
-- **CI Gate Waiver Reason:** `hosted-runner quota is exhausted and no additional spending is authorized`
-- **Effective CI Status:** `OWNER_AUTHORIZED_STAGING_CI_WAIVER`
+- **CI Gate Status:** `PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI`
+- **Staging Technical Acceptance:** `PASS_LOCAL_SUBSTITUTE_CONFIRMED`
+- **Release Gate Status:** `BLOCKED_ON_HOSTED_CI_QUOTA`
 
 ## Definitive Capability Matrix
 
@@ -87,6 +86,11 @@
 - **Platform Capabilities:** `etap_execution` (PILOT COM bridge), `validation` (PRODUCTION, prod_supported=True), `report` (PRODUCTION, prod_supported=True), `anomaly` (INTERNAL, prod_supported=False), `predictive` (INTERNAL, prod_supported=False), `weather` (PILOT, prod_supported=False), `goal_planner` (PRODUCTION, prod_supported=True), `code_guard` (PRODUCTION, prod_supported=True) execute through their canonical services; public endpoints (`/system/validate`, `/export/formats`, `/predict/anomaly`, `/predict/load`, `/tool-policy/evaluate`) verified.
 
 ## Mandatory Acceptance Gates & Blockers
-- **Release Acceptance Verdict:** `STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER`
+- **Release Acceptance Verdict:** `STAGING CLOUD RELEASE BLOCKED (HOSTED RUNNER QUOTA EXHAUSTED)`
 - **Deployment Identity:** PASSED
 - **Persistent Database:** PASSED
+
+### Active Acceptance Blockers
+- `BLOCKED_E2E_SHA_MISMATCH: E2E evaluated candidate a4500a162c but current candidate release is efcd9b149d. Stale E2E evidence cannot satisfy the release gate.`
+- `BLOCKED_E2E_RUNTIME_SHA_MISMATCH: E2E runtime_candidate_sha a4500a162c does not match candidate efcd9b149d.`
+- `BLOCKED_ON_HOSTED_CI_QUOTA: GitHub Actions hosted-runner quota exhausted; release is blocked pending hosted CI.`
