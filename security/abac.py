@@ -80,29 +80,85 @@ _HUMAN_ONLY_PREFIXES: tuple[str, ...] = (
     "/api/v1/dual-control",
     "/api/v1/settings",
     "/api/v1/agents/etap-gui/safety",
+    "/api/v1/agents/etap-gui/kill-switch",
+    "/api/v1/agents/etap-gui/siem",
+    "/api/v1/agents/etap-gui",
     "/api/v1/approvals",
+    "/api/v1/users",
+    "/api/v1/roles",
+    "/api/v1/permissions",
+    "/api/v1/audit",
+)
+
+ENGINEERING_API_KEY_ALLOWLIST: tuple[str, ...] = (
+    "/api/v1/studies",
+    "/api/v1/knowledge",
+    "/api/v1/scada/live",
+    "/api/v1/digital-twin/status",
+    "/api/v1/benchmark",
+    "/api/v1/ml/capabilities",
+    "/api/v1/context/retrieve",
+    "/api/v1/context/impact",
+    "/api/v1/agents",
 )
 
 
+def is_api_key_allowed(path: str) -> bool:
+    """Positive allowlist check for Engineering API Key access."""
+    clean_path = str(path or "").lower().rstrip("/")
+    # Hard deny any human-only / sensitive prefix
+    for forbidden in _HUMAN_ONLY_PREFIXES:
+        f_clean = forbidden.lower().rstrip("/")
+        if clean_path == f_clean or clean_path.startswith(f_clean + "/"):
+            return False
+
+    # Check positive allowlist
+    for allowed in ENGINEERING_API_KEY_ALLOWLIST:
+        a_clean = allowed.lower().rstrip("/")
+        if clean_path == a_clean or clean_path.startswith(a_clean + "/"):
+            return True
+
+    return False
+
+
 def resolve_action(method: str, path: str = "") -> str:
-    """Map HTTP method and request path to granular canonical action."""
-    path_lower = str(path or "").lower()
+    """Map HTTP method and request path to granular canonical action.
+
+    P0 Default-Deny: Returns 'unmapped' for any route that is not explicitly
+    categorized under a formal ABAC permission rule. Never falls back to 'read'.
+    """
+    path_lower = str(path or "").lower().rstrip("/")
     method_upper = str(method or "GET").upper()
 
-    if path_lower.startswith("/api/v1/studies/run"):
+    # 1. Studies
+    if path_lower in ("/api/v1/studies/run", "/api/v1/studies/re-run") or path_lower.startswith("/api/v1/studies/run/") or path_lower.startswith("/api/v1/studies/re-run/"):
         return "study_execute"
-    if path_lower.startswith("/api/v1/dual-control/request"):
+    if path_lower == "/api/v1/studies/types" or path_lower.startswith("/api/v1/studies/types/"):
+        return "read"
+    if path_lower == "/api/v1/studies/status" or path_lower.startswith("/api/v1/studies/status/"):
+        return "read"
+    if path_lower == "/api/v1/studies" or path_lower.startswith("/api/v1/studies/"):
+        return "read" if method_upper in ("GET", "HEAD") else "study_execute"
+
+    # 2. Dual-Control
+    if path_lower in ("/api/v1/dual-control/request", "/api/v1/dual-control/ws-ticket") or path_lower.startswith("/api/v1/dual-control/request/"):
         return "dual_control_create"
     if path_lower.startswith("/api/v1/dual-control/approve"):
         return "dual_control_approve"
     if path_lower.startswith("/api/v1/dual-control/reject"):
         return "dual_control_reject"
-    if path_lower.startswith("/api/v1/dual-control/pending"):
+    if path_lower == "/api/v1/dual-control/pending" or path_lower.startswith("/api/v1/dual-control/pending/"):
         return "dual_control_read"
     if path_lower.startswith("/api/v1/dual-control/qr"):
         return "dual_control_qr_read"
+
+    # 3. Settings & Credentials
     if path_lower.startswith("/api/v1/settings/keys"):
         return "manage_api_keys"
+    if path_lower == "/api/v1/settings/health" or path_lower.startswith("/api/v1/settings"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 4. Safety & Kill-Switch
     if "/safety/kill-switch/deactivate" in path_lower:
         return "kill_switch_deactivate"
     if "/safety/kill-switch" in path_lower:
@@ -112,7 +168,34 @@ def resolve_action(method: str, path: str = "") -> str:
     if path_lower.startswith("/api/v1/agents/etap-gui/siem"):
         return "siem_read"
 
-    return method_to_canonical_action(method_upper)
+    # 5. Agents
+    if path_lower in ("/api/v1/agents/etap-expert/chat", "/api/v1/agents/etap-gui/chat"):
+        return "execute"
+    if path_lower == "/api/v1/agents" or path_lower.startswith("/api/v1/agents/"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 6. Telemetry, SCADA, Digital Twin, Knowledge, Context, ML
+    if path_lower.startswith("/api/v1/scada"):
+        return "read"
+    if path_lower.startswith("/api/v1/digital-twin"):
+        return "read"
+    if path_lower.startswith("/api/v1/benchmark"):
+        return "read"
+    if path_lower.startswith("/api/v1/knowledge"):
+        return "read"
+    if path_lower.startswith("/api/v1/context"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+    if path_lower.startswith("/api/v1/ml"):
+        return "read"
+    if path_lower.startswith("/predict") or path_lower.startswith("/api/v1/predict"):
+        return "execute"
+
+    # 7. Approvals
+    if path_lower.startswith("/api/v1/approvals"):
+        return "dual_control_read" if method_upper in ("GET", "HEAD") else "dual_control_approve"
+
+    # Any route not explicitly mapped -> UNMAPPED (Default Deny)
+    return "unmapped"
 
 
 # ---------------------------------------------------------------------------
@@ -550,18 +633,18 @@ if _HAS_STARLETTE:
                     "/assets",
                     "/static",
                     "/favicon",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
                 ]
                 if not is_production_environment():
                     base_paths.extend([
                         "/metrics",
                         "/prometheus",
                         "/prometheus/metrics",
-                        "/docs",
-                        "/redoc",
-                        "/openapi.json",
-                        "/api/v1/docs",
-                        "/api/v1/redoc",
-                        "/api/v1/openapi.json",
                     ])
                 self._public_paths = base_paths
 
@@ -601,6 +684,7 @@ if _HAS_STARLETTE:
                 await self.app(scope, receive, send)
                 return
             request = Request(scope)
+            client_ip = request.client.host if request.client else "0.0.0.0"
 
             # Skip public paths, test mode (AUTH_DISABLED), or requests with valid X-API-Key
             path = scope.get("path") or request.url.path
@@ -670,14 +754,27 @@ if _HAS_STARLETTE:
                 await response(scope, receive, send)
                 return
 
-            is_human_only_endpoint = any(path.startswith(prefix) for prefix in _HUMAN_ONLY_PREFIXES)
-
             if auth_disabled_allowed() or is_public:
                 await self.app(scope, receive, send)
                 return
 
-            if has_valid_api_key and not is_human_only_endpoint:
-                await self.app(scope, receive, send)
+            if has_valid_api_key:
+                if is_api_key_allowed(path):
+                    await self.app(scope, receive, send)
+                    return
+                logger.warning(
+                    "API key restricted: path=%s forbidden for engineering API key",
+                    path,
+                )
+                response = JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "API_KEY_ACCESS_RESTRICTED: Engineering API keys are restricted to authorized computational endpoints. Human authentication required.",
+                        "error_code": "API_KEY_RESTRICTED",
+                        "path": path,
+                    },
+                )
+                await response(scope, receive, send)
                 return
 
             # Extract subject from JWT
@@ -709,8 +806,26 @@ if _HAS_STARLETTE:
                 "clearance_level": claims.get("clearance_level", 0),
             }
 
-            # Derive canonical action from HTTP method and path
+            # Derive canonical action from HTTP method and path (default-deny for unmapped routes)
             action = resolve_action(request.method, path)
+            if action == "unmapped":
+                logger.warning(
+                    "Unmapped route denied by ABAC: method=%s path=%s ip=%s",
+                    request.method,
+                    path,
+                    client_ip,
+                )
+                response = JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "UNMAPPED_ROUTE_ACCESS_DENIED: Route is not subject to an explicit permission rule",
+                        "error_code": "UNMAPPED_ROUTE_ACCESS_DENIED",
+                        "path": path,
+                        "method": request.method,
+                    },
+                )
+                await response(scope, receive, send)
+                return
 
             # Resource: query params + path info
             resource: dict[str, Any] = {

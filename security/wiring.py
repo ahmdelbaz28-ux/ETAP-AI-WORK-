@@ -91,15 +91,15 @@ if _HAS_STARLETTE:
                     "/ready",
                     "/readyz",
                     "/version",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
                 ]
                 if not is_production_environment():
                     base_paths.extend([
-                        "/docs",
-                        "/redoc",
-                        "/openapi.json",
-                        "/api/v1/docs",
-                        "/api/v1/redoc",
-                        "/api/v1/openapi.json",
                         "/metrics",
                         "/prometheus",
                     ])

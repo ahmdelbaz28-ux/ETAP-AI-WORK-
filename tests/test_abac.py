@@ -446,8 +446,8 @@ class TestABACSecurityHardening:
         assert resolve_action("POST", "/api/v1/agents/etap-gui/safety/kill-switch/deactivate") == "kill_switch_deactivate"
         assert resolve_action("GET", "/api/v1/agents/etap-gui/safety/status") == "safety_audit_read"
         assert resolve_action("GET", "/api/v1/agents/etap-gui/siem/events") == "siem_read"
-        assert resolve_action("GET", "/api/v1/other") == "read"
-        assert resolve_action("POST", "/api/v1/other") == "execute"
+        assert resolve_action("GET", "/api/v1/other") == "unmapped"
+        assert resolve_action("POST", "/api/v1/other") == "unmapped"
 
     def test_granular_abac_role_policies(self):
         """Verify role action boundaries in create_default_etap_abac_engine."""
@@ -522,14 +522,14 @@ class TestABACSecurityHardening:
         res_studies = client.get("/api/v1/studies/status", headers=headers)
         assert res_studies.status_code == 200
 
-        # Human-only endpoints MUST NOT be bypassed by generic API key (returns 401 without JWT)
+        # Human-only endpoints MUST NOT be bypassed by generic API key (returns 403 restricted or 401 without JWT)
         res_dc = client.post("/api/v1/dual-control/approve/apr_101", headers=headers)
-        assert res_dc.status_code == 401
+        assert res_dc.status_code in (401, 403)
 
         res_settings = client.post("/api/v1/settings/keys/platform", headers=headers)
-        assert res_settings.status_code == 401
+        assert res_settings.status_code in (401, 403)
 
         res_safety = client.get("/api/v1/agents/etap-gui/safety/status", headers=headers)
-        assert res_safety.status_code == 401
+        assert res_safety.status_code in (401, 403)
 
 
