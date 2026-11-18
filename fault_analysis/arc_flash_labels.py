@@ -42,132 +42,62 @@ class ArcFlashLabelSpec:
         result: Dict[str, Any] | Any,
         upstream_device: str = "Main Circuit Breaker",
     ) -> ArcFlashLabelSpec:
-        """Create a label specification from ArcFlashResult or result dict."""
-        import hmac
+        """Create a certified industrial label specification from an accredited certified result."""
         import math
 
-        from fault_analysis.arc_flash_engine import compute_arc_flash_provenance
+        from fault_analysis.arc_flash_engine import CertifiedArcFlashResult
 
-        compliance = getattr(result, "compliance", None) or (
-            result.get("compliance") if isinstance(result, dict) else None
-        )
-        if not compliance:
+        # 1. Arbitrary dictionary data is strictly rejected as proof of certification
+        if isinstance(result, dict):
             raise ValueError(
-                "Cannot generate certified Arc Flash label: calculation is missing compliance metadata."
-            )
-        if compliance == "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" or "NON_COMPLIANT" in str(compliance).upper():
-            raise ValueError(
-                f"Cannot generate certified Arc Flash label: calculation is marked {compliance}."
+                "Cannot generate certified Arc Flash label: arbitrary dictionary data cannot prove "
+                "engineering certification. An accredited certified solver result object is strictly required."
             )
 
-        if hasattr(result, "incident_energy_cal_cm2"):
-            energy = float(result.incident_energy_cal_cm2)
-            boundary_mm = float(result.arc_flash_boundary_mm)
-            voltage = float(result.voltage_kv)
-            fault_ka = float(result.bolted_fault_current_ka)
-            wd_mm = float(result.working_distance_mm)
-            duration_sec = float(getattr(result, "arc_duration_sec", 0.0))
-            ppe = str(result.ppe_level)
-            ppe_desc = str(result.ppe_description)
-            standard = getattr(result, "standard", "NFPA 70E / IEEE 1584-2018")
-            model_type = getattr(result, "model_type", None)
-            prov_hash = getattr(result, "provenance_hash", "")
-        elif isinstance(result, dict):
-            # Require all life-safety parameters — NO SILENT DEFAULTS to 0.48 kV, 20 kA, or Category 0 cotton
-            energy_val = result.get("incident_energy_cal_per_cm2", result.get("incident_energy_cal_cm2"))
-            if energy_val is None:
-                raise ValueError("Label generation blocked: missing incident energy value.")
-            energy = float(energy_val)
+        # 2. Check for missing or uncertified result object
+        if not isinstance(result, CertifiedArcFlashResult):
+            compliance = getattr(result, "compliance", "UNKNOWN")
+            raise ValueError(
+                f"Cannot generate certified Arc Flash label: calculation is marked {compliance}. "
+                "Current solver is a simplified screening model (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) "
+                "and cannot issue certified industrial labels or PPE selection."
+            )
 
-            boundary_val = result.get("arc_flash_boundary_mm")
-            if boundary_val is None:
-                raise ValueError("Label generation blocked: missing arc flash boundary value.")
-            boundary_mm = float(boundary_val)
+        # 3. Physical operands validation including mandatory arc_duration_sec
+        energy = float(result.incident_energy_cal_cm2)
+        boundary_mm = float(result.arc_flash_boundary_mm)
+        voltage = float(result.voltage_kv)
+        fault_ka = float(result.bolted_fault_current_ka)
+        wd_mm = float(result.working_distance_mm)
+        dur_val = getattr(result, "arc_duration_sec", None)
+        if dur_val is None:
+            raise ValueError("Label generation blocked: missing arc_duration_sec parameter.")
+        duration_sec = float(dur_val)
 
-            volt_val = result.get("voltage_kv")
-            if volt_val is None:
-                raise ValueError("Label generation blocked: missing voltage_kv parameter.")
-            voltage = float(volt_val)
+        ppe = str(result.ppe_level)
+        ppe_desc = str(result.ppe_description)
+        standard = getattr(result, "standard", "NFPA 70E / IEEE 1584-2018")
 
-            fault_val = result.get("bolted_fault_current_ka")
-            if fault_val is None:
-                raise ValueError("Label generation blocked: missing bolted_fault_current_ka parameter.")
-            fault_ka = float(fault_val)
-
-            wd_val = result.get("working_distance_mm")
-            if wd_val is None:
-                raise ValueError("Label generation blocked: missing working_distance_mm parameter.")
-            wd_mm = float(wd_val)
-
-            duration_val = result.get("arc_duration_sec", 0.0)
-            duration_sec = float(duration_val)
-
-            ppe_val = result.get("ppe_level")
-            if ppe_val is None:
-                raise ValueError(
-                    "Label generation blocked: missing PPE determination. Silent Category 0 default is prohibited."
-                )
-            ppe = str(ppe_val)
-            ppe_desc = str(result.get("ppe_description", ""))
-            standard = result.get("standard", "NFPA 70E / IEEE 1584-2018")
-            model_type = result.get("model_type")
-            prov_hash = result.get("provenance_hash", "")
-        else:
-            raise ValueError(f"Cannot generate certified Arc Flash label: unsupported result type {type(result)}.")
-
-        # Physical operands finiteness and strictly positive validation
         for name, val in [
             ("incident_energy", energy),
             ("arc_flash_boundary_mm", boundary_mm),
             ("voltage_kv", voltage),
             ("bolted_fault_ka", fault_ka),
             ("working_distance_mm", wd_mm),
+            ("arc_duration_sec", duration_sec),
         ]:
-            if not math.isfinite(val):
+            if val is None or not math.isfinite(val):
                 raise ValueError(f"Label generation blocked: {name} must be finite (got {val}).")
             if val <= 0.0:
-                raise ValueError("Label generation blocked: physical operands must be strictly positive.")
-
-        if str(compliance) != "COMPLIANT_IEEE_1584_2018":
-            raise ValueError(
-                f"Cannot generate certified Arc Flash label: uncertified compliance status '{compliance}'."
-            )
-
-        if not model_type or model_type == "simplified_empirical":
-            raise ValueError(
-                f"Cannot generate certified Arc Flash label: model_type '{model_type}' is not certified."
-            )
-        if model_type != "certified_ieee_1584_2018":
-            raise ValueError(
-                f"Cannot generate certified Arc Flash label: unauthorized model_type '{model_type}'."
-            )
+                raise ValueError(f"Label generation blocked: {name} must be strictly positive (got {val}).")
 
         if ppe.upper() in ("NOT_EVALUATED", "REJECTED", "NONE", "") or not ppe:
             raise ValueError("Cannot generate certified Arc Flash label: PPE level is NOT_EVALUATED.")
 
-        # Cryptographic Provenance Verification (anti-forgery & anti-tampering)
-        if hasattr(result, "verify_provenance"):
-            if not result.verify_provenance():
-                raise ValueError(
-                    "Cannot generate certified Arc Flash label: result provenance signature is invalid or has been tampered with."
-                )
-        else:
-            if not prov_hash:
-                raise ValueError("Cannot generate certified Arc Flash label: missing provenance signature.")
-            expected_hash = compute_arc_flash_provenance(
-                model_type=str(model_type),
-                compliance=str(compliance),
-                incident_energy=energy,
-                voltage_kv=voltage,
-                bolted_fault_ka=fault_ka,
-                working_distance_mm=wd_mm,
-                ppe_level=ppe,
-                arc_duration_sec=duration_sec,
+        if hasattr(result, "verify_provenance") and not result.verify_provenance():
+            raise ValueError(
+                "Cannot generate certified Arc Flash label: result provenance signature is invalid or has been tampered with."
             )
-            if not hmac.compare_digest(str(prov_hash), expected_hash):
-                raise ValueError(
-                    "Cannot generate certified Arc Flash label: result provenance signature mismatch."
-                )
 
         is_danger = energy > 40.0 or ppe.upper() == "DANGER"
         return cls(
@@ -184,6 +114,76 @@ class ArcFlashLabelSpec:
             upstream_device=upstream_device,
             standard=standard,
             is_danger=is_danger,
+        )
+
+    @classmethod
+    def create_educational_screening_display(
+        cls,
+        equipment_name: str,
+        result: Any,
+        upstream_device: str = "Educational Demonstration",
+    ) -> ArcFlashLabelSpec:
+        """Create an educational-only display label with explicit non-compliant safety warnings."""
+        import math
+
+        if isinstance(result, dict):
+            energy_val = result.get("incident_energy_cal_cm2", result.get("incident_energy_cal_per_cm2"))
+            boundary_val = result.get("arc_flash_boundary_mm")
+            volt_val = result.get("voltage_kv")
+            fault_val = result.get("bolted_fault_current_ka")
+            wd_val = result.get("working_distance_mm")
+            dur_val = result.get("arc_duration_sec")
+            ppe_val = result.get("ppe_level", "EDUCATIONAL")
+            ppe_desc = str(result.get("ppe_description", "Educational screening only"))
+        else:
+            energy_val = getattr(result, "incident_energy_cal_cm2", None)
+            boundary_val = getattr(result, "arc_flash_boundary_mm", None)
+            volt_val = getattr(result, "voltage_kv", None)
+            fault_val = getattr(result, "bolted_fault_current_ka", None)
+            wd_val = getattr(result, "working_distance_mm", None)
+            dur_val = getattr(result, "arc_duration_sec", None)
+            ppe_val = getattr(result, "ppe_level", "EDUCATIONAL")
+            ppe_desc = str(getattr(result, "ppe_description", "Educational screening only"))
+
+        if dur_val is None:
+            raise ValueError("Educational label blocked: missing arc_duration_sec parameter.")
+
+        for name, raw_v in [
+            ("incident_energy", energy_val),
+            ("arc_flash_boundary_mm", boundary_val),
+            ("voltage_kv", volt_val),
+            ("bolted_fault_ka", fault_val),
+            ("working_distance_mm", wd_val),
+            ("arc_duration_sec", dur_val),
+        ]:
+            if raw_v is None:
+                raise ValueError(f"Educational label blocked: missing required parameter '{name}'.")
+            val = float(raw_v)
+            if not math.isfinite(val):
+                raise ValueError(f"Educational label blocked: {name} must be finite (got {val}).")
+            if val <= 0.0:
+                raise ValueError(f"Educational label blocked: {name} must be strictly positive (got {val}).")
+
+        energy = float(energy_val)
+        boundary_mm = float(boundary_val)
+        voltage = float(volt_val)
+        fault_ka = float(fault_val)
+        wd_mm = float(wd_val)
+
+        return cls(
+            equipment_name=equipment_name,
+            voltage_kv=voltage,
+            bolted_fault_ka=fault_ka,
+            arc_flash_boundary_mm=boundary_mm,
+            arc_flash_boundary_in=boundary_mm / 25.4,
+            incident_energy_cal_cm2=energy,
+            working_distance_mm=wd_mm,
+            working_distance_in=wd_mm / 25.4,
+            ppe_level=str(ppe_val),
+            ppe_description=ppe_desc,
+            upstream_device=upstream_device,
+            standard="EDUCATIONAL SCREENING (NON-COMPLIANT) — NOT FOR PPE SELECTION OR INDUSTRIAL USE",
+            is_danger=energy > 40.0,
         )
 
     def to_svg(self) -> str:

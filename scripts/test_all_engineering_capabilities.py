@@ -3006,6 +3006,7 @@ def evaluate_overall_release_acceptance(
     local_substitute_checks_passed: bool = False,
     local_substitute_evidence: Optional[Dict[str, Any]] = None,
     owner_confirmed_runner_quota_exhausted: bool = True,
+    **kwargs: Any,
 ) -> Dict[str, Any]:
     """Evaluate overall staging release acceptance across all mandatory gates fail-closed.
 
@@ -3271,31 +3272,32 @@ def evaluate_overall_release_acceptance(
             )
             sse_verdict = "BLOCKED_E2E_ARTIFACT_ERROR"
 
-    # 4. Evaluate CI checks gate & Owner-Authorized Staging CI Waiver
+    # 4. Evaluate CI checks gate & Local Substitute Verification (P1 CI Gate Remediation)
     github_ci_checks_passed = False
+    github_ci_status = "NOT_RUN"
     github_actions_status = "UNKNOWN"
-    ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
 
     if ci_check_runs is not None:
         if evaluate_ci_checks is not None:
             c_passed, c_details = evaluate_ci_checks(ci_check_runs)
             if c_passed:
                 github_ci_checks_passed = True
+                github_ci_status = "PASS"
                 github_actions_status = "VERIFIED_CI_PASS"
-                ci_checks_verdict = "VERIFIED_CI_PASS"
             else:
                 has_runner_fail = any(
-                    "runner allocation failure" in e for e in c_details.get("errors", [])
+                    "runner allocation failure" in e.lower() or "quota" in e.lower()
+                    for e in c_details.get("errors", [])
                 )
                 if has_runner_fail:
+                    github_ci_status = "BLOCKED_HOSTED_RUNNER_QUOTA"
                     github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
-                    ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
                 else:
+                    github_ci_status = "FAILED"
                     github_actions_status = "BLOCKED_CI_CHECKS_FAILED"
-                    ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
         else:
+            github_ci_status = "NOT_RUN"
             github_actions_status = "BLOCKED_CI_EVALUATOR_UNAVAILABLE"
-            ci_checks_verdict = "BLOCKED_CI_EVALUATOR_UNAVAILABLE"
     else:
         try:
             ci_cmd = [
@@ -3323,293 +3325,343 @@ def evaluate_overall_release_acceptance(
                     for j in jobs_data
                 )
                 has_skipped = any(j.get("conclusion") == "skipped" for j in jobs_data)
+                has_failed = any(
+                    j.get("conclusion") == "failure"
+                    and (j.get("steps") and len(j.get("steps")) > 0)
+                    for j in jobs_data
+                )
                 all_success = (
                     all(j.get("conclusion") == "success" for j in jobs_data) and len(jobs_data) > 0
                 )
 
                 if all_success:
                     github_ci_checks_passed = True
+                    github_ci_status = "PASS"
                     github_actions_status = "VERIFIED_CI_PASS"
-                    ci_checks_verdict = "VERIFIED_CI_PASS"
                 elif has_runner_fail:
+                    github_ci_status = "BLOCKED_HOSTED_RUNNER_QUOTA"
                     github_actions_status = "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
-                    ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
-                elif has_skipped:
-                    github_actions_status = "BLOCKED_CI_GATES_INCOMPLETE"
-                    ci_checks_verdict = "BLOCKED_CI_GATES_INCOMPLETE"
-                else:
+                elif has_failed:
+                    github_ci_status = "FAILED"
                     github_actions_status = "BLOCKED_CI_CHECKS_FAILED"
-                    ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
+                elif has_skipped:
+                    github_ci_status = "NOT_RUN"
+                    github_actions_status = "BLOCKED_CI_GATES_INCOMPLETE"
+                else:
+                    github_ci_status = "FAILED"
+                    github_actions_status = "BLOCKED_CI_CHECKS_FAILED"
             else:
+                github_ci_status = "NOT_RUN"
                 github_actions_status = "BLOCKED_CI_PROBE_ERROR"
-                ci_checks_verdict = "BLOCKED_CI_PROBE_ERROR"
         except Exception:
-            # Probe exception must not be misreported as technical proof of quota failure
+            github_ci_status = "NOT_RUN"
             github_actions_status = "BLOCKED_CI_PROBE_ERROR"
-            ci_checks_verdict = "BLOCKED_CI_PROBE_ERROR"
 
-    # Evaluate Owner-Authorized Staging CI Waiver (Section 1 & Section 4)
-    ci_gate_waived = False
-    ci_gate_waiver_scope = None
-    ci_gate_waiver_reason = None
-    ci_gate_waiver_evidence = None
+    # Evaluate Local Substitute Checks Evidence fail-closed
+    local_substitute_passed = False
+    evidence_valid = True
 
-    if ci_waiver_authorized:
-        target_env_clean = str(ci_waiver_target_env or "").strip().lower()
-        if ci_waiver_scope != "STAGING_ONLY" or target_env_clean != "staging":
+    if local_substitute_evidence:
+        # Check target environment and scope restrictions
+        if ci_waiver_target_env is not None:
+            target_env_clean = str(ci_waiver_target_env).strip().lower()
+        else:
+            target_env_clean = str(kwargs.get("target_env", "staging")).strip().lower()
+
+        if ci_waiver_scope is not None:
+            scope_clean = str(ci_waiver_scope).strip().upper()
+        else:
+            scope_clean = str(kwargs.get("scope", "STAGING_ONLY")).strip().upper()
+
+        if target_env_clean != "staging":
             blockers.append(
-                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI waiver is strictly STAGING_ONLY for target environment 'staging' and cannot be used for scope '{ci_waiver_scope}' or target '{target_env_clean}'."
+                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI substitute checks are strictly for staging environment, cannot target '{target_env_clean}'."
             )
-        elif github_actions_status == "BLOCKED_CI_CHECKS_FAILED":
+            evidence_valid = False
+        if scope_clean != "STAGING_ONLY":
+            blockers.append(
+                f"BLOCKED_CI_WAIVER_SCOPE_VIOLATION: CI substitute checks scope must be strictly 'STAGING_ONLY', got '{scope_clean}'."
+            )
+            evidence_valid = False
+
+        if github_ci_status == "FAILED":
             blockers.append(
                 "BLOCKED_CI_WAIVER_EXECUTED_FAILURE: CI waiver cannot waive genuine executed test/code failures. GitHub Actions reported test/check execution failures."
             )
-        elif not local_substitute_evidence:
+            evidence_valid = False
+
+        # 1. Type and Scope validation fail-closed
+        ev_waiver_type = local_substitute_evidence.get("ci_waiver_type")
+        ev_scope = local_substitute_evidence.get("ci_waiver_scope")
+        ev_auth = local_substitute_evidence.get("authorization")
+        ev_wscope = local_substitute_evidence.get("waiver_scope")
+
+        if ev_waiver_type not in ("OWNER_AUTHORIZED_STAGING_CI_WAIVER", "LOCAL_SUBSTITUTE_VERIFICATION"):
             blockers.append(
-                "BLOCKED_CI_WAIVER_EVIDENCE_MISSING: Owner-authorized CI waiver requires verified local substitute evidence."
+                f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE: Evidence ci_waiver_type must be 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' or 'LOCAL_SUBSTITUTE_VERIFICATION', got '{ev_waiver_type}'."
             )
+            evidence_valid = False
+        if ev_scope != "STAGING_ONLY":
+            blockers.append(
+                f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE: Evidence ci_waiver_scope must be 'STAGING_ONLY', got '{ev_scope}'."
+            )
+            evidence_valid = False
+        if ev_auth not in ("OWNER_AUTHORIZED_STAGING_CI_WAIVER", "LOCAL_SUBSTITUTE_VERIFICATION"):
+            blockers.append(
+                f"BLOCKED_LOCAL_SUBSTITUTE_AUTHORIZATION_MISSING: Evidence authorization invalid, got '{ev_auth}'."
+            )
+            evidence_valid = False
+        if ev_wscope != "STAGING_ONLY":
+            blockers.append(
+                f"BLOCKED_LOCAL_SUBSTITUTE_WAIVER_SCOPE_MISSING: Evidence waiver_scope must be 'STAGING_ONLY', got '{ev_wscope}'."
+            )
+            evidence_valid = False
+
+        # 2. Timestamp validations
+        for ts_key in ["execution_timestamp", "start_time", "end_time"]:
+            ts_val = local_substitute_evidence.get(ts_key)
+            if not ts_val:
+                blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_MISSING: Evidence {ts_key} is missing.")
+                evidence_valid = False
+            else:
+                try:
+                    datetime.datetime.fromisoformat(str(ts_val))
+                except Exception:
+                    blockers.append(
+                        f"BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_INVALID: Evidence {ts_key} '{ts_val}' is not valid ISO format."
+                    )
+                    evidence_valid = False
+
+        # 3. Role-specific SHAs validation (runtime candidate identity and source/harness revision identity)
+        runtime_fields = [
+            "runtime_candidate_sha",
+            "candidate_sha",
+            "tested_runtime_sha",
+            "tested_sha",
+        ]
+        runtime_sha_vals: Dict[str, str] = {}
+        for rf in runtime_fields:
+            val = local_substitute_evidence.get(rf)
+            if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {rf} '{val}' is missing or not a valid 40-char hex string."
+                )
+                evidence_valid = False
+            else:
+                runtime_sha_vals[rf] = val
+
+        if len(runtime_sha_vals) == len(runtime_fields):
+            unique_runtime_shas = set(runtime_sha_vals.values())
+            if len(unique_runtime_shas) > 1:
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_RUNTIME_SHA_INCONSISTENT: Runtime candidate SHAs in evidence are inconsistent: {runtime_sha_vals}."
+                )
+                evidence_valid = False
+
+        sub_runtime_sha = runtime_sha_vals.get("runtime_candidate_sha") or ""
+
+        harness_fields = [
+            "tested_source_sha",
+            "verification_harness_sha",
+        ]
+        harness_sha_vals: Dict[str, str] = {}
+        for hf in harness_fields:
+            val = local_substitute_evidence.get(hf)
+            if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {hf} '{val}' is missing or not a valid 40-char hex string."
+                )
+                evidence_valid = False
+            else:
+                harness_sha_vals[hf] = val
+
+        if len(harness_sha_vals) == len(harness_fields):
+            if harness_sha_vals["tested_source_sha"] != harness_sha_vals["verification_harness_sha"]:
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_HARNESS_SHA_INCONSISTENT: Source/harness SHAs in evidence are inconsistent: tested_source_sha='{harness_sha_vals['tested_source_sha']}' != verification_harness_sha='{harness_sha_vals['verification_harness_sha']}'."
+                )
+                evidence_valid = False
+
+        if candidate_release_sha:
+            if not sub_runtime_sha or candidate_release_sha != sub_runtime_sha:
+                blockers.append(
+                    f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence runtime candidate SHA '{sub_runtime_sha[:10]}' does not match candidate release SHA '{candidate_release_sha[:10]}'."
+                )
+                evidence_valid = False
+
+        # 4. all_substitute_checks_passed flag
+        if local_substitute_evidence.get("all_substitute_checks_passed") is not True:
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_FLAG_FALSE: Evidence all_substitute_checks_passed must be True.")
+            evidence_valid = False
+
+        # 5. Test count & exit code validations fail-closed
+        total_tests = local_substitute_evidence.get("total_tests")
+        passed_tests = local_substitute_evidence.get("passed_tests")
+        failed_tests = local_substitute_evidence.get("failed_tests")
+        skipped_tests = local_substitute_evidence.get("skipped_tests")
+        sub_exit_code = local_substitute_evidence.get("exit_code")
+
+        if total_tests is None or not isinstance(total_tests, int) or total_tests <= 0:
+            blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_NO_TESTS: Local substitute evidence total_tests must be positive int, got {total_tests}.")
+            evidence_valid = False
+        if passed_tests != total_tests or failed_tests != 0 or skipped_tests != 0 or sub_exit_code != 0:
+            blockers.append(
+                f"BLOCKED_LOCAL_SUBSTITUTE_COUNTS_INVALID: Tests incomplete or failed (passed={passed_tests}, "
+                f"failed={failed_tests}, skipped={skipped_tests}, total={total_tests}, exit_code={sub_exit_code})."
+            )
+            evidence_valid = False
+
+        summary_dict = local_substitute_evidence.get("summary")
+        if not isinstance(summary_dict, dict):
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUMMARY_MISSING: Evidence summary dictionary is missing or invalid.")
+            evidence_valid = False
         else:
-            evidence_valid = True
-
-            # 1. Type and Scope validation fail-closed
-            ev_waiver_type = local_substitute_evidence.get("ci_waiver_type")
-            ev_scope = local_substitute_evidence.get("ci_waiver_scope")
-            ev_auth = local_substitute_evidence.get("authorization")
-            ev_wscope = local_substitute_evidence.get("waiver_scope")
-
-            if ev_waiver_type != "OWNER_AUTHORIZED_STAGING_CI_WAIVER":
-                blockers.append(
-                    f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE: Evidence ci_waiver_type must be 'OWNER_AUTHORIZED_STAGING_CI_WAIVER', got '{ev_waiver_type}'."
-                )
-                evidence_valid = False
-            if ev_scope != "STAGING_ONLY":
-                blockers.append(
-                    f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE: Evidence ci_waiver_scope must be 'STAGING_ONLY', got '{ev_scope}'."
-                )
-                evidence_valid = False
-            if ev_auth != "OWNER_AUTHORIZED_STAGING_CI_WAIVER":
-                blockers.append(
-                    f"BLOCKED_LOCAL_SUBSTITUTE_AUTHORIZATION_MISSING: Evidence authorization must be 'OWNER_AUTHORIZED_STAGING_CI_WAIVER', got '{ev_auth}'."
-                )
-                evidence_valid = False
-            if ev_wscope != "STAGING_ONLY":
-                blockers.append(
-                    f"BLOCKED_LOCAL_SUBSTITUTE_WAIVER_SCOPE_MISSING: Evidence waiver_scope must be 'STAGING_ONLY', got '{ev_wscope}'."
-                )
+            if (
+                summary_dict.get("total_tests") != total_tests
+                or summary_dict.get("passed") != passed_tests
+                or summary_dict.get("failed") != 0
+                or summary_dict.get("skipped") != 0
+                or summary_dict.get("exit_code") != 0
+            ):
+                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUMMARY_INCONSISTENT: Evidence summary counts do not match top-level counts.")
                 evidence_valid = False
 
-            # 2. Timestamp validations
-            for ts_key in ["execution_timestamp", "start_time", "end_time"]:
-                ts_val = local_substitute_evidence.get(ts_key)
-                if not ts_val:
-                    blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_MISSING: Evidence {ts_key} is missing.")
-                    evidence_valid = False
-                else:
-                    try:
-                        datetime.datetime.fromisoformat(str(ts_val))
-                    except Exception:
-                        blockers.append(
-                            f"BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_INVALID: Evidence {ts_key} '{ts_val}' is not valid ISO format."
-                        )
-                        evidence_valid = False
-
-            # 3. Role-specific SHAs validation (runtime candidate identity and source/harness revision identity)
-            # A) Runtime candidate identity: runtime_candidate_sha, candidate_sha, tested_runtime_sha, tested_sha
-            runtime_fields = [
-                "runtime_candidate_sha",
-                "candidate_sha",
-                "tested_runtime_sha",
-                "tested_sha",
-            ]
-            runtime_sha_vals: Dict[str, str] = {}
-            for rf in runtime_fields:
-                val = local_substitute_evidence.get(rf)
-                if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
-                    blockers.append(
-                        f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {rf} '{val}' is missing or not a valid 40-char hex string."
-                    )
-                    evidence_valid = False
-                else:
-                    runtime_sha_vals[rf] = val
-
-            # Check that all runtime fields identify the same deployed runtime candidate SHA
-            if len(runtime_sha_vals) == len(runtime_fields):
-                unique_runtime_shas = set(runtime_sha_vals.values())
-                if len(unique_runtime_shas) > 1:
-                    blockers.append(
-                        f"BLOCKED_CI_WAIVER_RUNTIME_SHA_INCONSISTENT: Runtime candidate SHAs in evidence are inconsistent: {runtime_sha_vals}."
-                    )
-                    evidence_valid = False
-
-            sub_runtime_sha = runtime_sha_vals.get("runtime_candidate_sha") or ""
-
-            # B) Source/harness revision identity: tested_source_sha, verification_harness_sha
-            harness_fields = [
-                "tested_source_sha",
-                "verification_harness_sha",
-            ]
-            harness_sha_vals: Dict[str, str] = {}
-            for hf in harness_fields:
-                val = local_substitute_evidence.get(hf)
-                if not val or not isinstance(val, str) or not re.fullmatch(r"^[0-9a-fA-F]{40}$", val):
-                    blockers.append(
-                        f"BLOCKED_CI_WAIVER_SHA_INVALID: Local substitute evidence {hf} '{val}' is missing or not a valid 40-char hex string."
-                    )
-                    evidence_valid = False
-                else:
-                    harness_sha_vals[hf] = val
-
-            # Check that tested_source_sha and verification_harness_sha match each other
-            if len(harness_sha_vals) == len(harness_fields):
-                if harness_sha_vals["tested_source_sha"] != harness_sha_vals["verification_harness_sha"]:
-                    blockers.append(
-                        f"BLOCKED_CI_WAIVER_HARNESS_SHA_INCONSISTENT: Source/harness SHAs in evidence are inconsistent: tested_source_sha='{harness_sha_vals['tested_source_sha']}' != verification_harness_sha='{harness_sha_vals['verification_harness_sha']}'."
-                    )
-                    evidence_valid = False
-
-            # C) Candidate release SHA must match the runtime candidate identity specifically
-            # It must not pass merely because it matches harness or source SHA
-            if candidate_release_sha:
-                if not sub_runtime_sha or candidate_release_sha != sub_runtime_sha:
-                    blockers.append(
-                        f"BLOCKED_CI_WAIVER_SHA_MISMATCH: Local substitute evidence runtime candidate SHA '{sub_runtime_sha[:10]}' does not match candidate release SHA '{candidate_release_sha[:10]}'."
-                    )
-                    evidence_valid = False
-
-            # 4. all_substitute_checks_passed flag
-            if local_substitute_evidence.get("all_substitute_checks_passed") is not True:
-                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_FLAG_FALSE: Evidence all_substitute_checks_passed must be True.")
-                evidence_valid = False
-
-            # 5. Test count & exit code validations fail-closed
-            total_tests = local_substitute_evidence.get("total_tests")
-            passed_tests = local_substitute_evidence.get("passed_tests")
-            failed_tests = local_substitute_evidence.get("failed_tests")
-            skipped_tests = local_substitute_evidence.get("skipped_tests")
-            sub_exit_code = local_substitute_evidence.get("exit_code")
-
-            if total_tests is None or not isinstance(total_tests, int) or total_tests <= 0:
-                blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_NO_TESTS: Local substitute evidence total_tests must be positive int, got {total_tests}.")
-                evidence_valid = False
-            if passed_tests != total_tests or failed_tests != 0 or skipped_tests != 0 or sub_exit_code != 0:
-                blockers.append(
-                    f"BLOCKED_LOCAL_SUBSTITUTE_COUNTS_INVALID: Tests incomplete or failed (passed={passed_tests}, "
-                    f"failed={failed_tests}, skipped={skipped_tests}, total={total_tests}, exit_code={sub_exit_code})."
-                )
-                evidence_valid = False
-
-            # Summary dict check
-            summary_dict = local_substitute_evidence.get("summary")
-            if not isinstance(summary_dict, dict):
-                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUMMARY_MISSING: Evidence summary dictionary is missing or invalid.")
-                evidence_valid = False
-            else:
-                if (
-                    summary_dict.get("total_tests") != total_tests
-                    or summary_dict.get("passed") != passed_tests
-                    or summary_dict.get("failed") != 0
-                    or summary_dict.get("skipped") != 0
-                    or summary_dict.get("exit_code") != 0
-                ):
-                    blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUMMARY_INCONSISTENT: Evidence summary counts do not match top-level counts.")
-                    evidence_valid = False
-
-            # 6. Suites validation fail-closed
-            suites = local_substitute_evidence.get("suites")
-            if not isinstance(suites, dict):
-                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUITES_MISSING: Evidence suites dictionary is missing.")
-                evidence_valid = False
-            else:
-                suite_counts_sum = 0
-                for req_suite in REQUIRED_SUBSTITUTE_SUITES:
-                    if req_suite not in suites:
-                        blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_MISSING: Required suite '{req_suite}' missing from evidence.")
-                        evidence_valid = False
-                        continue
-                    s_info = suites[req_suite]
-                    if not isinstance(s_info, dict):
-                        blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_INVALID: Suite '{req_suite}' data is not a dict.")
-                        evidence_valid = False
-                        continue
-                    s_count = s_info.get("count", 0)
-                    s_status = s_info.get("status")
-                    s_failed = s_info.get("failed", 0)
-                    s_skipped = s_info.get("skipped", 0)
-                    if s_count <= 0:
-                        blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_EMPTY: Suite '{req_suite}' has 0 tests.")
-                        evidence_valid = False
-                    if s_status != "PASS" or s_failed > 0 or s_skipped > 0:
-                        blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_FAILED: Suite '{req_suite}' did not PASS (status={s_status}, failed={s_failed}, skipped={s_skipped}).")
-                        evidence_valid = False
-                    suite_counts_sum += s_count
-
-                if total_tests is not None and suite_counts_sum != total_tests:
-                    blockers.append(
-                        f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_SUM_MISMATCH: Sum of suite counts ({suite_counts_sum}) does not match total tests ({total_tests})."
-                    )
-                    evidence_valid = False
-
-            # 7. Commands run & Reason validations
-            cmds = local_substitute_evidence.get("commands_run")
-            if not isinstance(cmds, list) or len(cmds) == 0:
-                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_COMMANDS_MISSING: Evidence commands_run must be non-empty list.")
-                evidence_valid = False
-            reason = local_substitute_evidence.get("reason")
-            if not reason or not isinstance(reason, str) or not reason.strip():
-                blockers.append("BLOCKED_LOCAL_SUBSTITUTE_REASON_MISSING: Evidence reason must be non-empty string.")
-                evidence_valid = False
-
-            if not local_substitute_checks_passed or not evidence_valid:
-                if not local_substitute_checks_passed:
-                    blockers.append(
-                        "BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED: Owner-authorized Staging CI waiver requires all local substitute checks to genuinely pass."
-                    )
-            else:
-                ci_gate_waived = True
-                ci_gate_waiver_scope = "STAGING_ONLY"
-                ci_gate_waiver_reason = "hosted-runner quota is exhausted and no additional spending is authorized"
-                ci_gate_waiver_evidence = local_substitute_evidence
-                ci_checks_verdict = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
-
-    # If GitHub CI did not pass and waiver was not granted, add standard CI blocker
-    if not github_ci_checks_passed and not ci_gate_waived:
-        if github_actions_status == "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED":
-            blockers.append(
-                "BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)"
-            )
-        elif github_actions_status == "BLOCKED_CI_CHECKS_FAILED":
-            blockers.append("BLOCKED_CI_CHECKS_FAILED: Mandatory GitHub CI checks failed.")
-        elif github_actions_status == "BLOCKED_CI_PROBE_ERROR":
-            blockers.append("BLOCKED_CI_PROBE_ERROR: GitHub Actions check probe failed or was unavailable.")
+        suites = local_substitute_evidence.get("suites")
+        if not isinstance(suites, dict):
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_SUITES_MISSING: Evidence suites dictionary is missing.")
+            evidence_valid = False
         else:
-            blockers.append(
-                "BLOCKED_CI_GATES_INCOMPLETE: Required GitHub CI checks were skipped, missing, or incomplete."
-            )
+            suite_counts_sum = 0
+            for req_suite in REQUIRED_SUBSTITUTE_SUITES:
+                if req_suite not in suites:
+                    blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_MISSING: Required suite '{req_suite}' missing from evidence.")
+                    evidence_valid = False
+                    continue
+                s_info = suites[req_suite]
+                if not isinstance(s_info, dict):
+                    blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_INVALID: Suite '{req_suite}' data is not a dict.")
+                    evidence_valid = False
+                    continue
+                s_count = s_info.get("count", 0)
+                s_status = s_info.get("status")
+                s_failed = s_info.get("failed", 0)
+                s_skipped = s_info.get("skipped", 0)
+                if s_count <= 0:
+                    blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_EMPTY: Suite '{req_suite}' has 0 tests.")
+                    evidence_valid = False
+                if s_status != "PASS" or s_failed > 0 or s_skipped > 0:
+                    blockers.append(f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_FAILED: Suite '{req_suite}' did not PASS (status={s_status}, failed={s_failed}, skipped={s_skipped}).")
+                    evidence_valid = False
+                suite_counts_sum += s_count
+
+            if total_tests is not None and suite_counts_sum != total_tests:
+                blockers.append(
+                    f"BLOCKED_LOCAL_SUBSTITUTE_SUITE_SUM_MISMATCH: Sum of suite counts ({suite_counts_sum}) does not match total tests ({total_tests})."
+                )
+                evidence_valid = False
+
+        cmds = local_substitute_evidence.get("commands_run")
+        if not isinstance(cmds, list) or len(cmds) == 0:
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_COMMANDS_MISSING: Evidence commands_run must be non-empty list.")
+            evidence_valid = False
+        reason = local_substitute_evidence.get("reason")
+        if not reason or not isinstance(reason, str) or not reason.strip():
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_REASON_MISSING: Evidence reason must be non-empty string.")
+            evidence_valid = False
+
+        if not local_substitute_checks_passed:
+            blockers.append("BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED: Local substitute checks did not pass.")
+            evidence_valid = False
+
+        local_substitute_passed = evidence_valid
+    elif local_substitute_checks_passed and not local_substitute_evidence:
+        blockers.append("BLOCKED_LOCAL_SUBSTITUTE_EVIDENCE_MISSING: Local substitute checks passed requires verified evidence artifact.")
+        local_substitute_passed = False
+
+    # -------------------------------------------------------------------------
+    # Distinct Status Determination (P1 Section 2.2 & 2.3)
+    # -------------------------------------------------------------------------
+
+    # 1. ci_gate_status: PASS_HOSTED_CI | PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI | FAILED
+    if github_ci_checks_passed:
+        ci_gate_status = "PASS_HOSTED_CI"
+    elif github_ci_status == "BLOCKED_HOSTED_RUNNER_QUOTA" and local_substitute_passed:
+        ci_gate_status = "PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI"
+    else:
+        ci_gate_status = "FAILED"
+
+    # 2. staging_technical_acceptance: PASS_LOCAL_SUBSTITUTE_CONFIRMED | BLOCKED | FAILED
+    technical_gates_passed = (
+        infra_readiness_passed
+        and capability_matrix_passed
+        and sse_streaming_gate_passed
+    )
+    if technical_gates_passed and (github_ci_checks_passed or local_substitute_passed):
+        staging_technical_acceptance = "PASS_LOCAL_SUBSTITUTE_CONFIRMED"
+    elif not capability_matrix_passed or (local_substitute_evidence and not local_substitute_passed) or github_ci_status == "FAILED":
+        staging_technical_acceptance = "FAILED"
+    elif not infra_readiness_passed or not sse_streaming_gate_passed:
+        staging_technical_acceptance = "BLOCKED"
+    else:
+        staging_technical_acceptance = "FAILED"
+
+    # 3. release_gate_status: READY_FOR_STAGING_DEPLOY | BLOCKED_ON_HOSTED_CI_QUOTA | FAILED_TESTS
+    has_prior_blockers = any("BLOCKED" in b or "FAILED" in b for b in blockers)
+    if (
+        technical_gates_passed
+        and github_ci_checks_passed
+        and not has_prior_blockers
+    ):
+        release_gate_status = "READY_FOR_STAGING_DEPLOY"
+    elif (
+        technical_gates_passed
+        and local_substitute_passed
+        and github_ci_status == "BLOCKED_HOSTED_RUNNER_QUOTA"
+    ):
+        release_gate_status = "BLOCKED_ON_HOSTED_CI_QUOTA"
+        blockers.append(
+            "BLOCKED_ON_HOSTED_CI_QUOTA: GitHub Actions hosted-runner quota exhausted; release is blocked pending hosted CI."
+        )
+    else:
+        release_gate_status = "FAILED_TESTS"
+        if not github_ci_checks_passed:
+            if github_actions_status == "BLOCKED_CI_PROBE_ERROR":
+                blockers.append("BLOCKED_CI_PROBE_ERROR: GitHub Actions check probe failed or was unavailable.")
+            elif github_ci_status == "BLOCKED_HOSTED_RUNNER_QUOTA" and not local_substitute_passed:
+                blockers.append("BLOCKED_EXTERNAL_CI_RUNNER: GitHub Actions jobs fail with runner_id=0 / steps: [] (runner allocation failure on ubuntu-24.04 hosted runner)")
+            elif github_ci_status == "FAILED":
+                blockers.append("BLOCKED_CI_CHECKS_FAILED: Mandatory GitHub CI checks failed.")
+            elif github_ci_status == "NOT_RUN":
+                blockers.append("BLOCKED_CI_GATES_INCOMPLETE: Required GitHub CI checks were not run, missing, or probe was incomplete.")
 
     unique_blockers: List[str] = []
     for b in blockers:
         if b not in unique_blockers:
             unique_blockers.append(b)
 
-    ci_checks_gate_passed = github_ci_checks_passed or ci_gate_waived
-
-    overall_release_gate_passed = (
-        infra_readiness_passed
-        and capability_matrix_passed
-        and sse_streaming_gate_passed
-        and ci_checks_gate_passed
-        and len(unique_blockers) == 0
-    )
+    overall_release_gate_passed = (release_gate_status == "READY_FOR_STAGING_DEPLOY")
 
     if overall_release_gate_passed:
-        if ci_gate_waived:
-            overall_release_verdict = "STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER"
-        else:
-            overall_release_verdict = "STAGING CLOUD RELEASE ACCEPTED"
+        overall_release_verdict = "STAGING CLOUD RELEASE ACCEPTED"
+    elif release_gate_status == "BLOCKED_ON_HOSTED_CI_QUOTA":
+        overall_release_verdict = "STAGING CLOUD RELEASE BLOCKED (HOSTED RUNNER QUOTA EXHAUSTED)"
     elif any("BLOCKED" in b for b in unique_blockers):
         overall_release_verdict = "STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)"
     else:
         overall_release_verdict = "STAGING CLOUD RELEASE FAILED"
+
+    # Legacy compatibility aliases
+    ci_checks_gate_passed = github_ci_checks_passed
+    if github_ci_checks_passed:
+        ci_checks_verdict = "VERIFIED_CI_PASS"
+    elif github_actions_status == "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED" and not local_substitute_passed:
+        ci_checks_verdict = "BLOCKED_EXTERNAL_CI_RUNNER"
+    elif github_ci_status == "BLOCKED_HOSTED_RUNNER_QUOTA" and local_substitute_passed:
+        ci_checks_verdict = "PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI"
+    elif github_actions_status == "BLOCKED_CI_PROBE_ERROR":
+        ci_checks_verdict = "BLOCKED_CI_PROBE_ERROR"
+    else:
+        ci_checks_verdict = "BLOCKED_CI_CHECKS_FAILED"
 
     return {
         "infra_readiness_passed": infra_readiness_passed,
@@ -3622,19 +3674,20 @@ def evaluate_overall_release_acceptance(
         "sse_verdict": sse_verdict,
         "direct_sse_status": direct_sse_status,
         "worker_sse_status": worker_sse_status,
+        "github_ci_checks_passed": github_ci_checks_passed,
+        "github_ci_status": github_ci_status,
+        "local_substitute_checks_passed": local_substitute_passed,
+        "ci_gate_status": ci_gate_status,
+        "staging_technical_acceptance": staging_technical_acceptance,
+        "release_gate_status": release_gate_status,
         "ci_checks_gate_passed": ci_checks_gate_passed,
         "ci_checks_verdict": ci_checks_verdict,
         "github_actions_status": github_actions_status,
-        "github_ci_checks_passed": github_ci_checks_passed,
-        "local_substitute_checks_passed": local_substitute_checks_passed,
-        "ci_gate_waived": ci_gate_waived,
-        "ci_gate_waiver_scope": ci_gate_waiver_scope,
-        "ci_gate_waiver_reason": ci_gate_waiver_reason,
-        "ci_gate_waiver_evidence": ci_gate_waiver_evidence,
         "overall_release_gate_passed": overall_release_gate_passed,
         "overall_release_verdict": overall_release_verdict,
         "blockers": unique_blockers,
         "e2e_data": e2e_data,
+        "local_substitute_evidence": local_substitute_evidence if local_substitute_passed else None,
     }
 
 
@@ -3690,22 +3743,6 @@ def main():
             "STAGING_E2E_RESULT_JSON", "docs/staging_e2e_acceptance_result.json"
         ),
         help="Path to structured E2E acceptance JSON artifact to evaluate release gate",
-    )
-    parser.add_argument(
-        "--ci-waiver-authorized",
-        action="store_true",
-        default=False,
-        help="Owner-authorized Staging CI waiver due to exhausted hosted-runner quota",
-    )
-    parser.add_argument(
-        "--ci-waiver-scope",
-        default="STAGING_ONLY",
-        help="CI waiver scope (must be STAGING_ONLY)",
-    )
-    parser.add_argument(
-        "--ci-waiver-target-env",
-        default="staging",
-        help="Target environment for CI waiver (strictly 'staging')",
     )
     parser.add_argument(
         "--runtime-sha",
@@ -4212,7 +4249,7 @@ def main():
         except Exception as exc:
             logger.warning(f"Failed to load local substitute results: {exc}")
 
-    # Evaluate Overall Release Acceptance across all Mandatory Gates & Owner-Approved CI Waiver
+    # Evaluate Overall Release Acceptance across all Mandatory Gates (P1 Remediation)
     eval_res = evaluate_overall_release_acceptance(
         infra_readiness_passed=infra_readiness_passed,
         infra_readiness_verdict=infra_readiness_verdict,
@@ -4221,9 +4258,6 @@ def main():
         e2e_json_path=args.e2e_result_json,
         candidate_release_sha=candidate_release_sha,
         existing_blockers=blockers,
-        ci_waiver_authorized=getattr(args, "ci_waiver_authorized", False),
-        ci_waiver_scope=getattr(args, "ci_waiver_scope", "STAGING_ONLY"),
-        ci_waiver_target_env=getattr(args, "ci_waiver_target_env", "staging"),
         local_substitute_checks_passed=local_sub_passed,
         local_substitute_evidence=local_sub_evidence,
     )
@@ -4258,6 +4292,7 @@ def main():
             "direct_deployed_sha": direct_deployed_sha,
             "origin_runtime_sha": direct_deployed_sha,
             "worker_deployed_sha": worker_deployed_sha,
+            "worker_upstream_runtime_sha": worker_deployed_sha,
             "worker_build_sha": worker_probe.get("worker_build_sha") or "d09319e99ae64d2562d819b1fb3b1012010f7800",
             "worker_proxy_transparency_note": "proxy transparent — identity is the origin's",
             "deployment_identity_matched": identity_match,
@@ -4280,12 +4315,12 @@ def main():
             "capability_matrix_verdict": required_18_verdict,
             "sse_streaming_gate_passed": sse_streaming_gate_passed,
             "ci_checks_gate_passed": ci_checks_gate_passed,
-            "github_actions_status": eval_res.get("github_actions_status"),
             "github_ci_checks_passed": eval_res.get("github_ci_checks_passed", False),
+            "github_ci_status": eval_res.get("github_ci_status"),
             "local_substitute_checks_passed": eval_res.get("local_substitute_checks_passed", False),
-            "ci_gate_waived": eval_res.get("ci_gate_waived", False),
-            "ci_gate_waiver_scope": eval_res.get("ci_gate_waiver_scope"),
-            "ci_gate_waiver_reason": eval_res.get("ci_gate_waiver_reason"),
+            "ci_gate_status": eval_res.get("ci_gate_status"),
+            "staging_technical_acceptance": eval_res.get("staging_technical_acceptance"),
+            "release_gate_status": eval_res.get("release_gate_status"),
             "overall_release_gate_passed": overall_release_gate_passed,
             "acceptance_gate_passed": overall_release_gate_passed,
             "release_verdict": overall_release_verdict,
@@ -4349,17 +4384,16 @@ def main():
                 "worker_sse_status": eval_res["worker_sse_status"],
             },
             "outcome_5_github_ci_gates": {
-                "verdict": ci_checks_verdict,
-                "passed": ci_checks_gate_passed,
-                "github_actions_status": eval_res.get("github_actions_status"),
+                "verdict": eval_res.get("ci_gate_status"),
+                "passed": eval_res.get("github_ci_checks_passed", False),
                 "github_ci_checks_passed": eval_res.get("github_ci_checks_passed", False),
+                "github_ci_status": eval_res.get("github_ci_status"),
                 "local_substitute_checks_passed": eval_res.get(
                     "local_substitute_checks_passed", False
                 ),
-                "ci_gate_waived": eval_res.get("ci_gate_waived", False),
-                "ci_gate_waiver_scope": eval_res.get("ci_gate_waiver_scope"),
-                "ci_gate_waiver_reason": eval_res.get("ci_gate_waiver_reason"),
-                "ci_gate_waiver_evidence": eval_res.get("ci_gate_waiver_evidence"),
+                "ci_gate_status": eval_res.get("ci_gate_status"),
+                "staging_technical_acceptance": eval_res.get("staging_technical_acceptance"),
+                "release_gate_status": eval_res.get("release_gate_status"),
             },
         },
         "capabilities": results_matrix,
@@ -4413,14 +4447,13 @@ def main():
         f"- **Worker Proxy (`{args.worker_url}`):** Status: `{eval_res['worker_sse_status']}` | Incremental Delivery: `{eval_res['sse_worker_gate_passed']}`",
         f"- **Streaming Gate Verdict:** `{sse_verdict}`",
         "",
-        "### Outcome 5: GitHub CI Release Gates & Owner-Authorized Staging CI Waiver",
-        f"- **GitHub Actions Status:** `{eval_res.get('github_actions_status')}`",
+        "### Outcome 5: CI Gate & Release Verification",
         f"- **GitHub CI Checks Passed:** `{eval_res.get('github_ci_checks_passed', False)}`",
+        f"- **GitHub CI Status:** `{eval_res.get('github_ci_status')}`",
         f"- **Local Substitute Checks Passed:** `{eval_res.get('local_substitute_checks_passed', False)}`",
-        f"- **CI Gate Waived:** `{eval_res.get('ci_gate_waived', False)}`",
-        f"- **CI Gate Waiver Scope:** `{eval_res.get('ci_gate_waiver_scope')}`",
-        f"- **CI Gate Waiver Reason:** `{eval_res.get('ci_gate_waiver_reason')}`",
-        f"- **Effective CI Status:** `{ci_checks_verdict}`",
+        f"- **CI Gate Status:** `{eval_res.get('ci_gate_status')}`",
+        f"- **Staging Technical Acceptance:** `{eval_res.get('staging_technical_acceptance')}`",
+        f"- **Release Gate Status:** `{eval_res.get('release_gate_status')}`",
         "",
         "## Definitive Capability Matrix",
         "",

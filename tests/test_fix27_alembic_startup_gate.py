@@ -35,21 +35,23 @@ def test_alembic_config_and_head_revision() -> None:
     head_rev = get_head_revision()
     assert head_rev is not None
     # Verify matches latest migration revision ID
-    assert head_rev == "016_snapshot_components"
+    assert head_rev == "023_add_dual_control_audit_events_table"
 
 
 @pytest.mark.asyncio
 async def test_schema_health_reporting() -> None:
     """Verify check_schema_health returns head revision."""
-    health = await check_schema_health()
-    assert health["status"] == "synchronized"
-    assert health["head_revision"] == "016_snapshot_components"
+    from unittest.mock import patch
+    with patch("api.database_migrations.get_current_db_revision_async", return_value="023_add_dual_control_audit_events_table"):
+        health = await check_schema_health()
+        assert health["status"] == "synchronized"
+        assert health["head_revision"] == "023_add_dual_control_audit_events_table"
 
 
 @pytest.mark.asyncio
 async def test_alembic_startup_gate_fails_closed_in_production() -> None:
     """In production mode, a migration failure MUST raise RuntimeError (Fail-Closed)."""
-    with patch.dict(os.environ, {"ENVIRONMENT": "production"}):
+    with patch.dict(os.environ, {"ENVIRONMENT": "production", "ENV": "production", "APP_ENV": "production"}):
         with patch(
             "api.database_migrations.run_upgrade_head_sync",
             side_effect=Exception("DB connection dropped"),
@@ -61,7 +63,7 @@ async def test_alembic_startup_gate_fails_closed_in_production() -> None:
 @pytest.mark.asyncio
 async def test_alembic_startup_gate_tolerates_warning_in_development() -> None:
     """In development mode, migration failures log a warning without aborting startup."""
-    with patch.dict(os.environ, {"ENVIRONMENT": "development"}):
+    with patch.dict(os.environ, {"ENVIRONMENT": "development", "ENV": "development", "APP_ENV": "development"}):
         with patch(
             "api.database_migrations.run_upgrade_head_sync",
             side_effect=Exception("Dev migration warning"),

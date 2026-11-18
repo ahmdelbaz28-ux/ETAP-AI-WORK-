@@ -474,6 +474,9 @@ async def auth_and_rate_limit(request: Request, call_next):
         "/api/v1/email-dashboard",
         "/api/v1/email-dashboard/",
         "/api/v1/info",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
     }
     _is_public = _path in _public_api_paths
 
@@ -2267,8 +2270,9 @@ _UI_INDEX = _UI_DIST / "index.html"
 )
 async def ui_catch_all(full_path: str):
     """Serve static UI files with SPA fallback to index.html."""
-    # Skip API paths — they should have been handled by routes above
-    if full_path.startswith("api/"):
+    # Skip API and disabled doc paths — they should return 404
+    clean_fp = full_path.strip("/").lower()
+    if clean_fp.startswith("api/") or clean_fp in ("docs", "redoc", "openapi.json"):
         raise HTTPException(status_code=404, detail="Not Found")
 
     # Path traversal mitigation (SonarCloud S5131): resolve the
