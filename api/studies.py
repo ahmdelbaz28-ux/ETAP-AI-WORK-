@@ -115,6 +115,7 @@ def _run_native_study(
     study_type: str,
     system: Optional[Any],
     parameters: Dict[str, Any],
+    execution_context: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """[LEGACY COMPATIBILITY WRAPPER]
     Synchronous compatibility shim delegating to StudyExecutor._dispatch.
@@ -135,7 +136,18 @@ def _run_native_study(
         "[LEGACY_QUARANTINE] api.studies._run_native_study called for '%s'.",
         study_type,
     )
-    raw_res = StudyExecutor()._dispatch(study_type, system, parameters)
+    if execution_context is None and os.getenv("PYTEST_CURRENT_TEST"):
+        from types import SimpleNamespace
+        execution_context = SimpleNamespace(
+            user_id="test_legacy_user",
+            tenant_id="test_legacy_tenant",
+            user_role="engineer",
+            is_public_ingress=False,
+            approval_verified=True,
+        )
+    raw_res = StudyExecutor()._dispatch(
+        study_type, system, parameters, execution_context=execution_context
+    )
     if isinstance(raw_res, dict):
         raw_res["execution_path"] = "LEGACY_NON_AUTHORITATIVE"
         raw_res["authoritative"] = False

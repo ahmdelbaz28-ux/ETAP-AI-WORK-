@@ -36,16 +36,10 @@ def _get_signing_key() -> bytes:
     key = os.getenv("ARC_FLASH_SIGNING_KEY")
     if key and key.strip():
         return key.strip().encode("utf-8")
-    from api.environment import resolve_environment
-
-    env = resolve_environment(default="development")
-    if env in ("production", "staging"):
-        raise ValueError(
-            "ARC_FLASH_SIGNING_KEY must be configured in production/staging environments. "
-            "Hardcoded fallback signing keys are strictly forbidden."
-        )
-    # Testing / local development fallback only — never used in prod/staging
-    return b"ahmedetap-dev-testing-ephemeral-key"
+    raise ValueError(
+        "ARC_FLASH_SIGNING_KEY must be configured for cryptographic provenance signing. "
+        "Hardcoded or fallback signing keys are strictly forbidden across all environments."
+    )
 
 
 def compute_arc_flash_provenance(
@@ -62,12 +56,13 @@ def compute_arc_flash_provenance(
     Compute a tamper-evident HMAC-SHA256 signature for ArcFlashResult attributes.
     Binds calculation classification, standard compliance, and physical parameters.
     """
+    signing_key = _get_signing_key()
     payload = (
         f"{model_type}|{compliance}|{float(incident_energy):.4f}|"
         f"{float(voltage_kv):.4f}|{float(bolted_fault_ka):.4f}|"
         f"{float(working_distance_mm):.1f}|{str(ppe_level)}|{float(arc_duration_sec):.4f}"
     )
-    return hmac.new(_get_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(signing_key, payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 class ElectrodeConfig(Enum):
@@ -117,6 +112,33 @@ class ArcFlashResult:
     provenance_hash: str = ""
 
     def __post_init__(self):
+        # Physical validation: ensure all operands are finite and strictly positive
+        for name, val in [
+            ("incident_energy_cal_cm2", self.incident_energy_cal_cm2),
+            ("arc_flash_boundary_mm", self.arc_flash_boundary_mm),
+            ("voltage_kv", self.voltage_kv),
+            ("bolted_fault_current_ka", self.bolted_fault_current_ka),
+            ("arc_duration_sec", self.arc_duration_sec),
+            ("working_distance_mm", self.working_distance_mm),
+        ]:
+            if val is None or not math.isfinite(float(val)):
+                raise ValueError(f"{name} must be a finite number, got {val}")
+            if float(val) <= 0.0:
+                raise ValueError(f"{name} must be strictly positive, got {val}")
+
+        # Guard: the current engine is strictly educational screening.
+        # Callers cannot create or represent certified IEEE 1584-2018 results with this result class.
+        if self.compliance != "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL":
+            raise ValueError(
+                f"Unauthorized compliance status '{self.compliance}'. "
+                "Current engine is strictly educational and cannot issue certified results."
+            )
+        if self.model_type != "simplified_empirical":
+            raise ValueError(
+                f"Unauthorized model_type '{self.model_type}'. "
+                "Current engine is strictly educational and cannot issue certified results."
+            )
+
         if not self.provenance_hash:
             try:
                 self.provenance_hash = compute_arc_flash_provenance(
@@ -130,7 +152,22 @@ class ArcFlashResult:
                     arc_duration_sec=self.arc_duration_sec,
                 )
             except Exception:
+                # When ARC_FLASH_SIGNING_KEY is absent, no trusted signature can be generated.
+                # Educational calculation succeeds without signature.
                 self.provenance_hash = ""
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "compliance" and value != "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL":
+            raise ValueError(
+                "Modification of compliance to certified status is strictly prohibited: "
+                "this engine is classified as NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL."
+            )
+        if name == "model_type" and value != "simplified_empirical":
+            raise ValueError(
+                "Modification of model_type to certified status is strictly prohibited: "
+                "this engine is classified as simplified_empirical."
+            )
+        super().__setattr__(name, value)
 
     def verify_provenance(self) -> bool:
         """Verify that provenance_hash matches current object attributes."""
@@ -152,47 +189,38 @@ class ArcFlashResult:
             return False
 
     @classmethod
-    def create_certified_result(
-        cls,
-        incident_energy_cal_cm2: float,
-        incident_energy_at_full_arc_current: float,
-        incident_energy_at_reduced_arc_current: float,
-        arc_flash_boundary_mm: float,
-        arc_flash_boundary_in: float,
-        arc_current_ka: float,
-        reduced_arc_current_ka: float,
-        voltage_kv: float,
-        bolted_fault_current_ka: float,
-        arc_duration_sec: float,
-        working_distance_mm: float,
-        ppe_level: str,
-        ppe_description: str,
-        method: str = "IEEE 1584-2018 Certified",
-        electrode_configuration: str = "VCB",
-        enclosure_type: str = "box",
-        safety_warning: str = "",
-    ) -> ArcFlashResult:
-        """Create a certified, fully compliant IEEE 1584-2018 result with authentic provenance signature."""
-        return cls(
-            incident_energy_cal_cm2=incident_energy_cal_cm2,
-            incident_energy_at_full_arc_current=incident_energy_at_full_arc_current,
-            incident_energy_at_reduced_arc_current=incident_energy_at_reduced_arc_current,
-            arc_flash_boundary_mm=arc_flash_boundary_mm,
-            arc_flash_boundary_in=arc_flash_boundary_in,
-            arc_current_ka=arc_current_ka,
-            reduced_arc_current_ka=reduced_arc_current_ka,
-            method=method,
-            electrode_configuration=electrode_configuration,
-            enclosure_type=enclosure_type,
-            ppe_level=ppe_level,
-            ppe_description=ppe_description,
-            voltage_kv=voltage_kv,
-            bolted_fault_current_ka=bolted_fault_current_ka,
-            arc_duration_sec=arc_duration_sec,
-            working_distance_mm=working_distance_mm,
-            compliance="COMPLIANT_IEEE_1584_2018",
-            model_type="certified_ieee_1584_2018",
-            safety_warning=safety_warning,
+    def create_certified_result(cls, *args, **kwargs) -> ArcFlashResult:
+        """Permanently disabled: Current engine is a simplified model and cannot issue certified results."""
+        raise NotImplementedError(
+            "create_certified_result is permanently disabled. The current engine is classified as "
+            "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL. Certified IEEE 1584-2018 results require an independent "
+            "accredited solver not present in this codebase."
+        )
+
+
+@dataclass
+class CertifiedArcFlashResult:
+    """Distinct result type reserved strictly for accredited, independent IEEE 1584-2018 solvers.
+
+    Cannot be instantiated from user inputs or from the simplified screening engine.
+    """
+
+    incident_energy_cal_cm2: float
+    arc_flash_boundary_mm: float
+    voltage_kv: float
+    bolted_fault_current_ka: float
+    arc_duration_sec: float
+    working_distance_mm: float
+    ppe_level: str
+    ppe_description: str
+    compliance: str = "COMPLIANT_IEEE_1584_2018"
+    model_type: str = "certified_ieee_1584_2018"
+    provenance_hash: str = ""
+
+    def __init__(self, *args, **kwargs):
+        raise NotImplementedError(
+            "CertifiedArcFlashResult cannot be instantiated: an accredited certified IEEE 1584 solver "
+            "is not integrated into this codebase."
         )
 
 
@@ -847,7 +875,8 @@ def validate_and_extract_arc_flash_params(
         missing_af.append("bolted_fault_current_ka")
 
     # 3. Arc duration / clearing time
-    if "arc_duration_sec" not in parameters and "clearing_time_s" not in parameters:
+    dur_raw = parameters.get("arc_duration_sec", parameters.get("clearing_time_s"))
+    if dur_raw is None or (isinstance(dur_raw, str) and not dur_raw.strip()):
         missing_af.append("arc_duration_sec")
 
     # 4. Working distance

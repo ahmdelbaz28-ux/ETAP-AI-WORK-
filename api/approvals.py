@@ -266,6 +266,30 @@ class IdempotencyKey(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class DualControlAuditEvent(Base):
+    """Durable append-only audit trail for all Dual-Control approval operations.
+
+    Cryptographically chained via SHA-256 (event_hash = sha256(event_id|request_id|tenant_id|event_type|actor_user_id|previous_hash|details)).
+    Committed in the same PostgreSQL transaction as the state transition.
+    Survives application restarts and cannot be modified or deleted.
+    """
+
+    __tablename__ = "dual_control_audit_events"
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    tenant_id: Mapped[Optional[str]] = mapped_column(String(64), index=True, nullable=True)
+    event_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    actor_user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utc_now, nullable=False
+    )
+    previous_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    event_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    details: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+
+
 # ---------------------------------------------------------------------------
 # Pydantic v2 schemas
 # ---------------------------------------------------------------------------

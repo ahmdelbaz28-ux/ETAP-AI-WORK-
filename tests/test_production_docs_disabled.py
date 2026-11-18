@@ -3,70 +3,112 @@ tests/test_production_docs_disabled.py
 --------------------------------------
 Verifies that FastAPI interactive documentation (/docs, /redoc) and OpenAPI
 specification (/openapi.json) are strictly disabled (returning 404) in production
-and staging environments to prevent API schema enumeration and information disclosure.
+and staging environments on the ACTUAL production application instances (hf-space/app.py and api/routes.py)
+to prevent API schema enumeration and information disclosure.
 """
 
 from __future__ import annotations
 
+import importlib.util
+import os
+import sys
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 
 
-def test_production_mode_disables_docs_and_openapi(monkeypatch):
-    """In production environment, /docs, /redoc, and /openapi.json must return 404."""
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("ENV", "production")
-    monkeypatch.setenv("APP_ENV", "production")
-    monkeypatch.delenv("ENABLE_DOCS", raising=False)
-
-    from api.environment import is_production_environment
-    assert is_production_environment() is True
-
-    # Build FastAPI app with the production policy
-    from fastapi import FastAPI
-    _is_prod = is_production_environment()
-    _enable_docs = (not _is_prod) and True
-
-    test_app = FastAPI(
-        title="Test API",
-        docs_url="/docs" if _enable_docs else None,
-        redoc_url="/redoc" if _enable_docs else None,
-        openapi_url="/openapi.json" if _enable_docs else None,
-    )
-
-    @test_app.get("/ping")
-    def ping():
-        return {"ping": "pong"}
-
-    client = TestClient(test_app)
-
-    assert client.get("/ping").status_code == 200
-    assert client.get("/docs").status_code == 404
-    assert client.get("/redoc").status_code == 404
-    assert client.get("/openapi.json").status_code == 404
+@pytest.fixture(autouse=True)
+def _mock_matching_alembic_head():
+    """Ensure readiness check passes in production tests by reporting database schema matching Alembic head."""
+    with patch(
+        "api.database_migrations.get_current_db_revision_async",
+        new=AsyncMock(return_value="023_add_dual_control_audit_events_table"),
+    ), patch(
+        "api.database_migrations.get_head_revision",
+        return_value="023_add_dual_control_audit_events_table",
+    ):
+        yield
 
 
-def test_development_mode_enables_docs(monkeypatch):
-    """In development environment with ENABLE_DOCS=true, docs endpoints are accessible."""
-    monkeypatch.setenv("ENVIRONMENT", "development")
-    monkeypatch.setenv("ENV", "development")
-    monkeypatch.setenv("APP_ENV", "development")
-    monkeypatch.setenv("ENABLE_DOCS", "true")
+@pytest.fixture(scope="module")
+def prod_hf_app():
+    """Load actual hf-space/app.py under production configuration."""
+    os.environ["ENVIRONMENT"] = "production"
+    os.environ["ENV"] = "production"
+    os.environ["APP_ENV"] = "production"
+    os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
+    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+    os.environ["AUTH_DISABLED"] = "false"
+    os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
 
-    from api.environment import is_production_environment
-    assert is_production_environment() is False
+    app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
+    spec = importlib.util.spec_from_file_location("hf_space_prod_docs_app", app_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["hf_space_prod_docs_app"] = mod
+    spec.loader.exec_module(mod)
+    return mod.app
 
-    from fastapi import FastAPI
-    _is_prod = is_production_environment()
-    _enable_docs = (not _is_prod) and True
 
-    test_app = FastAPI(
-        title="Test API",
-        docs_url="/docs" if _enable_docs else None,
-        redoc_url="/redoc" if _enable_docs else None,
-        openapi_url="/openapi.json" if _enable_docs else None,
-    )
+@pytest.fixture(scope="module")
+def prod_routes_app():
+    """Load actual api/routes.py under production configuration."""
+    os.environ["ENVIRONMENT"] = "production"
+    os.environ["ENV"] = "production"
+    os.environ["APP_ENV"] = "production"
+    os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
+    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 
-    client = TestClient(test_app)
-    assert client.get("/docs").status_code == 200
-    assert client.get("/openapi.json").status_code == 200
+    import api.routes as routes_mod
+    importlib.reload(routes_mod)
+    return routes_mod.app
+
+
+def test_hf_space_app_production_docs_disabled(prod_hf_app):
+    """Verify that actual hf-space app disables all docs and schemas in production."""
+    assert prod_hf_app.docs_url is None
+    assert prod_hf_app.redoc_url is None
+    assert prod_hf_app.openapi_url is None
+
+    client = TestClient(prod_hf_app, raise_server_exceptions=False)
+
+    # Documentation and OpenAPI routes must return 404
+    for doc_path in (
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    ):
+        res = client.get(doc_path)
+        assert res.status_code == 404, f"Expected 404 for {doc_path} in production, got {res.status_code}"
+
+    # Essential platform health endpoints must remain accessible with 200 OK
+    assert client.get("/health").status_code == 200
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").status_code == 200
+
+
+def test_api_routes_app_production_docs_disabled(prod_routes_app):
+    """Verify that actual api/routes.py app disables all docs and schemas in production."""
+    assert prod_routes_app.docs_url is None
+    assert prod_routes_app.openapi_url is None
+
+    client = TestClient(prod_routes_app, raise_server_exceptions=False)
+
+    # Documentation routes must return 404
+    for doc_path in (
+        "/docs",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    ):
+        res = client.get(doc_path)
+        assert res.status_code == 404, f"Expected 404 for {doc_path} in production, got {res.status_code}"
+
+    # Health endpoints remain operational
+    assert client.get("/health").status_code == 200
+    assert client.get("/readyz").status_code == 200

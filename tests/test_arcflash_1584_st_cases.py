@@ -83,44 +83,40 @@ class TestArcFlashLabels:
                 upstream_device="CB-101",
             )
 
-        # Anti-forgery check: Simply modifying compliance attribute on simplified result must FAIL
-        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-        with pytest.raises(ValueError, match="not certified"):
-            ArcFlashLabelSpec.from_calculation_result(
-                equipment_name="MCC-01 Main Bus",
-                result=calc_res,
-                upstream_device="CB-101",
+        # Anti-forgery check: Modifying compliance or model_type attribute on educational result is BLOCKED
+        with pytest.raises(ValueError, match="Modification of compliance"):
+            calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+
+        with pytest.raises(ValueError, match="Modification of model_type"):
+            calc_res.model_type = "certified_ieee_1584_2018"
+
+        # Certified IEEE 1584-2018 result creation is PERMANENTLY DISABLED on educational solver
+        with pytest.raises(NotImplementedError, match="create_certified_result is permanently disabled"):
+            ArcFlashResult.create_certified_result(
+                incident_energy_cal_cm2=3.85,
+                incident_energy_at_full_arc_current=3.85,
+                incident_energy_at_reduced_arc_current=3.20,
+                arc_flash_boundary_mm=1250.0,
+                arc_flash_boundary_in=49.2,
+                arc_current_ka=14.5,
+                reduced_arc_current_ka=12.2,
+                voltage_kv=0.48,
+                bolted_fault_current_ka=20.0,
+                arc_duration_sec=0.1,
+                working_distance_mm=457.0,
+                ppe_level="Category 1",
+                ppe_description="4 cal/cm² AR shirt and pants",
             )
 
-        # Certified IEEE 1584-2018 result with authentic cryptographic provenance
-        cert_res = ArcFlashResult.create_certified_result(
-            incident_energy_cal_cm2=3.85,
-            incident_energy_at_full_arc_current=3.85,
-            incident_energy_at_reduced_arc_current=3.20,
-            arc_flash_boundary_mm=1250.0,
-            arc_flash_boundary_in=49.2,
-            arc_current_ka=14.5,
-            reduced_arc_current_ka=12.2,
-            voltage_kv=0.48,
-            bolted_fault_current_ka=20.0,
-            arc_duration_sec=0.1,
-            working_distance_mm=457.0,
-            ppe_level="Category 1",
-            ppe_description="4 cal/cm² AR shirt and pants",
-        )
-        assert cert_res.verify_provenance() is True
-
-        label = ArcFlashLabelSpec.from_calculation_result(
+        # Educational display label generation succeeds with prominent non-compliant warning
+        ed_label = ArcFlashLabelSpec.create_educational_screening_display(
             equipment_name="MCC-01 Main Bus",
-            result=cert_res,
+            result=calc_res,
             upstream_device="CB-101",
         )
-        assert label.equipment_name == "MCC-01 Main Bus"
-        assert label.is_danger is False
-        svg = label.to_svg()
-        assert "WARNING" in svg
-        assert "MCC-01 Main Bus" in svg
-        assert "CB-101" in svg
+        assert ed_label.equipment_name == "MCC-01 Main Bus"
+        assert "EDUCATIONAL" in ed_label.standard
+        assert ed_label.is_danger is False
 
     def test_label_creation_danger(self):
         engine = ArcFlashEngine()
@@ -139,128 +135,73 @@ class TestArcFlashLabels:
                 result=calc_res,
             )
 
-        # Certified result with high incident energy (>40 cal/cm2)
-        cert_danger_res = ArcFlashResult.create_certified_result(
-            incident_energy_cal_cm2=48.5,
-            incident_energy_at_full_arc_current=48.5,
-            incident_energy_at_reduced_arc_current=42.0,
-            arc_flash_boundary_mm=5200.0,
-            arc_flash_boundary_in=204.7,
-            arc_current_ka=25.0,
-            reduced_arc_current_ka=21.0,
-            voltage_kv=0.48,
-            bolted_fault_current_ka=40.0,
-            arc_duration_sec=8.0,
-            working_distance_mm=457.0,
-            ppe_level="DANGER",
-            ppe_description=">40 cal/cm² No PPE Available",
-        )
-        label = ArcFlashLabelSpec.from_calculation_result(
+        # Educational display with high incident energy (>40 cal/cm2) shows danger
+        ed_danger_label = ArcFlashLabelSpec.create_educational_screening_display(
             equipment_name="SWG-480V Bus A",
-            result=cert_danger_res,
+            result=calc_res,
         )
-        assert label.is_danger is True
-        svg = label.to_svg()
+        assert ed_danger_label.is_danger is True
+        svg = ed_danger_label.to_svg()
         assert "DANGER" in svg
 
-    def test_label_rejected_when_ppe_not_evaluated(self):
-        """Verify that NOT_EVALUATED or REJECTED PPE blocks certified label generation."""
-        cert_res = ArcFlashResult.create_certified_result(
-            incident_energy_cal_cm2=3.85,
-            incident_energy_at_full_arc_current=3.85,
-            incident_energy_at_reduced_arc_current=3.20,
-            arc_flash_boundary_mm=1250.0,
-            arc_flash_boundary_in=49.2,
-            arc_current_ka=14.5,
-            reduced_arc_current_ka=12.2,
-            voltage_kv=0.48,
-            bolted_fault_current_ka=20.0,
-            arc_duration_sec=0.1,
-            working_distance_mm=457.0,
-            ppe_level="NOT_EVALUATED",
-            ppe_description="",
-        )
-        with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
+    def test_arbitrary_dict_cannot_generate_certified_label(self):
+        """Verify that forged dictionaries claiming compliance are strictly rejected."""
+        forged_dict = {
+            "compliance": "COMPLIANT_IEEE_1584_2018",
+            "model_type": "certified_ieee_1584_2018",
+            "incident_energy_cal_cm2": 3.85,
+            "arc_flash_boundary_mm": 1250.0,
+            "voltage_kv": 0.48,
+            "bolted_fault_current_ka": 20.0,
+            "arc_duration_sec": 0.1,
+            "working_distance_mm": 457.0,
+            "ppe_level": "Category 1",
+            "provenance_hash": "forged_sha256_signature",
+        }
+        with pytest.raises(ValueError, match="arbitrary dictionary data cannot prove engineering certification"):
             ArcFlashLabelSpec.from_calculation_result(
                 equipment_name="MCC-01 Main Bus",
-                result=cert_res,
+                result=forged_dict,
             )
 
-        cert_rejected = ArcFlashResult.create_certified_result(
-            incident_energy_cal_cm2=3.85,
-            incident_energy_at_full_arc_current=3.85,
-            incident_energy_at_reduced_arc_current=3.20,
-            arc_flash_boundary_mm=1250.0,
-            arc_flash_boundary_in=49.2,
-            arc_current_ka=14.5,
-            reduced_arc_current_ka=12.2,
-            voltage_kv=0.48,
-            bolted_fault_current_ka=20.0,
-            arc_duration_sec=0.1,
-            working_distance_mm=457.0,
-            ppe_level="REJECTED",
-            ppe_description="Out of standard scope",
-        )
-        with pytest.raises(ValueError, match="PPE level is NOT_EVALUATED"):
-            ArcFlashLabelSpec.from_calculation_result(
-                equipment_name="MCC-01 Main Bus",
-                result=cert_rejected,
-            )
-
-    def test_label_rejected_when_nan_or_missing_compliance(self):
-        """Verify that NaN or missing compliance metadata blocks label generation."""
+    def test_arc_duration_sec_validation_rules(self):
+        """Verify that missing, zero, negative, NaN, or infinite arc_duration_sec is rejected."""
         engine = ArcFlashEngine()
-        calc_res = engine.calculate(
-            voltage_kv=0.48,
-            bolted_fault_current_ka=20.0,
-            arc_duration_sec=0.1,
-            working_distance_mm=457.0,
-            arc_gap_mm=25.0,
-        )
-        calc_res.compliance = None
-        calc_res.ppe_level = "Category 1"
-        calc_res.ppe_description = "4 cal/cm²"
 
-        # Missing compliance rejected
-        with pytest.raises(ValueError, match="missing compliance metadata"):
-            ArcFlashLabelSpec.from_calculation_result(
-                equipment_name="MCC-01 Main Bus",
-                result=calc_res,
+        # Non-positive duration rejected in engine
+        for bad_dur in (0.0, -0.1, float("nan"), float("inf")):
+            with pytest.raises(ValueError):
+                engine.calculate(
+                    voltage_kv=0.48,
+                    bolted_fault_current_ka=20.0,
+                    arc_duration_sec=bad_dur,
+                    working_distance_mm=457.0,
+                    arc_gap_mm=25.0,
+                )
+
+        # Missing or non-positive duration rejected in educational label
+        with pytest.raises(ValueError, match="arc_duration_sec"):
+            ArcFlashLabelSpec.create_educational_screening_display(
+                equipment_name="MCC-01",
+                result={
+                    "incident_energy_cal_cm2": 3.85,
+                    "arc_flash_boundary_mm": 1250.0,
+                    "voltage_kv": 0.48,
+                    "bolted_fault_current_ka": 20.0,
+                    "working_distance_mm": 457.0,
+                    # missing arc_duration_sec
+                },
             )
 
-        # NaN energy rejected
-        calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-        calc_res.incident_energy_cal_cm2 = float("nan")
-        with pytest.raises(ValueError, match="must be finite"):
-            ArcFlashLabelSpec.from_calculation_result(
-                equipment_name="MCC-01 Main Bus",
-                result=calc_res,
-            )
-
-    def test_label_rejected_when_tampered(self):
-        """Verify that modifying physical parameters after certification invalidates provenance."""
-        cert_res = ArcFlashResult.create_certified_result(
-            incident_energy_cal_cm2=3.85,
-            incident_energy_at_full_arc_current=3.85,
-            incident_energy_at_reduced_arc_current=3.20,
-            arc_flash_boundary_mm=1250.0,
-            arc_flash_boundary_in=49.2,
-            arc_current_ka=14.5,
-            reduced_arc_current_ka=12.2,
-            voltage_kv=0.48,
-            bolted_fault_current_ka=20.0,
-            arc_duration_sec=0.1,
-            working_distance_mm=457.0,
-            ppe_level="Category 1",
-            ppe_description="4 cal/cm² AR shirt and pants",
-        )
-        assert cert_res.verify_provenance() is True
-
-        # Tampering with incident_energy_cal_cm2 invalidates provenance
-        cert_res.incident_energy_cal_cm2 = 1.05
-        assert cert_res.verify_provenance() is False
-        with pytest.raises(ValueError, match="provenance signature is invalid or has been tampered with"):
-            ArcFlashLabelSpec.from_calculation_result(
-                equipment_name="MCC-01 Main Bus",
-                result=cert_res,
+        with pytest.raises(ValueError, match="arc_duration_sec"):
+            ArcFlashLabelSpec.create_educational_screening_display(
+                equipment_name="MCC-01",
+                result={
+                    "incident_energy_cal_cm2": 3.85,
+                    "arc_flash_boundary_mm": 1250.0,
+                    "voltage_kv": 0.48,
+                    "bolted_fault_current_ka": 20.0,
+                    "working_distance_mm": 457.0,
+                    "arc_duration_sec": 0.0,
+                },
             )

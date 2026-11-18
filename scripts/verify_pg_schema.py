@@ -4,9 +4,10 @@ scripts/verify_pg_schema.py
 ---------------------------
 Verifies PostgreSQL database schema state and migration completeness:
 1. Checks alembic_version.version_num column width (must be VARCHAR(64) or wider)
-2. Checks latest alembic migration status (specifically 022_add_uq_pilot_entitlements_approval_ref)
-3. Checks unique constraint uq_pilot_entitlements_approval_ref on pilot_entitlements
-4. Emits evidence JSON without leaking any credentials or secrets.
+2. Checks latest alembic migration status (specifically 022 and 023)
+3. Specifically verifies unique constraint (contype = 'u') on column approval_ref of pilot_entitlements
+4. Checks dual_control_audit_events table existence and column completeness
+5. Emits evidence JSON without leaking any credentials or secrets.
 
 Usage:
     python scripts/verify_pg_schema.py [--out docs/evidence/verify_pg_schema_result.json]
@@ -53,8 +54,11 @@ def _get_connection():
     return psycopg2.connect(db_url)
 
 
-def verify_schema() -> Dict[str, Any]:
-    conn = _get_connection()
+def verify_schema(conn=None) -> Dict[str, Any]:
+    close_conn = False
+    if conn is None:
+        conn = _get_connection()
+        close_conn = True
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             # 1. Inspect alembic_version table schema
@@ -77,7 +81,22 @@ def verify_schema() -> Dict[str, Any]:
             cur.execute("SELECT version_num FROM alembic_version")
             versions = [r["version_num"] for r in cur.fetchall()]
 
-            # 3. Inspect unique constraints on pilot_entitlements
+            # 3. Specifically verify unique constraint (contype = 'u') on column approval_ref of table pilot_entitlements
+            cur.execute(
+                """
+                SELECT c.conname, c.contype, a.attname
+                FROM pg_constraint c
+                JOIN pg_class t ON c.conrelid = t.oid
+                JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(c.conkey)
+                WHERE t.relname = 'pilot_entitlements'
+                  AND c.contype = 'u'
+                  AND a.attname = 'approval_ref'
+                """
+            )
+            unique_rows = cur.fetchall()
+            has_unique_approval_ref = len(unique_rows) > 0
+
+            # Also inspect all constraints on pilot_entitlements
             cur.execute(
                 """
                 SELECT conname, contype
@@ -87,11 +106,40 @@ def verify_schema() -> Dict[str, Any]:
             )
             constraints = {r["conname"]: r["contype"] for r in cur.fetchall()}
 
-            # 4. Check for uq_pilot_entitlements_approval_ref
-            has_022_constraint = "uq_pilot_entitlements_approval_ref" in constraints
+            # 4. Inspect table dual_control_audit_events and its schema
+            cur.execute(
+                """
+                SELECT column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'dual_control_audit_events'
+                ORDER BY ordinal_position
+                """
+            )
+            audit_cols = cur.fetchall()
+            dual_control_audit_events_table_exists = len(audit_cols) > 0
+            dual_control_audit_events_cols = [r["column_name"] for r in audit_cols]
+            expected_audit_cols = {
+                "event_id",
+                "request_id",
+                "tenant_id",
+                "event_type",
+                "actor_user_id",
+                "actor_role",
+                "timestamp",
+                "previous_hash",
+                "event_hash",
+                "details",
+            }
+            dual_control_audit_events_schema_complete = expected_audit_cols.issubset(
+                set(dual_control_audit_events_cols)
+            )
 
+            # 5. Check migration applications
             migration_022_applied = any(
                 "022_add_uq_pilot_entitlements_approval_ref" in v for v in versions
+            )
+            migration_023_applied = any(
+                "023_add_dual_control_audit_events_table" in v for v in versions
             )
 
             is_width_adequate = (v_len is not None and v_len >= 64) or (
@@ -101,7 +149,10 @@ def verify_schema() -> Dict[str, Any]:
             all_passed = (
                 is_width_adequate
                 and migration_022_applied
-                and has_022_constraint
+                and migration_023_applied
+                and has_unique_approval_ref
+                and dual_control_audit_events_table_exists
+                and dual_control_audit_events_schema_complete
             )
 
             return {
@@ -115,11 +166,17 @@ def verify_schema() -> Dict[str, Any]:
                 },
                 "alembic_versions": versions,
                 "migration_022_applied": migration_022_applied,
+                "migration_023_applied": migration_023_applied,
                 "pilot_entitlements_constraints": list(constraints.keys()),
-                "unique_approval_ref_constraint_present": has_022_constraint,
+                "pilot_entitlements_unique_approval_ref": has_unique_approval_ref,
+                "unique_approval_ref_constraint_present": has_unique_approval_ref,
+                "dual_control_audit_events_table_exists": dual_control_audit_events_table_exists,
+                "dual_control_audit_events_columns": dual_control_audit_events_cols,
+                "dual_control_audit_events_schema_complete": dual_control_audit_events_schema_complete,
             }
     finally:
-        conn.close()
+        if close_conn:
+            conn.close()
 
 
 def main():

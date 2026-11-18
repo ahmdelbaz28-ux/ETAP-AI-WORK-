@@ -443,7 +443,6 @@ def test_unwaived_gate_remains_blocked_when_ci_fails(tmp_path):
     )
 
     assert res["overall_release_gate_passed"] is False
-    assert res["ci_gate_waived"] is False
     assert res["github_ci_checks_passed"] is False
     assert res["github_actions_status"] == "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
     assert (
@@ -481,15 +480,15 @@ def test_owner_authorized_staging_ci_waiver_succeeds(tmp_path):
         local_substitute_evidence=local_evidence,
     )
 
-    assert res["overall_release_gate_passed"] is True
-    assert res["overall_release_verdict"] == "STAGING CLOUD ACCEPTANCE — OWNER-AUTHORIZED CI WAIVER"
-    assert res["ci_gate_waived"] is True
-    assert res["ci_checks_gate_passed"] is True
-    assert res["ci_checks_verdict"] == "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
-    assert res["ci_gate_waiver_scope"] == "STAGING_ONLY"
+    assert res["github_ci_status"] == "BLOCKED_HOSTED_RUNNER_QUOTA"
     assert res["github_ci_checks_passed"] is False  # Never faked as true!
-    assert res["github_actions_status"] == "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
-    assert len(res["blockers"]) == 0
+    assert res["local_substitute_checks_passed"] is True
+    assert res["ci_gate_status"] == "PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI"
+    assert res["staging_technical_acceptance"] == "PASS_LOCAL_SUBSTITUTE_CONFIRMED"
+    assert res["release_gate_status"] == "BLOCKED_ON_HOSTED_CI_QUOTA"
+    assert res["overall_release_gate_passed"] is False  # Cannot pass hosted CI gate while quota exhausted
+    assert res["overall_release_verdict"] == "STAGING CLOUD RELEASE BLOCKED (HOSTED RUNNER QUOTA EXHAUSTED)"
+    assert any("BLOCKED_ON_HOSTED_CI_QUOTA" in b for b in res["blockers"])
 
 
 def test_ci_waiver_rejected_when_local_tests_fail(tmp_path):
@@ -522,7 +521,7 @@ def test_ci_waiver_rejected_when_local_tests_fail(tmp_path):
     )
 
     assert res["overall_release_gate_passed"] is False
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_CHECKS_FAILED" in b for b in res["blockers"])
 
 
@@ -554,7 +553,7 @@ def test_ci_waiver_rejected_when_sha_mismatch(tmp_path):
     )
 
     assert res["overall_release_gate_passed"] is False
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_SHA_MISMATCH" in b for b in res["blockers"])
 
 
@@ -563,6 +562,11 @@ def test_ci_waiver_rejected_for_invalid_scope_or_production(tmp_path):
     sha = "a" * 40
     e2e_path = make_valid_e2e_json(tmp_path, sha, direct_pass=True, worker_pass=True)
     ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
 
     local_evidence = make_valid_local_substitute_evidence(sha)
 
@@ -583,7 +587,7 @@ def test_ci_waiver_rejected_for_invalid_scope_or_production(tmp_path):
         local_substitute_evidence=local_evidence,
     )
     assert res_prod["overall_release_gate_passed"] is False
-    assert res_prod["ci_gate_waived"] is False
+    assert res_prod["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_SCOPE_VIOLATION" in b for b in res_prod["blockers"])
 
     # Case B: Scope is not STAGING_ONLY
@@ -603,7 +607,7 @@ def test_ci_waiver_rejected_for_invalid_scope_or_production(tmp_path):
         local_substitute_evidence=local_evidence,
     )
     assert res_scope["overall_release_gate_passed"] is False
-    assert res_scope["ci_gate_waived"] is False
+    assert res_scope["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_SCOPE_VIOLATION" in b for b in res_scope["blockers"])
 
 
@@ -615,6 +619,11 @@ def test_ci_waiver_cannot_override_blocked_sse(tmp_path):
         tmp_path, sha, direct_pass=False, worker_pass=True, direct_blocked=True
     )
     ci_runs = make_valid_ci_checks()
+    for r in ci_runs:
+        if r["name"] == "Unit Tests":
+            r["conclusion"] = "failure"
+            r["runner_id"] = 0
+            r["steps"] = []
 
     local_evidence = make_valid_local_substitute_evidence(sha)
 
@@ -639,7 +648,8 @@ def test_ci_waiver_cannot_override_blocked_sse(tmp_path):
     assert (
         res["overall_release_verdict"] == "STAGING CLOUD RELEASE BLOCKED (PREREQUISITES UNRESOLVED)"
     )
-    assert res["ci_gate_waived"] is True  # CI waiver applied, but SSE blocks release
+    assert res["local_substitute_checks_passed"] is True
+    assert res["ci_gate_status"] == "PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI"
     assert res["sse_streaming_gate_passed"] is False
     assert any("AUTHENTICATED_SSE_DIRECT_BLOCKED" in b for b in res["blockers"])
 
@@ -754,7 +764,7 @@ def test_ci_waiver_rejects_non_staging_target_env(tmp_path):
             local_substitute_checks_passed=True,
             local_substitute_evidence=local_evidence,
         )
-        assert res["ci_gate_waived"] is False
+        assert res["local_substitute_checks_passed"] is False
         assert any("BLOCKED_CI_WAIVER_SCOPE_VIOLATION" in b for b in res["blockers"])
 
 
@@ -790,7 +800,7 @@ def test_ci_waiver_rejected_when_github_actions_failed(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_EXECUTED_FAILURE" in b for b in res["blockers"])
 
 
@@ -815,7 +825,7 @@ def test_ci_waiver_rejects_invalid_waiver_type_or_scope_in_evidence(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_bad_type,
     )
-    assert res_bad_type["ci_gate_waived"] is False
+    assert res_bad_type["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE" in b for b in res_bad_type["blockers"])
 
     # Invalid scope in evidence
@@ -834,7 +844,7 @@ def test_ci_waiver_rejects_invalid_waiver_type_or_scope_in_evidence(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_bad_scope,
     )
-    assert res_bad_scope["ci_gate_waived"] is False
+    assert res_bad_scope["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE" in b for b in res_bad_scope["blockers"])
 
 
@@ -858,7 +868,7 @@ def test_ci_waiver_rejects_invalid_timestamp_in_evidence(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_INVALID" in b for b in res["blockers"])
 
 
@@ -883,7 +893,7 @@ def test_ci_waiver_rejects_zero_or_failed_test_counts_in_evidence(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_zero,
     )
-    assert res_zero["ci_gate_waived"] is False
+    assert res_zero["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_NO_TESTS" in b for b in res_zero["blockers"])
 
     # Failed test in evidence
@@ -904,7 +914,7 @@ def test_ci_waiver_rejects_zero_or_failed_test_counts_in_evidence(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_failed,
     )
-    assert res_failed["ci_gate_waived"] is False
+    assert res_failed["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_COUNTS_INVALID" in b for b in res_failed["blockers"])
 
 
@@ -931,7 +941,7 @@ def test_ci_waiver_rejects_suite_failure_or_sum_mismatch(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_suite_fail,
     )
-    assert res_suite_fail["ci_gate_waived"] is False
+    assert res_suite_fail["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_SUITE_FAILED" in b for b in res_suite_fail["blockers"])
 
     # Suite counts sum mismatch
@@ -951,7 +961,7 @@ def test_ci_waiver_rejects_suite_failure_or_sum_mismatch(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_sum_mismatch,
     )
-    assert res_sum_mismatch["ci_gate_waived"] is False
+    assert res_sum_mismatch["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_SUITE_SUM_MISMATCH" in b for b in res_sum_mismatch["blockers"])
 
 
@@ -1258,7 +1268,7 @@ def test_ci_waiver_rejects_missing_mandatory_keys(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_TIMESTAMP_MISSING" in b for b in res["blockers"])
 
     # Missing required suite
@@ -1278,7 +1288,7 @@ def test_ci_waiver_rejects_missing_mandatory_keys(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev2,
     )
-    assert res2["ci_gate_waived"] is False
+    assert res2["local_substitute_checks_passed"] is False
     assert any("BLOCKED_LOCAL_SUBSTITUTE_SUITE_MISSING" in b for b in res2["blockers"])
 
 
@@ -1321,7 +1331,7 @@ def test_ci_waiver_rejects_missing_or_corrupt_each_sha_field_independently(tmp_p
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev_missing,
         )
-        assert res_missing["ci_gate_waived"] is False
+        assert res_missing["local_substitute_checks_passed"] is False
         assert any("BLOCKED_CI_WAIVER_SHA_INVALID" in b and field in b for b in res_missing["blockers"])
 
         # Case B: Field is corrupt (not 40-char hex)
@@ -1342,7 +1352,7 @@ def test_ci_waiver_rejects_missing_or_corrupt_each_sha_field_independently(tmp_p
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev_corrupt,
         )
-        assert res_corrupt["ci_gate_waived"] is False
+        assert res_corrupt["local_substitute_checks_passed"] is False
         assert any("BLOCKED_CI_WAIVER_SHA_INVALID" in b and field in b for b in res_corrupt["blockers"])
 
 
@@ -1377,7 +1387,7 @@ def test_ci_waiver_rejects_inconsistent_runtime_shas(tmp_path):
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev,
         )
-        assert res["ci_gate_waived"] is False
+        assert res["local_substitute_checks_passed"] is False
         assert any("BLOCKED_CI_WAIVER_RUNTIME_SHA_INCONSISTENT" in b for b in res["blockers"])
 
 
@@ -1412,7 +1422,7 @@ def test_ci_waiver_rejects_inconsistent_source_harness_shas(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_HARNESS_SHA_INCONSISTENT" in b for b in res["blockers"])
 
 
@@ -1455,7 +1465,7 @@ def test_ci_waiver_rejects_candidate_sha_matching_harness_instead_of_runtime(tmp
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
-    assert res["ci_gate_waived"] is False
+    assert res["local_substitute_checks_passed"] is False
     assert any("BLOCKED_CI_WAIVER_SHA_MISMATCH" in b for b in res["blockers"])
 
 
@@ -1500,10 +1510,12 @@ def test_ci_waiver_accepts_two_distinct_valid_identities(tmp_path):
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
-    assert res["ci_gate_waived"] is True
-    assert res["ci_checks_gate_passed"] is True
-    assert res["ci_checks_verdict"] == "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
-    assert res["overall_release_gate_passed"] is True
+    assert res["local_substitute_checks_passed"] is True
+    assert res["ci_gate_status"] == "PASS_LOCAL_SUBSTITUTE_ONLY_PENDING_HOSTED_CI"
+    assert res["staging_technical_acceptance"] == "PASS_LOCAL_SUBSTITUTE_CONFIRMED"
+    assert res["release_gate_status"] == "BLOCKED_ON_HOSTED_CI_QUOTA"
+    assert res["overall_release_gate_passed"] is False
+    assert any("BLOCKED_ON_HOSTED_CI_QUOTA" in b for b in res["blockers"])
 
 
 
