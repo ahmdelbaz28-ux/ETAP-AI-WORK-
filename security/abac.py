@@ -100,6 +100,9 @@ ENGINEERING_API_KEY_ALLOWLIST: tuple[str, ...] = (
     "/api/v1/context/retrieve",
     "/api/v1/context/impact",
     "/api/v1/agents",
+    "/api/v1/export",
+    "/api/v1/exports",
+    "/api/v1/reports",
 )
 
 
@@ -193,6 +196,30 @@ def resolve_action(method: str, path: str = "") -> str:
     # 7. Approvals
     if path_lower.startswith("/api/v1/approvals"):
         return "dual_control_read" if method_upper in ("GET", "HEAD") else "dual_control_approve"
+
+    # 8. Reports & Exports
+    if path_lower.startswith("/api/v1/export") or path_lower.startswith("/api/v1/exports") or path_lower.startswith("/api/v1/reports"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 9. Projects & Assets
+    if path_lower.startswith("/api/v1/projects") or path_lower.startswith("/api/v1/assets"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 10. Templates & Data Import
+    if path_lower.startswith("/api/v1/templates") or path_lower.startswith("/api/v1/data-import") or path_lower.startswith("/api/v1/data/import"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 11. Feature Flags & Results
+    if path_lower.startswith("/api/v1/feature-flags") or path_lower.startswith("/api/v1/results"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 12. Chat & Streaming
+    if path_lower.startswith("/api/v1/chat") or path_lower.startswith("/api/v1/ws-ticket"):
+        return "execute"
+
+    # 13. Notifications & Email
+    if path_lower.startswith("/api/v1/notifications") or path_lower.startswith("/api/v1/email"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
 
     # Any route not explicitly mapped -> UNMAPPED (Default Deny)
     return "unmapped"
