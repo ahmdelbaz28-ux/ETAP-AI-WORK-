@@ -1,6 +1,7 @@
 {
-  "verification_timestamp": "2026-11-19T10:39:00Z",
-  "candidate_sha": "b6bf6ecf9986ac362b8a60fe3e6882587d4abfd4",
+  "generator_script": "scripts/record_staging_live_verification.py --candidate-sha fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+  "verification_timestamp": "2026-11-19T11:47:55.451015+00:00",
+  "candidate_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
   "space_target": "bazahmedux/AHMEDETAP",
   "space_url": "https://bazahmedux-ahmedetap.hf.space",
   "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
@@ -8,7 +9,7 @@
     "direct_origin": {
       "version": {
         "status_code": 200,
-        "commit_sha": "b6bf6ecf9986ac362b8a60fe3e6882587d4abfd4",
+        "commit_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
         "environment": "staging",
         "version": "2.1.0"
       },
@@ -33,8 +34,8 @@
       },
       "sse_stream": {
         "status": "PASS",
-        "chunks": 187,
-        "duration_sec": 3.172,
+        "chunks": 180,
+        "duration_sec": 3.312,
         "content_type": "text/event-stream; charset=utf-8",
         "incremental": true
       }
@@ -42,7 +43,7 @@
     "worker_proxy": {
       "version": {
         "status_code": 200,
-        "commit_sha": "b6bf6ecf9986ac362b8a60fe3e6882587d4abfd4",
+        "commit_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
         "environment": "staging",
         "worker_name": "ahmedetap-staging-proxy",
         "worker_build_sha": "d09319e99ae64d2562d819b1fb3b1012010f7800"
@@ -60,8 +61,8 @@
       },
       "sse_stream": {
         "status": "PASS",
-        "chunks": 127,
-        "duration_sec": 2.156,
+        "chunks": 162,
+        "duration_sec": 3.0,
         "content_type": "text/event-stream; charset=utf-8",
         "incremental": true
       }
