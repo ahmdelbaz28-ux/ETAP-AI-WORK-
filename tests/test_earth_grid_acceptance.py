@@ -69,8 +69,9 @@ def test_earth_grid_rejected_when_empty_parameters(grid_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_earth_grid_rejected_when_system_missing():
+def test_earth_grid_rejected_when_system_missing(monkeypatch):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    monkeypatch.setenv("FEATURE_FLAG_EARTH_GRID", "true")
     executor = StudyExecutor(cache=None)
     params = {
         "analysis_type": "design",

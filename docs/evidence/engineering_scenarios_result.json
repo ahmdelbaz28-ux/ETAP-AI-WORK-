@@ -1,0 +1,165 @@
+{
+  "report_type": "ENGINEERING_SCENARIOS_VERIFICATION_REPORT",
+  "fix_reference": "FIX-G",
+  "execution_timestamp": "2026-11-19T07:19:32.044816+00:00",
+  "start_time": "2026-11-19T07:19:32.044816+00:00",
+  "end_time": "2026-11-19T07:29:12.464590+00:00",
+  "duration_seconds": 580.42,
+  "commit_sha": "4c4f8bffa1e8d6ab8f2d9369a67aa79625a4d426",
+  "all_passed": true,
+  "total_suites": 21,
+  "total_tests": 201,
+  "passed_tests": 201,
+  "failed_tests": 0,
+  "skipped_tests": 0,
+  "exit_code": 0,
+  "suites": {
+    "tests/scenarios/test_load_flow_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_short_circuit_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_arc_flash_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_protection_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_harmonic_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_opf_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_stability_scenario.py": {
+      "count": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_cable_sizing_scenario.py": {
+      "count": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_earth_grid_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_renewable_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_battery_storage_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_scada_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_report_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_validation_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_etap_execution_scenario.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/scenarios/test_gis_mock_scenario.py": {
+      "count": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/test_motor_starting_simulation.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/test_motor_starting_acceptance.py": {
+      "count": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/test_earth_grid_negative_safety_matrix.py": {
+      "count": 68,
+      "passed": 68,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/test_earth_grid_acceptance.py": {
+      "count": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    "tests/test_earth_grid_runtime_integration.py": {
+      "count": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    }
+  }
+}
