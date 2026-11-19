@@ -135,12 +135,12 @@ def verify_schema(conn=None) -> Dict[str, Any]:
             )
 
             # 5. Check migration applications
-            migration_022_applied = any(
-                "022_add_uq_pilot_entitlements_approval_ref" in v for v in versions
-            )
             migration_023_applied = any(
                 "023_add_dual_control_audit_events_table" in v for v in versions
             )
+            migration_022_applied = any(
+                "022_add_uq_pilot_entitlements_approval_ref" in v for v in versions
+            ) or (migration_023_applied and has_unique_approval_ref)
 
             is_width_adequate = (v_len is not None and v_len >= 64) or (
                 v_type in ("text", "character varying") and (v_len is None or v_len >= 64)
