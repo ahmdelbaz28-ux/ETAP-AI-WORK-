@@ -1,13 +1,13 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-19T12:56:56.961552+00:00`
-- **Audit Run End:** `2026-11-19T13:01:48.231853+00:00`
-- **Candidate Release SHA:** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
-- **Tested Source Revision (SHA):** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
-- **Report Generation Source SHA:** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
+- **Audit Run Start:** `2026-11-19T14:18:15.152488+00:00`
+- **Audit Run End:** `2026-11-19T14:23:09.885655+00:00`
+- **Candidate Release SHA:** `f13c47ceecf43f410d7da76ca3bfbff479b09ce2`
+- **Tested Source Revision (SHA):** `f13c47ceecf43f410d7da76ca3bfbff479b09ce2`
+- **Report Generation Source SHA:** `f13c47ceecf43f410d7da76ca3bfbff479b09ce2`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `f13c47ceecf43f410d7da76ca3bfbff479b09ce2`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `f13c47ceecf43f410d7da76ca3bfbff479b09ce2`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
@@ -17,8 +17,8 @@
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `f13c47ceecf43f410d7da76ca3bfbff479b09ce2` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `f13c47ceecf43f410d7da76ca3bfbff479b09ce2` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
