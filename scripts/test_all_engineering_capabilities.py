@@ -3000,12 +3000,8 @@ def evaluate_overall_release_acceptance(
     candidate_release_sha: str,
     existing_blockers: List[str],
     ci_check_runs: Optional[List[Dict[str, Any]]] = None,
-    ci_waiver_authorized: bool = False,
-    ci_waiver_scope: str = "STAGING_ONLY",
-    ci_waiver_target_env: str = "staging",
     local_substitute_checks_passed: bool = False,
     local_substitute_evidence: Optional[Dict[str, Any]] = None,
-    owner_confirmed_runner_quota_exhausted: bool = True,
     **kwargs: Any,
 ) -> Dict[str, Any]:
     """Evaluate overall staging release acceptance across all mandatory gates fail-closed.
@@ -3362,16 +3358,9 @@ def evaluate_overall_release_acceptance(
     evidence_valid = True
 
     if local_substitute_evidence:
-        # Check target environment and scope restrictions
-        if ci_waiver_target_env is not None:
-            target_env_clean = str(ci_waiver_target_env).strip().lower()
-        else:
-            target_env_clean = str(kwargs.get("target_env", "staging")).strip().lower()
-
-        if ci_waiver_scope is not None:
-            scope_clean = str(ci_waiver_scope).strip().upper()
-        else:
-            scope_clean = str(kwargs.get("scope", "STAGING_ONLY")).strip().upper()
+        # Check target environment and scope restrictions (constant staging-only enforcement)
+        target_env_clean = str(kwargs.get("target_env", "staging")).strip().lower()
+        scope_clean = str(kwargs.get("scope", "STAGING_ONLY")).strip().upper()
 
         if target_env_clean != "staging":
             blockers.append(
@@ -3396,9 +3385,9 @@ def evaluate_overall_release_acceptance(
         ev_auth = local_substitute_evidence.get("authorization")
         ev_wscope = local_substitute_evidence.get("waiver_scope")
 
-        if ev_waiver_type not in ("OWNER_AUTHORIZED_STAGING_CI_WAIVER", "LOCAL_SUBSTITUTE_VERIFICATION"):
+        if ev_waiver_type not in ("LOCAL_SUBSTITUTE_VERIFICATION",):
             blockers.append(
-                f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE: Evidence ci_waiver_type must be 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' or 'LOCAL_SUBSTITUTE_VERIFICATION', got '{ev_waiver_type}'."
+                f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_TYPE: Evidence ci_waiver_type must be 'LOCAL_SUBSTITUTE_VERIFICATION', got '{ev_waiver_type}'."
             )
             evidence_valid = False
         if ev_scope != "STAGING_ONLY":
@@ -3406,7 +3395,7 @@ def evaluate_overall_release_acceptance(
                 f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE: Evidence ci_waiver_scope must be 'STAGING_ONLY', got '{ev_scope}'."
             )
             evidence_valid = False
-        if ev_auth not in ("OWNER_AUTHORIZED_STAGING_CI_WAIVER", "LOCAL_SUBSTITUTE_VERIFICATION", "LOCAL_SUBSTITUTE_VERIFICATION_PENDING_HOSTED_CI"):
+        if ev_auth not in ("LOCAL_SUBSTITUTE_VERIFICATION", "LOCAL_SUBSTITUTE_VERIFICATION_PENDING_HOSTED_CI"):
             blockers.append(
                 f"BLOCKED_LOCAL_SUBSTITUTE_AUTHORIZATION_MISSING: Evidence authorization invalid, got '{ev_auth}'."
             )

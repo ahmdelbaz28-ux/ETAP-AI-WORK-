@@ -160,9 +160,9 @@ def make_valid_local_substitute_evidence(
     failed_tests=0,
     skipped_tests=0,
     exit_code=0,
-    waiver_type="OWNER_AUTHORIZED_STAGING_CI_WAIVER",
+    waiver_type="LOCAL_SUBSTITUTE_VERIFICATION",
     waiver_scope="STAGING_ONLY",
-    authorization="OWNER_AUTHORIZED_STAGING_CI_WAIVER",
+    authorization="LOCAL_SUBSTITUTE_VERIFICATION",
     w_scope="STAGING_ONLY",
     include_timestamp=True,
     timestamp_str=None,
@@ -439,7 +439,6 @@ def test_unwaived_gate_remains_blocked_when_ci_fails(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=False,
     )
 
     assert res["overall_release_gate_passed"] is False
@@ -473,9 +472,6 @@ def test_owner_authorized_staging_ci_waiver_succeeds(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -513,9 +509,6 @@ def test_ci_waiver_rejected_when_local_tests_fail(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=False,
         local_substitute_evidence=local_evidence,
     )
@@ -545,9 +538,6 @@ def test_ci_waiver_rejected_when_sha_mismatch(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -580,9 +570,7 @@ def test_ci_waiver_rejected_for_invalid_scope_or_production(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="production",
+        target_env="production",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -600,9 +588,7 @@ def test_ci_waiver_rejected_for_invalid_scope_or_production(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="GLOBAL",
-        ci_waiver_target_env="staging",
+        scope="GLOBAL",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -636,9 +622,6 @@ def test_ci_waiver_cannot_override_blocked_sse(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -758,9 +741,7 @@ def test_ci_waiver_rejects_non_staging_target_env(tmp_path):
             e2e_json_path=e2e_path,
             candidate_release_sha=sha,
             existing_blockers=[],
-            ci_waiver_authorized=True,
-            ci_waiver_scope="STAGING_ONLY",
-            ci_waiver_target_env=env,
+            target_env=env,
             local_substitute_checks_passed=True,
             local_substitute_evidence=local_evidence,
         )
@@ -794,9 +775,6 @@ def test_ci_waiver_rejected_when_github_actions_failed(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=local_evidence,
     )
@@ -819,9 +797,6 @@ def test_ci_waiver_rejects_invalid_waiver_type_or_scope_in_evidence(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_bad_type,
     )
@@ -838,9 +813,6 @@ def test_ci_waiver_rejects_invalid_waiver_type_or_scope_in_evidence(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_bad_scope,
     )
@@ -862,9 +834,6 @@ def test_ci_waiver_rejects_invalid_timestamp_in_evidence(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
@@ -887,9 +856,6 @@ def test_ci_waiver_rejects_zero_or_failed_test_counts_in_evidence(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_zero,
     )
@@ -908,9 +874,6 @@ def test_ci_waiver_rejects_zero_or_failed_test_counts_in_evidence(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_failed,
     )
@@ -935,9 +898,6 @@ def test_ci_waiver_rejects_suite_failure_or_sum_mismatch(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_suite_fail,
     )
@@ -955,9 +915,6 @@ def test_ci_waiver_rejects_suite_failure_or_sum_mismatch(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev_sum_mismatch,
     )
@@ -1147,7 +1104,6 @@ def test_github_query_exception_reports_probe_error_not_quota_failure(tmp_path):
             candidate_release_sha=sha,
             existing_blockers=[],
             ci_check_runs=None,
-            ci_waiver_authorized=False,
         )
     assert res["github_actions_status"] == "BLOCKED_CI_PROBE_ERROR"
     assert res["github_actions_status"] != "BLOCKED_HOSTED_RUNNER_QUOTA_OWNER_CONFIRMED"
@@ -1262,9 +1218,6 @@ def test_ci_waiver_rejects_missing_mandatory_keys(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
@@ -1282,9 +1235,6 @@ def test_ci_waiver_rejects_missing_mandatory_keys(tmp_path):
         e2e_json_path=e2e_path,
         candidate_release_sha=sha,
         existing_blockers=[],
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev2,
     )
@@ -1325,9 +1275,6 @@ def test_ci_waiver_rejects_missing_or_corrupt_each_sha_field_independently(tmp_p
             candidate_release_sha=sha,
             existing_blockers=[],
             ci_check_runs=ci_runs,
-            ci_waiver_authorized=True,
-            ci_waiver_scope="STAGING_ONLY",
-            ci_waiver_target_env="staging",
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev_missing,
         )
@@ -1346,9 +1293,6 @@ def test_ci_waiver_rejects_missing_or_corrupt_each_sha_field_independently(tmp_p
             candidate_release_sha=sha,
             existing_blockers=[],
             ci_check_runs=ci_runs,
-            ci_waiver_authorized=True,
-            ci_waiver_scope="STAGING_ONLY",
-            ci_waiver_target_env="staging",
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev_corrupt,
         )
@@ -1381,9 +1325,6 @@ def test_ci_waiver_rejects_inconsistent_runtime_shas(tmp_path):
             candidate_release_sha=sha,
             existing_blockers=[],
             ci_check_runs=ci_runs,
-            ci_waiver_authorized=True,
-            ci_waiver_scope="STAGING_ONLY",
-            ci_waiver_target_env="staging",
             local_substitute_checks_passed=True,
             local_substitute_evidence=ev,
         )
@@ -1416,9 +1357,6 @@ def test_ci_waiver_rejects_inconsistent_source_harness_shas(tmp_path):
         candidate_release_sha=sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
@@ -1459,9 +1397,6 @@ def test_ci_waiver_rejects_candidate_sha_matching_harness_instead_of_runtime(tmp
         candidate_release_sha=harness_sha,  # <--- matches harness, NOT runtime!
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
@@ -1504,9 +1439,6 @@ def test_ci_waiver_accepts_two_distinct_valid_identities(tmp_path):
         candidate_release_sha=runtime_sha,
         existing_blockers=[],
         ci_check_runs=ci_runs,
-        ci_waiver_authorized=True,
-        ci_waiver_scope="STAGING_ONLY",
-        ci_waiver_target_env="staging",
         local_substitute_checks_passed=True,
         local_substitute_evidence=ev,
     )
