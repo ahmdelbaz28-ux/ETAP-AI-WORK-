@@ -6,6 +6,7 @@ from scripts.test_all_engineering_capabilities import (
     CANONICAL_POLICY_GATED_5_KEYS,
     CANONICAL_PROD_13_KEYS,
     CANONICAL_REQUIRED_18_KEYS,
+    compute_cloud_coverage_summary,
 )
 
 
@@ -143,3 +144,51 @@ def test_policy_gate_fails_if_status_not_403():
         and results_by_id.get(k, {}).get("worker_http_status") == 403
     )
     assert gated_5_passed == 0  # Gated checks strictly require 403 on cloud ingress
+
+
+def test_matrix_summary_counts_are_exhaustive():
+    """Verify that Outcome 3 capability summary is exhaustive and dynamic (Rule R-21 / FIX-E)."""
+    import json
+    from pathlib import Path
+
+    # 1. Synthetic test rows including a novel/unknown category
+    synthetic_rows = [
+        {"capability_id": "c1", "direct_cloud_status": "PASS", "worker_status": "PASS"},
+        {"capability_id": "c2", "direct_cloud_status": "EXPECTED_POLICY_BLOCK", "worker_status": "EXPECTED_POLICY_BLOCK"},
+        {"capability_id": "c3", "direct_cloud_status": "NOT_EXPOSED_ON_THIS_ENDPOINT", "worker_status": "NOT_EXPOSED_ON_THIS_ENDPOINT"},
+        {"capability_id": "c4", "direct_cloud_status": "BLOCKED_CONFIGURATION", "worker_status": "BLOCKED_CONFIGURATION"},
+        {"capability_id": "c5", "direct_cloud_status": "SOME_FUTURE_STATUS", "worker_status": "SOME_FUTURE_STATUS"},
+    ]
+
+    summary = compute_cloud_coverage_summary(synthetic_rows, expected_total=len(synthetic_rows))
+    counts = summary["cloud_status_counts"]
+
+    # 2. Assert sum(counts) == len(rows) and all categories appear in verdict
+    assert sum(counts.values()) == len(synthetic_rows)
+    assert counts["SOME_FUTURE_STATUS"] == 1
+    assert "1 SOME_FUTURE_STATUS" in summary["verdict"]
+    assert "1 PASS" in summary["verdict"]
+    assert "1 EXPECTED_POLICY_BLOCK" in summary["verdict"]
+    assert "1 NOT_EXPOSED_ON_THIS_ENDPOINT" in summary["verdict"]
+    assert "1 BLOCKED_CONFIGURATION" in summary["verdict"]
+
+    # Named fields match category map
+    assert summary["cloud_pass_count"] == counts.get("PASS", 0)
+    assert summary["cloud_expected_policy_block_count"] == counts.get("EXPECTED_POLICY_BLOCK", 0)
+    assert summary["cloud_not_exposed_count"] == counts.get("NOT_EXPOSED_ON_THIS_ENDPOINT", 0)
+    assert summary["cloud_blocked_configuration_count"] == counts.get("BLOCKED_CONFIGURATION", 0)
+
+    # 3. Assert on committed matrix JSON artifact if present
+    repo_root = Path(__file__).resolve().parent.parent
+    matrix_path = repo_root / "docs" / "engineering_capabilities_matrix.json"
+    if matrix_path.exists():
+        mat_data = json.loads(matrix_path.read_text(encoding="utf-8"))
+        o3 = mat_data.get("acceptance_outcomes", {}).get("outcome_3_full_28_cloud_coverage", {})
+        if "cloud_status_counts" in o3:
+            arch_counts = o3["cloud_status_counts"]
+            total_caps = o3.get("total_capabilities", len(mat_data.get("capabilities", [])))
+            assert sum(arch_counts.values()) == total_caps == len(mat_data.get("capabilities", []))
+            for cat, cnt in arch_counts.items():
+                if cnt > 0:
+                    assert cat in o3["verdict"]
+

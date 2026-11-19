@@ -2991,6 +2991,74 @@ REQUIRED_SUBSTITUTE_SUITES: List[str] = [
 ]
 
 
+def compute_cloud_coverage_summary(
+    results_matrix: List[Dict[str, Any]], expected_total: Optional[int] = 28
+) -> Dict[str, Any]:
+    """Compute exhaustive Outcome 3 public-cloud capability coverage summary (Rule R-21)."""
+    cloud_status_counts: Dict[str, int] = {}
+    for r in results_matrix:
+        s = r.get("direct_cloud_status", "")
+        cloud_status_counts[s] = cloud_status_counts.get(s, 0) + 1
+
+    total_capabilities = len(results_matrix)
+    sum_counts = sum(cloud_status_counts.values())
+    if sum_counts != total_capabilities or (expected_total is not None and sum_counts != expected_total):
+        missing = total_capabilities - sum_counts
+        raise ValueError(
+            f"Non-exhaustive capability matrix counts: sum={sum_counts}, "
+            f"len={total_capabilities}, expected={expected_total}, missing={missing}, "
+            f"counts={cloud_status_counts}"
+        )
+
+    cloud_pass_count = cloud_status_counts.get("PASS", 0)
+    cloud_gated_count = cloud_status_counts.get("EXPECTED_POLICY_BLOCK", 0)
+    cloud_unexposed_count = cloud_status_counts.get("NOT_EXPOSED_ON_THIS_ENDPOINT", 0)
+    cloud_blocked_configuration_count = cloud_status_counts.get("BLOCKED_CONFIGURATION", 0)
+    cloud_fail_count = sum(
+        1 for r in results_matrix if "FAIL" in (r.get("direct_cloud_status", ""), r.get("worker_status", ""))
+    )
+
+    # Dynamic verdict text (R-21-2): Every category with count > 0 appears in the verdict
+    canonical_order = [
+        "PASS",
+        "EXPECTED_POLICY_BLOCK",
+        "NOT_EXPOSED_ON_THIS_ENDPOINT",
+        "BLOCKED_CONFIGURATION",
+        "BLOCKED_INFRASTRUCTURE",
+        "BLOCKED_DEPLOYMENT_IDENTITY",
+        "INVALID_TEST_FIXTURE",
+    ]
+    seen = set()
+    category_tokens = []
+    for cat in canonical_order:
+        if cat in cloud_status_counts and cloud_status_counts[cat] > 0:
+            category_tokens.append(f"{cloud_status_counts[cat]} {cat}")
+            seen.add(cat)
+    for cat, count in sorted(cloud_status_counts.items()):
+        if cat not in seen and count > 0:
+            category_tokens.append(f"{count} {cat}")
+
+    full_cloud_coverage_verdict = f"PARTIALLY_EXPOSED_BY_DESIGN ({', '.join(category_tokens)})"
+
+    unexposed_platform_capabilities = [
+        r["capability_id"]
+        for r in results_matrix
+        if r.get("direct_cloud_status") == "NOT_EXPOSED_ON_THIS_ENDPOINT"
+    ]
+
+    return {
+        "verdict": full_cloud_coverage_verdict,
+        "total_capabilities": total_capabilities,
+        "cloud_pass_count": cloud_pass_count,
+        "cloud_expected_policy_block_count": cloud_gated_count,
+        "cloud_not_exposed_count": cloud_unexposed_count,
+        "cloud_blocked_configuration_count": cloud_blocked_configuration_count,
+        "cloud_fail_count": cloud_fail_count,
+        "cloud_status_counts": cloud_status_counts,
+        "unexposed_platform_capabilities": unexposed_platform_capabilities,
+    }
+
+
 def evaluate_overall_release_acceptance(
     infra_readiness_passed: bool,
     infra_readiness_verdict: str,
@@ -4189,28 +4257,45 @@ def main():
 
     capability_matrix_passed = (required_18_passed_count == 18) and (not has_acceptance_failure)
 
-    cloud_pass_count = sum(
-        1
-        for r in results_matrix
-        if r["direct_cloud_status"] == "PASS" and r["worker_status"] == "PASS"
-    )
-    cloud_gated_count = sum(
-        1
-        for r in results_matrix
-        if r["direct_cloud_status"] == "EXPECTED_POLICY_BLOCK"
-        and r["worker_status"] == "EXPECTED_POLICY_BLOCK"
-    )
-    cloud_unexposed_count = sum(
-        1
-        for r in results_matrix
-        if r["direct_cloud_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT"
-        and r["worker_status"] == "NOT_EXPOSED_ON_THIS_ENDPOINT"
-    )
-    cloud_fail_count = sum(
-        1
-        for r in results_matrix
-        if r["direct_cloud_status"] == "FAIL" or r["worker_status"] == "FAIL"
-    )
+    try:
+        cov_summary = compute_cloud_coverage_summary(results_matrix, expected_total=28)
+    except ValueError as exc:
+        has_acceptance_failure = True
+        blockers.append(f"CAPABILITY_MATRIX_EXHAUSTIVENESS_FAILED: {exc}")
+        logger.error(f"Capability matrix exhaustiveness check failed: {exc}")
+        cloud_status_counts: Dict[str, int] = {}
+        for r in results_matrix:
+            s = r["direct_cloud_status"]
+            cloud_status_counts[s] = cloud_status_counts.get(s, 0) + 1
+        cloud_pass_count = cloud_status_counts.get("PASS", 0)
+        cloud_gated_count = cloud_status_counts.get("EXPECTED_POLICY_BLOCK", 0)
+        cloud_unexposed_count = cloud_status_counts.get("NOT_EXPOSED_ON_THIS_ENDPOINT", 0)
+        cloud_blocked_configuration_count = cloud_status_counts.get("BLOCKED_CONFIGURATION", 0)
+        cloud_fail_count = sum(1 for r in results_matrix if "FAIL" in (r.get("direct_cloud_status", ""), r.get("worker_status", "")))
+        full_cloud_coverage_verdict = f"NON_EXHAUSTIVE ({exc})"
+        unexposed_platform_capabilities = [
+            r["capability_id"] for r in results_matrix if r.get("direct_cloud_status") == "NOT_EXPOSED_ON_THIS_ENDPOINT"
+        ]
+        cov_summary = {
+            "verdict": full_cloud_coverage_verdict,
+            "total_capabilities": len(results_matrix),
+            "cloud_pass_count": cloud_pass_count,
+            "cloud_expected_policy_block_count": cloud_gated_count,
+            "cloud_not_exposed_count": cloud_unexposed_count,
+            "cloud_blocked_configuration_count": cloud_blocked_configuration_count,
+            "cloud_fail_count": cloud_fail_count,
+            "cloud_status_counts": cloud_status_counts,
+            "unexposed_platform_capabilities": unexposed_platform_capabilities,
+        }
+
+    cloud_pass_count = cov_summary["cloud_pass_count"]
+    cloud_gated_count = cov_summary["cloud_expected_policy_block_count"]
+    cloud_unexposed_count = cov_summary["cloud_not_exposed_count"]
+    cloud_blocked_configuration_count = cov_summary["cloud_blocked_configuration_count"]
+    cloud_fail_count = cov_summary["cloud_fail_count"]
+    cloud_status_counts = cov_summary["cloud_status_counts"]
+    full_cloud_coverage_verdict = cov_summary["verdict"]
+    unexposed_platform_capabilities = cov_summary["unexposed_platform_capabilities"]
 
     infra_readiness_passed = (
         identity_match
@@ -4223,8 +4308,6 @@ def main():
     infra_readiness_verdict = (
         "VERIFIED_READY" if infra_readiness_passed else "BLOCKED_INFRASTRUCTURE"
     )
-
-    full_cloud_coverage_verdict = f"PARTIALLY_EXPOSED_BY_DESIGN ({cloud_pass_count} PASS, {cloud_gated_count} EXPECTED_POLICY_BLOCK, {cloud_unexposed_count} NOT_EXPOSED_ON_THIS_ENDPOINT)"
 
     local_sub_evidence = None
     local_sub_passed = False
@@ -4355,14 +4438,10 @@ def main():
                 "cloud_pass_count": cloud_pass_count,
                 "cloud_expected_policy_block_count": cloud_gated_count,
                 "cloud_not_exposed_count": cloud_unexposed_count,
+                "cloud_blocked_configuration_count": cloud_blocked_configuration_count,
                 "cloud_fail_count": cloud_fail_count,
-                "unexposed_platform_capabilities": [
-                    "etap_execution",
-                    "validation",
-                    "weather",
-                    "goal_planner",
-                    "code_guard",
-                ],
+                "cloud_status_counts": cloud_status_counts,
+                "unexposed_platform_capabilities": unexposed_platform_capabilities,
             },
             "outcome_4_authenticated_sse_streaming": {
                 "verdict": sse_verdict,
@@ -4427,7 +4506,8 @@ def main():
         "### Outcome 3: Full 28-Capability Public-Cloud Coverage",
         "- **Total Registry Capabilities:** 28",
         f"- **Cloud PASS (Functional Public Execution):** `{cloud_pass_count}` capabilities (13 production studies + `report`).",
-        f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`, `anomaly`, `predictive`).",
+        f"- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `{cloud_gated_count}` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).",
+        f"- **Cloud BLOCKED_CONFIGURATION (Internal Key Unconfigured):** `{cloud_blocked_configuration_count}` capabilities (`anomaly`, `predictive`).",
         f"- **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `{cloud_unexposed_count}` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).",
         f"- **Public-Cloud Coverage Verdict:** `{full_cloud_coverage_verdict}`",
         "",
