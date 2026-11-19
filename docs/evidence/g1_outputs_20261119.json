@@ -1,36 +1,36 @@
 {
-  "captured_at": "2026-11-19T14:25:43.202341+00:00",
-  "head_sha": "873fea9adf9d24e44a234f893375b7ed9ac09652",
+  "captured_at": "2026-11-19T14:33:41.220267+00:00",
+  "head_sha": "1cb2265f75820c85b095a22393a432fa092f1db7",
   "candidate_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
   "commands": {
     "git_rev_parse_head": {
       "cmd": "git rev-parse HEAD",
       "exit_code": 0,
-      "stdout": "873fea9adf9d24e44a234f893375b7ed9ac09652\n",
+      "stdout": "1cb2265f75820c85b095a22393a432fa092f1db7\n",
       "stderr": ""
     },
     "git_status": {
       "cmd": "git status",
       "exit_code": 0,
-      "stdout": "On branch infra/staging-environment-bootstrap\nYour branch is ahead of 'origin/infra/staging-environment-bootstrap' by 1 commit.\n  (use \"git push\" to publish your local commits)\n\nnothing to commit, working tree clean\n",
+      "stdout": "On branch infra/staging-environment-bootstrap\nYour branch is up to date with 'origin/infra/staging-environment-bootstrap'.\n\nnothing to commit, working tree clean\n",
       "stderr": ""
     },
     "git_log_5": {
       "cmd": "git log -n 5 --oneline",
       "exit_code": 0,
-      "stdout": "873fea9ad docs(evidence): final REV12 evidence cycle for candidate f13c47ceecf43f410d7da76ca3bfbff479b09ce2\nf13c47cee fix(scripts): add closure report SHA reference resolver gate and G1 automated capture tool\n753bbab58 docs(release): correct invalid commit SHA reference in REV11 report and disclose D-1 under R-24\n5a8c7fd68 docs(release): commit REV11 independent audit closure report and verified staging evidence\n4ee0f4a6e docs(evidence): final REV11 evidence cycle for candidate 8c7b22773d3d38aaa95e41a569c058778331ddf1\n",
+      "stdout": "1cb2265f7 docs(release): commit REV12 independent audit closure report\n873fea9ad docs(evidence): final REV12 evidence cycle for candidate f13c47ceecf43f410d7da76ca3bfbff479b09ce2\nf13c47cee fix(scripts): add closure report SHA reference resolver gate and G1 automated capture tool\n753bbab58 docs(release): correct invalid commit SHA reference in REV11 report and disclose D-1 under R-24\n5a8c7fd68 docs(release): commit REV11 independent audit closure report and verified staging evidence\n",
       "stderr": ""
     },
     "git_diff_candidate": {
       "cmd": "git diff --stat f13c47ceecf43f410d7da76ca3bfbff479b09ce2..HEAD",
       "exit_code": 0,
-      "stdout": " docs/engineering_capabilities_matrix.json          | 324 ++++++------\n docs/engineering_capabilities_matrix_report.md     |  18 +-\n docs/evidence/engineering_scenarios_report.md      |   8 +-\n docs/evidence/engineering_scenarios_result.json    |  10 +-\n docs/evidence/g1_outputs_20261119.json             | 324 ++++++++++++\n .../staging_live_verification_20261119.json        |  18 +-\n docs/local_substitute_checks_result.json           |  38 +-\n docs/staging_e2e_acceptance_result.json            | 548 ++++++++++-----------\n 8 files changed, 785 insertions(+), 503 deletions(-)\n",
+      "stdout": " docs/engineering_capabilities_matrix.json          | 324 ++++++------\n docs/engineering_capabilities_matrix_report.md     |  18 +-\n docs/evidence/engineering_scenarios_report.md      |   8 +-\n docs/evidence/engineering_scenarios_result.json    |  10 +-\n docs/evidence/g1_outputs_20261119.json             | 324 ++++++++++++\n .../staging_live_verification_20261119.json        |  18 +-\n docs/local_substitute_checks_result.json           |  38 +-\n docs/release/audit_closure_rev12.md                | 240 +++++++++\n docs/staging_e2e_acceptance_result.json            | 548 ++++++++++-----------\n 9 files changed, 1025 insertions(+), 503 deletions(-)\n",
       "stderr": ""
     },
     "git_ls_remote": {
       "cmd": "git ls-remote origin refs/heads/infra/staging-environment-bootstrap",
       "exit_code": 0,
-      "stdout": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2\trefs/heads/infra/staging-environment-bootstrap\n",
+      "stdout": "1cb2265f75820c85b095a22393a432fa092f1db7\trefs/heads/infra/staging-environment-bootstrap\n",
       "stderr": ""
     },
     "ancestry_rev6_to_head": {
@@ -51,7 +51,7 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:47 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:46 GMT",
           "Content-Type": "application/json",
           "Content-Length": "113",
           "Connection": "close",
@@ -66,7 +66,7 @@
           "x-proxied-replica": "c6ecewle-95hjx",
           "x-proxied-path": "/version",
           "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
-          "x-request-id": "ZWg5oz",
+          "x-request-id": "NXCf6E",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"f13c47ceecf43f410d7da76ca3bfbff479b09ce2\",\"environment\":\"staging\",\"status\":\"ok\"}",
@@ -81,7 +81,7 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:50 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:49 GMT",
           "Content-Type": "application/json",
           "Content-Length": "459",
           "Connection": "close",
@@ -96,7 +96,7 @@
           "x-proxied-replica": "c6ecewle-95hjx",
           "x-proxied-path": "/readyz",
           "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
-          "x-request-id": "s-Shlv",
+          "x-request-id": "zWOneV",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"project_ref\":\"guunodspzhcxpmdwwyjv\",\"redis\":\"not_configured_single_replica\",\"async_execution\":\"unavailable_lightweight_profile\",\"state_backend\":\"in_memory_single_worker\",\"schema_version\":\"023_add_dual_control_audit_events_table\",\"schema_head\":\"023_add_dual_control_audit_events_table\",\"db_migration_revision\":\"023_add_dual_control_audit_events_table\",\"feature_flags\":\"initialized\"}}",
@@ -126,11 +126,11 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:52 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:50 GMT",
           "Content-Type": "application/json",
           "Content-Length": "113",
           "Connection": "close",
-          "CF-Ray": "a5cfe2ff9af95fd0-MRS",
+          "CF-Ray": "a5cfeeab7dee704e-MRS",
           "CF-Cache-Status": "DYNAMIC",
           "Cache-Control": "no-store",
           "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
@@ -148,8 +148,8 @@
           "x-frame-options": "SAMEORIGIN",
           "x-proxied-path": "/version",
           "x-proxied-replica": "c6ecewle-95hjx",
-          "x-request-id": "2cThQ0",
-          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=kVVxJqo8x0RqUqRdkuYL%2BSIn8JrC0Pq7b4yrtFaLTCa%2FgZPW8vjzqkOjVJ3g%2BWdldBNJ4FvgKw6diI6BLVx6w8udsfXnCUJyA%2F8jfdkF91Tqtl6nPfFfzbk9fsV2nktuHEtlDe5fY7vYtBcMh8wNsDo3bI8Yfc5bqxz3d1NEXnM%3D\"}]}",
+          "x-request-id": "2u1OrC",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=JuiC79%2BQIE9VRGsEHj%2BSxY24OCgOVuf%2FWHuUCDtRNeUNj1J3ZjzYTJjbmuiBwTf%2FPKgPha%2FfVomfSNhVK6JYct2YX%2BklG6HBIbQGNHXLK0fk3xkn0PcdSKoHjBvdL6K4AWHMwHmzriwq0Ffe5lFgmEN5%2FeFMlP3j47fL8bGkoxk%3D\"}]}",
           "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
           "alt-svc": "h3=\":443\"; ma=86400"
         },
@@ -165,11 +165,11 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:55 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:54 GMT",
           "Content-Type": "application/json",
           "Content-Length": "459",
           "Connection": "close",
-          "CF-Ray": "a5cfe30779aae183-MRS",
+          "CF-Ray": "a5cfeeb14b954aaf-MRS",
           "CF-Cache-Status": "DYNAMIC",
           "Cache-Control": "no-store",
           "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
@@ -187,8 +187,8 @@
           "x-frame-options": "SAMEORIGIN",
           "x-proxied-path": "/readyz",
           "x-proxied-replica": "c6ecewle-95hjx",
-          "x-request-id": "M7556h",
-          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=NdtmDMZ6PVj2s%2FqktLPjwZLGCdhmMQWJKGkHxd4PrDiBXaj1fQ33MOYPJhHkPb1%2B12oKwVrXBAeR1FCoItrcOSgiQYkcboD%2F7Yzgno%2FX5I5NXZOfwzOXXCLSnIdGfjz61hBeGKK7oNfV804Soi6To%2FtSsBPvqPDKBQDtEdvtEa4%3D\"}]}",
+          "x-request-id": "r2I-2Y",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=ZIj3tp9x3xDSsWn%2FWiicXBjZGS2khS8xXPoidNEHcvQuLa3TP6Gpbgl6GFbhreCCLTjlD6A8SJ02Z4Vw8dnQqDBtv%2FtlM8Sh%2FcoSrGqKqD7CapD%2B9hm3hKI1oR6juSID29EkkO97fZyesTIWFlRCzkm985spQGgElLnkPK2fQUU%3D\"}]}",
           "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
           "alt-svc": "h3=\":443\"; ma=86400"
         },
@@ -219,7 +219,7 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:58 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:55 GMT",
           "Content-Type": "application/json",
           "Content-Length": "116",
           "Connection": "close",
@@ -234,7 +234,7 @@
           "x-proxied-replica": "p9qkwit2-lktt2",
           "x-proxied-path": "/version",
           "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
-          "x-request-id": "CwQrO8",
+          "x-request-id": "om1xzV",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"1444a6e577d20093a1cbdb3fe75a0d586c162e2b\",\"environment\":\"production\",\"status\":\"ok\"}",
@@ -249,7 +249,7 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:25:59 GMT",
+          "Date": "Thu, 19 Nov 2026 14:33:56 GMT",
           "Content-Type": "application/json",
           "Content-Length": "160",
           "Connection": "close",
@@ -264,7 +264,7 @@
           "x-proxied-replica": "p9qkwit2-lktt2",
           "x-proxied-path": "/readyz",
           "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
-          "x-request-id": "IJPn3t",
+          "x-request-id": "ML5jws",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"redis\":\"not_configured_single_replica\",\"schema_version\":\"016_snapshot_components\"}}",
@@ -291,8 +291,8 @@
     "status": 200,
     "state": "open",
     "merged": false,
-    "head_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
-    "commits_count": 192
+    "head_sha": "1cb2265f75820c85b095a22393a432fa092f1db7",
+    "commits_count": 194
   },
   "reviews": {
     "total_reviews": 43,
