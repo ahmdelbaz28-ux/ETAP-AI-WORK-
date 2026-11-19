@@ -235,6 +235,32 @@ def validate_test_results(
     return all_passed, violations
 
 
+def verify_no_legacy_waiver_residues(repo_root: Path) -> None:
+    """Ensure no literal 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' exists in docs/, except historical audit closure reports."""
+    docs_dir = repo_root / "docs"
+    if not docs_dir.is_dir():
+        return
+    legacy_token = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
+    violations: list[str] = []
+    for p in docs_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        rel_posix = p.relative_to(repo_root).as_posix()
+        if rel_posix.startswith("docs/release/audit_closure_rev") and rel_posix.endswith(".md"):
+            continue
+        try:
+            content = p.read_text(encoding="utf-8", errors="ignore")
+            if legacy_token in content:
+                violations.append(rel_posix)
+        except Exception:
+            pass
+    if violations:
+        raise RuntimeError(
+            f"Preflight check failed: Abolished token '{legacy_token}' found in active docs: {violations}. "
+            f"Clean up legacy residues or tombstone superseded docs."
+        )
+
+
 def run_checks(
     repo_root: Path,
     runtime_sha: str,
@@ -247,7 +273,10 @@ def run_checks(
         if not p.is_file():
             raise FileNotFoundError(f"Required test suite file missing: {f}")
 
-    # 2. Verify clean worktree and record exact committed source SHA
+    # 2. Recurrence prevention gate: check no abolished waiver token exists in active docs
+    verify_no_legacy_waiver_residues(repo_root)
+
+    # 3. Verify clean worktree and record exact committed source SHA
     harness_sha = verify_clean_working_tree_for_test(repo_root, allow_dirty=allow_dirty)
 
     junit_xml_path = repo_root / ".pytest_local_substitute_junit.xml"
@@ -321,6 +350,8 @@ def run_checks(
         "execution_timestamp": t_start.isoformat(),
         "start_time": t_start.isoformat(),
         "end_time": t_end.isoformat(),
+        "duration_seconds": round((t_end - t_start).total_seconds(), 2),
+        "generator_script": f"scripts/run_local_substitute_checks.py {' '.join(sys.argv[1:])}".strip(),
         "all_substitute_checks_passed": all_passed,
         "total_tests": summary["total_tests"],
         "passed_tests": summary["passed"],

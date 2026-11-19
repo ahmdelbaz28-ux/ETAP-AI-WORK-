@@ -172,3 +172,36 @@ def test_empty_check_runs_fails_closed():
     passed, details = evaluate_ci_checks([], required_checks=["Lint"])
     assert passed is False
     assert any("zero registered CI check runs" in e for e in details["errors"])
+
+
+def test_no_abolished_ci_waiver_token_in_active_docs():
+    """FIX-A(c) Recurrence prevention gate:
+    Ensure literal 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' never appears in any active documentation
+    under docs/, except in historical audit closure reports (docs/release/audit_closure_rev*.md).
+    """
+    from pathlib import Path
+    repo_root = Path(__file__).resolve().parent.parent
+    docs_dir = repo_root / "docs"
+    assert docs_dir.is_dir(), "docs directory missing"
+
+    abolished_token = "OWNER_AUTHORIZED_STAGING_CI_WAIVER"
+    violations = []
+    for p in docs_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(repo_root).as_posix()
+        # Allow historical audit closure reports
+        if rel.startswith("docs/release/audit_closure_rev") and rel.endswith(".md"):
+            continue
+        try:
+            content = p.read_text(encoding="utf-8", errors="ignore")
+            if abolished_token in content:
+                violations.append(rel)
+        except Exception:
+            pass
+
+    assert not violations, (
+        f"Abolished token '{abolished_token}' found in active docs: {violations}. "
+        f"Clean up legacy documentation residues or tombstone superseded files."
+    )
+

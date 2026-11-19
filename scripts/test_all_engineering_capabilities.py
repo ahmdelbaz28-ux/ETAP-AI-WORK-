@@ -3395,9 +3395,9 @@ def evaluate_overall_release_acceptance(
                 f"BLOCKED_LOCAL_SUBSTITUTE_INVALID_SCOPE: Evidence ci_waiver_scope must be 'STAGING_ONLY', got '{ev_scope}'."
             )
             evidence_valid = False
-        if ev_auth not in ("LOCAL_SUBSTITUTE_VERIFICATION", "LOCAL_SUBSTITUTE_VERIFICATION_PENDING_HOSTED_CI"):
+        if ev_auth != "LOCAL_SUBSTITUTE_VERIFICATION":
             blockers.append(
-                f"BLOCKED_LOCAL_SUBSTITUTE_AUTHORIZATION_MISSING: Evidence authorization invalid, got '{ev_auth}'."
+                f"BLOCKED_LOCAL_SUBSTITUTE_AUTHORIZATION_MISSING: Evidence authorization must be 'LOCAL_SUBSTITUTE_VERIFICATION', got '{ev_auth}'."
             )
             evidence_valid = False
         if ev_wscope != "STAGING_ONLY":
