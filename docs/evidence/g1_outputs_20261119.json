@@ -1,30 +1,30 @@
 {
-  "captured_at": "2026-11-19T14:24:04.027513+00:00",
-  "head_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+  "captured_at": "2026-11-19T14:25:43.202341+00:00",
+  "head_sha": "873fea9adf9d24e44a234f893375b7ed9ac09652",
   "candidate_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
   "commands": {
     "git_rev_parse_head": {
       "cmd": "git rev-parse HEAD",
       "exit_code": 0,
-      "stdout": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2\n",
+      "stdout": "873fea9adf9d24e44a234f893375b7ed9ac09652\n",
       "stderr": ""
     },
     "git_status": {
       "cmd": "git status",
       "exit_code": 0,
-      "stdout": "On branch infra/staging-environment-bootstrap\nYour branch is up to date with 'origin/infra/staging-environment-bootstrap'.\n\nChanges not staged for commit:\n  (use \"git add <file>...\" to update what will be committed)\n  (use \"git restore <file>...\" to discard changes in working directory)\n\tmodified:   docs/engineering_capabilities_matrix.json\n\tmodified:   docs/engineering_capabilities_matrix_report.md\n\tmodified:   docs/evidence/engineering_scenarios_report.md\n\tmodified:   docs/evidence/engineering_scenarios_result.json\n\tmodified:   docs/evidence/staging_live_verification_20261119.json\n\tmodified:   docs/local_substitute_checks_result.json\n\tmodified:   docs/staging_e2e_acceptance_result.json\n\nno changes added to commit (use \"git add\" and/or \"git commit -a\")\n",
+      "stdout": "On branch infra/staging-environment-bootstrap\nYour branch is ahead of 'origin/infra/staging-environment-bootstrap' by 1 commit.\n  (use \"git push\" to publish your local commits)\n\nnothing to commit, working tree clean\n",
       "stderr": ""
     },
     "git_log_5": {
       "cmd": "git log -n 5 --oneline",
       "exit_code": 0,
-      "stdout": "f13c47cee fix(scripts): add closure report SHA reference resolver gate and G1 automated capture tool\n753bbab58 docs(release): correct invalid commit SHA reference in REV11 report and disclose D-1 under R-24\n5a8c7fd68 docs(release): commit REV11 independent audit closure report and verified staging evidence\n4ee0f4a6e docs(evidence): final REV11 evidence cycle for candidate 8c7b22773d3d38aaa95e41a569c058778331ddf1\n8c7b22773 fix(scripts): derive matrix metrics dynamically in live staging recorder\n",
+      "stdout": "873fea9ad docs(evidence): final REV12 evidence cycle for candidate f13c47ceecf43f410d7da76ca3bfbff479b09ce2\nf13c47cee fix(scripts): add closure report SHA reference resolver gate and G1 automated capture tool\n753bbab58 docs(release): correct invalid commit SHA reference in REV11 report and disclose D-1 under R-24\n5a8c7fd68 docs(release): commit REV11 independent audit closure report and verified staging evidence\n4ee0f4a6e docs(evidence): final REV11 evidence cycle for candidate 8c7b22773d3d38aaa95e41a569c058778331ddf1\n",
       "stderr": ""
     },
     "git_diff_candidate": {
       "cmd": "git diff --stat f13c47ceecf43f410d7da76ca3bfbff479b09ce2..HEAD",
       "exit_code": 0,
-      "stdout": "",
+      "stdout": " docs/engineering_capabilities_matrix.json          | 324 ++++++------\n docs/engineering_capabilities_matrix_report.md     |  18 +-\n docs/evidence/engineering_scenarios_report.md      |   8 +-\n docs/evidence/engineering_scenarios_result.json    |  10 +-\n docs/evidence/g1_outputs_20261119.json             | 324 ++++++++++++\n .../staging_live_verification_20261119.json        |  18 +-\n docs/local_substitute_checks_result.json           |  38 +-\n docs/staging_e2e_acceptance_result.json            | 548 ++++++++++-----------\n 8 files changed, 785 insertions(+), 503 deletions(-)\n",
       "stderr": ""
     },
     "git_ls_remote": {
@@ -51,7 +51,7 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:07 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:47 GMT",
           "Content-Type": "application/json",
           "Content-Length": "113",
           "Connection": "close",
@@ -66,7 +66,7 @@
           "x-proxied-replica": "c6ecewle-95hjx",
           "x-proxied-path": "/version",
           "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
-          "x-request-id": "Ri_XPD",
+          "x-request-id": "ZWg5oz",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"f13c47ceecf43f410d7da76ca3bfbff479b09ce2\",\"environment\":\"staging\",\"status\":\"ok\"}",
@@ -81,7 +81,7 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:09 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:50 GMT",
           "Content-Type": "application/json",
           "Content-Length": "459",
           "Connection": "close",
@@ -96,7 +96,7 @@
           "x-proxied-replica": "c6ecewle-95hjx",
           "x-proxied-path": "/readyz",
           "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
-          "x-request-id": "8aUQhC",
+          "x-request-id": "s-Shlv",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"project_ref\":\"guunodspzhcxpmdwwyjv\",\"redis\":\"not_configured_single_replica\",\"async_execution\":\"unavailable_lightweight_profile\",\"state_backend\":\"in_memory_single_worker\",\"schema_version\":\"023_add_dual_control_audit_events_table\",\"schema_head\":\"023_add_dual_control_audit_events_table\",\"db_migration_revision\":\"023_add_dual_control_audit_events_table\",\"feature_flags\":\"initialized\"}}",
@@ -126,11 +126,11 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:10 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:52 GMT",
           "Content-Type": "application/json",
           "Content-Length": "113",
           "Connection": "close",
-          "CF-Ray": "a5cfe0813cd6e284-MRS",
+          "CF-Ray": "a5cfe2ff9af95fd0-MRS",
           "CF-Cache-Status": "DYNAMIC",
           "Cache-Control": "no-store",
           "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
@@ -148,8 +148,8 @@
           "x-frame-options": "SAMEORIGIN",
           "x-proxied-path": "/version",
           "x-proxied-replica": "c6ecewle-95hjx",
-          "x-request-id": "m-OIvY",
-          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=astzXTu45n98Xrxq5kDro5eJoWWgsuf6xlayuUA20xseZhVeHfCdBz5dy9WnpqE8s26VGvAldauFJPEsZ8d7d2tNK5Ps6IpKsXF7Rg2Hrlfw1xcZuGzDqIIkvPTrNw5zCRm5CXub8BW2yH6Ajl0rEdyU592NJFKgZKdWJ8l7XxQ%3D\"}]}",
+          "x-request-id": "2cThQ0",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=kVVxJqo8x0RqUqRdkuYL%2BSIn8JrC0Pq7b4yrtFaLTCa%2FgZPW8vjzqkOjVJ3g%2BWdldBNJ4FvgKw6diI6BLVx6w8udsfXnCUJyA%2F8jfdkF91Tqtl6nPfFfzbk9fsV2nktuHEtlDe5fY7vYtBcMh8wNsDo3bI8Yfc5bqxz3d1NEXnM%3D\"}]}",
           "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
           "alt-svc": "h3=\":443\"; ma=86400"
         },
@@ -165,11 +165,11 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:12 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:55 GMT",
           "Content-Type": "application/json",
           "Content-Length": "459",
           "Connection": "close",
-          "CF-Ray": "a5cfe0841b7f0d4b-MRS",
+          "CF-Ray": "a5cfe30779aae183-MRS",
           "CF-Cache-Status": "DYNAMIC",
           "Cache-Control": "no-store",
           "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
@@ -187,8 +187,8 @@
           "x-frame-options": "SAMEORIGIN",
           "x-proxied-path": "/readyz",
           "x-proxied-replica": "c6ecewle-95hjx",
-          "x-request-id": "K4xEzP",
-          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=lr%2BVpboZSD3piwowZv0y5sqb4uy%2BVS8B8ckQ08UOS31HkyCyeMh%2Fn8W0tYX1tI0SNgI%2FagA4qvWN7mlSX92PagNpUA4ChMPiuk60YzTG8z6%2FlDy8Y%2Fk6WxrRS6ZlHB6vXjUs44Uf6xRQKNYrq1oeG3naXDxaXQEYq%2B0VN3kLOa8%3D\"}]}",
+          "x-request-id": "M7556h",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=NdtmDMZ6PVj2s%2FqktLPjwZLGCdhmMQWJKGkHxd4PrDiBXaj1fQ33MOYPJhHkPb1%2B12oKwVrXBAeR1FCoItrcOSgiQYkcboD%2F7Yzgno%2FX5I5NXZOfwzOXXCLSnIdGfjz61hBeGKK7oNfV804Soi6To%2FtSsBPvqPDKBQDtEdvtEa4%3D\"}]}",
           "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
           "alt-svc": "h3=\":443\"; ma=86400"
         },
@@ -219,7 +219,7 @@
       "version": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:13 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:58 GMT",
           "Content-Type": "application/json",
           "Content-Length": "116",
           "Connection": "close",
@@ -234,7 +234,7 @@
           "x-proxied-replica": "p9qkwit2-lktt2",
           "x-proxied-path": "/version",
           "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
-          "x-request-id": "KngR_q",
+          "x-request-id": "CwQrO8",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"1444a6e577d20093a1cbdb3fe75a0d586c162e2b\",\"environment\":\"production\",\"status\":\"ok\"}",
@@ -249,7 +249,7 @@
       "readyz": {
         "status": 200,
         "headers": {
-          "Date": "Thu, 19 Nov 2026 14:24:14 GMT",
+          "Date": "Thu, 19 Nov 2026 14:25:59 GMT",
           "Content-Type": "application/json",
           "Content-Length": "160",
           "Connection": "close",
@@ -264,7 +264,7 @@
           "x-proxied-replica": "p9qkwit2-lktt2",
           "x-proxied-path": "/readyz",
           "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
-          "x-request-id": "aDNqHy",
+          "x-request-id": "IJPn3t",
           "access-control-expose-headers": "*"
         },
         "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"redis\":\"not_configured_single_replica\",\"schema_version\":\"016_snapshot_components\"}}",
