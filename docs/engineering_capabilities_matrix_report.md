@@ -1,13 +1,13 @@
 # AhmedETAP Complete 28-Capability Verification Matrix & Acceptance Audit
 
-- **Audit Run Start:** `2026-11-19T11:42:27.215482+00:00`
-- **Audit Run End:** `2026-11-19T11:47:13.937903+00:00`
-- **Candidate Release SHA:** `fde9a23f1392f14d932a04b6f8dee07de7ba1087`
-- **Tested Source Revision (SHA):** `fde9a23f1392f14d932a04b6f8dee07de7ba1087`
-- **Report Generation Source SHA:** `fde9a23f1392f14d932a04b6f8dee07de7ba1087`
+- **Audit Run Start:** `2026-11-19T12:56:56.961552+00:00`
+- **Audit Run End:** `2026-11-19T13:01:48.231853+00:00`
+- **Candidate Release SHA:** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
+- **Tested Source Revision (SHA):** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
+- **Report Generation Source SHA:** `8c7b22773d3d38aaa95e41a569c058778331ddf1`
 - **Report Artifact Commit SHA:** `null (N/A — containing commit identified via Git HEAD / PR branch)`
-- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `fde9a23f1392f14d932a04b6f8dee07de7ba1087`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
-- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `fde9a23f1392f14d932a04b6f8dee07de7ba1087`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Direct Space Origin:** `https://bazahmedux-ahmedetap.hf.space` (Deployed SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
+- **Cloudflare Worker Proxy:** `https://ahmedetap-staging-proxy.ahmedetap.workers.dev` (Deployed SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1`, DB: `ok (postgresql)`, Ref: `guunodspzhcxpmdwwyjv`)
 - **Deployment Identity Status:** `VERIFIED_MATCH`
 - **Database Backend Status:** `VERIFIED_POSTGRESQL`
 - **Total Registry Capabilities:** `28`
@@ -17,8 +17,8 @@
 ## Acceptance Outcomes Summary
 
 ### Outcome 1: Staging Infrastructure Readiness
-- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `fde9a23f1392f14d932a04b6f8dee07de7ba1087` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
-- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `fde9a23f1392f14d932a04b6f8dee07de7ba1087` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
+- **Worker Proxy (`https://ahmedetap-staging-proxy.ahmedetap.workers.dev`):** SHA: `8c7b22773d3d38aaa95e41a569c058778331ddf1` | Environment: `staging` | Ready: `True` | DB: `ok (postgresql)` | Project Ref: `guunodspzhcxpmdwwyjv` | PostgreSQL: `True`
 - **Infrastructure Gate Status:** `VERIFIED_READY`
 
 ### Outcome 2: Required 18-Capability Engineering Assessment
@@ -30,9 +30,10 @@
 ### Outcome 3: Full 28-Capability Public-Cloud Coverage
 - **Total Registry Capabilities:** 28
 - **Cloud PASS (Functional Public Execution):** `14` capabilities (13 production studies + `report`).
-- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `7` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`, `anomaly`, `predictive`).
+- **Cloud EXPECTED_POLICY_BLOCK (Policy & Pilot Gated):** `7` capabilities (`scada`, `digital_twin`, `etap_gui`, `generative_design`, `ahmed_etap_orchestration`, `optimization`, `breaker_duty`).
+- **Cloud BLOCKED_CONFIGURATION (Internal Key Unconfigured):** `2` capabilities (`anomaly`, `predictive`).
 - **NOT_EXPOSED_ON_THIS_ENDPOINT (Internal / Specialist Platform Capabilities):** `5` capabilities (`etap_execution`, `validation`, `weather`, `goal_planner`, `code_guard`).
-- **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (14 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT)`
+- **Public-Cloud Coverage Verdict:** `PARTIALLY_EXPOSED_BY_DESIGN (14 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT, 2 BLOCKED_CONFIGURATION)`
 
 ### Outcome 4: Authenticated Incremental SSE Streaming
 - **Direct Origin (`https://bazahmedux-ahmedetap.hf.space`):** Status: `PASS` | Incremental Delivery: `True`
