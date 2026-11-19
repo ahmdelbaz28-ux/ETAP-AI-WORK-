@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -235,6 +236,60 @@ def validate_test_results(
     return all_passed, violations
 
 
+NON_GIT_HEX_TOKENS_ALLOWLIST = {
+    "2a26ce22a",  # Truncated UptimeRobot key fingerprint in security/rotation-log.md and audit reports
+    # HF Space git commits (stored on Hugging Face Spaces git repository, not in local git repository):
+    "ec952be2e77121c9b674950a48dac8624fb9b638",
+    "e9d67f5cd663f5dbd61834201525468f1c711dbd",
+    "e9d67f5cd6",
+    "5f37403896ca2bf1e61b975c27266243c8d697aa",
+    "5f37403",
+    # Disclosed historical errata in Corrigendum section of REV11 report:
+    "4ee0f4a6e133d9d300eb0be874bc07452d3bf7be",
+}
+
+
+def verify_closure_report_sha_references(repo_root: Path) -> None:
+    """Ensure all commit SHA references in docs/release/audit_closure_rev*.md resolve in git database.
+    Prevents hallucinated or non-existent SHAs in audit closure reports (Rule G1 / Defect D-1 remediation).
+    """
+    docs_dir = repo_root / "docs" / "release"
+    if not docs_dir.is_dir():
+        return
+
+    hex_pattern = re.compile(r"\b[0-9a-fA-F]{7,40}\b")
+    violations: list[str] = []
+
+    for report_file in sorted(docs_dir.glob("audit_closure_rev*.md")):
+        try:
+            content = report_file.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+
+        tokens = set(hex_pattern.findall(content))
+        for token in sorted(tokens):
+            if token in NON_GIT_HEX_TOKENS_ALLOWLIST:
+                continue
+            # Purely numeric tokens of <= 10 digits are dates, run IDs, or counts
+            if token.isdigit() and len(token) <= 10:
+                continue
+
+            res = subprocess.run(
+                ["git", "cat-file", "-t", token],
+                cwd=str(repo_root),
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode != 0:
+                violations.append(f"{token} in {report_file.name}")
+
+    if violations:
+        raise RuntimeError(
+            f"Closure report SHA reference resolution failed: {violations}. "
+            "Referenced commit does not exist in git database. Rule G1/D-1 violation."
+        )
+
+
 def verify_no_legacy_waiver_residues(repo_root: Path) -> None:
     """Ensure no literal 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' exists in docs/, except historical audit closure reports."""
     docs_dir = repo_root / "docs"
@@ -275,6 +330,9 @@ def run_checks(
 
     # 2. Recurrence prevention gate: check no abolished waiver token exists in active docs
     verify_no_legacy_waiver_residues(repo_root)
+
+    # 2b. Recurrence prevention gate: check all commit SHAs in audit closure reports resolve in git (Rule G1/D-1)
+    verify_closure_report_sha_references(repo_root)
 
     # 3. Verify clean worktree and record exact committed source SHA
     harness_sha = verify_clean_working_tree_for_test(repo_root, allow_dirty=allow_dirty)
