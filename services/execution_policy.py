@@ -26,7 +26,7 @@ from __future__ import annotations
 import logging
 from typing import Dict, Optional, Tuple
 
-from api.feature_flags import is_strict_feature_enabled
+import api.feature_flags as feature_flags_mod
 from engine.capability_registry import (
     CapabilityDefinition,
     get_capability_registry,
@@ -122,7 +122,7 @@ def evaluate_canonical_execution_policy(
                 cap,
             )
 
-        if not is_strict_feature_enabled(cap.feature_flag, default=False):
+        if not feature_flags_mod.is_strict_feature_enabled(cap.feature_flag, default=False):
             return (
                 False,
                 "PILOT_FEATURE_FLAG_DISABLED",
@@ -165,7 +165,7 @@ def evaluate_canonical_execution_policy(
     # 5. Enforce PRODUCTION Lifecycle Feature Flag (if declared)
     elif status_str == "production":
         if cap.feature_flag:
-            if not is_strict_feature_enabled(cap.feature_flag, default=False):
+            if not feature_flags_mod.is_strict_feature_enabled(cap.feature_flag, default=False):
                 return (
                     False,
                     "FEATURE_FLAG_DISABLED",
