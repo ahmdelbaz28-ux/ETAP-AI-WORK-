@@ -205,3 +205,77 @@ def test_no_abolished_ci_waiver_token_in_active_docs():
         f"Clean up legacy documentation residues or tombstone superseded files."
     )
 
+
+def test_closure_report_sha_references_resolve():
+    """FIX-I/1: Verify that all commit SHA references in docs/release/audit_closure_rev*.md
+    resolve in the active git database (Rule G1 / Defect D-1 remediation).
+    """
+    from pathlib import Path
+    import sys
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root))
+    from scripts.run_local_substitute_checks import verify_closure_report_sha_references
+
+    # Must pass cleanly on current repository
+    verify_closure_report_sha_references(repo_root)
+
+
+def test_closure_report_sha_references_negative():
+    """FIX-I/1: Negative test verifying that an unresolved hex token in an audit closure report
+    raises RuntimeError (Rule G1 / Defect D-1 remediation).
+    """
+    from pathlib import Path
+    import sys
+    import pytest
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root))
+    from scripts.run_local_substitute_checks import verify_closure_report_sha_references
+
+    docs_rel = repo_root / "docs" / "release"
+    fake_report = docs_rel / "audit_closure_rev99_negative_test.md"
+    try:
+        fake_report.write_text(
+            "# REV99 Report\nCandidate commit: `deadbeefcafebabe00112233445566778899aabb`\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(RuntimeError) as exc_info:
+            verify_closure_report_sha_references(repo_root)
+        assert "Closure report SHA reference resolution failed" in str(exc_info.value)
+        assert "deadbeefcafebabe00112233445566778899aabb" in str(exc_info.value)
+    finally:
+        if fake_report.exists():
+            fake_report.unlink()
+
+
+def test_capture_g1_outputs_tool():
+    """FIX-I/2: Verify that scripts/capture_g1_outputs.py properly sanitizes secrets
+    and verifies matrix exhaustiveness (Rule R-25).
+    """
+    from pathlib import Path
+    import sys
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root))
+    from scripts.capture_g1_outputs import sanitize_text, check_matrix_exhaustiveness
+
+    # 1. Sanitization tests
+    raw_gh = "GitHub PAT: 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"
+    sanitized_gh = sanitize_text(raw_gh)
+    assert "github_pat_11CC...8eSX" in sanitized_gh
+    assert "github_pat_11CCHF4XA0ZntcCAbEBemA" not in sanitized_gh
+
+    raw_hf = "token: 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"
+    sanitized_hf = sanitize_text(raw_hf)
+    assert "hf_sEWy...hgYWi" in sanitized_hf
+    assert "BTIothsx" not in sanitized_hf
+
+    raw_bearer = "Authorization: Bearer secret_bearer_token_string_12345"
+    sanitized_bearer = sanitize_text(raw_bearer)
+    assert "[REDACTED_TOKEN]" in sanitized_bearer
+
+    # 2. Matrix exhaustiveness check
+    matrix_res = check_matrix_exhaustiveness()
+    assert matrix_res.get("is_exhaustive") is True
+    assert matrix_res.get("rows_count") == 28
+    assert matrix_res.get("sum_counts") == 28
+
+
