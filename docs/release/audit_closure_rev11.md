@@ -207,7 +207,7 @@ In strict compliance with Rule R-20, all eight owner delegation items match Sect
 ### 1) Commit Ancestry and Lineage Verification
 ```bash
 $ git rev-parse HEAD
-4ee0f4a6e133d9d300eb0be874bc07452d3bf7be
+4ee0f4a6e487a29e8561b0efb53d695b7581ea5d
 
 $ git merge-base --is-ancestor fde9a23f1392f14d932a04b6f8dee07de7ba1087 HEAD && echo ANCESTOR_FDE9A23_OK
 ANCESTOR_FDE9A23_OK
@@ -269,3 +269,12 @@ $ git diff --stat 8c7b22773d3d38aaa95e41a569c058778331ddf1..HEAD
 - **Rule R-22 Compliance:** GitHub reviews counter queried via paginated API (`per_page=100`), reporting exact count 43 (0 human).
 - **Rule R-23 Compliance:** Full disclosure section covers all categories > 0, explicitly addressing `BLOCKED_CONFIGURATION` on `anomaly` and `predictive`.
 - **Rule G8 Compliance:** Final verdict is strictly **`BLOCKED`** pending owner actions. PR #722 remains open and unmerged.
+
+---
+
+## 8. Corrigendum (REV12 — Rule R-24/R-25)
+
+- **(أ) سبب التصحيح:** كانت القيمة الأصلية المعروضة في سطر 210 كناتج لـ `git rev-parse HEAD` هي `4ee0f4a6e133d9d300eb0be874bc07452d3bf7be`، وهو كائن غير موجود في Git ومختلق نتيجة خطأ كتابي مطبعي (مثبت بفشل `git cat-file -t` وبرمز استجابة GitHub API 422). القيمة الحقيقية لرأس دورة الأدلة لحظة تشغيل تلك الأوامر هي `4ee0f4a6e487a29e8561b0efb53d695b7581ea5d`.
+- **(ب) اكتشاف العيب:** اكتشف فحص R-15 الذاتي بعد الدفع العيب فورياً برمز خروج 1 (`fatal: Not a valid object name`).
+- **(ج) مخالفة R-24 السابقة:** تمت محاولة التصحيح الأولى محلياً عبر `git commit --amend`، ثم عندما لوحظ تشعب الفرع عن origin أُلغي التعديل بـ `git reset` إلى الأصل، مما أبقى العيب منشوراً في المستودع البعيد بدلاً من إصدار كوميت تصحيحي مستقل صريح. يُقر هذا التقرير بأن هذا النمط مخالفة صريحة لقاعدة R-24 ولن يتكرر قط.
+- **(د) التصحيح المؤسسي:** تم اعتماد هذا التصحيح والإفصاح الكامل عنه عبر كوميت `docs(release):` جديد ومستقل يوثق الحقيقة التاريخية ويلتزم بقواعد R-24 و R-25.
