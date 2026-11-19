@@ -66,28 +66,63 @@ def record_live_verification(
     docs_code_w = _http_get_status(f"{WORKER_URL}/docs")
 
     # Load SSE stream stats from E2E result
-    sse_d_chunks = 0
-    sse_d_duration = 0.0
-    sse_w_chunks = 0
-    sse_w_duration = 0.0
-
-    if e2e_json_path.exists():
+    if not e2e_json_path.exists():
+        raise SystemExit(f"CRITICAL_FAILURE: E2E result JSON artifact does not exist: {e2e_json_path}")
+    try:
         e2e_data = json.loads(e2e_json_path.read_text(encoding="utf-8"))
-        d_endpoint = e2e_data.get("endpoints", {}).get("direct_origin", {})
-        w_endpoint = e2e_data.get("endpoints", {}).get("worker_proxy", {})
-        sse_d_chunks = d_endpoint.get("sse_chunks", 0)
-        sse_d_duration = d_endpoint.get("sse_duration_sec", 0.0)
-        sse_w_chunks = w_endpoint.get("sse_chunks", 0)
-        sse_w_duration = w_endpoint.get("sse_duration_sec", 0.0)
+    except Exception as exc:
+        raise SystemExit(f"CRITICAL_FAILURE: Failed to parse E2E result JSON artifact {e2e_json_path}: {exc}")
 
-    # Load matrix results
-    prod_studies_pass = "13/13"
-    policy_gated_block = "5/5"
-    cloud_fail = 0
-    matrix_verdict = "18_CAPABILITIES_VERIFIED"
-    if matrix_json_path.exists():
+    d_endpoint = e2e_data.get("endpoints", {}).get("direct_origin", {})
+    w_endpoint = e2e_data.get("endpoints", {}).get("worker_proxy", {})
+    sse_d_chunks = d_endpoint.get("sse_chunks")
+    sse_d_duration = d_endpoint.get("sse_duration_sec")
+    sse_w_chunks = w_endpoint.get("sse_chunks")
+    sse_w_duration = w_endpoint.get("sse_duration_sec")
+    if sse_d_chunks is None or sse_d_duration is None or sse_w_chunks is None or sse_w_duration is None:
+        raise SystemExit("CRITICAL_FAILURE: SSE stream metrics missing from E2E JSON artifact")
+
+    # Load matrix results dynamically from artifact (Rule R-21 / FIX-G)
+    if not matrix_json_path.exists():
+        raise SystemExit(f"CRITICAL_FAILURE: Matrix JSON artifact does not exist: {matrix_json_path}")
+
+    try:
         mat_data = json.loads(matrix_json_path.read_text(encoding="utf-8"))
-        matrix_verdict = mat_data.get("audit_metadata", {}).get("capability_matrix_verdict", "18_CAPABILITIES_VERIFIED")
+    except Exception as exc:
+        raise SystemExit(f"CRITICAL_FAILURE: Failed to parse matrix JSON artifact {matrix_json_path}: {exc}")
+
+    outcomes = mat_data.get("acceptance_outcomes", {})
+    outcome_2 = outcomes.get("outcome_2_required_18_capabilities")
+    if not outcome_2:
+        raise SystemExit("CRITICAL_FAILURE: 'outcome_2_required_18_capabilities' missing from matrix JSON artifact")
+
+    prod_verified = outcome_2.get("production_studies_verified")
+    prod_total = outcome_2.get("production_studies_total")
+    if prod_verified is None or prod_total is None:
+        raise SystemExit("CRITICAL_FAILURE: production_studies_verified or production_studies_total missing from outcome_2")
+    prod_studies_pass = f"{prod_verified}/{prod_total}"
+
+    gated_verified = outcome_2.get("policy_gated_studies_verified")
+    gated_total = outcome_2.get("policy_gated_studies_total")
+    if gated_verified is None or gated_total is None:
+        raise SystemExit("CRITICAL_FAILURE: policy_gated_studies_verified or policy_gated_studies_total missing from outcome_2")
+    policy_gated_block = f"{gated_verified}/{gated_total}"
+
+    matrix_verdict = mat_data.get("audit_metadata", {}).get("capability_matrix_verdict")
+    if not matrix_verdict:
+        raise SystemExit("CRITICAL_FAILURE: 'capability_matrix_verdict' missing from matrix JSON audit_metadata")
+
+    outcome_3 = outcomes.get("outcome_3_full_28_cloud_coverage")
+    if not outcome_3:
+        raise SystemExit("CRITICAL_FAILURE: 'outcome_3_full_28_cloud_coverage' missing from matrix JSON artifact")
+
+    cloud_fail = outcome_3.get("cloud_fail_count")
+    if cloud_fail is None:
+        raise SystemExit("CRITICAL_FAILURE: 'cloud_fail_count' missing from outcome_3 in matrix JSON artifact")
+
+    cloud_blocked_configuration_count = outcome_3.get("cloud_blocked_configuration_count")
+    if cloud_blocked_configuration_count is None:
+        raise SystemExit("CRITICAL_FAILURE: 'cloud_blocked_configuration_count' missing from outcome_3 in matrix JSON artifact")
 
     artifact = {
         "generator_script": f"scripts/record_staging_live_verification.py {' '.join(sys.argv[1:])}".strip(),
@@ -166,10 +201,11 @@ def record_live_verification(
             "supabase_staging_project_ref": r_data_d.get("checks", {}).get("project_ref", ""),
         },
         "capabilities_matrix": {
-            "total_tested": 28,
+            "total_tested": mat_data.get("audit_metadata", {}).get("total_capabilities", 28),
             "required_18_status": matrix_verdict,
             "production_studies_passed": prod_studies_pass,
             "policy_gated_blocked": policy_gated_block,
+            "cloud_blocked_configuration_count": cloud_blocked_configuration_count,
             "cloud_fail_count": cloud_fail,
         },
     }
