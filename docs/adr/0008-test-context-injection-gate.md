@@ -14,6 +14,8 @@ To resolve this without destabilizing the test harness or compromising productio
 
 ## Decision Applied (D-3)
 
+**Decision: RETAIN the in-place `PYTEST_CURRENT_TEST` gate (Option A).** Migration to a `tests/conftest.py` fixture was evaluated and rejected: it requires threading `execution_context` through every direct caller or a fragile fixture-scoped patch, risks behavior divergence between suite families, and provides no production-security benefit since the current gate is already fail-closed when `PYTEST_CURRENT_TEST` is absent (verified by `tests/test_defect6_sandbox_remediation.py`).
+
 We adopted a conditional test context injection gate gated strictly by the pytest runtime environment variable `PYTEST_CURRENT_TEST`:
 
 1. **Gate Locations:**
