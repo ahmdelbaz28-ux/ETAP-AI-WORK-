@@ -310,7 +310,7 @@ def run_checks(
         "verification_mode": "LOCAL_SUBSTITUTE_VERIFICATION",
         "ci_waiver_type": "LOCAL_SUBSTITUTE_VERIFICATION",
         "ci_waiver_scope": "STAGING_ONLY",
-        "authorization": "LOCAL_SUBSTITUTE_VERIFICATION_PENDING_HOSTED_CI",
+        "authorization": "LOCAL_SUBSTITUTE_VERIFICATION",
         "waiver_scope": "STAGING_ONLY",
         "runtime_candidate_sha": runtime_sha,
         "candidate_sha": runtime_sha,
