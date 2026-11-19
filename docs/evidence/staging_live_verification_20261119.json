@@ -1,7 +1,7 @@
 {
-  "generator_script": "scripts/record_staging_live_verification.py --candidate-sha fde9a23f1392f14d932a04b6f8dee07de7ba1087",
-  "verification_timestamp": "2026-11-19T11:47:55.451015+00:00",
-  "candidate_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+  "generator_script": "scripts/record_staging_live_verification.py --candidate-sha 8c7b22773d3d38aaa95e41a569c058778331ddf1",
+  "verification_timestamp": "2026-11-19T13:02:48.143029+00:00",
+  "candidate_sha": "8c7b22773d3d38aaa95e41a569c058778331ddf1",
   "space_target": "bazahmedux/AHMEDETAP",
   "space_url": "https://bazahmedux-ahmedetap.hf.space",
   "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
@@ -9,7 +9,7 @@
     "direct_origin": {
       "version": {
         "status_code": 200,
-        "commit_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+        "commit_sha": "8c7b22773d3d38aaa95e41a569c058778331ddf1",
         "environment": "staging",
         "version": "2.1.0"
       },
@@ -34,8 +34,8 @@
       },
       "sse_stream": {
         "status": "PASS",
-        "chunks": 180,
-        "duration_sec": 3.312,
+        "chunks": 113,
+        "duration_sec": 1.859,
         "content_type": "text/event-stream; charset=utf-8",
         "incremental": true
       }
@@ -43,7 +43,7 @@
     "worker_proxy": {
       "version": {
         "status_code": 200,
-        "commit_sha": "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+        "commit_sha": "8c7b22773d3d38aaa95e41a569c058778331ddf1",
         "environment": "staging",
         "worker_name": "ahmedetap-staging-proxy",
         "worker_build_sha": "d09319e99ae64d2562d819b1fb3b1012010f7800"
@@ -61,8 +61,8 @@
       },
       "sse_stream": {
         "status": "PASS",
-        "chunks": 162,
-        "duration_sec": 3.0,
+        "chunks": 178,
+        "duration_sec": 2.39,
         "content_type": "text/event-stream; charset=utf-8",
         "incremental": true
       }
@@ -79,6 +79,7 @@
     "required_18_status": "18_CAPABILITIES_VERIFIED",
     "production_studies_passed": "13/13",
     "policy_gated_blocked": "5/5",
+    "cloud_blocked_configuration_count": 2,
     "cloud_fail_count": 0
   }
 }
