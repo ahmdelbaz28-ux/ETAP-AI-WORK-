@@ -520,6 +520,11 @@ async def test_key(
         )
 
     tenant_id, user_id = _require_user_tenant(current_user)
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only tenant administrators can test API keys.",
+        )
 
     inline_config = None
     try:

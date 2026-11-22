@@ -265,6 +265,13 @@ async def _validate_jwt_access_token(
                     detail="Token has been revoked",
                 )
         except ImportError:
+            from api.environment import is_production_environment
+
+            if is_production_environment():
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Authentication service unavailable: revocation check failure",
+                )
             logger.warning(
                 "token_blacklist_import_failed jti=%s — blacklist check skipped.",
                 jti,
