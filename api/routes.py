@@ -89,6 +89,7 @@ _SecurityHeadersMiddleware = SecurityHeadersMiddleware
 from api.session_stream import router as session_stream_router
 from api.session_stream import session_stream_ws
 from api.settings import router as settings_router
+from api.shared_handlers import VERSION
 from api.solver_parameters import router as solver_parameters_router
 from api.storage_management import router as storage_management_router
 from api.studies import router as studies_router
@@ -119,7 +120,7 @@ _enable_docs = (not _is_prod) and (os.environ.get("ENABLE_DOCS", "true").lower()
 app = FastAPI(
     title="Engineering Service API",
     description="Production-grade FastAPI service wrapping the Python PowerSystemEngine",
-    version="2.1.0",
+    version=VERSION,
     docs_url="/docs" if _enable_docs else None,
     redoc_url=None,
     openapi_url="/openapi.json" if _enable_docs else None,
@@ -1398,7 +1399,7 @@ async def openapi_schema(request: Request):
     _require_api_key(request)
     return get_openapi(
         title="AhmedETAP Engineering API",
-        version="2.1.0",
+        version=VERSION,
         description=(
             "Power system analysis via natural language and direct study execution.\n\n"
             "Studies: load_flow, short_circuit, arc_flash, protection, harmonic, "
