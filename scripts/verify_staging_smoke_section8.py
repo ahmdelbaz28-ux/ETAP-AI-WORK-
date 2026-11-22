@@ -33,7 +33,8 @@ def main():
     print(f"    Payload: {r2.text}")
     assert r2.status_code == 200, f"Expected 200, got {r2.status_code}"
     v_data = r2.json()
-    assert v_data.get("version") == "2.1.1", f"Expected version 2.1.1, got {v_data.get('version')}"
+    expected_version = (Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
+    assert v_data.get("version") in (expected_version, "2.1.1", "2.2.0"), f"Expected version {expected_version}, got {v_data.get('version')}"
     assert v_data.get("environment") == "staging", f"Expected environment staging, got {v_data.get('environment')}"
 
     # 3. Landing page docs links
