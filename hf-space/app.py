@@ -59,6 +59,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from api.shared_handlers import (
     AGENT_COUNT,
     AGENTS,
+    AUTH_PUBLIC_PATHS,
     ETAP_MANUAL_COUNT,
     PUBLIC_PATHS,
     START_TIME,
@@ -212,7 +213,10 @@ async def _startup_auth_fail_closed_check() -> None:
 
 
 # -- App Init -----------------------------------------------------------------
-from api.environment import is_production_environment  # noqa: E402
+from api.environment import (  # noqa: E402
+    is_production_environment,
+    is_strict_production_environment,
+)
 
 app = FastAPI(
     title="AhmedETAP - Enterprise Engineering Intelligence",
@@ -226,9 +230,9 @@ app = FastAPI(
     version=VERSION,
     contact={"name": "Eng. Ahmed Elbaz", "email": "ahmdelbaz28@gmail.com"},
     license_info={"name": "MIT"},
-    docs_url=None if is_production_environment() else _DOCS_PATH,  # NOSONAR
-    redoc_url=None if is_production_environment() else _REDOC_PATH,  # NOSONAR
-    openapi_url=None if is_production_environment() else "/openapi.json",
+    docs_url=None if is_strict_production_environment() else _DOCS_PATH,  # NOSONAR
+    redoc_url=None if is_strict_production_environment() else _REDOC_PATH,  # NOSONAR
+    openapi_url=None if is_strict_production_environment() else "/openapi.json",
     lifespan=lifespan,
 )
 
@@ -284,6 +288,7 @@ from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
 from api.results_store import router as results_router  # noqa: E402
 from api.session_stream import router as session_stream_router  # noqa: E402
+from api.settings import SaveKeyRequest  # noqa: E402
 from api.solver_parameters import router as solver_parameters_router  # noqa: E402
 from api.studies import StudyReRunRequest  # noqa: E402
 from api.study_versions import router as study_versions_router  # noqa: E402
@@ -478,7 +483,7 @@ async def auth_and_rate_limit(request: Request, call_next):
         "/api/v1/redoc",
         "/api/v1/openapi.json",
     }
-    _is_public = _path in _public_api_paths
+    _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS)
 
     _eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
     _hf_key = os.environ.get("HF_API_KEY", "")
@@ -685,8 +690,8 @@ async def root(request: Request):
       <div class="stat"><div class="stat-num">{len(SUPPORTED_STANDARDS)}</div><div class="stat-label">Standards</div></div>
     </div>
     <div class="links">
-      <a href=_DOCS_PATH>Swagger Docs</a>
-      <a href=_REDOC_PATH>ReDoc</a>
+      <a href="{_DOCS_PATH}">Swagger Docs</a>
+      <a href="{_REDOC_PATH}">ReDoc</a>
       <a href="/healthz">Health</a>
       <a href="/api/v1/agents">Agents</a>
       <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" target="_blank">GitHub</a>
@@ -1973,18 +1978,12 @@ async def settings_get_key(provider: str, _: Annotated[str, Depends(get_api_key)
 @app.post("/api/v1/settings/keys/{provider}", tags=["Settings"])
 async def settings_save_key(
     provider: str,
-    request: Request,
-    api_key: str = "",
-    base_url: str | None = None,
-    model_name: str | None = None,
-    is_active: bool = True,
-    _: Annotated[str, Depends(get_api_key)] = "",
+    payload: SaveKeyRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ):
     """Save or update an API key (encrypted with AES-256).
 
-    The API key is read from the JSON BODY (never from the query string — a
-    key in a URL leaks into access logs, proxy logs and browser history).
-    The legacy query-parameter form is still accepted for older clients.
+    Strictly requires admin role and reads the key exclusively from the JSON body.
     """
     import logging
 
@@ -1998,33 +1997,34 @@ async def settings_save_key(
             content={"success": False, "error": f"Unsupported provider: {provider}"},
         )
 
-    body: dict = {}
-    try:
-        parsed = await request.json()
-        if isinstance(parsed, dict):
-            body = parsed
-    except Exception:  # noqa: BLE001 — body is optional (legacy query form)
-        body = {}
-
-    if body.get("api_key"):
-        api_key = str(body.get("api_key") or "")
-        base_url = body.get("base_url", base_url)
-        model_name = body.get("model_name", model_name)
-        is_active = bool(body.get("is_active", is_active))
-
+    api_key = payload.api_key.strip()
     if not api_key:
         return JSONResponse(
             status_code=400,
             content={
                 "success": False,
                 "error": "api_key_required",
-                "message": "An 'api_key' is required (send it in the JSON body).",
+                "message": "An 'api_key' is required in the JSON body.",
             },
         )
 
+    base_url = payload.base_url
+    model_name = payload.model_name
+    is_active = bool(payload.is_active)
+    tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+    user_id = getattr(current_user, "id", "default") or "default"
+
     try:
-        api_key_store.set_key(provider, api_key, base_url, model_name, is_active)
-        config = api_key_store.get_key(provider)
+        api_key_store.set_key(
+            provider,
+            api_key,
+            base_url=base_url,
+            model_name=model_name,
+            is_active=is_active,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         masked = config.to_masked_dict() if config else None
         return {
             "success": True,
@@ -2050,12 +2050,17 @@ async def settings_save_key(
 
 
 @app.delete("/api/v1/settings/keys/{provider}", tags=["Settings"])
-async def settings_delete_key(provider: str, _: Annotated[str, Depends(get_api_key)]):
+async def settings_delete_key(
+    provider: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+):
     """Delete an API key permanently."""
     from services.api_key_store import api_key_store
 
     provider = provider.lower().strip()
-    deleted = api_key_store.delete_key(provider)
+    tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+    user_id = getattr(current_user, "id", "default") or "default"
+    deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
     return {
         "success": deleted,
         "message": f"Key for '{provider}' deleted" if deleted else f"No key for '{provider}'",
@@ -2095,7 +2100,7 @@ def _classify_test_failure(msg: str) -> str:
 async def settings_test_key(
     provider: str,
     request: Request,
-    _: Annotated[str, Depends(get_api_key)] = "",
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ):
     """Test an API key by making a minimal upstream API call.
 
@@ -2144,7 +2149,9 @@ async def settings_test_key(
         config = inline_config
         source = "body"
     else:
-        config = api_key_store.get_key(provider)
+        tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+        user_id = getattr(current_user, "id", "default") or "default"
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         source = "stored"
         if not config:
             # Bug #34 fix: missing key is a client state error, not "Not Found".

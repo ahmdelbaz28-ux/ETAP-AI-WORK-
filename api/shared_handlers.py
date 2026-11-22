@@ -346,16 +346,45 @@ _CORE_PUBLIC_PATHS: frozenset[str] = frozenset(
     }
 )
 
+_AUTH_FLOW_PUBLIC_PATHS: frozenset[str] = frozenset(
+    {
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
+        "/api/v1/auth/email-otp/send",
+        "/api/v1/auth/email-otp/verify",
+        "/api/v1/auth/email-otp/invalidate",
+        "/api/v1/auth/magic-link/request",
+        "/api/v1/auth/magic-link/verify",
+        "/api/v1/auth/magic-link/invalidate",
+        "/api/v1/auth/logout",
+        "/api/v1/email/webhooks/resend",
+        "/api/v1/webhooks/resend",
+    }
+)
+
 
 def get_public_paths() -> frozenset[str]:
-    from api.environment import is_production_environment
+    from api.environment import is_strict_production_environment
 
-    if is_production_environment():
+    if is_strict_production_environment():
         return _CORE_PUBLIC_PATHS
     return _CORE_PUBLIC_PATHS | _DOCS_AND_METRICS_PATHS
 
 
 PUBLIC_PATHS: frozenset[str] = get_public_paths()
+
+
+def get_auth_public_paths() -> frozenset[str]:
+    """Return all public paths including password recovery and OTP flows.
+
+    These paths bypass API-key verification in middleware and dependencies
+    so that anonymous users can perform self-service recovery, while still
+    remaining subject to rate limiting.
+    """
+    return get_public_paths() | _AUTH_FLOW_PUBLIC_PATHS
+
+
+AUTH_PUBLIC_PATHS: frozenset[str] = get_auth_public_paths()
 
 # ---------------------------------------------------------------------------
 # API Key validation
@@ -378,7 +407,7 @@ def verify_api_key(
         Environment variable name that holds the expected API key.
         Defaults to ``"HF_API_KEY"`` for HF Space compatibility.
     skip_paths : frozenset[str] | None
-        Paths that should bypass auth. Defaults to :data:`PUBLIC_PATHS`.
+        Paths that should bypass auth. Defaults to :data:`AUTH_PUBLIC_PATHS`.
 
     Raises
     ------
@@ -386,7 +415,7 @@ def verify_api_key(
         401 if the key is configured but missing / incorrect.
     """
     expected_key = os.environ.get(env_var, "")
-    _skip = skip_paths if skip_paths is not None else get_public_paths()
+    _skip = skip_paths if skip_paths is not None else get_auth_public_paths()
     if not expected_key:
         # Fail CLOSED by default: an unconfigured key must NOT grant open access to
         # engineering endpoints outside local development. Public/health paths stay exempt.
@@ -445,7 +474,7 @@ async def verify_api_key_async(
 ) -> None:
     """Async variant of verify_api_key for ASGI middleware that checks async revocation."""
     expected_key = os.environ.get(env_var, "")
-    _skip = skip_paths if skip_paths is not None else get_public_paths()
+    _skip = skip_paths if skip_paths is not None else get_auth_public_paths()
     if not expected_key:
         _env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
         if _env not in ("development", "dev", "local") and request.url.path not in _skip:

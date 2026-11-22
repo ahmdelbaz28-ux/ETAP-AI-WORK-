@@ -657,6 +657,8 @@ if _HAS_STARLETTE:
                     "/api/v1/csrf",
                     "/api/v1/csrf/token",
                     "/api/v1/auth",
+                    "/api/v1/email/webhooks",
+                    "/api/v1/webhooks",
                     "/assets",
                     "/static",
                     "/favicon",

@@ -60,6 +60,8 @@ ENV_CATEGORY: dict[str, str] = {
 
 DEV_ENVIRONMENTS = frozenset({"development", "dev", "local", "test", "testing", "ci"})
 _PROD_ENVIRONMENTS = frozenset({"production", "prod", "prd", "staging", "stage", "stg"})
+_STAGING_ENVIRONMENTS = frozenset({"staging", "stage", "stg"})
+_STRICT_PROD_ENVIRONMENTS = frozenset({"production", "prod", "prd"})
 
 
 def normalize_environment(val: str, strict: bool = False) -> str:
@@ -265,6 +267,24 @@ def is_production_environment() -> bool:
     try:
         env = get_environment()
         return env in _PROD_ENVIRONMENTS
+    except Exception:
+        return True
+
+
+def is_staging_environment() -> bool:
+    """True inside explicit staging environment."""
+    try:
+        env = get_environment()
+        return env in _STAGING_ENVIRONMENTS
+    except Exception:
+        return False
+
+
+def is_strict_production_environment() -> bool:
+    """True ONLY inside strict production environment (excludes staging)."""
+    try:
+        env = get_environment()
+        return env in _STRICT_PROD_ENVIRONMENTS
     except Exception:
         return True
 

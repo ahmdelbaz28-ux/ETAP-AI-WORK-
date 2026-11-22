@@ -284,11 +284,14 @@ def _verify_resend_signature(
     body: bytes,
     signature_header: str,
     secret: str,
+    svix_id: str | None = None,
+    svix_timestamp: str | None = None,
 ) -> bool:
     """Verify Svix-style signature.
 
     Resend signs webhook deliveries using Svix. The signature header looks like:
         svix-id=msg_xxx,svix-timestamp=1234567890,svix-signature=v1,g1AAAAAC...
+    or separate headers: svix-id, svix-timestamp, and svix-signature (v1,g1...).
 
     SECURITY AUDIT 2026-08-02 (V-48 fix):
     - Added input validation for signature header parsing
@@ -304,16 +307,27 @@ def _verify_resend_signature(
         logger.warning("resend_webhook_body_too_large size=%d", len(body))
         return False
 
-    try:
-        parts = {
-            k: v for p in signature_header.split(",") if "=" in p for k, v in (p.split("=", 1),)
-        }
-    except (ValueError, AttributeError):
-        return False
+    msg_id = svix_id or ""
+    timestamp = svix_timestamp or ""
+    signatures: list[str] = []
 
-    msg_id = parts.get("svix-id", "")
-    timestamp = parts.get("svix-timestamp", "")
-    signatures = [v for k, v in parts.items() if k.startswith("svix-signature")]
+    if "svix-id=" in signature_header or "svix-signature=" in signature_header:
+        try:
+            parts = {
+                k.strip(): v.strip()
+                for p in signature_header.split(",")
+                if "=" in p
+                for k, v in (p.split("=", 1),)
+            }
+            if not msg_id:
+                msg_id = parts.get("svix-id", "")
+            if not timestamp:
+                timestamp = parts.get("svix-timestamp", "")
+            signatures = [v for k, v in parts.items() if k.startswith("svix-signature")]
+        except (ValueError, AttributeError):
+            return False
+    else:
+        signatures = [s.strip() for s in signature_header.split(" ") if s.strip()]
 
     if not timestamp or not signatures:
         return False
@@ -339,7 +353,8 @@ def _verify_resend_signature(
     try:
         import base64
 
-        secret_bytes = base64.b64decode(secret_str[7:])
+        raw_secret = secret_str.removeprefix("whsec_")
+        secret_bytes = base64.b64decode(raw_secret)
     except Exception:
         secret_bytes = secret_str.encode()
 
@@ -368,7 +383,6 @@ async def resend_webhook(
     svix_signature: Annotated[str | None, Header(alias="svix-signature")] = None,
     svix_id: Annotated[str | None, Header(alias="svix-id")] = None,  # noqa: S1172 — FastAPI header binding
     svix_timestamp: Annotated[str | None, Header(alias="svix-timestamp")] = None,  # noqa: S1172 — FastAPI header binding
-    webhook_secret: Annotated[str | None, Header(alias="webhook-secret")] = None,
 ) -> JSONResponse:
     """Receive a delivery event from Resend.
 
@@ -407,10 +421,9 @@ async def resend_webhook(
 
     raw_body = await request.body()
 
-    # Resolve signing secret (header overrides env var).
+    # Resolve signing secret strictly from environment (header override removed to prevent forgery).
     secret = (
-        webhook_secret
-        or os.getenv("RESEND_WEBHOOK_SECRET")
+        os.getenv("RESEND_WEBHOOK_SECRET")
         or os.getenv("EMAIL_WEBHOOK_SECRET", "")
     )
 
@@ -421,7 +434,14 @@ async def resend_webhook(
 
     # S3776: signature verification extracted to _verify_signature_or_reject helper.
     if secret:
-        sig_error = _verify_signature_or_reject(raw_body, svix_signature, secret, trace_id)
+        sig_error = _verify_signature_or_reject(
+            raw_body,
+            svix_signature,
+            secret,
+            trace_id,
+            svix_id=svix_id,
+            svix_timestamp=svix_timestamp,
+        )
         if sig_error is not None:
             return sig_error
 
@@ -532,7 +552,12 @@ def _check_webhook_secret(secret: str, trace_id: str) -> JSONResponse | None:
 
 
 def _verify_signature_or_reject(
-    raw_body: bytes, svix_signature: str | None, secret: str, trace_id: str
+    raw_body: bytes,
+    svix_signature: str | None,
+    secret: str,
+    trace_id: str,
+    svix_id: str | None = None,
+    svix_timestamp: str | None = None,
 ) -> JSONResponse | None:
     """Verify the Resend/Svix signature and return a rejection response on failure.
 
@@ -540,7 +565,13 @@ def _verify_signature_or_reject(
     Extracted from resend_webhook to reduce its cognitive complexity (S3776).
     """
     sig_header = svix_signature or ""
-    if not _verify_resend_signature(raw_body, sig_header, secret):
+    if not _verify_resend_signature(
+        raw_body,
+        sig_header,
+        secret,
+        svix_id=svix_id,
+        svix_timestamp=svix_timestamp,
+    ):
         logger.warning("resend_webhook_signature_invalid trace=%s", trace_id)
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,

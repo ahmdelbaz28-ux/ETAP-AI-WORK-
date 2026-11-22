@@ -228,10 +228,16 @@ class CSRFMiddleware(_PureASGIMiddleware):
             await self.app(scope, receive, send)
             return
 
-        # OAuth2 token exchange endpoint validates user credentials directly in payload.
-        # Restrict bypass strictly to credential-grant requests with NO session cookies.
+        # OAuth2 token exchange and machine-to-machine webhooks validate credentials/signatures directly.
+        # Restrict bypass strictly to requests with NO session cookies.
         # If any session cookie is present, CSRF protection is enforced to prevent session riding.
-        if request.url.path.rstrip("/") in ("/api/v1/auth/token", "/api/auth/token"):
+        _webhook_or_token_paths = (
+            "/api/v1/auth/token",
+            "/api/auth/token",
+            "/api/v1/email/webhooks/resend",
+            "/api/v1/webhooks/resend",
+        )
+        if request.url.path.rstrip("/") in _webhook_or_token_paths or request.url.path.startswith("/api/v1/email/webhooks/"):
             has_session_cookie = any(
                 cookie_name in request.cookies
                 for cookie_name in (

@@ -91,10 +91,10 @@ services:
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: etap
-      DOCKER_INFLUXDB_INIT_PASSWORD: "${INFLUXDB_PASSWORD:-etap-change-me}"
+      DOCKER_INFLUXDB_INIT_PASSWORD: "${INFLUXDB_PASSWORD:?INFLUXDB_PASSWORD must be set}"
       DOCKER_INFLUXDB_INIT_ORG: ahmdetap
       DOCKER_INFLUXDB_INIT_BUCKET: scada
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: "${INFLUXDB_TOKEN:-etap-dev-token-change-me}"
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: "${INFLUXDB_TOKEN:?INFLUXDB_TOKEN must be set}"
     volumes:
       - scada-influxdb-data:/var/lib/influxdb2
 
@@ -114,7 +114,7 @@ services:
     depends_on:
       - scada-timeseries
     environment:
-      INFLUXDB_TOKEN: "${INFLUXDB_TOKEN:-etap-dev-token-change-me}"
+      INFLUXDB_TOKEN: "${INFLUXDB_TOKEN:?INFLUXDB_TOKEN must be set}"
       INFLUXDB_ORG: ahmdetap
       INFLUXDB_BUCKET: scada
 

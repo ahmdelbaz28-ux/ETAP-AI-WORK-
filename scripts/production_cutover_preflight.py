@@ -123,6 +123,21 @@ def check_staging_credential_contamination(env: Dict[str, str]) -> List[str]:
     return violations
 
 
+def check_required_config_files(repo_root: Path) -> List[str]:
+    """Verify that required config files (such as config/llm-provider-policy.json) exist.
+
+    Fails closed if missing from the deployment context.
+    """
+    errors: List[str] = []
+    policy_path = repo_root / "config" / "llm-provider-policy.json"
+    if not policy_path.exists():
+        errors.append(
+            f"CRITICAL: Required configuration file missing: {policy_path}. "
+            "config/llm-provider-policy.json MUST ship with deployment."
+        )
+    return errors
+
+
 def run_production_preflight(
     db_url: Optional[str] = None,
     allow_execution: bool = False,
@@ -181,7 +196,14 @@ def run_production_preflight(
         results["verdict"] = "BLOCKED_STAGING_CONTAMINATION"
         return 1, results
 
-    # 5. Strict Fail-Closed Execution Prohibition
+    # 5. Required Config Files Check (LLM Provider Policy)
+    config_errors = check_required_config_files(REPO_ROOT)
+    if config_errors:
+        results["errors"].extend(config_errors)
+        results["verdict"] = "BLOCKED_MISSING_CONFIG"
+        return 1, results
+
+    # 6. Strict Fail-Closed Execution Prohibition
     if allow_execution:
         results["errors"].append(
             "CRITICAL: Production migration execution is UNAUTHORIZED in this run. "
