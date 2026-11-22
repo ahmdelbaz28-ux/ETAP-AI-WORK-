@@ -372,7 +372,7 @@ faiss_index/
 reports/*
 !reports/cleanup_audit/
 !reports/cleanup_audit/**
-artifacts/test_dbs/
+artifacts/
 .coverage*
 exports/
 output/
