@@ -5,11 +5,6 @@
  * origin hostname, or default production HF Space.
  */
 
-const PROD_HF_SPACE_URL =
-  typeof import.meta !== "undefined" && import.meta.env?.MODE === "staging"
-    ? ""
-    : "https://ahmdelbaz28-ahmedetap-platform.hf.space";
-
 export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>): string {
   const globalProc =
     typeof globalThis !== "undefined"
@@ -59,7 +54,7 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
   }
 
   // 4. Last-resort default: production HF Space API (for standalone prod preview only).
-  return PROD_HF_SPACE_URL;
+  return env.MODE === "staging" ? "" : "https://ahmdelbaz28-ahmedetap-platform.hf.space";
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();

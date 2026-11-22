@@ -586,6 +586,8 @@ async def settings_health(
 
     from integrations.resend_email import resend_client
 
+    from datetime import datetime, timezone
+
     email_status = await resend_client.check_health()
     data = api_key_store.health_check()
     data["email_provider"] = email_status.get("status", "disabled")
