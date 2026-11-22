@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Rotates the Resend API key for AhmedETAP, validating with Resend API and guiding Hugging Face Space secret updates.
 .DESCRIPTION

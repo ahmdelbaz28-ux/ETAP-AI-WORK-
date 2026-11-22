@@ -136,13 +136,13 @@ def main() -> int:
     readme_hf = repo_root / "README.hf.md"
     dockerfile = repo_root / "Dockerfile"
     app_py = repo_root / "hf-space" / "app.py"
-    ui_dist_index = repo_root / "ui" / "dist" / "index.html"
+    ui_dist_index = repo_root / "ui-dist" / "index.html"
 
     for req_file, desc in [
         (readme_hf, "README.hf.md"),
         (dockerfile, "Dockerfile"),
         (app_py, "hf-space/app.py"),
-        (ui_dist_index, "ui/dist/index.html"),
+        (ui_dist_index, "ui-dist/index.html"),
     ]:
         if not req_file.exists():
             sys.stderr.write(f"::error::Required file missing: {desc} ({req_file})\n")
@@ -235,8 +235,10 @@ def main() -> int:
         shutil.rmtree(pycache, ignore_errors=True)
 
     # 5) Fresh UI build
-    shutil.copytree(repo_root / "ui" / "dist", stage_dir / "ui-dist", dirs_exist_ok=True)
-    print("Staged UI build: ui-dist/ successfully copied.")
+    if not (stage_dir / "ui-dist" / "index.html").exists():
+        sys.stderr.write("::error::ui-dist/index.html is missing from stage.\n")
+        return 1
+    print("Staged UI build: ui-dist/ successfully verified.")
 
     # 6) Git clone, commit & push (compliant with HF Space branch protection)
     print("\nPreparing git push to Hugging Face...")
