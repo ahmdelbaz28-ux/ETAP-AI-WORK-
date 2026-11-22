@@ -157,7 +157,7 @@ def resolve_action(method: str, path: str = "") -> str:
 
     # 3. Settings & Credentials
     if path_lower.startswith("/api/v1/settings/keys"):
-        return "manage_api_keys"
+        return "read" if method_upper in ("GET", "HEAD") else "manage_api_keys"
     if path_lower == "/api/v1/settings/health" or path_lower.startswith("/api/v1/settings"):
         return "read" if method_upper in ("GET", "HEAD") else "update"
 
