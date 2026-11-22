@@ -209,6 +209,7 @@ def main() -> int:
         "scada_model",
         "scada_protocols",
         "data",
+        "ui-dist",
     ]
 
     for d in dirs_to_copy:
