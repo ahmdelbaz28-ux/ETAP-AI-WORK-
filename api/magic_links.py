@@ -32,6 +32,7 @@ import os
 import secrets
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import timezone
 
@@ -195,7 +196,10 @@ async def request_magic_link(
     body: MagicLinkRequest,
 ) -> JSONResponse:
     """Send a magic link to the user's email (if account exists)."""
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
 
     # Look up user by email — this is a soft dependency on api.auth.User
     user_id: str | None = None
@@ -359,7 +363,10 @@ async def verify_magic_link(
     {{magic_link_token}} by the validator) are auto-verified so automated
     tests can verify without the actual token.
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
     # In test mode, auto-verify placeholder tokens
@@ -489,7 +496,10 @@ async def invalidate_magic_links(
 
     Returns success even if no email provided (idempotent — for test automation).
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
 
     # Try query param first
     email = request.query_params.get("email", "")

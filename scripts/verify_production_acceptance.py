@@ -1,8 +1,18 @@
-import httpx
+import argparse
 import json
 import sys
 import time
-from pathlib import Path
+
+import httpx
+
+parser = argparse.ArgumentParser(description="Production Acceptance Verification")
+parser.add_argument(
+    "--allow-email-degraded",
+    action="store_true",
+    help="Allow degraded email provider status (NOT launch-ready, operational fallback)",
+)
+args = parser.parse_args()
+allow_email_degraded = args.allow_email_degraded
 
 BASE_URL = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
 client = httpx.Client(base_url=BASE_URL, timeout=30.0, follow_redirects=True)
@@ -28,7 +38,7 @@ v_data = r2.json()
 print(f"    Version: {v_data.get('version')}")
 print(f"    Commit SHA: {v_data.get('commit_sha')}")
 print(f"    Environment: {v_data.get('environment')}")
-assert v_data.get("version") in ("2.2.0", "2.2.1"), f"Expected version 2.2.0 or 2.2.1, got {v_data.get('version')}"
+assert v_data.get("version") in ("2.2.0", "2.2.1", "2.2.2"), f"Expected version 2.2.0, 2.2.1, or 2.2.2, got {v_data.get('version')}"
 assert v_data.get("environment") == "production", f"Expected environment production, got {v_data.get('environment')}"
 
 # 3. GET /docs (Must return 404 in strict production)
@@ -68,8 +78,11 @@ r5 = client.post(
 )
 print(f"\n[5] POST /api/v1/auth/email-otp/send (Anonymous): status={r5.status_code}")
 print(f"    Payload: {r5.text[:150]}")
-assert r5.status_code in (200, 400, 422, 502, 503), f"Unexpected status {r5.status_code}"
-assert r5.status_code != 401, "OTP endpoint must not require API key or return 401!"
+if r5.status_code == 502 and allow_email_degraded:
+    print("    ⚠️  EMAIL DEGRADED — NOT LAUNCH-READY: OTP returned 502 (allowed by --allow-email-degraded)")
+else:
+    assert r5.status_code == 200, f"Expected 200 for OTP send, got {r5.status_code}: {r5.text}"
+    assert r5.json().get("success") is True, f"Expected success=True, got: {r5.text}"
 
 # 6. Settings keys RBAC test
 # Anonymous POST to settings keys must return 401
@@ -100,6 +113,27 @@ if r_reg.status_code in (200, 201):
         viewer_token = r_login.json().get("access_token")
 
 if viewer_token:
+    # Pre-flight Gate (BLOCKER-B): Email Provider Diagnostics & Registration Mode Check
+    r_health = client.get(
+        "/api/v1/settings/health",
+        headers={**auth_headers, "Authorization": f"Bearer {viewer_token}"},
+    )
+    if r_health.status_code == 200:
+        h_data = r_health.json().get("data", {})
+        email_prov = h_data.get("email_provider", "unknown")
+        email_detail = h_data.get("email_details", "")
+        reg_mode = h_data.get("registration_mode", "unknown")
+        print(f"\n[6-health] Email Provider Diagnostics: {email_prov} ({email_detail})")
+        print(f"           Active Registration Mode: {reg_mode}")
+        if email_prov in ("invalid_key", "error"):
+            if not allow_email_degraded:
+                print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
+                print("   Transactional email is dead — launch blocked under BLOCKER-B!")
+                print("   (Pass --allow-email-degraded for emergency testing only).\n")
+                sys.exit(1)
+            else:
+                print("\n⚠️  EMAIL DEGRADED — NOT LAUNCH-READY (--allow-email-degraded passed)\n")
+
     r6_viewer = client.post(
         "/api/v1/settings/keys/openai",
         json={"api_key": "sk-fake-key-test"},

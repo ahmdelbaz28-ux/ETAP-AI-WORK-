@@ -326,6 +326,13 @@ Once an administrator exists, subsequent attempts to use `INITIAL_ADMIN_TOKEN` f
 - **Production Space (`ahmdelbaz28/AhmedETAP-Platform`)**: Runs with `ENVIRONMENT=production`. Production Supabase database (`kuqwgxzkscqqftcrcuqe`) is required via `DATABASE_URL`. Interactive API documentation (`/docs`) is disabled (fail-closed).
 - **Public Auth Flow Endpoints**: `/api/v1/auth/forgot-password`, `/reset-password`, `/email-otp/*`, and `/magic-link/*` are accessible without an API key to allow self-service recovery, while remaining strictly rate-limited (≤5/min/IP).
 
+### Token Store & In-Memory Fallback Architecture (P2-1)
+
+- **In-Memory Blacklist Fallback**: JWT revocations (`POST /api/v1/auth/logout`) and rate-limiting fall back to in-memory TTL maps (`_token_blacklist_memory` in `api/auth.py`) when Redis (`REDIS_URL`) is unset.
+- **Single-Replica Deployment Scope**: In single-replica environments (standard Hugging Face Spaces `app_port: 7860`), in-memory storage maintains accurate state during the instance lifecycle.
+- **Multi-Replica Invalidation Limitation**: If deployed across multiple container replicas without a shared Redis instance, an in-memory token revocation on one replica will not propagate across other replicas until the JWT naturally expires (default 15 minutes for access tokens).
+- **Production Recommendation**: When scaling beyond single-replica containers, configure `REDIS_URL` in the secrets panel to ensure synchronized distributed token blacklist and rate-limit counters across all replicas. See [`OPS_RUNBOOK.md`](OPS_RUNBOOK.md) for operational procedures.
+
 ### Database Migrations
 
 ```bash

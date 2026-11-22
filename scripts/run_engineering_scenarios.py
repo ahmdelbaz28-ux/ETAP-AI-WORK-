@@ -34,16 +34,13 @@ Outputs:
 
 from __future__ import annotations
 
-import argparse
 import datetime
 import json
-import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, List
-
+from typing import Any, Dict
 
 SCENARIO_SUITES = [
     "tests/scenarios/test_load_flow_scenario.py",

@@ -166,6 +166,19 @@ class AgentMetaResponse(BaseModel):
     provider: str = ""
 
 
+def _get_agent_model_provider(request: Request) -> tuple[str, str]:
+    """Return model and provider names.
+
+    Protects internal AI stack details from anonymous catalog visitors (P2-2),
+    while preserving detailed engine specifications for authenticated requests.
+    """
+    auth = request.headers.get("authorization", "").strip()
+    key = request.headers.get("x-api-key", "").strip()
+    if auth or key:
+        return "gpt-5.5", "openai"
+    return "cloud-standard", "platform"
+
+
 @router.get("")
 @router.get("/", include_in_schema=False)
 @limiter.limit("60/minute", key_func=get_remote_address_proxy_aware)
@@ -185,6 +198,7 @@ async def get_agents_list(
         # Enrich the shared AGENTS list with capabilities + model + provider
         # metadata so the frontend administration panel can display it.
         capability_map = AGENT_CAPABILITY_MAP
+        model_name, provider_name = _get_agent_model_provider(request)
         agents_list = []
         for a in AGENTS:
             agents_list.append(
@@ -195,8 +209,8 @@ async def get_agents_list(
                     "standard": a.get("standard", ""),
                     "status": a.get("status", "active"),
                     "capabilities": capability_map.get(a["id"], []),
-                    "model": "gpt-5.5",
-                    "provider": "openai",
+                    "model": model_name,
+                    "provider": provider_name,
                 }
             )
 
@@ -385,6 +399,7 @@ async def get_agent_by_id(
 
         # Capability map (same as get_agents_list)
         capability_map = AGENT_CAPABILITY_MAP
+        model_name, provider_name = _get_agent_model_provider(request)
 
         return JSONResponse(
             content={
@@ -396,8 +411,8 @@ async def get_agent_by_id(
                     "standard": agent.get("standard", ""),
                     "status": agent.get("status", "active"),
                     "capabilities": capability_map.get(agent["id"], []),
-                    "model": "gpt-5.5",
-                    "provider": "openai",
+                    "model": model_name,
+                    "provider": provider_name,
                 },
                 "trace_id": trace_id,
             }

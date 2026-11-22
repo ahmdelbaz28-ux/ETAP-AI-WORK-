@@ -66,7 +66,7 @@ async def test_anonymous_get_agents_list():
 
 @pytest.mark.asyncio
 async def test_anonymous_get_single_agent():
-    """Anonymous visitors can view a specific agent by ID."""
+    """Anonymous visitors can view a specific agent by ID with collapsed generic stack info."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.get("/api/v1/agents/load-flow-agent")
@@ -76,6 +76,27 @@ async def test_anonymous_get_single_agent():
         agent = data.get("agent", {})
         assert agent.get("id") == "load-flow-agent"
         assert "capabilities" in agent
+        # P2-2: Anonymous stack details are collapsed to generic labels
+        assert agent.get("model") == "cloud-standard"
+        assert agent.get("provider") == "platform"
+
+
+@pytest.mark.asyncio
+async def test_authenticated_get_single_agent_exposes_full_stack():
+    """Authenticated requests receive detailed model and provider metadata."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get(
+            "/api/v1/agents/load-flow-agent",
+            headers={"x-api-key": "test-secret-platform-api-key-12345"},
+        )
+        assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.text}"
+        data = resp.json()
+        assert data.get("success") is True
+        agent = data.get("agent", {})
+        assert agent.get("id") == "load-flow-agent"
+        assert agent.get("model") == "gpt-5.5"
+        assert agent.get("provider") == "openai"
 
 
 @pytest.mark.asyncio

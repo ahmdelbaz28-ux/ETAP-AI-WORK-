@@ -26,3 +26,18 @@
 | **Task T6** | Secret hygiene & token audit: sanitized test scripts, verified zero secrets in git diff, ruff linting clean (100% passed) | `ad74ed86e` | `api/dual_control.py`, `tests/` | `ruff check` |
 | **Task T7** | Production Settings RBAC acceptance: verified Viewer role receives 403 on `POST /api/v1/settings/keys/openai`, Admin receives 200, anonymous receives 401 | `ad74ed86e` | `scripts/verify_production_acceptance.py` | Live Production Acceptance |
 | **Task T8** | Version bump to 2.2.1, dual Space staging & production promotion, full automated smoke verification | `ad74ed86e` | `VERSION`, `CHANGES.md`, `README.md` | Section 8 Staging Smoke & Production Acceptance |
+
+---
+
+# Launch-Closure Remediation (Round 3 — v2.2.1 → 2.2.2) — Changes Summary
+
+| Task | Scope | Files Changed | Regression Test |
+|---|---|---|---|
+| **BLOCKER-A** | Transactional email validation, key rotation readiness, domain verification check | `integrations/resend_email.py`, Space secrets (`bazahmedux/AHMEDETAP`, `ahmdelbaz28/AhmedETAP-Platform`) | Real inbox test send, `/settings/health` |
+| **BLOCKER-B** | Verification suites hardened against silent email failure: pre-flight health gate on `/api/v1/settings/health`; OTP asserts 200 + success=True (502 rejected unless `--allow-email-degraded`); failure gate regression tests | `scripts/verify_staging_smoke_section8.py`, `scripts/verify_production_acceptance.py`, `tests/test_email_suite_failure_gate.py` | `tests/test_email_suite_failure_gate.py` (7 tests green) |
+| **P1-1** | Reduced password recovery lockout window from 3600s (1h) to 300s (5m) to prevent permanent lockouts | `api/auth.py` | `tests/test_rate_limit_retry_after.py` |
+| **P1-2** | Eliminated `"trace_id":"unknown"` across logs/alerts: added `trace_id_middleware` in `hf-space/app.py` setting `request.state.trace_id`, `X-Trace-ID`, and `X-Request-ID`; wired fallbacks in OTP/magic links | `hf-space/app.py`, `api/email_otp.py`, `api/magic_links.py` | `tests/test_email_provider_health_alert.py` |
+| **P1-3** | Registration mode drift visibility: log `registration mode: open` at startup lifespan; exposed `registration_mode` on `/api/v1/settings/health` | `hf-space/app.py`, `api/settings.py` | `tests/test_registration_modes.py` |
+| **P2-1** | Documented in-memory token store limitations, single-replica scope, and multi-replica Redis operations | `README.md`, `OPS_RUNBOOK.md` | Doc review |
+| **P2-2** | Public agents catalog privacy: collapsed `model` and `provider` to generic labels (`"cloud-standard"`, `"platform"`) for anonymous visitors, while preserving detailed engine metadata for authenticated callers | `api/agents.py`, `hf-space/app.py`, `tests/test_agents_public_catalog.py` | `tests/test_agents_public_catalog.py` (6 tests green) |
+| **Final Gate** | Version bump to 2.2.2, dual Space staging & production promotion, full automated smoke verification | `VERSION`, `CHANGES.md`, `docs/release/audit_closure_rev12.md` | Staging Smoke & Production Acceptance |
