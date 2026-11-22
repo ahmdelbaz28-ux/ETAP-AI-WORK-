@@ -281,6 +281,29 @@ AhmedETAP Platform operates in **Open Beta** mode:
 - **Least-Privilege Role**: Newly registered accounts are strictly assigned the `viewer` role. They have read-only access to models and studies and cannot mutate server-side API keys or administration settings.
 - **Initial Administrator Bootstrap**: Administrative access cannot be acquired through self-registration. The platform requires out-of-band bootstrapping using `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_TOKEN` as described below.
 
+### Transactional Email Operations Runbook
+
+Transactional emails (One-Time Passwords, password recovery tokens, and magic links) are dispatched via the upstream Resend API (`integrations/resend_email.py`).
+
+1. **Configuration & Credentials**:
+   - `RESEND_API_KEY`: High-entropy upstream API key configured as a Space secret (`re_...`).
+   - `EMAIL_FROM`: Verified sender identity (e.g. `AhmedETAP <notifications@ahmedetap.internal>` or `onboarding@resend.dev`).
+   - `EMAIL_APP_URL`: Base application URL embedded in recovery links.
+   - `RESEND_WEBHOOK_SECRET`: Svix HMAC signature secret for inbound webhook delivery events (`whsec_...`).
+2. **Health Diagnostics**:
+   - Administrators can monitor email provider status via `GET /api/v1/settings/health`.
+   - The field `email_provider` reports:
+     - `"ok"`: Key is authentic and upstream API reports valid.
+     - `"invalid_key"`: Upstream rejected the API key (`400/401 Validation Error`).
+     - `"disabled"`: Email integration is not configured or disabled by environment flag.
+3. **Alerting & Failure Triage**:
+   - In accordance with enumeration-safe standards, `POST /api/v1/auth/forgot-password` returns `HTTP 200` to prevent user enumeration even if delivery fails.
+   - On delivery failure, the service immediately fires an operational alert via `services.alerting_service.get_alerting_service().trigger_alert(alert_type="email_send_failed", ...)` and logs the root provider error.
+   - When `email_send_failed` alerts fire, operators should:
+     1. Query `GET /api/v1/settings/health` using an admin bearer token.
+     2. If `email_provider == "invalid_key"`, rotate `RESEND_API_KEY` in the Hugging Face Space secrets panel.
+     3. Verify domain DNS records (SPF, DKIM, DMARC) in the Resend dashboard.
+
 ### Initial Administrator Bootstrap (Out-of-Band)
 
 On a fresh database or deployment, open self-registration assigns the `viewer` role to prevent privilege escalation.
