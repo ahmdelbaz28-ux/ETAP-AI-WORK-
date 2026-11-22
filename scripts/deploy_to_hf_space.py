@@ -232,24 +232,53 @@ def main() -> int:
     shutil.copytree(repo_root / "ui" / "dist", stage_dir / "ui-dist", dirs_exist_ok=True)
     print("Staged UI build: ui-dist/ successfully copied.")
 
-    # 6) Git commit & push
+    # 6) Git clone, commit & push (compliant with HF Space branch protection)
     print("\nPreparing git push to Hugging Face...")
-    subprocess.run(["git", "init"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "config", "user.name", "AhmedETAP CD"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "config", "user.email", "ahmdelbaz28@gmail.com"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "add", "."], cwd=stage_dir, check=True)
-    subprocess.run(
-        ["git", "commit", "-m", f"deploy: release {commit_sha[:9]} from GitHub main"],
-        cwd=stage_dir,
-        check=True,
-    )
+    clone_dir = repo_root / "scratch" / "hf_prod_clone"
+    if clone_dir.exists():
+        shutil.rmtree(clone_dir, onerror=_on_rm_error)
+    clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
     askpass_dir, git_env = _create_askpass_environment(HF_TOKEN)
     try:
+        print(f"Cloning existing Space repo: {SPACE_REPO}...")
+        clone_res = subprocess.run(
+            ["git", "clone", "--depth", "1", CLEAN_REMOTE_URL, str(clone_dir)],
+            env=git_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if clone_res.returncode != 0:
+            safe_err = clone_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else clone_res.stderr
+            sys.stderr.write(f"::error::Git clone from Hugging Face failed: {safe_err}\n")
+            return clone_res.returncode
+
+        # Copy all staged files into clone_dir (except .git)
+        for item in stage_dir.iterdir():
+            dest = clone_dir / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, dirs_exist_ok=True)
+            else:
+                shutil.copy2(item, dest)
+
+        subprocess.run(["git", "-C", str(clone_dir), "config", "user.name", "AhmedETAP CD"], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "config", "user.email", "ahmdelbaz28@gmail.com"], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "add", "-A"], check=True)
+
+        status_res = subprocess.run(["git", "-C", str(clone_dir), "status", "--porcelain"], capture_output=True, text=True, check=True)
+        if not status_res.stdout.strip():
+            print(f"[SUCCESS] Hugging Face Space ({SPACE_REPO}) is already up to date with {commit_sha[:9]}!")
+            return 0
+
+        subprocess.run(
+            ["git", "-C", str(clone_dir), "commit", "-m", f"deploy(prod): release {commit_sha[:9]} (v2.2.0)"],
+            check=True,
+        )
+
+        print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
         push_res = subprocess.run(
-            ["git", "push", CLEAN_REMOTE_URL, "HEAD:main", "--force"],
-            cwd=stage_dir,
+            ["git", "-C", str(clone_dir), "push", "origin", "main"],
             env=git_env,
             capture_output=True,
             text=True,
@@ -267,6 +296,8 @@ def main() -> int:
     finally:
         if askpass_dir.exists():
             shutil.rmtree(askpass_dir, onerror=_on_rm_error)
+        if clone_dir.exists():
+            shutil.rmtree(clone_dir, onerror=_on_rm_error)
 
 
 if __name__ == "__main__":
