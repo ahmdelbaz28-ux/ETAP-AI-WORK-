@@ -456,8 +456,36 @@ AHJ-accepted method.
 
 ---
 
+## Task 4: In-Memory Token Store & Multi-Replica Operations (P2-1)
+
+### Problem & Architecture
+
+AhmedETAP Platform uses JWT authentication with token revocation support (`POST /api/v1/auth/logout`). The revocation blacklist is backed by Redis when `REDIS_URL` is set, with an automated fallback to process-local in-memory storage (`_token_blacklist_memory` in `api/auth.py`) with TTL cleanup:
+
+1. **Single-Replica Environment (Hugging Face Spaces)**:
+   - Default Hugging Face Spaces operate with a single container replica (`app_port: 7860`).
+   - In-memory token blacklist operates safely and accurately within the instance lifecycle.
+   - Upon Space restart or redeployment, the in-memory blacklist is cleared. Access tokens are short-lived (15 minutes), so revoked sessions naturally expire within 15 minutes regardless of restart.
+2. **Multi-Replica Limitations**:
+   - If deployed across multiple replicas (e.g. Kubernetes cluster, Docker Swarm, or multi-replica cloud runners) without `REDIS_URL`, token revocation on Replica A only blacklists the `jti` in Replica A's memory.
+   - Requests routed to Replica B using the revoked token will still be accepted until the token expires naturally.
+
+### Operational Procedures & Checklist
+
+1. **Single-Replica Verification**:
+   - Confirm Space operates with 1 container instance.
+   - Ensure `JWT_SECRET_KEY` is explicitly set and constant across restarts (prevents session invalidation on restart).
+2. **Multi-Replica Scaling Checklist**:
+   - Provision a managed Redis cluster (e.g., Upstash, AWS ElastiCache, or Redis Cloud).
+   - Configure `REDIS_URL=rediss://default:<password>@<host>:<port>` as an environment secret across all replicas.
+   - Restart all replicas to establish distributed Redis connections.
+   - Verify cluster revocation: log out on one client and ensure requests immediately return `HTTP 401: Token has been revoked` across all replicas.
+
+---
+
 ## Revision History
 
 | Rev | Date | Author | Change |
 |-----|------|--------|--------|
 | 1.0 | 2026-07-08 | AI Assistant (V143) | Initial runbook — 3 operational tasks documented with step-by-step procedures, troubleshooting, and templates. |
+| 1.1 | 2026-11-22 | AI Assistant (Launch Closure Round 3) | Added Task 4: In-Memory Token Store & Multi-Replica Operations Runbook (P2-1). |

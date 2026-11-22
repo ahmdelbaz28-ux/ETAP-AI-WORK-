@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import time
+import uuid
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -116,7 +117,9 @@ async def lifespan(_app: FastAPI):
     )
     logger.info("Active agents: %d", AGENT_COUNT)
 
-    # STEP 0b: Load and log LLM provider policy (fail-closed if invalid)
+    # STEP 0c: Log active registration mode (diagnostics & drift prevention per P1-3)
+    reg_mode = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().upper()
+    logger.info("registration mode: %s", reg_mode)
     try:
         from integrations.provider_policy import load_provider_policy
 
@@ -314,17 +317,31 @@ from api.templates import router as templates_router  # noqa: E402
 app.include_router(csrf_router)  # /api/v1/csrf/token
 app.include_router(auth_router)
 # -- Public Agents Catalog (must precede agents_router so HF Space public endpoints win) --
+def _get_agent_model_provider(request: Request) -> tuple[str, str]:
+    """Return model and provider names.
+
+    Protects internal AI stack details from anonymous catalog visitors (P2-2),
+    while preserving detailed engine specifications for authenticated requests.
+    """
+    auth = request.headers.get("authorization", "").strip()
+    key = request.headers.get("x-api-key", "").strip()
+    if auth or key:
+        return "gpt-5.5", "openai"
+    return "cloud-standard", "platform"
+
+
 @app.get("/api/v1/agents", tags=["Agents"])
 @app.get("/api/v1/agents/", include_in_schema=False)
-async def list_agents():
+async def list_agents(request: Request):
     from api.agents import AGENT_CAPABILITY_MAP
 
+    model_name, provider_name = _get_agent_model_provider(request)
     agents_list = [
         {
             **a,
             "capabilities": AGENT_CAPABILITY_MAP.get(a["id"], []),
-            "model": "gpt-5.5",
-            "provider": "openai",
+            "model": model_name,
+            "provider": provider_name,
         }
         for a in AGENTS
     ]
@@ -355,19 +372,20 @@ async def get_agents_info_app(
 
 
 @app.get("/api/v1/agents/{agent_id}", tags=["Agents"])
-async def get_agent(agent_id: str):
+async def get_agent(agent_id: str, request: Request):
     from api.agents import AGENT_CAPABILITY_MAP
 
     agent = next((a for a in AGENTS if a["id"] == agent_id), None)
     if not agent:
         return JSONResponse(status_code=404, content={"success": False, "error": f"Agent '{agent_id}' not found"})
+    model_name, provider_name = _get_agent_model_provider(request)
     return {
         "success": True,
         "agent": {
             **agent,
             "capabilities": AGENT_CAPABILITY_MAP.get(agent["id"], []),
-            "model": "gpt-5.5",
-            "provider": "openai",
+            "model": model_name,
+            "provider": provider_name,
         },
     }
 
@@ -456,6 +474,21 @@ try:
 except Exception as _sec_exc:
     logger.critical("Failed to install security middleware: %s", _sec_exc)
     raise RuntimeError(f"Failed to install security middleware: {_sec_exc}") from _sec_exc
+
+
+# -- Request Correlation & Trace ID middleware (P1-2) -----------------------
+@app.middleware("http")
+async def trace_id_middleware(request: Request, call_next):
+    trace_id = (
+        request.headers.get("x-trace-id")
+        or request.headers.get("x-request-id")
+        or f"req_{uuid.uuid4().hex[:16]}"
+    )
+    request.state.trace_id = trace_id
+    response = await call_next(request)
+    response.headers["X-Trace-ID"] = trace_id
+    response.headers["X-Request-ID"] = trace_id
+    return response
 
 
 # -- Security headers middleware ----------------------------------------------
@@ -2272,7 +2305,7 @@ async def settings_test_key(
 
 @app.get("/api/v1/settings/health", tags=["Settings"])
 async def settings_health(_: Annotated[str, Depends(get_api_key)]):
-    """Get the API key storage health status and email provider diagnostics."""
+    """Get the API key storage health status, registration mode, and email provider diagnostics."""
     from integrations.resend_email import resend_client
     from services.api_key_store import api_key_store
 
@@ -2280,6 +2313,7 @@ async def settings_health(_: Annotated[str, Depends(get_api_key)]):
     data = api_key_store.health_check()
     data["email_provider"] = email_status.get("status", "disabled")
     data["email_details"] = email_status.get("details", "")
+    data["registration_mode"] = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
     return {"success": True, "data": data}
 
 
