@@ -72,35 +72,40 @@ def _get_hf_username(token: str, default: str = "bazahmedux") -> str:
         return default
 
 
-def _create_askpass_environment(token: str, username: str | None = None) -> tuple[Path, dict[str, str]]:
+def _create_credential_helper_environment(token: str, username: str | None = None) -> tuple[Path, dict[str, str], list[str]]:
     if not username:
         username = _get_hf_username(token)
-    temp_dir = Path(tempfile.mkdtemp(prefix="hf_askpass_"))
-    py_script = temp_dir / "askpass.py"
-    py_script.write_text(
-        "import sys, os\n"
-        "prompt = sys.argv[1].lower() if len(sys.argv) > 1 else ''\n"
-        f"if 'username' in prompt:\n"
-        f"    print('{username}')\n"
-        "else:\n"
-        "    print(os.environ.get('__HF_DEPLOY_TOKEN__', ''))\n",
-        encoding="utf-8",
-    )
+    temp_dir = Path(tempfile.mkdtemp(prefix="hf_helper_"))
 
     env = os.environ.copy()
     env["__HF_DEPLOY_TOKEN__"] = token
 
     if sys.platform == "win32":
-        bat_script = temp_dir / "askpass.bat"
-        bat_script.write_text(f'@"{sys.executable}" "{py_script}" %*\n', encoding="utf-8")
-        env["GIT_ASKPASS"] = str(bat_script)
+        bat_script = temp_dir / "git_helper.bat"
+        bat_script.write_text(
+            "@echo off\n"
+            'if "%1"=="get" (\n'
+            f"    echo username={username}\n"
+            "    echo password=%__HF_DEPLOY_TOKEN__%\n"
+            ")\n",
+            encoding="utf-8",
+        )
+        helper_path = str(bat_script).replace("\\", "/")
     else:
-        sh_script = temp_dir / "askpass.sh"
-        sh_script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{py_script}" "$@"\n', encoding="utf-8")
+        sh_script = temp_dir / "git_helper.sh"
+        sh_script.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "get" ]; then\n'
+            f"    echo username={username}\n"
+            '    echo password="$__HF_DEPLOY_TOKEN__"\n'
+            "fi\n",
+            encoding="utf-8",
+        )
         sh_script.chmod(0o700)
-        env["GIT_ASKPASS"] = str(sh_script)
+        helper_path = str(sh_script)
 
-    return temp_dir, env
+    git_args = ["-c", f"credential.helper={helper_path}"]
+    return temp_dir, env, git_args
 
 
 def _on_rm_error(*args):
@@ -239,11 +244,11 @@ def main() -> int:
         shutil.rmtree(clone_dir, onerror=_on_rm_error)
     clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    askpass_dir, git_env = _create_askpass_environment(HF_TOKEN)
+    helper_dir, git_env, git_args = _create_credential_helper_environment(HF_TOKEN)
     try:
         print(f"Cloning existing Space repo: {SPACE_REPO}...")
         clone_res = subprocess.run(
-            ["git", "clone", "--depth", "1", CLEAN_REMOTE_URL, str(clone_dir)],
+            ["git", *git_args, "clone", "--depth", "1", CLEAN_REMOTE_URL, str(clone_dir)],
             env=git_env,
             capture_output=True,
             text=True,
@@ -278,7 +283,7 @@ def main() -> int:
 
         print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
         push_res = subprocess.run(
-            ["git", "-C", str(clone_dir), "push", "origin", "main"],
+            ["git", *git_args, "-C", str(clone_dir), "push", "origin", "main"],
             env=git_env,
             capture_output=True,
             text=True,
@@ -294,8 +299,8 @@ def main() -> int:
         print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
         return 0
     finally:
-        if askpass_dir.exists():
-            shutil.rmtree(askpass_dir, onerror=_on_rm_error)
+        if helper_dir.exists():
+            shutil.rmtree(helper_dir, onerror=_on_rm_error)
         if clone_dir.exists():
             shutil.rmtree(clone_dir, onerror=_on_rm_error)
 
