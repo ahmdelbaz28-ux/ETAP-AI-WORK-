@@ -1128,12 +1128,13 @@ async def _check_rate_limit(username: str) -> None:
 # This limit is enforced per-normalised-email (lowercase) so case-variants
 # share a bucket. We use the same Redis backend (when available) with
 # in-memory fallback, mirroring _check_rate_limit. The limit is generous
-# (3 per hour) so legitimate retries after a missed email still work.
+# (3 per 5 minutes) so legitimate retries after a missed email still work,
+# without imposing a hostile 1-hour lockout on legitimate users behind shared IPs (P1-1).
 
 _FORGOT_PASSWORD_RATE_LIMIT_MAX: int = int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_MAX", "3"))
 _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC: int = int(
-    os.getenv("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC", "3600")
-)  # 1 hour
+    os.getenv("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC", "300")
+)  # 5 minutes
 _forgot_password_attempts: OrderedDict[str, list[float]] = OrderedDict()
 _forgot_password_lock = threading.Lock()
 _FORGOT_PASSWORD_MAX_ENTRIES: int = 1000  # bounded to prevent memory growth

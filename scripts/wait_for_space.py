@@ -1,7 +1,7 @@
 import json
+import sys
 import time
 import urllib.request
-import sys
 
 URL = "https://huggingface.co/api/spaces/bazahmedux/AHMEDETAP"
 target_sha = sys.argv[1] if len(sys.argv) > 1 else "3e1fe47"

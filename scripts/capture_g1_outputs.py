@@ -418,7 +418,7 @@ def main() -> None:
     out_path = Path(args.output) if args.output else (REPO_ROOT / "docs" / "evidence" / f"g1_outputs_{date_str}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"Executing automated G1 evidence capture (Rule R-25) ...")
+    print("Executing automated G1 evidence capture (Rule R-25) ...")
     evidence = capture_all_g1_evidence(candidate_sha=args.candidate_sha)
 
     out_path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")

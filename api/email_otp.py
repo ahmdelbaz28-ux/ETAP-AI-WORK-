@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import uuid
 
 try:
     from typing import Annotated
@@ -152,7 +153,10 @@ async def send_otp_endpoint(
     rate limiting is skipped and the OTP code is returned in the response
     (for automated testing without reading email).
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
     # Issue OTP (handles rate limiting)
@@ -268,7 +272,10 @@ async def verify_otp_endpoint(
     (converted from {{otp_code}} by the validator) is auto-verified
     so automated tests can verify without the actual email code.
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
     # In test mode, auto-verify the placeholder code '999999'
@@ -348,7 +355,10 @@ async def invalidate_otp_endpoint(
     - User can invalidate their own OTP (email matches), OR
     - User with role='admin' can invalidate any user's OTP.
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
 
     # Authorization check: self-service OR admin override
     if current_user.email.lower() != email.lower() and current_user.role != "admin":

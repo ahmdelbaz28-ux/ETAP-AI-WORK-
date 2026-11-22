@@ -3,21 +3,29 @@
 scripts/verify_staging_smoke_section8.py — Automated runner for Section 8 Staging Smoke Checklist.
 """
 
+import argparse
 import json
-import os
-import re
-import time
-import urllib.request
-import urllib.error
 import sys
+import time
 from pathlib import Path
+
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 BASE_URL = "https://bazahmedux-ahmedetap.hf.space"
 
+
 def main():
+    parser = argparse.ArgumentParser(description="Section 8 Staging Smoke Verification")
+    parser.add_argument(
+        "--allow-email-degraded",
+        action="store_true",
+        help="Allow degraded email provider status (NOT launch-ready, operational fallback)",
+    )
+    args = parser.parse_args()
+    allow_email_degraded = args.allow_email_degraded
+
     print(f"=== Running Section 8 Smoke Verification against {BASE_URL} ===\n")
     client = httpx.Client(base_url=BASE_URL, timeout=30.0)
 
@@ -121,6 +129,24 @@ def main():
     print(f"[4d] GET /api/v1/auth/me: status={r_me.status_code}, role={user_role}")
     assert r_me.status_code == 200
 
+    # Pre-flight Gate (BLOCKER-B): Email Provider Diagnostics & Registration Mode Check
+    r_health = client.get("/api/v1/settings/health", headers=user_headers)
+    assert r_health.status_code == 200, f"Failed to query /settings/health: {r_health.text}"
+    health_payload = r_health.json().get("data", {})
+    email_prov = health_payload.get("email_provider", "unknown")
+    email_detail = health_payload.get("email_details", "")
+    reg_mode = health_payload.get("registration_mode", "unknown")
+    print(f"\n[Pre-flight] Email Provider Diagnostics: {email_prov} ({email_detail})")
+    print(f"[Pre-flight] Active Registration Mode: {reg_mode}")
+    if email_prov in ("invalid_key", "error"):
+        if not allow_email_degraded:
+            print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
+            print("   Transactional email is dead — launch blocked under BLOCKER-B!")
+            print("   (Pass --allow-email-degraded for emergency testing only).\n")
+            sys.exit(1)
+        else:
+            print("\n⚠️  EMAIL DEGRADED — NOT LAUNCH-READY (--allow-email-degraded passed)\n")
+
     # Forgot password (anonymous)
     r_forgot = client.post(
         "/api/v1/auth/forgot-password",
@@ -130,14 +156,18 @@ def main():
     print(f"[4e] POST /api/v1/auth/forgot-password: status={r_forgot.status_code}")
     assert r_forgot.status_code == 200, f"Forgot password failed with {r_forgot.status_code}: {r_forgot.text}"
 
-    # 5. OTP / Magic-link anonymous access (check not 401)
+    # 5. OTP / Magic-link access (BLOCKER-B hard assertion)
     r_otp = client.post(
         "/api/v1/auth/email-otp/send",
         json={"email": test_user},
         headers=auth_headers,
     )
     print(f"[5] POST /api/v1/auth/email-otp/send: status={r_otp.status_code}")
-    assert r_otp.status_code != 401, f"OTP returned 401: {r_otp.text}"
+    if r_otp.status_code == 502 and allow_email_degraded:
+        print("    ⚠️  EMAIL DEGRADED — NOT LAUNCH-READY: OTP returned 502 (allowed by --allow-email-degraded)")
+    else:
+        assert r_otp.status_code == 200, f"Expected 200 for OTP send, got {r_otp.status_code}: {r_otp.text}"
+        assert r_otp.json().get("success") is True, f"Expected success=True, got: {r_otp.text}"
 
     # 6. Viewer JWT restrictions on settings keys
     r_set_key = client.post(
