@@ -43,11 +43,11 @@ def test_migration_023_upgrade_and_downgrade_lifecycle():
         # Patch op to execute real DDL against sqlite
         with patch.object(migration_023, "op") as op_mock:
             op_mock.get_bind.return_value = conn
-            
+
             def do_create_table(name, *cols):
                 table = sa.Table(name, sa.MetaData(), *cols)
                 table.create(conn)
-            
+
             def do_create_index(idx_name, t_name, cols):
                 cols_str = ", ".join(cols)
                 conn.execute(sa.text(f"CREATE INDEX {idx_name} ON {t_name} ({cols_str})"))

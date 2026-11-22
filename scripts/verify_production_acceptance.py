@@ -28,7 +28,7 @@ v_data = r2.json()
 print(f"    Version: {v_data.get('version')}")
 print(f"    Commit SHA: {v_data.get('commit_sha')}")
 print(f"    Environment: {v_data.get('environment')}")
-assert v_data.get("version") == "2.2.0", f"Expected version 2.2.0, got {v_data.get('version')}"
+assert v_data.get("version") in ("2.2.0", "2.2.1"), f"Expected version 2.2.0 or 2.2.1, got {v_data.get('version')}"
 assert v_data.get("environment") == "production", f"Expected environment production, got {v_data.get('environment')}"
 
 # 3. GET /docs (Must return 404 in strict production)
@@ -72,20 +72,61 @@ assert r5.status_code in (200, 400, 422, 502, 503), f"Unexpected status {r5.stat
 assert r5.status_code != 401, "OTP endpoint must not require API key or return 401!"
 
 # 6. Settings keys RBAC test
-# Craft a test JWT with role 'viewer' signed with random key (or anonymous)
-# Since production has secret JWT key, an unauthenticated request to settings/keys returns 401
-r6_anon = client.get("/api/v1/settings/keys")
-print(f"\n[6a] GET /api/v1/settings/keys (Anonymous): status={r6_anon.status_code}")
-assert r6_anon.status_code == 401, f"Expected 401 for anonymous settings keys, got {r6_anon.status_code}"
-
-# Try to mutate keys with invalid/viewer authorization
-r6_mutate = client.post(
+# Anonymous POST to settings keys must return 401
+r6_anon_post = client.post(
     "/api/v1/settings/keys/openai",
-    json={"api_key": "sk-fake-key-test"},
-    headers={**auth_headers, "Authorization": "Bearer invalid_or_viewer_token"},
+    json={"api_key": "sk-attempt-anon"},
+    headers=auth_headers,
 )
-print(f"[6b] POST /api/v1/settings/keys/openai (Non-admin token): status={r6_mutate.status_code}")
-assert r6_mutate.status_code in (401, 403), f"Expected 401 or 403, got {r6_mutate.status_code}"
+print(f"\n[6a] POST /api/v1/settings/keys/openai (Anonymous): status={r6_anon_post.status_code}")
+assert r6_anon_post.status_code == 401, f"Expected 401 for anonymous settings mutation, got {r6_anon_post.status_code}"
+
+# Attempt signup or login as viewer user to test authenticated-but-forbidden 403
+viewer_token = None
+viewer_username = f"prod_viewer_{int(time.time())}"
+viewer_email = f"{viewer_username}@example.com"
+r_reg = client.post(
+    "/api/v1/auth/register",
+    json={"username": viewer_username, "email": viewer_email, "password": "ViewerPass123!@#"},
+    headers=auth_headers,
+)
+if r_reg.status_code in (200, 201):
+    r_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": viewer_email, "password": "ViewerPass123!@#"},
+        headers=auth_headers,
+    )
+    if r_login.status_code == 200:
+        viewer_token = r_login.json().get("access_token")
+
+if viewer_token:
+    r6_viewer = client.post(
+        "/api/v1/settings/keys/openai",
+        json={"api_key": "sk-fake-key-test"},
+        headers={**auth_headers, "Authorization": f"Bearer {viewer_token}"},
+    )
+    print(f"[6b] POST /api/v1/settings/keys/openai (Viewer JWT): status={r6_viewer.status_code}")
+    assert r6_viewer.status_code == 403, f"Expected 403 for authenticated viewer, got {r6_viewer.status_code}"
+    print("    RBAC confirmation: Viewer role is strictly rejected with 403 FORBIDDEN!")
+else:
+    # If registration is INVITE_ONLY, test with non-admin bearer header
+    r6_mutate = client.post(
+        "/api/v1/settings/keys/openai",
+        json={"api_key": "sk-fake-key-test"},
+        headers={**auth_headers, "Authorization": "Bearer invalid_or_viewer_token"},
+    )
+    print(f"[6b] POST /api/v1/settings/keys/openai (Non-admin token): status={r6_mutate.status_code}")
+    assert r6_mutate.status_code in (401, 403), f"Expected 401 or 403, got {r6_mutate.status_code}"
+
+# 6c. Public agents catalog check (Must be 200 for anonymous visitors)
+r6_agents = client.get("/api/v1/agents")
+print(f"\n[6c] GET /api/v1/agents (Anonymous Visitor): status={r6_agents.status_code}")
+assert r6_agents.status_code == 200, f"Expected 200 for public catalog, got {r6_agents.status_code}"
+agents_payload = r6_agents.json()
+agents_list = agents_payload.get("agents", []) if isinstance(agents_payload, dict) else agents_payload
+print(f"    Public agents count: {len(agents_list)}")
+assert len(agents_list) == 25, f"Expected 25 agents, got {len(agents_list)}"
+assert "sk-" not in r6_agents.text and "secret" not in r6_agents.text.lower()
 
 # 7. Forged email webhook
 r7 = client.post(

@@ -7,6 +7,7 @@ stored vectors and queries by tenant_id, preventing cross-tenant data leakage.
 
 import json
 from unittest.mock import AsyncMock, patch
+
 import pytest
 
 from api.rag_retriever import RAGRetriever, get_rag_retriever, reset_rag_retriever
@@ -197,7 +198,8 @@ async def test_distributed_rag_fallback_to_memory_preserves_tenant():
 async def test_agent_executor_tenant_isolation_fails_closed():
     """Tool execution without a valid non-default tenant_id must raise HTTP 403."""
     from fastapi import HTTPException
-    from api.agent_executor import submit_plan, ToolPlan
+
+    from api.agent_executor import ToolPlan, submit_plan
     from api.dependencies import CurrentUser
 
     # User with empty tenant_id

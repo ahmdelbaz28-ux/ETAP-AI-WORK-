@@ -276,6 +276,7 @@ async def verify_totp(
                     raise HTTPException(
                         status_code=429,
                         detail=f"Account locked due to too many failed attempts. Try again in {remaining}s.",
+                        headers={"Retry-After": str(max(1, remaining))},
                     )
                 else:
                     # Lockout expired — clear
@@ -338,6 +339,7 @@ async def verify_totp(
                     raise HTTPException(
                         status_code=429,
                         detail="Too many failed MFA attempts. Account temporarily locked.",
+                        headers={"Retry-After": str(_LOCKOUT_DURATION)},
                     )
             # F-05 fix: return 401 + success=False on invalid code.
             # Previously returned 200 + success=True + valid=False which
@@ -431,6 +433,7 @@ async def verify_backup_code(
                     raise HTTPException(
                         status_code=429,
                         detail=f"Account locked due to too many failed attempts. Try again in {remaining}s.",
+                        headers={"Retry-After": str(max(1, remaining))},
                     )
                 else:
                     del _lockouts[target_user_id]
@@ -460,6 +463,7 @@ async def verify_backup_code(
                     raise HTTPException(
                         status_code=429,
                         detail="Too many failed MFA attempts. Account temporarily locked.",
+                        headers={"Retry-After": str(_LOCKOUT_DURATION)},
                     )
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,

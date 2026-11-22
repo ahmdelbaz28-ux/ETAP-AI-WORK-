@@ -865,10 +865,11 @@ def test_pilot_grant_concurrent_consumption_atomic(tmp_path):
     AND subsequent replay attempts are strictly rejected.
     """
     import asyncio
-    from api.approvals import compute_args_hash
-    from services.pilot_entitlements import PilotEntitlement, PilotEntitlementStore
-    from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+
     from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from api.approvals import compute_args_hash
 
     db_file = tmp_path / f"test_concurrent_{uuid.uuid4().hex[:8]}.db"
     test_engine = create_async_engine(f"sqlite+aiosqlite:///{db_file}")

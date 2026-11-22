@@ -58,14 +58,32 @@ def main():
         "Origin": BASE_URL,
     }
 
-    # Verify registration security guard: uninvited registration rejected in INVITE_ONLY mode
+    # 4b. Registration flow (adapts to REGISTRATION_MODE: OPEN creates user, INVITE_ONLY rejects)
+    new_username = f"user_{int(time.time())}"
+    new_email = f"{new_username}@example.com"
     r_reg = client.post(
         "/api/v1/auth/register",
-        json={"username": f"uninvited_{int(time.time())}", "email": "uninvited@example.com", "password": "Pass123!@#Secure"},
+        json={"username": new_username, "email": new_email, "password": "Pass123!@#Secure"},
         headers=auth_headers,
     )
-    print(f"[4b] POST /api/v1/auth/register (uninvited): status={r_reg.status_code}")
-    assert r_reg.status_code in (403, 400), f"Expected 403 for uninvited registration, got {r_reg.status_code}"
+    print(f"[4b] POST /api/v1/auth/register: status={r_reg.status_code}")
+    if r_reg.status_code in (200, 201):
+        print(f"    Registration succeeded in OPEN mode for {new_username}")
+        # Test logging in with newly registered account
+        r_new_login = client.post(
+            "/api/v1/auth/login",
+            json={"email": new_email, "password": "Pass123!@#Secure"},
+            headers=auth_headers,
+        )
+        assert r_new_login.status_code == 200, f"Login of new user failed: {r_new_login.text}"
+        new_token = r_new_login.json().get("access_token")
+        r_new_me = client.get("/api/v1/auth/me", headers={**auth_headers, "Authorization": f"Bearer {new_token}"})
+        assert r_new_me.status_code == 200
+        assert r_new_me.json().get("role") == "viewer", f"Expected viewer role, got {r_new_me.json().get('role')}"
+        print(f"    Verified newly registered user {new_username} has role viewer!")
+    else:
+        print(f"    Registration in INVITE_ONLY mode returned {r_reg.status_code} (guarded)")
+        assert r_reg.status_code in (403, 400)
 
     # Authenticate via verified staging test account
     from dotenv import load_dotenv
@@ -153,11 +171,15 @@ def main():
     assert r_forged_hook.status_code != 200, "Forged webhook must NOT be accepted"
 
     # 8. Catalog & Study run
-    r_agents = client.get("/api/v1/agents", headers=user_headers)
-    print(f"[8a] GET /api/v1/agents: status={r_agents.status_code}")
-    assert r_agents.status_code == 200
-    agents_list = r_agents.json()
+    # Anonymous catalog access (landing page link)
+    r_agents = client.get("/api/v1/agents")
+    print(f"[8a] GET /api/v1/agents (Anonymous): status={r_agents.status_code}")
+    assert r_agents.status_code == 200, f"Expected 200, got {r_agents.status_code}"
+    agents_payload = r_agents.json()
+    agents_list = agents_payload.get("agents", []) if isinstance(agents_payload, dict) else agents_payload
+    from api.shared_handlers import AGENTS
     print(f"    Available agents count: {len(agents_list)}")
+    assert len(agents_list) == len(AGENTS), f"Expected {len(AGENTS)} agents, got {len(agents_list)}"
 
     r_study = client.post(
         "/api/v1/studies/run",

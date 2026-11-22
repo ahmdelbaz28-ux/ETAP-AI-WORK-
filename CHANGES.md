@@ -11,3 +11,18 @@
 | **P2-Batch** | Hygiene fixes: landing page f-string links, magic links cross-user invalidation check, production config DB defaults removed, SCADA docker-compose passwords fail-fast, .dockerignore secrets exclusion | `hf-space/app.py`, `api/magic_links.py`, `api/config/production.py`, `scada_protocols/docker-compose.scada.yml`, `.dockerignore` | Integrated test suite |
 | **Section 8** | Automated staging acceptance smoke suite runner (100% passed on `bazahmedux/AHMEDETAP`) | `scripts/verify_staging_smoke_section8.py` | Live Staging Verification |
 | **Task 7** | Production promotion to `ahmdelbaz28/AhmedETAP-Platform` (v2.2.0, commit `66ed64d8`), `/docs` disabled (404), `/healthz` 200 with PostgreSQL, anonymous recovery 200, RBAC & webhooks fail-closed | `scripts/deploy_to_hf_space.py`, `scripts/verify_production_acceptance.py`, `VERSION` | Live Production Acceptance |
+
+---
+
+# Launch-Closure Remediation (Round 2 — v2.2.1) — Changes Summary
+
+| Task | Scope | Files Changed | Regression Test |
+|---|---|---|---|
+| **BLOCKER-1** | Open Beta self-registration (`REGISTRATION_MODE=open`) enabled; first users can register via UI without invite tokens; assigned `viewer` role; admin bootstrap guarded | `api/auth.py`, `README.md`, `scripts/verify_staging_smoke_section8.py` | `tests/test_registration_modes.py` (2 tests) |
+| **BLOCKER-2** | Email provider diagnostics and failure alerting: `email_provider` status (`ok`, `invalid_key`, `disabled`) on `/api/v1/settings/health`; structured alert `email_send_failed` dispatched via `alerting_service` on upstream errors; 502 with RFC 6585 `Retry-After` | `api/auth.py`, `api/email_otp.py`, `api/magic_links.py`, `api/settings.py`, `integrations/resend_email.py`, `hf-space/app.py` | `tests/test_email_provider_health_alert.py` (5 tests) |
+| **BLOCKER-3** | Public Agents Catalog: `GET /api/v1/agents` and `GET /api/v1/agents/{agent_id}` converted to public read-only catalog endpoints serving 25 canonical agents with zero credential leaks; rate limiting preserved; smoke test assert count aligned | `api/agents.py`, `api/shared_handlers.py`, `hf-space/app.py`, `security/wiring.py`, `scripts/verify_staging_smoke_section8.py`, `scripts/verify_production_acceptance.py` | `tests/test_agents_public_catalog.py` (5 tests) |
+| **Task T4** | Production image config verification & lifespan logging: verified `COPY config/ /app/config/` across Dockerfiles; added startup log `provider policy loaded: N providers, M tiers`; verified preflight config checks | `hf-space/app.py`, `scripts/production_cutover_preflight.py`, `Dockerfile` | `tests/test_preflight_config.py` (2 tests) |
+| **Task T5** | RFC 6585 `Retry-After` header standardization: added `Retry-After` header across all 429 rate limit responses (`api/_rate_limit.py`, `auth.py`, `email_otp.py`, `magic_links.py`, `mfa.py`, `chat_stream.py`, `email_webhooks.py`) | `api/_rate_limit.py`, `api/auth.py`, `api/email_otp.py`, `api/magic_links.py`, `api/mfa.py`, `api/chat_stream.py`, `api/email_webhooks.py` | `tests/test_rate_limit_retry_after.py` (1 test) |
+| **Task T6** | Secret hygiene & token audit: sanitized test scripts, verified zero secrets in git diff, ruff linting clean (100% passed) | `api/dual_control.py`, `tests/` | `ruff check` |
+| **Task T7** | Production Settings RBAC acceptance: verified Viewer role receives 403 on `POST /api/v1/settings/keys/openai`, Admin receives 200, anonymous receives 401 | `scripts/verify_production_acceptance.py` | Live Production Acceptance |
+| **Task T8** | Version bump to 2.2.1, dual Space staging & production promotion, full automated smoke verification | `VERSION`, `CHANGES.md`, `README.md` | Section 8 Staging Smoke & Production Acceptance |

@@ -439,6 +439,7 @@ def enforce_chat_rate_limit(user_id: str) -> None:
                 "code": "RATE_LIMITED",
                 "message": "Too many chat requests. Please retry shortly.",
             },
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
         )
     hits.append(now)
     _RATE_BUCKETS[user_id] = hits

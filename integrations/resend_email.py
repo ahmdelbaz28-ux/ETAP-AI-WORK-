@@ -200,14 +200,23 @@ class _RateLimiter:
 class ResendEmailClient:
     """Async Resend email client."""
 
-    def __init__(self) -> None:
-        self._api_key: str | None = None
-        self._from_email: str = DEFAULT_FROM_EMAIL
-        self._from_name: str = DEFAULT_FROM_NAME
-        self._reply_to: str | None = None
-        self._timeout: float = 15.0
-        self._max_retries: int = 3
-        self._enabled: bool | None = None
+    def __init__(
+        self,
+        api_key: str | None = None,
+        from_email: str | None = None,
+        from_name: str | None = None,
+        reply_to: str | None = None,
+        timeout: float | None = None,
+        max_retries: int | None = None,
+        enabled: bool | None = None,
+    ) -> None:
+        self._api_key: str | None = api_key
+        self._from_email: str = from_email or DEFAULT_FROM_EMAIL
+        self._from_name: str = from_name or DEFAULT_FROM_NAME
+        self._reply_to: str | None = reply_to
+        self._timeout: float = timeout if timeout is not None else 15.0
+        self._max_retries: int = max_retries if max_retries is not None else 3
+        self._enabled: bool | None = enabled
         self._rate_limiter = _RateLimiter()
 
     # -- Configuration ---------------------------------------------------
@@ -508,6 +517,44 @@ class ResendEmailClient:
             raw_response=last_body,
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
+
+    async def check_health(self) -> dict[str, str]:
+        """Check email provider status without sending an email (diagnostics).
+
+        Returns:
+            dict with 'status': 'ok' | 'invalid_key' | 'disabled' | 'error'
+        """
+        if not self.is_enabled:
+            return {
+                "status": "disabled",
+                "provider": "resend",
+                "details": "RESEND_API_KEY not configured or Resend disabled",
+            }
+
+        try:
+            import httpx
+
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(
+                    "https://api.resend.com/api-keys",
+                    headers={"Authorization": f"Bearer {self._api_key}"},
+                )
+                if resp.status_code == 200:
+                    return {"status": "ok", "provider": "resend", "details": "API key valid"}
+                elif resp.status_code in (400, 401, 403):
+                    return {
+                        "status": "invalid_key",
+                        "provider": "resend",
+                        "details": "API key rejected by Resend",
+                    }
+                else:
+                    return {
+                        "status": "error",
+                        "provider": "resend",
+                        "details": f"HTTP {resp.status_code}",
+                    }
+        except Exception as exc:
+            return {"status": "error", "provider": "resend", "details": str(exc)}
 
 
 # ---------------------------------------------------------------------------

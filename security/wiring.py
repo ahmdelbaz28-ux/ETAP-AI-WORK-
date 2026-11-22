@@ -317,10 +317,43 @@ def _register_abac_middleware(app: Any, enabled: bool) -> None:
             raise RuntimeError("Starlette is required to register ABACMiddleware in production/staging")
         return
     try:
+        from api.shared_handlers import AUTH_PUBLIC_PATHS, PUBLIC_PATHS
         from security.abac import ABACMiddleware  # type: ignore
 
-        app.add_middleware(ABACMiddleware)
-        logger.info("✅ ABACMiddleware registered")
+        all_public = sorted(
+            list(
+                PUBLIC_PATHS
+                | AUTH_PUBLIC_PATHS
+                | {
+                    "/",
+                    "/health",
+                    "/healthz",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                    "/api/health",
+                    "/api/v1/version",
+                    "/api/v1/info",
+                    "/api/v1/csrf",
+                    "/api/v1/csrf/token",
+                    "/api/v1/auth",
+                    "/api/v1/email/webhooks",
+                    "/api/v1/webhooks",
+                    "/assets",
+                    "/static",
+                    "/favicon",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
+                    "/api/v1/agents",
+                }
+            )
+        )
+        app.add_middleware(ABACMiddleware, public_paths=all_public)
+        logger.info("✅ ABACMiddleware registered with canonical public paths")
     except ImportError as exc:
         logger.error("❌ ABACMiddleware not available: %s", exc)
         if _is_hardened_environment():

@@ -27,6 +27,7 @@ if _HF_DIR not in sys.path:
     sys.path.insert(0, _HF_DIR)
 
 import app as hf_module
+
 from api.auth import AuthService, User, _hash_password
 from api.csrf import generate_csrf_token
 from api.database import async_session_factory, init_db
