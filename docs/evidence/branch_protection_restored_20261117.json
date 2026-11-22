@@ -1,0 +1,41 @@
+{
+  "attempted_at": "2026-11-17T14:14:18Z",
+  "repository": "ahmdelbaz28-ux/ETAP-AI-WORK-",
+  "branch": "main",
+  "endpoint": "https://api.github.com/repos/ahmdelbaz28-ux/ETAP-AI-WORK-/branches/main/protection",
+  "http_method": "PUT",
+  "requested_configuration": {
+    "required_status_checks": {
+      "strict": true,
+      "contexts": [
+        "CI Success",
+        "Lint",
+        "Build",
+        "gitleaks"
+      ]
+    },
+    "enforce_admins": true,
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": true,
+      "require_code_owner_reviews": false,
+      "required_approving_review_count": 1
+    },
+    "restrictions": null
+  },
+  "response": {
+    "status_code": 403,
+    "body": {
+      "message": "Upgrade to GitHub Pro or make this repository public to enable this feature.",
+      "documentation_url": "https://docs.github.com/rest/branches/branch-protection#update-branch-protection",
+      "status": "403"
+    }
+  },
+  "root_cause_analysis": "GitHub platform restriction: branch protection and ruleset enforcement on private repositories is gated by GitHub Pro/Team/Enterprise plans. The repository is private under a GitHub Free personal account.",
+  "governance_classification": "OWNER_ACTION_REQUIRED",
+  "exception_tracking": "CI_GATE_EXCEPTIONS.md (EXC-014)",
+  "local_safeguards": [
+    "Pre-push hook in .claude/hooks/block-dangerous-git.ps1 strictly blocks direct pushes to main.",
+    "PR #722 remains OPEN and UNMERGED per strict governance policy G1/G2.",
+    "Release gate status marked as APPROVED_WITH_OWNER_WAIVERS pending GitHub plan upgrade."
+  ]
+}

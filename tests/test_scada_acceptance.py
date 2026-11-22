@@ -10,6 +10,8 @@ Validates:
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from core.exceptions import SpecializedExecutionUnavailableError

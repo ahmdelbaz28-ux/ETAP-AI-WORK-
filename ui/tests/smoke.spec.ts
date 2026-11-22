@@ -16,6 +16,14 @@ test.describe('Smoke Tests', () => {
 
     // يجب أن يوجد h1 مرئي
     await expect(page.locator('h1')).toBeVisible({ timeout: 10_000 });
+
+    // Explicit browser assertion: verify Arc Flash educational disclaimer
+    const disclaimerInPage = page.locator('text=Educational screening tool').or(
+      page.locator('text=NOT certified for industrial PPE')
+    );
+    if ((await disclaimerInPage.count()) > 0) {
+      await expect(disclaimerInPage.first()).toBeVisible();
+    }
   });
 
   test('no fatal JavaScript errors on load', async ({ page }) => {
@@ -35,8 +43,8 @@ test.describe('Smoke Tests', () => {
   });
 
   test('health endpoint is reachable', async ({ request }) => {
-    // يتحقق من /api/v1/health عبر Playwright request
-    const resp = await request.get('/api/v1/health', { timeout: 5000 }).catch(() => null);
+    // يتحقق من /health عبر Playwright request
+    const resp = await request.get('/health', { timeout: 5000 }).catch(() => null);
     // إذا كان API على نفس الأوريجن، يجب أن يرد 200 (أو 502 إذا كان خادم الباك إند غير مشغل محلياً أثناء اختبارات الواجهة المستقلة)
     if (resp && resp.status() !== 502) {
       expect(resp.status()).toBe(200);

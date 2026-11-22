@@ -67,6 +67,25 @@ const PRIVATE_IP_PATTERNS = [
   /^fd/, // IPv6 unique-local
 ];
 
+const VALID_ENVIRONMENTS = new Set([
+  "production", "prod", "prd",
+  "staging", "stage", "stg",
+  "development", "dev", "test"
+]);
+
+function isProductionEnv() {
+  const rawEnv = (process.env.VERCEL_ENV || process.env.ENVIRONMENT || process.env.ENV || process.env.NODE_ENV || "").toLowerCase().trim();
+  if (!rawEnv) {
+    // Fail-closed: missing environment variable must be treated as production
+    return true;
+  }
+  if (!VALID_ENVIRONMENTS.has(rawEnv)) {
+    // Fail-closed: unrecognized environment variable must be treated as production
+    return true;
+  }
+  return rawEnv !== "development" && rawEnv !== "dev" && rawEnv !== "test";
+}
+
 /**
  * Validate the endpoint URL against the allowlist and block private IPs.
  * Returns { valid: true } or { valid: false, reason: string }.
@@ -83,8 +102,7 @@ function validateEndpoint(endpoint) {
   }
 
   // Only HTTPS allowed (HTTP only in non-production for localhost)
-  const isProd =
-    (process.env.ENVIRONMENT || process.env.ENV || "development").toLowerCase() !== "development";
+  const isProd = isProductionEnv();
   if (url.protocol !== "https:") {
     if (
       url.protocol === "http:" &&
@@ -109,10 +127,11 @@ function validateEndpoint(endpoint) {
     }
   }
 
-  // Check against allowlist
+  // Check against allowlist with strict DNS label boundaries
   const isAllowed = ALLOWED_LLM_DOMAINS.some((domain) => {
     if (domain.startsWith("*.")) {
-      return hostname.endsWith(domain.slice(2)) || hostname === domain.slice(2);
+      const suffix = domain.slice(2);
+      return hostname === suffix || hostname.endsWith("." + suffix);
     }
     return hostname === domain;
   });
@@ -186,6 +205,7 @@ async function handleStreamingMode(res, endpoint, headers, requestBody) {
     method: "POST",
     headers,
     body: requestBody,
+    redirect: "manual",
   });
 
   if (!response.ok) {
@@ -229,6 +249,7 @@ async function handleNonStreamingMode(res, endpoint, headers, requestBody) {
     method: "POST",
     headers,
     body: requestBody,
+    redirect: "manual",
   });
 
   const responseText = await response.text();
@@ -244,19 +265,31 @@ async function handleNonStreamingMode(res, endpoint, headers, requestBody) {
 }
 
 export default async function handler(req, res) {
-  // SECURITY: Restrict CORS to same-origin (was "*" — allowed any website to use the proxy)
-  const allowedOrigin = process.env.LLM_PROXY_ALLOWED_ORIGIN || "";
-  const requestOrigin = req.headers.origin || "";
-  // In production, only allow the configured origin. In development, allow all.
-  const isProd =
-    (process.env.ENVIRONMENT || process.env.ENV || "development").toLowerCase() !== "development";
-  if (isProd && allowedOrigin && requestOrigin !== allowedOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  // SECURITY: Restrict CORS to authorized origins (fail closed in production)
+  const allowedOriginsStr = process.env.LLM_PROXY_ALLOWED_ORIGIN || process.env.ALLOWED_ORIGINS || "";
+  const allowedOrigins = allowedOriginsStr.split(",").map(o => o.trim()).filter(Boolean);
+  const requestOrigin = (req.headers.origin || "").trim();
+  const isProd = isProductionEnv();
+
+  let matchedOrigin = "";
+  if (!isProd) {
+    matchedOrigin = requestOrigin || "*";
+  } else if (allowedOrigins.length > 0) {
+    if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+      matchedOrigin = requestOrigin;
+    } else {
+      return res.status(403).json({ error: "Origin not allowed by CORS policy" });
+    }
   } else {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+    return res.status(403).json({ error: "CORS policy not configured for production" });
+  }
+
+  if (matchedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", matchedOrigin);
+    res.setHeader("Vary", "Origin");
   }
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();

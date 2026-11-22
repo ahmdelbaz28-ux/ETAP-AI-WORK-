@@ -205,11 +205,12 @@ async def test_distributed_rag_retriever_fallback_mode():
     summary = {"study_type": "load_flow", "converged": True, "v_min": 0.96}
     metadata = {"agent_handle": "load_flow_agent", "project": "Expansion"}
 
-    await rag.index_result(result_id, summary, metadata)
+    await rag.index_result(result_id, summary, metadata, tenant_id="tenant-test")
 
     retrieved = await rag.retrieve(
         query="Expansion load flow converged",
         agent_handle="load_flow_agent",
+        tenant_id="tenant-test",
     )
     assert len(retrieved) >= 1
     assert retrieved[0].result_id == result_id
@@ -235,13 +236,15 @@ async def test_distributed_rag_retriever_mock_redis():
     with patch("api.rag_retriever_redis.get_redis", return_value=mock_redis):
         rag = DistributedRAGRetriever(similarity_threshold=0.1)
         results = await rag.retrieve(
-            query="short circuit fault", agent_handle="short_circuit_agent"
+            query="short circuit fault",
+            agent_handle="short_circuit_agent",
+            tenant_id="tenant-test",
         )
         assert len(results) >= 1
         assert results[0].result_id == "sc_001"
         assert results[0].summary["ik_ss_ka"] == 25.4
 
-        await rag.index_result("sc_002", {"study_type": "short_circuit"})
+        await rag.index_result("sc_002", {"study_type": "short_circuit"}, tenant_id="tenant-test")
         assert mock_redis.hset.called
 
 

@@ -1,0 +1,39 @@
+{
+  "verified_at": "2026-11-19T08:42:54.956054+00:00",
+  "status": "PASS",
+  "alembic_version_column": {
+    "column_name": "version_num",
+    "data_type": "character varying",
+    "character_maximum_length": 64,
+    "capacity_sufficient_for_64char_revisions": true
+  },
+  "alembic_versions": [
+    "023_add_dual_control_audit_events_table"
+  ],
+  "migration_022_applied": true,
+  "migration_023_applied": true,
+  "pilot_entitlements_constraints": [
+    "chk_pilot_grant_expiry",
+    "chk_pilot_grant_user_nonempty",
+    "chk_pilot_grant_tenant_nonempty",
+    "chk_pilot_grant_cap_nonempty",
+    "pilot_entitlements_pkey",
+    "uq_pilot_entitlements_approval_ref"
+  ],
+  "pilot_entitlements_unique_approval_ref": true,
+  "unique_approval_ref_constraint_present": true,
+  "dual_control_audit_events_table_exists": true,
+  "dual_control_audit_events_columns": [
+    "event_id",
+    "request_id",
+    "tenant_id",
+    "event_type",
+    "actor_user_id",
+    "actor_role",
+    "timestamp",
+    "previous_hash",
+    "event_hash",
+    "details"
+  ],
+  "dual_control_audit_events_schema_complete": true
+}

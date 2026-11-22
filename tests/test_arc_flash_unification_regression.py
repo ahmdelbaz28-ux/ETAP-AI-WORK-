@@ -349,8 +349,10 @@ class TestArcFlashUnification:
 
     def test_study_executor_missing_electrode_config_fails_closed(self):
         """StudyExecutor._dispatch must reject arc flash without electrode_config (no silent VCB)."""
+        from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
         executor = StudyExecutor()
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",
@@ -366,12 +368,15 @@ class TestArcFlashUnification:
                     "enclosure_height_mm": 508.0,
                     "enclosure_depth_mm": 508.0,
                 },
+                execution_context=ctx,
             )
 
     def test_study_executor_missing_box_dims_fails_closed(self):
         """StudyExecutor._dispatch must reject box enclosure without dimensions (no silent 508mm)."""
+        from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
         executor = StudyExecutor()
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",
@@ -385,6 +390,7 @@ class TestArcFlashUnification:
                     "electrode_config": "VCB",
                     "enclosure_type": "box",
                 },
+                execution_context=ctx,
             )
 
     def test_study_service_missing_electrode_config_fails_closed(self):
@@ -506,3 +512,100 @@ class TestArcFlashUnification:
                 electrode_config="VCB",
                 gap_mm=2.0,  # Below 6.35 mm minimum for LV
             )
+
+    def test_arc_flash_provenance_fails_closed_in_production_without_key(self, monkeypatch):
+        """In production environment, compute_arc_flash_provenance must fail closed if ARC_FLASH_SIGNING_KEY is absent."""
+        from fault_analysis.arc_flash_engine import compute_arc_flash_provenance
+
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("APP_ENV", "production")
+        monkeypatch.delenv("ARC_FLASH_SIGNING_KEY", raising=False)
+
+        with pytest.raises(ValueError, match="ARC_FLASH_SIGNING_KEY must be configured"):
+            compute_arc_flash_provenance(
+                model_type="ieee1584_2018",
+                compliance="IEEE 1584-2018",
+                incident_energy=5.2,
+                voltage_kv=0.48,
+                bolted_fault_ka=25.0,
+                working_distance_mm=457.0,
+                ppe_level="Category 2",
+                arc_duration_sec=0.1,
+            )
+
+    def test_arc_flash_provenance_fails_closed_in_staging_without_key(self, monkeypatch):
+        """In staging environment, compute_arc_flash_provenance must fail closed if ARC_FLASH_SIGNING_KEY is absent."""
+        from fault_analysis.arc_flash_engine import compute_arc_flash_provenance
+
+        monkeypatch.setenv("ENVIRONMENT", "staging")
+        monkeypatch.setenv("ENV", "staging")
+        monkeypatch.setenv("APP_ENV", "staging")
+        monkeypatch.delenv("ARC_FLASH_SIGNING_KEY", raising=False)
+
+        with pytest.raises(ValueError, match="ARC_FLASH_SIGNING_KEY must be configured"):
+            compute_arc_flash_provenance(
+                model_type="ieee1584_2018",
+                compliance="IEEE 1584-2018",
+                incident_energy=5.2,
+                voltage_kv=0.48,
+                bolted_fault_ka=25.0,
+                working_distance_mm=457.0,
+                ppe_level="Category 2",
+                arc_duration_sec=0.1,
+            )
+
+    def test_arc_flash_provenance_fails_closed_in_development_without_key(self, monkeypatch):
+        """In development environment, no static fallback key is allowed — must fail closed if ARC_FLASH_SIGNING_KEY is absent."""
+        from fault_analysis.arc_flash_engine import compute_arc_flash_provenance
+
+        monkeypatch.setenv("ENVIRONMENT", "development")
+        monkeypatch.setenv("ENV", "development")
+        monkeypatch.setenv("APP_ENV", "development")
+        monkeypatch.delenv("ARC_FLASH_SIGNING_KEY", raising=False)
+
+        with pytest.raises(ValueError, match="ARC_FLASH_SIGNING_KEY must be configured"):
+            compute_arc_flash_provenance(
+                model_type="ieee1584_2018",
+                compliance="IEEE 1584-2018",
+                incident_energy=5.2,
+                voltage_kv=0.48,
+                bolted_fault_ka=25.0,
+                working_distance_mm=457.0,
+                ppe_level="Category 2",
+                arc_duration_sec=0.1,
+            )
+
+    def test_arc_flash_provenance_succeeds_with_configured_key(self, monkeypatch):
+        """When ARC_FLASH_SIGNING_KEY is provided in production/staging, provenance is calculated deterministically."""
+        from fault_analysis.arc_flash_engine import compute_arc_flash_provenance
+
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("APP_ENV", "production")
+        monkeypatch.setenv("ARC_FLASH_SIGNING_KEY", "test-provenance-key-super-secure-12345")
+
+        prov1 = compute_arc_flash_provenance(
+            model_type="ieee1584_2018",
+            compliance="IEEE 1584-2018",
+            incident_energy=5.2,
+            voltage_kv=0.48,
+            bolted_fault_ka=25.0,
+            working_distance_mm=457.0,
+            ppe_level="Category 2",
+            arc_duration_sec=0.1,
+        )
+        assert len(prov1) == 64
+        # Deterministic
+        prov2 = compute_arc_flash_provenance(
+            model_type="ieee1584_2018",
+            compliance="IEEE 1584-2018",
+            incident_energy=5.2,
+            voltage_kv=0.48,
+            bolted_fault_ka=25.0,
+            working_distance_mm=457.0,
+            ppe_level="Category 2",
+            arc_duration_sec=0.1,
+        )
+        assert prov1 == prov2
+

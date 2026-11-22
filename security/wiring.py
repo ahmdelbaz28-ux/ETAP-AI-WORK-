@@ -80,19 +80,30 @@ if _HAS_STARLETTE:
                     logger.error("Failed to import RASPEngine: %s", exc)
                     engine = None
             self.engine = engine
-            self._public_paths = public_paths or [
-                "/health",
-                "/health/deep",
-                "/ready",
-                "/docs",
-                "/redoc",
-                "/openapi.json",
-                "/api/v1/docs",
-                "/api/v1/redoc",
-                "/api/v1/openapi.json",
-                "/metrics",
-                "/prometheus",
-            ]
+            if public_paths:
+                self._public_paths = list(public_paths)
+            else:
+                from api.environment import is_production_environment
+
+                base_paths = [
+                    "/health",
+                    "/health/deep",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
+                ]
+                if not is_production_environment():
+                    base_paths.extend([
+                        "/metrics",
+                        "/prometheus",
+                    ])
+                self._public_paths = base_paths
 
         def _extract_multipart_boundary(self, content_type: str) -> bytes | None:
             """Extract boundary bytes from multipart Content-Type header."""
@@ -270,42 +281,93 @@ def _filter_safe_headers(headers: Any) -> dict[str, str]:
     }
 
 
+def _is_hardened_environment() -> bool:
+    try:
+        from api.environment import _PROD_ENVIRONMENTS, get_environment
+
+        return get_environment() in _PROD_ENVIRONMENTS
+    except Exception:
+        env = (os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or "").strip().lower()
+        return env in ("production", "staging", "prod", "stage", "stg", "prd")
+
+
 def _register_rasp_middleware(app: Any, enabled: bool) -> None:
-    if not (enabled and _HAS_STARLETTE):
+    if not enabled:
+        return
+    if not _HAS_STARLETTE:
+        if _is_hardened_environment():
+            raise RuntimeError("Starlette is required to register RASPMiddleware in production/staging")
         return
     try:
         app.add_middleware(RASPMiddleware)
         logger.info("✅ RASPMiddleware registered")
     except Exception as exc:
         logger.error("❌ Failed to register RASPMiddleware: %s", exc)
-        if os.environ.get("ENVIRONMENT") == "production":
+        if _is_hardened_environment():
             raise RuntimeError(
-                f"RASP middleware registration failed in production: {exc}"
+                f"RASP middleware registration failed in production/staging: {exc}"
             ) from exc
 
 
 def _register_abac_middleware(app: Any, enabled: bool) -> None:
-    if not (enabled and _HAS_STARLETTE):
+    if not enabled:
+        return
+    if not _HAS_STARLETTE:
+        if _is_hardened_environment():
+            raise RuntimeError("Starlette is required to register ABACMiddleware in production/staging")
         return
     try:
+        from api.shared_handlers import AUTH_PUBLIC_PATHS, PUBLIC_PATHS
         from security.abac import ABACMiddleware  # type: ignore
 
-        app.add_middleware(ABACMiddleware)
-        logger.info("✅ ABACMiddleware registered")
+        all_public = sorted(
+            list(
+                PUBLIC_PATHS
+                | AUTH_PUBLIC_PATHS
+                | {
+                    "/",
+                    "/health",
+                    "/healthz",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                    "/api/health",
+                    "/api/v1/version",
+                    "/api/v1/info",
+                    "/api/v1/csrf",
+                    "/api/v1/csrf/token",
+                    "/api/v1/auth",
+                    "/api/v1/email/webhooks",
+                    "/api/v1/webhooks",
+                    "/assets",
+                    "/static",
+                    "/favicon",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
+                    "/api/v1/agents",
+                }
+            )
+        )
+        app.add_middleware(ABACMiddleware, public_paths=all_public)
+        logger.info("✅ ABACMiddleware registered with canonical public paths")
     except ImportError as exc:
         logger.error("❌ ABACMiddleware not available: %s", exc)
-        if os.environ.get("ENVIRONMENT") == "production":
-            raise RuntimeError(f"ABAC middleware not available in production: {exc}") from exc
+        if _is_hardened_environment():
+            raise RuntimeError(f"ABAC middleware not available in production/staging: {exc}") from exc
     except Exception as exc:
         logger.error("❌ Failed to register ABACMiddleware: %s", exc)
-        if os.environ.get("ENVIRONMENT") == "production":
-            raise
+        if _is_hardened_environment():
+            raise RuntimeError(f"ABAC middleware registration failed in production/staging: {exc}") from exc
 
 
 def _verify_production_middleware(
     middleware_names: list[str], rasp_enabled: bool, abac_enabled: bool
 ) -> None:
-    if os.environ.get("ENVIRONMENT") != "production":
+    if not _is_hardened_environment():
         return
     required = []
     if rasp_enabled:
@@ -316,11 +378,11 @@ def _verify_production_middleware(
     for req in required:
         if req not in middleware_names:
             raise RuntimeError(
-                f"Required middleware {req} is not registered in production. "
+                f"Required middleware {req} is not registered in production/staging. "
                 f"Registered: {middleware_names}"
             )
 
-    logger.info("✅ All required production middleware verified")
+    logger.info("✅ All required production/staging middleware verified")
 
 
 # ─── Install Function ─────────────────────────────────────────────
@@ -330,18 +392,16 @@ def install_security_middleware(app: Any) -> None:
     """
     تسجيل كل middleware الأمني على FastAPI app.
 
-    Middleware المسجَّلة (بالترتيب من outer إلى inner):
-        1. RASPMiddleware — Runtime Application Self-Protection
-        2. ABACMiddleware — Attribute-Based Access Control
-        3. BodySizeLimitMiddleware — (already registered in api/routes.py)
-        4. CORSMiddleware — (already registered in api/routes.py)
-
     Environment variables:
         RASP_ENABLED: "true" (default) — تفعيل RASP
         ABAC_ENABLED: "true" (default) — تفعيل ABAC
     """
     rasp_enabled = os.environ.get("RASP_ENABLED", "true").lower() == "true"
     abac_enabled = os.environ.get("ABAC_ENABLED", "true").lower() == "true"
+    if _is_hardened_environment():
+        # In hardened environments (production, staging), RASP and ABAC cannot be disabled via config
+        rasp_enabled = True
+        abac_enabled = True
 
     _register_rasp_middleware(app, rasp_enabled)
     _register_abac_middleware(app, abac_enabled)
@@ -353,21 +413,46 @@ def install_security_middleware(app: Any) -> None:
 
 def verify_security_wiring(app: Any) -> dict[str, Any]:
     """
-    التحقق من أن كل middleware الأمني مسجَّل.
+    التحقق من أن كل middleware الأمني مسجَّل بالترتيب الصحيح.
 
     Returns:
-        dict mapping middleware name → is_registered + total count.
+        dict mapping middleware name → is_registered + total count + cors_outermost.
     """
     middleware_names = [m.cls.__name__ for m in app.user_middleware]
+    cors_present = "CORSMiddleware" in middleware_names
+    abac_present = "ABACMiddleware" in middleware_names
+    rasp_present = "RASPMiddleware" in middleware_names
 
-    return {
-        "RASPMiddleware": "RASPMiddleware" in middleware_names,
-        "ABACMiddleware": "ABACMiddleware" in middleware_names,
+    # In Starlette, user_middleware is stored in reverse execution order (insert(0)).
+    # Lower index means added later, thus executed first on inbound requests (outermost).
+    cors_outermost = False
+    if cors_present:
+        cors_idx = middleware_names.index("CORSMiddleware")
+        abac_ok = (not abac_present) or (cors_idx < middleware_names.index("ABACMiddleware"))
+        rasp_ok = (not rasp_present) or (cors_idx < middleware_names.index("RASPMiddleware"))
+        cors_outermost = abac_ok and rasp_ok
+
+    result = {
+        "RASPMiddleware": rasp_present,
+        "ABACMiddleware": abac_present,
         "BodySizeLimitMiddleware": any("BodySize" in name for name in middleware_names),
-        "CORSMiddleware": "CORSMiddleware" in middleware_names,
+        "CORSMiddleware": cors_present,
+        "cors_outermost": cors_outermost,
         "total_count": len(middleware_names),
         "all_names": middleware_names,
     }
+
+    if _is_hardened_environment():
+        if not cors_present:
+            raise RuntimeError(f"CORSMiddleware is required in production/staging but missing: {middleware_names}")
+        if not rasp_present:
+            raise RuntimeError(f"RASPMiddleware is required in production/staging but missing: {middleware_names}")
+        if not abac_present:
+            raise RuntimeError(f"ABACMiddleware is required in production/staging but missing: {middleware_names}")
+        if not cors_outermost:
+            raise RuntimeError(f"CORSMiddleware must be the outermost layer wrapping ABAC and RASP: {middleware_names}")
+
+    return result
 
 
 __all__ = [

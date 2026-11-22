@@ -17,7 +17,7 @@ export const run_node = createTool({
     'Use for JSON transformation, math calculations, and string manipulation. ' +
     'No I/O, no network, no filesystem, no require/import — only pure JS builtins (Math, JSON, Array, etc.).',
   inputSchema: z.object({
-    code: z.string().describe('The JavaScript code to execute'),
+    code: z.string().max(10000).describe('The JavaScript code to execute'),
   }),
   execute: async ({ code }: { code: string }) => {
     const result = await runNode(code);

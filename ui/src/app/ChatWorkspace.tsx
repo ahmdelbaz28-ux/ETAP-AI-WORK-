@@ -4,6 +4,7 @@ import {
   Bot,
   Download,
   History,
+  LogOut,
   Plus,
   Settings as CogIcon,
   Sliders,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../hooks/useAuth";
 import { ActionCard } from "../components/cards/ActionCard";
 import { ApprovalCard } from "../components/cards/ApprovalCard";
 import { DecisionCard } from "../components/cards/DecisionCard";
@@ -111,6 +113,7 @@ function SessionFeed() {
 export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.language === "ar";
+  const { user, logout } = useAuth();
 
   const connectSession = useChatStore((s) => s.connectSession);
   const disconnectSession = useChatStore((s) => s.disconnectSession);
@@ -267,6 +270,51 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
               </span>
             )}
           </button>
+
+          {/* Controlled Limited Beta Capacity Badge */}
+          <div
+            className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-400 font-mono"
+            data-testid="beta-capacity-badge"
+            title="Controlled Limited Beta: Shared concurrency limit of up to 8 calculations"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span>Controlled Limited Beta — Up to 8 concurrent engineering calculations</span>
+          </div>
+
+          {/* Customer Support Channel */}
+          <a
+            href="mailto:ahmdelbaz28@gmail.com"
+            className="hidden xl:inline text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors px-1"
+            data-testid="support-channel-link"
+            title="Customer Support Channel"
+          >
+            Support
+          </a>
+
+          {/* User Profile & Logout Button */}
+          {user && (
+            <div
+              className="flex items-center gap-1.5 sm:gap-2 pl-2 border-l border-[var(--border-primary)]"
+              data-testid="user-profile-badge"
+            >
+              <span
+                className="hidden xl:inline text-xs font-medium text-[var(--text-primary)] max-w-[120px] truncate"
+                title={user.email}
+              >
+                {user.name || user.email}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={LogOut}
+                onClick={logout}
+                data-testid="chat-logout-btn"
+                title={t("auth.logout", "Log out")}
+              >
+                <span className="hidden sm:inline">{t("auth.logout", "Log out")}</span>
+              </Button>
+            </div>
+          )}
 
           {onExitToLegacy && (
             <Button

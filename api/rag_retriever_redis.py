@@ -87,10 +87,15 @@ class DistributedRAGRetriever:
         result_id: str,
         summary: Dict[str, Any],
         metadata: Optional[Dict[str, Any]] = None,
+        tenant_id: Optional[str] = None,
     ) -> None:
         if not result_id:
             return
         meta = metadata or {}
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant or effective_tenant.lower() == "default":
+            raise ValueError(f"Valid, non-default tenant_id is required for RAG index (got {tenant_id!r})")
+
         agent_handle = str(meta.get("agent_handle") or meta.get("study_type") or "").strip().lower()
 
         text_corpus = (
@@ -99,6 +104,7 @@ class DistributedRAGRetriever:
         tokens = self._extract_tokens(text_corpus)
         emb = self._embed(tokens)
 
+        redis_key = f"{self.namespace}:{effective_tenant}:index"
         try:
             r = await get_redis()
             if r is None:
@@ -111,15 +117,19 @@ class DistributedRAGRetriever:
                 "tokens_set": list(set(tokens)),
                 "embedding": emb.tolist(),
                 "indexed_at": time.time(),
+                "tenant_id": effective_tenant,
             }
-            await r.hset(f"{self.namespace}:index", result_id, json.dumps(entry))
+            await r.hset(redis_key, result_id, json.dumps(entry))
         except Exception as exc:
             logger.debug("Redis RAG index_result failed, falling back to memory: %s", exc)
-            await _get_in_memory_rag().index_result(result_id, summary, metadata)
+            await _get_in_memory_rag().index_result(
+                result_id, summary, metadata, tenant_id=effective_tenant
+            )
 
     async def _scan_matching_entries(
         self,
         r: Any,
+        redis_key: str,
         q_tokens: List[str],
         q_emb: np.ndarray,
         norm_handle: str,
@@ -129,7 +139,7 @@ class DistributedRAGRetriever:
         cursor = 0
 
         while True:
-            cursor, data = await r.hscan(f"{self.namespace}:index", cursor=cursor, count=100)
+            cursor, data = await r.hscan(redis_key, cursor=cursor, count=100)
             items: List[Tuple[str, str]] = []
             if isinstance(data, dict):
                 items = list(data.items())
@@ -138,7 +148,7 @@ class DistributedRAGRetriever:
                     items = [(k, v) for k, v in data]
                 else:
                     for k in data:
-                        val = await r.hget(f"{self.namespace}:index", k)
+                        val = await r.hget(redis_key, k)
                         if val:
                             items.append((k, val))
 
@@ -178,7 +188,12 @@ class DistributedRAGRetriever:
         query: str,
         system_context: Optional[Dict[str, Any]] = None,
         agent_handle: str = "unknown",
+        tenant_id: Optional[str] = None,
     ) -> List[RAGResult]:
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant or effective_tenant.lower() == "default":
+            raise ValueError(f"Valid, non-default tenant_id is required for RAG retrieval (got {tenant_id!r})")
+
         start_time = time.time()
         norm_handle = agent_handle.strip().lower()
         context_str = json.dumps(system_context or {}, default=str)
@@ -186,21 +201,23 @@ class DistributedRAGRetriever:
         q_tokens = self._extract_tokens(search_text)
         q_emb = self._embed(q_tokens)
 
+        redis_key = f"{self.namespace}:{effective_tenant}:index"
         try:
             r = await get_redis()
             if r is None:
                 raise ConnectionError("Redis client is unavailable")
 
-            matches = await self._scan_matching_entries(r, q_tokens, q_emb, norm_handle)
+            matches = await self._scan_matching_entries(r, redis_key, q_tokens, q_emb, norm_handle)
 
             matches.sort(key=lambda x: x.similarity, reverse=True)
             results = matches[: self.top_k]
 
             elapsed_ms = (time.time() - start_time) * 1000.0
             logger.debug(
-                "Distributed RAG retrieved %d items for %s in %.2fms",
+                "Distributed RAG retrieved %d items for %s (tenant: %s) in %.2fms",
                 len(results),
                 norm_handle,
+                effective_tenant,
                 elapsed_ms,
             )
 
@@ -210,16 +227,22 @@ class DistributedRAGRetriever:
             return results
         except Exception as exc:
             logger.debug("Redis RAG retrieve failed, falling back to memory: %s", exc)
-            return await _get_in_memory_rag().retrieve(query, system_context, agent_handle)
+            return await _get_in_memory_rag().retrieve(
+                query, system_context, agent_handle, tenant_id=effective_tenant
+            )
 
-    async def clear(self) -> None:
+    async def clear(self, tenant_id: Optional[str] = None) -> None:
         try:
             r = await get_redis()
             if r is not None:
-                await r.delete(f"{self.namespace}:index")
+                if tenant_id:
+                    await r.delete(f"{self.namespace}:{tenant_id}:index")
+                else:
+                    await r.delete(f"{self.namespace}:default:index")
+                    await r.delete(f"{self.namespace}:index")
         except Exception as exc:
             logger.debug("Redis clear failed: %s", exc)
-        _get_in_memory_rag().clear()
+        _get_in_memory_rag().clear(tenant_id=tenant_id)
 
 
 _distributed_rag_retriever: Optional[DistributedRAGRetriever] = None

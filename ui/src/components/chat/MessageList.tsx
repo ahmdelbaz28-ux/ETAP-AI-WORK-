@@ -399,8 +399,9 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
     <div
       className={cn(
         "flex gap-3 items-start",
-        isUser ? "flex-row-reverse" : "flex-row",
+        isUser ? "flex-row-reverse message-user" : "flex-row message-assistant",
       )}
+      data-testid={isUser ? "user-message" : "assistant-message"}
     >
       <div
         className={cn(

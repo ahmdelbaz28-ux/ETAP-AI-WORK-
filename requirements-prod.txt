@@ -105,7 +105,7 @@ websockets>=15,<16
 tenacity>=8.2,<9.2
 
 # API & Database dependencies
-alembic~=1.13.0
+alembic~=1.18.5
 # SECURITY: upgraded to 1.4.2+ — fixes CVE-2026-102991 Windows path traversal
 mako~=1.4.2
 

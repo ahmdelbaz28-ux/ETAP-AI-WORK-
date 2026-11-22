@@ -144,3 +144,119 @@ async def test_dry_run_rejects_missing_system_model():
     assert result.success is False
     assert result.status == "rejected"
     assert "SYSTEM_MODEL_REQUIRED" in result.errors[0]
+
+
+def test_execution_request_from_study_request_project_id_initialization():
+    """Verify ExecutionRequest.from_study_request binds project_id into both input and metadata without UnboundLocalError."""
+    # 1. Request with no project ID
+    req_no_proj = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "params": {"tolerance": 1e-4},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_no_proj = ExecutionRequest.from_study_request(req_no_proj, user_id="eng-1", tenant_id="tenant-1")
+    assert "project_id" not in exec_no_proj.input or exec_no_proj.input.get("project_id") is None
+    assert "project_id" not in exec_no_proj.metadata
+
+    # 2. Request with a project ID
+    req_with_proj = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "project_id": "proj-abc-123",
+        "params": {"tolerance": 1e-4},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_with_proj = ExecutionRequest.from_study_request(req_with_proj, user_id="eng-1", tenant_id="tenant-1")
+    assert exec_with_proj.input["project_id"] == "proj-abc-123"
+    assert exec_with_proj.metadata["project_id"] == "proj-abc-123"
+
+    # 3. Request with project ID and pre-existing metadata
+    req_meta = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "project_id": "proj-xyz-789",
+        "params": {"tolerance": 1e-4},
+        "metadata": {"source_app": "cad_importer", "priority": "high"},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    exec_meta = ExecutionRequest.from_study_request(
+        req_meta,
+        user_id="eng-1",
+        tenant_id="tenant-1",
+        metadata={"session_id": "sess-42"},
+    )
+    # Both input and metadata retain project_id
+    assert exec_meta.input["project_id"] == "proj-xyz-789"
+    assert exec_meta.metadata["project_id"] == "proj-xyz-789"
+    # Pre-existing caller metadata preserved without overwrite
+    assert exec_meta.metadata["source_app"] == "cad_importer"
+    assert exec_meta.metadata["priority"] == "high"
+    assert exec_meta.metadata["session_id"] == "sess-42"
+    assert exec_meta.user_id == "eng-1"
+    assert exec_meta.tenant_id == "tenant-1"
+
+
+def test_project_access_enforcement_and_tenant_trust():
+    """Verify that tenant identity is never trusted from request body and server-side project access enforces 404 on missing/foreign/unauthorized access."""
+    from fastapi import HTTPException
+
+    from api.dependencies import CurrentUser
+    from api.projects import Project, _enforce_project_access
+
+    # 1. Server-side identity preservation: client cannot forge tenant_id via request params or metadata
+    req_spoofed = StudyRequest.model_validate({
+        "study_type": "load_flow",
+        "project_id": "proj-legit-1",
+        "params": {"tenant_id": "evil-tenant-spoof", "tolerance": 1e-4},
+        "metadata": {"tenant_id": "another-evil-tenant-spoof"},
+        "system": _SAMPLE_SYSTEM_PAYLOAD,
+    })
+    # Authoritative user_id and tenant_id passed by framework auth
+    exec_req = ExecutionRequest.from_study_request(req_spoofed, user_id="auth-user-1", tenant_id="auth-tenant-1")
+    assert exec_req.user_id == "auth-user-1"
+    assert exec_req.tenant_id == "auth-tenant-1"
+    # Authenticated tenant_id is preserved and not overridden by client payload
+    assert exec_req.input.get("tenant_id") != "evil-tenant-spoof"
+
+    # 2. Server-side project access: Missing project raises 404
+    user_alice = CurrentUser(user_id="user-alice", username="alice", email="alice@test.local", tenant_id="tenant-alpha", role="engineer")
+    with pytest.raises(HTTPException) as exc_missing:
+        _enforce_project_access(None, user_alice)
+    assert exc_missing.value.status_code == 404
+
+    # 3. Foreign-tenant project raises 404
+    proj_foreign = Project(
+        id="proj-foreign-1",
+        name="Foreign Project",
+        tenant_id="tenant-beta",
+        created_by="user-bob",
+        status="active",
+    )
+    with pytest.raises(HTTPException) as exc_foreign:
+        _enforce_project_access(proj_foreign, user_alice)
+    assert exc_foreign.value.status_code == 404
+
+    # 4. Unauthorized non-admin user in same tenant accessing Bob's project raises 404
+    proj_bob_same_tenant = Project(
+        id="proj-bob-1",
+        name="Bob Project",
+        tenant_id="tenant-alpha",
+        created_by="user-bob",
+        status="active",
+    )
+    with pytest.raises(HTTPException) as exc_unauth:
+        _enforce_project_access(proj_bob_same_tenant, user_alice)
+    assert exc_unauth.value.status_code == 404
+
+    # 5. Authorized access by owner succeeds
+    proj_alice = Project(
+        id="proj-alice-1",
+        name="Alice Project",
+        tenant_id="tenant-alpha",
+        created_by="user-alice",
+        status="active",
+    )
+    _enforce_project_access(proj_alice, user_alice)  # Must not raise
+
+    # 6. Authorized access by tenant admin succeeds
+    admin_tenant = CurrentUser(user_id="admin-1", username="admin", email="admin@test.local", tenant_id="tenant-alpha", role="admin")
+    _enforce_project_access(proj_bob_same_tenant, admin_tenant)  # Must not raise
+

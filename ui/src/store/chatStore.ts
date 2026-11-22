@@ -744,11 +744,6 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     const controller = new AbortController();
     activeChatAbort = controller;
 
-    // Unified 15s timeout
-    const timeoutTimer = setTimeout(() => {
-      controller.abort(new Error("Chat stream timed out after 15s"));
-    }, 15000);
-
     const userMessage: ChatMessage = {
       id: generateId(),
       role: "user",
@@ -775,11 +770,9 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       finalizeStreamCompletion(acc, get, set);
       return true;
     } catch (err) {
-      clearTimeout(timeoutTimer);
       handleStreamError(err, controller, get, set);
       return false;
     } finally {
-      clearTimeout(timeoutTimer);
       if (activeChatAbort === controller) activeChatAbort = null;
     }
   },

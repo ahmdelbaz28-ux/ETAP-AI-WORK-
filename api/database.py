@@ -46,18 +46,27 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ---------------------------------------------------------------------------
 
+from api.environment import resolve_environment
+
 _DEFAULT_DB_URL = (
     "sqlite+aiosqlite:////tmp/data/etap_platform.db"
     if os.path.exists("/tmp/data")
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
-_raw_db_url: str = os.getenv("DATABASE_URL") or _DEFAULT_DB_URL
+_is_hf = bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+_env_name = resolve_environment(default="development", strict=True, require_explicit=_is_hf)
+
+import re
+from urllib.parse import urlparse
 
 
 # Normalise plain postgres:// / postgresql:// → asyncpg driver, sqlite:// → aiosqlite
 def _normalise_url(raw: str) -> str:
     """Convert bare database URLs to the correct async driver string."""
+    raw = str(raw).strip().strip("\"'").strip()
+    if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+        raw = "postgresql://" + raw
     if raw.startswith("postgres://"):
         raw = "postgresql+asyncpg://" + raw[len("postgres://") :]
     elif raw.startswith("postgresql://") and "+asyncpg" not in raw:
@@ -67,21 +76,127 @@ def _normalise_url(raw: str) -> str:
     return raw
 
 
+def get_raw_canonical_database_url(validate_staging: bool = True) -> str:
+    """Return the raw canonical database URL based on environment.
+
+    In staging (ENVIRONMENT=staging, stg, stage), STAGING_DATABASE_URL is supported when
+    DATABASE_URL is unset or contains SQLite.
+    If validate_staging=True and environment is staging, confirms the URL passes
+    api.staging_guard.parse_and_validate_staging_db_url.
+    Staging strictly requires dedicated Staging PostgreSQL and NEVER falls back to
+    SQLite, production DATABASE_URL, or implicit development defaults.
+    """
+    env = resolve_environment(default="development", strict=True)
+    raw = os.getenv("DATABASE_URL", "").strip().strip("\"'").strip()
+
+    if env == "staging":
+        from api.staging_guard import (
+            DEFAULT_STAGING_PROJECT_REF,
+            PROD_SUPABASE_PROJECT_REF,
+            StagingGuardError,
+            parse_and_validate_staging_db_url,
+        )
+
+        staging_url = os.getenv("STAGING_DATABASE_URL", "").strip().strip("\"'").strip()
+
+        # Fail closed if DATABASE_URL points to production Supabase in staging
+        if raw and PROD_SUPABASE_PROJECT_REF in raw:
+            raise StagingGuardError(
+                f"DATABASE_URL targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF}). "
+                "Production database reference is strictly forbidden in Staging. Fail closed."
+            )
+
+        if staging_url:
+            raw = staging_url
+        elif not raw or raw.startswith("sqlite"):
+            if validate_staging:
+                raise StagingGuardError(
+                    f"Missing database configuration: Staging environment requires dedicated Staging PostgreSQL "
+                    f"database URL (STAGING_DATABASE_URL pointing to '{DEFAULT_STAGING_PROJECT_REF}'). "
+                    "SQLite and fallback to implicit development defaults are strictly forbidden in Staging. Fail closed."
+                )
+
+        if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+            raw = "postgresql://" + raw
+
+        if validate_staging:
+            parse_and_validate_staging_db_url(raw)
+
+        return raw
+
+    if "://" not in raw and ("supabase.co" in raw or "pooler.supabase.com" in raw):
+        raw = "postgresql://" + raw
+
+    return raw or _DEFAULT_DB_URL
+
+
+def get_canonical_database_url(validate_staging: bool = True) -> str:
+    """Resolve the canonical normalized database URL with proper async driver.
+
+    In staging (ENVIRONMENT=staging), STAGING_DATABASE_URL is supported when
+    DATABASE_URL is unset.
+    If validate_staging=True and environment is staging, confirms the URL passes
+    api.staging_guard.parse_and_validate_staging_db_url before returning.
+    """
+    raw = get_raw_canonical_database_url(validate_staging=validate_staging)
+    return _normalise_url(raw)
+
+
+_raw_db_url: str = get_raw_canonical_database_url(validate_staging=(_env_name == "staging"))
+
+
+def sanitize_database_url_for_logging(url: str | None) -> str:
+    """Return safe diagnostic representation of database URL without credentials or secrets.
+
+    Examples:
+        postgresql+asyncpg://user:pass@host:5432/db -> postgresql+asyncpg://[user:***]@host:5432/db
+        sqlite+aiosqlite:///./data/app.db -> sqlite+aiosqlite:///./data/app.db
+    """
+    if not url:
+        return "<unset>"
+    try:
+        clean_str = re.sub(r":([^/@]+)@", ":***@", str(url))
+        parsed = urlparse(clean_str)
+        scheme = parsed.scheme or "unknown"
+        if "sqlite" in scheme:
+            return f"{scheme}://{parsed.path}"
+        host = parsed.hostname or "unknown"
+        port = f":{parsed.port}" if parsed.port else ""
+        db_name = (parsed.path or "").lstrip("/")
+        user_info = ""
+        if parsed.username:
+            user_part = parsed.username.split(".")[0]
+            user_info = f"[{user_part}:***]@"
+        return f"{scheme}://{user_info}{host}{port}/{db_name}"
+    except Exception:
+        return re.sub(r":([^/@]+)@", ":***@", str(url))
+
+
 try:
     make_url(_raw_db_url)
     DATABASE_URL: str = _normalise_url(_raw_db_url)
 except Exception:
+    if _env_name in ("staging", "production"):
+        clean_err = sanitize_database_url_for_logging(_raw_db_url)
+        raise RuntimeError(
+            f"Failed to parse database URL in {_env_name} environment: {clean_err}. Fail closed."
+        ) from None
     DATABASE_URL = _DEFAULT_DB_URL
 
 _IS_POSTGRES = DATABASE_URL.startswith("postgresql+asyncpg")
 _IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
+if _env_name == "staging" and _IS_SQLITE:
+    raise RuntimeError("SQLite is strictly forbidden in Staging. Persistent PostgreSQL is required.")
+
+from api.config_prod import validate_production_config
+
+if _env_name in ("production", "staging") or _IS_SQLITE:
+    validate_production_config(require_auth_keys=False, default_environment=_env_name)
+
 if _IS_SQLITE:
     _sqlite_prefix = "sqlite+aiosqlite:///"
     _db_path = DATABASE_URL[len(_sqlite_prefix) :]
-    from api.config_prod import validate_production_config
-
-    validate_production_config(require_auth_keys=False)
     logger.warning(
         "Using SQLite database (%s). "
         "This is suitable for local development but NOT for production. "
@@ -123,7 +238,9 @@ _ECHO = os.getenv("DB_ECHO", "false").lower() == "true"
 # so there is no Future to share across loops. The production path keeps the
 # default AsyncAdaptedQueuePool with pre-ping for stale-connection detection.
 def _is_testing_env() -> bool:
-    env = os.getenv("ENVIRONMENT", os.getenv("ENV", os.getenv("APP_ENV", ""))).lower()
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="")
     return env in ("test", "testing", "pytest") or "pytest" in sys.modules
 
 
@@ -156,6 +273,8 @@ def _build_postgres_engine(url: str):
             connect_args={
                 "server_settings": {"application_name": "etap-engineering-service"},
                 "timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
+                "statement_cache_size": 0,
+                "prepared_statement_cache_size": 0,
             },
         )
 
@@ -175,6 +294,8 @@ def _build_postgres_engine(url: str):
             # register/login endpoints to hang for the default 60s before
             # returning 500 — far too long for a usable UX.
             "timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
         },
     )
 
@@ -265,7 +386,7 @@ if _IS_POSTGRES:
     )
 else:
     engine = _build_sqlite_engine(DATABASE_URL)
-    logger.info("SQLite engine created at %s", DATABASE_URL)
+    logger.info("SQLite engine created at %s", sanitize_database_url_for_logging(DATABASE_URL))
 
 # ---------------------------------------------------------------------------
 # Async session factory
@@ -282,6 +403,7 @@ async_session: async_sessionmaker[AsyncSession] = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+async_session_factory = async_session
 
 
 def _rebind_session(new_engine) -> None:
@@ -323,6 +445,23 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
     The session is automatically closed when the request finishes, even
     if an exception is raised inside the route handler.
+    """
+    async with async_session() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
+@contextlib.asynccontextmanager
+async def get_db_context() -> AsyncGenerator[AsyncSession, None]:
+    """Async context manager that yields an async database session.
+
+    Commits on successful completion, rolls back on exception, and guarantees closure.
     """
     async with async_session() as session:
         try:
@@ -410,6 +549,8 @@ async def init_db() -> None:
     import api.rbac  # noqa: F401  - registers Role Permission and UserRole models
     import api.study_versions  # noqa: F401  - registers StudyVersion model
     import api.tenants  # noqa: F401  - registers Tenant model (V-07 Phase 2)
+    import services.pilot_entitlements  # noqa: F401 - registers PilotEntitlement model
+    import services.task_ownership  # noqa: F401 - registers EngineeringTaskOwnership model
 
     # StudyJob table for persistent task queue — optional import (core.models
     # may not be available in stripped-down deployments).
@@ -461,6 +602,15 @@ async def init_db() -> None:
         except Exception as tenant_err:
             logger.warning("Failed to verify default tenant during init_db: %s", tenant_err)
 
+        # Restore durable token blacklist into in-memory store for restart safety
+        try:
+            from api.auth import _load_revoked_tokens
+
+            async with async_session() as session:
+                await _load_revoked_tokens(session)
+        except Exception as blacklist_err:
+            logger.warning("Failed to restore token blacklist during init_db: %s", blacklist_err)
+
         # Seed component library definitions on startup if not present
         try:
             from api.components import ensure_seed_data
@@ -470,17 +620,38 @@ async def init_db() -> None:
         except Exception as seed_err:
             logger.warning("Failed to auto-seed components during init_db: %s", seed_err)
 
+        # Seed & synchronize authoritative feature flags from PostgreSQL on startup
+        try:
+            from api.feature_flags import seed_feature_flags_if_needed
+
+            async with async_session() as session:
+                await seed_feature_flags_if_needed(session)
+            logger.info("Authoritative PostgreSQL feature flags initialized successfully")
+        except Exception as ff_err:
+            logger.warning("Failed to initialize feature flags during init_db: %s", ff_err)
+            env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
+            if env in ("staging", "production", "prod"):
+                raise RuntimeError(
+                    f"Authoritative feature flag initialization failed (Fail-Closed): {ff_err}"
+                ) from ff_err
+
         return
     except Exception as exc:
         # No silent fallback. Re-raise so the failure is visible in the
         # startup log and the /healthz endpoint reports unhealthy.
-        logger.exception(
-            "Database init FAILED for %s: %s. "
+        safe_url = sanitize_database_url_for_logging(DATABASE_URL)
+        exc_category = type(exc).__name__
+        safe_exc_msg = re.sub(r"://[^@]+@", r"://[REDACTED]@", str(exc))
+        safe_exc_msg = re.sub(r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        safe_exc_msg = re.sub(r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        logger.error(
+            "Database init FAILED for %s: %s: %s. "
             "No silent fallback is available — fix DATABASE_URL and restart. "
             "Previous versions silently fell back to /tmp SQLite, which caused "
             "permanent data loss on container restarts.",
-            DATABASE_URL,
-            exc,
+            safe_url,
+            exc_category,
+            safe_exc_msg,
         )
         raise
 

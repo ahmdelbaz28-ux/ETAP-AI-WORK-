@@ -70,10 +70,12 @@ def parse_and_validate_staging_db_url(
     6. Verifies that the URL matches the expected staging project reference (fail-closed if ambiguous).
     7. Never logs or prints passwords or credentials.
     """
-    if not db_url or not str(db_url).strip():
+    if db_url is None or not str(db_url).strip():
         raise StagingGuardError("Missing database configuration: database URL is not set.")
 
-    cleaned_url = str(db_url).strip()
+    cleaned_url = str(db_url).strip().strip("\"'").strip()
+    if not cleaned_url:
+        raise StagingGuardError("Missing database configuration: database URL is not set.")
 
     # Pre-parse check for SQLite
     lower_url = cleaned_url.lower()
@@ -82,10 +84,15 @@ def parse_and_validate_staging_db_url(
             "SQLite is strictly forbidden in Staging. A persistent PostgreSQL database is required."
         )
 
+    # Auto-prefix postgresql:// if scheme is absent for recognized PostgreSQL hosts
+    if "://" not in cleaned_url:
+        if "supabase.co" in cleaned_url or "pooler.supabase.com" in cleaned_url:
+            cleaned_url = f"postgresql://{cleaned_url}"
+
     try:
         parsed = urlparse(cleaned_url)
     except Exception as exc:
-        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from exc
+        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from None
 
     scheme = (parsed.scheme or "").lower()
     valid_pg_schemes = (
@@ -102,6 +109,11 @@ def parse_and_validate_staging_db_url(
 
     if not parsed.hostname:
         raise StagingGuardError("Malformed database URL: missing hostname in connection string.")
+
+    try:
+        port = parsed.port
+    except ValueError:
+        raise StagingGuardError("Malformed database URL: invalid port in connection string.") from None
 
     project_ref = extract_project_ref(parsed)
 
@@ -128,10 +140,104 @@ def parse_and_validate_staging_db_url(
     return DatabaseTargetInfo(
         scheme=scheme,
         host=parsed.hostname,
-        port=parsed.port,
+        port=port,
         database=db_name,
         project_ref=project_ref,
         is_staging=True,
+    )
+
+
+def parse_and_validate_production_db_url(
+    db_url: str | None,
+    prod_ref: str = PROD_SUPABASE_PROJECT_REF,
+    staging_ref: str = DEFAULT_STAGING_PROJECT_REF,
+) -> DatabaseTargetInfo:
+    """Validate that the given database URL is an authentic, isolated Production PostgreSQL database.
+
+    Guards:
+    1. Rejects missing or empty database URL.
+    2. Rejects SQLite (schemes starting with sqlite).
+    3. Rejects invalid/malformed database URLs.
+    4. Extracts project reference from username or hostname.
+    5. Rejects any database URL targeting the Staging project reference (guunodspzhcxpmdwwyjv).
+    6. Verifies that the URL matches the expected Production project reference (kuqwgxzkscqqftcrcuqe).
+    7. Never logs or prints passwords or credentials.
+    """
+    if db_url is None or not str(db_url).strip():
+        raise StagingGuardError("Missing database configuration: database URL is not set.")
+
+    cleaned_url = str(db_url).strip().strip("\"'").strip()
+    if not cleaned_url:
+        raise StagingGuardError("Missing database configuration: database URL is not set.")
+
+    # Pre-parse check for SQLite
+    lower_url = cleaned_url.lower()
+    if lower_url.startswith("sqlite") or "sqlite" in lower_url.split("://")[0]:
+        raise StagingGuardError(
+            "SQLite is strictly forbidden in Production. A persistent PostgreSQL database is required."
+        )
+
+    # Auto-prefix postgresql:// if scheme is absent for recognized PostgreSQL hosts
+    if "://" not in cleaned_url:
+        if "supabase.co" in cleaned_url or "pooler.supabase.com" in cleaned_url:
+            cleaned_url = f"postgresql://{cleaned_url}"
+
+    try:
+        parsed = urlparse(cleaned_url)
+    except Exception as exc:
+        raise StagingGuardError(f"Malformed database URL: unparseable connection string ({type(exc).__name__}).") from None
+
+    scheme = (parsed.scheme or "").lower()
+    valid_pg_schemes = (
+        "postgresql",
+        "postgres",
+        "postgresql+asyncpg",
+        "postgresql+psycopg2",
+        "postgresql+pg8000",
+    )
+    if scheme not in valid_pg_schemes:
+        raise StagingGuardError(
+            f"Unsupported database scheme '{scheme}'. Production strictly requires persistent PostgreSQL."
+        )
+
+    if not parsed.hostname:
+        raise StagingGuardError("Malformed database URL: missing hostname in connection string.")
+
+    try:
+        port = parsed.port
+    except ValueError:
+        raise StagingGuardError("Malformed database URL: invalid port in connection string.") from None
+
+    project_ref = extract_project_ref(parsed)
+
+    # Reject Staging project reference
+    if project_ref == staging_ref or staging_ref in cleaned_url:
+        raise StagingGuardError(
+            f"CRITICAL: Target database is Staging Supabase instance ({staging_ref})! "
+            f"Production operations against Staging are strictly prohibited (Fail-Closed)."
+        )
+
+    # Check for expected production project reference
+    if not project_ref:
+        raise StagingGuardError(
+            "Ambiguous database identity: could not verify independent Production Supabase project reference."
+        )
+
+    if project_ref != prod_ref:
+        raise StagingGuardError(
+            f"Ambiguous database identity: target project ref '{project_ref[:4]}...{project_ref[-4:]}' "
+            f"does not match expected production reference '{prod_ref[:4]}...{prod_ref[-4:]}'."
+        )
+
+    db_name = (parsed.path or "").lstrip("/") or None
+
+    return DatabaseTargetInfo(
+        scheme=scheme,
+        host=parsed.hostname,
+        port=port,
+        database=db_name,
+        project_ref=project_ref,
+        is_staging=False,
     )
 
 
@@ -141,6 +247,15 @@ def validate_staging_runtime_env() -> None:
     if allow_sqlite in ("1", "true", "yes"):
         raise StagingGuardError(
             "CRITICAL: ALLOW_SQLITE_IN_PROD is enabled in Staging! SQLite is strictly forbidden."
+        )
+
+
+def validate_production_runtime_env() -> None:
+    """Validate that the production runtime environment does not permit SQLite fallback."""
+    allow_sqlite = os.getenv("ALLOW_SQLITE_IN_PROD", "").strip().lower()
+    if allow_sqlite in ("1", "true", "yes"):
+        raise StagingGuardError(
+            "CRITICAL: ALLOW_SQLITE_IN_PROD is enabled in Production! SQLite is strictly forbidden."
         )
 
 

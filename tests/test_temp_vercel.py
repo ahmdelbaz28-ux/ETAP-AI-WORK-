@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 import httpx
 import pytest
@@ -9,9 +10,9 @@ import pytest
 @pytest.mark.anyio
 async def test_probe_providers():
     keys = {
-        "openmodel": "om-ofTzdidDb78yhzRKuMYrZBreJAq4hWU863Z1KkVG5",
-        "nvidia_prefix": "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",
-        "modal": "modalresearch_TzUJFpXlhpM9zxRhymgDm4DZmIT_IFDGYuPtZT9Eekg",
+        "openmodel": os.getenv("OPENMODEL_API_KEY", "om-test-placeholder"),
+        "nvidia_prefix": os.getenv("NVIDIA_API_KEY", "nvapi-test-placeholder"),
+        "modal": os.getenv("MODAL_API_KEY", "modal-test-placeholder"),
     }
 
     async with httpx.AsyncClient() as client:

@@ -727,6 +727,20 @@ async def _verify_server_approval(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+import concurrent.futures
+
+_MAX_ENGINEERING_WORKERS = int(os.environ.get("MAX_CONCURRENT_STUDIES", "8"))
+_ENGINEERING_THREAD_POOL = concurrent.futures.ThreadPoolExecutor(
+    max_workers=_MAX_ENGINEERING_WORKERS,
+    thread_name_prefix="etap-eng-pool",
+)
+
+
+def _sync_build_and_dispatch(study_executor, study_type, system_input, params, execution_context=None):
+    built = _validate_and_build_system(system_input, study_executor)
+    return study_executor._dispatch(study_type, built, params, execution_context=execution_context)
+
+
 class NativeEngineeringExecutor(IEngineeringExecutor):
     """Executes native numerical power-system studies via PowerSystemEngine / StudyExecutor."""
 
@@ -752,8 +766,6 @@ class NativeEngineeringExecutor(IEngineeringExecutor):
 
         # Deterministic single execution attempt (NO double-execution fallback)
         try:
-            built_system = _validate_and_build_system(system_input, executor)
-
             loop = None
             try:
                 loop = asyncio.get_running_loop()
@@ -762,10 +774,16 @@ class NativeEngineeringExecutor(IEngineeringExecutor):
 
             if loop is not None and loop.is_running():
                 data = await loop.run_in_executor(
-                    None, executor._dispatch, study_type, built_system, params
+                    _ENGINEERING_THREAD_POOL,
+                    _sync_build_and_dispatch,
+                    executor,
+                    study_type,
+                    system_input,
+                    params,
+                    request,
                 )
             else:
-                data = executor._dispatch(study_type, built_system, params)
+                data = _sync_build_and_dispatch(executor, study_type, system_input, params, execution_context=request)
         except Exception as exc:
             logger.exception("Native dispatch error for %s: %s", study_type, exc)
             return CanonicalExecutionResult(
@@ -885,16 +903,42 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
         from engine.capability_registry import get_capability_registry
 
         cap_reg = get_capability_registry()
-        cap = cap_reg.get(request.capability_id)
-        agent_key = (cap.agent_key if cap else None) or request.capability_id
-
         # Resolve aliases
         alias_map = {
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
+            "fault": "short_circuit",
+            "fault_analysis": "short_circuit",
+            "coordination": "protection_coordination",
         }
+        resolved_cap_id = alias_map.get(request.capability_id, request.capability_id)
+        cap = cap_reg.get(resolved_cap_id)
+        agent_key = (cap.agent_key if cap else None) or resolved_cap_id
         agent_key = alias_map.get(agent_key, agent_key)
+
+        # Defense-in-depth: Validate lifecycle, feature flag, pilot grants, & approvals BEFORE agent resolution/dispatch
+        from services.execution_policy import evaluate_canonical_execution_policy
+
+        approval_ok = True
+        approval_err = None
+        if cap and cap.approval_policy in ("maker_checker", "dual_control"):
+            approval_ok, _, approval_err = await _verify_server_approval(request, cap)
+
+        allowed, reason, err_msg, cap_def = evaluate_canonical_execution_policy(
+            capability_id=request.capability_id,
+            user_id=request.user_id,
+            tenant_id=request.tenant_id,
+            user_role=getattr(request, "user_role", ""),
+            is_public_ingress=True,
+            approval_verified=approval_ok,
+            approval_error=approval_err,
+        )
+        if not allowed:
+            raise SpecializedExecutionUnavailableError(
+                request.capability_id, f"{reason}: {err_msg}"
+            )
 
         agents = self._get_agents()
         agent = agents.get(agent_key)
@@ -903,33 +947,6 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
                 request.capability_id,
                 f"No agent registered for key '{agent_key}' in canonical agent registry",
             )
-        # Defense-in-depth: Validate lifecycle & feature flag before agent dispatch
-        if cap:
-            cap_status = (
-                cap.lifecycle_status.value
-                if isinstance(cap.lifecycle_status, LifecycleStatus)
-                else str(cap.lifecycle_status).lower()
-            )
-            if cap_status in ("disabled", "unavailable"):
-                raise SpecializedExecutionUnavailableError(
-                    request.capability_id,
-                    f"Capability '{request.capability_id}' is {cap_status.upper()} in capability registry",
-                )
-            if cap_status == "pilot":
-                from api.feature_flags import is_strict_feature_enabled
-
-                if cap.feature_flag and not is_strict_feature_enabled(cap.feature_flag):
-                    raise SpecializedExecutionUnavailableError(
-                        request.capability_id,
-                        f"Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled",
-                    )
-                if cap.approval_policy in ("maker_checker", "dual_control"):
-                    ok, err_code, err_msg = await _verify_server_approval(request, cap)
-                    if not ok:
-                        raise SpecializedExecutionUnavailableError(
-                            request.capability_id,
-                            f"Capability '{request.capability_id}' requires verified dual-control server-side approval: {err_msg}",
-                        )
 
         params = request.get_parameters()
         system = request.get_system()
@@ -1714,12 +1731,159 @@ class ExecutionOrchestrator:
                 raise_on_error=raise_on_error,
             )
 
+        # ── 3a. Policy Gate Enforcement (Permanent Fail-Closed) ──────────────
+        from api.feature_flags import GATED_CAPABILITY_KEYS
+
+        cap_identifiers = {
+            request.capability_id.lower(),
+            (cap.capability_id or "").lower(),
+            (cap.study_type or "").lower(),
+            (cap.agent_key or "").lower(),
+            (cap.feature_flag or "").lower(),
+        }
+        if any(g in GATED_CAPABILITY_KEYS for g in cap_identifiers if g):
+            return self._build_rejection(
+                request,
+                reason="POLICY_DENIED",
+                message=f"POLICY_DENIED: Capability '{request.capability_id}' is permanently restricted by policy and cannot be executed.",
+                cap=cap,
+                raise_on_error=raise_on_error,
+            )
+
+        # ── 3b. Validate Lifecycle State & Feature Flag Binding ──────────────
+        status_str = (
+            cap.lifecycle_status.value
+            if isinstance(cap.lifecycle_status, LifecycleStatus)
+            else str(cap.lifecycle_status).lower()
+        )
+
+        if status_str == "disabled":
+            # DISABLED: always reject execution — a flag must NEVER override it
+            exc = SpecializedExecutionUnavailableError(
+                request.capability_id,
+                f"Capability '{request.capability_id}' is DISABLED and cannot be executed.",
+            )
+            if raise_on_error:
+                raise exc
+            return self._build_rejection(
+                request,
+                reason="CAPABILITY_DISABLED",
+                message=str(exc),
+                cap=cap,
+                raise_on_error=False,
+            )
+        elif status_str == "unavailable":
+            # UNAVAILABLE: always reject
+            exc = SpecializedExecutionUnavailableError(
+                request.capability_id,
+                f"Specialized execution backend is UNAVAILABLE for capability '{request.capability_id}'",
+            )
+            if raise_on_error:
+                raise exc
+            return self._build_rejection(
+                request,
+                reason="CAPABILITY_UNAVAILABLE",
+                message=str(exc),
+                cap=cap,
+                raise_on_error=False,
+            )
+        elif status_str == "internal":
+            # INTERNAL: reject on public-user paths; rely strictly on server-derived claims
+            caller_role = getattr(request, "user_role", None)
+            if caller_role not in ("admin", "system", "internal"):
+                exc = SpecializedExecutionUnavailableError(
+                    request.capability_id,
+                    f"Capability '{request.capability_id}' is INTERNAL and unreachable via public execution paths.",
+                )
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason="CAPABILITY_INTERNAL_RESTRICTED",
+                    message=str(exc),
+                    cap=cap,
+                    raise_on_error=False,
+                )
+        elif status_str in ("pilot", "experimental"):
+            # Pilot / Experimental capabilities must fail closed:
+            # 1. Missing Feature Flag binding must fail closed.
+            if not cap.feature_flag:
+                reason_code = "PILOT_FEATURE_FLAG_DISABLED"
+                err_msg = (
+                    f"{reason_code}: Capability '{request.capability_id}' is in {status_str.upper()} status "
+                    f"and has no governing feature flag binding. Uncontrolled execution prohibited."
+                )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason=reason_code,
+                    message=err_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
+
+        # ── 3c. Enforce Deterministic Production Maturity Gate for demands ───
+        caller_demands_prod = (
+            bool((request.metadata or {}).get("demand_production_certification", False))
+            or str(request.execution_policy or "").lower() in ("strict_production", "production_certified")
+        )
+        if caller_demands_prod and status_str != "production":
+            err_msg = (
+                f"Capability '{request.capability_id}' fails production maturity criteria: "
+                f"lifecycle_status='{status_str}', benchmark_status='{getattr(cap, 'benchmark_status', 'NONE')}', "
+                f"standards_scope='{getattr(cap, 'standards_scope', '')}'. "
+                f"Production execution refused."
+            )
+            return self._build_rejection(
+                request,
+                reason="PRODUCTION_MATURITY_GATE_REJECTED",
+                message=err_msg,
+                cap=cap,
+                raise_on_error=raise_on_error,
+            )
+
+        # ── 3d. Central Feature-Flag Authorization Enforcement (P0-A) ────────
+        # Every capability with a non-empty feature_flag must be strictly enabled
+        if cap.feature_flag:
+            flag_enabled = False
+            try:
+                from api.feature_flags import is_strict_feature_enabled
+
+                flag_enabled = is_strict_feature_enabled(cap.feature_flag)
+            except Exception as flag_err:
+                logger.error(
+                    "Error evaluating feature flag '%s' for capability '%s': %s",
+                    cap.feature_flag,
+                    request.capability_id,
+                    flag_err,
+                )
+                flag_enabled = False
+
+            if not flag_enabled:
+                reason_code = "PILOT_FEATURE_FLAG_DISABLED" if status_str in ("pilot", "experimental") else "FEATURE_FLAG_DISABLED"
+                err_msg = (
+                    f"{reason_code}: Capability '{request.capability_id}' is in {status_str.upper()} status and its feature flag '{cap.feature_flag}' is disabled."
+                    if status_str in ("pilot", "experimental")
+                    else f"{reason_code}: Capability '{request.capability_id}' requires feature flag '{cap.feature_flag}' to be enabled."
+                )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason=reason_code,
+                    message=err_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
+
         # ── 4. Validate Authorization ────────────────────────────────────────
         if cap.authorization_policy:
             auth_policy = str(cap.authorization_policy).lower().strip()
-            raw_role = getattr(request, "user_role", None) or (request.metadata or {}).get(
-                "role", ""
-            )
+            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
+            raw_role = getattr(request, "user_role", None)
             user_role = str(raw_role or "").lower().strip()
             if not user_role:
                 return self._build_rejection(
@@ -1731,7 +1895,7 @@ class ExecutionOrchestrator:
                 )
 
             if auth_policy == "admin":
-                if user_role != "admin" and request.user_id != "admin":
+                if user_role != "admin":
                     return self._build_rejection(
                         request,
                         reason="AUTHORIZATION_DENIED",
@@ -1786,116 +1950,67 @@ class ExecutionOrchestrator:
                     raise_on_error=raise_on_error,
                 )
 
-        # ── 6. Validate Lifecycle State ──────────────────────────────────────
-        status_str = (
-            cap.lifecycle_status.value
-            if isinstance(cap.lifecycle_status, LifecycleStatus)
-            else str(cap.lifecycle_status).lower()
-        )
-
-        if status_str == "disabled":
-            # DISABLED: always reject execution — a flag must NEVER override it
-            exc = SpecializedExecutionUnavailableError(
-                request.capability_id,
-                f"Capability '{request.capability_id}' is DISABLED and cannot be executed.",
-            )
-            if raise_on_error:
-                raise exc
-            return self._build_rejection(
-                request,
-                reason="CAPABILITY_DISABLED",
-                message=str(exc),
-                cap=cap,
-                raise_on_error=False,
-            )
-        elif status_str == "unavailable":
-            # UNAVAILABLE: always reject
-            exc = SpecializedExecutionUnavailableError(
-                request.capability_id,
-                f"Specialized execution backend is UNAVAILABLE for capability '{request.capability_id}'",
-            )
-            if raise_on_error:
-                raise exc
-            return self._build_rejection(
-                request,
-                reason="CAPABILITY_UNAVAILABLE",
-                message=str(exc),
-                cap=cap,
-                raise_on_error=False,
-            )
-        elif status_str == "internal":
-            # INTERNAL: reject on public-user paths
-            caller_role = getattr(request, "user_role", None) or (request.metadata or {}).get("role", "")
-            if caller_role not in ("admin", "system", "internal"):
-                exc = SpecializedExecutionUnavailableError(
-                    request.capability_id,
-                    f"Capability '{request.capability_id}' is INTERNAL and unreachable via public execution paths.",
+        # ── 6. Pilot Authorization & Entitlement Grant Enforcement ───────────
+        if status_str in ("pilot", "experimental"):
+            # Explicit authorization check for pilot / experimental access
+            # Security: Rely strictly on server-derived claims from CurrentUser.role; never trust metadata
+            raw_role = getattr(request, "user_role", None)
+            user_role = str(raw_role or "").lower().strip()
+            allow_pilot = user_role in ("admin", "lead_engineer", "pilot_tester")
+            if not allow_pilot:
+                reason_code = "AUTHORIZATION_DENIED"
+                err_msg = (
+                    f"AUTHORIZATION_DENIED: Capability '{request.capability_id}' is in {status_str.upper()} status "
+                    f"and requires explicit pilot access authorization."
                 )
+                exc = SpecializedExecutionUnavailableError(request.capability_id, err_msg)
                 if raise_on_error:
                     raise exc
                 return self._build_rejection(
                     request,
-                    reason="CAPABILITY_INTERNAL_RESTRICTED",
-                    message=str(exc),
+                    reason=reason_code,
+                    message=err_msg,
                     cap=cap,
                     raise_on_error=False,
                 )
-        # ── 6a. Enforce Deterministic Production Maturity Gate for demands ───
-        caller_demands_prod = (
-            bool((request.metadata or {}).get("demand_production_certification", False))
-            or str(request.execution_policy or "").lower() in ("strict_production", "production_certified")
-        )
-        if caller_demands_prod and status_str != "production":
-            err_msg = (
-                f"Capability '{request.capability_id}' fails production maturity criteria: "
-                f"lifecycle_status='{status_str}', benchmark_status='{getattr(cap, 'benchmark_status', 'NONE')}', "
-                f"standards_scope='{getattr(cap, 'standards_scope', '')}'. "
-                f"Production execution refused."
+
+            # Authoritative capability-scoped Pilot Grant verification from PilotEntitlementStore
+            from services.pilot_entitlements import get_pilot_store
+
+            has_grant, grant_msg, _ = get_pilot_store().verify_grant(
+                user_id=str(request.user_id or "").strip(),
+                tenant_id=str(request.tenant_id or "").strip(),
+                capability_id=cap.capability_id,
             )
-            return self._build_rejection(
-                request,
-                reason="PRODUCTION_MATURITY_GATE_REJECTED",
-                message=err_msg,
-                cap=cap,
-                raise_on_error=raise_on_error,
-            )
+            if not has_grant:
+                exc = SpecializedExecutionUnavailableError(request.capability_id, grant_msg)
+                if raise_on_error:
+                    raise exc
+                return self._build_rejection(
+                    request,
+                    reason="PILOT_GRANT_REQUIRED",
+                    message=grant_msg,
+                    cap=cap,
+                    raise_on_error=False,
+                )
 
-        if status_str == "pilot":
-            # PILOT: reject by default; allow only via authoritative server-side policy:
-            # 1. Feature Flag gate (must be strictly enabled on server; client cannot bypass)
-            # 2. Dual-control approval gate (must have verified server approval context)
-            pilot_allowed = True
-            if cap.feature_flag:
-                try:
-                    from api.feature_flags import is_strict_feature_enabled
-
-                    if not is_strict_feature_enabled(cap.feature_flag):
-                        pilot_allowed = False
-                except Exception:
-                    pilot_allowed = False
-
+            # PILOT dual-control approval gate (must have verified server approval context)
             if cap.approval_policy in ("maker_checker", "dual_control"):
                 ok, err_code, err_msg = await self.verify_server_approval(request, cap)
                 if not ok:
-                    pilot_allowed = False
-
-            if not cap.feature_flag and cap.approval_policy not in ("maker_checker", "dual_control"):
-                pilot_allowed = False
-
-            if not pilot_allowed:
-                exc = SpecializedExecutionUnavailableError(
-                    request.capability_id,
-                    f"Capability '{request.capability_id}' is in PILOT status and its feature flag '{cap.feature_flag}' is disabled.",
-                )
-                if raise_on_error:
-                    raise exc
-                return self._build_rejection(
-                    request,
-                    reason="PILOT_FEATURE_FLAG_DISABLED",
-                    message=str(exc),
-                    cap=cap,
-                    raise_on_error=False,
-                )
+                    exc = SpecializedExecutionUnavailableError(
+                        request.capability_id,
+                        f"Capability '{request.capability_id}' requires verified dual-control server-side approval: {err_msg}",
+                    )
+                    if raise_on_error:
+                        raise exc
+                    return self._build_rejection(
+                        request,
+                        reason="APPROVAL_REQUIRED",
+                        message=str(exc),
+                        cap=cap,
+                        raise_on_error=False,
+                    )
         elif status_str == "production":
             is_eligible = getattr(cap, "is_production_eligible", lambda: False)()
             if not is_eligible:

@@ -5,15 +5,19 @@ Handles all health check endpoints with REAL dependency checks.
 Separated from main engineering service for better modularity.
 """
 
+import logging
 import os
 import time
 from typing import Dict, Optional
+
+logger = logging.getLogger("api.health")
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from api._messages import ISO_8601_UTC_FMT
+from api.environment import get_environment, is_production_environment
 from core.bootstrap import (
     _failed_count,
     _metrics_lock,
@@ -82,7 +86,10 @@ async def root() -> Dict[str, str]:
 @router.get("/healthz")
 async def healthz() -> Dict[str, str]:
     """Lightweight liveness probe (no heavy initialization)."""
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "environment": get_environment(strict=True),
+    }
 
 
 def _deployment_topology_is_multi_replica() -> bool:
@@ -118,6 +125,23 @@ async def readyz() -> Dict[str, object]:
             checks["db"] = f"fail: {status}"
     except Exception as exc:
         checks["db"] = f"fail: {type(exc).__name__}: {exc}"
+
+    # Project ref extraction (sanitized, zero secret leakage)
+    try:
+        from urllib.parse import urlparse
+
+        from api.database import get_raw_canonical_database_url
+        from api.staging_guard import extract_project_ref
+
+        db_url = get_raw_canonical_database_url(validate_staging=False)
+        if db_url and not db_url.startswith("sqlite"):
+            parsed_db = urlparse(db_url)
+            proj_ref = extract_project_ref(parsed_db)
+            if proj_ref:
+                checks["project_ref"] = proj_ref
+    except Exception:
+        pass
+
     # Redis check
     try:
         get_redis_client = _get_redis_client_func()
@@ -130,24 +154,46 @@ async def readyz() -> Dict[str, object]:
             checks["redis"] = "ok"
     except Exception as exc:
         checks["redis"] = f"fail: {type(exc).__name__}: {exc}"
-    # Schema check (FIX-27)
+
+    # Async execution availability: Celery/Redis background execution is not deployed
+    # in this runtime profile (lightweight HF Space Gunicorn profile); synchronous
+    # execution remains fully operational.
+    checks["async_execution"] = "unavailable_lightweight_profile"
+    checks["state_backend"] = "redis_distributed" if checks.get("redis") == "ok" else "in_memory_single_worker"
+
+    # Schema check: read live alembic_version from database without head fallback
+    current_rev = None
+    head_rev = None
     try:
-        from api.database_migrations import get_head_revision
+        from api.database_migrations import get_current_db_revision_async, get_head_revision
 
         head_rev = get_head_revision()
-        checks["schema_version"] = head_rev or "unknown"
+        current_rev = await get_current_db_revision_async()
+        checks["schema_version"] = current_rev or "missing"
+        checks["schema_head"] = head_rev or "unknown"
+        if current_rev:
+            checks["db_migration_revision"] = current_rev
     except Exception as exc:
         checks["schema_version"] = f"unknown: {exc}"
+
+    # Feature flags snapshot check: verify authoritative DB load in staging/production
+    flags_init = False
+    try:
+        from api.feature_flags import is_flags_initialized_from_db
+
+        flags_init = is_flags_initialized_from_db()
+        checks["feature_flags"] = "initialized" if flags_init else "uninitialized"
+    except Exception as exc:
+        checks["feature_flags"] = f"unknown: {exc}"
+        flags_init = False
 
     # Critical dependencies: DB must be ok. Redis is required in multi-replica/cluster
     # production deployments to coordinate rate limits and state across nodes.
     # In single-replica production (e.g. HF Space single-container), Redis is optional
     # and in-memory coordination is used. However, if REDIS_URL is configured but
     # unreachable, the probe fails closed (503) in all topologies.
-    # NOTE: checks["db"] may carry a backend suffix ("ok (sqlite)") so the
-    # readiness decision must not rely on exact string equality.
-    _env = os.getenv("ENVIRONMENT", "development").lower()
-    is_prod = _env in ("production", "prod", "staging")
+    _env = get_environment(strict=True)
+    is_prod = is_production_environment()
     multi_replica = _deployment_topology_is_multi_replica()
     redis_required = is_prod and multi_replica
 
@@ -158,10 +204,43 @@ async def readyz() -> Dict[str, object]:
     redis_failed = str(checks["redis"]).startswith("fail")
     redis_ok = checks["redis"] == "ok"
     all_ready = db_ok and not redis_failed and (redis_ok or not redis_required)
+
+    # In production and staging: database migration revision must match expected head exactly
+    if is_prod:
+        schema_synced = bool(current_rev and head_rev and current_rev == head_rev)
+        if not schema_synced:
+            logger.warning(
+                "Readiness rejected in %s: schema revision mismatch (db='%s', head='%s')",
+                _env,
+                current_rev,
+                head_rev,
+            )
+            all_ready = False
+
+        if not flags_init:
+            logger.warning("Readiness rejected in %s: feature flags snapshot uninitialized from DB", _env)
+            all_ready = False
+
+    # In staging, readiness strictly requires persistent PostgreSQL, approved staging project ref,
+    # and exact Alembic head match (head is 021_add_task_ownership; older revisions rejected)
+    if _env == "staging":
+        from api.staging_guard import DEFAULT_STAGING_PROJECT_REF, PROD_SUPABASE_PROJECT_REF
+
+        db_backend = str(checks.get("db", "")).lower()
+        proj_ref = checks.get("project_ref")
+        schema_version = str(checks.get("schema_version", ""))
+        schema_matches_head = bool(head_rev and (schema_version == head_rev or current_rev == head_rev))
+        if (
+            "sqlite" in db_backend
+            or "postgres" not in db_backend
+            or proj_ref == PROD_SUPABASE_PROJECT_REF
+            or proj_ref != DEFAULT_STAGING_PROJECT_REF
+            or not schema_matches_head
+        ):
+            all_ready = False
+
     # SECURITY (LB-2): Return HTTP 503 when not ready — K8s/HF readiness
-    # probes check the HTTP status code, not the JSON body. Previously
-    # this always returned 200, so the probe would route traffic to a
-    # broken instance even when DB/Redis were down.
+    # probes check the HTTP status code, not the JSON body.
     status_code = 200 if all_ready else 503
     return JSONResponse(
         status_code=status_code,
@@ -181,6 +260,8 @@ async def schema_health() -> Dict[str, object]:
 @router.get("/health")
 @router.head("/api/health")
 @router.get("/api/health")
+@router.head("/api/v1/health")
+@router.get("/api/v1/health")
 async def health_check(request: Request) -> HealthResponse:
     return HealthResponse(
         status="healthy",
@@ -190,6 +271,7 @@ async def health_check(request: Request) -> HealthResponse:
     )
 
 
+@router.get("/info")
 @router.get("/api/v1/info")
 async def platform_info(request: Request) -> Dict[str, object]:
     """Platform information endpoint — returns version, agent count, and module list.
