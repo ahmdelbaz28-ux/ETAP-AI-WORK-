@@ -12,27 +12,69 @@ import subprocess
 import sys
 from pathlib import Path
 
-HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN", "")
+HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or os.environ.get("STAGING_HF_TOKEN", "")
+if HF_TOKEN and HF_TOKEN.startswith("vault:"):
+    HF_TOKEN = ""
 if not HF_TOKEN and len(sys.argv) > 1 and sys.argv[1].startswith("hf_"):
     HF_TOKEN = sys.argv[1]
 if not HF_TOKEN:
-    # Attempt to read from .env if present
-    env_file = Path(__file__).resolve().parent.parent / ".env"
-    if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if line.startswith("HF_TOKEN="):
-                HF_TOKEN = line.split("=", 1)[1].strip().strip('"').strip("'")
+    # Attempt to read from .env or .env.staging if present
+    repo_root = Path(__file__).resolve().parent.parent
+    for env_name in [".env", ".env.staging", ".env.local"]:
+        env_file = repo_root / env_name
+        if env_file.exists():
+            for line in env_file.read_text(encoding="utf-8").splitlines():
+                if line.startswith("HF_TOKEN=") or line.startswith("STAGING_HF_TOKEN="):
+                    cand = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    if cand and not cand.startswith("vault:"):
+                        HF_TOKEN = cand
+                        break
+            if HF_TOKEN:
                 break
+
+if not HF_TOKEN:
+    # Fallback to git credential manager
+    try:
+        p = subprocess.run(
+            ["git", "credential", "fill"],
+            input="protocol=https\nhost=huggingface.co\n\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        for line in p.stdout.splitlines():
+            if line.startswith("password="):
+                HF_TOKEN = line.split("=", 1)[1].strip()
+                break
+    except Exception:
+        pass
 
 SPACE_REPO = "ahmdelbaz28/AhmedETAP-Platform"
 CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
 
 
+import json
 import stat
 import tempfile
+import urllib.request
 
 
-def _create_askpass_environment(token: str, username: str = "ahmdelbaz28") -> tuple[Path, dict[str, str]]:
+def _get_hf_username(token: str, default: str = "bazahmedux") -> str:
+    try:
+        req = urllib.request.Request(
+            "https://huggingface.co/api/whoami-v2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+            return data.get("name") or default
+    except Exception:
+        return default
+
+
+def _create_askpass_environment(token: str, username: str | None = None) -> tuple[Path, dict[str, str]]:
+    if not username:
+        username = _get_hf_username(token)
     temp_dir = Path(tempfile.mkdtemp(prefix="hf_askpass_"))
     py_script = temp_dir / "askpass.py"
     py_script.write_text(
