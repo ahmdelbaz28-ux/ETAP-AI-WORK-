@@ -112,6 +112,11 @@ tests/test_email_webhooks_secret.py::test_genuine_env_secret_webhook_is_accepted
 - **Trace ID Header Verification**: `HTTP 502` payload contains `"trace_id": "Cioj_5"`, headers contain `X-Trace-ID: Cioj_5` and `X-Request-ID: Cioj_5`
 - **RBAC Enforcement**: Anonymous `POST /settings/keys/openai` -> `HTTP 401`; Viewer JWT -> `HTTP 403 Forbidden`
 - **Settings Health (`GET /api/v1/settings/health`)**: `HTTP 200` (`registration_mode: "open"`, `email_provider: "invalid_key"`)
+- **Full E2E Registration & Login Verification**:
+  - `POST /api/v1/auth/register` (user: `qa_e2e_1795347142`) -> `HTTP 201 Created` (`role: "viewer"`, PostgreSQL persistent record `id: "4d01999a-bfde-424a-bb9f-2406431ec9f7"`)
+  - `POST /api/v1/auth/login` -> `HTTP 200 OK` (issued authentic access token)
+  - `GET /api/v1/auth/me` -> `HTTP 200 OK` (`role: "viewer"`, `is_active: true`)
+  - `GET /` -> `HTTP 200 OK` (serves landing page HTML and compiled Vite assets `ui-dist/`)
 
 ---
 
