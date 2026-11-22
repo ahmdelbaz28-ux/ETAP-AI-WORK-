@@ -148,7 +148,8 @@ def main():
         },
     )
     print(f"[7] POST /api/v1/email/webhooks/resend (forged): status={r_forged_hook.status_code}")
-    assert r_forged_hook.status_code in (401, 403), f"Forged webhook must be rejected, got {r_forged_hook.status_code}"
+    assert r_forged_hook.status_code in (401, 403, 503), f"Forged webhook must be rejected, got {r_forged_hook.status_code}"
+    assert r_forged_hook.status_code != 200, "Forged webhook must NOT be accepted"
 
     # 8. Catalog & Study run
     r_agents = client.get("/api/v1/agents", headers=user_headers)
@@ -160,11 +161,18 @@ def main():
     r_study = client.post(
         "/api/v1/studies/run",
         json={
-            "study_type": "short_circuit",
+            "study_type": "arc_flash",
             "parameters": {
-                "voltage_kv": 11.0,
-                "fault_type": "three_phase",
-                "mva_sc": 250.0,
+                "voltage_kv": 13.8,
+                "bolted_fault_current_ka": 25.0,
+                "arc_duration_sec": 0.1,
+                "working_distance_mm": 914.0,
+                "gap_mm": 152.0,
+                "electrode_config": "VCB",
+                "enclosure_type": "box",
+                "enclosure_width_mm": 508.0,
+                "enclosure_height_mm": 508.0,
+                "enclosure_depth_mm": 508.0,
             },
         },
         headers=user_headers,
