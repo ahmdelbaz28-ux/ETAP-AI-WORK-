@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from fault_analysis.arc_flash_engine import ArcFlashEngine
+from fault_analysis.arc_flash_engine import ArcFlashEngine, ArcFlashResult
 from fault_analysis.arc_flash_labels import ArcFlashLabelSpec
 
 GOLD_CASES_DIR = os.path.join(os.path.dirname(__file__), "gold_cases")
@@ -75,17 +75,48 @@ class TestArcFlashLabels:
             working_distance_mm=457.0,
             arc_gap_mm=25.0,
         )
-        label = ArcFlashLabelSpec.from_calculation_result(
+        # Safety Gate: Default simplified engine is NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+        with pytest.raises(ValueError, match="NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=calc_res,
+                upstream_device="CB-101",
+            )
+
+        # Anti-forgery check: Modifying compliance or model_type attribute on educational result is BLOCKED
+        with pytest.raises(ValueError, match="Modification of compliance"):
+            calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
+
+        with pytest.raises(ValueError, match="Modification of model_type"):
+            calc_res.model_type = "certified_ieee_1584_2018"
+
+        # Certified IEEE 1584-2018 result creation is PERMANENTLY DISABLED on educational solver
+        with pytest.raises(NotImplementedError, match="create_certified_result is permanently disabled"):
+            ArcFlashResult.create_certified_result(
+                incident_energy_cal_cm2=3.85,
+                incident_energy_at_full_arc_current=3.85,
+                incident_energy_at_reduced_arc_current=3.20,
+                arc_flash_boundary_mm=1250.0,
+                arc_flash_boundary_in=49.2,
+                arc_current_ka=14.5,
+                reduced_arc_current_ka=12.2,
+                voltage_kv=0.48,
+                bolted_fault_current_ka=20.0,
+                arc_duration_sec=0.1,
+                working_distance_mm=457.0,
+                ppe_level="Category 1",
+                ppe_description="4 cal/cm² AR shirt and pants",
+            )
+
+        # Educational display label generation succeeds with prominent non-compliant warning
+        ed_label = ArcFlashLabelSpec.create_educational_screening_display(
             equipment_name="MCC-01 Main Bus",
             result=calc_res,
             upstream_device="CB-101",
         )
-        assert label.equipment_name == "MCC-01 Main Bus"
-        assert label.is_danger is False
-        svg = label.to_svg()
-        assert "WARNING" in svg
-        assert "MCC-01 Main Bus" in svg
-        assert "CB-101" in svg
+        assert ed_label.equipment_name == "MCC-01 Main Bus"
+        assert "EDUCATIONAL" in ed_label.standard
+        assert ed_label.is_danger is False
 
     def test_label_creation_danger(self):
         engine = ArcFlashEngine()
@@ -97,10 +128,80 @@ class TestArcFlashLabels:
             working_distance_mm=457.0,
             arc_gap_mm=25.0,
         )
-        label = ArcFlashLabelSpec.from_calculation_result(
+        # Safety Gate: Default simplified engine is NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+        with pytest.raises(ValueError, match="NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="SWG-480V Bus A",
+                result=calc_res,
+            )
+
+        # Educational display with high incident energy (>40 cal/cm2) shows danger
+        ed_danger_label = ArcFlashLabelSpec.create_educational_screening_display(
             equipment_name="SWG-480V Bus A",
             result=calc_res,
         )
-        assert label.is_danger is True
-        svg = label.to_svg()
+        assert ed_danger_label.is_danger is True
+        svg = ed_danger_label.to_svg()
         assert "DANGER" in svg
+
+    def test_arbitrary_dict_cannot_generate_certified_label(self):
+        """Verify that forged dictionaries claiming compliance are strictly rejected."""
+        forged_dict = {
+            "compliance": "COMPLIANT_IEEE_1584_2018",
+            "model_type": "certified_ieee_1584_2018",
+            "incident_energy_cal_cm2": 3.85,
+            "arc_flash_boundary_mm": 1250.0,
+            "voltage_kv": 0.48,
+            "bolted_fault_current_ka": 20.0,
+            "arc_duration_sec": 0.1,
+            "working_distance_mm": 457.0,
+            "ppe_level": "Category 1",
+            "provenance_hash": "forged_sha256_signature",
+        }
+        with pytest.raises(ValueError, match="arbitrary dictionary data cannot prove engineering certification"):
+            ArcFlashLabelSpec.from_calculation_result(
+                equipment_name="MCC-01 Main Bus",
+                result=forged_dict,
+            )
+
+    def test_arc_duration_sec_validation_rules(self):
+        """Verify that missing, zero, negative, NaN, or infinite arc_duration_sec is rejected."""
+        engine = ArcFlashEngine()
+
+        # Non-positive duration rejected in engine
+        for bad_dur in (0.0, -0.1, float("nan"), float("inf")):
+            with pytest.raises(ValueError):
+                engine.calculate(
+                    voltage_kv=0.48,
+                    bolted_fault_current_ka=20.0,
+                    arc_duration_sec=bad_dur,
+                    working_distance_mm=457.0,
+                    arc_gap_mm=25.0,
+                )
+
+        # Missing or non-positive duration rejected in educational label
+        with pytest.raises(ValueError, match="arc_duration_sec"):
+            ArcFlashLabelSpec.create_educational_screening_display(
+                equipment_name="MCC-01",
+                result={
+                    "incident_energy_cal_cm2": 3.85,
+                    "arc_flash_boundary_mm": 1250.0,
+                    "voltage_kv": 0.48,
+                    "bolted_fault_current_ka": 20.0,
+                    "working_distance_mm": 457.0,
+                    # missing arc_duration_sec
+                },
+            )
+
+        with pytest.raises(ValueError, match="arc_duration_sec"):
+            ArcFlashLabelSpec.create_educational_screening_display(
+                equipment_name="MCC-01",
+                result={
+                    "incident_energy_cal_cm2": 3.85,
+                    "arc_flash_boundary_mm": 1250.0,
+                    "voltage_kv": 0.48,
+                    "bolted_fault_current_ka": 20.0,
+                    "working_distance_mm": 457.0,
+                    "arc_duration_sec": 0.0,
+                },
+            )

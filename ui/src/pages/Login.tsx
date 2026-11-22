@@ -118,10 +118,15 @@ export default function Login() {
 
         // Lazy fetch platform details once online
         try {
-          const infoRes = await fetch(`${API_BASE_URL}/info`, {
+          let infoRes = await fetch(`${API_BASE_URL}/api/v1/info`, {
             signal: AbortSignal.timeout(3000),
-          });
-          if (infoRes.ok) {
+          }).catch(() => null);
+          if (!infoRes || !infoRes.ok) {
+            infoRes = await fetch(`${API_BASE_URL}/info`, {
+              signal: AbortSignal.timeout(3000),
+            }).catch(() => null);
+          }
+          if (infoRes && infoRes.ok && (infoRes.headers.get("content-type") || "").includes("application/json")) {
             const data = await infoRes.json();
             if (data.version) setBackendVersion(data.version);
             if (data.agent_count) setActiveAgents(data.agent_count);
@@ -409,7 +414,7 @@ export default function Login() {
           </div>
         </motion.div>
 
-        {/* Security Certificate Footer */}
+        {/* Security Info Footer */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -418,10 +423,6 @@ export default function Login() {
         >
           <ShieldCheck className="w-4 h-4 text-blue-500" />
           <span>{t("auth.securityBadge")}</span>
-          <span className="mx-1.5 text-slate-800">|</span>
-          <span className="text-slate-700">ISO 27001 Certified</span>
-          <span className="mx-1.5 text-slate-800">|</span>
-          <span className="text-slate-700">SOC 2 Type II</span>
         </motion.div>
       </div>
 

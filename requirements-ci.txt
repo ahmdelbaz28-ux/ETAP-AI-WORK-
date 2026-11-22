@@ -53,7 +53,7 @@ sqlalchemy[asyncio]~=2.0.0
 aiosqlite~=0.19.0
 asyncpg>=0.29,<0.32
 psycopg2-binary>=2.9.9
-alembic~=1.13.0
+alembic~=1.18.5
 mako~=1.4.2
 
 # Document & PDF Processing

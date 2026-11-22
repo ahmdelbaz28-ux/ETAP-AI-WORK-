@@ -1,0 +1,114 @@
+"""
+tests/test_production_docs_disabled.py
+--------------------------------------
+Verifies that FastAPI interactive documentation (/docs, /redoc) and OpenAPI
+specification (/openapi.json) are strictly disabled (returning 404) in production
+and staging environments on the ACTUAL production application instances (hf-space/app.py and api/routes.py)
+to prevent API schema enumeration and information disclosure.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from starlette.testclient import TestClient
+
+
+@pytest.fixture(autouse=True)
+def _mock_matching_alembic_head():
+    """Ensure readiness check passes in production tests by reporting database schema matching Alembic head."""
+    with patch(
+        "api.database_migrations.get_current_db_revision_async",
+        new=AsyncMock(return_value="023_add_dual_control_audit_events_table"),
+    ), patch(
+        "api.database_migrations.get_head_revision",
+        return_value="023_add_dual_control_audit_events_table",
+    ):
+        yield
+
+
+@pytest.fixture(scope="module")
+def prod_hf_app():
+    """Load actual hf-space/app.py under production configuration."""
+    os.environ["ENVIRONMENT"] = "production"
+    os.environ["ENV"] = "production"
+    os.environ["APP_ENV"] = "production"
+    os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
+    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+    os.environ["AUTH_DISABLED"] = "false"
+    os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
+
+    app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
+    spec = importlib.util.spec_from_file_location("hf_space_prod_docs_app", app_path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["hf_space_prod_docs_app"] = mod
+    spec.loader.exec_module(mod)
+    return mod.app
+
+
+@pytest.fixture(scope="module")
+def prod_routes_app():
+    """Load actual api/routes.py under production configuration."""
+    os.environ["ENVIRONMENT"] = "production"
+    os.environ["ENV"] = "production"
+    os.environ["APP_ENV"] = "production"
+    os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
+    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+
+    import api.routes as routes_mod
+    importlib.reload(routes_mod)
+    return routes_mod.app
+
+
+def test_hf_space_app_production_docs_disabled(prod_hf_app):
+    """Verify that actual hf-space app disables all docs and schemas in production."""
+    assert prod_hf_app.docs_url is None
+    assert prod_hf_app.redoc_url is None
+    assert prod_hf_app.openapi_url is None
+
+    client = TestClient(prod_hf_app, raise_server_exceptions=False)
+
+    # Documentation and OpenAPI routes must return 404
+    for doc_path in (
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    ):
+        res = client.get(doc_path)
+        assert res.status_code == 404, f"Expected 404 for {doc_path} in production, got {res.status_code}"
+
+    # Essential platform health endpoints must remain accessible with 200 OK
+    assert client.get("/health").status_code == 200
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").status_code == 200
+
+
+def test_api_routes_app_production_docs_disabled(prod_routes_app):
+    """Verify that actual api/routes.py app disables all docs and schemas in production."""
+    assert prod_routes_app.docs_url is None
+    assert prod_routes_app.openapi_url is None
+
+    client = TestClient(prod_routes_app, raise_server_exceptions=False)
+
+    # Documentation routes must return 404
+    for doc_path in (
+        "/docs",
+        "/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    ):
+        res = client.get(doc_path)
+        assert res.status_code == 404, f"Expected 404 for {doc_path} in production, got {res.status_code}"
+
+    # Health endpoints remain operational
+    assert client.get("/health").status_code == 200
+    assert client.get("/readyz").status_code == 200

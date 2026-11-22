@@ -57,21 +57,49 @@ def test_password_strength_validation():
 
 
 @pytest.mark.asyncio
-async def test_first_user_or_admin_bootstrap(async_db: AsyncSession):
-    """Verify first user created or INITIAL_ADMIN_EMAIL is automatically admin (FIX-24)."""
-    # 1. First user created in system defaults to admin role
+async def test_first_user_or_admin_bootstrap(async_db: AsyncSession, monkeypatch):
+    """Verify first user cannot become admin without INITIAL_ADMIN_EMAIL (P0 remediation)."""
+    monkeypatch.delenv("INITIAL_ADMIN_EMAIL", raising=False)
+
+    # 1. First user created in system without INITIAL_ADMIN_EMAIL remains viewer (safe bootstrap)
     first_user = await UserService.create(
         db=async_db,
-        username="lead_admin",
-        email="admin@etap-ai.internal",
+        username="lead_visitor",
+        email="visitor@etap-ai.internal",
         password="SuperSecureAdminPass2026!",
-        role="viewer",  # Even if viewer requested, bootstrap elevates first user to admin
+        role="viewer",
     )
     await async_db.commit()
 
-    assert first_user.role == "admin"
+    assert first_user.role == "viewer"  # First user CANNOT become admin simply because user_count == 0
 
-    # 2. Second user created as viewer remains viewer
+    # 2. When INITIAL_ADMIN_EMAIL is configured, UserService.create does NOT implicitly elevate
+    # (Removes legacy implicit elevation; callers must pass explicit role)
+    monkeypatch.setenv("INITIAL_ADMIN_EMAIL", "designated_admin@etap-ai.internal")
+    admin_candidate = await UserService.create(
+        db=async_db,
+        username="designated_admin",
+        email="designated_admin@etap-ai.internal",
+        password="SuperSecureAdminPass2026!",
+        role="viewer",
+    )
+    await async_db.commit()
+
+    assert admin_candidate.role == "viewer"  # Fail-closed: caller must explicitly pass role='admin'
+
+    # 3. Explicit creation with role='admin' succeeds
+    admin_user = await UserService.create(
+        db=async_db,
+        username="explicit_admin",
+        email="explicit_admin@etap-ai.internal",
+        password="SuperSecureAdminPass2026!",
+        role="admin",
+    )
+    await async_db.commit()
+
+    assert admin_user.role == "admin"
+
+    # 4. Subsequent user created as viewer remains viewer
     second_user = await UserService.create(
         db=async_db,
         username="regular_viewer",
@@ -83,7 +111,7 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession):
 
     assert second_user.role == "viewer"
 
-    # 3. Promote second user to admin
+    # 5. Explicit promote to admin
     second_user.role = "admin"
     await async_db.commit()
 
@@ -94,16 +122,10 @@ async def test_first_user_or_admin_bootstrap(async_db: AsyncSession):
 
 @pytest.mark.asyncio
 async def test_concurrent_admin_bootstrap_with_pinned_email(async_db: AsyncSession, monkeypatch):
-    """Verify that in concurrent multi-worker registration, INITIAL_ADMIN_EMAIL deterministically pins the admin.
-
-    Note on Cold-Start Concurrency:
-    Pure user_count == 0 bootstrap is intended for single-process sequential initial setup.
-    In multi-worker environments, INITIAL_ADMIN_EMAIL must be configured in environment variables
-    to guarantee that exactly the intended user receives administrative privileges under race conditions.
-    """
+    """Verify that UserService.create does not elevate without explicit role assignment."""
     monkeypatch.setenv("INITIAL_ADMIN_EMAIL", "designated_lead@etap-ai.internal")
 
-    # Simulate concurrent registration of two users before either is committed
+    # Simulate concurrent registration of two users with viewer role
     user_a = await UserService.create(
         db=async_db,
         username="designated_lead",
@@ -120,6 +142,6 @@ async def test_concurrent_admin_bootstrap_with_pinned_email(async_db: AsyncSessi
     )
     await async_db.commit()
 
-    # The designated email MUST become admin, while candidate must remain viewer
-    assert user_a.role == "admin"
+    # Neither user implicitly elevates to admin
+    assert user_a.role == "viewer"
     assert user_b.role == "viewer"

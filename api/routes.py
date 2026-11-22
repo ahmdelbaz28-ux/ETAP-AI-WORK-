@@ -67,6 +67,7 @@ from api.mfa import router as mfa_router  # Fix 15: MFA TOTP/WebAuthn endpoints
 from api.notification_config import router as notification_config_router
 from api.notifications import notification_websocket_endpoint
 from api.notifications import router as notifications_router
+from api.pilot_entitlements import router as pilot_entitlements_router
 from api.projects import router as projects_router
 from api.providers import router as providers_router
 from api.rate_limit import (
@@ -88,6 +89,7 @@ _SecurityHeadersMiddleware = SecurityHeadersMiddleware
 from api.session_stream import router as session_stream_router
 from api.session_stream import session_stream_ws
 from api.settings import router as settings_router
+from api.shared_handlers import VERSION
 from api.solver_parameters import router as solver_parameters_router
 from api.storage_management import router as storage_management_router
 from api.studies import router as studies_router
@@ -113,11 +115,12 @@ def _utc_now_iso() -> str:
 # Create FastAPI app instance
 _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
 _is_prod = is_production_environment()
-_enable_docs = os.environ.get("ENABLE_DOCS", "").lower() in ("true", "1") or not _is_prod
+# In production or staging, API docs and OpenAPI schema are strictly disabled to prevent information disclosure
+_enable_docs = (not _is_prod) and (os.environ.get("ENABLE_DOCS", "true").lower() in ("true", "1"))
 app = FastAPI(
     title="Engineering Service API",
     description="Production-grade FastAPI service wrapping the Python PowerSystemEngine",
-    version="2.1.0",
+    version=VERSION,
     docs_url="/docs" if _enable_docs else None,
     redoc_url=None,
     openapi_url="/openapi.json" if _enable_docs else None,
@@ -286,7 +289,7 @@ def _populate_request_identity_from_headers(request: Request) -> None:
     if not getattr(request.state, "tenant_id", None):
         request.state.tenant_id = request.headers.get("x-tenant-id") or "service_tenant_async"
     if not getattr(request.state, "user_role", None):
-        request.state.user_role = request.headers.get("x-user-role") or "engineer"
+        request.state.user_role = "service_principal"
 
 
 def _require_api_key(request: Request) -> None:
@@ -656,35 +659,12 @@ else:
     logger.info("Privacy mode enabled - external telemetry disabled", extra={"trace_id": "startup"})
 
 
-# CORS — restrict origins; default allows only same-origin.
-# Set ENGINEERING_SERVICE_CORS_ORIGINS or CORS_ALLOWED_ORIGINS to a comma-separated list of allowed origins.
-# Example: ENGINEERING_SERVICE_CORS_ORIGINS=https://yourapp.example.com,https://worker.example.com
-_CORS_ORIGINS = os.environ.get(
-    "ENGINEERING_SERVICE_CORS_ORIGINS",
-    os.environ.get("CORS_ALLOWED_ORIGINS", ""),
-).strip()
-_cors_origin_list = (
-    [o.strip() for o in _CORS_ORIGINS.split(",") if o.strip()] if _CORS_ORIGINS else []
-)
-if is_production_environment():
-    # Disallow wildcard '*' in production to protect credentialed requests
-    _cors_origin_list = [o for o in _cors_origin_list if o != "*"]
+# CORS — restrict origins using central environment-isolated configuration.
+# Set ENGINEERING_SERVICE_CORS_ORIGINS or CORS_ALLOWED_ORIGINS to add extra allowed origins.
+from api.environment import get_allowed_cors_origins  # noqa: E402
 
-if not _cors_origin_list:
-    _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
-    if _ENV in ("production", "prod", "staging"):
-        logger.warning(
-            "CORS: No origins configured in %s environment. "
-            "Set ENGINEERING_SERVICE_CORS_ORIGINS to your frontend URL(s). "
-            "CORS is currently restrictive (no origins allowed).",
-            _ENV,
-        )
-    else:
-        logger.info(
-            "CORS: No origins configured (development mode). "
-            "Set ENGINEERING_SERVICE_CORS_ORIGINS for production.",
-        )
-    _cors_origin_list = []  # No origins allowed = restrictive by default
+_cors_origin_list = get_allowed_cors_origins()
+_CORS_ORIGINS = ",".join(_cors_origin_list)
 # NOTE: In Starlette/FastAPI, middleware added LAST is the OUTERMOST layer
 # (first executed on incoming requests). Execution order:
 #   CORSMiddleware (preflight) → CSRFMiddleware → BodySizeLimit →
@@ -705,9 +685,31 @@ app.add_middleware(CorrelationIdMiddleware)
 app.add_middleware(_BodySizeLimitMiddleware)
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(SlowAPIMiddleware)
+
+# ---------------------------------------------------------------------------
+# Host validation and Security headers middleware
+# ---------------------------------------------------------------------------
+app.add_middleware(HostValidationMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
+# ─── Security middleware: RASP + ABAC ─────────────────────────────
+try:
+    from security.wiring import install_security_middleware, verify_security_wiring
+
+    install_security_middleware(app)
+except Exception as _sec_exc:
+    logger.error("Failed to install security middleware: %s", _sec_exc)
+    _ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "")).lower()
+    if _ENV in ("production", "staging", "prod"):
+        raise RuntimeError(f"Failed to install security middleware: {_sec_exc}") from _sec_exc
+
+# ─── CORS Middleware (Outermost Layer) ────────────────────────────
+# CORSMiddleware must be registered LAST so it becomes the outermost
+# layer in the Starlette middleware stack (reversed execution order).
+# This guarantees that CORS handles OPTIONS preflight before any auth,
+# ABAC, RASP, or rate-limiting middleware can intercept or reject it.
 if not _cors_origin_list or _CORS_ORIGINS == "":
-    # Don't allow credentials when no origins are configured
-    app.add_middleware(  # NOSONAR CORSMiddleware added last to make it outermost in the middleware chain
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origin_list,
         allow_credentials=False,
@@ -728,8 +730,7 @@ if not _cors_origin_list or _CORS_ORIGINS == "":
         expose_headers=["x-trace-id"],
     )
 else:
-    # Allow credentials only when specific origins are configured
-    app.add_middleware(  # NOSONAR CORSMiddleware added last to make it outermost in the middleware chain
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origin_list,
         allow_credentials=True,
@@ -750,32 +751,7 @@ else:
         expose_headers=["x-trace-id"],
     )
 
-
-# ---------------------------------------------------------------------------
-# Host validation and Security headers middleware — outermost defense (D7)
-# ---------------------------------------------------------------------------
-app.add_middleware(HostValidationMiddleware)
-app.add_middleware(SecurityHeadersMiddleware)
-
-
-# ─── Security middleware: RASP + ABAC ─────────────────────────────
-# These were previously written (security/rasp.py 288 LOC, security/abac.py
-# 823 LOC) but NEVER registered on the FastAPI app — making them dead code.
-# Now registered via security/wiring.py.
-# See: PRODUCTION_PLAN/01_SELF_CRITICISM.md §3.6 #23-24
-try:
-    from security.wiring import install_security_middleware
-
-    install_security_middleware(app)
-except ImportError:
-    logger.warning(
-        "security.wiring not available — RASP + ABAC middleware not registered. "
-        "Install security/ module for production."
-    )
-except Exception as _sec_exc:
-    logger.error("Failed to install security middleware: %s", _sec_exc)
-    if os.environ.get("ENVIRONMENT") == "production":
-        raise
+verify_security_wiring(app)
 
 
 # Global exception handler to prevent raw exception exposure
@@ -837,6 +813,7 @@ app.include_router(exports_router)
 app.include_router(settings_router)
 app.include_router(providers_router)  # /api/v1/providers/catalog — SSOT provider list
 app.include_router(feature_flags_router)  # /api/v1/feature-flags/*
+app.include_router(pilot_entitlements_router)  # /api/v1/pilot-grants/* — Authoritative Pilot Entitlement Grants
 # ─── Resend email integration routers ─────────────────────────────────────
 app.include_router(mfa_router)  # /api/v1/auth/mfa/* — Fix 15: TOTP/WebAuthn MFA endpoints
 app.include_router(email_otp_router)  # /api/v1/auth/email-otp/*
@@ -1422,7 +1399,7 @@ async def openapi_schema(request: Request):
     _require_api_key(request)
     return get_openapi(
         title="AhmedETAP Engineering API",
-        version="2.1.0",
+        version=VERSION,
         description=(
             "Power system analysis via natural language and direct study execution.\n\n"
             "Studies: load_flow, short_circuit, arc_flash, protection, harmonic, "

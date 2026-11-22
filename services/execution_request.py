@@ -73,7 +73,7 @@ class ExecutionRequest(BaseModel):
     )
     tenant_id: str = Field(default="default", description="Tenant identifier")
     user_id: str = Field(default="anonymous", description="User identifier")
-    user_role: str = Field(default="engineer", description="Authenticated user or service role")
+    user_role: str = Field(default="", description="Authenticated user or service role")
     capability_id: str = Field(..., description="Target capability identifier")
     capability_version: str = Field(default="1.0.0", description="Capability contract version")
     input: Any = Field(default_factory=dict, description="Engineering study input or payload")
@@ -130,7 +130,7 @@ class ExecutionRequest(BaseModel):
         study_request: Any,
         user_id: str = "anonymous",
         tenant_id: str = "default",
-        user_role: str = "engineer",
+        user_role: str = "",
         trace_id: Optional[str] = None,
         idempotency_key: Optional[str] = None,
         metadata: Optional[dict[str, Any]] = None,
@@ -144,6 +144,7 @@ class ExecutionRequest(BaseModel):
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
             "etap_load_flow": "load_flow",
             "etap_short_circuit": "short_circuit",
             "etap_arc_flash": "arc_flash",
@@ -194,6 +195,12 @@ class ExecutionRequest(BaseModel):
         exec_metadata = dict(req_meta or {}) if isinstance(req_meta, dict) else {}
         if metadata:
             exec_metadata.update(metadata)
+
+        project_id = getattr(study_request, "project_id", None)
+        if project_id:
+            input_payload["project_id"] = project_id
+            exec_metadata["project_id"] = project_id
+
         if dry_run:
             exec_metadata["dry_run"] = True
 
@@ -363,6 +370,8 @@ class CanonicalExecutionResult(BaseModel):
             created_at=self.created_at,
             completed_at=self.completed_at,
             approval_state=self.approval_state,
+            compliance_status=clean_data.get("compliance_status") if isinstance(clean_data, dict) else None,
+            compliance_disclaimer=clean_data.get("compliance_disclaimer") if isinstance(clean_data, dict) else None,
         )
 
 

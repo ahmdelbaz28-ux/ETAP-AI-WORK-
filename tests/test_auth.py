@@ -9,8 +9,9 @@ import pytest
 TEST_USER_PASSWORD = "S3cureP@ss!"
 
 
-def test_deactivated_user_jwt_bypass_rejected(client, admin_headers):
+def test_deactivated_user_jwt_bypass_rejected(client, admin_headers, monkeypatch):
     """Fix 9: Deactivated user access token must return 401."""
+    monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
     reg = client.post(
         "/api/v1/auth/register",
         json={

@@ -10,13 +10,38 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.ddl.impl import DefaultImpl
 from alembic.script import ScriptDirectory
+
+
+# Ensure alembic_version table is created with VARCHAR(64) across all entry points
+def _wide_version_table_impl(
+    self,
+    *,
+    version_table: str,
+    version_table_schema: str | None,
+    version_table_pk: bool,
+    **kw: Any,
+) -> sa.Table:
+    vt = sa.Table(
+        version_table,
+        sa.MetaData(),
+        sa.Column("version_num", sa.String(64), nullable=False),
+        schema=version_table_schema,
+    )
+    if version_table_pk:
+        vt.append_constraint(
+            sa.PrimaryKeyConstraint("version_num", name=f"{version_table}_pkc")
+        )
+    return vt
+
+DefaultImpl.version_table_impl = _wide_version_table_impl
 
 logger = logging.getLogger("api.database_migrations")
 
@@ -29,7 +54,9 @@ def get_alembic_config() -> Config:
     if not ini_path.exists():
         raise FileNotFoundError(f"alembic.ini not found at {ini_path}")
     cfg = Config(str(ini_path))
-    db_url = os.getenv("DATABASE_URL", "").strip()
+    from api.database import get_canonical_database_url
+
+    db_url = get_canonical_database_url(validate_staging=True)
     if db_url:
         cfg.set_main_option("sqlalchemy.url", db_url)
     return cfg
@@ -59,8 +86,10 @@ async def run_alembic_startup_gate() -> None:
 
     Fails closed in production/staging if migrations fail to apply.
     """
-    env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
-    is_prod = env in ("production", "staging", "prod")
+    from api.environment import get_environment, is_production_environment
+
+    env = get_environment(default="production", strict=True)
+    is_prod = is_production_environment()
 
     try:
         await asyncio.to_thread(run_upgrade_head_sync)
@@ -73,10 +102,32 @@ async def run_alembic_startup_gate() -> None:
         logger.warning("Database migration failed in %s mode (non-fatal): %s", env, exc)
 
 
+async def get_current_db_revision_async() -> Optional[str]:
+    """Read current revision directly from alembic_version table in the database."""
+    try:
+        from sqlalchemy import text
+
+        from api.database import engine
+
+        async with engine.connect() as conn:
+            result = await conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))
+            row = result.fetchone()
+            if row and row[0]:
+                return str(row[0]).strip()
+            return None
+    except Exception as exc:
+        logger.debug("Failed to read alembic_version: %s", exc)
+        return None
+
+
 async def check_schema_health() -> Dict[str, Any]:
     """Return current migration status and head revision."""
     head_rev = get_head_revision()
+    current_rev = await get_current_db_revision_async()
+    is_synced = bool(current_rev and head_rev and current_rev == head_rev)
     return {
-        "status": "synchronized" if head_rev else "unknown",
+        "status": "synchronized" if is_synced else ("pending" if head_rev else "unknown"),
         "head_revision": head_rev,
+        "current_revision": current_rev,
+        "synchronized": is_synced,
     }

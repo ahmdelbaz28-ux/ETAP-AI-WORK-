@@ -276,8 +276,11 @@ class TestRalphLeeMethod:
             working_distance_mm=914.0,
         )
         assert isinstance(res, ArcFlashResult)
-        assert round(res.incident_energy_cal_cm2, 2) == 132.69
-        assert round(res.arc_flash_boundary_mm, 1) == 9611.1
+        # Ralph Lee formula produces J/cm^2 (132.69 J/cm^2).
+        # In cal/cm^2 (divided by 4.184 J/cal): 132.69 / 4.184 = 31.71 cal/cm^2.
+        assert round(res.incident_energy_cal_cm2, 2) == 31.71
+        # Boundary at 1.2 cal/cm^2 (= 5.0208 J/cm^2): 4698.7 mm.
+        assert round(res.arc_flash_boundary_mm, 1) == 4698.7
         assert "Ralph Lee" in res.method
         assert res.ppe_level in ("0", "1", "2", "3", "4", "DANGER", "REJECTED")
         assert res.voltage_kv == 34.5

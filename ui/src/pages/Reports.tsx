@@ -108,7 +108,7 @@ export default function Reports() {
   const handleGenerateCertifiedReport = async () => {
     setGenerating(true);
     try {
-      notify("info", "Generating IEEE 9-Bus Certified PE Report...");
+      notify("info", "Generating IEEE 9-Bus Engineering Report...");
       // P2.2 — Include X-CSRF-Token on state-changing (POST) generate request.
       const token = getAuthToken();
       const csrfToken = getCsrfToken();
@@ -125,13 +125,13 @@ export default function Reports() {
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = "ieee_9bus_wscc_certified_pe_report.pdf";
+      a.download = "ieee_9bus_wscc_engineering_report.pdf";
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.URL.revokeObjectURL(blobUrl);
 
-      notify("success", "IEEE 9-Bus Certified PE Report generated & downloaded!");
+      notify("success", "IEEE 9-Bus Engineering Report generated & downloaded!");
       fetchReports();
     } catch (err: any) {
       notify("error", `Generation failed: ${err.message}`);
@@ -170,7 +170,7 @@ export default function Reports() {
               loading={generating}
               onClick={handleGenerateCertifiedReport}
             >
-              Generate Certified PE Report (IEEE 9-Bus)
+              Generate Engineering Report (IEEE 9-Bus)
             </Button>
           </div>
         </div>

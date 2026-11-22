@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Public Routes", () => {
-  test("root / redirects to login", async ({ page }) => {
-    await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.locator("#login-email")).toBeVisible({ timeout: 20000 });
+  test("root / renders landing page or redirects to login", async ({ page }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("h1, #login-email").first()).toBeVisible({ timeout: 20_000 });
   });
 
   test("/login shows email and password form", async ({ page }) => {
-    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#login-email")).toBeVisible();
     await expect(page.locator("#login-password")).toBeVisible();
   });
 
   test("/register shows registration form", async ({ page }) => {
-    await page.goto("/register", { waitUntil: "networkidle" });
+    await page.goto("/register", { waitUntil: "domcontentloaded" });
     const childCount = await page.evaluate(
       () => document.getElementById("root")?.children.length ?? 0,
     );
@@ -46,7 +46,7 @@ test.describe("Protected Routes — Unauthenticated", () => {
 
   for (const route of routes) {
     test(`redirects ${route} to login when unauthenticated`, async ({ page }) => {
-      await page.goto(route, { waitUntil: "networkidle", timeout: 30000 });
+      await page.goto(route, { waitUntil: "domcontentloaded", timeout: 30000 });
       await expect(page.locator("#login-email")).toBeVisible({ timeout: 20000 });
     });
   }

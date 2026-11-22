@@ -1,0 +1,324 @@
+{
+  "captured_at": "2026-11-19T14:33:41.220267+00:00",
+  "head_sha": "1cb2265f75820c85b095a22393a432fa092f1db7",
+  "candidate_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+  "commands": {
+    "git_rev_parse_head": {
+      "cmd": "git rev-parse HEAD",
+      "exit_code": 0,
+      "stdout": "1cb2265f75820c85b095a22393a432fa092f1db7\n",
+      "stderr": ""
+    },
+    "git_status": {
+      "cmd": "git status",
+      "exit_code": 0,
+      "stdout": "On branch infra/staging-environment-bootstrap\nYour branch is up to date with 'origin/infra/staging-environment-bootstrap'.\n\nnothing to commit, working tree clean\n",
+      "stderr": ""
+    },
+    "git_log_5": {
+      "cmd": "git log -n 5 --oneline",
+      "exit_code": 0,
+      "stdout": "1cb2265f7 docs(release): commit REV12 independent audit closure report\n873fea9ad docs(evidence): final REV12 evidence cycle for candidate f13c47ceecf43f410d7da76ca3bfbff479b09ce2\nf13c47cee fix(scripts): add closure report SHA reference resolver gate and G1 automated capture tool\n753bbab58 docs(release): correct invalid commit SHA reference in REV11 report and disclose D-1 under R-24\n5a8c7fd68 docs(release): commit REV11 independent audit closure report and verified staging evidence\n",
+      "stderr": ""
+    },
+    "git_diff_candidate": {
+      "cmd": "git diff --stat f13c47ceecf43f410d7da76ca3bfbff479b09ce2..HEAD",
+      "exit_code": 0,
+      "stdout": " docs/engineering_capabilities_matrix.json          | 324 ++++++------\n docs/engineering_capabilities_matrix_report.md     |  18 +-\n docs/evidence/engineering_scenarios_report.md      |   8 +-\n docs/evidence/engineering_scenarios_result.json    |  10 +-\n docs/evidence/g1_outputs_20261119.json             | 324 ++++++++++++\n .../staging_live_verification_20261119.json        |  18 +-\n docs/local_substitute_checks_result.json           |  38 +-\n docs/release/audit_closure_rev12.md                | 240 +++++++++\n docs/staging_e2e_acceptance_result.json            | 548 ++++++++++-----------\n 9 files changed, 1025 insertions(+), 503 deletions(-)\n",
+      "stderr": ""
+    },
+    "git_ls_remote": {
+      "cmd": "git ls-remote origin refs/heads/infra/staging-environment-bootstrap",
+      "exit_code": 0,
+      "stdout": "1cb2265f75820c85b095a22393a432fa092f1db7\trefs/heads/infra/staging-environment-bootstrap\n",
+      "stderr": ""
+    },
+    "ancestry_rev6_to_head": {
+      "exit_code": 0,
+      "is_ancestor": true
+    },
+    "ancestry_rev10_to_head": {
+      "exit_code": 0,
+      "is_ancestor": true
+    },
+    "ancestry_rev11_to_head": {
+      "exit_code": 0,
+      "is_ancestor": true
+    }
+  },
+  "endpoints": {
+    "direct_staging": {
+      "version": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:46 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "113",
+          "Connection": "close",
+          "server": "uvicorn",
+          "strict-transport-security": "max-age=31536000; includeSubDomains",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "vary": "origin, access-control-request-method, access-control-request-headers",
+          "x-proxied-replica": "c6ecewle-95hjx",
+          "x-proxied-path": "/version",
+          "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
+          "x-request-id": "NXCf6E",
+          "access-control-expose-headers": "*"
+        },
+        "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"f13c47ceecf43f410d7da76ca3bfbff479b09ce2\",\"environment\":\"staging\",\"status\":\"ok\"}",
+        "json": {
+          "version": "2.1.0",
+          "commit_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+          "environment": "staging",
+          "status": "ok"
+        },
+        "error": null
+      },
+      "readyz": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:49 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "459",
+          "Connection": "close",
+          "server": "uvicorn",
+          "strict-transport-security": "max-age=31536000; includeSubDomains",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "vary": "origin, access-control-request-method, access-control-request-headers",
+          "x-proxied-replica": "c6ecewle-95hjx",
+          "x-proxied-path": "/readyz",
+          "link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
+          "x-request-id": "zWOneV",
+          "access-control-expose-headers": "*"
+        },
+        "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"project_ref\":\"guunodspzhcxpmdwwyjv\",\"redis\":\"not_configured_single_replica\",\"async_execution\":\"unavailable_lightweight_profile\",\"state_backend\":\"in_memory_single_worker\",\"schema_version\":\"023_add_dual_control_audit_events_table\",\"schema_head\":\"023_add_dual_control_audit_events_table\",\"db_migration_revision\":\"023_add_dual_control_audit_events_table\",\"feature_flags\":\"initialized\"}}",
+        "json": {
+          "ready": true,
+          "checks": {
+            "python": true,
+            "imports": true,
+            "db": "ok (postgresql)",
+            "project_ref": "guunodspzhcxpmdwwyjv",
+            "redis": "not_configured_single_replica",
+            "async_execution": "unavailable_lightweight_profile",
+            "state_backend": "in_memory_single_worker",
+            "schema_version": "023_add_dual_control_audit_events_table",
+            "schema_head": "023_add_dual_control_audit_events_table",
+            "db_migration_revision": "023_add_dual_control_audit_events_table",
+            "feature_flags": "initialized"
+          }
+        },
+        "error": null
+      },
+      "docs": {
+        "status": 404
+      }
+    },
+    "worker_proxy": {
+      "version": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:50 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "113",
+          "Connection": "close",
+          "CF-Ray": "a5cfeeab7dee704e-MRS",
+          "CF-Cache-Status": "DYNAMIC",
+          "Cache-Control": "no-store",
+          "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
+          "Server": "cloudflare",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "Vary": "Origin",
+          "X-Worker-Build-Sha": "d09319e99ae64d2562d819b1fb3b1012010f7800",
+          "X-Worker-Environment": "staging",
+          "X-Worker-Name": "ahmedetap-staging-proxy",
+          "access-control-expose-headers": "*",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "x-proxied-path": "/version",
+          "x-proxied-replica": "c6ecewle-95hjx",
+          "x-request-id": "2u1OrC",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=JuiC79%2BQIE9VRGsEHj%2BSxY24OCgOVuf%2FWHuUCDtRNeUNj1J3ZjzYTJjbmuiBwTf%2FPKgPha%2FfVomfSNhVK6JYct2YX%2BklG6HBIbQGNHXLK0fk3xkn0PcdSKoHjBvdL6K4AWHMwHmzriwq0Ffe5lFgmEN5%2FeFMlP3j47fL8bGkoxk%3D\"}]}",
+          "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"f13c47ceecf43f410d7da76ca3bfbff479b09ce2\",\"environment\":\"staging\",\"status\":\"ok\"}",
+        "json": {
+          "version": "2.1.0",
+          "commit_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+          "environment": "staging",
+          "status": "ok"
+        },
+        "error": null
+      },
+      "readyz": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:54 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "459",
+          "Connection": "close",
+          "CF-Ray": "a5cfeeb14b954aaf-MRS",
+          "CF-Cache-Status": "DYNAMIC",
+          "Cache-Control": "no-store",
+          "Link": "<https://huggingface.co/spaces/bazahmedux/AHMEDETAP>;rel=\"canonical\"",
+          "Server": "cloudflare",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "Vary": "Origin",
+          "X-Worker-Build-Sha": "d09319e99ae64d2562d819b1fb3b1012010f7800",
+          "X-Worker-Environment": "staging",
+          "X-Worker-Name": "ahmedetap-staging-proxy",
+          "access-control-expose-headers": "*",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "x-proxied-path": "/readyz",
+          "x-proxied-replica": "c6ecewle-95hjx",
+          "x-request-id": "r2I-2Y",
+          "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=ZIj3tp9x3xDSsWn%2FWiicXBjZGS2khS8xXPoidNEHcvQuLa3TP6Gpbgl6GFbhreCCLTjlD6A8SJ02Z4Vw8dnQqDBtv%2FtlM8Sh%2FcoSrGqKqD7CapD%2B9hm3hKI1oR6juSID29EkkO97fZyesTIWFlRCzkm985spQGgElLnkPK2fQUU%3D\"}]}",
+          "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
+          "alt-svc": "h3=\":443\"; ma=86400"
+        },
+        "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"project_ref\":\"guunodspzhcxpmdwwyjv\",\"redis\":\"not_configured_single_replica\",\"async_execution\":\"unavailable_lightweight_profile\",\"state_backend\":\"in_memory_single_worker\",\"schema_version\":\"023_add_dual_control_audit_events_table\",\"schema_head\":\"023_add_dual_control_audit_events_table\",\"db_migration_revision\":\"023_add_dual_control_audit_events_table\",\"feature_flags\":\"initialized\"}}",
+        "json": {
+          "ready": true,
+          "checks": {
+            "python": true,
+            "imports": true,
+            "db": "ok (postgresql)",
+            "project_ref": "guunodspzhcxpmdwwyjv",
+            "redis": "not_configured_single_replica",
+            "async_execution": "unavailable_lightweight_profile",
+            "state_backend": "in_memory_single_worker",
+            "schema_version": "023_add_dual_control_audit_events_table",
+            "schema_head": "023_add_dual_control_audit_events_table",
+            "db_migration_revision": "023_add_dual_control_audit_events_table",
+            "feature_flags": "initialized"
+          }
+        },
+        "error": null
+      },
+      "docs": {
+        "status": 404
+      }
+    },
+    "production": {
+      "version": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:55 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "116",
+          "Connection": "close",
+          "server": "uvicorn",
+          "strict-transport-security": "max-age=31536000; includeSubDomains",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "vary": "origin, access-control-request-method, access-control-request-headers",
+          "x-proxied-replica": "p9qkwit2-lktt2",
+          "x-proxied-path": "/version",
+          "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
+          "x-request-id": "om1xzV",
+          "access-control-expose-headers": "*"
+        },
+        "body_snippet": "{\"version\":\"2.1.0\",\"commit_sha\":\"1444a6e577d20093a1cbdb3fe75a0d586c162e2b\",\"environment\":\"production\",\"status\":\"ok\"}",
+        "json": {
+          "version": "2.1.0",
+          "commit_sha": "1444a6e577d20093a1cbdb3fe75a0d586c162e2b",
+          "environment": "production",
+          "status": "ok"
+        },
+        "error": null
+      },
+      "readyz": {
+        "status": 200,
+        "headers": {
+          "Date": "Thu, 19 Nov 2026 14:33:56 GMT",
+          "Content-Type": "application/json",
+          "Content-Length": "160",
+          "Connection": "close",
+          "server": "uvicorn",
+          "strict-transport-security": "max-age=31536000; includeSubDomains",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "SAMEORIGIN",
+          "permissions-policy": "geolocation=(), microphone=(), camera=()",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "content-security-policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self'; frame-ancestors 'self'",
+          "vary": "origin, access-control-request-method, access-control-request-headers",
+          "x-proxied-replica": "p9qkwit2-lktt2",
+          "x-proxied-path": "/readyz",
+          "link": "<https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform>;rel=\"canonical\"",
+          "x-request-id": "ML5jws",
+          "access-control-expose-headers": "*"
+        },
+        "body_snippet": "{\"ready\":true,\"checks\":{\"python\":true,\"imports\":true,\"db\":\"ok (postgresql)\",\"redis\":\"not_configured_single_replica\",\"schema_version\":\"016_snapshot_components\"}}",
+        "json": {
+          "ready": true,
+          "checks": {
+            "python": true,
+            "imports": true,
+            "db": "ok (postgresql)",
+            "redis": "not_configured_single_replica",
+            "schema_version": "016_snapshot_components"
+          }
+        },
+        "error": null
+      }
+    }
+  },
+  "hf_staging_space": {
+    "status": 200,
+    "sha": "203ce742bc975c840785d5ee2c8e1feecd189c8d",
+    "stage": "RUNNING"
+  },
+  "github_pr_722": {
+    "status": 200,
+    "state": "open",
+    "merged": false,
+    "head_sha": "1cb2265f75820c85b095a22393a432fa092f1db7",
+    "commits_count": 194
+  },
+  "reviews": {
+    "total_reviews": 43,
+    "human_reviews": 0,
+    "approvals": 0,
+    "reviewers": [
+      "greptile-apps[bot]"
+    ]
+  },
+  "matrix_exhaustiveness": {
+    "rows_count": 28,
+    "sum_counts": 28,
+    "total_capabilities": 28,
+    "counts": {
+      "PASS": 14,
+      "EXPECTED_POLICY_BLOCK": 7,
+      "NOT_EXPOSED_ON_THIS_ENDPOINT": 5,
+      "BLOCKED_CONFIGURATION": 2
+    },
+    "is_exhaustive": true,
+    "verdict": "PARTIALLY_EXPOSED_BY_DESIGN (14 PASS, 7 EXPECTED_POLICY_BLOCK, 5 NOT_EXPOSED_ON_THIS_ENDPOINT, 2 BLOCKED_CONFIGURATION)"
+  },
+  "token_revocation": {
+    "token_masked": "github_pat_11CC...8eSX",
+    "status_code": 200,
+    "is_active": true,
+    "verdict": "STILL ACTIVE - HARD LAUNCH BLOCKER"
+  }
+}

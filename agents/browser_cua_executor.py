@@ -40,11 +40,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import logging
 import os
+import socket
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from agents.cua_base_executor import (
     DEFAULT_ACTION_TIMEOUT,
@@ -126,6 +129,84 @@ def _check_chromium_installed() -> tuple[bool, str]:
 
 
 # ─── Browser CUA Executor ──────────────────────────────────────────────────
+
+
+_BLOCKED_BROWSER_HOSTS = frozenset({
+    "localhost",
+    "localhost.localdomain",
+    "metadata",
+    "metadata.google.internal",
+    "instance-data",
+})
+
+
+_METADATA_IPS = frozenset({"169.254.169.254", "fd00:ec2::254"})
+
+
+def _validate_safe_browser_url(url: str) -> str:
+    """Validate that start_url does not point to internal metadata or loopback addresses."""
+    cleaned = (url or "").strip()
+    if not cleaned:
+        return ""
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"Browser navigation rejected: scheme '{parsed.scheme}' is not permitted.")
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        raise ValueError("Browser navigation rejected: host name is required.")
+    if (
+        hostname in _BLOCKED_BROWSER_HOSTS
+        or hostname.endswith(".localhost")
+        or hostname.endswith(".local")
+        or hostname.endswith(".internal")
+    ):
+        raise ValueError(f"Browser navigation rejected: target host '{hostname}' is blocked.")
+
+    from api.environment import get_environment, is_production_environment
+    try:
+        env = get_environment()
+        is_hardened = env in ("production", "prod", "prd", "staging", "stage", "stg") or is_production_environment()
+    except Exception:
+        is_hardened = True
+
+    allow_private = False if is_hardened else (os.environ.get("BROWSER_CUA_ALLOW_PRIVATE", "").strip().lower() in {"1", "true", "yes"})
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        ip = None
+
+    if ip is not None:
+        if not allow_private and (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+            or str(ip) in _METADATA_IPS
+        ):
+            raise ValueError(f"Browser navigation rejected: IP '{ip}' is a private or loopback address.")
+    elif not allow_private:
+        try:
+            for _, _, _, _, sockaddr in socket.getaddrinfo(hostname, None):
+                resolved_ip = ipaddress.ip_address(sockaddr[0])
+                if (
+                    resolved_ip.is_private
+                    or resolved_ip.is_loopback
+                    or resolved_ip.is_link_local
+                    or resolved_ip.is_reserved
+                    or resolved_ip.is_multicast
+                    or resolved_ip.is_unspecified
+                    or str(resolved_ip) in _METADATA_IPS
+                ):
+                    raise ValueError(
+                        f"Browser navigation rejected: host '{hostname}' resolves to private address {resolved_ip}."
+                    )
+        except socket.gaierror as exc:
+            if is_hardened:
+                raise ValueError(f"Browser navigation rejected: DNS resolution failed for '{hostname}': {exc}") from exc
+
+    return cleaned
 
 
 class BrowserCUAExecutor(BaseCUAExecutor):
@@ -245,12 +326,37 @@ class BrowserCUAExecutor(BaseCUAExecutor):
                 self._page = browser.new_page(viewport=self.viewport)
                 self._page.set_default_timeout(self.DEFAULT_NAV_TIMEOUT)
 
+                def _handle_route(route: Any) -> None:
+                    req_url = route.request.url
+                    try:
+                        _validate_safe_browser_url(req_url)
+                        route.continue_()
+                    except Exception as err:
+                        logger.warning("Browser request blocked to %s: %s", req_url, err)
+                        route.abort("blockedbyclient")
+
+                try:
+                    self._page.route("**/*", _handle_route)
+                except Exception as exc:
+                    logger.error("Failed to install network safety route interceptor: %s", exc)
+                    browser.close()
+                    return CUAExecutionResult(
+                        success=False,
+                        aborted_reason=f"Security failure: route interceptor installation failed: {exc}",
+                    )
+
                 if start_url:
                     try:
-                        self._page.goto(start_url, wait_until="domcontentloaded")
-                        self._page.wait_for_timeout(1000)  # let JS render
+                        safe_url = _validate_safe_browser_url(start_url)
+                        if safe_url:
+                            self._page.goto(safe_url, wait_until="domcontentloaded")
+                            self._page.wait_for_timeout(1000)  # let JS render
                     except Exception as exc:  # noqa: BLE001
-                        logger.warning("Navigation to %s failed: %s", start_url, exc)
+                        logger.warning("Navigation to %s rejected or failed: %s", start_url, exc)
+                        return CUAExecutionResult(
+                            success=False,
+                            aborted_reason=f"Navigation rejected: {exc}",
+                        )
 
                 # Delegate to BaseCUAExecutor.execute_loop() — shared algorithm
                 result = super().execute_loop(

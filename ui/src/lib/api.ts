@@ -10,7 +10,17 @@
 
 import { authHeaders } from "./admin-fetch";
 import { API_BASE_URL } from "./api-config";
-import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tokenStorage";
+import { CANONICAL_IEEE_9BUS_SYSTEM } from "./canonical-system";
+import {
+  clearAuthTokens,
+  getAuthToken,
+  getCsrfToken,
+  getRefreshToken,
+  removeCsrfToken,
+  setAuthToken,
+  setCsrfToken,
+  setRefreshToken,
+} from "./tokenStorage";
 
 // SECURITY (provider-key hardening):
 // The plaintext provider key used to be attached to EVERY backend request via
@@ -30,12 +40,29 @@ import { getAuthToken, getCsrfToken, removeCsrfToken, setCsrfToken } from "./tok
 // Tries JSON first (structured backend error), then plain text, then a
 // generic HTTP status fallback.
 async function extractErrorDetail(response: Response): Promise<string> {
+  if (response.status === 503) {
+    return "Server is under high calculation load (max 8 concurrent slots). Please retry shortly.";
+  }
+  if (response.status === 504) {
+    return "Calculation timed out. Please check network/model size or try again.";
+  }
   try {
     const body = await response.json();
-    return body.detail || body.message || JSON.stringify(body);
+    const detail = body.detail || body.message || (typeof body === "string" ? body : JSON.stringify(body));
+    if (typeof detail === "string") {
+      if (detail.includes("Traceback (most recent call last)") || detail.includes("File \"/")) {
+        return "An internal calculation error occurred. Please verify your system parameters and retry.";
+      }
+      return detail;
+    }
+    return JSON.stringify(detail);
   } catch {
     try {
-      return await response.text();
+      const text = await response.text();
+      if (text.includes("Traceback (most recent call last)") || text.includes("File \"/")) {
+        return "An internal calculation error occurred. Please verify your system parameters and retry.";
+      }
+      return text;
     } catch {
       return `HTTP ${response.status} ${response.statusText}`;
     }
@@ -93,11 +120,83 @@ async function handleCsrfRetry<T>(
   return retryRes.json() as Promise<T>;
 }
 
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export const CAPABILITY_TIMEOUTS_MS: Record<string, number> = {
+  load_flow: 60000,
+  short_circuit: 60000,
+  arc_flash: 45000,
+  protection_coordination: 75000,
+  motor_starting: 75000,
+  cable_sizing: 45000,
+  earth_grid: 60000,
+  renewable_integration: 75000,
+  battery_storage: 75000,
+  transient_stability: 135000,
+  optimal_power_flow: 135000,
+  harmonic_analysis: 105000,
+  etap_expert: 45000,
+};
+export const DEFAULT_STUDY_TIMEOUT_MS = 75000;
+
+let inFlightRefreshPromise: Promise<string | null> | null = null;
+
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
+  }
+
+  inFlightRefreshPromise = (async () => {
+    try {
+      const refreshTokenValue = getRefreshToken();
+      if (!refreshTokenValue) {
+        return null;
+      }
+
+      const refreshRes = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${refreshTokenValue}`,
+        },
+        body: JSON.stringify({ refresh_token: refreshTokenValue }),
+      });
+
+      if (!refreshRes.ok) {
+        clearAuthTokens();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("auth-session-expired"));
+        }
+        return null;
+      }
+
+      const refreshData = await refreshRes.json();
+      if (refreshData?.access_token) {
+        setAuthToken(refreshData.access_token);
+        if (refreshData.refresh_token) {
+          setRefreshToken(refreshData.refresh_token);
+        }
+        return refreshData.access_token as string;
+      }
+      return null;
+    } catch (err) {
+      console.error("Refresh token error:", err);
+      return null;
+    } finally {
+      inFlightRefreshPromise = null;
+    }
+  })();
+
+  return inFlightRefreshPromise;
+}
+
+export interface RequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+export async function request<T>(path: string, options?: RequestOptions): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   // SECURITY FIX: Use sessionStorage instead of localStorage for auth tokens.
-  // localStorage persists across sessions and is more vulnerable to XSS.
   const token = getAuthToken();
+  const timeoutMs = options?.timeoutMs ?? 15000;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -119,13 +218,47 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     }
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    signal: options?.signal ?? AbortSignal.timeout(15000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      signal: options?.signal ?? AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      if (path.includes("/studies/")) {
+        throw new ApiError(
+          504,
+          "Calculation request timed out or was interrupted while the calculation may still be executing on the server. Please check the study results history or retry."
+        );
+      }
+      throw new ApiError(504, `Request timed out after ${timeoutMs}ms.`);
+    }
+    throw err;
+  }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.includes("/auth/")) {
+      const newAccessToken = await refreshAccessTokenSingleFlight();
+      if (newAccessToken) {
+        const retryHeaders = {
+          ...headers,
+          Authorization: `Bearer ${newAccessToken}`,
+        };
+        const retryRes = await fetch(url, {
+          ...options,
+          headers: retryHeaders,
+          signal: options?.signal ?? AbortSignal.timeout(timeoutMs),
+        });
+        if (retryRes.ok) {
+          if (retryRes.status === 204) return undefined as unknown as T;
+          return retryRes.json() as Promise<T>;
+        }
+      } else {
+        throw new ApiError(401, "Session expired. Please log in again.");
+      }
+    }
     if (response.status === 403 && method !== "GET" && method !== "HEAD") {
       const retried = await handleCsrfRetry<T>(url, options, headers);
       if (retried !== null) return retried;
@@ -213,10 +346,95 @@ export async function runStudy(
   params: Record<string, unknown>,
   dryRun = false,
 ): Promise<StudyResult> {
-  if (!params.system) {
-    throw new Error("System configuration is required. Please provide a valid power system model.");
+  const isBenchmark = Boolean(params.use_benchmark || params.is_benchmark);
+  let system = params.system as Record<string, unknown> | undefined;
+
+  // System-dependent studies require a network model
+  const SYSTEM_DEPENDENT_STUDIES = new Set([
+    "load_flow",
+    "short_circuit",
+    "fault",
+    "harmonic_analysis",
+    "optimal_power_flow",
+    "transient_stability",
+    "motor_starting",
+  ]);
+
+  if (SYSTEM_DEPENDENT_STUDIES.has(studyType)) {
+    if (!system && !isBenchmark) {
+      throw new Error(
+        "Missing mandatory network model for calculation. Please provide a valid customer network model or explicitly enable the benchmark option."
+      );
+    }
+    if (!system && isBenchmark) {
+      system = CANONICAL_IEEE_9BUS_SYSTEM;
+    }
   }
-  const { system, ...parameters } = params;
+
+  const projectId = (params.project_id || params.projectId) as string | undefined;
+  const {
+    system: _ignored,
+    use_benchmark: _ignoredBench,
+    is_benchmark: _ignoredIsBench,
+    project_id: _ignoredPid,
+    projectId: _ignoredPid2,
+    ...parameters
+  } = params;
+
+  if (studyType === "arc_flash") {
+    // Parameter alias normalization only - NO fabricated defaults
+    if (parameters.bolted_fault_ka !== undefined && parameters.bolted_fault_current_ka === undefined) {
+      parameters.bolted_fault_current_ka = parameters.bolted_fault_ka;
+    }
+    if (parameters.clearing_time_s !== undefined && parameters.arc_duration_sec === undefined) {
+      parameters.arc_duration_sec = parameters.clearing_time_s;
+    }
+    if (parameters.arc_duration_s !== undefined && parameters.arc_duration_sec === undefined) {
+      parameters.arc_duration_sec = parameters.arc_duration_s;
+    }
+    if (parameters.gap_mm !== undefined && parameters.arc_gap_mm === undefined) {
+      parameters.arc_gap_mm = parameters.gap_mm;
+    }
+
+    // Validate mandatory Arc Flash parameters without injecting hidden defaults
+    const missing: string[] = [];
+    if (parameters.voltage_kv === undefined && parameters.base_kv === undefined && (!system || !system.buses)) {
+      missing.push("voltage_kv");
+    }
+    if (parameters.bolted_fault_current_ka === undefined) {
+      missing.push("bolted_fault_current_ka");
+    }
+    if (parameters.arc_duration_sec === undefined) {
+      missing.push("arc_duration_sec / clearing_time_s");
+    }
+    if (parameters.working_distance_mm === undefined) {
+      missing.push("working_distance_mm");
+    }
+    if (parameters.arc_gap_mm === undefined) {
+      missing.push("arc_gap_mm / gap_mm");
+    }
+    if (parameters.electrode_config === undefined) {
+      missing.push("electrode_config");
+    }
+    if (parameters.enclosure_type === undefined) {
+      missing.push("enclosure_type");
+    }
+    const encType = String(parameters.enclosure_type || "").trim().toLowerCase();
+    if (encType === "box") {
+      if (parameters.enclosure_width_mm === undefined) missing.push("enclosure_width_mm");
+      if (parameters.enclosure_height_mm === undefined) missing.push("enclosure_height_mm");
+      if (parameters.enclosure_depth_mm === undefined) missing.push("enclosure_depth_mm");
+    }
+
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing mandatory Arc Flash parameter(s): ${missing.join(", ")}. All parameters must be explicitly specified.`
+      );
+    }
+  }
+
+  const studyTimeout = CAPABILITY_TIMEOUTS_MS[studyType] ?? DEFAULT_STUDY_TIMEOUT_MS;
+
   return request<StudyResult>("/api/v1/studies/run", {
     method: "POST",
     body: JSON.stringify({
@@ -224,8 +442,11 @@ export async function runStudy(
       parameters,
       params: parameters,
       dry_run: dryRun,
-      system: system ?? params.system,
+      system,
+      project_id: projectId,
+      is_benchmark: isBenchmark,
     }),
+    timeoutMs: studyTimeout,
   });
 }
 

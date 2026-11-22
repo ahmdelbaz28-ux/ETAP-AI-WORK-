@@ -3,10 +3,12 @@ Celery tasks for executing heavy engineering computations.
 These tasks run asynchronously to prevent blocking the API.
 """
 
+from datetime import UTC, datetime
 import logging
 import os
 import time
 import uuid
+from datetime import UTC, datetime
 
 import numpy as np
 from celery import (
@@ -30,6 +32,16 @@ MAX_CALCULATION_ITERATIONS = 100
 MIN_CALCULATION_ITERATIONS = 1
 
 
+def _safe_update_task_state(state: str, meta: dict) -> None:
+    """Safely update Celery task state only when running within an active Celery request context."""
+    try:
+        req = getattr(current_task, "request", None)
+        if req and getattr(req, "id", None):
+            current_task.update_state(state=state, meta=meta)
+    except Exception:
+        pass
+
+
 @app.task(bind=True)
 def execute_engineering_study_task(self, study_data: dict):
     """
@@ -43,7 +55,7 @@ def execute_engineering_study_task(self, study_data: dict):
     """
     try:
         # Update task progress
-        current_task.update_state(state="PROGRESS", meta={"status": "Starting study execution..."})
+        _safe_update_task_state(state="PROGRESS", meta={"status": "Starting study execution..."})
 
         study_type = study_data.get("study_type", "Unknown")
         logger.info("Starting engineering study: %s", study_type)
@@ -57,12 +69,101 @@ def execute_engineering_study_task(self, study_data: dict):
         payload = StudyRequest(**payload_dict) if isinstance(payload_dict, dict) else payload_dict
 
         from services.execution_request import ExecutionRequest
+        from services.task_ownership import get_task_ownership
+
+        # 1. Authoritative Task Identity: obtain exclusively from Celery request
+        celery_req = getattr(current_task, "request", None)
+        task_id = getattr(celery_req, "id", None)
+        if not task_id or not str(task_id).strip():
+            logger.error("Rejected task execution: missing authoritative Celery request.id")
+            raise PermissionError("TASK_IDENTITY_INVALID: Authoritative Celery request.id is missing")
+
+        task_id = str(task_id).strip()
+
+        # 2. Reject if payload attempts to spoof or specify a conflicting task_id
+        payload_task_id = str(study_data.get("task_id") or "").strip()
+        if payload_task_id and payload_task_id != task_id:
+            logger.error(
+                "Rejected task execution: payload task_id '%s' differs from authoritative Celery request.id '%s'",
+                payload_task_id,
+                task_id,
+            )
+            raise PermissionError(
+                f"TASK_IDENTITY_MISMATCH: Payload task_id '{payload_task_id}' does not match authoritative Celery request.id '{task_id}'"
+            )
+
+        # 3. Authoritative Ownership Lookup from database
+        ownership = get_task_ownership(task_id)
+        if not ownership:
+            logger.error(
+                "Rejected task execution: missing authoritative task ownership record for task_id=%s",
+                task_id,
+            )
+            raise PermissionError(
+                f"TASK_OWNERSHIP_MISSING: Authoritative task ownership record missing for task_id '{task_id}'. "
+                "Cannot execute unverified task without durable server-side ownership."
+            )
+
+        # 4. Strict identity field validation — NEVER fabricate fallback identities
+        user_id = str(ownership.get("user_id") or "").strip()
+        tenant_id = str(ownership.get("tenant_id") or "").strip()
+        user_role = str(ownership.get("user_role") or "").strip()
+
+        if not user_id or user_id.lower() in ("anonymous", "unauthenticated", "none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid user_id"
+            )
+        if not tenant_id or tenant_id.lower() in ("default", "none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid tenant_id"
+            )
+        if not user_role or user_role.lower() in ("none", "null"):
+            raise PermissionError(
+                f"TASK_OWNERSHIP_INVALID: Ownership record for task '{task_id}' lacks a valid user_role"
+            )
+
+        # 5. Strict expiration validation before any calculation
+        expires_at = ownership.get("expires_at")
+        created_at = ownership.get("created_at")
+        now_ts = time.time()
+        is_expired = False
+        if expires_at is not None:
+            if isinstance(expires_at, (int, float)):
+                is_expired = float(expires_at) <= now_ts
+            elif isinstance(expires_at, datetime):
+                exp_dt = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=UTC)
+                is_expired = exp_dt.timestamp() <= now_ts
+            elif isinstance(expires_at, str):
+                try:
+                    exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                    if not exp_dt.tzinfo:
+                        exp_dt = exp_dt.replace(tzinfo=UTC)
+                    is_expired = exp_dt.timestamp() <= now_ts
+                except Exception:
+                    is_expired = False
+        elif created_at is not None:
+            if isinstance(created_at, (int, float)):
+                is_expired = (float(created_at) + 14400) <= now_ts
+            elif isinstance(created_at, datetime):
+                c_dt = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+                is_expired = (c_dt.timestamp() + 14400) <= now_ts
+
+        if is_expired:
+            logger.error(
+                "Rejected task execution: ownership record for task_id=%s expired at %s (now=%s)",
+                task_id,
+                expires_at,
+                now_ts,
+            )
+            raise PermissionError(
+                f"TASK_OWNERSHIP_EXPIRED: Task ownership record for task '{task_id}' expired at {expires_at}"
+            )
 
         exec_request = ExecutionRequest.from_study_request(
             study_request=payload,
-            user_id=study_data.get("user_id") or "service_principal:worker",
-            tenant_id=study_data.get("tenant_id") or "service_tenant_worker",
-            user_role=study_data.get("user_role") or "engineer",
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
             trace_id=trace_id,
         )
 
@@ -73,7 +174,7 @@ def execute_engineering_study_task(self, study_data: dict):
         logger.info("Completed engineering study: %s", study_type)
 
         if not getattr(result, "success", False):
-            current_task.update_state(
+            _safe_update_task_state(
                 state="FAILURE",
                 meta={
                     "status": "Study failed",
@@ -83,7 +184,7 @@ def execute_engineering_study_task(self, study_data: dict):
             )
             return result.model_dump()
 
-        current_task.update_state(
+        _safe_update_task_state(
             state="SUCCESS",
             meta={
                 "status": "Study completed successfully",
@@ -94,7 +195,7 @@ def execute_engineering_study_task(self, study_data: dict):
         return result.model_dump()
     except Exception as exc:
         logger.exception("Error executing engineering study: %s", str(exc))
-        current_task.update_state(
+        _safe_update_task_state(
             state="FAILURE",
             meta={
                 "status": "Study failed",

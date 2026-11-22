@@ -17,16 +17,411 @@ Standards:
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timezone
+from typing import Any, Dict, Optional
 
 UTC = timezone.utc  # noqa: UP017
-from typing import Any
 
 import numpy as np
 
 from .orchestrator import AgentResult, AgentStatus, BaseAgent, EngineeringTask, StudyType
 
 logger = logging.getLogger(__name__)
+
+
+def evaluate_earth_grid_safety(data: Any) -> Dict[str, Any]:
+    """Authoritative, unified IEEE 80-2013 safety evaluator for Earth Grid.
+
+    Mandates all 5 finite, strictly positive operands:
+    1. E_mesh_V > 0
+    2. E_touch_allowable_V > 0
+    3. E_touch_perimeter_V > 0
+    4. E_step_V > 0
+    5. E_step_allowable_V > 0
+
+    Extracts operands using explicit None checks (never truthiness/or chains).
+    Detects and rejects conflicting values between nested and top-level paths.
+    Rejects boolean values as numerical operands (True is never 1.0 V).
+    During duplicate-source conflict detection, rejects any non-finite candidate value (e.g. NaN/Inf).
+    Recalculates all three comparisons:
+    - E_mesh_safe: E_mesh_V <= E_touch_allowable_V
+    - E_touch_safe: E_touch_perimeter_V <= E_touch_allowable_V
+    - E_step_safe: E_step_V <= E_step_allowable_V
+    Never trusts caller-supplied comparison booleans or forged statuses.
+    """
+    if not isinstance(data, dict):
+        return {
+            "valid": False,
+            "reason": f"Expected dict output, got {type(data).__name__}",
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": None,
+            "actual_comparison_outcomes": None,
+        }
+
+    # Helper: float conversion or None (rejecting booleans and non-finites)
+    def _to_float_or_none(v: Any) -> Optional[float]:
+        if v is None or isinstance(v, bool):
+            return None
+        try:
+            f = float(v)
+            return f if math.isfinite(f) else None
+        except (ValueError, TypeError):
+            return None
+
+    # Helper: extract with explicit None checks, boolean rejection, non-finite rejection, and conflict detection
+    def _extract_field(candidates: list[tuple[str, Any]]) -> tuple[Any, Optional[str]]:
+        present = [(name, val) for name, val in candidates if val is not None]
+        if not present:
+            return None, None
+
+        parsed_candidates: list[tuple[str, Any, float]] = []
+        for name, val in present:
+            if isinstance(val, bool):
+                return None, f"Invalid boolean type detected for field {name}: {val}"
+            try:
+                f = float(val)
+            except (ValueError, TypeError):
+                return None, f"Malformed non-numeric value for field {name}: {val}"
+            if not math.isfinite(f):
+                return None, f"Non-finite candidate value ({val}) detected for field {name}"
+            parsed_candidates.append((name, val, f))
+
+        if len(parsed_candidates) > 1:
+            first_name, first_val, f1 = parsed_candidates[0]
+            for other_name, other_val, f2 in parsed_candidates[1:]:
+                if abs(f1 - f2) > 1e-3:
+                    return None, f"Conflicting values detected for field: {first_name}={first_val} vs {other_name}={other_val}"
+
+        return present[0][1], None
+
+    # Extraction with canonical source paths across all available containers
+    gd = data.get("grid_design") if isinstance(data.get("grid_design"), dict) else {}
+    top_mv = data.get("mesh_voltage") if isinstance(data.get("mesh_voltage"), dict) else {}
+    gd_mv = gd.get("mesh_voltage") if isinstance(gd.get("mesh_voltage"), dict) else {}
+
+    top_tv = data.get("touch_voltage") if isinstance(data.get("touch_voltage"), dict) else {}
+    gd_tv = gd.get("touch_voltage") if isinstance(gd.get("touch_voltage"), dict) else {}
+
+    top_sv = data.get("step_voltage") if isinstance(data.get("step_voltage"), dict) else {}
+    gd_sv = gd.get("step_voltage") if isinstance(gd.get("step_voltage"), dict) else {}
+
+    top_al = data.get("allowable_limits") if isinstance(data.get("allowable_limits"), dict) else {}
+    gd_al = gd.get("allowable_limits") if isinstance(gd.get("allowable_limits"), dict) else {}
+    if not top_al and not gd_al and isinstance(data.get("safety_verification"), dict):
+        top_al = data["safety_verification"].get("allowable_limits", {})
+
+    mesh_candidates = [
+        ("data.mesh_voltage.E_mesh_V", top_mv.get("E_mesh_V")),
+        ("data.grid_design.mesh_voltage.E_mesh_V", gd_mv.get("E_mesh_V")),
+        ("data.mesh_voltage.mesh_voltage_v", top_mv.get("mesh_voltage_v")),
+        ("data.grid_design.mesh_voltage.mesh_voltage_v", gd_mv.get("mesh_voltage_v")),
+        ("data.E_mesh_V", data.get("E_mesh_V")),
+        ("data.mesh_voltage_v", data.get("mesh_voltage_v")),
+    ]
+    e_mesh_raw, conflict_mesh = _extract_field(mesh_candidates)
+
+    touch_allow_candidates = [
+        ("data.allowable_limits.E_touch_allowable_V", top_al.get("E_touch_allowable_V")),
+        ("data.grid_design.allowable_limits.E_touch_allowable_V", gd_al.get("E_touch_allowable_V")),
+        ("data.mesh_voltage.E_touch_allowable_V", top_mv.get("E_touch_allowable_V")),
+        ("data.grid_design.mesh_voltage.E_touch_allowable_V", gd_mv.get("E_touch_allowable_V")),
+        ("data.E_touch_allowable_V", data.get("E_touch_allowable_V")),
+        ("data.allowable_touch_voltage_v", data.get("allowable_touch_voltage_v")),
+    ]
+    touch_allow_raw, conflict_touch_allow = _extract_field(touch_allow_candidates)
+
+    touch_perim_candidates = [
+        ("data.touch_voltage.E_touch_perimeter_V", top_tv.get("E_touch_perimeter_V")),
+        ("data.grid_design.touch_voltage.E_touch_perimeter_V", gd_tv.get("E_touch_perimeter_V")),
+        ("data.touch_voltage.E_touch_V", top_tv.get("E_touch_V")),
+        ("data.grid_design.touch_voltage.E_touch_V", gd_tv.get("E_touch_V")),
+        ("data.E_touch_perimeter_V", data.get("E_touch_perimeter_V")),
+        ("data.E_touch_V", data.get("E_touch_V")),
+    ]
+    e_touch_raw, conflict_touch = _extract_field(touch_perim_candidates)
+
+    step_candidates = [
+        ("data.step_voltage.E_step_V", top_sv.get("E_step_V")),
+        ("data.grid_design.step_voltage.E_step_V", gd_sv.get("E_step_V")),
+        ("data.step_voltage.step_voltage_v", top_sv.get("step_voltage_v")),
+        ("data.grid_design.step_voltage.step_voltage_v", gd_sv.get("step_voltage_v")),
+        ("data.E_step_V", data.get("E_step_V")),
+        ("data.step_voltage_v", data.get("step_voltage_v")),
+    ]
+    e_step_raw, conflict_step = _extract_field(step_candidates)
+
+    step_allow_candidates = [
+        ("data.allowable_limits.E_step_allowable_V", top_al.get("E_step_allowable_V")),
+        ("data.grid_design.allowable_limits.E_step_allowable_V", gd_al.get("E_step_allowable_V")),
+        ("data.step_voltage.E_step_allowable_V", top_sv.get("E_step_allowable_V")),
+        ("data.grid_design.step_voltage.E_step_allowable_V", gd_sv.get("E_step_allowable_V")),
+        ("data.E_step_allowable_V", data.get("E_step_allowable_V")),
+        ("data.allowable_step_voltage_v", data.get("allowable_step_voltage_v")),
+    ]
+    step_allow_raw, conflict_step_allow = _extract_field(step_allow_candidates)
+
+    initial_actual_vals = {
+        "e_mesh_v": _to_float_or_none(e_mesh_raw),
+        "e_touch_allowable_v": _to_float_or_none(touch_allow_raw),
+        "e_touch_perimeter_v": _to_float_or_none(e_touch_raw),
+        "e_step_v": _to_float_or_none(e_step_raw),
+        "e_step_allowable_v": _to_float_or_none(step_allow_raw),
+        "safety_status": "NOT_EVALUATED",
+    }
+
+    any_conflict = conflict_mesh or conflict_touch_allow or conflict_touch or conflict_step or conflict_step_allow
+    if any_conflict:
+        return {
+            "valid": False,
+            "reason": any_conflict,
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    missing_params = []
+    if e_mesh_raw is None:
+        missing_params.append("E_mesh_V")
+    if touch_allow_raw is None:
+        missing_params.append("E_touch_allowable_V")
+    if e_touch_raw is None:
+        missing_params.append("E_touch_perimeter_V")
+    if e_step_raw is None:
+        missing_params.append("E_step_V")
+    if step_allow_raw is None:
+        missing_params.append("E_step_allowable_V")
+
+    if missing_params:
+        return {
+            "valid": False,
+            "reason": f"Missing required safety parameter(s) for IEEE 80 safety verification: {', '.join(missing_params)}",
+            "safety_status": "NOT_EVALUATED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "validation_category": "UNVERIFIED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    # Explicit None extraction and conflict detection for grounding conductor length
+    l_eff_candidates = [
+        ("data.mesh_voltage.L_effective_m", top_mv.get("L_effective_m")),
+        ("data.grid_design.mesh_voltage.L_effective_m", gd_mv.get("L_effective_m")),
+        ("data.grid_design.L_effective_m", gd.get("L_effective_m") if isinstance(gd, dict) else None),
+        ("data.L_effective_m", data.get("L_effective_m")),
+    ]
+    l_eff_raw, conflict_l_eff = _extract_field(l_eff_candidates)
+    if conflict_l_eff:
+        return {
+            "valid": False,
+            "reason": conflict_l_eff,
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    l_tot_candidates = [
+        ("data.mesh_voltage.L_total_conductor_m", top_mv.get("L_total_conductor_m")),
+        ("data.grid_design.mesh_voltage.L_total_conductor_m", gd_mv.get("L_total_conductor_m")),
+        ("data.grid_design.L_total_conductor_m", gd.get("L_total_conductor_m") if isinstance(gd, dict) else None),
+        ("data.L_total_conductor_m", data.get("L_total_conductor_m")),
+    ]
+    l_tot_raw, conflict_l_tot = _extract_field(l_tot_candidates)
+    if conflict_l_tot:
+        return {
+            "valid": False,
+            "reason": conflict_l_tot,
+            "safety_status": "NOT_EVALUATED",
+            "validation_category": "UNVERIFIED",
+            "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+            "actual_values": initial_actual_vals,
+            "actual_comparison_outcomes": None,
+        }
+
+    for name, val in [("L_effective_m", l_eff_raw), ("L_total_conductor_m", l_tot_raw)]:
+        if val is not None:
+            if isinstance(val, bool):
+                return {
+                    "valid": False,
+                    "reason": f"Boolean value forbidden for grounding conductor length ({name}): {val}",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                    "actual_values": initial_actual_vals,
+                    "actual_comparison_outcomes": None,
+                }
+            try:
+                l_f = float(val)
+                if not math.isfinite(l_f) or l_f <= 0:
+                    return {
+                        "valid": False,
+                        "reason": f"Invalid grounding conductor length ({name}): {val}",
+                        "safety_status": "NOT_EVALUATED",
+                        "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                        "validation_category": "UNVERIFIED",
+                        "actual_values": initial_actual_vals,
+                        "actual_comparison_outcomes": None,
+                    }
+            except (ValueError, TypeError):
+                return {
+                    "valid": False,
+                    "reason": f"Invalid grounding conductor length ({name}): {val}",
+                    "safety_status": "NOT_EVALUATED",
+                    "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                    "validation_category": "UNVERIFIED",
+                    "actual_values": initial_actual_vals,
+                    "actual_comparison_outcomes": None,
+                }
+
+    raw_dict = {
+        "E_mesh_V": e_mesh_raw,
+        "E_touch_allowable_V": touch_allow_raw,
+        "E_touch_perimeter_V": e_touch_raw,
+        "E_step_V": e_step_raw,
+        "E_step_allowable_V": step_allow_raw,
+    }
+    float_vals: dict[str, float] = {}
+    for name, raw_v in raw_dict.items():
+        if isinstance(raw_v, bool):
+            return {
+                "valid": False,
+                "reason": f"Boolean value forbidden as engineering numerical operand for {name}: {raw_v}",
+                "safety_status": "NOT_EVALUATED",
+                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "validation_category": "UNVERIFIED",
+                "actual_values": initial_actual_vals,
+                "actual_comparison_outcomes": None,
+            }
+        try:
+            val_f = float(raw_v)
+        except (ValueError, TypeError) as exc:
+            return {
+                "valid": False,
+                "reason": f"Malformed non-numeric safety parameter {name} in earth grid output: {exc}",
+                "safety_status": "NOT_EVALUATED",
+                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "validation_category": "UNVERIFIED",
+                "actual_values": initial_actual_vals,
+                "actual_comparison_outcomes": None,
+            }
+        if not math.isfinite(val_f):
+            return {
+                "valid": False,
+                "reason": f"Non-finite safety parameter {name}: {val_f}",
+                "safety_status": "NOT_EVALUATED",
+                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "validation_category": "UNVERIFIED",
+                "actual_values": initial_actual_vals,
+                "actual_comparison_outcomes": None,
+            }
+        if val_f <= 0.0:
+            return {
+                "valid": False,
+                "reason": f"Physically invalid non-positive value for {name}: {val_f:.2f}V (must be > 0.0)",
+                "safety_status": "NOT_EVALUATED",
+                "compliance": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "validation_category": "UNVERIFIED",
+                "actual_values": initial_actual_vals,
+                "actual_comparison_outcomes": None,
+            }
+        float_vals[name] = val_f
+
+    e_mesh_f = float_vals["E_mesh_V"]
+    touch_allow_f = float_vals["E_touch_allowable_V"]
+    e_touch_f = float_vals["E_touch_perimeter_V"]
+    e_step_f = float_vals["E_step_V"]
+    step_allow_f = float_vals["E_step_allowable_V"]
+
+    mesh_safe = (e_mesh_f <= touch_allow_f)
+    touch_safe = (e_touch_f <= touch_allow_f)
+    step_safe = (e_step_f <= step_allow_f)
+
+    actual_vals = {
+        "e_mesh_v": round(e_mesh_f, 2),
+        "e_touch_allowable_v": round(touch_allow_f, 2),
+        "e_touch_perimeter_v": round(e_touch_f, 2),
+        "e_step_v": round(e_step_f, 2),
+        "e_step_allowable_v": round(step_allow_f, 2),
+        "actual_comparison_outcomes": {
+            "e_mesh_safe": mesh_safe,
+            "e_touch_safe": touch_safe,
+            "e_step_safe": step_safe,
+        },
+    }
+
+    violations = []
+    if not mesh_safe:
+        violations.append(f"Mesh voltage {e_mesh_f:.2f}V exceeds allowable touch voltage {touch_allow_f:.2f}V")
+    if not touch_safe:
+        violations.append(f"Actual perimeter touch voltage {e_touch_f:.2f}V exceeds allowable touch voltage {touch_allow_f:.2f}V")
+    if not step_safe:
+        violations.append(f"Actual step voltage {e_step_f:.2f}V exceeds allowable step voltage {step_allow_f:.2f}V")
+
+    if violations:
+        actual_vals["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+        return {
+            "valid": False,
+            "reason": "; ".join(violations),
+            "safety_status": "UNSAFE_LIMITS_EXCEEDED",
+            "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
+            "validation_category": "REJECTED_SAFETY_VIOLATION",
+            "actual_values": actual_vals,
+            "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
+            "e_mesh_v": round(e_mesh_f, 2),
+            "e_touch_allowable_v": round(touch_allow_f, 2),
+            "e_touch_perimeter_v": round(e_touch_f, 2),
+            "e_step_v": round(e_step_f, 2),
+            "e_step_allowable_v": round(step_allow_f, 2),
+        }
+
+    reported_safety_status = data.get("safety_status") or (
+        data.get("safety_verification", {}).get("safety_status")
+        if isinstance(data.get("safety_verification"), dict)
+        else None
+    ) or (
+        data.get("grid_design", {}).get("safety", {}).get("safety_status")
+        if isinstance(data.get("grid_design"), dict)
+        else None
+    )
+    if reported_safety_status == "UNSAFE_LIMITS_EXCEEDED":
+        actual_vals["safety_status"] = "UNSAFE_LIMITS_EXCEEDED"
+        return {
+            "valid": False,
+            "reason": "Explicit UNSAFE_LIMITS_EXCEEDED reported by solver/verification engine",
+            "safety_status": "UNSAFE_LIMITS_EXCEEDED",
+            "compliance": "NON_COMPLIANT_SAFETY_VIOLATION",
+            "validation_category": "UNVERIFIED",
+            "actual_values": actual_vals,
+            "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
+            "e_mesh_v": round(e_mesh_f, 2),
+            "e_touch_allowable_v": round(touch_allow_f, 2),
+            "e_touch_perimeter_v": round(e_touch_f, 2),
+            "e_step_v": round(e_step_f, 2),
+            "e_step_allowable_v": round(step_allow_f, 2),
+        }
+
+    actual_vals["safety_status"] = "SAFETY_LIMITS_CHECK_PASSED"
+    return {
+        "valid": True,
+        "reason": "All 5 safety parameters verified; mesh, touch, and step voltages are within IEEE 80 allowable limits.",
+        "safety_status": "SAFETY_LIMITS_CHECK_PASSED",
+        "compliance": "SAFETY_LIMITS_CHECK_PASSED",
+        "validation_category": "VERIFIED_CANONICAL",
+        "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+        "actual_values": actual_vals,
+        "actual_comparison_outcomes": actual_vals["actual_comparison_outcomes"],
+        "e_mesh_v": round(e_mesh_f, 2),
+        "e_touch_allowable_v": round(touch_allow_f, 2),
+        "e_touch_perimeter_v": round(e_touch_f, 2),
+        "e_step_v": round(e_step_f, 2),
+        "e_step_allowable_v": round(step_allow_f, 2),
+    }
 
 
 class EarthGridAgent(BaseAgent):
@@ -415,18 +810,21 @@ class EarthGridAgent(BaseAgent):
         grid_width_m: float,
         n_rods: int = 4,
         rod_length_m: float = 3.0,
-        rho_s: float = 3000.0,
-        hs: float = 0.1,
-        fault_duration_s: float = 0.5,
+        rho_s: float | None = None,
+        hs: float | None = None,
+        fault_duration_s: float | None = None,
         conductor_diameter_m: float = 0.01,
         depth_m: float = 0.5,
-        body_weight_kg: float = 70.0,
+        body_weight_kg: float | None = None,
     ) -> dict[str, Any]:
         """
         Perform complete ground grid design and safety verification.
 
         Calculates mesh voltage, step voltage, touch voltage, allowable
         limits, and determines whether the design is safe per IEEE 80.
+        When safety parameters (rho_s, hs, fault_duration_s, body_weight_kg)
+        are omitted, voltages are calculated but safety is marked NOT_EVALUATED
+        without using hidden synthetic defaults.
 
         Parameters
         ----------
@@ -442,17 +840,17 @@ class EarthGridAgent(BaseAgent):
             Number of ground rods.
         rod_length_m : float
             Length of each ground rod (m).
-        rho_s : float
+        rho_s : float | None
             Surface layer (crushed rock) resistivity (Ω·m).
-        hs : float
+        hs : float | None
             Surface layer thickness (m).
-        fault_duration_s : float
+        fault_duration_s : float | None
             Fault duration (seconds).
         conductor_diameter_m : float
             Grid conductor diameter (m).
         depth_m : float
             Grid burial depth (m).
-        body_weight_kg : float
+        body_weight_kg : float | None
             Body weight criterion (50 or 70 kg).
 
         Returns
@@ -494,38 +892,76 @@ class EarthGridAgent(BaseAgent):
             depth_m=depth_m,
         )
 
-        # Allowable limits
-        allowable = self._allowable_voltages(
-            rho_s=rho_s,
-            rho_b=rho,
-            hs=hs,
-            fault_duration_s=fault_duration_s,
-            body_weight_kg=body_weight_kg,
+        has_safety_inputs = (
+            rho_s is not None
+            and hs is not None
+            and fault_duration_s is not None
+            and body_weight_kg is not None
+            and np.isfinite(rho_s)
+            and np.isfinite(hs)
+            and np.isfinite(fault_duration_s)
+            and np.isfinite(body_weight_kg)
+            and rho_s > 0
+            and hs > 0
+            and fault_duration_s > 0
+            and body_weight_kg > 0
         )
 
-        # Safety checks
-        e_mesh_safe = mesh["E_mesh_V"] <= allowable["E_touch_allowable_V"]  # NOSONAR
-        e_step_safe = step["E_step_V"] <= allowable["E_step_allowable_V"]  # NOSONAR
-        e_touch_safe = touch["E_touch_perimeter_V"] <= allowable["E_touch_allowable_V"]  # NOSONAR
-        all_safe = e_mesh_safe and e_step_safe and e_touch_safe
+        if has_safety_inputs:
+            # Allowable limits calculated from explicit user inputs
+            allowable = self._allowable_voltages(
+                rho_s=float(rho_s),
+                rho_b=rho,
+                hs=float(hs),
+                fault_duration_s=float(fault_duration_s),
+                body_weight_kg=float(body_weight_kg),
+            )
 
-        return {
-            "mesh_voltage": mesh,
-            "step_voltage": step,
-            "touch_voltage": touch,
-            "allowable_limits": allowable,
-            "safety": {
+            # Safety checks per IEEE 80: all three must be verified
+            e_mesh_safe = mesh["E_mesh_V"] <= allowable["E_touch_allowable_V"]  # NOSONAR
+            e_step_safe = step["E_step_V"] <= allowable["E_step_allowable_V"]  # NOSONAR
+            e_touch_safe = touch["E_touch_perimeter_V"] <= allowable["E_touch_allowable_V"]  # NOSONAR
+            all_safe = bool(e_mesh_safe and e_step_safe and e_touch_safe)
+
+            safety_dict = {
                 "E_mesh_safe": bool(e_mesh_safe),
                 "E_step_safe": bool(e_step_safe),
                 "E_touch_safe": bool(e_touch_safe),
-                "all_safe": bool(all_safe),
+                "all_safe": all_safe,
+                "safety_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
+                "compliance_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION",
                 "mesh_utilization": float(mesh["E_mesh_V"] / allowable["E_touch_allowable_V"])
                 if allowable["E_touch_allowable_V"] > 0
                 else float("inf"),
                 "step_utilization": float(step["E_step_V"] / allowable["E_step_allowable_V"])
                 if allowable["E_step_allowable_V"] > 0
                 else float("inf"),
-            },
+                "touch_utilization": float(touch["E_touch_perimeter_V"] / allowable["E_touch_allowable_V"])
+                if allowable["E_touch_allowable_V"] > 0
+                else float("inf"),
+            }
+        else:
+            allowable = None
+            safety_dict = {
+                "E_mesh_safe": None,
+                "E_step_safe": None,
+                "E_touch_safe": None,
+                "all_safe": False,
+                "safety_status": "NOT_EVALUATED",
+                "compliance_status": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "reason": (
+                    "Safety criteria not evaluated: explicit surface resistivity (rho_surface), "
+                    "surface thickness (hs_surface_m), fault duration (fault_duration_s), "
+                    "and body weight (body_weight_kg) are required."
+                ),
+            }
+
+        return {
+            "mesh_voltage": mesh,
+            "step_voltage": step,
+            "touch_voltage": touch,
+            "allowable_limits": allowable,
+            "safety": safety_dict,
             "design_parameters": {
                 "rho_soil_ohm_m": rho,
                 "Ig_max_A": Ig,
@@ -536,6 +972,7 @@ class EarthGridAgent(BaseAgent):
                 "rho_surface_ohm_m": rho_s,
                 "hs_surface_thickness_m": hs,
                 "fault_duration_s": fault_duration_s,
+                "body_weight_kg": body_weight_kg,
                 "depth_m": depth_m,
             },
         }
@@ -627,11 +1064,11 @@ class EarthGridAgent(BaseAgent):
         E_mesh_V: float,  # NOSONAR
         E_step_V: float,  # NOSONAR
         E_touch_V: float,  # NOSONAR
-        rho_s: float,
+        rho_s: float | None,
         rho_b: float,
-        hs: float,
-        fault_duration_s: float,
-        body_weight_kg: float = 70.0,
+        hs: float | None,
+        fault_duration_s: float | None,
+        body_weight_kg: float | None = None,
     ) -> dict[str, Any]:
         """
         Verify ground grid safety against IEEE 80 allowable limits.
@@ -644,28 +1081,60 @@ class EarthGridAgent(BaseAgent):
             Calculated step voltage in V.
         E_touch_V : float
             Calculated touch voltage at perimeter in V.
-        rho_s : float
+        rho_s : float | None
             Surface layer resistivity (Ω·m).
         rho_b : float
             Native soil resistivity (Ω·m).
-        hs : float
+        hs : float | None
             Surface layer thickness (m).
-        fault_duration_s : float
+        fault_duration_s : float | None
             Fault duration in seconds.
-        body_weight_kg : float
-            Body weight criterion.
+        body_weight_kg : float | None
+            Body weight criterion (50 or 70 kg).
 
         Returns
         -------
         Dict[str, Any]
             Safety verification result.
         """
+        has_inputs = (
+            rho_s is not None
+            and hs is not None
+            and fault_duration_s is not None
+            and body_weight_kg is not None
+            and np.isfinite(rho_s)
+            and np.isfinite(hs)
+            and np.isfinite(fault_duration_s)
+            and np.isfinite(body_weight_kg)
+            and np.isfinite(E_mesh_V)
+            and np.isfinite(E_step_V)
+            and np.isfinite(E_touch_V)
+            and rho_s > 0
+            and hs > 0
+            and fault_duration_s > 0
+            and body_weight_kg > 0
+            and E_mesh_V > 0
+            and E_step_V >= 0
+            and E_touch_V >= 0
+        )
+        if not has_inputs:
+            return {
+                "all_safe": False,
+                "safety_status": "NOT_EVALUATED",
+                "compliance_status": "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED",
+                "reason": (
+                    "Missing or invalid safety criteria inputs: rho_s, hs, fault_duration_s, "
+                    "and body_weight_kg must be explicit positive finite numbers."
+                ),
+                "allowable_limits": None,
+            }
+
         allowable = self._allowable_voltages(
-            rho_s=rho_s,
-            rho_b=rho_b,
-            hs=hs,
-            fault_duration_s=fault_duration_s,
-            body_weight_kg=body_weight_kg,
+            rho_s=float(rho_s),
+            rho_b=float(rho_b),
+            hs=float(hs),
+            fault_duration_s=float(fault_duration_s),
+            body_weight_kg=float(body_weight_kg),
         )
 
         e_touch_limit = allowable["E_touch_allowable_V"]  # NOSONAR
@@ -674,6 +1143,7 @@ class EarthGridAgent(BaseAgent):
         mesh_ok = E_mesh_V <= e_touch_limit
         step_ok = E_step_V <= e_step_limit
         touch_ok = E_touch_V <= e_touch_limit
+        all_safe = bool(mesh_ok and step_ok and touch_ok)
 
         return {
             "E_mesh_V": E_mesh_V,
@@ -687,7 +1157,9 @@ class EarthGridAgent(BaseAgent):
             "E_touch_V": E_touch_V,
             "E_touch_safe": touch_ok,
             "touch_utilization": (E_touch_V / e_touch_limit) if e_touch_limit > 0 else float("inf"),
-            "all_safe": (mesh_ok and step_ok and touch_ok),
+            "all_safe": all_safe,
+            "safety_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED",
+            "compliance_status": "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION",
             "allowable_limits": allowable,
         }
 
@@ -777,8 +1249,66 @@ class EarthGridAgent(BaseAgent):
                     execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
-            rho_val = float(p.get("rho_soil", p.get("soil_resistivity_ohm_m", 100.0)))
-            ig_val = float(p.get("Ig_max", p.get("fault_current_A", 5000.0)))
+            raw_rho = p.get("rho_soil", p.get("soil_resistivity_ohm_m", 100.0))
+            raw_ig = p.get("Ig_max", p.get("fault_current_A", 5000.0))
+            if isinstance(raw_rho, bool) or isinstance(raw_ig, bool):
+                self.status = AgentStatus.FAILED
+                err_msg = "INVALID_OPERAND_TYPE: Boolean values are strictly forbidden as engineering numerical operands."
+                self.log_execution(err_msg, level="ERROR")
+                return AgentResult(
+                    agent_name=self.agent_name,
+                    study_type=StudyType.SHORT_CIRCUIT,
+                    status=AgentStatus.FAILED,
+                    data={"error_code": "INVALID_OPERAND_TYPE", "message": err_msg},
+                    validation_errors=[err_msg],
+                    execution_time=(datetime.now(UTC) - start_time).total_seconds(),
+                )
+
+            # Reject booleans across all numerical engineering parameters
+            for num_k in (
+                "grid_length_m",
+                "grid_width_m",
+                "n_rods",
+                "rod_length_m",
+                "rho_surface",
+                "surface_resistivity",
+                "hs_surface_m",
+                "surface_layer_thickness",
+                "fault_duration_s",
+                "fault_duration",
+                "body_weight_kg",
+                "body_weight",
+                "depth_m",
+                "conductor_diameter_m",
+            ):
+                if num_k in p and isinstance(p[num_k], bool):
+                    self.status = AgentStatus.FAILED
+                    err_msg = f"INVALID_OPERAND_TYPE: Boolean value forbidden for numerical operand '{num_k}'."
+                    self.log_execution(err_msg, level="ERROR")
+                    return AgentResult(
+                        agent_name=self.agent_name,
+                        study_type=StudyType.SHORT_CIRCUIT,
+                        status=AgentStatus.FAILED,
+                        data={"error_code": "INVALID_OPERAND_TYPE", "message": err_msg},
+                        validation_errors=[err_msg],
+                        execution_time=(datetime.now(UTC) - start_time).total_seconds(),
+                    )
+
+            try:
+                rho_val = float(raw_rho)
+                ig_val = float(raw_ig)
+            except (ValueError, TypeError):
+                self.status = AgentStatus.FAILED
+                err_msg = "INVALID_OPERAND_TYPE: rho_soil and Ig_max must be valid numbers."
+                self.log_execution(err_msg, level="ERROR")
+                return AgentResult(
+                    agent_name=self.agent_name,
+                    study_type=StudyType.SHORT_CIRCUIT,
+                    status=AgentStatus.FAILED,
+                    data={"error_code": "INVALID_OPERAND_TYPE", "message": err_msg},
+                    validation_errors=[err_msg],
+                    execution_time=(datetime.now(UTC) - start_time).total_seconds(),
+                )
 
             if rho_val <= 0 or ig_val <= 0:
                 self.status = AgentStatus.FAILED
@@ -793,6 +1323,32 @@ class EarthGridAgent(BaseAgent):
                     execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
+            # Explicit safety criteria extraction — zero hidden defaults
+            def _extract_safety_param(keys: list[str]) -> float | None:
+                for k in keys:
+                    if k in p and p[k] is not None:
+                        if isinstance(p[k], bool):
+                            continue
+                        try:
+                            v = float(p[k])
+                            if np.isfinite(v) and v > 0:
+                                return v
+                        except (ValueError, TypeError):
+                            continue
+                return None
+
+            rho_surface_in = _extract_safety_param(["rho_surface", "surface_resistivity", "surface_resistivity_ohm_m", "rho_s"])
+            hs_surface_in = _extract_safety_param(["hs_surface_m", "surface_layer_thickness", "surface_layer_thickness_m", "hs"])
+            fault_duration_in = _extract_safety_param(["fault_duration_s", "fault_duration", "shock_duration_s", "ts"])
+            body_weight_in = _extract_safety_param(["body_weight_kg", "body_weight"])
+
+            has_explicit_safety_inputs = (
+                rho_surface_in is not None
+                and hs_surface_in is not None
+                and fault_duration_in is not None
+                and body_weight_in is not None
+            )
+
             if analysis_type in ("design", "full"):
                 results["grid_design"] = self.design_ground_grid(
                     rho=rho_val,
@@ -801,12 +1357,12 @@ class EarthGridAgent(BaseAgent):
                     grid_width_m=float(p.get("grid_width_m", 40.0)),
                     n_rods=int(p.get("n_rods", 4)),
                     rod_length_m=float(p.get("rod_length_m", 3.0)),
-                    rho_s=float(p.get("rho_surface", 3000.0)),
-                    hs=float(p.get("hs_surface_m", 0.1)),
-                    fault_duration_s=float(p.get("fault_duration_s", 0.5)),
+                    rho_s=rho_surface_in,
+                    hs=hs_surface_in,
+                    fault_duration_s=fault_duration_in,
                     conductor_diameter_m=float(p.get("conductor_diameter_m", 0.01)),
                     depth_m=float(p.get("depth_m", 0.5)),
-                    body_weight_kg=float(p.get("body_weight_kg", 70.0)),
+                    body_weight_kg=body_weight_in,
                 )
 
             if analysis_type in ("mesh_voltage", "full"):
@@ -847,44 +1403,86 @@ class EarthGridAgent(BaseAgent):
                 results["soil_resistivity"] = self.analyze_soil_resistivity(spacings, resistances)
 
             if analysis_type in ("safety_verification", "full"):
-                if "grid_design" in results:
+                if "grid_design" in results and has_explicit_safety_inputs:
                     gd = results["grid_design"]
                     results["safety_verification"] = self.verify_safety(
                         E_mesh_V=gd["mesh_voltage"]["E_mesh_V"],
                         E_step_V=gd["step_voltage"]["E_step_V"],
                         E_touch_V=gd["touch_voltage"]["E_touch_perimeter_V"],
-                        rho_s=float(p.get("rho_surface", 3000.0)),
+                        rho_s=rho_surface_in,
                         rho_b=rho_val,
-                        hs=float(p.get("hs_surface_m", 0.1)),
-                        fault_duration_s=float(p.get("fault_duration_s", 0.5)),
-                        body_weight_kg=float(p.get("body_weight_kg", 70.0)),
+                        hs=hs_surface_in,
+                        fault_duration_s=fault_duration_in,
+                        body_weight_kg=body_weight_in,
                     )
-                else:
-                    results["safety_verification"] = self.verify_safety(
-                        E_mesh_V=float(p.get("E_mesh_V", 500)),
-                        E_step_V=float(p.get("E_step_V", 300)),
-                        E_touch_V=float(p.get("E_touch_V", 800)),
-                        rho_s=float(p.get("rho_surface", 3000.0)),
-                        rho_b=rho_val,
-                        hs=float(p.get("hs_surface_m", 0.1)),
-                        fault_duration_s=float(p.get("fault_duration_s", 0.5)),
-                    )
+                elif analysis_type == "safety_verification":
+                    e_m = _extract_safety_param(["E_mesh_V", "mesh_voltage_v", "mesh_voltage"])
+                    e_s = _extract_safety_param(["E_step_V", "step_voltage_v", "step_voltage"])
+                    e_t = _extract_safety_param(["E_touch_V", "touch_voltage_v", "touch_voltage", "E_touch_perimeter_V"])
+                    if e_m is not None and e_s is not None and e_t is not None and has_explicit_safety_inputs:
+                        results["safety_verification"] = self.verify_safety(
+                            E_mesh_V=e_m,
+                            E_step_V=e_s,
+                            E_touch_V=e_t,
+                            rho_s=rho_surface_in,
+                            rho_b=rho_val,
+                            hs=hs_surface_in,
+                            fault_duration_s=fault_duration_in,
+                            body_weight_kg=body_weight_in,
+                        )
+
+            # Determine safety status and compliance label per IEEE 80
+            safety_verif = results.get("safety_verification") or (
+                results.get("grid_design", {}).get("safety")
+                if isinstance(results.get("grid_design"), dict)
+                else None
+            )
+
+            if has_explicit_safety_inputs and safety_verif is not None and safety_verif.get("safety_status") in ("SAFETY_LIMITS_CHECK_PASSED", "SAFETY_VERIFIED", "UNSAFE_LIMITS_EXCEEDED"):
+                all_safe = bool(safety_verif.get("all_safe", False))
+                safety_status = "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "UNSAFE_LIMITS_EXCEEDED"
+                compliance_status = "SAFETY_LIMITS_CHECK_PASSED" if all_safe else "NON_COMPLIANT_SAFETY_VIOLATION"
+                compliance_disclaimer = (
+                    "Earth grid safety limits check passed: calculated mesh, touch, and step voltages comply with IEEE 80-2013 allowable limits for the supplied parameters. This is a mathematical comparison pass and does NOT constitute independent third-party standards certification."
+                    if all_safe
+                    else "Earth grid safety violation: calculated mesh, touch, or step voltage exceeds IEEE 80-2013 allowable limits."
+                )
+            else:
+                safety_status = "NOT_EVALUATED"
+                compliance_status = "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED"
+                compliance_disclaimer = (
+                    "CALCULATED — SAFETY COMPLIANCE NOT ESTABLISHED. "
+                    "Numerical calculation completed, but tolerable touch and step safety compliance "
+                    "requires explicit surface layer parameters (rho_surface, hs_surface_m), fault_duration_s, "
+                    "and body_weight_kg (50 kg or 70 kg criterion)."
+                )
+
+            payload_data = {
+                **results,
+                "standards": self.standards,
+                "analysis_type": analysis_type,
+                "safety_status": safety_status,
+                "compliance_status": compliance_status,
+                "compliance_disclaimer": compliance_disclaimer,
+                "provenance": {
+                    "handler": "agents.earth_grid_agent.EarthGridAgent",
+                    "agent_key": "earth_grid",
+                    "standard": "IEEE 80",
+                    "lifecycle": "production",
+                },
+            }
+            eval_res = evaluate_earth_grid_safety(payload_data)
+            payload_data["safety_status"] = eval_res["safety_status"]
+            payload_data["compliance_status"] = eval_res["compliance"]
+            payload_data["actual_comparison_outcomes"] = eval_res.get("actual_comparison_outcomes")
+            payload_data["actual_values"] = eval_res.get("actual_values")
+            payload_data["safety_eval"] = eval_res
 
             result = AgentResult(
                 agent_name=self.agent_name,
                 study_type=StudyType.SHORT_CIRCUIT,  # closest available
                 status=AgentStatus.COMPLETED,
-                data={
-                    **results,
-                    "standards": self.standards,
-                    "analysis_type": analysis_type,
-                    "provenance": {
-                        "handler": "agents.earth_grid_agent.EarthGridAgent",
-                        "agent_key": "earth_grid",
-                        "standard": "IEEE 80",
-                        "lifecycle": "production",
-                    },
-                },
+                data=payload_data,
             )
 
             result.validation_status = self.validate_result(result)
@@ -912,28 +1510,14 @@ class EarthGridAgent(BaseAgent):
         """Validate earth grid analysis results per IEEE 80 criteria."""
         errors: list[str] = []
 
-        gd = result.data.get("grid_design")
-        if gd is not None:
-            safety = gd.get("safety", {})
-            if not safety.get("all_safe", True):
-                if not safety.get("E_mesh_safe", True):
-                    errors.append(
-                        f"Mesh voltage exceeds allowable: "
-                        f"utilization={safety.get('mesh_utilization', 0):.2f}",
-                    )
-                if not safety.get("E_step_safe", True):
-                    errors.append(
-                        f"Step voltage exceeds allowable: "
-                        f"utilization={safety.get('step_utilization', 0):.2f}",
-                    )
-                if not safety.get("E_touch_safe", True):
-                    errors.append("Touch voltage at perimeter exceeds allowable limit")
-
-        sv = result.data.get("safety_verification")
-        if sv is not None and not sv.get("all_safe", True):
-            errors.append(
-                "Safety verification failed: one or more voltages exceed allowable limits",
-            )
+        if isinstance(result.data, dict) and "grid_design" in result.data:
+            eval_res = evaluate_earth_grid_safety(result.data)
+            if not eval_res["valid"]:
+                if eval_res["safety_status"] == "UNSAFE_LIMITS_EXCEEDED":
+                    errors.append(f"Safety verification failed: {eval_res['reason']}")
+                elif eval_res["safety_status"] == "NOT_EVALUATED" and "Missing" not in eval_res["reason"]:
+                    errors.append(f"Safety verification invalid: {eval_res['reason']}")
 
         result.validation_errors.extend(errors)
         return len(errors) == 0
+

@@ -1,3 +1,4 @@
+from core_model.builder import build_system_from_spec
 from core_model.bus import Bus
 from core_model.generator import Generator
 from core_model.line import Line
@@ -12,4 +13,5 @@ __all__ = [
     "Load",
     "Transformer",
     "System",
+    "build_system_from_spec",
 ]

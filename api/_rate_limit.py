@@ -38,8 +38,10 @@ import logging
 import os
 import threading
 import time
+from typing import Any
 
 from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
 
 _logger = logging.getLogger("api._rate_limit")
 
@@ -153,6 +155,12 @@ class RateLimiter:
             self._store.clear()
             self._last_cleanup = 0.0
 
+    def reset_key(self, key: str) -> None:
+        """Clear stored entries for a specific key."""
+        with self._lock:
+            self._store.pop(key, None)
+
+
 
 # ---------------------------------------------------------------------------
 # Module-level rate limiter instances
@@ -222,6 +230,34 @@ def _is_scada_internal_request(request: Request) -> bool:
     return False
 
 
+def create_rate_limit_response(
+    detail: str = "Rate limit exceeded. Please try again later.",
+    retry_after: int = 60,
+    extra_content: dict[str, Any] | None = None,
+    extra_headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    """Standardized JSON 429 response containing RFC 6585 Retry-After header."""
+    content: dict[str, Any] = {"detail": detail}
+    if extra_content:
+        content.update(extra_content)
+    headers = {"Retry-After": str(max(1, int(retry_after)))}
+    if extra_headers:
+        headers.update(extra_headers)
+    return JSONResponse(status_code=429, content=content, headers=headers)
+
+
+def rate_limit_http_exception(
+    detail: str = "Rate limit exceeded. Please try again later.",
+    retry_after: int = 60,
+    extra_headers: dict[str, str] | None = None,
+) -> HTTPException:
+    """Standardized 429 HTTPException containing RFC 6585 Retry-After header."""
+    headers = {"Retry-After": str(max(1, int(retry_after)))}
+    if extra_headers:
+        headers.update(extra_headers)
+    return HTTPException(status_code=429, detail=detail, headers=headers)
+
+
 async def check_rate_limit(request: Request) -> None:
     """FastAPI dependency that enforces rate limiting with SCADA bypass.
 
@@ -248,9 +284,9 @@ async def check_rate_limit(request: Request) -> None:
     # Standard rate limiting for external users
     client_key = request.client.host if request.client else "unknown"
     if not _default_limiter.is_allowed(client_key):
-        raise HTTPException(
-            status_code=429,
+        raise rate_limit_http_exception(
             detail="Rate limit exceeded. Please try again later.",
+            retry_after=_default_limiter.window,
         )
 
 
@@ -275,7 +311,7 @@ async def check_scada_rate_limit(request: Request) -> None:
     # SCADA-specific rate limiting (more permissive than default)
     client_key = request.client.host if request.client else "unknown"
     if not _scada_limiter.is_allowed(client_key):
-        raise HTTPException(
-            status_code=429,
+        raise rate_limit_http_exception(
             detail="SCADA rate limit exceeded. Internal SCADA systems are exempt.",
+            retry_after=_scada_limiter.window,
         )

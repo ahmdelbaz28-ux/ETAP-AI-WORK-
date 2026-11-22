@@ -224,7 +224,7 @@ pymodbus>=3.6.9,<3.16.0
 tenacity>=8.2,<9.2
 
 # API & Database dependencies
-alembic~=1.13.0
+alembic~=1.18.5
 # Mako + Pygments: required by alembic for migration templates. Usually
 # installed as transitive deps, but we declare them explicitly so that
 # minimal install paths (CI --no-deps fallback, Docker multi-stage builds)

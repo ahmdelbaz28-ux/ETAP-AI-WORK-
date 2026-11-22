@@ -49,10 +49,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, select
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, func, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.database import Base, async_session
@@ -175,7 +175,10 @@ def _safe_component(value: str, fallback: str) -> str:
 
 
 def _tenant_dir(tenant_id: str) -> Path:
-    return _storage_root() / "tenants" / _safe_component(tenant_id, "default")
+    clean = str(tenant_id or "").strip()
+    if not clean or clean.lower() == "default":
+        raise ValueError(f"Valid, non-default tenant_id is required: {tenant_id!r}")
+    return _storage_root() / "tenants" / _safe_component(clean, "")
 
 
 def _result_dir(tenant_id: str, result_id: str) -> Path:
@@ -279,6 +282,13 @@ async def create_result(
     if ttl_days < 1:
         raise HTTPException(status_code=400, detail="ttl_days must be >= 1")
 
+    clean_tenant = (tenant_id or "").strip()
+    if not clean_tenant or clean_tenant.lower() == "default":
+        raise HTTPException(
+            status_code=400,
+            detail="Valid, non-default tenant_id is required and cannot be empty or 'default'",
+        )
+
     if summary_json is not None:
         try:
             encoded = json.dumps(summary_json, separators=(",", ":"), default=str)
@@ -299,7 +309,7 @@ async def create_result(
     async with async_session() as session:
         record = ResultRecord(
             id=result_id,
-            tenant_id=(tenant_id or "").strip() or "default",
+            tenant_id=clean_tenant,
             project_id=project_id,
             created_by=created_by,
             summary_json=summary_json,
@@ -332,8 +342,9 @@ async def create_result(
                     "agent_handle": summary_json.get("study_type"),
                     "tokens_used": summary_json.get("tokens_used", 2000),
                     "project_id": project_id,
-                    "tenant_id": tenant_id,
+                    "tenant_id": clean_tenant,
                 },
+                tenant_id=clean_tenant,
             )
         except Exception as e:
             logger.debug("RAG indexing skipped: %s", e)
@@ -645,6 +656,16 @@ async def _read_limited(file: UploadFile, limit: int) -> bytes:
     return b"".join(chunks)
 
 
+def _require_valid_tenant(tenant_id: str) -> str:
+    clean = str(tenant_id or "").strip()
+    if not clean or clean.lower() == "default":
+        raise HTTPException(
+            status_code=403,
+            detail="Valid, non-default tenant_id is required",
+        )
+    return clean
+
+
 @router.post(
     "",
     status_code=201,
@@ -659,17 +680,76 @@ async def create_result_endpoint(
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> dict:
     """Create a result record (metadata only)."""
+    tenant = _require_valid_tenant(user.tenant_id)
     result_id = await create_result(
-        tenant_id=user.tenant_id,
+        tenant_id=tenant,
         project_id=req.project_id,
         created_by=user.user_id,
         summary_json=req.summary,
         ttl_days=req.ttl_days or DEFAULT_TTL_DAYS,
     )
-    data = await get_result(user.tenant_id, result_id)
+    data = await get_result(tenant, result_id)
     if data is None:  # pragma: no cover — just created so must exist
         raise HTTPException(status_code=500, detail="Result creation failed")
     return data
+
+
+@router.get(
+    "",
+    summary="List stored study results for authenticated caller's tenant",
+    responses={
+        200: {"description": "List of study results"},
+    },
+)
+async def list_results_endpoint(
+    project_id: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: CurrentUser = Depends(get_current_user_from_header),
+) -> dict:
+    """List study result metadata scoped strictly to caller's tenant."""
+    tenant = _require_valid_tenant(user.tenant_id)
+    async with async_session() as session:
+        conditions = [
+            ResultRecord.tenant_id == tenant,
+            ResultRecord.expires_at > _utcnow(),
+        ]
+        if project_id:
+            conditions.append(ResultRecord.project_id == project_id)
+
+        count_stmt = select(func.count(ResultRecord.id)).where(*conditions)
+        total_res = await session.execute(count_stmt)
+        total = total_res.scalar() or 0
+
+        stmt = (
+            select(ResultRecord)
+            .where(*conditions)
+            .order_by(ResultRecord.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        res = await session.execute(stmt)
+        records = res.scalars().all()
+
+        items = []
+        for r in records:
+            items.append({
+                "id": r.id,
+                "tenant_id": r.tenant_id,
+                "project_id": r.project_id,
+                "created_by": r.created_by,
+                "summary": r.summary_json,
+                "created_at": _iso(r.created_at),
+                "expires_at": _iso(r.expires_at),
+                "files_count": len(r.files) if r.files else 0,
+            })
+
+        return {
+            "total": total,
+            "items": items,
+            "limit": limit,
+            "offset": offset,
+        }
 
 
 @router.get(
@@ -684,7 +764,8 @@ async def read_result_endpoint(
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> dict:
     """Return result metadata + file list. Missing/expired/cross-tenant → 404."""
-    data = await get_result(user.tenant_id, result_id)
+    tenant = _require_valid_tenant(user.tenant_id)
+    data = await get_result(tenant, result_id)
     if data is None:
         raise HTTPException(status_code=404, detail=ERR_RESULT_NOT_FOUND)
     return data
@@ -707,11 +788,12 @@ async def upload_result_file_endpoint(
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> dict:
     """Upload one file for a result. Size/path checks run before any write."""
+    tenant = _require_valid_tenant(user.tenant_id)
     data = await _read_limited(file, RESULT_FILE_MAX_BYTES)
     await file.close()
     mime = file.content_type or MIME_OCTET_STREAM
     file_id = await store_result_file(
-        tenant_id=user.tenant_id,
+        tenant_id=tenant,
         result_id=result_id,
         rel_path=file_path,
         data=data,
@@ -739,7 +821,8 @@ async def stream_result_file_endpoint(
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> FileResponse:
     """Stream a stored file. Cross-tenant/expired/missing → 404."""
-    resolved = await open_result_file(user.tenant_id, result_id, file_path)
+    tenant = _require_valid_tenant(user.tenant_id)
+    resolved = await open_result_file(tenant, result_id, file_path)
     if resolved is None:
         raise HTTPException(status_code=404, detail=ERR_FILE_NOT_FOUND)
     target, meta = resolved
@@ -763,7 +846,8 @@ async def delete_result_endpoint(
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> dict:
     """Delete a result + its files. Cross-tenant/missing → 404."""
-    deleted = await delete_result(user.tenant_id, result_id)
+    tenant = _require_valid_tenant(user.tenant_id)
+    deleted = await delete_result(tenant, result_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=ERR_RESULT_NOT_FOUND)
     return {"deleted": True, "result_id": result_id}

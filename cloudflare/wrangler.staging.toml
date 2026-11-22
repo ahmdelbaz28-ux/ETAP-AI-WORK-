@@ -9,9 +9,9 @@ workers_dev = true
 
 [vars]
 ENVIRONMENT = "staging"
-# Staging origin must be dynamically configured by staging runner.
-# Hardcoding production Hugging Face or leaving invalid URL fails closed.
-ORIGIN_URL = ""
+WORKER_NAME = "ahmedetap-staging-proxy"
+WORKER_BUILD_SHA = "b4e8b04771a6f2af9ba79a82a33f1b3e1134d994"
+ORIGIN_URL = "https://bazahmedux-ahmedetap.hf.space"
 
 [observability]
 enabled = true

@@ -130,11 +130,15 @@ async def execute_study_re_run(
     )
     tenant_id = getattr(user, "tenant_id", None) or getattr(project, "tenant_id", None) or "default"
 
+    user_role = str(getattr(user, "role", "") or "").strip()
+
     exec_req = ExecutionRequest.from_study_request(
         study_request=request_payload,
         user_id=str(creator_id),
         tenant_id=str(tenant_id),
+        user_role=user_role,
     )
+    exec_req.user_role = user_role
     canonical_res = await get_execution_orchestrator().execute(exec_req)
     study_res = canonical_res.to_study_result()
 

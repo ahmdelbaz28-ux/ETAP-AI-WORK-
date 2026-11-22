@@ -270,9 +270,68 @@ vercel --prod   # Promote to production
 
 ### Backend → Hugging Face Space
 
-The HF Space uses Docker SDK (`app_port: 7860`). [`Dockerfile.hf`](Dockerfile.hf) builds the FastAPI image. Secrets are injected via the HF Space secrets panel.
+The HF Space uses Docker SDK (`app_port: 7860`). [`Dockerfile`](Dockerfile) builds the FastAPI image. Secrets are injected via the HF Space secrets panel.
 
-Required secrets: `OPENAI_API_KEY` · `DATABASE_URL` · `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` · `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGWATCH_API_KEY` · `SECRET_KEY`
+Required secrets: `OPENAI_API_KEY` · `DATABASE_URL` · `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` · `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGWATCH_API_KEY` · `SECRET_KEY` · `API_KEY_ENCRYPTION_KEY` · `RESEND_WEBHOOK_SECRET`
+
+### Registration Mode & Open Beta
+
+AhmedETAP Platform operates in **Open Beta** mode:
+- **`REGISTRATION_MODE=open`**: Any new user can create an account via the web UI (`/register`) or `POST /api/v1/auth/register` without requiring an invitation token.
+- **Least-Privilege Role**: Newly registered accounts are strictly assigned the `viewer` role. They have read-only access to models and studies and cannot mutate server-side API keys or administration settings.
+- **Initial Administrator Bootstrap**: Administrative access cannot be acquired through self-registration. The platform requires out-of-band bootstrapping using `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_TOKEN` as described below.
+
+### Transactional Email Operations Runbook
+
+Transactional emails (One-Time Passwords, password recovery tokens, and magic links) are dispatched via the upstream Resend API (`integrations/resend_email.py`).
+
+1. **Configuration & Credentials**:
+   - `RESEND_API_KEY`: High-entropy upstream API key configured as a Space secret (`re_...`).
+   - `EMAIL_FROM`: Verified sender identity (e.g. `AhmedETAP <notifications@ahmedetap.internal>` or `onboarding@resend.dev`).
+   - `EMAIL_APP_URL`: Base application URL embedded in recovery links.
+   - `RESEND_WEBHOOK_SECRET`: Svix HMAC signature secret for inbound webhook delivery events (`whsec_...`).
+2. **Health Diagnostics**:
+   - Administrators can monitor email provider status via `GET /api/v1/settings/health`.
+   - The field `email_provider` reports:
+     - `"ok"`: Key is authentic and upstream API reports valid.
+     - `"invalid_key"`: Upstream rejected the API key (`400/401 Validation Error`).
+     - `"disabled"`: Email integration is not configured or disabled by environment flag.
+3. **Alerting & Failure Triage**:
+   - In accordance with enumeration-safe standards, `POST /api/v1/auth/forgot-password` returns `HTTP 200` to prevent user enumeration even if delivery fails.
+   - On delivery failure, the service immediately fires an operational alert via `services.alerting_service.get_alerting_service().trigger_alert(alert_type="email_send_failed", ...)` and logs the root provider error.
+   - When `email_send_failed` alerts fire, operators should:
+     1. Query `GET /api/v1/settings/health` using an admin bearer token.
+     2. If `email_provider == "invalid_key"`, rotate `RESEND_API_KEY` in the Hugging Face Space secrets panel.
+     3. Verify domain DNS records (SPF, DKIM, DMARC) in the Resend dashboard.
+
+### Initial Administrator Bootstrap (Out-of-Band)
+
+On a fresh database or deployment, open self-registration assigns the `viewer` role to prevent privilege escalation.
+To bootstrap the initial administrator account out-of-band:
+1. Configure Space secrets:
+   - `INITIAL_ADMIN_EMAIL`: The pre-authorized administrator email (e.g. `admin@example.com`).
+   - `INITIAL_ADMIN_TOKEN`: A secure high-entropy bootstrap token (e.g. `openssl rand -hex 32`).
+2. Register the initial administrator by passing the token in the request header:
+   ```bash
+   curl -X POST https://<your-space>.hf.space/api/v1/auth/register \
+     -H "Content-Type: application/json" \
+     -H "x-initial-admin-token: <INITIAL_ADMIN_TOKEN>" \
+     -d '{"username": "admin", "email": "<INITIAL_ADMIN_EMAIL>", "password": "<StrongPassword>"}'
+   ```
+Once an administrator exists, subsequent attempts to use `INITIAL_ADMIN_TOKEN` fail closed (HTTP 403 `Initial admin bootstrap is disabled: an administrator already exists`).
+
+### Environment Modes & Isolation
+
+- **Staging Space (`bazahmedux/AHMEDETAP`)**: Runs with `ENVIRONMENT=staging`. Dedicated staging Supabase database (`guunodspzhcxpmdwwyjv`) is strictly required via `STAGING_DATABASE_URL`. Interactive API documentation (`/docs`) is enabled.
+- **Production Space (`ahmdelbaz28/AhmedETAP-Platform`)**: Runs with `ENVIRONMENT=production`. Production Supabase database (`kuqwgxzkscqqftcrcuqe`) is required via `DATABASE_URL`. Interactive API documentation (`/docs`) is disabled (fail-closed).
+- **Public Auth Flow Endpoints**: `/api/v1/auth/forgot-password`, `/reset-password`, `/email-otp/*`, and `/magic-link/*` are accessible without an API key to allow self-service recovery, while remaining strictly rate-limited (≤5/min/IP).
+
+### Token Store & In-Memory Fallback Architecture (P2-1)
+
+- **In-Memory Blacklist Fallback**: JWT revocations (`POST /api/v1/auth/logout`) and rate-limiting fall back to in-memory TTL maps (`_token_blacklist_memory` in `api/auth.py`) when Redis (`REDIS_URL`) is unset.
+- **Single-Replica Deployment Scope**: In single-replica environments (standard Hugging Face Spaces `app_port: 7860`), in-memory storage maintains accurate state during the instance lifecycle.
+- **Multi-Replica Invalidation Limitation**: If deployed across multiple container replicas without a shared Redis instance, an in-memory token revocation on one replica will not propagate across other replicas until the JWT naturally expires (default 15 minutes for access tokens).
+- **Production Recommendation**: When scaling beyond single-replica containers, configure `REDIS_URL` in the secrets panel to ensure synchronized distributed token blacklist and rate-limit counters across all replicas. See [`OPS_RUNBOOK.md`](OPS_RUNBOOK.md) for operational procedures.
 
 ### Database Migrations
 

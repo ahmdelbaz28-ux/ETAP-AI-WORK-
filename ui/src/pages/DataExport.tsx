@@ -22,7 +22,7 @@ const exportFormats = [
     id: "pdf",
     name: "PDF Report",
     icon: <FileText className="w-6 h-6" />,
-    desc: "Professional certified engineering report with PE stamp & IEEE/IEC tables",
+    desc: "Professional engineering report with calculation details & IEEE/IEC tables",
     color: "text-red-400",
     bgColor: "bg-red-500/10",
   },
@@ -238,7 +238,7 @@ export default function DataExport() {
         <Card padding="md">
           <CardHeader
             title="Recent Exports"
-            subtitle="Previously exported files and certified reports"
+            subtitle="Previously exported files and reports"
             icon={<Clock className="w-4 h-4" />}
           />
           {loading && (

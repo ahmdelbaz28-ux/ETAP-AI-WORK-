@@ -69,7 +69,7 @@ describe("Studies", () => {
     renderStudies();
     expect(screen.getByText("Load Flow Analysis")).toBeTruthy();
     expect(screen.getByText("Short Circuit Analysis")).toBeTruthy();
-    expect(screen.getByText("Arc Flash Analysis")).toBeTruthy();
+    expect(screen.getByText(/Arc Flash Analysis/)).toBeTruthy();
     expect(screen.getByText("Harmonic Analysis")).toBeTruthy();
     expect(screen.getByText("Protection Coordination")).toBeTruthy();
     expect(screen.getByText("Motor Starting Analysis")).toBeTruthy();
@@ -85,8 +85,8 @@ describe("Studies", () => {
     expect(ieeeBadges.length).toBeGreaterThanOrEqual(2);
     // IEC 60909 is on Short Circuit
     expect(screen.getByText("IEC 60909")).toBeTruthy();
-    // IEEE 1584-2018 is on Arc Flash
-    expect(screen.getByText("IEEE 1584-2018")).toBeTruthy();
+    // Arc Flash displays Educational (Non-Compliant) standard
+    expect(screen.getByText("Educational (Non-Compliant)")).toBeTruthy();
     // IEEE 519-2022 is on Harmonic Analysis
     expect(screen.getByText("IEEE 519-2022")).toBeTruthy();
   });
@@ -110,7 +110,7 @@ describe("Studies", () => {
     renderStudies();
     expect(screen.getByText(/Newton-Raphson power flow solver/)).toBeTruthy();
     expect(screen.getByText(/IEC 60909 compliant fault current/)).toBeTruthy();
-    expect(screen.getByText(/IEEE 1584-2018 incident energy/)).toBeTruthy();
+    expect(screen.getByText(/Educational screening tool/)).toBeTruthy();
   });
 
   it('renders the "Run Study" label on each card', () => {

@@ -690,10 +690,8 @@ class TestStudyRunCreatedBy:
         assert new_rows[0].id == result_id
         assert new_rows[0].created_by == USER_A.user_id
 
-        # readable through the API with the same attribution. The minimal
-        # app has no tenant middleware, so persist_study_result assigns the
-        # default tenant — same lookup rule as the production call path.
-        data = await get_result("default", result_id)
+        # readable through the API with the same attribution.
+        data = await get_result(new_rows[0].tenant_id, result_id)
         assert data is not None
         assert data["created_by"] == USER_A.user_id
 

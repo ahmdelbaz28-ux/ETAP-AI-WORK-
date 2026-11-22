@@ -240,6 +240,8 @@ def _env_provider_config(provider_id: str, model: Optional[str]) -> Optional[Pro
 def _stored_provider_config(
     provider_id: str,
     model: Optional[str],
+    tenant_id: str = "default",
+    user_id: str = "default",
 ) -> tuple[Optional[ProviderConfig], str]:
     """Resolve a provider from the encrypted BYOK key store.
 
@@ -249,7 +251,7 @@ def _stored_provider_config(
     try:
         from services.api_key_store import api_key_store
 
-        stored = api_key_store.get_key(provider_id)
+        stored = api_key_store.get_key(provider_id, tenant_id=tenant_id, user_id=user_id)
     except Exception as exc:  # noqa: BLE001 — an unreadable store is "not configured"
         logger.warning("Provider key store unavailable for %s: %s", provider_id, exc)
         return None, "the encrypted provider key store is unavailable"
@@ -261,13 +263,22 @@ def _stored_provider_config(
     if not (stored.api_key or "").strip():
         return None, "the stored key is empty"
 
+    from integrations.provider_policy import provider_is_custom_endpoint
+    from services.api_key_store import validate_provider_base_url
+
     env_cfg = _POLICY_ENV.get(provider_id, {})
     defaults = _POLICY_ALL_DEFAULTS.get(provider_id, {})
-    base_url = (
-        (stored.base_url or "").strip().rstrip("/")
-        or os.environ.get(env_cfg.get("base_url", ""), "").strip().rstrip("/")
-        or defaults.get("base_url", "").strip().rstrip("/")
-    )
+
+    # Security: Only custom-endpoint providers may use a stored base_url.
+    # Standard providers always use system/policy defaults.
+    if provider_is_custom_endpoint(provider_id) and (stored.base_url or "").strip():
+        base_url = validate_provider_base_url(stored.base_url.strip())
+    else:
+        base_url = (
+            os.environ.get(env_cfg.get("base_url", ""), "").strip().rstrip("/")
+            or defaults.get("base_url", "").strip().rstrip("/")
+        )
+
     resolved_model = (
         (model or "").strip()
         or (stored.model_name or "").strip()
@@ -296,6 +307,8 @@ def resolve_provider_config(
     model: Optional[str],
     user_api_key: Optional[str] = None,
     user_provider: Optional[str] = None,
+    tenant_id: str = "default",
+    user_id: str = "default",
 ) -> ProviderConfig:
     """Build the provider config from SERVER-SIDE environment or authorized BYOK header.
 
@@ -330,7 +343,9 @@ def resolve_provider_config(
         # so an operator's stored key can never silently change which provider
         # an un-targeted request uses.
         if effective_provider:
-            stored_cfg, reason = _stored_provider_config(pid, model)
+            stored_cfg, reason = _stored_provider_config(
+                pid, model, tenant_id=tenant_id, user_id=user_id
+            )
             if stored_cfg is not None:
                 chosen = stored_cfg
                 break
@@ -344,7 +359,9 @@ def resolve_provider_config(
         target_pid = (
             effective_provider if effective_provider in CHAT_PROVIDER_IDS else "openai"
         )
-        stored_cfg, _ = _stored_provider_config(target_pid, model)
+        stored_cfg, _ = _stored_provider_config(
+            target_pid, model, tenant_id=tenant_id, user_id=user_id
+        )
         if stored_cfg is not None:
             chosen = stored_cfg.model_copy(update={"api_key": user_api_key.strip()})
         else:
@@ -422,6 +439,7 @@ def enforce_chat_rate_limit(user_id: str) -> None:
                 "code": "RATE_LIMITED",
                 "message": "Too many chat requests. Please retry shortly.",
             },
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
         )
     hits.append(now)
     _RATE_BUCKETS[user_id] = hits
@@ -867,7 +885,12 @@ async def chat_stream_endpoint(
     # the cascaded model — a cascade model must never leak into a custom
     # endpoint or a provider-specific model list.
     cfg = resolve_provider_config(
-        payload.provider, payload.model, user_api_key=user_api_key, user_provider=user_provider
+        payload.provider,
+        payload.model,
+        user_api_key=user_api_key,
+        user_provider=user_provider,
+        tenant_id=user.tenant_id,
+        user_id=user.user_id,
     )
     if payload.max_tokens is not None or payload.stop is not None:
         cfg = cfg.model_copy(

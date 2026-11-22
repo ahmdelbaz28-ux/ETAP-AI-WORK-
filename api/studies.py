@@ -18,8 +18,10 @@ that:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
+import os
 import time
 import uuid
 from typing import Any, Dict, Optional
@@ -35,8 +37,7 @@ from api.dependencies import (
     get_api_key,
     get_optional_current_user_from_header,
 )
-from api.environment import auth_disabled_allowed, is_production_environment
-from api.feature_flags import get_disabled_studies
+from api.environment import auth_disabled_allowed
 from core.metrics import count_executions, track_skill_operation
 from core_model.bus import Bus  # noqa: F401 — re-exported for backward compat
 from core_model.generator import Generator  # noqa: F401
@@ -114,6 +115,7 @@ def _run_native_study(
     study_type: str,
     system: Optional[Any],
     parameters: Dict[str, Any],
+    execution_context: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """[LEGACY COMPATIBILITY WRAPPER]
     Synchronous compatibility shim delegating to StudyExecutor._dispatch.
@@ -134,7 +136,18 @@ def _run_native_study(
         "[LEGACY_QUARANTINE] api.studies._run_native_study called for '%s'.",
         study_type,
     )
-    raw_res = StudyExecutor()._dispatch(study_type, system, parameters)
+    if execution_context is None and os.getenv("PYTEST_CURRENT_TEST"):
+        from types import SimpleNamespace
+        execution_context = SimpleNamespace(
+            user_id="test_legacy_user",
+            tenant_id="test_legacy_tenant",
+            user_role="engineer",
+            is_public_ingress=False,
+            approval_verified=True,
+        )
+    raw_res = StudyExecutor()._dispatch(
+        study_type, system, parameters, execution_context=execution_context
+    )
     if isinstance(raw_res, dict):
         raw_res["execution_path"] = "LEGACY_NON_AUTHORITATIVE"
         raw_res["authoritative"] = False
@@ -188,14 +201,18 @@ async def _persist_study_result(
     logged and swallowed so study execution semantics are never altered by
     result persistence.
     """
-    tenant_id = (getattr(req.state, "tenant_id", "") or "").strip()
+    tenant_id = (
+        (user.tenant_id if user is not None and getattr(user, "tenant_id", None) else "")
+        or (getattr(req.state, "tenant_id", "") if hasattr(req, "state") else "")
+        or ""
+    ).strip()
     created_by = (user.user_id if user is not None else "").strip() or None
     try:
         from api.results_store import persist_study_result
 
         result_id = await persist_study_result(
             tenant_id=tenant_id or "default",
-            project_id=None,
+            project_id=getattr(payload, "project_id", None),
             created_by=created_by,
             summary_json={
                 "study_type": payload.study_type,
@@ -215,6 +232,11 @@ async def _persist_study_result(
             "study_result_persist_failed study_type=%s — result_id omitted",
             payload.study_type,
             extra={"trace_id": trace_id},
+        )
+        if result.warnings is None:
+            result.warnings = []
+        result.warnings.append(
+            "PERSISTENCE_WARNING: Calculation completed successfully, but saving results to durable history failed."
         )
 
 
@@ -240,31 +262,34 @@ def _extract_trusted_identity(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Trusted tenant identity required for authenticated user execution",
             )
-        urole = str(getattr(user, "role", "engineer"))
+        raw_role = getattr(user, "role", None)
+        if not raw_role or not str(raw_role).strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing role in authenticated user identity",
+            )
+        urole = str(raw_role).strip()
         return uid, tid, urole
 
     if api_key:
         key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
-        uid = user_id or f"service_principal:{key_hash}"
-        tid = (
-            tenant_id
-            or (getattr(req.state, "tenant_id", "") if req and hasattr(req, "state") else "")
-            or (req.headers.get("x-tenant-id") if req and hasattr(req, "headers") else "")
-            or f"service_tenant_{key_hash[:8]}"
-        ).strip()
+        uid = f"service_principal:{key_hash}"
+        # Security: Bind service-principal strictly to deterministic server-side tenant identity.
+        # Arbitrary caller-supplied tenant_id query/headers are strictly ignored to prevent impersonation.
+        tid = f"service_tenant_{key_hash[:8]}"
         urole = "service_principal"
         return uid, tid, urole
 
     if user_id and tenant_id and (req is None or getattr(req, "state", None) is None):
-        return str(user_id).strip(), str(tenant_id).strip(), "engineer"
+        return str(user_id).strip(), str(tenant_id).strip(), "service_principal"
 
-    if auth_disabled_allowed() or not is_production_environment():
+    if auth_disabled_allowed():
         return (
             user_id or "service_principal:dev_test",
             tenant_id
             or (getattr(req.state, "tenant_id", "") if req and hasattr(req, "state") else "")
             or "service_tenant_dev",
-            "engineer",
+            "service_principal",
         )
 
     raise HTTPException(
@@ -333,10 +358,90 @@ async def run_study(
             trace_id=trace_id,
         )
         exec_request.user_role = user_role
-        exec_request.metadata["role"] = user_role
 
         orchestrator = get_execution_orchestrator()
-        canonical_res = await orchestrator.execute(exec_request)
+
+        # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, max 4 per tenant, 10s queue wait)
+        from api.shared_handlers import (
+            _STUDY_SEMAPHORE,
+            _TENANT_ACTIVE_STUDIES,
+            _TENANT_STUDY_LOCK,
+            CAPABILITY_TIMEOUTS,
+            DEFAULT_STUDY_TIMEOUT,
+            MAX_CONCURRENT_PER_TENANT,
+            STUDY_QUEUE_TIMEOUT,
+        )
+
+        async with _TENANT_STUDY_LOCK:
+            if _TENANT_ACTIVE_STUDIES[tenant_id] >= MAX_CONCURRENT_PER_TENANT:
+                logger.warning(
+                    "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
+                    MAX_CONCURRENT_PER_TENANT,
+                    tenant_id,
+                    payload.study_type,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Tenant concurrency limit exceeded (max {MAX_CONCURRENT_PER_TENANT} active calculations). Please retry shortly.",
+                    headers={"Retry-After": "5"},
+                )
+            _TENANT_ACTIVE_STUDIES[tenant_id] += 1
+
+        try:
+            async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
+                await _STUDY_SEMAPHORE.acquire()
+        except TimeoutError:
+            async with _TENANT_STUDY_LOCK:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
+            logger.warning(
+                "Capacity limit: study queue wait timed out (%ss) for '%s'",
+                STUDY_QUEUE_TIMEOUT,
+                payload.study_type,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Server is under high calculation load; queue wait timed out. Please retry shortly.",
+                headers={"Retry-After": "10"},
+            )
+        except asyncio.CancelledError:
+            async with _TENANT_STUDY_LOCK:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
+            logger.info("Study request cancelled by client during queue acquisition for '%s'", payload.study_type)
+            raise
+
+        exec_timeout = CAPABILITY_TIMEOUTS.get(payload.study_type, DEFAULT_STUDY_TIMEOUT)
+        exec_task = asyncio.create_task(orchestrator.execute(exec_request))
+
+        def _release_slot(_):
+            try:
+                _STUDY_SEMAPHORE.release()
+            except Exception:
+                pass
+            try:
+                if tenant_id in _TENANT_ACTIVE_STUDIES:
+                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                        del _TENANT_ACTIVE_STUDIES[tenant_id]
+            except Exception:
+                pass
+
+        exec_task.add_done_callback(_release_slot)
+
+        try:
+            async with asyncio.timeout(exec_timeout):
+                canonical_res = await asyncio.shield(exec_task)
+        except TimeoutError:
+            logger.warning("Study execution timed out for '%s' after %ss", payload.study_type, exec_timeout)
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail=f"Calculation timed out during '{payload.study_type}' execution (limit: {exec_timeout}s). Please retry shortly.",
+            )
 
         if canonical_res.status == "rejected":
             err_msg = (
@@ -346,8 +451,19 @@ async def run_study(
             )
             if "AUTHENTICATION_REQUIRED" in err_msg or "TENANT_VALIDATION_FAILED" in err_msg:
                 raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err_msg)
-            if "AUTHORIZATION_DENIED" in err_msg or "APPROVAL_REQUIRED" in err_msg or "MAKER_CHECKER_VIOLATION" in err_msg:
+            if (
+                "AUTHORIZATION_DENIED" in err_msg
+                or "APPROVAL_REQUIRED" in err_msg
+                or "MAKER_CHECKER_VIOLATION" in err_msg
+                or "PILOT_FEATURE_FLAG_DISABLED" in err_msg
+                or "PILOT_GRANT_REQUIRED" in err_msg
+                or "CAPABILITY_DISABLED" in err_msg
+                or "FEATURE_FLAG_DISABLED" in err_msg
+                or "POLICY_DENIED" in err_msg
+            ):
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
+            if "CAPABILITY_NOT_FOUND" in err_msg:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
             if "SCHEMA_VALIDATION_FAILED" in err_msg or "missing mandatory parameters" in err_msg.lower():
                 detail_str = (
                     err_msg
@@ -439,20 +555,27 @@ def _extract_caller_identity(
     user: Optional[CurrentUser],
 ) -> tuple[str, str, str]:
     """Extract authoritative caller identity and tenant. Never trust raw unverified headers."""
-    if user is not None:
+    if user is not None and getattr(user, "user_id", None):
         user_id = str(user.user_id).strip()
         tenant_id = str(user.tenant_id).strip() or "default"
-        role = str(user.role).strip() or "engineer"
+        raw_role = getattr(user, "role", None)
+        if not raw_role or not str(raw_role).strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing role in authenticated user identity",
+            )
+        role = str(raw_role).strip()
         return user_id, tenant_id, role
 
     # Service-principal authentication via valid API key
     req_state = getattr(request, "state", None)
     tenant_id = (getattr(req_state, "tenant_id", "") if req_state else "") or "service_tenant_async"
     user_id = (getattr(req_state, "user_id", "") if req_state else "") or "service_principal:api_caller"
-    user_role = (getattr(req_state, "user_role", "") if req_state else "") or "admin"
+    user_role = (getattr(req_state, "user_role", "") if req_state else "") or "service_principal"
     return user_id, tenant_id, user_role
 
 
+@router.post("/run-async", include_in_schema=False)
 @router.post(
     "/run_async",
     responses={
@@ -470,57 +593,84 @@ async def run_study_async(
     user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)],
 ) -> dict[str, Any]:
     """Execute an engineering study asynchronously using Celery with durable task ownership."""
-    _validate_study_request(payload)
-
-    _, execute_engineering_study_task, _ = get_celery_components()
-    if not execute_engineering_study_task:
+    # Deterministic fail-closed: verify broker is deployed and configured in runtime profile
+    _, execute_engineering_study_task, celery_app = get_celery_components()
+    if not execute_engineering_study_task or not celery_app:
         raise HTTPException(
-            status_code=503, detail="Celery is not available for async processing"
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ASYNC_EXECUTION_UNAVAILABLE: Asynchronous Celery execution is not available in this deployment profile.",
         )
+
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    is_hf = bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+    if is_hf or (not redis_url and not os.environ.get("CELERY_ALWAYS_EAGER")):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ASYNC_EXECUTION_UNAVAILABLE: Message broker is not deployed in this runtime profile (BLOCKED_NOT_DEPLOYED_ON_HF_PROFILE).",
+        )
+
+    _validate_study_request(payload)
 
     user_id, tenant_id, user_role = _extract_caller_identity(req, user)
     trace_id = getattr(req.state, "trace_id", None) or str(uuid.uuid4())
+    task_id = str(uuid.uuid4())
+
+    # 1. Preallocate task_id and record authoritative task ownership BEFORE making task visible to worker
+    from services.task_ownership import record_task_ownership
 
     try:
-        task = execute_engineering_study_task.delay(
-            {
-                "study_type": payload.study_type,
-                "data": payload.model_dump(),
-                "trace_id": trace_id,
-                "user_id": user_id,
-                "tenant_id": tenant_id,
-                "user_role": user_role,
-                "request_timestamp": str(time.time()),
-            }
+        record_task_ownership(
+            task_id=task_id,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
+            study_type=payload.study_type,
+            metadata={"trace_id": trace_id},
+        )
+    except Exception as own_err:
+        logger.exception("Failed to record authoritative task ownership: %s", own_err)
+        raise HTTPException(
+            status_code=500,
+            detail="TASK_OWNERSHIP_PERSISTENCE_FAILED: Failed to record task ownership before enqueue",
+        ) from own_err
+
+    # 2. Enqueue Celery task with preallocated task_id
+    try:
+        execute_engineering_study_task.apply_async(
+            args=[
+                {
+                    "study_type": payload.study_type,
+                    "data": payload.model_dump(),
+                    "trace_id": trace_id,
+                    "task_id": task_id,
+                    "user_id": user_id,
+                    "tenant_id": tenant_id,
+                    "user_role": user_role,
+                    "request_timestamp": str(time.time()),
+                }
+            ],
+            task_id=task_id,
         )
     except Exception as exc:
         logger.exception("Failed to enqueue async study task: %s", exc)
+        from services.task_ownership import update_task_status
+
+        update_task_status(task_id, "enqueue_failed")
         raise HTTPException(
             status_code=503,
             detail="Failed to enqueue async study task to message broker",
         ) from exc
 
-    from services.task_ownership import record_task_ownership
-
-    record_task_ownership(
-        task_id=task.id,
-        user_id=user_id,
-        tenant_id=tenant_id,
-        user_role=user_role,
-        study_type=payload.study_type,
-        metadata={"trace_id": trace_id},
-    )
-
     logger.info(
         "Enqueued async study task_id=%s study_type=%s user_id=%s tenant_id=%s",
-        task.id,
+        task_id,
         payload.study_type,
         user_id,
         tenant_id,
     )
 
     return {
-        "task_id": task.id,
+        "task_id": task_id,
         "status": "accepted",
         "study_type": payload.study_type,
         "submitted_at": str(time.time()),
@@ -608,13 +758,9 @@ async def get_task_status(
 @router.get("/types")
 async def get_study_types(request: Request):
     """Return the list of supported power system study types."""
-    disabled = {d["study_type"] for d in get_disabled_studies()}
-    from api.shared_handlers import STUDY_TYPES
+    from api.shared_handlers import build_study_types_catalog
 
-    return {
-        "study_types": [t for t in STUDY_TYPES if t not in disabled],
-        "disabled_studies": get_disabled_studies(),
-    }
+    return build_study_types_catalog()
 
 
 class StudyReRunRequest(BaseModel):

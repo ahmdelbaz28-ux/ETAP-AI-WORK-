@@ -29,8 +29,14 @@ import json
 import logging
 import os
 import time
+import uuid
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+from api.environment import precheck_deployment_environment
+
+# Mandatory deployment precheck: aborts before database engine or ORM construction
+precheck_deployment_environment()
 
 import aiofiles  # async file I/O for S7493 compliance
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,10 +60,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from api.shared_handlers import (
     AGENT_COUNT,
     AGENTS,
+    AUTH_PUBLIC_PATHS,
     ETAP_MANUAL_COUNT,
     PUBLIC_PATHS,
     START_TIME,
-    STUDY_TYPES,
     SUPPORTED_STANDARDS,
     VERSION,
     ZENON_GUIDE_COUNT,
@@ -79,8 +85,8 @@ from api.shared_handlers import (
     handle_ml_capabilities,
     handle_predict_load,
     rate_limiter,
-    run_study_lightweight,
-    verify_api_key,
+    run_study_lightweight_async,
+    verify_api_key_async,
 )
 
 # -- Logging ------------------------------------------------------------------
@@ -111,33 +117,76 @@ async def lifespan(_app: FastAPI):
     )
     logger.info("Active agents: %d", AGENT_COUNT)
 
-    # Create database tables on startup. Without this, /api/v1/auth/register
-    # and /login fail with 500 because the `users` table doesn't exist.
+    # STEP 0c: Log active registration mode (diagnostics & drift prevention per P1-3)
+    reg_mode = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().upper()
+    logger.info("registration mode: %s", reg_mode)
+    try:
+        from integrations.provider_policy import load_provider_policy
+
+        policy = load_provider_policy()
+        logger.info(
+            "provider policy loaded: %d providers, %d tiers",
+            len(policy.get("providers", [])),
+            len(policy.get("tiers", {})),
+        )
+    except Exception as exc:
+        logger.exception("Failed to load LLM provider policy at startup: %s", exc)
+        from api.environment import is_production_environment
+
+        if is_production_environment():
+            raise
+
+    # STEP 0: Multi-worker / Redis state topology guard
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    if not redis_url:
+        workers = os.environ.get("WEB_CONCURRENCY") or os.environ.get("WORKERS")
+        if workers and int(workers) > 1:
+            raise RuntimeError(
+                f"Multi-worker execution ({workers} workers) is not supported without REDIS_URL. "
+                "In-memory state and rate limits cannot be coordinated across workers. "
+                "Either provide REDIS_URL or run with 1 worker."
+            )
+        logger.info("HF Space runtime starting with single-worker / in-memory state backend")
+
+    # STEP 1: Centralized Environment & Security Configuration Check (FIRST!)
+    # Fails closed immediately before any database engine initialization, connection, init_db, or migration.
+    await _startup_auth_fail_closed_check()
+
+    # STEP 2: Create database tables on startup.
     try:
         from api.database import init_db
 
         await init_db()
-    except Exception:
-        # SECURITY AUDIT 2026-07-29 (self-critique pass, RR-04):
-        # Previous code was `logger.exception("Database init failed: %s")` —
-        # a dangling `%s` format specifier with no argument. logging.exception
-        # already captures the active exception via exc_info, so the message
-        # string must NOT contain `%s` (it would raise logging.Formatter
-        # "no arguments found" → strip the format token silently, masking
-        # the original intent). This is the fix that audit "Fix-04" claimed
-        # to apply but never actually did. Verified by reading line 112.
-        logger.exception("Database init failed")
+    except Exception as exc:
+        logger.exception("Database init failed: %s", exc)
+        from api.environment import is_production_environment
 
-    # FIX-27: Alembic startup migration gate — ensure schema is fully upgraded to head
+        if is_production_environment():
+            raise RuntimeError(f"Database init failed in production/staging environment: {exc}") from exc
+
+    # STEP 3: Alembic startup migration gate — ensure schema is fully upgraded to head
     # Protected by distributed lock to prevent race conditions across multi-worker deployments
     try:
         from api.database_migrations import run_alembic_startup_gate
+        from api.environment import is_production_environment, resolve_environment
         from core.redis_state import LockManager, get_redis_state_client
 
         redis_client = await get_redis_state_client()
-        db_url = os.getenv("DATABASE_URL", "").strip()
-        if not db_url or db_url.startswith("sqlite"):
-            logger.info("DATABASE_URL is SQLite or unset on HF Space. Skipping database migrations.")
+        env = resolve_environment(default="production", strict=True)
+        is_staging = env == "staging"
+
+        from api.database import get_canonical_database_url
+
+        canonical_db_url = get_canonical_database_url(validate_staging=is_staging)
+        is_sqlite = canonical_db_url.startswith("sqlite")
+
+        if is_staging and is_sqlite:
+            raise RuntimeError(
+                "SQLite is strictly forbidden in Staging. A persistent PostgreSQL database is required for migrations."
+            )
+
+        if not is_staging and is_sqlite:
+            logger.info("DATABASE_URL is SQLite on HF Space. Skipping database migrations.")
         elif redis_client:
             lock_mgr = LockManager(client=redis_client)
             # ttl_seconds=300: 5 min lease gives ample time for DDL transactions on cloud databases.
@@ -154,11 +203,10 @@ async def lifespan(_app: FastAPI):
             await run_alembic_startup_gate()
     except Exception as exc:
         logger.exception("Alembic startup migration gate failed: %s", exc)
-        env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
-        if env in ("production", "staging", "prod"):
-            raise
+        from api.environment import is_production_environment
 
-    await _startup_auth_fail_closed_check()
+        if is_production_environment():
+            raise
 
     yield
     logger.info("AhmedETAP shutting down")
@@ -170,8 +218,10 @@ async def _startup_auth_fail_closed_check() -> None:
 
     validate_production_config(require_auth_keys=True, default_environment="production")
 
-    env = (os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or "production").lower()
-    if env not in ("production", "staging", "prod"):
+    from api.environment import resolve_environment
+
+    env = resolve_environment(default="production", strict=True)
+    if env not in ("production", "staging", "prod", "prd", "stg", "stage"):
         eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
             "HF_API_KEY", ""
         )
@@ -183,6 +233,11 @@ async def _startup_auth_fail_closed_check() -> None:
 
 
 # -- App Init -----------------------------------------------------------------
+from api.environment import (  # noqa: E402
+    is_production_environment,
+    is_strict_production_environment,
+)
+
 app = FastAPI(
     title="AhmedETAP - Enterprise Engineering Intelligence",
     description=(
@@ -195,9 +250,9 @@ app = FastAPI(
     version=VERSION,
     contact={"name": "Eng. Ahmed Elbaz", "email": "ahmdelbaz28@gmail.com"},
     license_info={"name": "MIT"},
-    docs_url=_DOCS_PATH,  # NOSONAR
-    redoc_url=_REDOC_PATH,  # NOSONAR
-    openapi_url="/openapi.json",
+    docs_url=None if is_strict_production_environment() else _DOCS_PATH,  # NOSONAR
+    redoc_url=None if is_strict_production_environment() else _REDOC_PATH,  # NOSONAR
+    openapi_url=None if is_strict_production_environment() else "/openapi.json",
     lifespan=lifespan,
 )
 
@@ -253,6 +308,7 @@ from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
 from api.results_store import router as results_router  # noqa: E402
 from api.session_stream import router as session_stream_router  # noqa: E402
+from api.settings import SaveKeyRequest  # noqa: E402
 from api.solver_parameters import router as solver_parameters_router  # noqa: E402
 from api.studies import StudyReRunRequest  # noqa: E402
 from api.study_versions import router as study_versions_router  # noqa: E402
@@ -261,18 +317,77 @@ from api.templates import router as templates_router  # noqa: E402
 app.include_router(csrf_router)  # /api/v1/csrf/token
 app.include_router(auth_router)
 # -- Public Agents Catalog (must precede agents_router so HF Space public endpoints win) --
+def _get_agent_model_provider(request: Request) -> tuple[str, str]:
+    """Return model and provider names.
+
+    Protects internal AI stack details from anonymous catalog visitors (P2-2),
+    while preserving detailed engine specifications for authenticated requests.
+    """
+    auth = request.headers.get("authorization", "").strip()
+    key = request.headers.get("x-api-key", "").strip()
+    if auth or key:
+        return "gpt-5.5", "openai"
+    return "cloud-standard", "platform"
+
+
 @app.get("/api/v1/agents", tags=["Agents"])
 @app.get("/api/v1/agents/", include_in_schema=False)
-async def list_agents():
-    return {"count": len(AGENTS), "agents": AGENTS}
+async def list_agents(request: Request):
+    from api.agents import AGENT_CAPABILITY_MAP
+
+    model_name, provider_name = _get_agent_model_provider(request)
+    agents_list = [
+        {
+            **a,
+            "capabilities": AGENT_CAPABILITY_MAP.get(a["id"], []),
+            "model": model_name,
+            "provider": provider_name,
+        }
+        for a in AGENTS
+    ]
+    return {"success": True, "count": len(agents_list), "total": len(agents_list), "agents": agents_list}
+
+
+@app.get("/api/v1/agents/info", tags=["Agents"])
+async def get_agents_info_app(
+    request: Request,
+    _: str = Depends(get_api_key),
+):
+    from agents.orchestrator import ChiefEngineeringOrchestrator
+    from agents.prompt_loader import list_available_prompts
+
+    orchestrator = ChiefEngineeringOrchestrator()
+    info = orchestrator.get_agents_info()
+    available_prompts = list_available_prompts()
+    return JSONResponse(
+        content={
+            "success": True,
+            "data": {
+                **info,
+                "available_prompts": available_prompts,
+                "prompt_count": len(available_prompts),
+            },
+        }
+    )
 
 
 @app.get("/api/v1/agents/{agent_id}", tags=["Agents"])
-async def get_agent(agent_id: str):
+async def get_agent(agent_id: str, request: Request):
+    from api.agents import AGENT_CAPABILITY_MAP
+
     agent = next((a for a in AGENTS if a["id"] == agent_id), None)
     if not agent:
-        return JSONResponse(status_code=404, content={"error": f"Agent '{agent_id}' not found"})
-    return agent
+        return JSONResponse(status_code=404, content={"success": False, "error": f"Agent '{agent_id}' not found"})
+    model_name, provider_name = _get_agent_model_provider(request)
+    return {
+        "success": True,
+        "agent": {
+            **agent,
+            "capabilities": AGENT_CAPABILITY_MAP.get(agent["id"], []),
+            "model": model_name,
+            "provider": provider_name,
+        },
+    }
 
 
 app.include_router(agents_router)
@@ -349,53 +464,31 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 # CSRF middleware — validates X-CSRF-Token on state-changing requests.
-# Added BEFORE CORSMiddleware so that CORS becomes the outermost layer
-# (SonarCloud S8414: CORSMiddleware must be added LAST so it runs FIRST
-# on inbound requests and handles OPTIONS preflight before any other
-# middleware touches the request). In Starlette, the LAST middleware
-# added via add_middleware() wraps all previous middleware — i.e. it is
 app.add_middleware(CSRFMiddleware)
 
-app.add_middleware(
-    CORSMiddleware,
-    # SECURITY AUDIT 2026-07-29 (self-critique pass, HB-06):
-    # Previous `allow_origins` included "https://*.hf.space" — a wildcard
-    # that allowed ANY Hugging Face Space (including attacker-controlled
-    # ones) to issue authenticated cross-origin requests from a victim's
-    # browser. Combined with `allow_credentials=False` the blast radius
-    # is reduced, but the wildcard still enabled CSRF-style data exfil
-    # via unauthenticated GET endpoints that returned user-specific data.
-    #
-    # Fix: pin to the exact production HF Space origin, plus a configurable
-    # extra-origins env var for staging/preview spaces. Wildcards are
-    # rejected by Starlette's CORSMiddleware for `allow_origins` (it only
-    # supports `allow_origin_regex` for pattern matching), so the previous
-    # entry was ALSO silently ineffective — but per the audit, the
-    # fix is to enumerate explicitly.
-    allow_origins=[
-        "https://huggingface.co",
-        # Production HF Space (pinned):
-        "https://ahmdelbaz28-ahmedetap-platform.hf.space",
-        "http://localhost:3000",
-        "http://localhost:5173",
-        *[
-            origin.strip()
-            for origin in os.getenv("EXTRA_CORS_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-    ],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
-    allow_headers=[
-        "x-api-key",
-        "x-trace-id",
-        "content-type",
-        "authorization",
-        "x-csrf-token",
-        "x-user-llm-key",
-        "x-user-llm-provider",
-    ],
-)
+# ─── Security middleware: RASP + ABAC ─────────────────────────────
+try:
+    from security.wiring import install_security_middleware, verify_security_wiring
+
+    install_security_middleware(app)
+except Exception as _sec_exc:
+    logger.critical("Failed to install security middleware: %s", _sec_exc)
+    raise RuntimeError(f"Failed to install security middleware: {_sec_exc}") from _sec_exc
+
+
+# -- Request Correlation & Trace ID middleware (P1-2) -----------------------
+@app.middleware("http")
+async def trace_id_middleware(request: Request, call_next):
+    trace_id = (
+        request.headers.get("x-trace-id")
+        or request.headers.get("x-request-id")
+        or f"req_{uuid.uuid4().hex[:16]}"
+    )
+    request.state.trace_id = trace_id
+    response = await call_next(request)
+    response.headers["X-Trace-ID"] = trace_id
+    response.headers["X-Request-ID"] = trace_id
+    return response
 
 
 # -- Security headers middleware ----------------------------------------------
@@ -480,8 +573,16 @@ async def auth_and_rate_limit(request: Request, call_next):
         "/api/v1/email-dashboard",
         "/api/v1/email-dashboard/",
         "/api/v1/info",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+        "/api/v1/agents",
     }
-    _is_public = _path in _public_api_paths
+    _is_catalog_agent_get = request.method == "GET" and (
+        _path == "/api/v1/agents"
+        or (_path.startswith("/api/v1/agents/") and _path.count("/") == 4)
+    )
+    _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS) or _is_catalog_agent_get
 
     _eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
     _hf_key = os.environ.get("HF_API_KEY", "")
@@ -509,15 +610,15 @@ async def auth_and_rate_limit(request: Request, call_next):
             return await call_next(request)
 
         try:
-            verify_api_key(request)
+            await verify_api_key_async(request)
         except HTTPException as exc:
             return JSONResponse(
                 status_code=exc.status_code,
                 content={"detail": exc.detail},
                 headers=getattr(exc, "headers", None),
             )
-    # Rate limit (skip health/docs)
-    if _path not in PUBLIC_PATHS:
+    # Rate limit (skip health/docs; catalog and auth flows stay rate-limited)
+    if (_path not in PUBLIC_PATHS) or _path == "/api/v1/agents" or _path.startswith("/api/v1/agents/"):
         client_id = request.client.host if request.client else "unknown"
         if not rate_limiter.is_allowed(client_id):
             return JSONResponse(
@@ -562,6 +663,40 @@ else:
     )
 
 app.middleware("http")(cloudflare_protection_middleware)
+
+# ─── CORS Middleware (Outermost Layer) ────────────────────────────
+# CORSMiddleware must be registered LAST so it becomes the outermost
+# layer in the Starlette middleware stack (reversed execution order).
+# This guarantees that CORS handles OPTIONS preflight before any auth,
+# ABAC, RASP, or rate-limiting middleware can intercept or reject it.
+from api.environment import get_allowed_cors_origins  # noqa: E402
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_allowed_cors_origins(),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+    allow_headers=[
+        "x-api-key",
+        "x-trace-id",
+        "content-type",
+        "authorization",
+        "x-csrf-token",
+        "x-user-llm-key",
+        "x-user-llm-provider",
+        "x-active-provider",
+        "x-active-key",
+        "x-active-url",
+        "x-active-model",
+    ],
+    expose_headers=["x-trace-id"],
+)
+
+# Runtime verification: prove that security wiring and CORS ordering are strictly verified.
+from security.wiring import verify_security_wiring  # noqa: E402
+
+wiring_status = verify_security_wiring(app)
+logger.info("🛡️ Security wiring verified: %s", wiring_status)
 
 
 # -- Root ---------------------------------------------------------------------
@@ -654,8 +789,8 @@ async def root(request: Request):
       <div class="stat"><div class="stat-num">{len(SUPPORTED_STANDARDS)}</div><div class="stat-label">Standards</div></div>
     </div>
     <div class="links">
-      <a href=_DOCS_PATH>Swagger Docs</a>
-      <a href=_REDOC_PATH>ReDoc</a>
+      <a href="{_DOCS_PATH}">Swagger Docs</a>
+      <a href="{_REDOC_PATH}">ReDoc</a>
       <a href="/healthz">Health</a>
       <a href="/api/v1/agents">Agents</a>
       <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" target="_blank">GitHub</a>
@@ -758,6 +893,7 @@ async def healthz():
     return JSONResponse(
         content={
             "status": "ok",
+            "environment": os.getenv("ENVIRONMENT", "development"),
             "database": db_health.get("backend"),
             "redis": redis_status,
         },
@@ -791,6 +927,10 @@ async def readyz():
 
 @app.get("/health", tags=["Health"])
 @app.head("/health", tags=["Health"])
+@app.get("/api/health", tags=["Health"])
+@app.head("/api/health", tags=["Health"])
+@app.get("/api/v1/health", tags=["Health"])
+@app.head("/api/v1/health", tags=["Health"])
 async def health():
     return build_health_response(platform="huggingface-spaces")
 
@@ -801,13 +941,22 @@ async def ready():
     return build_ready_response()
 
 
+async def _require_metrics_access(request: Request) -> None:
+    """Protect metrics in production/staging environments."""
+    if not is_production_environment():
+        return
+    from api.ai_ml import _require_internal_service_principal
+
+    await _require_internal_service_principal(request)
+
+
 # -- Metrics ------------------------------------------------------------------
-@app.get("/metrics", tags=["Monitoring"])
+@app.get("/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
 async def metrics():
     return build_metrics_response(platform="huggingface-spaces")
 
-@app.get("/prometheus/metrics", tags=["Monitoring"])
-@app.head("/prometheus/metrics", tags=["Monitoring"])
+@app.get("/prometheus/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
+@app.head("/prometheus/metrics", tags=["Monitoring"], dependencies=[Depends(_require_metrics_access)])
 async def prometheus_metrics() -> Response:
     """Prometheus metrics endpoint exposing counters, histograms, and gauges
     from ``core.metrics`` in standard Prometheus exposition format."""
@@ -820,6 +969,7 @@ async def prometheus_metrics() -> Response:
 
 
 # -- Platform Info ------------------------------------------------------------
+@app.get("/info", tags=["Platform"])
 @app.get("/api/v1/info", tags=["Platform"])
 async def platform_info():
     return build_platform_info()
@@ -913,25 +1063,15 @@ async def etap_gui_chat(request: SharedETAPGUIChatRequest):
 def _validate_cua_url(start_url: Optional[str]) -> Optional[JSONResponse]:
     if not start_url:
         return None
-    from urllib.parse import urlparse
-
-    parsed = urlparse(start_url)
-    if parsed.scheme not in ("https", "http"):
-        return JSONResponse(
-            status_code=400, content={"success": False, "error": "Invalid URL scheme"}
-        )
-    hostname = parsed.hostname or ""
-    import ipaddress
+    from agents.browser_cua_executor import _validate_safe_browser_url
 
     try:
-        ip = ipaddress.ip_address(hostname)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return JSONResponse(
-                status_code=400,
-                content={"success": False, "error": "Private/internal URLs are not allowed"},
-            )
-    except ValueError:
-        pass
+        _validate_safe_browser_url(start_url)
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": str(exc)},
+        )
     return None
 
 
@@ -1148,7 +1288,12 @@ async def etap_gui_health():
 
 
 @app.post("/api/v1/agents/etap-gui/kill-switch/activate", tags=["Agents", "Safety"])
-async def etap_gui_activate_kill_switch(reason: str = "manual_api_call"):
+async def etap_gui_activate_kill_switch(
+    reason: str = "manual_api_call",
+    current_user: CurrentUser = Depends(
+        require_role("admin", "engineer", "safety_officer", "checker")
+    ),
+):
     """🚨 EMERGENCY STOP — Activate the CUA kill switch on HF Space.
 
     Once activated, the CUA Loop will abort on the next action check.
@@ -1174,7 +1319,9 @@ async def etap_gui_activate_kill_switch(reason: str = "manual_api_call"):
 
 
 @app.post("/api/v1/agents/etap-gui/kill-switch/deactivate", tags=["Agents", "Safety"])
-async def etap_gui_deactivate_kill_switch():
+async def etap_gui_deactivate_kill_switch(
+    current_user: CurrentUser = Depends(require_role("admin")),
+):
     """Deactivate the CUA kill switch.
 
     Use with caution — only after the safety issue has been resolved.
@@ -1195,7 +1342,9 @@ async def etap_gui_deactivate_kill_switch():
 
 
 @app.get("/api/v1/agents/etap-gui/safety/health", tags=["Agents", "Safety"])
-async def etap_gui_safety_health():
+async def etap_gui_safety_health(
+    current_user: CurrentUser = Depends(require_role("admin", "safety_officer", "checker", "engineer", "auditor")),
+):
     """Get the life safety system status on HF Space."""
     from agents.life_safety import life_safety_guard
 
@@ -1203,7 +1352,9 @@ async def etap_gui_safety_health():
 
 
 @app.get("/api/v1/agents/etap-gui/safety/audit/verify", tags=["Agents", "Safety"])
-async def etap_gui_safety_audit_verify():
+async def etap_gui_safety_audit_verify(
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer", "checker")),
+):
     """Verify the integrity of the tamper-evident audit log on HF Space.
 
     Returns is_valid=True if the SHA-256 chain is intact, plus any
@@ -1226,7 +1377,9 @@ async def etap_gui_safety_audit_verify():
 
 
 @app.get("/api/v1/agents/etap-gui/siem/health", tags=["Agents", "Safety"])
-async def etap_gui_siem_health():
+async def etap_gui_siem_health(
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
+):
     """Get the SIEM Syslog forwarder status on HF Space."""
     from integrations.siem_syslog import siem_forwarder
 
@@ -1240,12 +1393,12 @@ async def etap_gui_siem_health():
 async def websocket_dual_control_approve(websocket: WebSocket):
     """WebSocket endpoint for real-time dual-control approval.
 
-    Accepts WebSocket connections authenticated via a query param ``token``.
-    Listens for JSON messages:
+    Accepts WebSocket connections authenticated via query param ``token`` (JWT)
+    or ``ticket`` (single-use WS ticket). Listens for JSON messages:
 
-      - ``{"action": "list"}`` → returns all pending approvals
-      - ``{"action": "approve", "request_id": "...", "approver_id": "..."}`` → approve
-      - ``{"action": "reject", "request_id": "...", "rejector_id": "...", "reason": "..."}`` → reject
+      - ``{"action": "list"}`` → returns pending approvals for caller's tenant
+      - ``{"action": "approve", "request_id": "...", "secret": "..."}`` → approve
+      - ``{"action": "reject", "request_id": "...", "reason": "..."}`` → reject
 
     Sends real-time ``approval_update`` events when any approval status changes.
     """
@@ -1254,21 +1407,114 @@ async def websocket_dual_control_approve(websocket: WebSocket):
         get_pending_approvals,
         reject_request,
     )
+    from api.environment import get_allowed_cors_origins
 
-    # Auth via query param token — fail closed per FIX-10
-    token = websocket.query_params.get("token", "")
-    expected = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
-    if not expected:
-        logger.error("Dual-control WS rejected: ENGINEERING_SERVICE_API_KEY not configured")
-        await websocket.close(code=1011, reason="Server authentication not configured")
+    # 1. Validate Origin to prevent Cross-Site WebSocket Hijacking (CSWSH)
+    origin = websocket.headers.get("origin")
+    allowed_origins = get_allowed_cors_origins()
+    is_hardened = (
+        is_production_environment()
+        or os.getenv("ENVIRONMENT", "").lower() in ("production", "staging")
+    )
+
+    if is_hardened:
+        if not origin:
+            logger.warning("Dual-control WS rejected: missing origin header in hardened environment")
+            await websocket.close(code=4003, reason="Origin header required")
+            return
+        clean_origin = origin.strip().rstrip("/")
+        clean_allowed = [o.rstrip("/") for o in allowed_origins if o != "*"]
+        if clean_origin not in clean_allowed:
+            logger.warning("Dual-control WS rejected: origin '%s' not permitted", origin)
+            await websocket.close(code=4003, reason="Origin not allowed")
+            return
+    else:
+        if origin and allowed_origins and "*" not in allowed_origins:
+            clean_origin = origin.strip().rstrip("/")
+            if clean_origin not in [o.rstrip("/") for o in allowed_origins]:
+                logger.warning("Dual-control WS rejected: origin '%s' not permitted", origin)
+                await websocket.close(code=4003, reason="Origin not allowed")
+                return
+
+    # 2. Strict Authentication: require verified user JWT or single-use WS ticket
+    token = websocket.query_params.get("token", "").strip()
+    ticket = websocket.query_params.get("ticket", "").strip()
+
+    verified_user_id = ""
+    verified_role = ""
+    verified_tenant_id = ""
+
+    if ticket:
+        from api.session_stream import consume_dual_control_ticket, consume_ws_ticket
+        ticket_claims = consume_dual_control_ticket(ticket)
+        if not ticket_claims:
+            ticket_claims = consume_ws_ticket(ticket, "dual-control")
+
+        if not ticket_claims:
+            logger.warning("Dual-control WS rejected: invalid, expired, or non-dual-control ticket")
+            await websocket.close(code=4001, reason="Invalid or expired ticket")
+            return
+        verified_user_id = str(ticket_claims.get("uid") or ticket_claims.get("user_id") or "").strip()
+        verified_role = str(ticket_claims.get("role") or "").strip()
+        verified_tenant_id = str(ticket_claims.get("tenant_id") or "").strip()
+
+        if not verified_role or not verified_tenant_id:
+            try:
+                from sqlalchemy import select
+
+                from api.database import get_db_context
+                from api.models import User
+                async with get_db_context() as db:
+                    result = await db.execute(select(User).where(User.id == verified_user_id))
+                    user_record = result.scalar_one_or_none()
+                    if user_record:
+                        verified_role = verified_role or user_record.role
+                        verified_tenant_id = verified_tenant_id or user_record.tenant_id
+            except Exception as exc:
+                logger.debug("Failed to lookup user from DB for ticket: %s", exc)
+
+    elif token:
+        if is_production_environment():
+            logger.warning("Dual-control WS rejected: query token forbidden in production/staging; use ticket")
+            await websocket.close(code=4001, reason="Query token forbidden in production/staging; use ticket")
+            return
+        try:
+            from api.dependencies import _validate_jwt_access_token
+            payload = await _validate_jwt_access_token(token, require_sub=True)
+            verified_user_id = str(payload.get("sub", "")).strip()
+            verified_role = str(payload.get("role", "")).strip()
+            verified_tenant_id = str(payload.get("tenant_id", "")).strip()
+        except Exception as exc:
+            logger.warning("Dual-control WS rejected: invalid JWT token: %s", exc)
+            await websocket.close(code=4001, reason="Invalid token")
+            return
+    else:
+        logger.warning("Dual-control WS rejected: missing token or ticket query param")
+        await websocket.close(code=4001, reason="Missing token or ticket query param")
         return
-    if not hmac.compare_digest(token, expected):
-        logger.warning("Dual-control WS rejected: invalid or missing token")
-        await websocket.close(code=4001, reason="Invalid or missing token")
+
+    # Reject shared API key — human approvals require verified human identity
+    if not verified_user_id or verified_role not in ("admin", "engineer", "checker"):
+        logger.warning(
+            "Dual-control WS rejected: insufficient permissions (user=%s, role=%s)",
+            verified_user_id,
+            verified_role,
+        )
+        await websocket.close(code=4003, reason="Insufficient permissions for approval")
+        return
+
+    if not verified_tenant_id or verified_tenant_id.lower() == "default":
+        logger.warning("Dual-control WS rejected: invalid tenant_id '%s'", verified_tenant_id)
+        await websocket.close(code=4003, reason="Valid, non-default tenant_id is required")
         return
 
     await websocket.accept()
-    logger.info("Dual-control WS client connected")
+    logger.info(
+        "Dual-control WS client connected (user=%s, role=%s, tenant=%s)",
+        verified_user_id,
+        verified_role,
+        verified_tenant_id,
+    )
     try:
         while True:
             raw = await websocket.receive_text()
@@ -1280,27 +1526,57 @@ async def websocket_dual_control_approve(websocket: WebSocket):
 
             action = msg.get("action")
             if action == "list":
-                pending = get_pending_approvals()
+                pending = get_pending_approvals(tenant_id=verified_tenant_id)
                 await websocket.send_json({"type": "pending_list", "data": pending})
             elif action == "approve":
                 result = approve_request(
-                    msg.get("request_id", ""),
-                    msg.get("approver_id", ""),
+                    request_id=msg.get("request_id", ""),
+                    approver_id=verified_user_id,
+                    secret=msg.get("secret"),
+                    authenticated_user_id=verified_user_id,
+                    tenant_id=verified_tenant_id,
                 )
                 await websocket.send_json({"type": "approve_result", "data": result})
             elif action == "reject":
                 result = reject_request(
-                    msg.get("request_id", ""),
-                    msg.get("rejector_id", ""),
-                    msg.get("reason", ""),
+                    request_id=msg.get("request_id", ""),
+                    rejector_id=verified_user_id,
+                    reason=msg.get("reason", ""),
+                    authenticated_user_id=verified_user_id,
+                    tenant_id=verified_tenant_id,
                 )
                 await websocket.send_json({"type": "reject_result", "data": result})
             else:
                 await websocket.send_json({"type": "error", "message": f"unknown action: {action}"})
     except WebSocketDisconnect:
-        logger.info("Dual-control WS client disconnected")
+        logger.info("Dual-control WS client disconnected (user=%s)", verified_user_id)
     except Exception as exc:
         logger.exception("Dual-control WS error: %s", exc)
+
+
+@app.post("/api/v1/dual-control/ws-ticket", tags=["Dual Control"])
+async def dual_control_ws_ticket(
+    user: CurrentUser = Depends(require_role("admin", "engineer", "checker")),  # noqa: B008
+):
+    """Issue a 60-second single-use ticket for dual-control WebSocket.
+
+    Binds user_id, tenant_id, role, purpose='dual-control-approval'.
+    """
+    from api.session_stream import issue_dual_control_ticket
+
+    if not user.tenant_id or str(user.tenant_id).strip().lower() == "default":
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: valid non-default tenant_id required for dual-control",
+        )
+    try:
+        return issue_dual_control_ticket(
+            user_id=user.user_id,
+            tenant_id=user.tenant_id,
+            role=user.role,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
 
 
 @app.post("/api/v1/dual-control/request", tags=["Dual Control"])
@@ -1323,6 +1599,8 @@ async def dual_control_create_request(
     result = create_approval_request(
         action=body.get("action", {}),
         operator_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
     )
     return {"success": True, "data": result}
 
@@ -1348,6 +1626,8 @@ async def dual_control_approve(
     result = approve_request(
         request_id=request_id,
         approver_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
         secret=body.get("secret"),
     )
     return result
@@ -1372,6 +1652,8 @@ async def dual_control_reject(
     result = reject_request(
         request_id=request_id,
         rejector_id=user.user_id,  # from JWT, not body
+        authenticated_user_id=user.user_id,
+        tenant_id=user.tenant_id,
         reason=body.get("reason", ""),
     )
     return result
@@ -1381,16 +1663,11 @@ async def dual_control_reject(
 async def dual_control_pending(
     user: CurrentUser = Depends(require_role("admin", "engineer")),  # noqa: B008
 ):
-    """List all pending approval requests.
-
-    SECURITY (CONDITION A — Phase-2 P0):
-    * Requires authenticated ``admin`` or ``engineer`` role.
-    * Pending requests may contain sensitive action metadata
-      (breaker IDs, protection settings) — restricted to operators.
-    """
+    """List all pending approval requests scoped to tenant."""
     from api.dual_control import get_pending_approvals
 
-    return {"success": True, "data": get_pending_approvals()}
+    pending = get_pending_approvals(tenant_id=user.tenant_id)
+    return {"success": True, "data": pending}
 
 
 @app.get("/api/v1/dual-control/qr/{request_id}", tags=["Dual Control"])
@@ -1400,28 +1677,27 @@ async def dual_control_qr(
 ):
     """Return QR secret for a pending approval request (for mobile approval).
 
-    SECURITY (CONDITION A — Phase-2 P0):
+    SECURITY:
     * Requires authenticated ``admin`` or ``engineer`` role.
-    * The QR secret is a second auth factor for mobile approval flows;
-      restricting retrieval to admins/engineers prevents a low-privilege
-      user from grabbing the secret and approving their own request.
+    * Strict tenant check: caller tenant must match request tenant.
+    * QR secret is a second auth factor for mobile approval flows.
     """
-    from api.dual_control import _pending_approvals
+    from api.dual_control import get_approval_request_qr
 
-    req = _pending_approvals.get(request_id)
-    if not req:
+    res = get_approval_request_qr(request_id=request_id, tenant_id=user.tenant_id)
+    if not res.get("success"):
         return JSONResponse(
-            status_code=404, content={"success": False, "error": "Request not found"}
+            status_code=res.get("status_code", 400),
+            content={"success": False, "error": res.get("error")},
         )
-    if req["status"] != "pending":
-        return JSONResponse(
-            status_code=400, content={"success": False, "error": f"Request is {req['status']}"}
-        )
-    return {"success": True, "data": {"request_id": request_id, "qr_secret": req["qr_secret"]}}
+    return {"success": True, "data": res.get("data")}
 
 
 @app.get("/api/v1/agents/etap-gui/siem/events", tags=["Agents", "Safety"])
-async def etap_gui_siem_events(limit: int = 50):
+async def etap_gui_siem_events(
+    limit: int = 50,
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
+):
     """Read recent SIEM events from the logging-only JSONL file on HF Space."""
     import json
     import os
@@ -1473,7 +1749,9 @@ async def etap_gui_siem_events(limit: int = 50):
 # -- Studies ------------------------------------------------------------------
 @app.get("/api/v1/studies/types", tags=["Studies"])
 async def study_types():
-    return {"study_types": STUDY_TYPES}
+    from api.shared_handlers import build_study_types_catalog
+
+    return build_study_types_catalog()
 
 
 # -- CRITICAL #2 fix (AhmedETAP_Error_Report_AR.pdf):
@@ -1615,12 +1893,81 @@ async def websocket_cua_confirmation(websocket: WebSocket):
     await cua_confirmation_ws(websocket)
 
 
+@app.websocket("/ws/sessions/{session_id}")
+async def websocket_session_stream_handler(websocket: WebSocket, session_id: str) -> None:
+    """Stream session events (P3 SessionStreamHub) with authenticated ticket/token verification."""
+    from api.session_stream import session_stream_ws
+
+    await session_stream_ws(websocket, session_id)
+
+
 @app.post("/api/v1/studies/run", tags=["Studies"])
-async def run_study(request: SharedStudyRequest):
-    result = run_study_lightweight(request.study_type, request.system, request.parameters)
+async def run_study(
+    http_request: Request,
+    request: SharedStudyRequest,
+    user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
+    api_key: Annotated[Optional[str], Header(alias="X-API-Key")] = None,
+):
+    bearer_err = getattr(http_request.state, "bearer_auth_error", None)
+    if bearer_err is not None and user is None:
+        expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("HF_API_KEY", "")
+        if not api_key or not expected_key or not hmac.compare_digest(str(api_key), expected_key):
+            raise bearer_err
+
+    result = await run_study_lightweight_async(
+        request.study_type,
+        request.system,
+        request.parameters,
+        user=user,
+        api_key=api_key,
+    )
     status = result.pop("_status", None)
+    headers = result.pop("_headers", None)
     if status:
-        return JSONResponse(status_code=status, content=result)
+        return JSONResponse(status_code=status, content=result, headers=headers)
+
+    # Persist completed study summary into P5 ResultStore
+    if result.get("success") is True or (result.get("status") == "completed" and result.get("data")):
+        from api.shared_handlers import resolve_trusted_identity
+
+        eff_user, eff_tenant, _ = resolve_trusted_identity(user=user, api_key=api_key)
+
+        try:
+            from api.results_store import persist_study_result
+
+            res_id = await persist_study_result(
+                tenant_id=eff_tenant,
+                project_id=getattr(request, "project_id", None),
+                created_by=eff_user,
+                summary_json={
+                    "study_type": request.study_type,
+                    "status": result.get("status", "completed"),
+                    "provider": "native",
+                    "data": result.get("data", {}),
+                    "warnings": result.get("warnings", []),
+                    "errors": result.get("errors", []),
+                    "reference": result.get("reference", ""),
+                },
+            )
+            if res_id:
+                result["result_id"] = res_id
+                result["resultId"] = res_id
+                result["persisted"] = True
+                result["persistence_status"] = "persisted"
+            else:
+                result["persisted"] = False
+                result["persistence_status"] = "failed"
+                result["persistence_error"] = "ResultStore returned no result_id"
+                result.pop("result_id", None)
+                result.pop("resultId", None)
+        except Exception as exc:
+            logger.warning("hf_space_study_result_persist_failed err=%s", exc)
+            result["persisted"] = False
+            result["persistence_status"] = "failed"
+            result["persistence_error"] = f"Result persistence failed: {exc}"
+            result.pop("result_id", None)
+            result.pop("resultId", None)
+
     return result
 
 
@@ -1730,18 +2077,12 @@ async def settings_get_key(provider: str, _: Annotated[str, Depends(get_api_key)
 @app.post("/api/v1/settings/keys/{provider}", tags=["Settings"])
 async def settings_save_key(
     provider: str,
-    request: Request,
-    api_key: str = "",
-    base_url: str | None = None,
-    model_name: str | None = None,
-    is_active: bool = True,
-    _: Annotated[str, Depends(get_api_key)] = "",
+    payload: SaveKeyRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ):
     """Save or update an API key (encrypted with AES-256).
 
-    The API key is read from the JSON BODY (never from the query string — a
-    key in a URL leaks into access logs, proxy logs and browser history).
-    The legacy query-parameter form is still accepted for older clients.
+    Strictly requires admin role and reads the key exclusively from the JSON body.
     """
     import logging
 
@@ -1755,33 +2096,34 @@ async def settings_save_key(
             content={"success": False, "error": f"Unsupported provider: {provider}"},
         )
 
-    body: dict = {}
-    try:
-        parsed = await request.json()
-        if isinstance(parsed, dict):
-            body = parsed
-    except Exception:  # noqa: BLE001 — body is optional (legacy query form)
-        body = {}
-
-    if body.get("api_key"):
-        api_key = str(body.get("api_key") or "")
-        base_url = body.get("base_url", base_url)
-        model_name = body.get("model_name", model_name)
-        is_active = bool(body.get("is_active", is_active))
-
+    api_key = payload.api_key.strip()
     if not api_key:
         return JSONResponse(
             status_code=400,
             content={
                 "success": False,
                 "error": "api_key_required",
-                "message": "An 'api_key' is required (send it in the JSON body).",
+                "message": "An 'api_key' is required in the JSON body.",
             },
         )
 
+    base_url = payload.base_url
+    model_name = payload.model_name
+    is_active = bool(payload.is_active)
+    tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+    user_id = getattr(current_user, "id", "default") or "default"
+
     try:
-        api_key_store.set_key(provider, api_key, base_url, model_name, is_active)
-        config = api_key_store.get_key(provider)
+        api_key_store.set_key(
+            provider,
+            api_key,
+            base_url=base_url,
+            model_name=model_name,
+            is_active=is_active,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         masked = config.to_masked_dict() if config else None
         return {
             "success": True,
@@ -1807,12 +2149,17 @@ async def settings_save_key(
 
 
 @app.delete("/api/v1/settings/keys/{provider}", tags=["Settings"])
-async def settings_delete_key(provider: str, _: Annotated[str, Depends(get_api_key)]):
+async def settings_delete_key(
+    provider: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
+):
     """Delete an API key permanently."""
     from services.api_key_store import api_key_store
 
     provider = provider.lower().strip()
-    deleted = api_key_store.delete_key(provider)
+    tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+    user_id = getattr(current_user, "id", "default") or "default"
+    deleted = api_key_store.delete_key(provider, tenant_id=tenant_id, user_id=user_id)
     return {
         "success": deleted,
         "message": f"Key for '{provider}' deleted" if deleted else f"No key for '{provider}'",
@@ -1852,7 +2199,7 @@ def _classify_test_failure(msg: str) -> str:
 async def settings_test_key(
     provider: str,
     request: Request,
-    _: Annotated[str, Depends(get_api_key)] = "",
+    current_user: Annotated[CurrentUser, Depends(require_role("admin"))],
 ):
     """Test an API key by making a minimal upstream API call.
 
@@ -1901,7 +2248,9 @@ async def settings_test_key(
         config = inline_config
         source = "body"
     else:
-        config = api_key_store.get_key(provider)
+        tenant_id = getattr(current_user, "tenant_id", "default") or "default"
+        user_id = getattr(current_user, "id", "default") or "default"
+        config = api_key_store.get_key(provider, tenant_id=tenant_id, user_id=user_id)
         source = "stored"
         if not config:
             # Bug #34 fix: missing key is a client state error, not "Not Found".
@@ -1956,10 +2305,16 @@ async def settings_test_key(
 
 @app.get("/api/v1/settings/health", tags=["Settings"])
 async def settings_health(_: Annotated[str, Depends(get_api_key)]):
-    """Get the API key storage health status."""
+    """Get the API key storage health status, registration mode, and email provider diagnostics."""
+    from integrations.resend_email import resend_client
     from services.api_key_store import api_key_store
 
-    return {"success": True, "data": api_key_store.health_check()}
+    email_status = await resend_client.check_health()
+    data = api_key_store.health_check()
+    data["email_provider"] = email_status.get("status", "disabled")
+    data["email_details"] = email_status.get("details", "")
+    data["registration_mode"] = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
+    return {"success": True, "data": data}
 
 
 # -- HEAD at root for HF health probe -----------------------------------------
@@ -1979,8 +2334,14 @@ async def ml_capabilities():
     return result
 
 
+from api.ai_ml import _require_internal_service_principal
+
+
 @app.post("/api/v1/predict/load", tags=["AI/ML"])
-async def predict_load(request: Request):
+async def predict_load(
+    request: Request,
+    _principal: Any = Depends(_require_internal_service_principal),
+):
     """Predict future load using Prophet/LSTM/Linear LoadForecaster."""
     body = await request.json()
     result = handle_predict_load(body)
@@ -1991,7 +2352,10 @@ async def predict_load(request: Request):
 
 
 @app.post("/api/v1/predict/anomaly", tags=["AI/ML"])
-async def detect_anomalies(request: Request):
+async def detect_anomalies(
+    request: Request,
+    _principal: Any = Depends(_require_internal_service_principal),
+):
     """Detect anomalies using Isolation Forest / PyOD."""
     body = await request.json()
     result = handle_detect_anomalies(body)
@@ -2018,8 +2382,9 @@ _UI_INDEX = _UI_DIST / "index.html"
 )
 async def ui_catch_all(full_path: str):
     """Serve static UI files with SPA fallback to index.html."""
-    # Skip API paths — they should have been handled by routes above
-    if full_path.startswith("api/"):
+    # Skip API and disabled doc paths — they should return 404
+    clean_fp = full_path.strip("/").lower()
+    if clean_fp.startswith("api/") or clean_fp in ("docs", "redoc", "openapi.json"):
         raise HTTPException(status_code=404, detail="Not Found")
 
     # Path traversal mitigation (SonarCloud S5131): resolve the

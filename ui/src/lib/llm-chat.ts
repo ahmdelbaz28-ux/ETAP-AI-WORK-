@@ -1149,7 +1149,8 @@ function handleSseLine(line: string, state: { currentEvent: string }): SseAction
   return { type: "none" };
 }
 
-export const CHAT_STREAM_TIMEOUT_MS = 15000;
+export const CHAT_STREAM_TIMEOUT_MS =
+  (import.meta as { env?: Record<string, string | undefined> }).env?.MODE === "test" ? 15000 : 45000;
 
 /**
  * Build request headers for POST /api/v1/chat/stream.
@@ -1188,11 +1189,18 @@ async function createServerChatHeaders(): Promise<Record<string, string>> {
 function createTimeoutController(
   signal?: AbortSignal,
   timeoutMs: number = CHAT_STREAM_TIMEOUT_MS,
-): { controller: AbortController; cleanup: () => void } {
+): { controller: AbortController; cleanup: () => void; resetTimeout: () => void } {
   const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort(new Error(`Chat stream timed out after ${Math.round(timeoutMs / 1000)}s`));
-  }, timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const resetTimer = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      controller.abort(new Error(`Chat stream timed out after ${Math.round(timeoutMs / 1000)}s of inactivity`));
+    }, timeoutMs);
+  };
+
+  resetTimer();
 
   if (signal) {
     if (signal.aborted) {
@@ -1204,7 +1212,10 @@ function createTimeoutController(
 
   return {
     controller,
-    cleanup: () => clearTimeout(timer),
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+    },
+    resetTimeout: resetTimer,
   };
 }
 
@@ -1213,6 +1224,7 @@ export interface ServerChatStreamOptions {
   projectId?: string | null;
   maxTokens?: number;
   stopSequences?: string[];
+  provider?: string;
 }
 
 // ── Server-side provider selection ───────────────────────────────────────────
@@ -1268,9 +1280,9 @@ async function prepareServerChatRequest(
   const stopSequences = options?.stopSequences;
 
   const headers = await createServerChatHeaders();
-  const { controller, cleanup } = createTimeoutController(signal);
+  const { controller, cleanup, resetTimeout } = createTimeoutController(signal);
 
-  const provider = await resolveServerChatProviderId();
+  const provider = (await resolveServerChatProviderId()) || options?.provider || "nvidia";
 
   const body = JSON.stringify({
     session_id: getChatSessionId(),
@@ -1281,12 +1293,13 @@ async function prepareServerChatRequest(
     stop: stopSequences,
   });
 
-  return { controller, cleanup, headers, body };
+  return { controller, cleanup, resetTimeout, headers, body };
 }
 
 async function* processServerChatStream(
   res: Response,
   controller: AbortController,
+  resetTimeout?: () => void,
 ): AsyncGenerator<string, void, unknown> {
   const reader = res.body?.getReader();
   if (!reader) return;
@@ -1297,6 +1310,7 @@ async function* processServerChatStream(
   while (true) {
     if (controller.signal.aborted) return;
     const readResult = await reader.read();
+    if (resetTimeout) resetTimeout();
     if (readResult.done) break;
     buffer += decoder.decode(readResult.value, { stream: true });
     const lines = buffer.split("\n");
@@ -1325,7 +1339,7 @@ export async function* streamFromServerChat(
   signalOrOptions?: AbortSignal | ServerChatStreamOptions,
   projectId?: string | null,
 ): AsyncGenerator<string, void, unknown> {
-  const { controller, cleanup, headers, body } = await prepareServerChatRequest(
+  const { controller, cleanup, resetTimeout, headers, body } = await prepareServerChatRequest(
     messages,
     signalOrOptions,
     projectId,
@@ -1343,7 +1357,7 @@ export async function* streamFromServerChat(
       throw await buildServerChatHttpError(res);
     }
 
-    yield* processServerChatStream(res, controller);
+    yield* processServerChatStream(res, controller, resetTimeout);
   } finally {
     cleanup();
   }

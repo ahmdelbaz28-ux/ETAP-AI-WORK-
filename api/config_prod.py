@@ -52,9 +52,16 @@ def validate_production_config(
         If running in production/staging mode with missing mandatory configuration or
         forbidden SQLite database without ALLOW_SQLITE_IN_PROD=true.
     """
-    raw_env = os.environ.get("ENVIRONMENT") or os.environ.get("ENV") or default_environment
-    env = (raw_env or "development").strip().lower()
-    is_prod = env in ("production", "staging", "prod")
+    from api.environment import resolve_environment
+    from api.staging_guard import (
+        DEFAULT_STAGING_PROJECT_REF,
+        PROD_SUPABASE_PROJECT_REF,
+        StagingGuardError,
+        parse_and_validate_staging_db_url,
+    )
+
+    env = resolve_environment(default=default_environment, strict=True)
+    is_prod = env in ("production", "staging")
 
     if not is_prod:
         return []
@@ -63,26 +70,47 @@ def validate_production_config(
 
     # 1. Database validation (Fail-Closed)
     allow_sqlite = os.getenv("ALLOW_SQLITE_IN_PROD", "").strip().lower() in ("1", "true", "yes")
-    db_url = os.environ.get("DATABASE_URL", "").strip()
 
-    if env == "staging" and allow_sqlite:
-        missing_vars.append(
-            "ALLOW_SQLITE_IN_PROD is strictly forbidden in Staging. Staging requires persistent PostgreSQL."
-        )
-
-    if not db_url or db_url.startswith("sqlite"):
-        if env == "staging" or not allow_sqlite:
+    if env == "staging":
+        if allow_sqlite:
             missing_vars.append(
-                f"DATABASE_URL (Persistent PostgreSQL required; SQLite is forbidden in {env}"
-                + (" unless ALLOW_SQLITE_IN_PROD=true" if env != "staging" else "")
-                + ")"
+                "ALLOW_SQLITE_IN_PROD is strictly forbidden in Staging. Staging requires persistent PostgreSQL."
+            )
+
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        staging_url = os.environ.get("STAGING_DATABASE_URL", "").strip()
+
+        # Reject production database target in Staging
+        if db_url and PROD_SUPABASE_PROJECT_REF in db_url:
+            missing_vars.append(
+                f"DATABASE_URL targets production Supabase instance ({PROD_SUPABASE_PROJECT_REF}) in staging environment. Production project reference is strictly forbidden in Staging."
+            )
+
+        effective_db_url = staging_url or db_url
+        if not effective_db_url or effective_db_url.startswith("sqlite"):
+            missing_vars.append(
+                f"STAGING_DATABASE_URL (Persistent PostgreSQL required; SQLite is forbidden in staging. Must point to dedicated Staging project '{DEFAULT_STAGING_PROJECT_REF}')"
             )
         else:
-            logger.critical(
-                "OPERATIONAL ESCAPE HATCH ACTIVE: Running in %s mode with SQLite database because "
-                "ALLOW_SQLITE_IN_PROD=true is set. Ephemeral storage warning: data will be lost upon Space rebuild!",
-                env,
-            )
+            try:
+                parse_and_validate_staging_db_url(effective_db_url)
+            except StagingGuardError as exc:
+                missing_vars.append(f"STAGING_DATABASE_URL validation error: {exc}")
+    else:
+        # Production environment
+        effective_db_url = os.environ.get("DATABASE_URL", "").strip()
+        if not effective_db_url or effective_db_url.startswith("sqlite"):
+            if not allow_sqlite:
+                missing_vars.append(
+                    f"DATABASE_URL (Persistent PostgreSQL required; SQLite is forbidden in {env}"
+                    + " unless ALLOW_SQLITE_IN_PROD=true)"
+                )
+            else:
+                logger.critical(
+                    "OPERATIONAL ESCAPE HATCH ACTIVE: Running in %s mode with SQLite database because "
+                    "ALLOW_SQLITE_IN_PROD=true is set. Ephemeral storage warning: data will be lost upon Space rebuild!",
+                    env,
+                )
 
     # 2. Authentication keys validation (optional per caller)
     if require_auth_keys:

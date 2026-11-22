@@ -32,6 +32,7 @@ import os
 import secrets
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import timezone
 
@@ -41,7 +42,7 @@ try:
 except ImportError:
     from typing_extensions import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -195,7 +196,10 @@ async def request_magic_link(
     body: MagicLinkRequest,
 ) -> JSONResponse:
     """Send a magic link to the user's email (if account exists)."""
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
 
     # Look up user by email — this is a soft dependency on api.auth.User
     user_id: str | None = None
@@ -228,15 +232,17 @@ async def request_magic_link(
     success, raw_token, retry_after = _issue(body.email, user_id)
 
     if not success and not test_mode:
+        retry_val = retry_after or 60
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             content={
                 "success": False,
                 "error": "rate_limited",
-                "retry_after_seconds": retry_after,
+                "retry_after_seconds": retry_val,
                 "message": "Too many magic-link requests. Please wait.",
                 "trace_id": trace_id,
             },
+            headers={"Retry-After": str(retry_val)},
         )
     elif not success and test_mode:
         # V-13 FIX: In test mode, force issue a new token even if rate-limited,
@@ -292,7 +298,7 @@ async def request_magic_link(
                 f"and can only be used once.\n"
             )
 
-            await resend_client.send(
+            send_res = await resend_client.send(
                 EmailParams(
                     to=body.email,
                     subject=subject,
@@ -301,8 +307,32 @@ async def request_magic_link(
                     tags=[{"name": "flow", "value": "magic_link"}],
                 )
             )
+            if not send_res.success:
+                logger.exception("magic_link_email_failed err=%s", send_res.error)
+                try:
+                    from services.alerting_service import get_alerting_service
+
+                    await get_alerting_service().trigger_alert(
+                        alert_type="email_send_failed",
+                        message=f"Magic link email send failed: {send_res.error}",
+                        severity="WARNING",
+                        details={"flow": "magic_link", "error": send_res.error},
+                    )
+                except Exception:
+                    pass
         except Exception as exc:
             logger.exception("magic_link_email_failed email=%s err=%s", body.email, exc)
+            try:
+                from services.alerting_service import get_alerting_service
+
+                await get_alerting_service().trigger_alert(
+                    alert_type="email_send_failed",
+                    message=f"Magic link email exception: {type(exc).__name__}",
+                    severity="WARNING",
+                    details={"flow": "magic_link", "error": str(exc)},
+                )
+            except Exception:
+                pass
 
     # Always return the same response (no enumeration)
     response_content = {
@@ -333,7 +363,10 @@ async def verify_magic_link(
     {{magic_link_token}} by the validator) are auto-verified so automated
     tests can verify without the actual token.
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
     # In test mode, auto-verify placeholder tokens
@@ -463,7 +496,10 @@ async def invalidate_magic_links(
 
     Returns success even if no email provided (idempotent — for test automation).
     """
-    trace_id = getattr(request.state, "trace_id", "unknown")
+    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
+    if not trace_id or trace_id == "unknown":
+        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    request.state.trace_id = trace_id
 
     # Try query param first
     email = request.query_params.get("email", "")
@@ -489,6 +525,13 @@ async def invalidate_magic_links(
         )
 
     email_lower = email.lower()
+    # Authorization check: self-service OR admin override (mirroring api/email_otp.py)
+    if current_user.email.lower() != email_lower and current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot invalidate magic links for another user.",
+        )
+
     # SECURITY AUDIT 2026-08-02 (F-02 fix):
     # Previously this loop iterated `_records` while calling `_records.pop()`
     # inside the same loop — Python raises `RuntimeError: dictionary changed
