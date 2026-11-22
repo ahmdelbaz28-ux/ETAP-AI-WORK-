@@ -25,10 +25,40 @@ if not HF_TOKEN:
                 break
 
 SPACE_REPO = "ahmdelbaz28/AhmedETAP-Platform"
-REMOTE_URL = f"https://ahmdelbaz28:{HF_TOKEN}@huggingface.co/spaces/{SPACE_REPO}"
+CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
 
 
 import stat
+import tempfile
+
+
+def _create_askpass_environment(token: str, username: str = "ahmdelbaz28") -> tuple[Path, dict[str, str]]:
+    temp_dir = Path(tempfile.mkdtemp(prefix="hf_askpass_"))
+    py_script = temp_dir / "askpass.py"
+    py_script.write_text(
+        "import sys, os\n"
+        "prompt = sys.argv[1].lower() if len(sys.argv) > 1 else ''\n"
+        f"if 'username' in prompt:\n"
+        f"    print('{username}')\n"
+        "else:\n"
+        "    print(os.environ.get('__HF_DEPLOY_TOKEN__', ''))\n",
+        encoding="utf-8",
+    )
+
+    env = os.environ.copy()
+    env["__HF_DEPLOY_TOKEN__"] = token
+
+    if sys.platform == "win32":
+        bat_script = temp_dir / "askpass.bat"
+        bat_script.write_text(f'@"{sys.executable}" "{py_script}" %*\n', encoding="utf-8")
+        env["GIT_ASKPASS"] = str(bat_script)
+    else:
+        sh_script = temp_dir / "askpass.sh"
+        sh_script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{py_script}" "$@"\n', encoding="utf-8")
+        sh_script.chmod(0o700)
+        env["GIT_ASKPASS"] = str(sh_script)
+
+    return temp_dir, env
 
 
 def _on_rm_error(*args):
@@ -173,22 +203,28 @@ def main() -> int:
     )
 
     print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
-    push_res = subprocess.run(
-        ["git", "push", REMOTE_URL, "HEAD:main", "--force"],
-        cwd=stage_dir,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    askpass_dir, git_env = _create_askpass_environment(HF_TOKEN)
+    try:
+        push_res = subprocess.run(
+            ["git", "push", CLEAN_REMOTE_URL, "HEAD:main", "--force"],
+            cwd=stage_dir,
+            env=git_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
-    if push_res.returncode != 0:
-        safe_err = push_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else push_res.stderr
-        sys.stderr.write(f"::error::Git push to Hugging Face failed: {safe_err}\n")
-        return push_res.returncode
+        if push_res.returncode != 0:
+            safe_err = push_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else push_res.stderr
+            sys.stderr.write(f"::error::Git push to Hugging Face failed: {safe_err}\n")
+            return push_res.returncode
 
-    print(push_res.stdout)
-    print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
-    return 0
+        print(push_res.stdout)
+        print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
+        return 0
+    finally:
+        if askpass_dir.exists():
+            shutil.rmtree(askpass_dir, onerror=_on_rm_error)
 
 
 if __name__ == "__main__":
