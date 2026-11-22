@@ -27,6 +27,7 @@ import time
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 UTC = timezone.utc  # noqa: UP017
 from typing import TYPE_CHECKING, Any, Optional
@@ -45,7 +46,17 @@ logger = logging.getLogger("etap-ai")
 # Constants — single source of truth
 # ---------------------------------------------------------------------------
 
-VERSION = "2.1.0"
+
+def _load_version() -> str:
+    v_file = Path(__file__).resolve().parent.parent / "VERSION"
+    if v_file.exists():
+        v = v_file.read_text(encoding="utf-8").strip()
+        if v:
+            return v
+    return "2.1.1"
+
+
+VERSION = _load_version()
 
 # NOTE: AGENT_COUNT is computed from len(AGENTS) at the bottom of the AGENTS list
 # (see "AGENT_COUNT = len(AGENTS)" below). Do NOT hardcode it here — the previous
