@@ -260,11 +260,23 @@ def main() -> int:
             sys.stderr.write(f"::error::Git clone from Hugging Face failed: {safe_err}\n")
             return clone_res.returncode
 
+        # Mirror sync: purge old files and directories in clone_dir (except .git) so deleted/hashed bundles do not linger
+        for existing in clone_dir.iterdir():
+            if existing.name == ".git":
+                continue
+            if existing.is_dir():
+                shutil.rmtree(existing, onerror=_on_rm_error)
+            else:
+                try:
+                    existing.unlink()
+                except Exception:
+                    pass
+
         # Copy all staged files into clone_dir (except .git)
         for item in stage_dir.iterdir():
             dest = clone_dir / item.name
             if item.is_dir():
-                shutil.copytree(item, dest, dirs_exist_ok=True)
+                shutil.copytree(item, dest)
             else:
                 shutil.copy2(item, dest)
 

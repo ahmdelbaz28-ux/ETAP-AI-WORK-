@@ -41,3 +41,20 @@
 | **P2-1** | Documented in-memory token store limitations, single-replica scope, and multi-replica Redis operations | `README.md`, `OPS_RUNBOOK.md` | Doc review |
 | **P2-2** | Public agents catalog privacy: collapsed `model` and `provider` to generic labels (`"cloud-standard"`, `"platform"`) for anonymous visitors, while preserving detailed engine metadata for authenticated callers | `api/agents.py`, `hf-space/app.py`, `tests/test_agents_public_catalog.py` | `tests/test_agents_public_catalog.py` (6 tests green) |
 | **Final Gate** | Version bump to 2.2.2, dual Space staging & production promotion, full automated smoke verification | `VERSION`, `CHANGES.md`, `docs/release/audit_closure_rev12.md` | Staging Smoke & Production Acceptance |
+
+---
+
+# Launch-Closure Remediation (Round 4 — v2.2.2 → 2.3.0 "First-User GA") — Changes Summary
+
+| Task | Scope | Files Changed | Regression Test |
+|---|---|---|---|
+| **F1 (P0)** | Restored single source of truth: fast-forwarded `origin/main` to release commit, tagged `v2.2.2`, resolved audit rev12 parity | `origin/main` | `git ls-remote origin main` |
+| **F2 (P1)** | Restored semantic identifiers in runtime code: `_FORGOT_PASSWORD_*` env resolution with backward-compat fallback; added `aliases=["n"]` to prompt manager promote; 0 matches in regex audit | `api/auth.py`, `scripts/langfuse_prompt_manager.py` | `git grep -E "\bn_[A-Z_]+\b\|\bn_version\b\|\bcmd_n\b\|\bp_n\b" -- "*.py"` (0 matches) |
+| **F3 (P1)** | Dynamic semver regex assertion: replaced hard-coded whitelist tuple with `^\d+\.\d+\.\d+$` regex across acceptance scripts | `scripts/verify_production_acceptance.py`, `scripts/verify_staging_smoke_section8.py` | Acceptance script runs |
+| **F4 (P1)** | Hoisted fail-closed settings health check: extracted BLOCKER-B health pre-flight from `if viewer_token:`, added API-key fallback and `sys.exit(1)` fail-closed | `scripts/verify_production_acceptance.py` | Acceptance script runs |
+| **F5 (P1)** | Initial Administrator Bootstrap CLI tool: created `scripts/bootstrap_initial_admin.py` with `--dry-run` and live modes; documented in `README.md` and `OPS_RUNBOOK.md` (Task 5) | `scripts/bootstrap_initial_admin.py`, `README.md`, `OPS_RUNBOOK.md` | Dry-run & CLI verification |
+| **F6 (P2)** | Elimination of stale hashed Vite bundles: implemented mirror sync in deployment scripts to purge stale assets in Space git clones before copying | `scripts/deploy_to_hf_space.py`, `scripts/stage_and_push_to_staging_hf.py` | Space deployment diff |
+| **F7 (P2)** | Published token store architecture, registration mode, and operational runbook procedures (Tasks 4–6) on `origin/main` | `README.md`, `OPS_RUNBOOK.md` | Doc verification |
+| **F8 / BLOCKER-A** | Live transactional email activated: configured authentic Resend API key `re_eKDbJYm6_...` on Staging & Production Space secrets; verified 200 OK email delivery; enriched health diagnostics (`last_error_code`, `checked_at`); created rotation tools `rotate_resend_key.ps1` and `.sh` | `integrations/resend_email.py`, `api/settings.py`, `hf-space/app.py`, `scripts/rotate_resend_key.*` | Live OTP 200 OK on both Spaces |
+| **First-User GA** | Complete First-User GA Verification Suite: created `scripts/verify_first_user_ga.py` verifying full user lifecycle (CSRF, register, login, profile, catalog, logout, session revocation, forgot-password burst 429, docs gating, security headers) | `scripts/verify_first_user_ga.py` | 100% passed on Staging & Production |
+| **Final Gate** | Version bump to 2.3.0 "First-User GA", dual Space deployment, comprehensive audit closure documentation | `VERSION`, `CHANGES.md`, `docs/release/audit_closure_rev13.md` | Staging Smoke, Production Acceptance, First-User GA Suite |
