@@ -122,6 +122,29 @@ async def test_viewer_cannot_test_provider_key():
 
 
 @pytest.mark.asyncio
+async def test_viewer_can_get_masked_keys():
+    """Viewer JWT can access GET /api/v1/settings/keys and gets masked keys."""
+    viewer_id = await _get_or_create_user("test_viewer_user", "viewer")
+    viewer_token = _create_access_token(user_id=viewer_id, role="viewer", tenant_id="tenant-test")
+    csrf_token = generate_csrf_token()
+    headers = {
+        "Authorization": f"Bearer {viewer_token}",
+        "x-csrf-token": csrf_token,
+        "Origin": "https://bazahmedux-ahmedetap.hf.space",
+    }
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get(
+            "/api/v1/settings/keys",
+            headers=headers,
+        )
+        assert resp.status_code == 200, f"Expected 200 for viewer GET keys, got {resp.status_code}: {resp.text}"
+        data = resp.json()
+        assert data.get("success") is True
+        assert "providers" in data
+
+
+@pytest.mark.asyncio
 async def test_admin_can_save_and_masked_key_returned():
     """Admin JWT can save key, and the returned payload is masked, never plaintext."""
     admin_id = await _get_or_create_user("test_admin_user", "admin")

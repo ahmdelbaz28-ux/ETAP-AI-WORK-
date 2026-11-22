@@ -9,8 +9,11 @@ import re
 import time
 import urllib.request
 import urllib.error
+import sys
 from pathlib import Path
 import httpx
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 BASE_URL = "https://bazahmedux-ahmedetap.hf.space"
 
@@ -43,7 +46,7 @@ def main():
     # Check that real links are rendered
     assert 'href="/docs"' in html or 'href="/api/v1/docs"' in html, "Expected /docs link in landing page HTML"
 
-    # 4. CSRF Token & Anonymous Auth Loop
+    # 4. CSRF Token & Auth Loop
     r_csrf = client.get("/api/v1/csrf/token")
     print(f"[4a] GET /api/v1/csrf/token: status={r_csrf.status_code}")
     csrf_data = r_csrf.json()
@@ -54,28 +57,37 @@ def main():
         "Origin": BASE_URL,
     }
 
-    test_user = f"smoke_user_{int(time.time())}"
-    test_email = f"{test_user}@example.com"
-    test_pass = "SecurePass123!@#"
-
-    # Register
+    # Verify registration security guard: uninvited registration rejected in INVITE_ONLY mode
     r_reg = client.post(
         "/api/v1/auth/register",
-        json={"username": test_user, "email": test_email, "password": test_pass},
+        json={"username": f"uninvited_{int(time.time())}", "email": "uninvited@example.com", "password": "Pass123!@#Secure"},
         headers=auth_headers,
     )
-    print(f"[4b] POST /api/v1/auth/register: status={r_reg.status_code}")
-    assert r_reg.status_code in (200, 201), f"Register failed: {r_reg.text}"
-    reg_json = r_reg.json()
-    assert reg_json.get("role") == "viewer", f"Self-registered user must be viewer, got: {reg_json.get('role')}"
+    print(f"[4b] POST /api/v1/auth/register (uninvited): status={r_reg.status_code}")
+    assert r_reg.status_code in (403, 400), f"Expected 403 for uninvited registration, got {r_reg.status_code}"
+
+    # Authenticate via verified staging test account
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env.staging")
+    from scripts.test_complete_user_experience import get_staging_test_credentials
+    test_user, test_pass = get_staging_test_credentials()
+    assert test_user and test_pass, "Staging test credentials missing!"
 
     # Login
     r_login = client.post(
-        "/api/v1/auth/token",
-        data={"username": test_user, "password": test_pass},
+        "/api/v1/auth/login",
+        json={"email": test_user, "password": test_pass},
         headers=auth_headers,
     )
-    print(f"[4c] POST /api/v1/auth/token (login): status={r_login.status_code}")
+    if r_login.status_code != 200:
+        # Fallback to OAuth2 form token endpoint
+        r_login = client.post(
+            "/api/v1/auth/token",
+            data={"username": test_user, "password": test_pass},
+            headers=auth_headers,
+        )
+    print(f"[4c] Login ({test_user}): status={r_login.status_code}")
     assert r_login.status_code == 200, f"Login failed: {r_login.text}"
     token_data = r_login.json()
     access_token = token_data.get("access_token")
@@ -86,13 +98,14 @@ def main():
 
     # /me
     r_me = client.get("/api/v1/auth/me", headers=user_headers)
-    print(f"[4d] GET /api/v1/auth/me: status={r_me.status_code}, role={r_me.json().get('role')}")
+    user_role = r_me.json().get("role", "unknown")
+    print(f"[4d] GET /api/v1/auth/me: status={r_me.status_code}, role={user_role}")
     assert r_me.status_code == 200
 
     # Forgot password (anonymous)
     r_forgot = client.post(
         "/api/v1/auth/forgot-password",
-        json={"email": test_email},
+        json={"email": test_user},
         headers=auth_headers,
     )
     print(f"[4e] POST /api/v1/auth/forgot-password: status={r_forgot.status_code}")
@@ -101,7 +114,7 @@ def main():
     # 5. OTP / Magic-link anonymous access (check not 401)
     r_otp = client.post(
         "/api/v1/auth/email-otp/send",
-        json={"email": test_email},
+        json={"email": test_user},
         headers=auth_headers,
     )
     print(f"[5] POST /api/v1/auth/email-otp/send: status={r_otp.status_code}")
@@ -143,6 +156,21 @@ def main():
     assert r_agents.status_code == 200
     agents_list = r_agents.json()
     print(f"    Available agents count: {len(agents_list)}")
+
+    r_study = client.post(
+        "/api/v1/studies/run",
+        json={
+            "study_type": "short_circuit",
+            "parameters": {
+                "voltage_kv": 11.0,
+                "fault_type": "three_phase",
+                "mva_sc": 250.0,
+            },
+        },
+        headers=user_headers,
+    )
+    print(f"[8b] POST /api/v1/studies/run: status={r_study.status_code}")
+    assert r_study.status_code in (200, 202), f"Study run failed with {r_study.status_code}: {r_study.text}"
 
     # 9. Rate limiting
     print("[9] Testing rate limiting burst...")
