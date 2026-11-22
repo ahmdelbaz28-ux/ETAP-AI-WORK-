@@ -210,7 +210,7 @@ def main() -> None:
     p_labels.add_argument("name", help=_PROMPT_NAME_LABEL)
     p_labels.set_defaults(func=cmd_labels)
 
-    p_promote = sub.add_parser("promote", help="Promote latest version to a label")
+    p_promote = sub.add_parser("promote", aliases=["n"], help="Promote latest version to a label")
     p_promote.add_argument("name", help=_PROMPT_NAME_LABEL)
     p_promote.add_argument(
         "label",

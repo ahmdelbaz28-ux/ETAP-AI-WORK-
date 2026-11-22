@@ -518,17 +518,21 @@ class ResendEmailClient:
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
 
-    async def check_health(self) -> dict[str, str]:
+    async def check_health(self) -> dict[str, Any]:
         """Check email provider status without sending an email (diagnostics).
 
         Returns:
-            dict with 'status': 'ok' | 'invalid_key' | 'disabled' | 'error'
+            dict with 'status': 'ok' | 'invalid_key' | 'disabled' | 'error',
+                      'provider': 'resend',
+                      'details': str,
+                      'last_error_code': str | None
         """
         if not self.is_enabled:
             return {
                 "status": "disabled",
                 "provider": "resend",
                 "details": "RESEND_API_KEY not configured or Resend disabled",
+                "last_error_code": None,
             }
 
         try:
@@ -540,21 +544,33 @@ class ResendEmailClient:
                     headers={"Authorization": f"Bearer {self._api_key}"},
                 )
                 if resp.status_code == 200:
-                    return {"status": "ok", "provider": "resend", "details": "API key valid"}
+                    return {
+                        "status": "ok",
+                        "provider": "resend",
+                        "details": "API key valid",
+                        "last_error_code": None,
+                    }
                 elif resp.status_code in (400, 401, 403):
                     return {
                         "status": "invalid_key",
                         "provider": "resend",
                         "details": "API key rejected by Resend",
+                        "last_error_code": f"HTTP_{resp.status_code}",
                     }
                 else:
                     return {
                         "status": "error",
                         "provider": "resend",
                         "details": f"HTTP {resp.status_code}",
+                        "last_error_code": f"HTTP_{resp.status_code}",
                     }
         except Exception as exc:
-            return {"status": "error", "provider": "resend", "details": str(exc)}
+            return {
+                "status": "error",
+                "provider": "resend",
+                "details": str(exc),
+                "last_error_code": type(exc).__name__,
+            }
 
 
 # ---------------------------------------------------------------------------

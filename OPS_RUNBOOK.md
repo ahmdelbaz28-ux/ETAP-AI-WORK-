@@ -483,9 +483,87 @@ AhmedETAP Platform uses JWT authentication with token revocation support (`POST 
 
 ---
 
+## Task 5: Initial Administrator Bootstrap (F5)
+
+### Problem & Architecture
+
+In production environments where registration is restricted or in open beta where new users default to the `viewer` role, a secure mechanism is required to provision the very first administrator account without manual SQL injection or hardcoded database seeds.
+
+AhmedETAP implements an atomic **Initial Admin Bootstrap Gateway** in `api/auth.py`:
+1. The server reads `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_TOKEN` from its environment secrets.
+2. When a registration request arrives for the exact email matching `INITIAL_ADMIN_EMAIL` carrying the header `X-Initial-Admin-Token: <token>`, the backend verifies the token using timing-attack resistant `hmac.compare_digest`.
+3. If an administrator already exists in the database, the request fails closed with `HTTP 403 Forbidden: Initial admin bootstrap is disabled: an administrator already exists.`
+4. If no administrator exists, the user is created with `role: "admin"` and assigned an administration tenant.
+
+### Operational Step-by-Step Procedure
+
+1. **Configure Space Secrets**:
+   - In Space Settings (or `.env`), set:
+     ```env
+     INITIAL_ADMIN_EMAIL=admin@yourdomain.com
+     INITIAL_ADMIN_TOKEN=<generate-with-openssl-rand-hex-32>
+     ```
+2. **Execute Bootstrap Tool**:
+   - **Dry Run Verification**:
+     ```bash
+     python scripts/bootstrap_initial_admin.py --dry-run --base-url https://ahmdelbaz28-ahmedetap-platform.hf.space --email admin@yourdomain.com
+     ```
+   - **Live Bootstrap Execution**:
+     ```bash
+     python scripts/bootstrap_initial_admin.py --base-url https://ahmdelbaz28-ahmedetap-platform.hf.space \
+         --email admin@yourdomain.com --username admin --token <SECRET_TOKEN>
+     ```
+3. **Verify Admin Rights**:
+   - Log in to the UI with `admin@yourdomain.com`.
+   - Verify that `/admin` and privileged settings endpoints are accessible with HTTP 200.
+
+---
+
+## Task 6: Resend API Key Rotation & Domain Verification (BLOCKER-A / F8)
+
+### Problem & Architecture
+
+Transactional emails (One-Time Passwords, password reset tokens, security notifications) are delivered via the Resend API provider. If the API key is revoked, expired, or rejected, transactional email fails with HTTP 502, halting user registration flows. Furthermore, without a verified custom domain, Resend testing keys deliver strictly to the account owner's registered email (`7our278@gmail.com`).
+
+### Operational Step-by-Step Procedure
+
+1. **Obtain / Rotate Resend API Key**:
+   - Log in to [Resend Dashboard](https://resend.com/api-keys).
+   - Generate a new API key with Full Access (or Sending Access) named `AhmedETAP Production`.
+2. **Execute Safe Key Rotation Script**:
+   - **On Windows (PowerShell)**:
+     ```powershell
+     .\scripts\rotate_resend_key.ps1
+     ```
+   - **On Linux / macOS (Bash)**:
+     ```bash
+     ./scripts/rotate_resend_key.sh
+     ```
+   - The script validates the key against `https://api.resend.com/api-keys` with HTTP 200 before recommending deployment.
+3. **Update Deployment Environment Secrets**:
+   - **Staging Space**: Update secret `RESEND_API_KEY` on `https://huggingface.co/spaces/bazahmedux/AHMEDETAP/settings`.
+   - **Production Space**: Update secret `RESEND_API_KEY` on `https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform/settings`.
+4. **Custom Domain Verification (For General Public Delivery)**:
+   - Navigate to [Resend Domains](https://resend.com/domains) and add your custom domain (e.g. `ahmedetap.com`).
+   - Add the required DNS records (DKIM, SPF, MX) at your DNS registrar.
+   - Once verified, update the Space secret:
+     ```env
+     RESEND_FROM_EMAIL=notifications@ahmedetap.com
+     RESEND_FROM_NAME="AhmedETAP Platform"
+     ```
+5. **Verify Provider Health**:
+   - Run verification probe against `/api/v1/settings/health`:
+     ```bash
+     python scripts/verify_production_acceptance.py
+     ```
+   - Ensure `email_provider` status reports `"ok"`.
+
+---
+
 ## Revision History
 
 | Rev | Date | Author | Change |
 |-----|------|--------|--------|
 | 1.0 | 2026-07-08 | AI Assistant (V143) | Initial runbook — 3 operational tasks documented with step-by-step procedures, troubleshooting, and templates. |
 | 1.1 | 2026-11-22 | AI Assistant (Launch Closure Round 3) | Added Task 4: In-Memory Token Store & Multi-Replica Operations Runbook (P2-1). |
+| 1.2 | 2026-11-22 | AI Assistant (Launch Closure Round 4) | Added Task 5: Initial Administrator Bootstrap (F5) and Task 6: Resend Key Rotation & Domain Verification (F8). |

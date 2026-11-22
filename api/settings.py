@@ -582,12 +582,16 @@ async def settings_health(
     JSONResponse
 ):  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
     """Get the API key storage health status and email provider diagnostics."""
+    from datetime import datetime, timezone
+
     from integrations.resend_email import resend_client
 
     email_status = await resend_client.check_health()
     data = api_key_store.health_check()
     data["email_provider"] = email_status.get("status", "disabled")
     data["email_details"] = email_status.get("details", "")
+    data["last_error_code"] = email_status.get("last_error_code", None)
+    data["checked_at"] = datetime.now(timezone.utc).isoformat()
     data["registration_mode"] = os.getenv("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
     return JSONResponse(content={"success": True, "data": data})
 
