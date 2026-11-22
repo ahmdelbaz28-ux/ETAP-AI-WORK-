@@ -141,13 +141,12 @@ def main():
     print(f"\n[Pre-flight] Email Provider Diagnostics: {email_prov} ({email_detail})")
     print(f"[Pre-flight] Active Registration Mode: {reg_mode}")
     if email_prov in ("invalid_key", "error"):
-        if not allow_email_degraded:
-            print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
-            print("   Transactional email is dead — launch blocked under BLOCKER-B!")
-            print("   (Pass --allow-email-degraded for emergency testing only).\n")
-            sys.exit(1)
-        else:
-            print("\n⚠️  EMAIL DEGRADED — NOT LAUNCH-READY (--allow-email-degraded passed)\n")
+        print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
+        print("   Transactional email is dead — launch blocked under BLOCKER-B!\n")
+        sys.exit(1)
+    elif email_prov == "sandbox_restricted":
+        print("\n⚠️  [Pre-flight] EMAIL SANDBOX-RESTRICTED — owner must verify a Resend domain (O-1)")
+        print("   Sending restricted to account owner address by Resend.\n")
 
     # Forgot password (anonymous)
     r_forgot = client.post(
@@ -162,7 +161,7 @@ def main():
     otp_recipient = os.getenv("TEST_RECIPIENT_EMAIL", "7our278@gmail.com")
     r_otp = client.post(
         "/api/v1/auth/email-otp/send",
-        json={"email": otp_recipient},
+        json={"email": otp_recipient, "purpose": "signup"},
         headers=auth_headers,
     )
     print(f"[5] POST /api/v1/auth/email-otp/send: status={r_otp.status_code}")
@@ -255,7 +254,18 @@ def main():
     print(f"    Rate limit triggered: {bursted_429}")
     assert bursted_429, "Rate limiter failed to trigger 429 on burst!"
 
-    print("\n✅ ALL SECTION 8 STAGING SMOKE CHECKS PASSED SUCCESSFULLY!")
+    print("\n" + "=" * 60)
+    if email_prov == "sandbox_restricted":
+        print("⚠️  SECTION 8 STAGING SMOKE COMPLETE — EMAIL SANDBOX-RESTRICTED")
+        print("   All security, catalog, RBAC, and core endpoints PASSED.")
+        print("   Transactional email is restricted to account owner address (O-1).")
+        print("   Exit code 2: Email sandbox-restricted state.")
+        print("=" * 60)
+        sys.exit(2)
+    else:
+        print("✅ ALL SECTION 8 STAGING SMOKE CHECKS PASSED SUCCESSFULLY!")
+        print("=" * 60)
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()

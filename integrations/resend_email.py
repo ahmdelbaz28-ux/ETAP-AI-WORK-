@@ -218,6 +218,9 @@ class ResendEmailClient:
         self._max_retries: int = max_retries if max_retries is not None else 3
         self._enabled: bool | None = enabled
         self._rate_limiter = _RateLimiter()
+        self._is_sandbox_restricted: bool = False
+        self._last_error_code: str | None = None
+        self._last_error_details: str | None = None
 
     # -- Configuration ---------------------------------------------------
 
@@ -401,6 +404,21 @@ class ResendEmailClient:
         """Handle a 4xx (non-retryable) API response."""
         msg = (body.get("message") if isinstance(body, dict) else str(body)) or f"HTTP {status}"
         logger.error("resend_send_4xx status=%s recipient=%s msg=%s", status, recipients[0], msg)
+
+        # Classify sandbox restriction
+        is_sandbox = (
+            "Invalid `to` field" in msg
+            or "Invalid 'to' field" in msg
+            or "testing email address" in msg
+            or (status == 403 and "restricted" in msg.lower())
+        )
+        if is_sandbox:
+            self._is_sandbox_restricted = True
+            self._last_error_code = "resend_sandbox_restricted"
+            self._last_error_details = (
+                f"Resend sandbox active: {msg}"
+            )
+
         fail_result = EmailResult(
             success=False,
             error=msg,
@@ -522,7 +540,7 @@ class ResendEmailClient:
         """Check email provider status without sending an email (diagnostics).
 
         Returns:
-            dict with 'status': 'ok' | 'invalid_key' | 'disabled' | 'error',
+            dict with 'status': 'ok' | 'invalid_key' | 'disabled' | 'error' | 'sandbox_restricted',
                       'provider': 'resend',
                       'details': str,
                       'last_error_code': str | None
@@ -544,6 +562,16 @@ class ResendEmailClient:
                     headers={"Authorization": f"Bearer {self._api_key}"},
                 )
                 if resp.status_code == 200:
+                    from_addr = (self._from_email or "").strip().lower()
+                    if self._is_sandbox_restricted or from_addr.endswith("@resend.dev") or from_addr == "onboarding@resend.dev":
+                        return {
+                            "status": "sandbox_restricted",
+                            "provider": "resend",
+                            "details": (
+                                "Resend sandbox active: sending restricted to account owner until custom domain is verified (O-1)"
+                            ),
+                            "last_error_code": "resend_sandbox_restricted",
+                        }
                     return {
                         "status": "ok",
                         "provider": "resend",

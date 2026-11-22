@@ -59,7 +59,7 @@ jobs:
   # ── 1. RESOLUTION TEST: Can pip/uv resolve all dependencies? ──────────────
   resolution-test:
     name: 🔧 Dependency Resolution
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -107,7 +107,7 @@ jobs:
   # ── 2. IMPORT TEST: Can all top-level packages be imported? ──────────────
   import-test:
     name: 📦 Import Sanity Check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: resolution-test
     strategy:
@@ -309,7 +309,7 @@ jobs:
   # ── 3. PYPROJECT VALIDATION ──────────────────────────────────────────────
   pyproject-validation:
     name: 📋 pyproject.toml Validation
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: 📥 Checkout code
@@ -383,7 +383,7 @@ jobs:
   # ── 4. SUMMARY ───────────────────────────────────────────────────────────
   summary:
     name: 📊 Compatibility Summary
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [resolution-test, import-test, pyproject-validation]
     if: always()

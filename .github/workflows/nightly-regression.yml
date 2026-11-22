@@ -15,7 +15,7 @@ permissions:
 jobs:
   scheduled-regression:
     name: Nightly Regression
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"

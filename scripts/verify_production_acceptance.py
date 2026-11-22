@@ -76,7 +76,7 @@ assert r4.status_code == 200, f"Expected 200, got {r4.status_code}"
 otp_recipient = os.getenv("TEST_RECIPIENT_EMAIL", "7our278@gmail.com")
 r5 = client.post(
     "/api/v1/auth/email-otp/send",
-    json={"email": otp_recipient, "purpose": "login"},
+    json={"email": otp_recipient, "purpose": "signup"},
     headers=auth_headers,
 )
 print(f"\n[5] POST /api/v1/auth/email-otp/send (Anonymous): status={r5.status_code}")
@@ -140,13 +140,12 @@ reg_mode = h_data.get("registration_mode", "unknown")
 print(f"\n[6-health] Email Provider Diagnostics: {email_prov} ({email_detail})")
 print(f"           Active Registration Mode: {reg_mode}")
 if email_prov in ("invalid_key", "error"):
-    if not allow_email_degraded:
-        print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
-        print("   Transactional email is dead — launch blocked under BLOCKER-B!")
-        print("   (Pass --allow-email-degraded for emergency testing only).\n")
-        sys.exit(1)
-    else:
-        print("\n⚠️  EMAIL DEGRADED — NOT LAUNCH-READY (--allow-email-degraded passed)\n")
+    print(f"\n❌ HARD GATE FAILURE: Email provider status is '{email_prov}'.")
+    print("   Transactional email is dead — launch blocked under BLOCKER-B!\n")
+    sys.exit(1)
+elif email_prov == "sandbox_restricted":
+    print("\n⚠️  [Pre-flight] EMAIL SANDBOX-RESTRICTED — owner must verify a Resend domain (O-1)")
+    print("   Sending restricted to account owner address by Resend.\n")
 
 if viewer_token:
     r6_viewer = client.post(
@@ -194,5 +193,14 @@ assert r7.status_code in (401, 403, 503), f"Expected 401/403/503 for forged webh
 assert r7.status_code != 200, "Forged webhook must never return 200 OK!"
 
 print("\n" + "=" * 60)
-print("✅ ALL PRODUCTION ACCEPTANCE CHECKS PASSED SUCCESSFULLY!")
-print("=" * 60)
+if email_prov == "sandbox_restricted":
+    print("⚠️  PRODUCTION ACCEPTANCE COMPLETE — EMAIL SANDBOX-RESTRICTED")
+    print("   All security, catalog, RBAC, and core endpoints PASSED.")
+    print("   Transactional email is restricted to account owner address (O-1).")
+    print("   Exit code 2: Email sandbox-restricted state.")
+    print("=" * 60)
+    sys.exit(2)
+else:
+    print("✅ ALL PRODUCTION ACCEPTANCE CHECKS PASSED SUCCESSFULLY!")
+    print("=" * 60)
+    sys.exit(0)

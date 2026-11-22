@@ -66,7 +66,7 @@ jobs:
   # ── 1. DATABASE INTEGRATION ───────────────────────────────────────────────
   database:
     name: Database Integration
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     services:
@@ -158,7 +158,7 @@ jobs:
   # ── 2. API END-TO-END ─────────────────────────────────────────────────────
   api-e2e:
     name: API End-to-End
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
 
     services:
@@ -282,7 +282,7 @@ jobs:
   # ── 3. AGENTS INTEGRATION ─────────────────────────────────────────────────
   agents:
     name: Agents Integration
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
 
     env:
@@ -380,7 +380,7 @@ jobs:
   # ── 4. SUMMARY ────────────────────────────────────────────────────────────
   summary:
     name: Integration Tests Summary
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [database, api-e2e, agents]
     if: always()

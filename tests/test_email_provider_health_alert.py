@@ -63,8 +63,12 @@ async def test_resend_client_check_health_invalid_key():
 
 @pytest.mark.asyncio
 async def test_resend_client_check_health_ok():
-    """When Resend returns 200, check_health reports ok."""
-    client = ResendEmailClient(api_key="re_valid_key_12345", enabled=True)
+    """When Resend returns 200 with verified domain, check_health reports ok."""
+    client = ResendEmailClient(
+        api_key="re_valid_key_12345",
+        from_email="noreply@ahmedetap.com",
+        enabled=True,
+    )
 
     class MockResp:
         status_code = 200
@@ -74,6 +78,27 @@ async def test_resend_client_check_health_ok():
         mock_get.return_value = MockResp()
         health = await client.check_health()
         assert health["status"] == "ok"
+        assert health["last_error_code"] is None
+
+
+@pytest.mark.asyncio
+async def test_resend_client_check_health_sandbox_restricted():
+    """When Resend uses default onboarding@resend.dev, check_health reports sandbox_restricted."""
+    client = ResendEmailClient(
+        api_key="re_valid_key_12345",
+        from_email="onboarding@resend.dev",
+        enabled=True,
+    )
+
+    class MockResp:
+        status_code = 200
+        text = '{"data": []}'
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock) as mock_get:
+        mock_get.return_value = MockResp()
+        health = await client.check_health()
+        assert health["status"] == "sandbox_restricted"
+        assert health["last_error_code"] == "resend_sandbox_restricted"
 
 
 @pytest.mark.asyncio

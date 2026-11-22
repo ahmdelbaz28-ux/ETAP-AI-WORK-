@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   guard:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
     outputs:
@@ -82,7 +82,7 @@ jobs:
 
   validate-staging-environment:
     needs: [guard]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: staging
     steps:
@@ -170,7 +170,7 @@ jobs:
 
   build-ui:
     needs: [guard, validate-staging-environment]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
     steps:
@@ -204,7 +204,7 @@ jobs:
 
   deploy-staging-backend:
     needs: [guard, validate-staging-environment, build-ui]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: staging
     outputs:
@@ -366,7 +366,7 @@ jobs:
 
   verify-staging-backend:
     needs: [guard, validate-staging-environment, deploy-staging-backend]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
     steps:
@@ -457,7 +457,7 @@ jobs:
 
   deploy-vercel-staging:
     needs: [guard, verify-staging-backend, build-ui]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
     steps:
@@ -561,7 +561,7 @@ jobs:
 
   smoke-and-health-staging:
     needs: [guard, verify-staging-backend, deploy-vercel-staging]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
     steps:
