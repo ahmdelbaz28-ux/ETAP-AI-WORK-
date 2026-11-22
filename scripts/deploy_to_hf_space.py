@@ -126,6 +126,7 @@ def main() -> int:
         "adms_control",
         "contracts",
         "copilot",
+        "config",
         "etap_integration",
         "scripts",
         "scada_model",
@@ -181,7 +182,8 @@ def main() -> int:
     )
 
     if push_res.returncode != 0:
-        sys.stderr.write(f"::error::Git push to Hugging Face failed: {push_res.stderr}\n")
+        safe_err = push_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else push_res.stderr
+        sys.stderr.write(f"::error::Git push to Hugging Face failed: {safe_err}\n")
         return push_res.returncode
 
     print(push_res.stdout)
