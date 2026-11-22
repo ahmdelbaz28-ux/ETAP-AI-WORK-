@@ -104,8 +104,8 @@ def _create_credential_helper_environment(token: str, username: str | None = Non
         sh_script.chmod(0o700)
         helper_path = str(sh_script)
 
-    git_args = ["-c", f"credential.helper={helper_path}"]
-    return temp_dir, env, git_args
+    git_args = ["-c", "credential.helper=", "-c", f"credential.helper={helper_path}"]
+    return temp_dir, env, git_args, helper_path
 
 
 def _on_rm_error(*args):
@@ -244,7 +244,7 @@ def main() -> int:
         shutil.rmtree(clone_dir, onerror=_on_rm_error)
     clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    helper_dir, git_env, git_args = _create_credential_helper_environment(HF_TOKEN)
+    helper_dir, git_env, git_args, helper_path = _create_credential_helper_environment(HF_TOKEN)
     try:
         print(f"Cloning existing Space repo: {SPACE_REPO}...")
         clone_res = subprocess.run(
@@ -267,6 +267,8 @@ def main() -> int:
             else:
                 shutil.copy2(item, dest)
 
+        subprocess.run(["git", "-C", str(clone_dir), "config", "credential.helper", ""], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "config", "--add", "credential.helper", helper_path], check=True)
         subprocess.run(["git", "-C", str(clone_dir), "config", "user.name", "AhmedETAP CD"], check=True)
         subprocess.run(["git", "-C", str(clone_dir), "config", "user.email", "ahmdelbaz28@gmail.com"], check=True)
         subprocess.run(["git", "-C", str(clone_dir), "add", "-A"], check=True)
