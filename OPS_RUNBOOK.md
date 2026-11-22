@@ -556,7 +556,121 @@ Transactional emails (One-Time Passwords, password reset tokens, security notifi
      ```bash
      python scripts/verify_production_acceptance.py
      ```
-   - Ensure `email_provider` status reports `"ok"`.
+   - If using `onboarding@resend.dev` (unverified sandbox), status reports `"sandbox_restricted"`, allowing delivery strictly to the account owner.
+   - Once domain verification (O-1) is complete, status transitions to `"ok"`, allowing delivery to arbitrary recipients.
+
+---
+
+## Task 7: Database Backup & Restore Drill (G-E)
+
+### Problem & Architecture
+
+The AhmedETAP platform uses PostgreSQL (via Neon / Supabase / standard RDS) in production and staging environments, with fallback to SQLite for local ephemeral runs. Data loss prevention requires automated periodic snapshots, cryptographic integrity verification, and documented restore drill procedures.
+
+### Scheduled Backup Command
+
+#### PostgreSQL (Production / Staging):
+```bash
+# Set credentials securely from environment
+export PGPASSWORD="${DB_PASSWORD}"
+TIMESTAMP=$(date -u +"%Y%m%d_%H%M%SZ")
+BACKUP_FILE="backup_ahmedetap_${ENVIRONMENT}_${TIMESTAMP}.sql.gz"
+
+# Perform compressed streaming dump
+pg_dump -h "${DB_HOST}" -p "${DB_PORT:-5432}" -U "${DB_USER}" -d "${DB_NAME}" \
+    --no-owner --no-acl --clean --if-exists | gzip -9 > "${BACKUP_FILE}"
+
+# Generate cryptographic checksum
+sha256sum "${BACKUP_FILE}" > "${BACKUP_FILE}.sha256"
+echo "Backup completed: ${BACKUP_FILE} (SHA-256: $(cat ${BACKUP_FILE}.sha256))"
+```
+
+#### SQLite (Local / Ephemeral):
+```bash
+# Using SQLite safe backup API
+python -c "
+import sqlite3, sys
+src = sqlite3.connect('etap_desktop.db')
+dst = sqlite3.connect('backup_etap_desktop.db')
+src.backup(dst)
+dst.close()
+src.close()
+print('SQLite backup created successfully')
+"
+```
+
+### Restore Drill: Step-by-Step Procedure
+
+1. **Pre-flight Check & Checksum Verification**:
+   ```bash
+   sha256sum -c "${BACKUP_FILE}.sha256"
+   # Must return OK before proceeding
+   ```
+2. **Stop Ingest / Isolate Target Instance**:
+   - Ensure application traffic is halted or diverted (maintenance mode).
+3. **Database Restore**:
+   ```bash
+   export PGPASSWORD="${RESTORE_DB_PASSWORD}"
+   gunzip -c "${BACKUP_FILE}" | psql -h "${RESTORE_DB_HOST}" -p "${RESTORE_DB_PORT:-5432}" \
+       -U "${RESTORE_DB_USER}" -d "${RESTORE_DB_NAME}"
+   ```
+4. **Schema & Migration Verification**:
+   ```bash
+   alembic current
+   python -c "from api.database import engine; print('Connection verified successfully')"
+   ```
+5. **Data Sanity Check**:
+   ```bash
+   psql -h "${RESTORE_DB_HOST}" -U "${RESTORE_DB_USER}" -d "${RESTORE_DB_NAME}" -c \
+       "SELECT count(*) AS user_count FROM users; SELECT count(*) AS study_count FROM studies;"
+   ```
+6. **Restart Service & Verify Health**:
+   ```bash
+   curl -f https://<target-host>/healthz
+   ```
+
+---
+
+## Task 8: Synthetic Monitoring & Health Probes (UptimeRobot Specs)
+
+### Objective
+
+Continuous external uptime and latency monitoring to detect cold-boot degradation, container restarts, or unhandled exceptions across Staging and Production spaces.
+
+### Specification & Configuration
+
+- **Monitor Type**: HTTP(s) Monitor
+- **Target URL**:
+  - Production: `https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz`
+  - Staging: `https://bazahmedux-ahmedetap.hf.space/healthz`
+- **Monitoring Interval**: 5 minutes (300 seconds)
+- **HTTP Method**: GET
+- **Expected HTTP Status**: 200 OK
+- **Response Validation**: Response body must contain `"status":"ok"`
+- **Timeout**: 15 seconds (accommodates cold start wakeups on free/serverless containers)
+- **Alerting & Escalation**:
+  - Threshold: Trigger alert after 2 consecutive failed probes (10 minutes downtime).
+  - Channels: Platform Engineering webhook / Email alert to `ahmdelbaz28@gmail.com`.
+
+---
+
+## Task 9: GitHub Actions CI Gate Chain & Runner Standards (G-B)
+
+### Standard Runner Specification
+
+- **Approved Runner Image**: `ubuntu-latest` (resolves to standard GitHub-hosted Linux environment).
+- **Forbidden Image**: `ubuntu-24.04` (strictly forbidden; causes unassigned runner queue stalls and runner_id=0 failures in private repositories).
+
+### Canonical Gate Chain Pipeline
+
+| Stage | Gate | Tools / Commands | Failure Policy |
+|---|---|---|---|
+| 1 | **Lint** | `pnpm run lint` (`tsc --noEmit`, ESLint) | Fail-closed (Blocks PR) |
+| 2 | **TypeCheck** | `pnpm exec tsc --noEmit` | Fail-closed (Blocks PR) |
+| 3 | **Unit Tests** | `vitest`, `pytest` | Fail-closed (Blocks PR) |
+| 4 | **IaC Validation** | `helm lint`, `helm template`, `kubeconform`, `terraform fmt`, `terraform validate`, `tflint`, `tfsec` | Fail-closed (Blocks PR) |
+| 5 | **Security Scans** | Secret detection, Dependabot, Trivy container audit | Non-blocking advisory / Security Gate |
+| 6 | **Release Gate** | Byte-identical verification, live smoke acceptance | Mandatory before tag deployment |
 
 ---
 
@@ -567,3 +681,4 @@ Transactional emails (One-Time Passwords, password reset tokens, security notifi
 | 1.0 | 2026-07-08 | AI Assistant (V143) | Initial runbook — 3 operational tasks documented with step-by-step procedures, troubleshooting, and templates. |
 | 1.1 | 2026-11-22 | AI Assistant (Launch Closure Round 3) | Added Task 4: In-Memory Token Store & Multi-Replica Operations Runbook (P2-1). |
 | 1.2 | 2026-11-22 | AI Assistant (Launch Closure Round 4) | Added Task 5: Initial Administrator Bootstrap (F5) and Task 6: Resend Key Rotation & Domain Verification (F8). |
+| 1.3 | 2026-11-22 | AI Assistant (Launch Closure Round 5) | Added Task 7: Database Backup & Restore Drill, Task 8: UptimeRobot Specs, Task 9: CI Gate Chain & Runner Standards (G-B, G-E). |
