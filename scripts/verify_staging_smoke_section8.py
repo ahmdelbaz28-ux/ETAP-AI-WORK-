@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""
+scripts/verify_staging_smoke_section8.py — Automated runner for Section 8 Staging Smoke Checklist.
+"""
+
+import json
+import os
+import re
+import time
+import urllib.request
+import urllib.error
+from pathlib import Path
+import httpx
+
+BASE_URL = "https://bazahmedux-ahmedetap.hf.space"
+
+def main():
+    print(f"=== Running Section 8 Smoke Verification against {BASE_URL} ===\n")
+    client = httpx.Client(base_url=BASE_URL, timeout=30.0)
+
+    # 1. Healthz
+    r1 = client.get("/healthz")
+    print(f"[1] GET /healthz: status={r1.status_code}")
+    print(f"    Payload: {r1.text[:200]}")
+    assert r1.status_code == 200, f"Expected 200, got {r1.status_code}"
+
+    # 2. Version
+    r2 = client.get("/version")
+    print(f"[2] GET /version: status={r2.status_code}")
+    print(f"    Payload: {r2.text}")
+    assert r2.status_code == 200, f"Expected 200, got {r2.status_code}"
+    v_data = r2.json()
+    assert v_data.get("version") == "2.1.1", f"Expected version 2.1.1, got {v_data.get('version')}"
+    assert v_data.get("environment") == "staging", f"Expected environment staging, got {v_data.get('environment')}"
+
+    # 3. Landing page docs links
+    r3 = client.get("/")
+    print(f"[3] GET /: status={r3.status_code}")
+    html = r3.text
+    broken_docs = "href=_DOCS_PATH" in html or "href=_REDOC_PATH" in html
+    print(f"    Contains literal broken docs placeholder: {broken_docs}")
+    assert not broken_docs, "Landing page contains unformatted _DOCS_PATH placeholder!"
+    # Check that real links are rendered
+    assert 'href="/docs"' in html or 'href="/api/v1/docs"' in html, "Expected /docs link in landing page HTML"
+
+    # 4. CSRF Token & Anonymous Auth Loop
+    r_csrf = client.get("/api/v1/csrf/token")
+    print(f"[4a] GET /api/v1/csrf/token: status={r_csrf.status_code}")
+    csrf_data = r_csrf.json()
+    csrf_token = csrf_data.get("csrf_token")
+    assert csrf_token, "Missing csrf_token"
+    auth_headers = {
+        "x-csrf-token": csrf_token,
+        "Origin": BASE_URL,
+    }
+
+    test_user = f"smoke_user_{int(time.time())}"
+    test_email = f"{test_user}@example.com"
+    test_pass = "SecurePass123!@#"
+
+    # Register
+    r_reg = client.post(
+        "/api/v1/auth/register",
+        json={"username": test_user, "email": test_email, "password": test_pass},
+        headers=auth_headers,
+    )
+    print(f"[4b] POST /api/v1/auth/register: status={r_reg.status_code}")
+    assert r_reg.status_code in (200, 201), f"Register failed: {r_reg.text}"
+    reg_json = r_reg.json()
+    assert reg_json.get("role") == "viewer", f"Self-registered user must be viewer, got: {reg_json.get('role')}"
+
+    # Login
+    r_login = client.post(
+        "/api/v1/auth/token",
+        data={"username": test_user, "password": test_pass},
+        headers=auth_headers,
+    )
+    print(f"[4c] POST /api/v1/auth/token (login): status={r_login.status_code}")
+    assert r_login.status_code == 200, f"Login failed: {r_login.text}"
+    token_data = r_login.json()
+    access_token = token_data.get("access_token")
+    user_headers = {
+        **auth_headers,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    # /me
+    r_me = client.get("/api/v1/auth/me", headers=user_headers)
+    print(f"[4d] GET /api/v1/auth/me: status={r_me.status_code}, role={r_me.json().get('role')}")
+    assert r_me.status_code == 200
+
+    # Forgot password (anonymous)
+    r_forgot = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": test_email},
+        headers=auth_headers,
+    )
+    print(f"[4e] POST /api/v1/auth/forgot-password: status={r_forgot.status_code}")
+    assert r_forgot.status_code == 200, f"Forgot password failed with {r_forgot.status_code}: {r_forgot.text}"
+
+    # 5. OTP / Magic-link anonymous access (check not 401)
+    r_otp = client.post(
+        "/api/v1/auth/email-otp/send",
+        json={"email": test_email},
+        headers=auth_headers,
+    )
+    print(f"[5] POST /api/v1/auth/email-otp/send: status={r_otp.status_code}")
+    assert r_otp.status_code != 401, f"OTP returned 401: {r_otp.text}"
+
+    # 6. Viewer JWT restrictions on settings keys
+    r_set_key = client.post(
+        "/api/v1/settings/keys/openai",
+        json={"api_key": "sk-attempt"},
+        headers=user_headers,
+    )
+    print(f"[6a] POST /api/v1/settings/keys/openai (Viewer): status={r_set_key.status_code}")
+    assert r_set_key.status_code == 403, f"Expected 403 for viewer, got {r_set_key.status_code}"
+
+    r_get_keys = client.get("/api/v1/settings/keys", headers=user_headers)
+    print(f"[6b] GET /api/v1/settings/keys: status={r_get_keys.status_code}")
+    assert r_get_keys.status_code == 200, f"Expected 200, got {r_get_keys.status_code}"
+    # Verify no raw keys leaked
+    assert "sk-" not in r_get_keys.text
+
+    # 7. Webhook header override rejection
+    r_forged_hook = client.post(
+        "/api/v1/email/webhooks/resend",
+        content=json.dumps({"type": "email.delivered"}),
+        headers={
+            "Content-Type": "application/json",
+            "webhook-secret": "forged_secret",
+            "svix-id": "msg_forged",
+            "svix-timestamp": str(int(time.time())),
+            "svix-signature": "v1,forged_sig",
+        },
+    )
+    print(f"[7] POST /api/v1/email/webhooks/resend (forged): status={r_forged_hook.status_code}")
+    assert r_forged_hook.status_code in (401, 403), f"Forged webhook must be rejected, got {r_forged_hook.status_code}"
+
+    # 8. Catalog & Study run
+    r_agents = client.get("/api/v1/agents", headers=user_headers)
+    print(f"[8a] GET /api/v1/agents: status={r_agents.status_code}")
+    assert r_agents.status_code == 200
+    agents_list = r_agents.json()
+    print(f"    Available agents count: {len(agents_list)}")
+
+    # 9. Rate limiting
+    print("[9] Testing rate limiting burst...")
+    bursted_429 = False
+    for i in range(120):
+        rb = client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "burst@example.com"},
+            headers=auth_headers,
+        )
+        if rb.status_code == 429:
+            bursted_429 = True
+            print(f"    Encountered 429 at request #{i+1}, Retry-After={rb.headers.get('retry-after')}")
+            break
+
+    print(f"    Rate limit triggered: {bursted_429}")
+    assert bursted_429, "Rate limiter failed to trigger 429 on burst!"
+
+    print("\n✅ ALL SECTION 8 STAGING SMOKE CHECKS PASSED SUCCESSFULLY!")
+
+if __name__ == "__main__":
+    main()
