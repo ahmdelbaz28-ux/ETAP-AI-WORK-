@@ -116,7 +116,7 @@ ENV NUMBA_CACHE_DIR=/tmp/cache
 # Note: DATABASE_URL is not set here to avoid masking missing Space secrets at startup.
 
 # Environment mode (not a secret)
-ENV ENVIRONMENT=production
+ENV ENVIRONMENT=staging
 
 # Deployment topology: Redis is optional in single_replica and required in cluster/multi_replica
 ENV DEPLOYMENT_TOPOLOGY=single_replica

@@ -536,7 +536,14 @@ class APIKeyStore:
             conn.commit()
             conn.close()
 
-        logger.info("API key saved for provider '%s' (tenant=%s, user=%s, active=%s)", provider, eff_tenant, eff_user, is_active)
+        logger.warning(
+            "AUDIT: API key saved for provider '%s' (tenant=%s, user=%s, active=%s, is_platform=%s)",
+            provider,
+            eff_tenant,
+            eff_user,
+            is_active,
+            is_platform,
+        )
         return True
 
     def get_key(
@@ -663,7 +670,9 @@ class APIKeyStore:
             conn.close()
 
         if deleted:
-            logger.info("API key deleted for provider '%s' (tenant=%s, user=%s)", provider, eff_tenant, eff_user)
+            logger.warning("AUDIT: API key deleted for provider '%s' (tenant=%s, user=%s)", provider, eff_tenant, eff_user)
+        else:
+            logger.warning("AUDIT: API key delete attempted (not found) for provider '%s' (tenant=%s, user=%s)", provider, eff_tenant, eff_user)
         return deleted
 
     def set_active(

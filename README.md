@@ -270,9 +270,31 @@ vercel --prod   # Promote to production
 
 ### Backend → Hugging Face Space
 
-The HF Space uses Docker SDK (`app_port: 7860`). [`Dockerfile.hf`](Dockerfile.hf) builds the FastAPI image. Secrets are injected via the HF Space secrets panel.
+The HF Space uses Docker SDK (`app_port: 7860`). [`Dockerfile`](Dockerfile) builds the FastAPI image. Secrets are injected via the HF Space secrets panel.
 
-Required secrets: `OPENAI_API_KEY` · `DATABASE_URL` · `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` · `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGWATCH_API_KEY` · `SECRET_KEY`
+Required secrets: `OPENAI_API_KEY` · `DATABASE_URL` · `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` · `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGWATCH_API_KEY` · `SECRET_KEY` · `API_KEY_ENCRYPTION_KEY` · `RESEND_WEBHOOK_SECRET`
+
+### Initial Administrator Bootstrap (Out-of-Band)
+
+On a fresh database or deployment, open self-registration assigns the `viewer` role to prevent privilege escalation.
+To bootstrap the initial administrator account out-of-band:
+1. Configure Space secrets:
+   - `INITIAL_ADMIN_EMAIL`: The pre-authorized administrator email (e.g. `admin@example.com`).
+   - `INITIAL_ADMIN_TOKEN`: A secure high-entropy bootstrap token (e.g. `openssl rand -hex 32`).
+2. Register the initial administrator by passing the token in the request header:
+   ```bash
+   curl -X POST https://<your-space>.hf.space/api/v1/auth/register \
+     -H "Content-Type: application/json" \
+     -H "x-initial-admin-token: <INITIAL_ADMIN_TOKEN>" \
+     -d '{"username": "admin", "email": "<INITIAL_ADMIN_EMAIL>", "password": "<StrongPassword>"}'
+   ```
+Once an administrator exists, subsequent attempts to use `INITIAL_ADMIN_TOKEN` fail closed (HTTP 403 `Initial admin bootstrap is disabled: an administrator already exists`).
+
+### Environment Modes & Isolation
+
+- **Staging Space (`bazahmedux/AHMEDETAP`)**: Runs with `ENVIRONMENT=staging`. Dedicated staging Supabase database (`guunodspzhcxpmdwwyjv`) is strictly required via `STAGING_DATABASE_URL`. Interactive API documentation (`/docs`) is enabled.
+- **Production Space (`ahmdelbaz28/AhmedETAP-Platform`)**: Runs with `ENVIRONMENT=production`. Production Supabase database (`kuqwgxzkscqqftcrcuqe`) is required via `DATABASE_URL`. Interactive API documentation (`/docs`) is disabled (fail-closed).
+- **Public Auth Flow Endpoints**: `/api/v1/auth/forgot-password`, `/reset-password`, `/email-otp/*`, and `/magic-link/*` are accessible without an API key to allow self-service recovery, while remaining strictly rate-limited (≤5/min/IP).
 
 ### Database Migrations
 

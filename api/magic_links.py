@@ -41,7 +41,7 @@ try:
 except ImportError:
     from typing_extensions import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -489,6 +489,13 @@ async def invalidate_magic_links(
         )
 
     email_lower = email.lower()
+    # Authorization check: self-service OR admin override (mirroring api/email_otp.py)
+    if current_user.email.lower() != email_lower and current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot invalidate magic links for another user.",
+        )
+
     # SECURITY AUDIT 2026-08-02 (F-02 fix):
     # Previously this loop iterated `_records` while calling `_records.pop()`
     # inside the same loop — Python raises `RuntimeError: dictionary changed
