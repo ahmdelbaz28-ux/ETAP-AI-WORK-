@@ -414,6 +414,15 @@ async def submit_plan(
         {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
     )
 
+    # ── Gate 0: Authoritative tenant identity verification ──────────────────
+    effective_tenant = str(user.tenant_id or "").strip()
+    if not effective_tenant or effective_tenant.lower() == "default":
+        raise _http_error(
+            "INVALID_TENANT_IDENTITY",
+            "Authenticated user must have a valid non-default tenant_id for tool execution",
+            status.HTTP_403_FORBIDDEN,
+        )
+
     # ── Gate 1: hard-denied tools (independent of the policy table) ───────
     if (
         policy.get("deny_in_agent_exec")
@@ -489,6 +498,7 @@ async def submit_plan(
             query=str((plan.args or {}).get("goal", "")),
             system_context=(plan.args or {}).get("system"),
             agent_handle=canonical,
+            tenant_id=effective_tenant,
         )
         # Attach to plan for downstream use
         if historical:
@@ -565,6 +575,7 @@ async def submit_plan(
                 query=str(raw_args),
                 system_context=raw_args,
                 agent_handle=canonical,
+                tenant_id=effective_tenant,
             )
             if rag_results:
                 response_payload["historical_context"] = [r.to_dict() for r in rag_results]
@@ -1003,7 +1014,7 @@ async def _canonical_orchestrator_executor(
     req = ExecutionRequest(
         user_id=user_id,
         tenant_id=caller_tenant,
-        user_role=ctx.get("role") or ctx.get("user_role") or "engineer",
+        user_role=ctx.get("role") or ctx.get("user_role") or ("service_principal" if user_id.startswith("service_principal:") else ""),
         capability_id=capability_id,
         input={
             "system": system_data,

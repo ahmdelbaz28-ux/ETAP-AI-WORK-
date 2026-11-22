@@ -25,10 +25,14 @@ export const weatherTool = createTool({
   id: 'weather',
   description: 'Get current weather for a location',
   inputSchema: z.object({
-    location: z.string().describe('City name'),
+    location: z.string().max(200).describe('City name'),
   }),
   execute: async ({ location }) => {
-    return await getWeather(location);
+    // Weather is a PILOT capability that is NOT exposed on study endpoints and not approved for live execution.
+    // Deterministic fail-closed block: rejects before making any geocoding or external weather network calls.
+    throw new Error(
+      "PILOT_NOT_AUTHORIZED: Capability 'weather' is a PILOT capability and is not authorized for live execution."
+    );
   },
 });
 

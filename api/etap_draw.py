@@ -81,7 +81,7 @@ FLAG_KEY = "etap_rest_draw"
 
 def is_draw_enabled() -> bool:
     """Stored-flag gate. Default deny in EVERY environment.
-    
+
     Only the stored feature flag status is checked — no environment variable
     override. This ensures the high-risk ETAP draw path can only be enabled
     through the proper administrative flag management interface.

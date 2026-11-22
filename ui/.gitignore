@@ -32,7 +32,5 @@ dist-ssr
 # Playwright
 test-results/
 playwright-report/
-playwright-results.xml
-playwright-results.json
 e2e/.auth/
 

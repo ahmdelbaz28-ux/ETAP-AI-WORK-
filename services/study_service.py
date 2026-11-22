@@ -412,12 +412,13 @@ def execute_study_logic(  # NOSONAR
         or "service_principal:worker"
     )
 
+    default_role = "service_principal" if user_id.startswith("service_principal:") else str(getattr(payload, "user_role", "") or "").strip()
     if execution_request is None:
         execution_request = ExecutionRequest.from_study_request(
             study_request=payload,
             user_id=user_id,
             tenant_id=tenant_id,
-            user_role="engineer",
+            user_role=default_role,
             trace_id=trace_id,
         )
 

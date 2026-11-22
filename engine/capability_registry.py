@@ -185,6 +185,7 @@ class CapabilityRegistry:
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "ahmed_etap": "ahmed_etap_orchestration",
         }
 
     def register(self, cap: CapabilityDefinition) -> None:
@@ -196,6 +197,17 @@ class CapabilityRegistry:
             self._study_type_index[cap.study_type] = cap.capability_id
         if cap.agent_key:
             self._agent_key_index[cap.agent_key] = cap.capability_id
+
+    def unregister(self, capability_id: str) -> bool:
+        """Unregister a capability definition (useful for test isolation)."""
+        cap = self._capabilities.pop(capability_id, None)
+        if cap is None:
+            return False
+        if cap.study_type and self._study_type_index.get(cap.study_type) == capability_id:
+            del self._study_type_index[cap.study_type]
+        if cap.agent_key and self._agent_key_index.get(cap.agent_key) == capability_id:
+            del self._agent_key_index[cap.agent_key]
+        return True
 
     def get_capability_definition(self, capability_id: str) -> CapabilityDefinition:
         """Lookup capability definition by capability_id (or alias)."""
@@ -215,7 +227,8 @@ class CapabilityRegistry:
 
     def get_by_study_type(self, study_type: str) -> CapabilityDefinition | None:
         """Lookup capability definition by study type string."""
-        cap_id = self._study_type_index.get(study_type)
+        resolved = self._aliases.get(study_type, study_type)
+        cap_id = self._study_type_index.get(resolved)
         if cap_id:
             return self._capabilities[cap_id]
         return None
@@ -394,14 +407,14 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_system_data=(),
             agent_key="arc_flash",
             benchmark_status="VERIFIED_BENCHMARK",
-            standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps)",
-            validation_evidence="IEEE 1584-2018 Annex D Table D.1 published benchmark test cases (ST-1 through ST-5)",
+            standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps; NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)",
+            validation_evidence="Simplified empirical screening regression benchmark based on Annex D Table D.1 parameter ranges (ST-1 through ST-5 regression snapshots; NOT certified for full IEEE 1584-2018 PPE selection)",
             reference_cases=("ST-1", "ST-2", "ST-3", "ST-4", "ST-5"),
             production_supported=True,
             risk_class="high",
             version="1.0.0",
             lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Arc flash hazard and incident energy assessment per IEEE 1584-2018 Annex D screening model (point hazard analysis; no network topology required).",
+            description="Simplified educational arc flash hazard screening model based on IEEE 1584-2018 Annex D empirical equations. NOT certified for industrial arc flash labeling or PPE selection (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL).",
         )
     )
     registry.register(
@@ -700,6 +713,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             requires_system=False,
             required_params=(),
             agent_key="ahmed_etap",
+            feature_flag="ahmed_etap_orchestration",
             benchmark_status="PENDING",
             standards_scope="Autonomous Multi-Agent Power System Orchestration",
             validation_evidence="Multi-agent composite pipeline tests",
@@ -721,6 +735,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             requires_system=False,
             required_params=(),
             agent_key="optimization",
+            feature_flag="optimization",
             benchmark_status="PENDING",
             standards_scope="Metaheuristic Swarm Optimization (PSO filter design and placement)",
             validation_evidence="Optimization agent test suite",
@@ -924,6 +939,18 @@ def get_capability_registry() -> CapabilityRegistry:
         reg = CapabilityRegistry()
         _populate_canonical_registry(reg)
         _DEFAULT_REGISTRY = reg
+    return _DEFAULT_REGISTRY
+
+
+def reset_capability_registry() -> CapabilityRegistry:
+    """Reset the global singleton canonical capability registry to its default pristine state.
+
+    Enforces test isolation and prevents test pollution from transient registrations.
+    """
+    global _DEFAULT_REGISTRY
+    reg = CapabilityRegistry()
+    _populate_canonical_registry(reg)
+    _DEFAULT_REGISTRY = reg
     return _DEFAULT_REGISTRY
 
 

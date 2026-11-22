@@ -29,7 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._messages import MSG_INTERNAL_ERROR
 from api.database import get_db
-from api.dependencies import CurrentUser, get_api_key, get_optional_current_user_from_header
+from api.dependencies import (
+    CurrentUser,
+    get_api_key,
+    get_optional_current_user_from_header,
+    require_role,
+)
+from api.rate_limit import get_remote_address_proxy_aware, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -160,14 +166,24 @@ class AgentMetaResponse(BaseModel):
     provider: str = ""
 
 
+def _get_agent_model_provider(request: Request) -> tuple[str, str]:
+    """Return model and provider names.
+
+    Protects internal AI stack details from anonymous catalog visitors (P2-2),
+    while preserving detailed engine specifications for authenticated requests.
+    """
+    auth = request.headers.get("authorization", "").strip()
+    key = request.headers.get("x-api-key", "").strip()
+    if auth or key:
+        return "gpt-5.5", "openai"
+    return "cloud-standard", "platform"
+
+
 @router.get("")
 @router.get("/", include_in_schema=False)
-@router.get("/info", include_in_schema=False)
+@limiter.limit("60/minute", key_func=get_remote_address_proxy_aware)
 async def get_agents_list(
     request: Request,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
 ):
     """Return the full list of all 25 agents for frontend administration.
 
@@ -182,6 +198,7 @@ async def get_agents_list(
         # Enrich the shared AGENTS list with capabilities + model + provider
         # metadata so the frontend administration panel can display it.
         capability_map = AGENT_CAPABILITY_MAP
+        model_name, provider_name = _get_agent_model_provider(request)
         agents_list = []
         for a in AGENTS:
             agents_list.append(
@@ -192,8 +209,8 @@ async def get_agents_list(
                     "standard": a.get("standard", ""),
                     "status": a.get("status", "active"),
                     "capabilities": capability_map.get(a["id"], []),
-                    "model": "gpt-5.5",
-                    "provider": "openai",
+                    "model": model_name,
+                    "provider": provider_name,
                 }
             )
 
@@ -311,61 +328,6 @@ async def list_mcp_servers(
         )
 
 
-@router.get("/{agent_id}")
-async def get_agent_by_id(
-    agent_id: str,
-    request: Request,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-):
-    """Return metadata for a specific agent by ID."""
-    trace_id = getattr(request.state, "trace_id", "unknown")
-    try:
-        from api.shared_handlers import AGENTS
-
-        # Find agent by ID
-        agent = None
-        for a in AGENTS:
-            if a["id"] == agent_id:
-                agent = a
-                break
-        if agent is None:
-            return JSONResponse(
-                status_code=404,
-                content={"success": False, "error": "Agent not found", "trace_id": trace_id},
-            )
-
-        # Capability map (same as get_agents_list)
-        capability_map = AGENT_CAPABILITY_MAP
-
-        return JSONResponse(
-            content={
-                "success": True,
-                "agent": {
-                    "id": agent["id"],
-                    "name": agent["name"],
-                    "description": agent.get("description", ""),
-                    "standard": agent.get("standard", ""),
-                    "status": agent.get("status", "active"),
-                    "capabilities": capability_map.get(agent["id"], []),
-                    "model": "gpt-5.5",
-                    "provider": "openai",
-                },
-                "trace_id": trace_id,
-            }
-        )
-    except Exception as e:
-        from logging import getLogger
-
-        logger = getLogger("engineering_service")
-        logger.exception("get_agent_by_id_failed error=%s", str(e), extra={"trace_id": trace_id})
-        return JSONResponse(
-            status_code=500,
-            content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
-        )
-
-
 @router.get("/info")
 async def get_agents_info(
     request: Request,
@@ -406,6 +368,60 @@ async def get_agents_info(
 
         logger = getLogger("engineering_service")
         logger.exception("agents_info_failed error=%s", str(e), extra={"trace_id": trace_id})
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
+        )
+
+
+@router.get("/{agent_id}")
+@limiter.limit("60/minute", key_func=get_remote_address_proxy_aware)
+async def get_agent_by_id(
+    agent_id: str,
+    request: Request,
+):
+    """Return metadata for a specific agent by ID."""
+    trace_id = getattr(request.state, "trace_id", "unknown")
+    try:
+        from api.shared_handlers import AGENTS
+
+        # Find agent by ID
+        agent = None
+        for a in AGENTS:
+            if a["id"] == agent_id:
+                agent = a
+                break
+        if agent is None:
+            return JSONResponse(
+                status_code=404,
+                content={"success": False, "error": "Agent not found", "trace_id": trace_id},
+            )
+
+        # Capability map (same as get_agents_list)
+        capability_map = AGENT_CAPABILITY_MAP
+        model_name, provider_name = _get_agent_model_provider(request)
+
+        return JSONResponse(
+            content={
+                "success": True,
+                "agent": {
+                    "id": agent["id"],
+                    "name": agent["name"],
+                    "description": agent.get("description", ""),
+                    "standard": agent.get("standard", ""),
+                    "status": agent.get("status", "active"),
+                    "capabilities": capability_map.get(agent["id"], []),
+                    "model": model_name,
+                    "provider": provider_name,
+                },
+                "trace_id": trace_id,
+            }
+        )
+    except Exception as e:
+        from logging import getLogger
+
+        logger = getLogger("engineering_service")
+        logger.exception("get_agent_by_id_failed error=%s", str(e), extra={"trace_id": trace_id})
         return JSONResponse(
             status_code=500,
             content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
@@ -819,9 +835,9 @@ def _get_life_safety_status() -> dict:
 async def etap_gui_activate_kill_switch(
     request: Request,
     reason: str = "manual_api_call",
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(
+        require_role("admin", "engineer", "safety_officer", "checker")
+    ),
 ):
     """🚨 EMERGENCY STOP — Activate the CUA kill switch.
 
@@ -856,9 +872,7 @@ async def etap_gui_activate_kill_switch(
 
 @router.post("/etap-gui/kill-switch/deactivate", tags=["Agents", "Safety"])
 async def etap_gui_deactivate_kill_switch(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin")),
 ):
     """Deactivate the CUA kill switch.
 
@@ -884,9 +898,7 @@ async def etap_gui_deactivate_kill_switch(
 
 @router.get("/etap-gui/safety/health", tags=["Agents", "Safety"])
 async def etap_gui_safety_health(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "safety_officer", "checker", "engineer", "auditor")),
 ):
     """Get the life safety system status.
 
@@ -904,9 +916,7 @@ async def etap_gui_safety_health(
 
 @router.get("/etap-gui/safety/audit/verify", tags=["Agents", "Safety"])
 async def etap_gui_safety_audit_verify(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer", "checker")),
 ):
     """Verify the integrity of the tamper-evident audit log.
 
@@ -940,9 +950,7 @@ async def etap_gui_safety_audit_verify(
 
 @router.get("/etap-gui/siem/health", tags=["Agents", "Safety"])
 async def etap_gui_siem_health(
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
 ):
     """Get the SIEM Syslog forwarder status.
 
@@ -957,9 +965,7 @@ async def etap_gui_siem_health(
 @router.get("/etap-gui/siem/events", tags=["Agents", "Safety"])
 async def etap_gui_siem_events(
     limit: int = 50,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    current_user: CurrentUser = Depends(require_role("admin", "auditor", "safety_officer")),
 ):
     """Read recent SIEM events from the logging-only JSONL file.
 

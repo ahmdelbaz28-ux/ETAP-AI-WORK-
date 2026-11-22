@@ -65,6 +65,13 @@ jobs:
     timeout-minutes: 15
     env:
       IS_STRICT: ${{ (github.event_name == 'schedule' || github.event.inputs.deep == 'true') && 'true' || 'false' }}
+    outputs:
+      langwatch_status: ${{ steps.langwatch.outputs.status }}
+      langwatch_detail: ${{ steps.langwatch.outputs.detail }}
+      smithery_status: ${{ steps.smithery.outputs.status }}
+      smithery_detail: ${{ steps.smithery.outputs.detail }}
+      all_services_healthy: ${{ steps.summary.outputs.all_services_healthy }}
+      overall_verdict: ${{ steps.summary.outputs.overall_verdict }}
 
     steps:
       - name: 📥 Checkout code
@@ -330,17 +337,20 @@ jobs:
           fi
 
       # ─────────────────────────────────────────────────────────────────────
-      # 6. LangWatch — LLM monitoring
+      # 6. LangWatch — LLM monitoring (Auxiliary Integration)
       # ─────────────────────────────────────────────────────────────────────
       - name: 📈 Test 6 — LangWatch connectivity
+        id: langwatch
         env:
           LANGWATCH_API_KEY: ${{ secrets.LANGWATCH_API_KEY }}
         run: |
           set -e
-          echo "── Test 6: LangWatch ──"
+          echo "── Test 6: LangWatch (Auxiliary Integration) ──"
 
           if [ -z "$LANGWATCH_API_KEY" ]; then
             echo "  ⚠️ LANGWATCH_API_KEY not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
+            echo "detail=Credential not set" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -350,25 +360,35 @@ jobs:
           echo "  /api/experiments: HTTP $STATUS"
           if [ "$STATUS" = "200" ]; then
             echo "  ✅ LangWatch reachable"
-          elif [ "$STATUS" = "401" ]; then
-            echo "  ❌ LangWatch API key invalid (401)"
-            exit 1
+            echo "status=HEALTHY" >> "$GITHUB_OUTPUT"
+            echo "detail=HTTP 200 OK" >> "$GITHUB_OUTPUT"
+          elif [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ]; then
+            echo "::warning::LangWatch authentication failed (HTTP $STATUS) — auxiliary integration is DEGRADED. LANGWATCH_API_KEY in repository secrets requires rotation by owner."
+            echo "  ⚠️ LangWatch authentication failed (HTTP $STATUS) — auxiliary integration is DEGRADED (non-blocking)"
+            echo "status=DEGRADED" >> "$GITHUB_OUTPUT"
+            echo "detail=HTTP $STATUS (invalid/expired credentials)" >> "$GITHUB_OUTPUT"
           else
-            echo "  ⚠️ LangWatch returned HTTP $STATUS — non-blocking"
+            echo "::warning::LangWatch returned HTTP $STATUS — auxiliary integration is DEGRADED"
+            echo "  ⚠️ LangWatch returned HTTP $STATUS — auxiliary integration is DEGRADED (non-blocking)"
+            echo "status=DEGRADED" >> "$GITHUB_OUTPUT"
+            echo "detail=HTTP $STATUS" >> "$GITHUB_OUTPUT"
           fi
 
       # ─────────────────────────────────────────────────────────────────────
-      # 7. Smithery — MCP registry
+      # 7. Smithery — MCP registry (Auxiliary Integration)
       # ─────────────────────────────────────────────────────────────────────
-      - name: Test 7 -- Smithery registry
+      - name: 🔧 Test 7 — Smithery registry
+        id: smithery
         env:
           SMITHERY_API_KEY: ${{ secrets.SMITHERY_API_KEY }}
         run: |
           set -e
-          echo "-- Test 7: Smithery --"
+          echo "── Test 7: Smithery (Auxiliary Integration) ──"
 
           if [ -z "$SMITHERY_API_KEY" ]; then
-            echo "  SMITHERY_API_KEY not set -- skipping"
+            echo "  ⚠️ SMITHERY_API_KEY not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
+            echo "detail=Credential not set" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -378,34 +398,76 @@ jobs:
           echo "  /servers: HTTP $STATUS"
           if [ "$STATUS" = "200" ]; then
             COUNT=$(python3 -c "import json; print(len(json.load(open('/tmp/sm.json')).get('servers',[])))" 2>/dev/null || echo "?")
-            echo "  Smithery reachable -- $COUNT servers listed"
+            echo "  ✅ Smithery reachable — $COUNT servers listed"
+            echo "status=HEALTHY" >> "$GITHUB_OUTPUT"
+            echo "detail=HTTP 200 ($COUNT servers)" >> "$GITHUB_OUTPUT"
           else
-            echo "  Smithery returned HTTP $STATUS -- non-blocking (integration retries at runtime)"
+            echo "::warning::Smithery returned HTTP $STATUS — auxiliary integration is DEGRADED (retries at runtime)"
+            echo "  ⚠️ Smithery returned HTTP $STATUS — auxiliary integration is DEGRADED (non-blocking)"
+            echo "status=DEGRADED" >> "$GITHUB_OUTPUT"
+            echo "detail=HTTP $STATUS" >> "$GITHUB_OUTPUT"
           fi
 
       # ─────────────────────────────────────────────────────────────────────
-      # Summary
+      # Summary & Verdict Synthesis
       # ─────────────────────────────────────────────────────────────────────
       - name: 📝 Generate summary
+        id: summary
         if: always()
         run: |
+          LW_STATUS="${{ steps.langwatch.outputs.status || 'UNKNOWN' }}"
+          LW_DETAIL="${{ steps.langwatch.outputs.detail || 'Not evaluated' }}"
+          SM_STATUS="${{ steps.smithery.outputs.status || 'UNKNOWN' }}"
+          SM_DETAIL="${{ steps.smithery.outputs.detail || 'Not evaluated' }}"
+
+          if [ "$LW_STATUS" = "HEALTHY" ] && [ "$SM_STATUS" = "HEALTHY" ]; then
+            ALL_HEALTHY="true"
+            OVERALL_VERDICT="HEALTHY"
+          elif [ "$LW_STATUS" = "DEGRADED" ] || [ "$SM_STATUS" = "DEGRADED" ] || [ "$LW_STATUS" = "SKIPPED" ] || [ "$SM_STATUS" = "SKIPPED" ]; then
+            ALL_HEALTHY="false"
+            OVERALL_VERDICT="OPERATIONAL_WITH_WARNINGS"
+          else
+            ALL_HEALTHY="false"
+            OVERALL_VERDICT="DEGRADED"
+          fi
+
+          echo "all_services_healthy=$ALL_HEALTHY" >> "$GITHUB_OUTPUT"
+          echo "overall_verdict=$OVERALL_VERDICT" >> "$GITHUB_OUTPUT"
+
           {
             echo "### 🌐 Cross-Service Integration Health"
             echo ""
             echo "**Trigger:** ${{ github.event_name }}"
             echo "**Commit:** \`$GITHUB_SHA\`"
+            echo "**Verdict:** \`$OVERALL_VERDICT\` (All services healthy: \`$ALL_HEALTHY\`)"
             echo ""
-            echo "| Service | Endpoint | Status |"
-            echo "|---------|----------|--------|"
-            echo "| HuggingFace Space | $HF_SPACE_URL/health | ✅ verified |"
-            echo "| Vercel | api.vercel.com/v6/deployments | ✅ verified |"
-            echo "| Supabase | \$SUPABASE_URL/rest/v1/ | ✅ verified |"
-            echo "| Neo4j | \$NEO4J_URI (RETURN 1) | ✅ verified |"
-            echo "| Langfuse | cloud.langfuse.com/api/public/health | ✅ verified |"
-            echo "| LangWatch | app.langwatch.ai/api/experiments | ✅ verified |"
-            echo "| Smithery | api.smithery.ai/servers | ✅ verified |"
+            echo "| Service | Endpoint | Classification | Status Detail |"
+            echo "|---------|----------|----------------|---------------|"
+            echo "| HuggingFace Space | $HF_SPACE_URL/health | Mandatory | ✅ verified |"
+            echo "| Vercel | api.vercel.com/v6/deployments | Mandatory | ✅ verified |"
+            echo "| Supabase | \$SUPABASE_URL/rest/v1/ | Mandatory | ✅ verified |"
+            echo "| Neo4j | \$NEO4J_URI (RETURN 1) | Mandatory | ✅ verified |"
+            echo "| Langfuse | cloud.langfuse.com/api/public/health | Mandatory | ✅ verified |"
+            if [ "$LW_STATUS" = "HEALTHY" ]; then
+              echo "| LangWatch | app.langwatch.ai/api/experiments | Auxiliary | ✅ verified ($LW_DETAIL) |"
+            elif [ "$LW_STATUS" = "DEGRADED" ]; then
+              echo "| LangWatch | app.langwatch.ai/api/experiments | Auxiliary | ⚠️ degraded ($LW_DETAIL) |"
+            else
+              echo "| LangWatch | app.langwatch.ai/api/experiments | Auxiliary | ⚪ skipped ($LW_DETAIL) |"
+            fi
+            if [ "$SM_STATUS" = "HEALTHY" ]; then
+              echo "| Smithery | api.smithery.ai/servers | Auxiliary | ✅ verified ($SM_DETAIL) |"
+            elif [ "$SM_STATUS" = "DEGRADED" ]; then
+              echo "| Smithery | api.smithery.ai/servers | Auxiliary | ⚠️ degraded ($SM_DETAIL) |"
+            else
+              echo "| Smithery | api.smithery.ai/servers | Auxiliary | ⚪ skipped ($SM_DETAIL) |"
+            fi
             echo ""
-            echo "All services responded successfully. If any service failed, the workflow exits non-zero."
+            if [ "$ALL_HEALTHY" = "true" ]; then
+              echo "✅ **All external services responded successfully.**"
+            else
+              echo "⚠️ **Core mandatory services operational. Auxiliary services reported warnings/degraded status above.**"
+            fi
           } >> $GITHUB_STEP_SUMMARY
 
   notify-on-failure:
@@ -430,13 +492,13 @@ jobs:
               `**Time:** ${new Date().toISOString()}`,
               `**Commit:** ${context.payload.after || context.sha}`,
               ``,
-              `One or more external services failed the integration smoke test.`,
+              `One or more mandatory external services failed the integration smoke test.`,
               `See the workflow run for details:`,
               ``,
               `${context.payload.repository.html_url}/actions/runs/${context.runId}`,
               ``,
               `**Action items:**`,
-              `1. Check the failing service's dashboard (Supabase / Neo4j / Langfuse / etc.)`,
+              `1. Check the failing service's dashboard (Supabase / Neo4j / Langfuse / HF Space / Vercel)`,
               `2. Verify the corresponding secret hasn't expired`,
               `3. Re-run this workflow manually once the service is healthy`,
               `4. Close this issue once verified`,
@@ -497,19 +559,24 @@ jobs:
 
             const existing = issues.data.find(i => i.title === title);
             if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body: `✅ **All external services are healthy.** Integration smoke tests passed successfully in workflow run [${context.runId}](${context.payload.repository.html_url}/actions/runs/${context.runId}) on commit \`${context.sha}\`.\n\nClosing issue automatically.`,
-              });
-              await github.rest.issues.update({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                state: 'closed',
-                state_reason: 'completed',
-              });
-              core.info(`Successfully closed issue #${existing.number}`);
+              const allHealthy = "${{ needs.integration-smoke.outputs.all_services_healthy }}" === "true";
+              if (allHealthy) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  body: `✅ **All external services are healthy.** Integration smoke tests passed successfully in workflow run [${context.runId}](${context.payload.repository.html_url}/actions/runs/${context.runId}) on commit \`${context.sha}\`.\n\nClosing issue automatically.`,
+                });
+                await github.rest.issues.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  state: 'closed',
+                  state_reason: 'completed',
+                });
+                core.info(`Successfully closed issue #${existing.number}`);
+              } else {
+                core.info(`Issue #${existing.number} remains OPEN: core mandatory services are operational, but auxiliary integrations are DEGRADED (Owner action required).`);
+              }
             }
 

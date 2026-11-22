@@ -46,8 +46,8 @@ from api.dependencies import get_api_key
 # fall through to a `critical` default.
 TOOL_POLICIES: dict[str, dict[str, Any]] = {
     "weather-tool": {
-        "classification": "read",
-        "deny_in_agent_exec": False,
+        "classification": "critical",
+        "deny_in_agent_exec": True,
     },
     "run_python": {
         "classification": "mutating",

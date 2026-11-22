@@ -1,0 +1,6 @@
+<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="72.439779">
+<testsuite name="customer-journey.spec.ts" timestamp="2026-11-09T14:20:47.053Z" hostname="chromium" tests="1" failures="0" skipped="0" time="70.772" errors="0">
+<testcase name="Real Customer Journey (Staging Acceptance) › full customer engineering journey: login -&gt; chat stream -&gt; study run -&gt; arc flash disclaimer" classname="customer-journey.spec.ts" time="70.772">
+</testcase>
+</testsuite>
+</testsuites>

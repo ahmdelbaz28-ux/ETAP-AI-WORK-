@@ -891,7 +891,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
           label: v.label || `Revision ${v.version_number}`,
           timestamp: v.created_at ? new Date(v.created_at).toLocaleTimeString() : "Recent",
           author: v.created_by || "System",
-          diffSummary: v.diff_summary || "Certified study execution snapshot.",
+          diffSummary: v.diff_summary || "Study execution snapshot.",
           parameters: (v.config_snapshot as Record<string, unknown>) || {
             tolerance: 1e-5,
             max_iterations: 50,
@@ -1197,7 +1197,7 @@ function ExportHistoryTab() {
   return (
     <div className="space-y-3 text-xs font-sans" data-testid="result-viewer-tab-history">
       <div className="text-[11px] text-[var(--text-tertiary)]">
-        Archived calculation deliverables and certified export packages for this project.{" "}
+        Archived calculation deliverables and export packages for this project.{" "}
         {loading && "(updating...)"}
       </div>
       <div className="rounded-xl border border-[var(--border-primary)] overflow-hidden bg-[var(--bg-card)]">

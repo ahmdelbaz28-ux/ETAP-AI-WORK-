@@ -12,23 +12,100 @@ import subprocess
 import sys
 from pathlib import Path
 
-HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN", "")
+HF_TOKEN = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or os.environ.get("STAGING_HF_TOKEN", "")
+if HF_TOKEN and HF_TOKEN.startswith("vault:"):
+    HF_TOKEN = ""
 if not HF_TOKEN and len(sys.argv) > 1 and sys.argv[1].startswith("hf_"):
     HF_TOKEN = sys.argv[1]
 if not HF_TOKEN:
-    # Attempt to read from .env if present
-    env_file = Path(__file__).resolve().parent.parent / ".env"
-    if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if line.startswith("HF_TOKEN="):
-                HF_TOKEN = line.split("=", 1)[1].strip().strip('"').strip("'")
+    # Attempt to read from .env or .env.staging if present
+    repo_root = Path(__file__).resolve().parent.parent
+    for env_name in [".env", ".env.staging", ".env.local"]:
+        env_file = repo_root / env_name
+        if env_file.exists():
+            for line in env_file.read_text(encoding="utf-8").splitlines():
+                if line.startswith("HF_TOKEN=") or line.startswith("STAGING_HF_TOKEN="):
+                    cand = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    if cand and not cand.startswith("vault:"):
+                        HF_TOKEN = cand
+                        break
+            if HF_TOKEN:
                 break
 
+if not HF_TOKEN:
+    # Fallback to git credential manager
+    try:
+        p = subprocess.run(
+            ["git", "credential", "fill"],
+            input="protocol=https\nhost=huggingface.co\n\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        for line in p.stdout.splitlines():
+            if line.startswith("password="):
+                HF_TOKEN = line.split("=", 1)[1].strip()
+                break
+    except Exception:
+        pass
+
 SPACE_REPO = "ahmdelbaz28/AhmedETAP-Platform"
-REMOTE_URL = f"https://ahmdelbaz28:{HF_TOKEN}@huggingface.co/spaces/{SPACE_REPO}"
+CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
 
 
+import json
 import stat
+import tempfile
+import urllib.request
+
+
+def _get_hf_username(token: str, default: str = "bazahmedux") -> str:
+    try:
+        req = urllib.request.Request(
+            "https://huggingface.co/api/whoami-v2",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+            return data.get("name") or default
+    except Exception:
+        return default
+
+
+def _create_credential_helper_environment(token: str, username: str | None = None) -> tuple[Path, dict[str, str], list[str]]:
+    if not username:
+        username = _get_hf_username(token)
+    temp_dir = Path(tempfile.mkdtemp(prefix="hf_helper_"))
+
+    env = os.environ.copy()
+    env["__HF_DEPLOY_TOKEN__"] = token
+
+    if sys.platform == "win32":
+        bat_script = temp_dir / "git_helper.bat"
+        bat_script.write_text(
+            "@echo off\n"
+            'if "%1"=="get" (\n'
+            f"    echo username={username}\n"
+            "    echo password=%__HF_DEPLOY_TOKEN__%\n"
+            ")\n",
+            encoding="utf-8",
+        )
+        helper_path = str(bat_script).replace("\\", "/")
+    else:
+        sh_script = temp_dir / "git_helper.sh"
+        sh_script.write_text(
+            "#!/bin/sh\n"
+            'if [ "$1" = "get" ]; then\n'
+            f"    echo username={username}\n"
+            '    echo password="$__HF_DEPLOY_TOKEN__"\n'
+            "fi\n",
+            encoding="utf-8",
+        )
+        sh_script.chmod(0o700)
+        helper_path = str(sh_script)
+
+    git_args = ["-c", "credential.helper=", "-c", f"credential.helper={helper_path}"]
+    return temp_dir, env, git_args, helper_path
 
 
 def _on_rm_error(*args):
@@ -126,11 +203,13 @@ def main() -> int:
         "adms_control",
         "contracts",
         "copilot",
+        "config",
         "etap_integration",
         "scripts",
         "scada_model",
         "scada_protocols",
         "data",
+        "ui-dist",
     ]
 
     for d in dirs_to_copy:
@@ -159,34 +238,74 @@ def main() -> int:
     shutil.copytree(repo_root / "ui" / "dist", stage_dir / "ui-dist", dirs_exist_ok=True)
     print("Staged UI build: ui-dist/ successfully copied.")
 
-    # 6) Git commit & push
+    # 6) Git clone, commit & push (compliant with HF Space branch protection)
     print("\nPreparing git push to Hugging Face...")
-    subprocess.run(["git", "init"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "config", "user.name", "AhmedETAP CD"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "config", "user.email", "ahmdelbaz28@gmail.com"], cwd=stage_dir, check=True)
-    subprocess.run(["git", "add", "."], cwd=stage_dir, check=True)
-    subprocess.run(
-        ["git", "commit", "-m", f"deploy: release {commit_sha[:9]} from GitHub main"],
-        cwd=stage_dir,
-        check=True,
-    )
+    clone_dir = repo_root / "scratch" / "hf_prod_clone"
+    if clone_dir.exists():
+        shutil.rmtree(clone_dir, onerror=_on_rm_error)
+    clone_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
-    push_res = subprocess.run(
-        ["git", "push", REMOTE_URL, "HEAD:main", "--force"],
-        cwd=stage_dir,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    helper_dir, git_env, git_args, helper_path = _create_credential_helper_environment(HF_TOKEN)
+    try:
+        print(f"Cloning existing Space repo: {SPACE_REPO}...")
+        clone_res = subprocess.run(
+            ["git", *git_args, "clone", "--depth", "1", CLEAN_REMOTE_URL, str(clone_dir)],
+            env=git_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if clone_res.returncode != 0:
+            safe_err = clone_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else clone_res.stderr
+            sys.stderr.write(f"::error::Git clone from Hugging Face failed: {safe_err}\n")
+            return clone_res.returncode
 
-    if push_res.returncode != 0:
-        sys.stderr.write(f"::error::Git push to Hugging Face failed: {push_res.stderr}\n")
-        return push_res.returncode
+        # Copy all staged files into clone_dir (except .git)
+        for item in stage_dir.iterdir():
+            dest = clone_dir / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, dirs_exist_ok=True)
+            else:
+                shutil.copy2(item, dest)
 
-    print(push_res.stdout)
-    print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
-    return 0
+        subprocess.run(["git", "-C", str(clone_dir), "config", "credential.helper", ""], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "config", "--add", "credential.helper", helper_path], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "config", "user.name", "AhmedETAP CD"], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "config", "user.email", "ahmdelbaz28@gmail.com"], check=True)
+        subprocess.run(["git", "-C", str(clone_dir), "add", "-A"], check=True)
+
+        status_res = subprocess.run(["git", "-C", str(clone_dir), "status", "--porcelain"], capture_output=True, text=True, check=True)
+        if not status_res.stdout.strip():
+            print(f"[SUCCESS] Hugging Face Space ({SPACE_REPO}) is already up to date with {commit_sha[:9]}!")
+            return 0
+
+        subprocess.run(
+            ["git", "-C", str(clone_dir), "commit", "-m", f"deploy(prod): release {commit_sha[:9]} (v2.2.0)"],
+            check=True,
+        )
+
+        print(f"Pushing to Hugging Face Space ({SPACE_REPO})...")
+        push_res = subprocess.run(
+            ["git", *git_args, "-C", str(clone_dir), "push", "origin", "main"],
+            env=git_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        if push_res.returncode != 0:
+            safe_err = push_res.stderr.replace(HF_TOKEN, "[REDACTED]") if HF_TOKEN else push_res.stderr
+            sys.stderr.write(f"::error::Git push to Hugging Face failed: {safe_err}\n")
+            return push_res.returncode
+
+        print(push_res.stdout)
+        print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
+        return 0
+    finally:
+        if helper_dir.exists():
+            shutil.rmtree(helper_dir, onerror=_on_rm_error)
+        if clone_dir.exists():
+            shutil.rmtree(clone_dir, onerror=_on_rm_error)
 
 
 if __name__ == "__main__":

@@ -102,6 +102,7 @@ JOB_PROGRESS_PHASES = ("parsing", "solving", "validating")
 # ─── Ticket configuration ──────────────────────────────────────────────────
 WS_TICKET_TTL_SECONDS = 60  # requirement: tickets live for one minute
 _MAX_CONSUMED_TRACKED = 4096  # self-prune threshold for consumed-ticket map
+DUAL_CONTROL_PURPOSE = "dual-control-approval"
 
 
 @dataclass
@@ -325,20 +326,29 @@ _consumed_tickets: Dict[str, float] = {}
 
 
 def issue_ws_ticket(
-    session_id: str, user_id: str, ttl_seconds: int = WS_TICKET_TTL_SECONDS
+    session_id: str,
+    user_id: str,
+    ttl_seconds: int = WS_TICKET_TTL_SECONDS,
+    role: Optional[str] = None,
+    tenant_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Mint a short-lived, single-use, HMAC-signed WebSocket ticket.
 
     Returns ``{"ticket", "expires_at", "ttl_seconds"}``.
     """
     expires_at = datetime.now(UTC) + timedelta(seconds=ttl_seconds)
+    data: Dict[str, Any] = {
+        "tid": uuid.uuid4().hex,
+        "sid": session_id,
+        "uid": user_id,
+        "exp": expires_at.timestamp(),
+    }
+    if role:
+        data["role"] = str(role)
+    if tenant_id:
+        data["tenant_id"] = str(tenant_id)
     payload_compact = json.dumps(
-        {
-            "tid": uuid.uuid4().hex,
-            "sid": session_id,
-            "uid": user_id,
-            "exp": expires_at.timestamp(),
-        },
+        data,
         separators=(",", ":"),
         sort_keys=True,
     )
@@ -400,7 +410,92 @@ def consume_ws_ticket(ticket: str, session_id: str) -> Optional[Dict[str, str]]:
         return None
 
     _consumed_tickets[tid] = exp
-    return {"session_id": sid, "user_id": uid}
+    res: Dict[str, str] = {"session_id": sid, "user_id": uid}
+    if "role" in claims:
+        res["role"] = str(claims["role"])
+    if "tenant_id" in claims:
+        res["tenant_id"] = str(claims["tenant_id"])
+    return res
+
+
+def issue_dual_control_ticket(
+    user_id: str,
+    tenant_id: str,
+    role: str,
+    ttl_seconds: int = WS_TICKET_TTL_SECONDS,
+) -> Dict[str, Any]:
+    """Mint a short-lived, single-use, HMAC-signed WebSocket ticket dedicated to dual-control approval.
+
+    Returns ``{"ticket", "expires_at", "ttl_seconds"}``.
+    """
+    if not tenant_id or str(tenant_id).strip().lower() == "default":
+        raise ValueError("Valid non-default tenant_id is required for dual-control ticket")
+    if not role or role not in ("admin", "engineer", "checker"):
+        raise ValueError(f"Role '{role}' is not authorized for dual-control approval")
+
+    expires_at = datetime.now(UTC) + timedelta(seconds=ttl_seconds)
+    data: Dict[str, Any] = {
+        "tid": uuid.uuid4().hex,
+        "purpose": DUAL_CONTROL_PURPOSE,
+        "uid": str(user_id),
+        "tenant_id": str(tenant_id).strip(),
+        "role": str(role).strip(),
+        "exp": expires_at.timestamp(),
+    }
+    payload_compact = json.dumps(data, separators=(",", ":"), sort_keys=True)
+    token = (
+        base64.urlsafe_b64encode(payload_compact.encode()).decode().rstrip("=")
+        + "."
+        + _sign(payload_compact)
+    )
+    return {
+        "ticket": token,
+        "expires_at": expires_at.isoformat(),
+        "ttl_seconds": ttl_seconds,
+    }
+
+
+def consume_dual_control_ticket(ticket: str) -> Optional[Dict[str, str]]:
+    """Validate and burn a dual-control ticket (single-use, cryptographic binding).
+
+    Returns ``{"user_id", "tenant_id", "role", "purpose"}`` on success, or ``None``
+    if expired, burned, purpose mismatch, invalid role, or missing/default tenant.
+    """
+    now = time.time()
+    _prune_expired_tickets(now)
+
+    claims = _decode_and_verify_ticket_payload(ticket)
+    if not claims:
+        return None
+
+    try:
+        tid = str(claims["tid"])
+        purpose = str(claims.get("purpose", ""))
+        uid = str(claims["uid"])
+        tenant_id = str(claims.get("tenant_id", "")).strip()
+        role = str(claims.get("role", "")).strip()
+        exp = float(claims["exp"])
+    except (KeyError, ValueError, TypeError):
+        return None
+
+    if (
+        exp <= now
+        or tid in _consumed_tickets
+        or purpose != DUAL_CONTROL_PURPOSE
+        or not uid
+        or not tenant_id
+        or tenant_id.lower() == "default"
+        or role not in ("admin", "engineer", "checker")
+    ):
+        return None
+
+    _consumed_tickets[tid] = exp
+    return {
+        "user_id": uid,
+        "tenant_id": tenant_id,
+        "role": role,
+        "purpose": purpose,
+    }
 
 
 def reset_ws_tickets() -> None:
@@ -452,6 +547,44 @@ async def create_ws_ticket(
         issued["ttl_seconds"],
     )
     return issued
+
+
+@router.post(
+    "/api/v1/dual-control/ws-ticket",
+    summary="Issue a short-lived single-use ticket for dual-control approval WebSocket",
+    responses={
+        400: {"description": "Bad request — missing or invalid parameters"},
+        403: {"description": "Forbidden — user role or tenant unauthorized"},
+    },
+)
+async def create_dual_control_ws_ticket(
+    user: Annotated[CurrentUser, Depends(get_current_user_from_header)],
+) -> Dict[str, Any]:
+    """Issue a 60-second single-use ticket for dual-control WebSocket.
+
+    Binds user_id, tenant_id, role, purpose='dual-control-approval'.
+    """
+    user_role = getattr(user, "role", "")
+    tenant_id = getattr(user, "tenant_id", "")
+    if user_role not in ("admin", "engineer", "checker"):
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: role not authorized for dual-control approval",
+        )
+    if not tenant_id or str(tenant_id).strip().lower() == "default":
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: valid non-default tenant_id required for dual-control",
+        )
+
+    try:
+        return issue_dual_control_ticket(
+            user_id=user.user_id,
+            tenant_id=tenant_id,
+            role=user_role,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
 
 
 # ---------------------------------------------------------------------------

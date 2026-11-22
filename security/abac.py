@@ -60,6 +60,170 @@ _OPS: dict[str, Callable[[Any, Any], bool]] = {
     "matches": lambda val, pattern: bool(re.search(pattern, str(val))),
 }
 
+_METHOD_TO_CANONICAL_ACTION: dict[str, str] = {
+    "GET": "read",
+    "HEAD": "read",
+    "OPTIONS": "read",
+    "POST": "execute",
+    "PUT": "update",
+    "PATCH": "update",
+    "DELETE": "delete",
+}
+
+
+def method_to_canonical_action(method: str) -> str:
+    """Map HTTP method to canonical action."""
+    return _METHOD_TO_CANONICAL_ACTION.get(method.upper(), "read")
+
+
+_HUMAN_ONLY_PREFIXES: tuple[str, ...] = (
+    "/api/v1/dual-control",
+    "/api/v1/settings",
+    "/api/v1/agents/etap-gui/safety",
+    "/api/v1/agents/etap-gui/kill-switch",
+    "/api/v1/agents/etap-gui/siem",
+    "/api/v1/agents/etap-gui",
+    "/api/v1/approvals",
+    "/api/v1/users",
+    "/api/v1/roles",
+    "/api/v1/permissions",
+    "/api/v1/audit",
+)
+
+ENGINEERING_API_KEY_ALLOWLIST: tuple[str, ...] = (
+    "/api/v1/studies",
+    "/api/v1/knowledge",
+    "/api/v1/scada/live",
+    "/api/v1/digital-twin/status",
+    "/api/v1/benchmark",
+    "/api/v1/ml/capabilities",
+    "/api/v1/context/retrieve",
+    "/api/v1/context/impact",
+    "/api/v1/agents",
+    "/api/v1/export",
+    "/api/v1/exports",
+    "/api/v1/reports",
+)
+
+
+def is_api_key_allowed(path: str) -> bool:
+    """Positive allowlist check for Engineering API Key access."""
+    clean_path = str(path or "").lower().rstrip("/")
+    # Hard deny any human-only / sensitive prefix
+    for forbidden in _HUMAN_ONLY_PREFIXES:
+        f_clean = forbidden.lower().rstrip("/")
+        if clean_path == f_clean or clean_path.startswith(f_clean + "/"):
+            return False
+
+    # Check positive allowlist
+    for allowed in ENGINEERING_API_KEY_ALLOWLIST:
+        a_clean = allowed.lower().rstrip("/")
+        if clean_path == a_clean or clean_path.startswith(a_clean + "/"):
+            return True
+
+    return False
+
+
+def resolve_action(method: str, path: str = "") -> str:
+    """Map HTTP method and request path to granular canonical action.
+
+    P0 Default-Deny: Returns 'unmapped' for any route that is not explicitly
+    categorized under a formal ABAC permission rule. Never falls back to 'read'.
+    """
+    path_lower = str(path or "").lower().rstrip("/")
+    method_upper = str(method or "GET").upper()
+
+    # 1. Studies
+    if path_lower in ("/api/v1/studies/run", "/api/v1/studies/re-run") or path_lower.startswith("/api/v1/studies/run/") or path_lower.startswith("/api/v1/studies/re-run/"):
+        return "study_execute"
+    if path_lower == "/api/v1/studies/types" or path_lower.startswith("/api/v1/studies/types/"):
+        return "read"
+    if path_lower == "/api/v1/studies/status" or path_lower.startswith("/api/v1/studies/status/"):
+        return "read"
+    if path_lower == "/api/v1/studies" or path_lower.startswith("/api/v1/studies/"):
+        return "read" if method_upper in ("GET", "HEAD") else "study_execute"
+
+    # 2. Dual-Control
+    if path_lower in ("/api/v1/dual-control/request", "/api/v1/dual-control/ws-ticket") or path_lower.startswith("/api/v1/dual-control/request/"):
+        return "dual_control_create"
+    if path_lower.startswith("/api/v1/dual-control/approve"):
+        return "dual_control_approve"
+    if path_lower.startswith("/api/v1/dual-control/reject"):
+        return "dual_control_reject"
+    if path_lower == "/api/v1/dual-control/pending" or path_lower.startswith("/api/v1/dual-control/pending/"):
+        return "dual_control_read"
+    if path_lower.startswith("/api/v1/dual-control/qr"):
+        return "dual_control_qr_read"
+
+    # 3. Settings & Credentials
+    if path_lower.startswith("/api/v1/settings/keys"):
+        return "read" if method_upper in ("GET", "HEAD") else "manage_api_keys"
+    if path_lower == "/api/v1/settings/health" or path_lower.startswith("/api/v1/settings"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 4. Safety & Kill-Switch
+    if "/safety/kill-switch/deactivate" in path_lower:
+        return "kill_switch_deactivate"
+    if "/safety/kill-switch" in path_lower:
+        return "kill_switch_activate"
+    if path_lower.startswith("/api/v1/agents/etap-gui/safety"):
+        return "safety_audit_read"
+    if path_lower.startswith("/api/v1/agents/etap-gui/siem"):
+        return "siem_read"
+
+    # 5. Agents
+    if path_lower in ("/api/v1/agents/etap-expert/chat", "/api/v1/agents/etap-gui/chat"):
+        return "execute"
+    if path_lower == "/api/v1/agents" or path_lower.startswith("/api/v1/agents/"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 6. Telemetry, SCADA, Digital Twin, Knowledge, Context, ML
+    if path_lower.startswith("/api/v1/scada"):
+        return "read"
+    if path_lower.startswith("/api/v1/digital-twin"):
+        return "read"
+    if path_lower.startswith("/api/v1/benchmark"):
+        return "read"
+    if path_lower.startswith("/api/v1/knowledge"):
+        return "read"
+    if path_lower.startswith("/api/v1/context"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+    if path_lower.startswith("/api/v1/ml"):
+        return "read"
+    if path_lower.startswith("/predict") or path_lower.startswith("/api/v1/predict"):
+        return "execute"
+
+    # 7. Approvals
+    if path_lower.startswith("/api/v1/approvals"):
+        return "dual_control_read" if method_upper in ("GET", "HEAD") else "dual_control_approve"
+
+    # 8. Reports & Exports
+    if path_lower.startswith("/api/v1/export") or path_lower.startswith("/api/v1/exports") or path_lower.startswith("/api/v1/reports"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 9. Projects & Assets
+    if path_lower.startswith("/api/v1/projects") or path_lower.startswith("/api/v1/assets"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 10. Templates & Data Import
+    if path_lower.startswith("/api/v1/templates") or path_lower.startswith("/api/v1/data-import") or path_lower.startswith("/api/v1/data/import"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 11. Feature Flags & Results
+    if path_lower.startswith("/api/v1/feature-flags") or path_lower.startswith("/api/v1/results"):
+        return "read" if method_upper in ("GET", "HEAD") else "update"
+
+    # 12. Chat & Streaming
+    if path_lower.startswith("/api/v1/chat") or path_lower.startswith("/api/v1/ws-ticket"):
+        return "execute"
+
+    # 13. Notifications & Email
+    if path_lower.startswith("/api/v1/notifications") or path_lower.startswith("/api/v1/email"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # Any route not explicitly mapped -> UNMAPPED (Default Deny)
+    return "unmapped"
+
 
 # ---------------------------------------------------------------------------
 # Rule definitions
@@ -229,9 +393,10 @@ class ABACPolicyEngine:
         """
         # Select the context dict based on rule type
         if rule.rule_type == RuleType.ROLE:
-            context: dict[str, Any] = {"role": subject.get("role", ""), **subject}
+            context: dict[str, Any] = {**subject, "role": subject.get("role", "")}
         elif rule.rule_type == RuleType.ATTRIBUTE:
-            context = subject
+            # Server-derived action ALWAYS overrides subject claims to prevent claim spoofing
+            context = {**subject, "action": action}
         elif rule.rule_type == RuleType.RESOURCE:
             context = {"resource": resource, **resource}
         elif rule.rule_type == RuleType.TIME or rule.rule_type == RuleType.IP:
@@ -260,6 +425,16 @@ class ABACPolicyEngine:
                 resolved_value = _resolve_path(environment, template_path[len("environment.") :])
             if resolved_value is None:
                 return False
+
+        # Canonical action matching enhancements
+        if rule.field_path == "action" and rule.operator == "in" and isinstance(resolved_value, (list, tuple, set)):
+            if actual in resolved_value:
+                return True
+            if actual == "execute" and ("create" in resolved_value or "run_study" in resolved_value):
+                return True
+            if actual == "create" and ("execute" in resolved_value or "run_study" in resolved_value):
+                return True
+            return actual == "read" and any(k in resolved_value for k in ("view", "get", "list"))
 
         op_fn = _OPS.get(rule.operator)
         if op_fn is None:
@@ -464,26 +639,43 @@ if _HAS_STARLETTE:
             else:
                 self.engine = create_default_etap_abac_engine()
             self._jwt_decode_fn = jwt_decode_fn
-            self._public_paths = public_paths or [
-                "/",
-                "/health",
-                "/healthz",
-                "/ready",
-                "/readyz",
-                "/api/health",
-                "/metrics",
-                "/prometheus",
-                "/prometheus/metrics",
-                "/docs",
-                "/redoc",
-                "/openapi.json",
-                "/api/v1/docs",
-                "/api/v1/redoc",
-                "/api/v1/openapi.json",
-                "/api/v1/csrf",
-                "/api/v1/csrf/token",
-                "/api/v1/auth",
-            ]
+            if public_paths:
+                self._public_paths = list(public_paths)
+            else:
+                from api.environment import is_production_environment
+
+                base_paths = [
+                    "/",
+                    "/health",
+                    "/healthz",
+                    "/ready",
+                    "/readyz",
+                    "/version",
+                    "/api/health",
+                    "/api/v1/version",
+                    "/api/v1/info",
+                    "/api/v1/csrf",
+                    "/api/v1/csrf/token",
+                    "/api/v1/auth",
+                    "/api/v1/email/webhooks",
+                    "/api/v1/webhooks",
+                    "/assets",
+                    "/static",
+                    "/favicon",
+                    "/docs",
+                    "/redoc",
+                    "/openapi.json",
+                    "/api/v1/docs",
+                    "/api/v1/redoc",
+                    "/api/v1/openapi.json",
+                ]
+                if not is_production_environment():
+                    base_paths.extend([
+                        "/metrics",
+                        "/prometheus",
+                        "/prometheus/metrics",
+                    ])
+                self._public_paths = base_paths
 
         def add_policy(self, policy: ABACPolicy) -> None:
             """Add a policy at runtime."""
@@ -521,30 +713,97 @@ if _HAS_STARLETTE:
                 await self.app(scope, receive, send)
                 return
             request = Request(scope)
+            client_ip = request.client.host if request.client else "0.0.0.0"
 
             # Skip public paths, test mode (AUTH_DISABLED), or requests with valid X-API-Key
             path = scope.get("path") or request.url.path
-            is_public = path == "/" or any(
-                path.startswith(prefix) for prefix in self._public_paths if prefix != "/"
+            is_internal_service_path = any(
+                path == prefix or path.startswith(prefix.rstrip("/") + "/")
+                for prefix in (
+                    "/predict",
+                    "/api/v1/predict",
+                )
             )
+
+            def _is_bounded_public_path(p: str, allowed_paths: list[str]) -> bool:
+                if p == "/":
+                    return True
+                for prefix in allowed_paths:
+                    if prefix == "/":
+                        continue
+                    clean = prefix.rstrip("/")
+                    if p == clean or p.startswith(clean + "/"):
+                        return True
+                return False
+
+            is_public = _is_bounded_public_path(path, self._public_paths)
             incoming_api_key = request.headers.get("x-api-key") or request.headers.get("X-API-Key")
+            incoming_internal_key = (
+                request.headers.get("x-internal-service-key") or request.headers.get("X-Internal-Service-Key")
+            )
             expected_api_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get(
                 "HF_API_KEY", ""
             )
+            expected_internal_key = os.environ.get("INTERNAL_SERVICE_KEY", "").strip()
+
             has_valid_api_key = bool(
                 incoming_api_key
                 and expected_api_key
-                and hmac.compare_digest(incoming_api_key, expected_api_key)
+                and not is_internal_service_path
+                and hmac.compare_digest(incoming_api_key.strip(), expected_api_key.strip())
             )
 
-            if (
-                os.environ.get("AUTH_DISABLED", "").lower() in ("true", "1", "yes")
-                or os.environ.get("ENGINEERING_SERVICE_AUTH_DISABLED", "").lower()
-                in ("true", "1", "yes")
-                or is_public
-                or has_valid_api_key
-            ):
+            has_valid_internal_key = bool(
+                incoming_internal_key
+                and expected_internal_key
+                and is_internal_service_path
+                and hmac.compare_digest(incoming_internal_key.strip(), expected_internal_key)
+            )
+
+            from api.environment import auth_disabled_allowed
+
+            if is_internal_service_path:
+                if has_valid_internal_key:
+                    await self.app(scope, receive, send)
+                    return
+                if auth_disabled_allowed():
+                    await self.app(scope, receive, send)
+                    return
+                if not expected_internal_key and path.startswith("/api/v1/predict/"):
+                    response = JSONResponse(
+                        status_code=503,
+                        content={"detail": "INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured."},
+                    )
+                    await response(scope, receive, send)
+                    return
+                response = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authorization failed: INVALID_INTERNAL_CREDENTIALS: Dedicated internal service key required."},
+                )
+                await response(scope, receive, send)
+                return
+
+            if auth_disabled_allowed() or is_public:
                 await self.app(scope, receive, send)
+                return
+
+            if has_valid_api_key:
+                if is_api_key_allowed(path):
+                    await self.app(scope, receive, send)
+                    return
+                logger.warning(
+                    "API key restricted: path=%s forbidden for engineering API key",
+                    path,
+                )
+                response = JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "API_KEY_ACCESS_RESTRICTED: Engineering API keys are restricted to authorized computational endpoints. Human authentication required.",
+                        "error_code": "API_KEY_RESTRICTED",
+                        "path": path,
+                    },
+                )
+                await response(scope, receive, send)
                 return
 
             # Extract subject from JWT
@@ -576,8 +835,26 @@ if _HAS_STARLETTE:
                 "clearance_level": claims.get("clearance_level", 0),
             }
 
-            # Derive action from HTTP method + path
-            action = f"{request.method.lower()}:{path}"
+            # Derive canonical action from HTTP method and path (default-deny for unmapped routes)
+            action = resolve_action(request.method, path)
+            if action == "unmapped":
+                logger.warning(
+                    "Unmapped route denied by ABAC: method=%s path=%s ip=%s",
+                    request.method,
+                    path,
+                    client_ip,
+                )
+                response = JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "UNMAPPED_ROUTE_ACCESS_DENIED: Route is not subject to an explicit permission rule",
+                        "error_code": "UNMAPPED_ROUTE_ACCESS_DENIED",
+                        "path": path,
+                        "method": request.method,
+                    },
+                )
+                await response(scope, receive, send)
+                return
 
             # Resource: query params + path info
             resource: dict[str, Any] = {
@@ -658,14 +935,14 @@ def make_role_policy(
             description=f"Role must be one of {allowed_roles}",
         ),
     ]
-    if actions:
+    if actions is not None:
         rules.append(
             ABACRule(
                 rule_type=RuleType.ATTRIBUTE,
                 field_path="action",
                 operator="in",
-                value=actions,
-                description=f"Action must be one of {actions}",
+                value=list(actions),
+                description=f"Action must be one of {actions}" if actions else "No actions allowed",
             ),
         )
     return ABACPolicy(name=name, rules=rules, priority=priority, effect="allow")
@@ -839,11 +1116,99 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         ),
     )
 
-    # Engineer and operator full access to engineering features
+    # Engineer access
     engine.add_policy(
         make_role_policy(
             name="engineer_engineering_access",
-            allowed_roles=["engineer", "operator"],
+            allowed_roles=["engineer"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "execute",
+                "update",
+                "study_execute",
+                "dual_control_create",
+                "dual_control_approve",
+                "dual_control_reject",
+                "dual_control_read",
+                "dual_control_qr_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Operator access
+    engine.add_policy(
+        make_role_policy(
+            name="operator_access",
+            allowed_roles=["operator"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "execute",
+                "update",
+                "study_execute",
+                "dual_control_create",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Checker access
+    engine.add_policy(
+        make_role_policy(
+            name="checker_access",
+            allowed_roles=["checker"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "dual_control_approve",
+                "dual_control_reject",
+                "dual_control_read",
+                "dual_control_qr_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Safety officer access
+    engine.add_policy(
+        make_role_policy(
+            name="safety_officer_access",
+            allowed_roles=["safety_officer"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "kill_switch_activate",
+                "kill_switch_deactivate",
+                "safety_audit_read",
+                "siem_read",
+            ],
+            priority=50,
+        ),
+    )
+
+    # Auditor access
+    engine.add_policy(
+        make_role_policy(
+            name="auditor_access",
+            allowed_roles=["auditor"],
+            actions=[
+                "read",
+                "view",
+                "get",
+                "list",
+                "safety_audit_read",
+                "siem_read",
+            ],
             priority=50,
         ),
     )
@@ -853,6 +1218,7 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="analyst_access",
             allowed_roles=["analyst"],
+            actions=["read", "view", "get", "list"],
             priority=50,
         ),
     )
@@ -862,20 +1228,24 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="viewer_read",
             allowed_roles=["viewer"],
+            actions=["read", "view", "get", "list"],
             priority=40,
         ),
     )
 
-    # Internal network allow
-    engine.add_policy(
-        make_ip_allowlist_policy(
-            name="internal_network",
-            allowed_cidrs=list(
-                _PRIVATE_NETWORK_CIDRS
-            ),  # NOSONAR S1313: RFC1918 ranges (10/8, 172.16/12, 192.168/16); not user-facing
-            priority=30,
-        ),
-    )
+    # Internal network allow (only in non-hardened environments or when explicitly configured)
+    from api.environment import is_production_environment
+
+    if not is_production_environment() and os.environ.get("ABAC_ENABLE_INTERNAL_NETWORK_ALLOW", "false").lower() in ("true", "1", "yes"):
+        engine.add_policy(
+            make_ip_allowlist_policy(
+                name="internal_network",
+                allowed_cidrs=list(
+                    _PRIVATE_NETWORK_CIDRS
+                ),  # NOSONAR S1313: RFC1918 ranges (10/8, 172.16/12, 192.168/16); not user-facing
+                priority=30,
+            ),
+        )
 
     # Business hours deny (opt-in via env var so 24/7 cloud services and CI are not blocked)
     if os.environ.get("ABAC_ENFORCE_BUSINESS_HOURS", "false").lower() in ("true", "1", "yes"):

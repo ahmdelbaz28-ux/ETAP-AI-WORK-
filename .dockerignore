@@ -87,8 +87,19 @@ coverage.xml
 # code paths that attackers could exploit if they reached the container.
 scripts/dev/
 scripts/maintenance/
+scripts/setup_github_secrets.ps1
+scripts/setup-secrets-wizard.sh
+scripts/rotate-credentials.sh
+scripts/verify-secrets.*
+scripts/set-llm-secrets.*
+scripts/set-github-secrets.sh
+restore/
 *.debug.py
 debug_*.py
+
+# Staging image privacy & tenant artifacts
+data/results/
+data/etap_exports/
 
 # Node modules (will be installed in container)
 node_modules/

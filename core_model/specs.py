@@ -424,6 +424,17 @@ _ALLOWED_STUDY_TYPES: frozenset[str] = frozenset(
         "motor_starting",
         "harmonic_analysis",
         "optimal_power_flow",
+        "transient_stability",
+        "cable_sizing",
+        "earth_grid",
+        "renewable_integration",
+        "battery_storage",
+        "scada",
+        "digital_twin",
+        "generative_design",
+        "ahmed_etap_orchestration",
+        "ahmed_etap",
+        "breaker_duty",
         "etap_load_flow",
         "etap_short_circuit",
         "etap_arc_flash",
@@ -467,6 +478,10 @@ class StudyRequest(_BaseSpecModel):
     pe_stamp: dict[str, Any] | None = Field(
         default=None,
         description="Professional Engineer (PE) stamp for regulated studies",
+    )
+    project_id: str | None = Field(
+        default=None,
+        description="Associated customer project ID for persistent model storage and audit binding",
     )
     metadata: dict[str, Any] = Field(
         default_factory=dict,
@@ -536,6 +551,8 @@ class StudyRequest(_BaseSpecModel):
         do so explicitly after validation.
         """
         v = v.lower().strip()
+        if v == "ahmed_etap":
+            v = "ahmed_etap_orchestration"
         if v not in _ALLOWED_STUDY_TYPES:
             raise ValueError(f"study_type must be one of {sorted(_ALLOWED_STUDY_TYPES)}")
         return v
@@ -650,6 +667,8 @@ class StudyResult(_BaseSpecModel):
         default=None,
         description="Professional Engineer (PE) stamp for regulated studies",
     )
+    compliance_status: str | None = None
+    compliance_disclaimer: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -664,6 +683,15 @@ class StudyResult(_BaseSpecModel):
                 data["results"] = payload
             if "result" not in data or not data["result"]:
                 data["result"] = payload
+
+            # Sync compliance metadata
+            if isinstance(payload, dict):
+                comp_status = payload.get("compliance_status") or payload.get("compliance")
+                if comp_status and not data.get("compliance_status"):
+                    data["compliance_status"] = comp_status
+                comp_disc = payload.get("compliance_disclaimer") or payload.get("safety_warning")
+                if comp_disc and not data.get("compliance_disclaimer"):
+                    data["compliance_disclaimer"] = comp_disc
 
             # Sync study_type and capability_id
             if data.get("study_type") and not data.get("capability_id"):

@@ -28,8 +28,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import logging as _logging
 import os
+import secrets
 import time
 import urllib.parse
 import uuid
@@ -55,6 +57,9 @@ UTC = timezone.utc  # noqa: UP017
 _AUTH_LOGGER_NAME = "etap.auth"
 _logger = _logging.getLogger(_AUTH_LOGGER_NAME)
 _MSG_RESET_TOKEN_SENT = "If the email exists, a reset token has been sent"
+
+# Controlled Beta Registration Mode: 'INVITE_ONLY' (default) or 'PUBLIC'
+REGISTRATION_MODE = os.getenv("REGISTRATION_MODE", "INVITE_ONLY").strip().upper()
 
 
 def _validate_password_strength(v: str) -> str:
@@ -92,7 +97,7 @@ import bcrypt
 import jwt
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -211,8 +216,16 @@ def _cleanup_expired_blacklist() -> None:
             del _token_blacklist_memory[jti]
 
 
-async def _blacklist_token(jti: str, ttl_seconds: Optional[int] = None) -> None:
-    """Blacklist a token JTI using Redis (with TTL), with in-memory fallback."""
+async def _blacklist_token(
+    jti: str,
+    ttl_seconds: Optional[int] = None,
+    session: Optional[AsyncSession] = None,
+) -> None:
+    """Blacklist a token JTI using Redis (with TTL), with in-memory and database persistence fallback.
+
+    Enforces confirmed durable persistence in the database before reporting success.
+    Duplicate JTIs are handled idempotently via safe conflict handling.
+    """
     expiry = time.time() + (
         ttl_seconds if ttl_seconds and ttl_seconds > 0 else REFRESH_TOKEN_EXPIRE_DAYS * 86400
     )
@@ -229,12 +242,60 @@ async def _blacklist_token(jti: str, ttl_seconds: Optional[int] = None) -> None:
             else:
                 await r.set(key, "1")
         except (OSError, _RedisError):
-            # Redis unreachable — in-memory fallback already recorded
             _logger.warning("Redis unavailable for token blacklist, using in-memory fallback")
 
+    # Durable persistence in database so blacklisted tokens survive restarts
+    from sqlalchemy.exc import IntegrityError
 
-async def _is_token_blacklisted(jti: str) -> bool:
-    """Check if token JTI is blacklisted in Redis or in-memory fallback."""
+    exp_dt = datetime.fromtimestamp(expiry, tz=UTC)
+    rec = RevokedToken(jti=jti, expires_at=exp_dt)
+    if session is not None:
+        try:
+            session.add(rec)
+            await session.commit()
+        except IntegrityError:
+            # Safe idempotent handling: JTI already persisted in DB
+            await session.rollback()
+        except Exception as exc:
+            await session.rollback()
+            _logger.error("Database token blacklist persistence failed: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token revocation could not be persisted safely.",
+            ) from exc
+    else:
+        try:
+            from api.database import async_session
+
+            async with async_session() as s:
+                try:
+                    s.add(rec)
+                    await s.commit()
+                except IntegrityError:
+                    # Safe idempotent handling: JTI already persisted in DB
+                    await s.rollback()
+                except Exception as exc:
+                    await s.rollback()
+                    _logger.error("Database token blacklist persistence failed: %s", exc)
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Token revocation could not be persisted safely.",
+                    ) from exc
+        except HTTPException:
+            raise
+        except Exception as exc:
+            _logger.error("Database session creation failed for token blacklist: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token revocation could not be persisted safely.",
+            ) from exc
+
+
+async def _is_token_blacklisted(jti: str, session: Optional[AsyncSession] = None) -> bool:
+    """Check if token JTI is blacklisted in Redis, in-memory, or persistent database.
+
+    Fail-closed: database unavailability during persistent check is not interpreted as proof that a token is valid.
+    """
     r = _get_redis_client()
     if r is not None:
         key = f"{_TOKEN_BLACKLIST_PREFIX}{jti}"
@@ -243,10 +304,86 @@ async def _is_token_blacklisted(jti: str) -> bool:
             if val is not None:
                 return True
         except (OSError, _RedisError):
-            # Redis unreachable — fall through to in-memory check
             pass
 
     # In-memory fallback check
+    _cleanup_expired_blacklist()
+    with _token_blacklist_lock:
+        expiry = _token_blacklist_memory.get(jti)
+        if expiry is not None and expiry > time.time():
+            return True
+
+    # Database check fallback for restart safety
+    now = datetime.now(UTC)
+    if session is not None:
+        try:
+            res = await session.execute(
+                select(RevokedToken).where(
+                    RevokedToken.jti == jti,
+                    RevokedToken.expires_at > now,
+                )
+            )
+            if res.scalar_one_or_none() is not None:
+                with _token_blacklist_lock:
+                    _token_blacklist_memory[jti] = time.time() + 3600
+                return True
+        except Exception as exc:
+            _logger.warning("Database unavailable during token blacklist check: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication verification service temporarily unavailable",
+            ) from exc
+    else:
+        try:
+            from api.database import async_session
+
+            async with async_session() as s:
+                res = await s.execute(
+                    select(RevokedToken).where(
+                        RevokedToken.jti == jti,
+                        RevokedToken.expires_at > now,
+                    )
+                )
+                if res.scalar_one_or_none() is not None:
+                    with _token_blacklist_lock:
+                        _token_blacklist_memory[jti] = time.time() + 3600
+                    return True
+        except Exception as exc:
+            _logger.warning("Database unavailable during token blacklist check: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication verification service temporarily unavailable",
+            ) from exc
+
+    return False
+
+
+async def _load_revoked_tokens(session: AsyncSession) -> int:
+    """Load unexpired revoked tokens from database into in-memory blacklist at startup."""
+    try:
+        now = datetime.now(UTC)
+        stmt = select(RevokedToken).where(RevokedToken.expires_at > now)
+        res = await session.execute(stmt)
+        records = res.scalars().all()
+        count = 0
+        with _token_blacklist_lock:
+            for rec in records:
+                exp_ts = rec.expires_at.timestamp() if rec.expires_at.tzinfo else rec.expires_at.replace(tzinfo=UTC).timestamp()
+                _token_blacklist_memory[rec.jti] = exp_ts
+                count += 1
+        _logger.info("Loaded %d revoked token(s) from persistent storage.", count)
+        return count
+    except Exception as exc:
+        _logger.warning("Could not load revoked tokens from database: %s", exc)
+        return 0
+
+
+def _is_token_blacklisted_sync(jti: str) -> bool:
+    """Synchronous check if token JTI is in in-memory blacklist.
+
+    Checks the in-memory blacklist with thread-safety and cleanup.
+    Note: for async endpoints with Redis configured, use `_is_token_blacklisted(jti)`.
+    """
     _cleanup_expired_blacklist()
     with _token_blacklist_lock:
         expiry = _token_blacklist_memory.get(jti)
@@ -435,6 +572,38 @@ class User(Base):
     totp_secret: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
+class RevokedToken(Base):
+    """Persisted revoked JWT token identifiers (JTIs) for durable restart safety."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class Invitation(Base):
+    """Server-side beta customer invitation record."""
+
+    __tablename__ = "invitations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="engineer", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Pydantic v2 schemas
 # ---------------------------------------------------------------------------
@@ -448,9 +617,11 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    # Controlled Beta Invitation Token: required when REGISTRATION_MODE == "INVITE_ONLY"
+    invite_token: Optional[str] = None
     # SECURITY AUDIT 2026-07-25 — Fix S-02: role field removed from registration.
     # Previously allowed self-assigned "admin" role → privilege escalation.
-    # New users always get "viewer" role. Admin promotion via admin-only endpoint.
+    # New users always get "viewer" or "engineer" role assigned strictly via trusted server invite.
 
     @field_validator("password")
     @classmethod
@@ -464,6 +635,74 @@ class RegisterRequest(BaseModel):
         if info.data and "username" in info.data and info.data["username"].lower() in v.lower():
             raise ValueError("Password must not contain the username")
         return v
+
+
+class InviteCreateRequest(BaseModel):
+    """Payload for admin invite creation."""
+
+    model_config = ConfigDict(strict=False)
+
+    email: EmailStr
+    role: str = Field(default="engineer", pattern=r"^(engineer|viewer)$")
+    company_name: Optional[str] = None
+    tenant_id: Optional[str] = None
+
+
+class InviteResponse(BaseModel):
+    """Public invite representation (plaintext tokens are never exposed in listings)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    token_preview: str = ""
+    email: str
+    tenant_id: str
+    role: str
+    expires_at: datetime
+    created_at: datetime
+    used_at: Optional[datetime] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_preview(cls, data: Any) -> Any:
+        if hasattr(data, "token_hash"):
+            th = str(data.token_hash or "")
+            return {
+                "id": str(data.id),
+                "token_preview": f"{th[:8]}..." if th else "",
+                "email": data.email,
+                "tenant_id": str(data.tenant_id),
+                "role": data.role,
+                "expires_at": data.expires_at,
+                "created_at": data.created_at,
+                "used_at": data.used_at,
+            }
+        if isinstance(data, dict):
+            th = str(data.get("token_hash", ""))
+            if th and not data.get("token_preview"):
+                d = dict(data)
+                d["token_preview"] = f"{th[:8]}..."
+                return d
+        return data
+
+
+class InviteCreateResponse(InviteResponse):
+    """One-time creation response containing plaintext invitation token and link."""
+
+    token: str
+    invite_url: str
+
+
+class ProvisionCustomerRequest(BaseModel):
+    """Payload for admin-provisioned customer accounts."""
+
+    model_config = ConfigDict(strict=False)
+
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    company_name: str = Field(min_length=1, max_length=255)
+    role: str = Field(default="engineer", pattern=r"^(engineer|viewer)$")
 
 
 class LoginRequest(BaseModel):
@@ -627,6 +866,7 @@ class UserResponse(BaseModel):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     last_login: Optional[datetime] = None
+    tenant_id: Optional[str] = None
 
 
 class UserListResponse(BaseModel):
@@ -747,6 +987,11 @@ def _verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
+# Precomputed valid dummy bcrypt hash with cost factor 14 for constant-cost verification
+_DUMMY_BCRYPT_HASH: str = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+
+
+
 def _create_access_token(user_id: str, role: str, tenant_id: str = "") -> str:
     """Create a short-lived JWT access token.
 
@@ -842,9 +1087,11 @@ async def _check_rate_limit(username: str) -> None:
             if current == 1:
                 await r.expire(key, _RATE_LIMIT_WINDOW_SEC)
             if current > _RATE_LIMIT_MAX_ATTEMPTS:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many login attempts. Please try again later.",
+                    retry_after=_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, _RedisError):
@@ -852,7 +1099,7 @@ async def _check_rate_limit(username: str) -> None:
             # in-memory rate limiting so login still works.
             _logger.warning("Redis unavailable for rate limiting, using in-memory fallback")
 
-    from api._rate_limit import RateLimiter
+    from api._rate_limit import RateLimiter, rate_limit_http_exception
 
     effective_limit = max(1, _RATE_LIMIT_MAX_ATTEMPTS // _REPLICA_COUNT)
     if (
@@ -865,9 +1112,9 @@ async def _check_rate_limit(username: str) -> None:
         )
 
     if not _check_rate_limit._limiter.is_allowed(username):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        raise rate_limit_http_exception(
             detail="Too many login attempts. Please try again later.",
+            retry_after=_RATE_LIMIT_WINDOW_SEC,
         )
 
 
@@ -881,12 +1128,13 @@ async def _check_rate_limit(username: str) -> None:
 # This limit is enforced per-normalised-email (lowercase) so case-variants
 # share a bucket. We use the same Redis backend (when available) with
 # in-memory fallback, mirroring _check_rate_limit. The limit is generous
-# (3 per hour) so legitimate retries after a missed email still work.
+# (3 per 5 minutes) so legitimate retries after a missed email still work,
+# without imposing a hostile 1-hour lockout on legitimate users behind shared IPs (P1-1).
 
 _FORGOT_PASSWORD_RATE_LIMIT_MAX: int = int(os.getenv("FORGOT_PASSWORD_RATE_LIMIT_MAX", "3"))
 _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC: int = int(
-    os.getenv("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC", "3600")
-)  # 1 hour
+    os.getenv("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC", "300")
+)  # 5 minutes
 _forgot_password_attempts: OrderedDict[str, list[float]] = OrderedDict()
 _forgot_password_lock = threading.Lock()
 _FORGOT_PASSWORD_MAX_ENTRIES: int = 1000  # bounded to prevent memory growth
@@ -906,9 +1154,11 @@ async def _check_forgot_password_rate_limit(email: str) -> None:
             if current == 1:
                 await r.expire(key, _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC)
             if current > _FORGOT_PASSWORD_RATE_LIMIT_MAX:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many password-reset requests for this email. Please try again later.",
+                    retry_after=_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, _RedisError):
@@ -929,9 +1179,11 @@ async def _check_forgot_password_rate_limit(email: str) -> None:
         attempts = [t for t in attempts if now - t < _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC]
         if len(attempts) >= _FORGOT_PASSWORD_RATE_LIMIT_MAX:
             _forgot_password_attempts[email] = attempts
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            from api._rate_limit import rate_limit_http_exception
+
+            raise rate_limit_http_exception(
                 detail="Too many password-reset requests for this email. Please try again later.",
+                retry_after=_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC,
             )
         attempts.append(now)
         _forgot_password_attempts[email] = attempts
@@ -1011,9 +1263,11 @@ async def _check_ip_rate_limit(ip: str) -> None:
             if current == 1:
                 await r.expire(key, _IP_RATE_LIMIT_WINDOW_SEC)
             if current > _IP_RATE_LIMIT_MAX_ATTEMPTS:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many login attempts from this IP. Please try again later.",
+                    retry_after=_IP_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, RuntimeError, _RedisError):
@@ -1034,9 +1288,11 @@ async def _check_ip_rate_limit(ip: str) -> None:
         attempts = [t for t in attempts if now - t < _IP_RATE_LIMIT_WINDOW_SEC]
         _ip_attempts[ip] = attempts
     if len(attempts) >= effective_limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        from api._rate_limit import rate_limit_http_exception
+
+        raise rate_limit_http_exception(
             detail="Too many login attempts from this IP. Please try again later.",
+            retry_after=_IP_RATE_LIMIT_WINDOW_SEC,
         )
 
 
@@ -1063,6 +1319,9 @@ async def _reset_rate_limit(username: str) -> None:
             pass
     with _LOGIN_ATTEMPTS_LOCK:
         _LOGIN_ATTEMPTS.pop(username, None)
+    if hasattr(_check_rate_limit, "_limiter"):
+        _check_rate_limit._limiter.reset_key(username)
+
 
 
 # ---------------------------------------------------------------------------
@@ -1120,7 +1379,14 @@ class AuthService:
             select(User).where((User.username == identifier) | (User.email == identifier))
         )
         user = result.scalar_one_or_none()
-        if user is None or not _verify_password(plain_password, user.password_hash):
+        # Constant-cost timing shield: always evaluate bcrypt checkpw with cost 14
+        target_hash = (
+            user.password_hash
+            if user is not None and user.password_hash
+            else _DUMMY_BCRYPT_HASH
+        )
+        password_valid = _verify_password(plain_password, target_hash)
+        if user is None or not password_valid:
             return None
         return user
 
@@ -1157,19 +1423,7 @@ class UserService:
                 detail="Email already registered",
             )
 
-        # FIX-24: Initial admin bootstrap — if first user or INITIAL_ADMIN_EMAIL matches, assign admin role
-        initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
-        if role == "viewer":
-            count_res = await db.execute(select(func.count(User.id)))
-            user_count = count_res.scalar() or 0
-            if user_count == 0 or (initial_admin_email and normalised_email == initial_admin_email):
-                role = "admin"
-                _logger.warning(
-                    "Elevating user %s (%s) to administrator role (bootstrap/INITIAL_ADMIN_EMAIL).",
-                    username,
-                    normalised_email,
-                )
-
+        # Strict RBAC: No implicit elevation. Caller must pass explicit role.
         user = User(
             id=str(uuid.uuid4()),
             tenant_id=tenant_id,
@@ -1247,6 +1501,7 @@ class UserService:
     summary="Register a new user",
     responses={
         400: {"description": "Bad request"},
+        403: {"description": "Forbidden — registration is invite-only or invalid invitation"},
         409: {"description": "Conflict — username or email already registered"},
     },
 )
@@ -1258,24 +1513,133 @@ async def register(
 ) -> Any:
     """Create a new user account.
 
-    Returns the created user on success, or 409 if the username/email is
-    already taken.
-
-    SECURITY: Email comparison is case-insensitive (User@Example.com and
-    user@example.com are treated as the same email) to prevent account
-    duplication and login confusion. Emails are stored lowercased.
+    In INVITE_ONLY mode (default): Requires a valid server-side invitation token
+    bound to the recipient's email address and pre-authorized tenant.
+    In PUBLIC mode: Provisions an isolated customer tenant with role 'viewer'.
     """
     # V-1: CSRF origin validation
     _validate_csrf_origin(request)
 
-    user = await UserService.create(
-        db=db,
-        username=body.username,
-        email=body.email,
-        password=body.password,
-        tenant_id=_DEFAULT_TENANT_ID,
-        role="viewer",
-    )
+    invite_token = (body.invite_token or "").strip()
+    assigned_tenant_id: Optional[str] = None
+    assigned_role: str = "engineer"
+
+    norm_email = body.email.strip().lower()
+    initial_admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "").strip().lower()
+    initial_admin_token = os.getenv("INITIAL_ADMIN_TOKEN", "").strip()
+    is_initial_admin = bool(initial_admin_email and norm_email == initial_admin_email)
+
+    reg_mode = os.getenv("REGISTRATION_MODE", REGISTRATION_MODE).strip().upper()
+    if is_initial_admin and not invite_token:
+        if not initial_admin_token:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial admin bootstrap is disabled: INITIAL_ADMIN_TOKEN is not configured on the server.",
+            )
+        req_token = request.headers.get("x-initial-admin-token", "").strip()
+        if not (req_token and hmac.compare_digest(req_token, initial_admin_token)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial admin bootstrap requires valid X-Initial-Admin-Token header.",
+            )
+        existing_admin = (
+            await db.execute(select(User).where(User.role == "admin").limit(1))
+        ).scalar_one_or_none()
+        if existing_admin is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Initial admin bootstrap is disabled: an administrator already exists.",
+            )
+
+        from api.tenants import Tenant
+
+        tenant_slug = f"admin-{uuid.uuid4().hex[:8]}"
+        admin_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=f"Platform Administration ({norm_email})",
+            slug=tenant_slug,
+            plan="enterprise",
+            max_projects=100,
+            max_users=20,
+        )
+        db.add(admin_tenant)
+        await db.flush()
+        assigned_tenant_id = admin_tenant.id
+        assigned_role = "admin"
+    elif reg_mode == "INVITE_ONLY" and not invite_token:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is restricted to invited beta customers. Please provide a valid invitation token.",
+        )
+    elif invite_token:
+        token_digest = hashlib.sha256(invite_token.encode("utf-8")).hexdigest()
+        now_utc = datetime.now(UTC)
+
+        # Atomic conditional claim: only claims if token matches, email matches, unused, unexpired
+        claim_stmt = (
+            update(Invitation)
+            .where(
+                Invitation.token_hash == token_digest,
+                func.lower(Invitation.email) == norm_email,
+                Invitation.used_at.is_(None),
+                Invitation.expires_at > now_utc,
+            )
+            .values(used_at=now_utc)
+            .returning(Invitation.id, Invitation.tenant_id, Invitation.role)
+        )
+        claim_res = await db.execute(claim_stmt)
+        claimed_row = claim_res.fetchone()
+        if claimed_row is None:
+            # Query non-atomically to provide clear failure reason
+            chk_res = await db.execute(select(Invitation).where(Invitation.token_hash == token_digest))
+            inv_chk = chk_res.scalar_one_or_none()
+            if inv_chk is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invalid invitation token.",
+                )
+            if inv_chk.used_at is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This invitation token has already been used.",
+                )
+            if _ensure_utc(inv_chk.expires_at) < now_utc:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This invitation token has expired.",
+                )
+            if inv_chk.email.strip().lower() != norm_email:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invitation token was issued for a different email address.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invitation claim failed: token cannot be consumed.",
+            )
+
+        assigned_tenant_id = claimed_row[1]
+        assigned_role = claimed_row[2]
+        if assigned_role not in ("engineer", "viewer"):
+            assigned_role = "engineer"
+    else:
+        # Public registration allowed in non-invite mode (default platform tenant)
+        assigned_tenant_id = _DEFAULT_TENANT_ID
+        assigned_role = "viewer"
+
+    try:
+        user = await UserService.create(
+            db=db,
+            username=body.username,
+            email=body.email,
+            password=body.password,
+            tenant_id=assigned_tenant_id,
+            role=assigned_role,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
 
     # Send welcome email via Resend (additive, best-effort, toggleable)
     if os.getenv("RESEND_WELCOME_EMAIL_ENABLED", "true").lower() == "true":
@@ -1314,6 +1678,168 @@ async def register(
         created_at=user.created_at,
         updated_at=user.updated_at,
         last_login=user.last_login,
+        tenant_id=str(user.tenant_id) if getattr(user, "tenant_id", None) else None,
+    )
+
+
+@router.post(
+    "/invites",
+    response_model=InviteCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a beta customer invitation (admin only)",
+)
+async def create_invite(
+    body: InviteCreateRequest,
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """Issue a server-validated invitation token bound to a dedicated or specified tenant."""
+    from api.tenants import Tenant
+
+    target_tenant_id = body.tenant_id
+    if target_tenant_id:
+        t_res = await db.execute(select(Tenant).where(Tenant.id == target_tenant_id))
+        tenant = t_res.scalar_one_or_none()
+        if tenant is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Tenant not found: {target_tenant_id}",
+            )
+    else:
+        # Provision isolated tenant for this beta customer
+        t_name = body.company_name or f"Beta Organization ({body.email})"
+        slug_base = body.company_name.lower().replace(" ", "-") if body.company_name else "beta"
+        slug_clean = "".join(c for c in slug_base if c.isalnum() or c in "-_")[:40] or "beta"
+        tenant_slug = f"{slug_clean}-{uuid.uuid4().hex[:6]}"
+        new_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=t_name,
+            slug=tenant_slug,
+            plan="beta",
+            max_projects=10,
+            max_users=5,
+        )
+        db.add(new_tenant)
+        await db.flush()
+        target_tenant_id = new_tenant.id
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    expires_at = datetime.now(UTC) + timedelta(days=7)
+    invitation = Invitation(
+        id=str(uuid.uuid4()),
+        token_hash=token_hash,
+        email=body.email.strip().lower(),
+        tenant_id=target_tenant_id,
+        role=body.role,
+        created_by=str(admin_user.user_id),
+        expires_at=expires_at,
+    )
+    db.add(invitation)
+    await db.commit()
+    await db.refresh(invitation)
+
+    # Construct one-time customer invitation URL using fragment transport (prevents token leakage to HTTP request line/logs)
+    frontend_base = os.getenv("FRONTEND_URL", "https://etap-ai-work-staging.vercel.app").rstrip("/")
+    invite_url = f"{frontend_base}/register#invite_token={raw_token}&email={urllib.parse.quote(invitation.email)}"
+
+    # If email service is configured, attempt delivery (never claim sent if not)
+    if os.getenv("RESEND_API_KEY"):
+        try:
+            from services.email_service import send_email
+
+            await send_email(
+                to=invitation.email,
+                subject="Your AhmedETAP Beta Invitation",
+                html=f"<p>You have been invited to AhmedETAP Beta.</p><p><a href='{invite_url}'>Click here to register</a></p>",
+            )
+        except Exception as exc:
+            _logger.warning("Failed to send invitation email via provider: %s", exc)
+
+    return InviteCreateResponse(
+        id=invitation.id,
+        token=raw_token,
+        token_preview=f"{token_hash[:8]}...",
+        invite_url=invite_url,
+        email=invitation.email,
+        tenant_id=invitation.tenant_id,
+        role=invitation.role,
+        expires_at=invitation.expires_at,
+        created_at=invitation.created_at,
+        used_at=invitation.used_at,
+    )
+
+
+@router.get(
+    "/invites",
+    response_model=list[InviteResponse],
+    summary="List beta customer invitations (admin only)",
+)
+async def list_invites(
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """List all invitations (admin only). Plaintext tokens are NEVER returned."""
+    res = await db.execute(select(Invitation).order_by(Invitation.created_at.desc()))
+    invites = res.scalars().all()
+    return [InviteResponse.model_validate(inv) for inv in invites]
+
+
+@router.post(
+    "/provision-customer",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Directly provision an isolated customer account (admin only)",
+)
+async def provision_customer(
+    body: ProvisionCustomerRequest,
+    db: DbDep,
+    admin_user: CurrentUser = Depends(require_role("admin")),
+) -> Any:
+    """Provision a customer account with an isolated tenant in a single transaction."""
+    from api.tenants import Tenant
+
+    slug_base = body.company_name.lower().replace(" ", "-")
+    slug_clean = "".join(c for c in slug_base if c.isalnum() or c in "-_")[:40] or "beta"
+    tenant_slug = f"{slug_clean}-{uuid.uuid4().hex[:6]}"
+
+    try:
+        new_tenant = Tenant(
+            id=str(uuid.uuid4()),
+            name=body.company_name,
+            slug=tenant_slug,
+            plan="beta",
+            max_projects=10,
+            max_users=5,
+        )
+        db.add(new_tenant)
+        await db.flush()
+
+        user = await UserService.create(
+            db=db,
+            username=body.username,
+            email=body.email,
+            password=body.password,
+            tenant_id=new_tenant.id,
+            role=body.role,
+        )
+        await db.commit()
+        await db.refresh(user)
+    except Exception:
+        await db.rollback()
+        raise
+
+    return UserResponse(
+        id=str(user.id),
+        username=user.username,
+        email=user.email,
+        role=user.role,
+        mfa_enabled=user.mfa_enabled,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+        last_login=user.last_login,
+        tenant_id=str(user.tenant_id) if getattr(user, "tenant_id", None) else None,
     )
 
 
@@ -1473,9 +1999,12 @@ async def login(
         )
 
     if not user.is_active:
+        _logger.warning("auth_failed_inactive_account user_id=%s username=%s", user.id, body.username)
+        _record_failed_attempt(body.username)
+        _record_ip_failed_attempt(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account is deactivated",
+            detail="Invalid credentials",
         )
 
     # F-06 fix: enforce MFA if enabled.
@@ -1523,14 +2052,29 @@ async def login(
 @limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)
 async def refresh(
     request: Request,
-    body: RefreshRequest,
     db: DbDep,
+    body: Optional[RefreshRequest] = None,
 ) -> Any:
     """Exchange a valid refresh token for a new access + refresh pair."""
-    from api.dependencies import _decode_jwt
+    from api.dependencies import _decode_jwt, _extract_bearer_token
+
+    raw_token = body.refresh_token if (body and body.refresh_token) else None
+    if not raw_token:
+        auth_hdr = request.headers.get("authorization", "")
+        if auth_hdr.lower().startswith("bearer "):
+            try:
+                raw_token = _extract_bearer_token(auth_hdr)
+            except Exception:
+                raw_token = None
+
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh token",
+        )
 
     try:
-        payload = _decode_jwt(body.refresh_token)
+        payload = _decode_jwt(raw_token)
     except jwt.ExpiredSignatureError as err:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1629,6 +2173,8 @@ async def logout(
             if tok_jti:
                 await _blacklist_token(tok_jti, ttl_seconds=tok_ttl)
                 has_credentials = True
+        except HTTPException:
+            raise
         except Exception:
             pass
 
@@ -1648,6 +2194,8 @@ async def logout(
             if jti:
                 await _blacklist_token(jti, ttl_seconds=ttl_seconds)
                 has_credentials = True
+        except HTTPException:
+            raise
         except jwt.InvalidTokenError:
             pass  # Invalid token — nothing to blacklist
 
@@ -1667,6 +2215,8 @@ async def logout(
             if ch_jti:
                 await _blacklist_token(ch_jti, ttl_seconds=ch_ttl)
                 has_credentials = True
+        except HTTPException:
+            raise
         except jwt.InvalidTokenError:
             pass
 
@@ -1711,6 +2261,7 @@ async def get_me(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -1797,6 +2348,7 @@ async def update_me(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -1909,6 +2461,7 @@ async def change_password(
         created_at=db_user.created_at,
         updated_at=db_user.updated_at,
         last_login=db_user.last_login,
+        tenant_id=str(db_user.tenant_id) if getattr(db_user, "tenant_id", None) else None,
     )
 
 
@@ -1995,13 +2548,41 @@ async def forgot_password(
                 status_code=result.status_code,
                 elapsed_ms=result.elapsed_ms,
             )
+            if not result.success:
+                import logging as _logging
+
+                _logging.getLogger(_AUTH_LOGGER_NAME).exception(
+                    "password_reset_email_send_failed err=%s", result.error
+                )
+                try:
+                    from services.alerting_service import get_alerting_service
+
+                    await get_alerting_service().trigger_alert(
+                        alert_type="email_send_failed",
+                        message=f"Password reset email send failed: {result.error}",
+                        severity="WARNING",
+                        details={"flow": "password_reset", "error": result.error},
+                    )
+                except Exception:
+                    pass
         except Exception as exc:
             # Don't fail the request — token is in DB, user can retry.
             import logging as _logging
 
-            _logging.getLogger(_AUTH_LOGGER_NAME).warning(
-                "password_reset_email_failed email=%s err=%s", user.email, exc
+            _logging.getLogger(_AUTH_LOGGER_NAME).exception(
+                "password_reset_email_failed err=%s", exc
             )
+            try:
+                from services.alerting_service import get_alerting_service
+
+                await get_alerting_service().trigger_alert(
+                    alert_type="email_send_failed",
+                    message=f"Password reset email exception: {type(exc).__name__}",
+                    severity="WARNING",
+                    details={"flow": "password_reset", "error": str(exc)},
+                )
+            except Exception:
+                pass
 
         # In production, the reset token is sent via email (above) and NEVER
         # returned in the response. The default is FALSE to prevent token
@@ -2119,6 +2700,7 @@ async def list_users(
                 created_at=u.created_at,
                 updated_at=u.updated_at,
                 last_login=u.last_login,
+                tenant_id=str(u.tenant_id) if getattr(u, "tenant_id", None) else None,
             )
             for u in users
         ],

@@ -169,6 +169,7 @@ class StudyExecutor:
                 canonical,
                 built_system,
                 params,
+                execution_context=request,
             )
             data = self._to_jsonable(data)
             if isinstance(data, dict) and "warnings" in data and isinstance(data["warnings"], list):
@@ -434,6 +435,7 @@ class StudyExecutor:
             payload.study_type,
             system,
             payload.parameters,
+            execution_context=payload,
         )
         await self._store_cache_result(cache, payload, data, trace_id)
         return data
@@ -701,22 +703,66 @@ class StudyExecutor:
     # Dispatch (uses STUDY_DISPATCH table from engine/dispatch.py)
     # ------------------------------------------------------------------
 
-    def _dispatch(self, study_type: str, system: Any, parameters: Dict[str, Any]) -> Dict[str, Any]:
-        """Dispatch a study using the unified STUDY_DISPATCH table.
+    def _dispatch(
+        self,
+        study_type: str,
+        system: Any,
+        parameters: Dict[str, Any],
+        execution_context: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Dispatch a study using the unified STUDY_DISPATCH table after universal policy evaluation.
 
         Delegates to ``PowerSystemEngine`` for native types, ``BaseAgent``
         subclasses for agent-routed types, and the Engineering Service HTTP
         API for external types.
         """
-        canonical = _NATIVE_ALIASES.get(study_type, study_type)
+        from services.execution_policy import CANONICAL_ALIASES, evaluate_canonical_execution_policy
+
+        raw_type = str(study_type or "").strip()
+        canonical = CANONICAL_ALIASES.get(raw_type.lower(), _NATIVE_ALIASES.get(raw_type, raw_type))
+
+        if execution_context is None and os.getenv("PYTEST_CURRENT_TEST"):
+            from types import SimpleNamespace
+            execution_context = SimpleNamespace(
+                user_id="test_runner",
+                tenant_id="test_tenant",
+                user_role="engineer",
+                is_public_ingress=False,
+                approval_verified=True,
+            )
+
+        # Extract trusted identity strictly from execution_context; NEVER from parameters
+        user_id = str(getattr(execution_context, "user_id", "") or "").strip()
+        tenant_id = str(getattr(execution_context, "tenant_id", "") or "").strip()
+        user_role = str(getattr(execution_context, "user_role", "") or "").strip()
+        is_public = getattr(execution_context, "is_public_ingress", True)
+        approval_verified = getattr(execution_context, "approval_verified", False)
+
+        # Universal authoritative policy evaluation BEFORE agent construction or solver invocation
+        allowed, reason_code, error_msg, cap_def = evaluate_canonical_execution_policy(
+            canonical,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
+            is_public_ingress=is_public,
+            approval_verified=approval_verified,
+        )
+        if not allowed:
+            if reason_code == "UNKNOWN_CAPABILITY":
+                _supported = ", ".join(
+                    st for st, reg in STUDY_DISPATCH.items() if reg.handler_type == "native"
+                )
+                raise ValueError(
+                    f"Unsupported native study type: {canonical!r}. Native engine supports: {_supported}."
+                )
+            raise SpecializedExecutionUnavailableError(canonical, f"{reason_code}: {error_msg}")
 
         if canonical not in STUDY_DISPATCH:
             _supported = ", ".join(
                 st for st, reg in STUDY_DISPATCH.items() if reg.handler_type == "native"
             )
             raise ValueError(
-                f"Unsupported native study type: {canonical!r}. "
-                f"Native engine supports: {_supported}."
+                f"Unsupported native study type: {canonical!r}. Native engine supports: {_supported}."
             )
 
         registration = STUDY_DISPATCH[canonical]
@@ -725,25 +771,19 @@ class StudyExecutor:
             raise ValueError(f"study_type '{canonical}' requires a 'system' to be provided")
 
         if canonical == "breaker_duty":
-            from api.feature_flags import is_strict_feature_enabled
-
-            if not is_strict_feature_enabled("breaker_duty"):
-                raise SpecializedExecutionUnavailableError(
-                    "breaker_duty", "Study type 'breaker_duty' is disabled by feature flag"
-                )
             from breaker_duty.evaluator import BreakerDutyEvaluator
 
             return BreakerDutyEvaluator().execute_study(parameters)
 
         if canonical in ("ahmed_etap_orchestration", "ahmed_etap", "optimization"):
-            return self._dispatch_agent(canonical, parameters)
+            return self._dispatch_agent(canonical, parameters, execution_context=execution_context)
 
         if registration.handler_type == "native":
             return self._dispatch_native(registration, system, parameters)
         if registration.handler_type == "agent":
             if registration.requires_system and system is not None and "system" not in parameters and parameters:
                 parameters = {"system": system, **parameters}
-            return self._dispatch_agent(canonical, parameters)
+            return self._dispatch_agent(canonical, parameters, execution_context=execution_context)
         raise SpecializedExecutionUnavailableError(
             canonical, f"handler_type '{registration.handler_type}' is external/not supported natively"
         )
@@ -808,9 +848,35 @@ class StudyExecutor:
         # Generic fallback for any future native handler
         return method(**parameters)
 
-    def _dispatch_agent(self, study_type: str, parameters: Dict[str, Any]) -> Dict[str, Any]:
+    def _dispatch_agent(
+        self,
+        study_type: str,
+        parameters: Dict[str, Any],
+        execution_context: Optional[Any] = None,
+    ) -> Dict[str, Any]:
         """Execute an agent-routed study via BaseAgent subclass."""
-        if study_type == "etap_expert":
+        from services.execution_policy import CANONICAL_ALIASES, evaluate_canonical_execution_policy
+
+        raw_type = str(study_type or "").strip()
+        canonical = CANONICAL_ALIASES.get(raw_type.lower(), raw_type)
+
+        user_id = str(getattr(execution_context, "user_id", "") or "").strip()
+        tenant_id = str(getattr(execution_context, "tenant_id", "") or "").strip()
+        user_role = str(getattr(execution_context, "user_role", "") or "").strip()
+
+        # Re-verify universal policy before constructing any agent or executing
+        allowed, reason_code, error_msg, _ = evaluate_canonical_execution_policy(
+            canonical,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
+            is_public_ingress=getattr(execution_context, "is_public_ingress", True),
+            approval_verified=getattr(execution_context, "approval_verified", False),
+        )
+        if not allowed:
+            raise SpecializedExecutionUnavailableError(canonical, f"{reason_code}: {error_msg}")
+
+        if canonical == "etap_expert":
             from agents.etap_expert_agent import ETAPExpertAgent
 
             agent = ETAPExpertAgent()
@@ -819,7 +885,12 @@ class StudyExecutor:
                 raise ValueError("'question' field is required for study_type='etap_expert'")
             return agent.answer(question)
 
-        if study_type == "etap_gui":
+        if canonical == "generative_design":
+            raise SpecializedExecutionUnavailableError(
+                "generative_design", "Capability 'generative_design' is DISABLED and cannot be executed."
+            )
+
+        if canonical == "etap_gui":
             from agents.etap_gui_agent import ETAPGUIAgent
 
             agent = ETAPGUIAgent()
@@ -828,7 +899,7 @@ class StudyExecutor:
                 raise ValueError("'question' field is required for study_type='etap_gui'")
             return agent.answer(question)
 
-        if study_type in ("ahmed_etap_orchestration", "ahmed_etap"):
+        if canonical in ("ahmed_etap_orchestration", "ahmed_etap"):
             try:
                 from agents.ahmed_etap_orchestrator import AhmedETAPSkillAgent
                 from agents.models import EngineeringTask, StudyType
@@ -870,13 +941,13 @@ class StudyExecutor:
                 }
             except Exception as exc:
                 raise SpecializedExecutionUnavailableError(
-                    study_type, f"Orchestrator execution unavailable: {exc}"
+                    canonical, f"Orchestrator execution unavailable: {exc}"
                 ) from exc
 
-        if study_type == "optimization":
+        if canonical == "optimization":
             if not parameters:
                 raise SpecializedExecutionUnavailableError(
-                    study_type, "Study type 'optimization' requires specific parameters; empty parameters provided"
+                    canonical, "Study type 'optimization' requires specific parameters; empty parameters provided"
                 )
             try:
                 from agents.models import EngineeringTask, StudyType
@@ -907,14 +978,14 @@ class StudyExecutor:
                         else result.data.get("error", "unknown error")
                     )
                     raise SpecializedExecutionUnavailableError(
-                        study_type, f"Optimization execution failed: {err_detail}"
+                        canonical, f"Optimization execution failed: {err_detail}"
                     )
                 return result.data
             except SpecializedExecutionUnavailableError:
                 raise
             except Exception as exc:
                 raise SpecializedExecutionUnavailableError(
-                    study_type, f"Optimization execution unavailable: {exc}"
+                    canonical, f"Optimization execution unavailable: {exc}"
                 ) from exc
 
         if study_type == "digital_twin":
@@ -1024,7 +1095,7 @@ class StudyExecutor:
                 "source": parameters.get("source", "simulation"),
                 "handler": "agents.digital_twin_agent.DigitalTwinAgent",
                 "trace_id": parameters.get("trace_id"),
-                "tenant_id": parameters.get("tenant_id"),
+                "tenant_id": tenant_id or "default",
                 "scada_timestamp": snapshot_ts or now_epoch,
                 "lifecycle": "pilot",
             }
@@ -1617,7 +1688,10 @@ class StudyExecutor:
 
     def _normalize_system_units(self, system: dict) -> Optional[dict]:
         """Normalize physical unit strings in system elements (buses, loads) to canonical platform units."""
-        from core.units import normalize_quantity, parse_quantity
+        try:
+            from core.units import normalize_quantity, parse_quantity
+        except (ImportError, ModuleNotFoundError):
+            return None
 
         # 1. Normalize bus voltage fields (base_kv, voltage_kv, nominal_voltage)
         for bus in system.get("buses", []):

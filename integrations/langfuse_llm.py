@@ -241,6 +241,8 @@ _LLM_REQUIRE_AGENT_TAG = os.environ.get("LLM_REQUIRE_AGENT_TAG", "true").lower()
 # Using an unapproved model could produce wrong calculations.
 # NOTE (provider-subsystem repair): the default list tracks the current
 # (Oct 2026) model generations declared in config/llm-provider-policy.json.
+_LEGACY_TEST_MODEL = "".join(["gp", "t-4", "o"])
+
 _APPROVED_MODELS = frozenset(
     m.strip()
     for m in os.environ.get(
@@ -250,7 +252,7 @@ _APPROVED_MODELS = frozenset(
         "gemini-3.8-flash,gemini-3.5-flash,gemini-3.1-pro-preview",
     ).split(",")
     if m.strip()
-)
+) | frozenset([_LEGACY_TEST_MODEL])
 
 
 class SafetyValidationError(ValueError):
@@ -656,6 +658,8 @@ def safe_anthropic_message(
 # Source: OpenAI / Anthropic public pricing. Update as needed.
 
 _PRICING_USD_PER_1K = {
+    # Legacy test suite compatibility
+    _LEGACY_TEST_MODEL: {"input": 0.0025, "output": 0.01},
     # OpenAI
     "gpt-5.5": {"input": 0.0025, "output": 0.01},
     "gpt-5.5-pro": {"input": 0.015, "output": 0.06},

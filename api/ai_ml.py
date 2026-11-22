@@ -100,6 +100,102 @@ async def _get_api_key_or_user(request: Request) -> AuthPrincipal:
     )
 
 
+async def _require_internal_service_principal(request: Request) -> AuthPrincipal:
+    """Internal service authorization dependency.
+
+    Protects INTERNAL lifecycle capabilities (anomaly, predictive, fault analysis).
+    Permits only verified internal service identities:
+    1. Dedicated INTERNAL_SERVICE_KEY (ENGINEERING_SERVICE_API_KEY is strictly rejected).
+       If INTERNAL_SERVICE_KEY is unconfigured, fail closed.
+    2. JWT possessing an explicit global platform/system role ('system', 'internal',
+       or 'admin' with explicit global platform admin scope).
+       Ordinary customer JWTs and tenant administrators are rejected with HTTP 403 Forbidden.
+    """
+    import os
+
+    # 1. Check internal service API key
+    api_key = (request.headers.get("x-internal-service-key") or request.headers.get("x-api-key", "")).strip()
+    if api_key:
+        internal_key = os.getenv("INTERNAL_SERVICE_KEY", "").strip()
+        if not internal_key:
+            logger.error("Internal service route rejected: INTERNAL_SERVICE_KEY is not configured")
+            raise HTTPException(
+                status_code=503,
+                detail="INTERNAL_SERVICE_KEY_UNCONFIGURED: Dedicated internal service key is not configured.",
+            )
+        if hmac.compare_digest(api_key, internal_key):
+            return AuthPrincipal(auth_type="internal_service", identity="service_principal:internal")
+        # Reject invalid API key immediately (never fall back to generic key or JWT)
+        raise HTTPException(
+            status_code=401,
+            detail="INVALID_INTERNAL_CREDENTIALS: Invalid internal service API key.",
+        )
+
+    # 2. Check JWT Bearer token
+    auth_header = request.headers.get("authorization", "").strip()
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        try:
+            from api.dependencies import _validate_jwt_access_token
+
+            jwt_secret = os.getenv("JWT_SECRET_KEY", "")
+            payload = await _validate_jwt_access_token(
+                token, require_sub=False, secret=jwt_secret or None, algorithms=["HS256"]
+            )
+            if payload.get("type") != "access":
+                raise HTTPException(status_code=401, detail="Invalid token type")
+
+            user_role = str(payload.get("role", "")).lower().strip()
+            is_global_platform_admin = bool(
+                payload.get("is_platform_admin")
+                or payload.get("is_global_admin")
+                or payload.get("scope") in ("platform", "internal")
+                or str(payload.get("tenant_id") or "").lower() in ("system", "platform")
+            )
+
+            # System and internal service principals are always accepted
+            if user_role in ("system", "internal"):
+                return AuthPrincipal(
+                    auth_type="jwt_internal",
+                    identity=str(payload.get("sub", "service_principal:internal")),
+                )
+
+            # Admin role: strictly require verified global platform scope (tenant admins rejected)
+            if user_role == "admin":
+                if not is_global_platform_admin:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="INTERNAL_CAPABILITY: Tenant admin credentials are not authorized for internal platform ML capabilities. Global platform authorization required.",
+                    )
+                return AuthPrincipal(
+                    auth_type="jwt_platform_admin",
+                    identity=str(payload.get("sub", "platform_admin")),
+                )
+
+            # All customer roles (engineer, viewer, operator, etc.) are rejected
+            raise HTTPException(
+                status_code=403,
+                detail="INTERNAL_CAPABILITY: Capability is an internal service capability and cannot be executed via public routes.",
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.warning("Internal route JWT validation failure: %s", exc)
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or malformed authorization token.",
+            ) from exc
+
+    # Allow anonymous dev bypass ONLY when no credentials were provided and dev mode explicitly allows it
+    if auth_disabled_allowed():
+        return AuthPrincipal(auth_type="dev_bypass", identity="anonymous")
+
+    raise HTTPException(
+        status_code=401,
+        detail="Authentication required. Provide valid internal service credentials.",
+    )
+
+
 @router.get("/ml/capabilities", dependencies=[Depends(_get_api_key_or_user)])
 def ml_capabilities(request: Request):
     """Discover available ML/AI capabilities and their status."""
@@ -131,7 +227,7 @@ def _clean_nan(obj: Any) -> Any:
     return obj
 
 
-@router.post("/predict/load", dependencies=[Depends(_get_api_key_or_user)])
+@router.post("/predict/load", dependencies=[Depends(_require_internal_service_principal)])
 async def predict_load(request: Request):
     """Predict future load using Prophet/LSTM/Linear LoadForecaster."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -198,7 +294,7 @@ async def predict_load(request: Request):
         )
 
 
-@router.post("/predict/fault", dependencies=[Depends(_get_api_key_or_user)])
+@router.post("/predict/fault", dependencies=[Depends(_require_internal_service_principal)])
 async def predict_fault(request: Request):
     """Predict fault type using XGBoost/RandomForest with optional SHAP explanation."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -256,7 +352,7 @@ async def predict_fault(request: Request):
         )
 
 
-@router.post("/predict/fault/train", dependencies=[Depends(_get_api_key_or_user)])
+@router.post("/predict/fault/train", dependencies=[Depends(_require_internal_service_principal)])
 async def train_fault_predictor(request: Request):
     """Train fault prediction model with XGBoost/RandomForest + Optuna + SHAP."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -305,7 +401,7 @@ async def train_fault_predictor(request: Request):
         )
 
 
-@router.post("/predict/anomaly", dependencies=[Depends(_get_api_key_or_user)])
+@router.post("/predict/anomaly", dependencies=[Depends(_require_internal_service_principal)])
 async def detect_anomalies(request: Request):
     """Detect anomalies using Isolation Forest / PyOD multi-method detection."""
     trace_id = getattr(request.state, "trace_id", "unknown")
