@@ -210,8 +210,8 @@ def test_closure_report_sha_references_resolve():
     """FIX-I/1: Verify that all commit SHA references in docs/release/audit_closure_rev*.md
     resolve in the active git database (Rule G1 / Defect D-1 remediation).
     """
-    from pathlib import Path
     import sys
+    from pathlib import Path
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root))
     from scripts.run_local_substitute_checks import verify_closure_report_sha_references
@@ -224,9 +224,8 @@ def test_closure_report_sha_references_negative():
     """FIX-I/1: Negative test verifying that an unresolved hex token in an audit closure report
     raises RuntimeError (Rule G1 / Defect D-1 remediation).
     """
-    from pathlib import Path
     import sys
-    import pytest
+    from pathlib import Path
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root))
     from scripts.run_local_substitute_checks import verify_closure_report_sha_references
@@ -251,11 +250,11 @@ def test_capture_g1_outputs_tool():
     """FIX-I/2: Verify that scripts/capture_g1_outputs.py properly sanitizes secrets
     and verifies matrix exhaustiveness (Rule R-25).
     """
-    from pathlib import Path
     import sys
+    from pathlib import Path
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root))
-    from scripts.capture_g1_outputs import sanitize_text, check_matrix_exhaustiveness
+    from scripts.capture_g1_outputs import check_matrix_exhaustiveness, sanitize_text
 
     # 1. Sanitization tests
     raw_gh = "GitHub PAT: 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"

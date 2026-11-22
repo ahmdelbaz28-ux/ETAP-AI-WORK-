@@ -1087,9 +1087,11 @@ async def _check_rate_limit(username: str) -> None:
             if current == 1:
                 await r.expire(key, _RATE_LIMIT_WINDOW_SEC)
             if current > _RATE_LIMIT_MAX_ATTEMPTS:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many login attempts. Please try again later.",
+                    retry_after=_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, _RedisError):
@@ -1097,7 +1099,7 @@ async def _check_rate_limit(username: str) -> None:
             # in-memory rate limiting so login still works.
             _logger.warning("Redis unavailable for rate limiting, using in-memory fallback")
 
-    from api._rate_limit import RateLimiter
+    from api._rate_limit import RateLimiter, rate_limit_http_exception
 
     effective_limit = max(1, _RATE_LIMIT_MAX_ATTEMPTS // _REPLICA_COUNT)
     if (
@@ -1110,9 +1112,9 @@ async def _check_rate_limit(username: str) -> None:
         )
 
     if not _check_rate_limit._limiter.is_allowed(username):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        raise rate_limit_http_exception(
             detail="Too many login attempts. Please try again later.",
+            retry_after=_RATE_LIMIT_WINDOW_SEC,
         )
 
 
@@ -1151,9 +1153,11 @@ async def _check_forgot_password_rate_limit(email: str) -> None:
             if current == 1:
                 await r.expire(key, _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC)
             if current > _FORGOT_PASSWORD_RATE_LIMIT_MAX:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many password-reset requests for this email. Please try again later.",
+                    retry_after=_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, _RedisError):
@@ -1174,9 +1178,11 @@ async def _check_forgot_password_rate_limit(email: str) -> None:
         attempts = [t for t in attempts if now - t < _FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC]
         if len(attempts) >= _FORGOT_PASSWORD_RATE_LIMIT_MAX:
             _forgot_password_attempts[email] = attempts
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            from api._rate_limit import rate_limit_http_exception
+
+            raise rate_limit_http_exception(
                 detail="Too many password-reset requests for this email. Please try again later.",
+                retry_after=_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC,
             )
         attempts.append(now)
         _forgot_password_attempts[email] = attempts
@@ -1256,9 +1262,11 @@ async def _check_ip_rate_limit(ip: str) -> None:
             if current == 1:
                 await r.expire(key, _IP_RATE_LIMIT_WINDOW_SEC)
             if current > _IP_RATE_LIMIT_MAX_ATTEMPTS:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                from api._rate_limit import rate_limit_http_exception
+
+                raise rate_limit_http_exception(
                     detail="Too many login attempts from this IP. Please try again later.",
+                    retry_after=_IP_RATE_LIMIT_WINDOW_SEC,
                 )
             return
         except (OSError, RuntimeError, _RedisError):
@@ -1279,9 +1287,11 @@ async def _check_ip_rate_limit(ip: str) -> None:
         attempts = [t for t in attempts if now - t < _IP_RATE_LIMIT_WINDOW_SEC]
         _ip_attempts[ip] = attempts
     if len(attempts) >= effective_limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        from api._rate_limit import rate_limit_http_exception
+
+        raise rate_limit_http_exception(
             detail="Too many login attempts from this IP. Please try again later.",
+            retry_after=_IP_RATE_LIMIT_WINDOW_SEC,
         )
 
 
@@ -2537,13 +2547,41 @@ async def forgot_password(
                 status_code=result.status_code,
                 elapsed_ms=result.elapsed_ms,
             )
+            if not result.success:
+                import logging as _logging
+
+                _logging.getLogger(_AUTH_LOGGER_NAME).exception(
+                    "password_reset_email_send_failed err=%s", result.error
+                )
+                try:
+                    from services.alerting_service import get_alerting_service
+
+                    await get_alerting_service().trigger_alert(
+                        alert_type="email_send_failed",
+                        message=f"Password reset email send failed: {result.error}",
+                        severity="WARNING",
+                        details={"flow": "password_reset", "error": result.error},
+                    )
+                except Exception:
+                    pass
         except Exception as exc:
             # Don't fail the request — token is in DB, user can retry.
             import logging as _logging
 
-            _logging.getLogger(_AUTH_LOGGER_NAME).warning(
-                "password_reset_email_failed email=%s err=%s", user.email, exc
+            _logging.getLogger(_AUTH_LOGGER_NAME).exception(
+                "password_reset_email_failed err=%s", exc
             )
+            try:
+                from services.alerting_service import get_alerting_service
+
+                await get_alerting_service().trigger_alert(
+                    alert_type="email_send_failed",
+                    message=f"Password reset email exception: {type(exc).__name__}",
+                    severity="WARNING",
+                    details={"flow": "password_reset", "error": str(exc)},
+                )
+            except Exception:
+                pass
 
         # In production, the reset token is sent via email (above) and NEVER
         # returned in the response. The default is FALSE to prevent token

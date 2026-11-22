@@ -35,6 +35,7 @@ from api.dependencies import (
     get_optional_current_user_from_header,
     require_role,
 )
+from api.rate_limit import get_remote_address_proxy_aware, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -167,12 +168,9 @@ class AgentMetaResponse(BaseModel):
 
 @router.get("")
 @router.get("/", include_in_schema=False)
-@router.get("/info", include_in_schema=False)
+@limiter.limit("60/minute", key_func=get_remote_address_proxy_aware)
 async def get_agents_list(
     request: Request,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
 ):
     """Return the full list of all 25 agents for frontend administration.
 
@@ -316,13 +314,57 @@ async def list_mcp_servers(
         )
 
 
-@router.get("/{agent_id}")
-async def get_agent_by_id(
-    agent_id: str,
+@router.get("/info")
+async def get_agents_info(
     request: Request,
     _: str = Depends(
         get_api_key
     ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+):
+    """Return metadata for all agents including prompt integration status.
+
+    This endpoint verifies that prompts are loaded into agents at runtime
+    and provides prompt handle mapping for debugging and monitoring.
+    """
+    trace_id = getattr(request.state, "trace_id", "unknown")
+    try:
+        from agents.orchestrator import ChiefEngineeringOrchestrator
+
+        orchestrator = ChiefEngineeringOrchestrator()
+        info = orchestrator.get_agents_info()
+
+        # Also list available prompts from the prompt loader
+        from agents.prompt_loader import list_available_prompts
+
+        available_prompts = list_available_prompts()
+
+        return JSONResponse(
+            content={
+                "success": True,
+                "data": {
+                    **info,
+                    "available_prompts": available_prompts,
+                    "prompt_count": len(available_prompts),
+                },
+                "trace_id": trace_id,
+            },
+        )
+    except Exception as e:
+        from logging import getLogger
+
+        logger = getLogger("engineering_service")
+        logger.exception("agents_info_failed error=%s", str(e), extra={"trace_id": trace_id})
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
+        )
+
+
+@router.get("/{agent_id}")
+@limiter.limit("60/minute", key_func=get_remote_address_proxy_aware)
+async def get_agent_by_id(
+    agent_id: str,
+    request: Request,
 ):
     """Return metadata for a specific agent by ID."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -365,52 +407,6 @@ async def get_agent_by_id(
 
         logger = getLogger("engineering_service")
         logger.exception("get_agent_by_id_failed error=%s", str(e), extra={"trace_id": trace_id})
-        return JSONResponse(
-            status_code=500,
-            content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
-        )
-
-
-@router.get("/info")
-async def get_agents_info(
-    request: Request,
-    _: str = Depends(
-        get_api_key
-    ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
-):
-    """Return metadata for all agents including prompt integration status.
-
-    This endpoint verifies that prompts are loaded into agents at runtime
-    and provides prompt handle mapping for debugging and monitoring.
-    """
-    trace_id = getattr(request.state, "trace_id", "unknown")
-    try:
-        from agents.orchestrator import ChiefEngineeringOrchestrator
-
-        orchestrator = ChiefEngineeringOrchestrator()
-        info = orchestrator.get_agents_info()
-
-        # Also list available prompts from the prompt loader
-        from agents.prompt_loader import list_available_prompts
-
-        available_prompts = list_available_prompts()
-
-        return JSONResponse(
-            content={
-                "success": True,
-                "data": {
-                    **info,
-                    "available_prompts": available_prompts,
-                    "prompt_count": len(available_prompts),
-                },
-                "trace_id": trace_id,
-            },
-        )
-    except Exception as e:
-        from logging import getLogger
-
-        logger = getLogger("engineering_service")
-        logger.exception("agents_info_failed error=%s", str(e), extra={"trace_id": trace_id})
         return JSONResponse(
             status_code=500,
             content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
