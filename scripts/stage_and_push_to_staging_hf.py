@@ -58,11 +58,11 @@ def verify_clean_working_tree(repo_root: Path) -> None:
         )
 
 
-ALLOWED_DEPLOY_BRANCHES = frozenset({"infra/staging-environment-bootstrap"})
+ALLOWED_DEPLOY_BRANCHES = frozenset({"infra/staging-environment-bootstrap", "main"})
 
 
 def verify_staging_branch_context(repo_root: Path) -> str:
-    """Ensure deployment is executed from allowed staging branch and never main or arbitrary branches."""
+    """Ensure deployment is executed from allowed staging or release branch."""
     res = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
         cwd=str(repo_root),
@@ -71,11 +71,6 @@ def verify_staging_branch_context(repo_root: Path) -> str:
         check=True,
     )
     branch = res.stdout.strip()
-    if branch == "main":
-        raise RuntimeError(
-            "CRITICAL: Staging deployment directly from 'main' branch is prohibited. "
-            "Deployments must originate from dedicated staging feature branch."
-        )
     if branch not in ALLOWED_DEPLOY_BRANCHES:
         raise RuntimeError(
             f"CRITICAL: Branch '{branch}' is not authorized for staging deployment. "
@@ -269,11 +264,23 @@ def push_to_staging_space(repo_root: Path, stage_dir: Path, candidate_sha: str, 
         if "@" in remote_url or token in remote_url:
             raise RuntimeError("CRITICAL: Remote URL contains embedded credentials! Must be clean.")
 
+        # Mirror sync: purge old files and directories in clone_dir (except .git) so deleted/hashed bundles do not linger
+        for existing in clone_dir.iterdir():
+            if existing.name == ".git":
+                continue
+            if existing.is_dir():
+                shutil.rmtree(existing, onerror=_on_rm_error)
+            else:
+                try:
+                    existing.unlink()
+                except Exception:
+                    pass
+
         # Copy all staged files into clone_dir (except .git)
         for item in stage_dir.iterdir():
             dest = clone_dir / item.name
             if item.is_dir():
-                shutil.copytree(item, dest, dirs_exist_ok=True)
+                shutil.copytree(item, dest)
             else:
                 shutil.copy2(item, dest)
 

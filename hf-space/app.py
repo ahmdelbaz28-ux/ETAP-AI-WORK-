@@ -2306,6 +2306,8 @@ async def settings_test_key(
 @app.get("/api/v1/settings/health", tags=["Settings"])
 async def settings_health(_: Annotated[str, Depends(get_api_key)]):
     """Get the API key storage health status, registration mode, and email provider diagnostics."""
+    from datetime import datetime, timezone
+
     from integrations.resend_email import resend_client
     from services.api_key_store import api_key_store
 
@@ -2313,6 +2315,8 @@ async def settings_health(_: Annotated[str, Depends(get_api_key)]):
     data = api_key_store.health_check()
     data["email_provider"] = email_status.get("status", "disabled")
     data["email_details"] = email_status.get("details", "")
+    data["last_error_code"] = email_status.get("last_error_code", None)
+    data["checked_at"] = datetime.now(timezone.utc).isoformat()
     data["registration_mode"] = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
     return {"success": True, "data": data}
 

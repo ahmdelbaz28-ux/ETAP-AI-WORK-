@@ -300,8 +300,8 @@ Transactional emails (One-Time Passwords, password recovery tokens, and magic li
    - In accordance with enumeration-safe standards, `POST /api/v1/auth/forgot-password` returns `HTTP 200` to prevent user enumeration even if delivery fails.
    - On delivery failure, the service immediately fires an operational alert via `services.alerting_service.get_alerting_service().trigger_alert(alert_type="email_send_failed", ...)` and logs the root provider error.
    - When `email_send_failed` alerts fire, operators should:
-     1. Query `GET /api/v1/settings/health` using an admin bearer token.
-     2. If `email_provider == "invalid_key"`, rotate `RESEND_API_KEY` in the Hugging Face Space secrets panel.
+     1. Query `GET /api/v1/settings/health` using an admin bearer token or API key.
+     2. If `email_provider == "invalid_key"`, rotate `RESEND_API_KEY` via `scripts/rotate_resend_key.ps1` (or `.sh`) and update Hugging Face Space secrets.
      3. Verify domain DNS records (SPF, DKIM, DMARC) in the Resend dashboard.
 
 ### Initial Administrator Bootstrap (Out-of-Band)
@@ -311,8 +311,13 @@ To bootstrap the initial administrator account out-of-band:
 1. Configure Space secrets:
    - `INITIAL_ADMIN_EMAIL`: The pre-authorized administrator email (e.g. `admin@example.com`).
    - `INITIAL_ADMIN_TOKEN`: A secure high-entropy bootstrap token (e.g. `openssl rand -hex 32`).
-2. Register the initial administrator by passing the token in the request header:
+2. Register the initial administrator by passing the token in the request header or using the bootstrap tool:
    ```bash
+   # Using dedicated bootstrap CLI tool:
+   python scripts/bootstrap_initial_admin.py --base-url https://<your-space>.hf.space \
+     --email "<INITIAL_ADMIN_EMAIL>" --username admin --token "<INITIAL_ADMIN_TOKEN>"
+
+   # Or directly via curl:
    curl -X POST https://<your-space>.hf.space/api/v1/auth/register \
      -H "Content-Type: application/json" \
      -H "x-initial-admin-token: <INITIAL_ADMIN_TOKEN>" \
