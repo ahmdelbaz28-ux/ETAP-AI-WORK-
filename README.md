@@ -274,6 +274,13 @@ The HF Space uses Docker SDK (`app_port: 7860`). [`Dockerfile`](Dockerfile) buil
 
 Required secrets: `OPENAI_API_KEY` · `DATABASE_URL` · `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY` · `LANGFUSE_PUBLIC_KEY` · `LANGFUSE_SECRET_KEY` · `LANGWATCH_API_KEY` · `SECRET_KEY` · `API_KEY_ENCRYPTION_KEY` · `RESEND_WEBHOOK_SECRET`
 
+### Registration Mode & Open Beta
+
+AhmedETAP Platform operates in **Open Beta** mode:
+- **`REGISTRATION_MODE=open`**: Any new user can create an account via the web UI (`/register`) or `POST /api/v1/auth/register` without requiring an invitation token.
+- **Least-Privilege Role**: Newly registered accounts are strictly assigned the `viewer` role. They have read-only access to models and studies and cannot mutate server-side API keys or administration settings.
+- **Initial Administrator Bootstrap**: Administrative access cannot be acquired through self-registration. The platform requires out-of-band bootstrapping using `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_TOKEN` as described below.
+
 ### Initial Administrator Bootstrap (Out-of-Band)
 
 On a fresh database or deployment, open self-registration assigns the `viewer` role to prevent privilege escalation.

@@ -354,6 +354,8 @@ _CORE_PUBLIC_PATHS: frozenset[str] = frozenset(
         "/api/v1/auth/token",
         "/api/v1/auth/refresh",
         "/api/v1/auth/me",  # JWT-protected (not API-key-protected)
+        # Public catalog endpoints — read-only static agent metadata
+        "/api/v1/agents",
     }
 )
 
@@ -427,14 +429,24 @@ def verify_api_key(
     """
     expected_key = os.environ.get(env_var, "")
     _skip = skip_paths if skip_paths is not None else get_auth_public_paths()
+    req_path = request.url.path.rstrip("/") or "/"
+    is_catalog_read = request.method == "GET" and (
+        req_path == "/api/v1/agents"
+        or (req_path.startswith("/api/v1/agents/") and req_path.count("/") == 4)
+    )
     if not expected_key:
         # Fail CLOSED by default: an unconfigured key must NOT grant open access to
         # engineering endpoints outside local development. Public/health paths stay exempt.
         _env = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "production")).lower()
-        if _env not in ("development", "dev", "local") and request.url.path not in _skip:
+        if (
+            _env not in ("development", "dev", "local")
+            and request.url.path not in _skip
+            and req_path not in _skip
+            and not is_catalog_read
+        ):
             raise HTTPException(status_code=401, detail="API key not configured")
         return  # No key configured → open access ONLY in explicit dev/local
-    if request.url.path in _skip:
+    if request.url.path in _skip or req_path in _skip or is_catalog_read:
         return
 
     # ─── JWT bypass ───────────────────────────────────────────────────────

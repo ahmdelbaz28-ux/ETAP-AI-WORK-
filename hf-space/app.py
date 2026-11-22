@@ -116,6 +116,23 @@ async def lifespan(_app: FastAPI):
     )
     logger.info("Active agents: %d", AGENT_COUNT)
 
+    # STEP 0b: Load and log LLM provider policy (fail-closed if invalid)
+    try:
+        from integrations.provider_policy import load_provider_policy
+
+        policy = load_provider_policy()
+        logger.info(
+            "provider policy loaded: %d providers, %d tiers",
+            len(policy.get("providers", [])),
+            len(policy.get("tiers", {})),
+        )
+    except Exception as exc:
+        logger.exception("Failed to load LLM provider policy at startup: %s", exc)
+        from api.environment import is_production_environment
+
+        if is_production_environment():
+            raise
+
     # STEP 0: Multi-worker / Redis state topology guard
     redis_url = os.environ.get("REDIS_URL", "").strip()
     if not redis_url:
@@ -300,15 +317,59 @@ app.include_router(auth_router)
 @app.get("/api/v1/agents", tags=["Agents"])
 @app.get("/api/v1/agents/", include_in_schema=False)
 async def list_agents():
-    return {"count": len(AGENTS), "agents": AGENTS}
+    from api.agents import AGENT_CAPABILITY_MAP
+
+    agents_list = [
+        {
+            **a,
+            "capabilities": AGENT_CAPABILITY_MAP.get(a["id"], []),
+            "model": "gpt-5.5",
+            "provider": "openai",
+        }
+        for a in AGENTS
+    ]
+    return {"success": True, "count": len(agents_list), "total": len(agents_list), "agents": agents_list}
+
+
+@app.get("/api/v1/agents/info", tags=["Agents"])
+async def get_agents_info_app(
+    request: Request,
+    _: str = Depends(get_api_key),
+):
+    from agents.orchestrator import ChiefEngineeringOrchestrator
+    from agents.prompt_loader import list_available_prompts
+
+    orchestrator = ChiefEngineeringOrchestrator()
+    info = orchestrator.get_agents_info()
+    available_prompts = list_available_prompts()
+    return JSONResponse(
+        content={
+            "success": True,
+            "data": {
+                **info,
+                "available_prompts": available_prompts,
+                "prompt_count": len(available_prompts),
+            },
+        }
+    )
 
 
 @app.get("/api/v1/agents/{agent_id}", tags=["Agents"])
 async def get_agent(agent_id: str):
+    from api.agents import AGENT_CAPABILITY_MAP
+
     agent = next((a for a in AGENTS if a["id"] == agent_id), None)
     if not agent:
-        return JSONResponse(status_code=404, content={"error": f"Agent '{agent_id}' not found"})
-    return agent
+        return JSONResponse(status_code=404, content={"success": False, "error": f"Agent '{agent_id}' not found"})
+    return {
+        "success": True,
+        "agent": {
+            **agent,
+            "capabilities": AGENT_CAPABILITY_MAP.get(agent["id"], []),
+            "model": "gpt-5.5",
+            "provider": "openai",
+        },
+    }
 
 
 app.include_router(agents_router)
@@ -482,8 +543,13 @@ async def auth_and_rate_limit(request: Request, call_next):
         "/api/v1/docs",
         "/api/v1/redoc",
         "/api/v1/openapi.json",
+        "/api/v1/agents",
     }
-    _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS)
+    _is_catalog_agent_get = request.method == "GET" and (
+        _path == "/api/v1/agents"
+        or (_path.startswith("/api/v1/agents/") and _path.count("/") == 4)
+    )
+    _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS) or _is_catalog_agent_get
 
     _eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
     _hf_key = os.environ.get("HF_API_KEY", "")
@@ -518,8 +584,8 @@ async def auth_and_rate_limit(request: Request, call_next):
                 content={"detail": exc.detail},
                 headers=getattr(exc, "headers", None),
             )
-    # Rate limit (skip health/docs)
-    if _path not in PUBLIC_PATHS:
+    # Rate limit (skip health/docs; catalog and auth flows stay rate-limited)
+    if (_path not in PUBLIC_PATHS) or _path == "/api/v1/agents" or _path.startswith("/api/v1/agents/"):
         client_id = request.client.host if request.client else "unknown"
         if not rate_limiter.is_allowed(client_id):
             return JSONResponse(
@@ -2206,10 +2272,15 @@ async def settings_test_key(
 
 @app.get("/api/v1/settings/health", tags=["Settings"])
 async def settings_health(_: Annotated[str, Depends(get_api_key)]):
-    """Get the API key storage health status."""
+    """Get the API key storage health status and email provider diagnostics."""
+    from integrations.resend_email import resend_client
     from services.api_key_store import api_key_store
 
-    return {"success": True, "data": api_key_store.health_check()}
+    email_status = await resend_client.check_health()
+    data = api_key_store.health_check()
+    data["email_provider"] = email_status.get("status", "disabled")
+    data["email_details"] = email_status.get("details", "")
+    return {"success": True, "data": data}
 
 
 # -- HEAD at root for HF health probe -----------------------------------------

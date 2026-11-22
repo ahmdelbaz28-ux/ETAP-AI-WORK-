@@ -113,7 +113,9 @@ async def _db_record_audit_event_in_session(
     """Record a cryptographically chained audit event to DualControlAuditEvent inside an existing SQLAlchemy session."""
     import hashlib
     import json
+
     from sqlalchemy import select
+
     from api.approvals import DualControlAuditEvent
 
     try:
@@ -310,6 +312,7 @@ async def _db_approve_request(
 ) -> tuple[bool, str | None, dict[str, Any] | None]:
     """Execute approval directly in DB with row lock, atomic update, and audit recording."""
     from sqlalchemy import select, update
+
     from api.approvals import PendingAction
     from api.database import get_db_context
 
@@ -433,6 +436,7 @@ async def _db_reject_request(
 ) -> tuple[bool, str | None, dict[str, Any] | None]:
     """Execute rejection directly in DB with row lock, atomic update, and audit recording."""
     from sqlalchemy import select, update
+
     from api.approvals import PendingAction
     from api.database import get_db_context
 
@@ -895,6 +899,7 @@ def get_pending_approvals(tenant_id: str | None = None) -> list[dict[str, Any]]:
 async def _fetch_audit_trail_from_db(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
     """Query persistent database for dual-control audit events."""
     from sqlalchemy import select
+
     from api.approvals import DualControlAuditEvent
     from api.database import get_db_context
 

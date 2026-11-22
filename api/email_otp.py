@@ -158,15 +158,17 @@ async def send_otp_endpoint(
     # Issue OTP (handles rate limiting)
     issue_result = await issue_otp(body.email, body.purpose)
     if not issue_result.success and not test_mode:
+        retry_val = issue_result.retry_after or 60
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             content={
                 "success": False,
                 "error": "rate_limited",
-                "retry_after_seconds": issue_result.retry_after,
+                "retry_after_seconds": retry_val,
                 "message": issue_result.error or "Please wait before requesting another code.",
                 "trace_id": trace_id,
             },
+            headers={"Retry-After": str(retry_val)},
         )
     elif not issue_result.success and test_mode:
         # In test mode, force a new OTP even if rate-limited
@@ -202,13 +204,29 @@ async def send_otp_endpoint(
         # Hash the email and purpose to avoid log injection attacks.
         _email_hash = hashlib.sha256(body.email.encode()).hexdigest()[:16]
         _purpose_hash = hashlib.sha256(body.purpose.encode()).hexdigest()[:16]
-        logger.error(
+        logger.exception(
             "otp_send_failed email_hash=%s purpose_hash=%s err=%s trace=%s",
             _email_hash,
             _purpose_hash,
             result.error,
             trace_id,
         )
+        try:
+            from services.alerting_service import get_alerting_service
+
+            await get_alerting_service().trigger_alert(
+                alert_type="email_send_failed",
+                message=f"OTP email send failed: {result.error}",
+                severity="WARNING",
+                details={
+                    "flow": "email_otp",
+                    "error": result.error,
+                    "status_code": result.status_code,
+                    "trace_id": trace_id,
+                },
+            )
+        except Exception:
+            pass
         return JSONResponse(
             status_code=status.HTTP_502_BAD_GATEWAY,
             content={
@@ -274,8 +292,10 @@ async def verify_otp_endpoint(
     if not result.success:
         # Return 400 for wrong code (test expects 400/429)
         http_status = status.HTTP_400_BAD_REQUEST
+        headers = None
         if result.error == "too_many_attempts":
             http_status = status.HTTP_429_TOO_MANY_REQUESTS
+            headers = {"Retry-After": str(result.retry_after or 60)}
         return JSONResponse(
             status_code=http_status,
             content={
@@ -285,6 +305,7 @@ async def verify_otp_endpoint(
                 "message": result.error or "OTP verification failed.",
                 "trace_id": trace_id,
             },
+            headers=headers,
         )
 
     # For sensitive_action and login, an action token can be issued by

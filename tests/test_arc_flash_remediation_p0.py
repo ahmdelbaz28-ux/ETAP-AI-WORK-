@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import math
 import os
+
 import pytest
 
 from fault_analysis.arc_flash_engine import (
     ArcFlashEngine,
     ArcFlashResult,
-    compute_arc_flash_provenance,
     _get_signing_key,
+    compute_arc_flash_provenance,
 )
 from fault_analysis.arc_flash_labels import ArcFlashLabelSpec
 
