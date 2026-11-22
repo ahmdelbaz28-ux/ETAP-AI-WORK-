@@ -181,6 +181,38 @@ def main() -> int:
     assert 429 in burst_statuses, f"Expected 429 rate limit in burst attempts, got: {burst_statuses}"
     print("✅ Forgot-password rate limiting verified (429 received on burst threshold).")
 
+    # 11. Email delivery probe
+    print("\n[Step 11] Email delivery probe (arbitrary recipient)...")
+    probe_email = f"qa_ga_email_probe_{ts}@example.com"
+    r_otp = client.post(
+        "/api/v1/auth/email-otp/send",
+        json={"email": probe_email, "purpose": "signup"},
+        headers=auth_headers,
+    )
+    print(f"   Probe response: HTTP {r_otp.status_code}")
+    if r_otp.status_code == 200:
+        assert r_otp.json().get("success") is True, f"Expected success=True, got: {r_otp.text}"
+        print("✅ Email delivery to arbitrary recipient SUCCEEDED (Custom sending domain active!).")
+    else:
+        otp_json = r_otp.json() if "application/json" in r_otp.headers.get("content-type", "") else {}
+        resend_err = str(otp_json.get("resend_error") or otp_json.get("message") or r_otp.text)
+        print(f"   Provider Error: {resend_err}")
+        if (
+            "Invalid `to` field" in resend_err
+            or "Invalid 'to' field" in resend_err
+            or "testing email address" in resend_err
+            or "sandbox" in resend_err.lower()
+            or r_otp.status_code == 502
+        ):
+            print("\n" + "=" * 70)
+            print("⚠️  EMAIL SANDBOX-RESTRICTED — owner must verify a Resend domain (O-1)")
+            print("   Transactional email is restricted to account owner address by Resend.")
+            print("   Exit code 2: Email degraded state (password-auth GA verified, email sandbox restricted).")
+            print("=" * 70)
+            return 2
+        else:
+            raise AssertionError(f"Unexpected email probe response: HTTP {r_otp.status_code}: {r_otp.text}")
+
     print("\n" + "=" * 70)
     print("🎉 ALL FIRST-USER GA ACCEPTANCE CHECKS PASSED!")
     print("=" * 70)

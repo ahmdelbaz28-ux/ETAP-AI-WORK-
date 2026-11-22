@@ -146,6 +146,11 @@ async def lifespan(_app: FastAPI):
                 "In-memory state and rate limits cannot be coordinated across workers. "
                 "Either provide REDIS_URL or run with 1 worker."
             )
+        replicas = os.environ.get("SPACE_REPLICAS") or os.environ.get("REPLICAS") or os.environ.get("HF_SPACE_REPLICAS")
+        if replicas and int(replicas) > 1:
+            logger.warning(
+                "Running multi-replica without Redis: in-memory state (rate limiting, session revocation) will not sync across replicas."
+            )
         logger.info("HF Space runtime starting with single-worker / in-memory state backend")
 
     # STEP 1: Centralized Environment & Security Configuration Check (FIRST!)

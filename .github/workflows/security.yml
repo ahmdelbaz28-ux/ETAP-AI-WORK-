@@ -37,7 +37,7 @@ permissions:
 jobs:
   codeql:
     name: CodeQL Analysis (${{ matrix.language }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [trivy]
     strategy:
@@ -99,7 +99,7 @@ jobs:
 
   dependency-review:
     name: Dependency Review
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     if: github.event_name == 'pull_request'
     # CRITICAL FIX: Removed continue-on-error from both the job and the step.
@@ -120,7 +120,7 @@ jobs:
 
   trivy:
     name: Trivy Security Scan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
@@ -204,7 +204,7 @@ jobs:
   # ── CUSTOM SECURITY CHECKS ────────────────────────────────────────────────────
   custom-scans:
     name: Node.js Security Audits
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [trivy]
     steps:
@@ -242,7 +242,7 @@ jobs:
 
   pip-audit:
     name: pip Audit (Python)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [custom-scans]
     steps:
@@ -277,7 +277,7 @@ jobs:
   # ── RUNTIME SECURITY ──────────────────────────────────────────────────────────
   runtime-security:
     name: Runtime Security Check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     needs: [pip-audit]
     services:
