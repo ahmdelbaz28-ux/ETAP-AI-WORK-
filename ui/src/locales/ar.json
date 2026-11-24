@@ -454,5 +454,29 @@
         "summarizeResults": "لخص أحدث نتائج الدراسات المكتملة وتجاوزات الحدود المسموحة"
       }
     }
+  },
+  "userApprovals": {
+    "title": "موافقات المستخدمين",
+    "pendingBadge": "معلّق",
+    "pendingReviewBadge": "قيد المراجعة",
+    "description": "مراجعة واعتماد طلبات التسجيل الجديدة وتحديد الصلاحيات الهندسية",
+    "refresh": "تحديث",
+    "searchPlaceholder": "بحث بالاسم أو البريد...",
+    "loading": "جاري تحميل الطلبات...",
+    "emptyTitle": "لا توجد طلبات معلقة حالياً",
+    "emptyDescription": "تمت مراجعة جميع طلبات التسجيل بنجاح. ستظهر هنا الطلبات الجديدة عند تقديمها.",
+    "role": "الدور:",
+    "roleViewer": "مستعرض (Viewer)",
+    "roleEngineer": "مهندس (Engineer)",
+    "reasonPlaceholder": "ملاحظة / سبب (اختياري)...",
+    "approve": "موافقة",
+    "approving": "جاري الاعتماد...",
+    "reject": "رفض",
+    "rejecting": "جاري الرفض...",
+    "approvedSuccess": "تمت الموافقة على الحساب وتعيين الدور: {{role}}",
+    "rejectedSuccess": "تم رفض طلب التسجيل بنجاح",
+    "loadError": "فشل تحميل قائمة الطلبات",
+    "reviewError": "فشل تنفيذ العملية",
+    "tenant": "المستأجر"
   }
 }
