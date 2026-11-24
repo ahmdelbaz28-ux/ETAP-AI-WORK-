@@ -108,7 +108,6 @@ class SldTranslator:
 
         # Fallback if no buses were categorized
         if not buses:
-            # Default standard 2-bus feeder template
             b1 = BusCadElement(bus_id="BUS-11KV", name="11kV Main Bus", voltage_kv=11.0, voltage_pu=1.0, x=50.0, y=120.0, length=40.0)
             b2 = BusCadElement(bus_id="BUS-0.4KV", name="0.4kV LV Switchgear", voltage_kv=0.4, voltage_pu=0.985, x=50.0, y=40.0, length=40.0)
             buses = [b1, b2]
@@ -141,7 +140,6 @@ class SldTranslator:
                 )
 
         if not transformers and len(buses) >= 2:
-            # Auto-generate standard interconnecting transformer between MV and LV
             transformers.append(
                 TransformerCadElement(
                     transformer_id="TX-01",
