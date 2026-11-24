@@ -927,6 +927,50 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
         )
     )
 
+    # 4. Native CAD & 3D Electrical BIM Export Capabilities
+    registry.register(
+        CapabilityDefinition(
+            capability_id="CAD_SLD_DXF_EXPORT",
+            study_type="CAD_SLD_DXF_EXPORT",
+            executor_kind=ExecutorKind.AGENT,
+            handler="cad_bim.agents.cad_drafting_agent.CadDraftingAgent",
+            requires_system=False,
+            required_params=(),
+            agent_key="cad_drafting_agent",
+            benchmark_status="VERIFIED_CANONICAL",
+            standards_scope="IEEE 3002.7-2018 / IEC 60909 / AutoCAD DXF R2018",
+            validation_evidence="ezdxf drawing integrity audit, Title Block study_run_id binding",
+            reference_cases=("cad_bim_sld_feeder_case",),
+            production_supported=True,
+            risk_class="low",
+            authorization_policy="engineer",
+            version="1.1.0",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            description="Authoritative Single-Line Diagram DXF export with verified Title Block.",
+        )
+    )
+    registry.register(
+        CapabilityDefinition(
+            capability_id="BIM_REVIT_EXPORT",
+            study_type="BIM_REVIT_EXPORT",
+            executor_kind=ExecutorKind.AGENT,
+            handler="cad_bim.revit.bim_sync_service.BimSyncService",
+            requires_system=False,
+            required_params=(),
+            agent_key="cad_drafting_agent",
+            benchmark_status="VERIFIED_CANONICAL",
+            standards_scope="IEC 60364-5-52:2009 / IEC 61386",
+            validation_evidence="conduit sizing calculations, grouping derating factors, M-1 idempotency",
+            reference_cases=("cad_bim_conduit_sizing_case",),
+            production_supported=True,
+            risk_class="low",
+            authorization_policy="engineer",
+            version="1.1.0",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            description="3D Electrical BIM spatial synthesis with automated IEC 60364 conduit sizing.",
+        )
+    )
+
 
 # Singleton Registry Instance
 _DEFAULT_REGISTRY: CapabilityRegistry | None = None
