@@ -69,10 +69,75 @@ if not HF_TOKEN:
             pass
 
 
+import hashlib
 import json
 import stat
 import tempfile
 import urllib.request
+
+
+def compute_ui_fingerprint(ui_dist_dir: Path) -> str:
+    """Compute deterministic SHA256 build fingerprint of ui-dist assets (F-R7-1)."""
+    index_path = ui_dist_dir / "index.html"
+    assets_dir = ui_dist_dir / "assets"
+    if not index_path.exists() or not assets_dir.exists():
+        raise FileNotFoundError(f"Missing index.html or assets directory in {ui_dist_dir}")
+    index_hash = hashlib.sha256(index_path.read_bytes()).hexdigest()
+    sorted_assets = sorted(f.name for f in assets_dir.iterdir() if f.is_file())
+    manifest_content = index_hash + "\n" + "\n".join(sorted_assets)
+    return hashlib.sha256(manifest_content.encode("utf-8")).hexdigest()
+
+
+def _assert_space_tree_parity(
+    current_clone_dir: Path, target_space: str, token: str, git_args: list[str], git_env: dict[str, str]
+) -> None:
+    """Assert that Staging Space and Production Space have identical git tree SHAs (F-R7-3)."""
+    is_prod = "AhmedETAP-Platform" in target_space
+    peer_repo = "bazahmedux/AHMEDETAP" if is_prod else "ahmdelbaz28/AhmedETAP-Platform"
+    peer_url = f"https://huggingface.co/spaces/{peer_repo}"
+    print(f"\n[Tree Parity Check] Checking tree parity with peer Space ({peer_repo})...")
+
+    # Fetch peer main into a local tracking ref
+    fetch_res = subprocess.run(
+        ["git", *git_args, "-C", str(current_clone_dir), "fetch", "--depth", "1", peer_url, "main:refs/remotes/peer/main"],
+        env=git_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if fetch_res.returncode != 0:
+        safe_err = fetch_res.stderr.replace(token, "[REDACTED]") if token else fetch_res.stderr
+        print(f"::warning::Could not fetch peer Space ({peer_repo}) for tree parity assertion: {safe_err}")
+        return
+
+    curr_tree = subprocess.run(
+        ["git", "-C", str(current_clone_dir), "rev-parse", "HEAD^{tree}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+    peer_tree = subprocess.run(
+        ["git", "-C", str(current_clone_dir), "rev-parse", "refs/remotes/peer/main^{tree}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+    print(f"  Target Space ({target_space}) Tree SHA: {curr_tree}")
+    print(f"  Peer Space   ({peer_repo}) Tree SHA: {peer_tree}")
+
+    if curr_tree != peer_tree:
+        if not is_prod:
+            # If deploying staging first, prod may still be at the previous release commit.
+            print(f"::info::Staging deployed ({curr_tree}). Peer Prod ({peer_tree}) will converge upon prod deployment.")
+            return
+        raise AssertionError(
+            f"Space tree mismatch! Production tree ({curr_tree}) != Staging tree ({peer_tree}). "
+            "Gate 7-C / F-R7-3 violation: Production and Staging Spaces must have byte-identical git trees."
+        )
+
+    print(f"[SUCCESS] 100% Space Tree Parity Confirmed: {curr_tree} == {peer_tree}")
 
 
 def _get_hf_username(token: str, default: str = "bazahmedux") -> str:
@@ -164,11 +229,28 @@ def main() -> int:
             sys.stderr.write(f"::error::Required file missing: {desc} ({req_file})\n")
             return 1
 
+    # 1.1) Verify UI build fingerprint against repo root UI_BUILD_FINGERPRINT (F-R7-1)
+    ui_dist_src = repo_root / "ui-dist"
+    fingerprint_file = repo_root / "UI_BUILD_FINGERPRINT"
+    if not fingerprint_file.exists():
+        sys.stderr.write("::error::UI_BUILD_FINGERPRINT missing at repository root.\n")
+        return 1
+    expected_fp = fingerprint_file.read_text(encoding="utf-8").strip()
+    actual_fp = compute_ui_fingerprint(ui_dist_src)
+    if actual_fp != expected_fp:
+        sys.stderr.write(
+            f"::error::UI build fingerprint mismatch! Expected {expected_fp}, computed {actual_fp}\n"
+            "Please rebuild UI from source (npm --prefix ui run build) and update UI_BUILD_FINGERPRINT.\n"
+        )
+        return 1
+    print(f"Verified UI build fingerprint: {actual_fp} (F-R7-1)")
+
     # 2) Root files & dirs to include in deployment payload
     root_files = [
         "Dockerfile",
         ".dockerignore",
         "VERSION",
+        "UI_BUILD_FINGERPRINT",
         "prompts.json",
         "compat.py",
         "alembic.ini",
@@ -176,6 +258,7 @@ def main() -> int:
 
     dirs_to_copy = [
         "hf-space",
+        "ui-dist",
         "migrations",
         "agents",
         "prompts",
@@ -266,10 +349,9 @@ def main() -> int:
     else:
         shutil.copy2(readme_hf, stage_dir / "README.md")
 
-    # Record DEPLOY_SHA with exact commit_sha
+    # Record DEPLOY_SHA with exact commit_sha ONLY in stage_dir (F-R7-2: untracked in repo_root)
     (stage_dir / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
-    (repo_root / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
-    print(f"Staged & Recorded DEPLOY_SHA: {commit_sha}")
+    print(f"Staged DEPLOY_SHA in payload: {commit_sha}")
 
     # Stage pre-built UI distribution (ui-dist)
     ui_dist_src = repo_root / "ui-dist"
@@ -367,9 +449,30 @@ def main() -> int:
         subprocess.run(["git", "-C", str(clone_dir), "config", "user.email", "ahmdelbaz28@gmail.com"], check=True)
         subprocess.run(["git", "-C", str(clone_dir), "add", "-A"], check=True)
 
+        # Enforce deterministic file modes in git index (F-R7-3)
+        # 100755 for *.sh, scripts/*.py, and entrypoints; 100644 for all other files
+        for root, _, files in os.walk(clone_dir):
+            if ".git" in Path(root).parts:
+                continue
+            for f in files:
+                f_path = Path(root) / f
+                rel = f_path.relative_to(clone_dir).as_posix()
+                is_executable = (
+                    rel.endswith(".sh")
+                    or (rel.startswith("scripts/") and rel.endswith(".py"))
+                    or f in ("app.py", "start.sh", "run.sh")
+                )
+                flag = "+x" if is_executable else "-x"
+                subprocess.run(
+                    ["git", "-C", str(clone_dir), "update-index", f"--chmod={flag}", rel],
+                    check=True,
+                    capture_output=True,
+                )
+
         status_res = subprocess.run(["git", "-C", str(clone_dir), "status", "--porcelain"], capture_output=True, text=True, check=True)
         if not status_res.stdout.strip():
             print(f"[SUCCESS] Hugging Face Space ({SPACE_REPO}) is already up to date with {commit_sha[:9]}!")
+            _assert_space_tree_parity(clone_dir, SPACE_REPO, HF_TOKEN, git_args, git_env)
             return 0
 
         version_file = repo_root / "VERSION"
@@ -397,6 +500,7 @@ def main() -> int:
 
         print(push_res.stdout)
         print("[SUCCESS] Successfully pushed fresh release to Hugging Face Space!")
+        _assert_space_tree_parity(clone_dir, SPACE_REPO, HF_TOKEN, git_args, git_env)
         return 0
     finally:
         if helper_dir.exists():

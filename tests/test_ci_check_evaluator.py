@@ -262,10 +262,10 @@ def test_capture_g1_outputs_tool():
     assert "github_pat_11CC...8eSX" in sanitized_gh
     assert "github_pat_11CCHF4XA0ZntcCAbEBemA" not in sanitized_gh
 
-    raw_hf = "token: REMOVED"
+    raw_hf = "token: hf_DUMMYTOKENFORSANITIZATIONTEST12345"
     sanitized_hf = sanitize_text(raw_hf)
-    assert "hf_sEWy...hgYWi" in sanitized_hf
-    assert "BTIothsx" not in sanitized_hf
+    assert "hf_DUMM...12345" in sanitized_hf
+    assert "FORSANITIZATION" not in sanitized_hf
 
     raw_bearer = "Authorization: Bearer secret_bearer_token_string_12345"
     sanitized_bearer = sanitize_text(raw_bearer)
