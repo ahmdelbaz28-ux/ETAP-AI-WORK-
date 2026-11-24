@@ -257,10 +257,10 @@ def test_capture_g1_outputs_tool():
     from scripts.capture_g1_outputs import check_matrix_exhaustiveness, sanitize_text
 
     # 1. Sanitization tests
-    raw_gh = "GitHub PAT: REMOVED"
+    raw_gh = "GitHub PAT: github_pat_DUMMYTOKENFORSANITIZATIONTEST0000000000000000000000000000000000000000000000000DUMY"
     sanitized_gh = sanitize_text(raw_gh)
-    assert "github_pat_11CC...8eSX" in sanitized_gh
-    assert "github_pat_11CCHF4XA0ZntcCAbEBemA" not in sanitized_gh
+    assert "github_pat_DUMM...DUMY" in sanitized_gh
+    assert "DUMMYTOKENFORSANITIZATIONTEST" not in sanitized_gh
 
     raw_hf = "token: hf_DUMMYTOKENFORSANITIZATIONTEST12345"
     sanitized_hf = sanitize_text(raw_hf)

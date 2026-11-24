@@ -33,7 +33,7 @@ HF_SPACE_API_URL = "https://huggingface.co/api/spaces/bazahmedux/AHMEDETAP"
 GITHUB_PR_722_URL = "https://api.github.com/repos/ahmdelbaz28-ux/ETAP-AI-WORK-/pulls/722"
 GITHUB_REVIEWS_URL = "https://api.github.com/repos/ahmdelbaz28-ux/ETAP-AI-WORK-/pulls/722/reviews"
 
-LEAKED_TOKEN_DEFAULT = "REMOVED"
+LEAKED_TOKEN_DEFAULT = "github_pat_DUMMYTOKENFORSANITIZATIONTEST0000000000000000000000000000000000000000000000000DUMY"
 HTTP_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
