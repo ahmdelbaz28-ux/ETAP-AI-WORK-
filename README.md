@@ -29,7 +29,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-2.1.0-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
+[![Version](https://img.shields.io/badge/version-2.3.2-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
@@ -47,6 +47,9 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 [![Code Quality](https://img.shields.io/badge/SonarCloud-Clean%20Code-4B9CD3?style=flat-square&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/project/overview?id=ahmdelbaz28-ux_ETAP-AI-WORK-)
 [![LLM Obs](https://img.shields.io/badge/LLM%20Obs-Langfuse-7C3AED?style=flat-square&logo=langfuse&logoColor=white)](https://cloud.langfuse.com)
 [![Standards](https://img.shields.io/badge/Standards-IEEE%20%7C%20IEC-0052cc?style=flat-square&logo=ieee&logoColor=white)](#-engineering-standards)
+
+> [!NOTE]
+> **Email Delivery Mode**: Transactional email (Resend) is operating in `sandbox_restricted` mode pending custom domain verification (O-1). Password authentication is in General Availability (GA). Acceptance verification suites exit with code `2` on sandbox-restricted email without blocking password-based engineering workflows.
 
 <br/>
 

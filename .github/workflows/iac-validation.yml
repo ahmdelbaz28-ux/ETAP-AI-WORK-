@@ -64,10 +64,10 @@ jobs:
           sudo mv kubeconform /usr/local/bin/
           kubeconform -v
 
-      - name: Helm dependency update
+      - name: Helm dependency build (deterministic offline via vendored charts)
         working-directory: ./helm/etap-ai
-        run: helm dependency build || helm dependency update || true
-        continue-on-error: true
+        run: helm dependency build
+        continue-on-error: false
 
       - name: Helm lint (default values)
         run: helm lint ./helm/etap-ai/
