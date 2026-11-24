@@ -29,6 +29,7 @@
     "assetManagement": "Asset Management",
     "equipment": "Equipment",
     "componentLibrary": "Component Library",
+    "cadStudio": "CAD & BIM Studio",
     "componentReview": "Component Review",
     "dataImport": "Data Import",
     "dataExport": "Data Export",
@@ -478,5 +479,23 @@
     "loadError": "Failed to load pending users",
     "reviewError": "Review action failed",
     "tenant": "Tenant"
+  },
+  "cadStudio": {
+    "subtitle": "Cloud-native electrical Single-Line Diagram drafting, Title Block stamping, and DXF/BIM delivery",
+    "status": "Standard IEC 60364 & IEEE 3002.7",
+    "drawingParameters": "Drawing & Project Parameters",
+    "projectName": "Project Name",
+    "clientName": "Client / Facility Name",
+    "studyRunId": "Verified Study Run ID",
+    "generating": "Generating DXF & Rendering...",
+    "generateButton": "Draft AutoCAD SLD (DXF)",
+    "successTitle": "CAD Drawing Successfully Generated",
+    "downloadDxf": "Download .DXF Drawing",
+    "livePreview": "Drawing Canvas & Title Block Preview",
+    "serverRendered": "Server-Side Rendered (Linux ezdxf/Agg)",
+    "noDrawingYet": "No drawing generated yet",
+    "previewPrompt": "Click 'Draft AutoCAD SLD' to translate electrical study data into AutoCAD R2018 DXF with Title Block and live preview.",
+    "artifactsTitle": "CAD & BIM Artifacts Archive",
+    "noArtifacts": "No artifacts recorded in the current session."
   }
 }
