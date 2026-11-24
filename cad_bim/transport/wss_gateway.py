@@ -46,7 +46,8 @@ class DesktopConnection:
 class WssGateway:
     """Gateway orchestrating WebSocket communication with desktop bridges."""
 
-    def __init__(self) -> None:
+    def __init__(self, pairing_mgr: Optional[Any] = None) -> None:
+        self.pairing_mgr = pairing_mgr or pairing_manager
         # client_id -> DesktopConnection
         self._connections: dict[str, DesktopConnection] = {}
         self._lock = asyncio.Lock()
@@ -59,13 +60,13 @@ class WssGateway:
         remote_ip: Optional[str] = None,
     ) -> Optional[DesktopConnection]:
         """Authenticate token and register connected desktop client."""
-        token_info = pairing_manager.validate_token(token_str)
+        token_info = self.pairing_mgr.validate_token(token_str)
         if not token_info:
             logger.warning("WSS rejected connection: invalid or expired token '%s...'", token_str[:8] if token_str else "")
             return None
 
         # Bind token to client
-        pairing_manager.bind_client(token_str, client_id, remote_ip)
+        self.pairing_mgr.bind_client(token_str, client_id, remote_ip)
 
         conn = DesktopConnection(
             client_id=client_id,
