@@ -262,6 +262,8 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {
     "a1b2c3d4e",
     "de538454e85fb3679e75a95c63b71dc2",
     "43a36ba4466b0a66d92ecbe421949e29a99903b6",
+    # Disclosed non-existent typo SHA errata corrected in rev19 (Phase B-2):
+    "31a7f6f1c",
 }
 
 
@@ -332,6 +334,69 @@ def verify_no_legacy_waiver_residues(repo_root: Path) -> None:
         )
 
 
+PERMANENT_SECRET_PATTERNS = [
+    re.compile(r"github_pat_[A-Za-z0-9_]{50,}"),
+    re.compile(r"ghp_[A-Za-z0-9]{36,}"),
+    re.compile(r"nvapi-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"sk-lf-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"pk-lf-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"squ_[A-Za-z0-9_-]{20,}"),
+]
+
+PERMANENT_SECRET_IGNORE_DIRS = {
+    ".git",
+    "node_modules",
+    "ui/dist",
+    "ui-dist",
+    "scratch",
+    "venv",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".hypothesis",
+}
+
+
+def verify_no_active_secrets(repo_root: Path) -> None:
+    """Ensure no un-sanitized active secrets exist in the repository (Gate 10-A / F-R9-1).
+    Allowlists only fixtures marked with 'DUMMY' or obvious environment template placeholders.
+    """
+    violations: list[str] = []
+    allowlist_markers = ("DUMMY", "YOUR_", "EXAMPLE", "SAMPLE", "test_", "placeholder", "<")
+
+    for p in repo_root.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(repo_root).as_posix()
+        if any(part in PERMANENT_SECRET_IGNORE_DIRS for part in p.parts):
+            continue
+        if p.suffix.lower() in (
+            ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".db", ".pyc"
+        ):
+            continue
+        if rel in (".env.example", "PROJECT_INDEX.json"):
+            continue
+
+        try:
+            content = p.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+
+        for pat in PERMANENT_SECRET_PATTERNS:
+            for match in pat.finditer(content):
+                val = match.group(0)
+                if any(m in val for m in allowlist_markers):
+                    continue
+                violations.append(f"{rel}: {val[:15]}...{val[-4:]}")
+
+    if violations:
+        raise RuntimeError(
+            f"Preflight secret scan failed: Un-sanitized secrets detected in codebase: {violations}. "
+            "Gate 10-A violation. All fixtures must be marked with DUMMY and live credentials removed."
+        )
+
+
 def run_checks(
     repo_root: Path,
     runtime_sha: str,
@@ -349,6 +414,9 @@ def run_checks(
 
     # 2b. Recurrence prevention gate: check all commit SHAs in audit closure reports resolve in git (Rule G1/D-1)
     verify_closure_report_sha_references(repo_root)
+
+    # 2c. Recurrence prevention gate: check no active secrets exist in codebase (Gate 10-A / F-R9-1)
+    verify_no_active_secrets(repo_root)
 
     # 3. Verify clean worktree and record exact committed source SHA
     harness_sha = verify_clean_working_tree_for_test(repo_root, allow_dirty=allow_dirty)
