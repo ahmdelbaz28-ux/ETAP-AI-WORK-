@@ -20,13 +20,17 @@ logger = logging.getLogger(__name__)
 # Cache directory for artifacts on local filesystem
 LOCAL_STORAGE_DIR = Path(__file__).resolve().parent.parent / "data" / "cad_bim_storage"
 
+# Default maximum artifact size (10 MB per Gate A / Mitigation F-P15-4)
+DEFAULT_MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
+
 
 class CadStorageService:
     """Manages storage of DXF drawings, PNG previews, and BIM assets."""
 
-    def __init__(self, base_local_dir: Optional[Path] = None):
+    def __init__(self, base_local_dir: Optional[Path] = None, max_bytes: Optional[int] = None):
         self.local_dir = base_local_dir or LOCAL_STORAGE_DIR
         self.local_dir.mkdir(parents=True, exist_ok=True)
+        self.max_bytes = max_bytes or int(os.getenv("MAX_CAD_ARTIFACT_BYTES", str(DEFAULT_MAX_ARTIFACT_BYTES)))
         self.is_spaces_mode = bool(os.getenv("SPACE_ID") or os.getenv("IS_SPACES") or os.getenv("ENVIRONMENT") == "production")
         if self.is_spaces_mode:
             logger.info("CadStorageService operating in Cloud/Spaces mode: Local disk is ephemeral cache; DB BLOB / R2 is durable source of truth.")
@@ -57,6 +61,19 @@ class CadStorageService:
         """
         clean_name = posixpath.basename(filename)
         file_key = f"artifacts/{tenant_id}/cad/{study_run_id}/{clean_name}"
+
+        # Gate A: Enforce artifact size cap before any R2 or DB BLOB write
+        if len(data) > self.max_bytes:
+            msg = (
+                f"Artifact size {len(data)} bytes exceeds maximum allowed limit of {self.max_bytes} bytes (10MB). "
+                f"/ حجم الملف {len(data)} بايت يتجاوز الحد الأقصى المسموح به {self.max_bytes} بايت (10 ميجابايت)."
+            )
+            logger.warning("Artifact upload rejected (HTTP 413): %s", msg)
+            from fastapi import HTTPException, status
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail={"code": "ARTIFACT_TOO_LARGE", "message": msg},
+            )
 
         # 1. Attempt Cloudflare R2 if configured
         r2_inst = self._get_r2_instance()
@@ -195,6 +212,51 @@ class CadStorageService:
             logger.warning("Error fetching artifact BLOB from DB for %s: %s", file_key, db_err)
 
         return None
+
+    async def purge_expired_artifacts(self, days: int = 30, db_session: Optional[Any] = None) -> int:
+        """Purge artifact BLOBs older than specified days (default 30) per Masterplan v1.1 §3 (Gate A).
+
+        Clears file_data BLOB from database and deletes local cache files to reclaim storage,
+        preserving metadata rows with purged indicator.
+        Returns the count of purged artifacts.
+        """
+        from datetime import datetime, timedelta, timezone
+        from sqlalchemy import text
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+
+        async def _do_purge(session) -> int:
+            sel_q = text("SELECT file_key FROM cad_bim_artifacts WHERE created_at < :cutoff AND file_data IS NOT NULL")
+            rows = (await session.execute(sel_q, {"cutoff": cutoff})).fetchall()
+            for r in rows:
+                k = r[0]
+                local_f = self.local_dir / k.replace("/", os.sep)
+                if local_f.exists():
+                    try:
+                        local_f.unlink()
+                    except Exception as err:
+                        logger.debug("Could not unlink cache file %s: %s", local_f, err)
+
+            upd_q = text("""
+                UPDATE cad_bim_artifacts
+                SET file_data = NULL
+                WHERE created_at < :cutoff AND file_data IS NOT NULL
+            """)
+            res = await session.execute(upd_q, {"cutoff": cutoff})
+            await session.commit()
+            count = len(rows)
+            logger.info("Purged %d expired CAD/BIM artifact BLOBs older than %d days (cutoff: %s)", count, days, cutoff.isoformat())
+            return count
+
+        if db_session is not None:
+            return await _do_purge(db_session)
+
+        try:
+            from api.database import async_session
+            async with async_session() as session:
+                return await _do_purge(session)
+        except Exception as exc:
+            logger.error("Failed to execute purge_expired_artifacts: %s", exc)
+            return 0
 
     def get_presigned_or_local_url(self, file_key: str, expires: int = 86400) -> str:
         """Get presigned URL from R2 or local route URL."""
