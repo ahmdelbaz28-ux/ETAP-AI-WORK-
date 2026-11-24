@@ -224,6 +224,17 @@ def main() -> int:
     (stage_dir / "data").mkdir(exist_ok=True)
     (stage_dir / "data" / ".gitkeep").write_text("", encoding="utf-8")
 
+    # Hugging Face Spaces rejects binary files (png, jpg, etc.) in git push without git-lfs/xet.
+    # Exclude images and binary files from docs/ per F8 specification (keep only markdown/text docs).
+    binary_extensions = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".pdf", ".zip", ".tar", ".gz"}
+    if (stage_dir / "docs").exists():
+        for bfile in (stage_dir / "docs").rglob("*"):
+            if bfile.is_file() and bfile.suffix.lower() in binary_extensions:
+                try:
+                    bfile.unlink()
+                except Exception:
+                    pass
+
     # Clean all __pycache__ and *.pyc files (Hugging Face rejects binary .pyc files)
     for pyc in stage_dir.rglob("*.py[co]"):
         try:
