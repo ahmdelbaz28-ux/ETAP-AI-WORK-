@@ -595,6 +595,7 @@ async def settings_health(
     data["last_error_code"] = email_status.get("last_error_code", None)
     data["checked_at"] = datetime.now(timezone.utc).isoformat()
     data["registration_mode"] = os.getenv("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
+    data["registration_requires_approval"] = os.getenv("REGISTRATION_REQUIRES_APPROVAL", "false").strip().lower() == "true"
     return JSONResponse(content={"success": True, "data": data})
 
 

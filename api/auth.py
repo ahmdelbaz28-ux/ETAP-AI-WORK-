@@ -561,6 +561,13 @@ class User(Base):
     )
     last_login: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    account_status: Mapped[str] = mapped_column(
+        String(32),
+        default="active",
+        index=True,
+        nullable=False,
+        server_default="active",
+    )
     reset_token: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     reset_token_expires: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
@@ -863,6 +870,8 @@ class UserResponse(BaseModel):
     role: str
     mfa_enabled: bool
     is_active: bool
+    account_status: str = "active"
+    message: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     last_login: Optional[datetime] = None
@@ -878,6 +887,14 @@ class UserListResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class UserReviewRequest(BaseModel):
+    """Admin review decision for a pending user registration."""
+
+    action: str = Field(pattern="^(approve|reject)$")
+    role: Optional[str] = Field(default="viewer", pattern="^(viewer|engineer)$")
+    reason: Optional[str] = Field(default=None, max_length=500)
 
 
 # ---------------------------------------------------------------------------
@@ -1406,6 +1423,7 @@ class UserService:
         password: str,
         tenant_id: Optional[str] = _DEFAULT_TENANT_ID,
         role: str = "viewer",
+        account_status: str = "active",
     ) -> User:
         from sqlalchemy.exc import IntegrityError as _SAIntegrityError
 
@@ -1435,6 +1453,7 @@ class UserService:
             email=normalised_email,
             password_hash=_hash_password(password),
             role=role,
+            account_status=account_status,
         )
         db.add(user)
         try:
@@ -1631,6 +1650,15 @@ async def register(
         assigned_tenant_id = _DEFAULT_TENANT_ID
         assigned_role = "viewer"
 
+    # Determine initial account_status based on REGISTRATION_REQUIRES_APPROVAL
+    reg_requires_approval = (
+        os.getenv("REGISTRATION_REQUIRES_APPROVAL", "false").strip().lower() == "true"
+    )
+    is_public_registration = bool(not invite_token and not is_initial_admin)
+    initial_account_status = (
+        "pending" if (is_public_registration and reg_requires_approval) else "active"
+    )
+
     try:
         user = await UserService.create(
             db=db,
@@ -1639,6 +1667,7 @@ async def register(
             password=body.password,
             tenant_id=assigned_tenant_id,
             role=assigned_role,
+            account_status=initial_account_status,
         )
         await db.commit()
     except Exception:
@@ -1646,7 +1675,7 @@ async def register(
         raise
 
     # Send welcome email via Resend (additive, best-effort, toggleable)
-    if os.getenv("RESEND_WELCOME_EMAIL_ENABLED", "true").lower() == "true":
+    if initial_account_status == "active" and os.getenv("RESEND_WELCOME_EMAIL_ENABLED", "true").lower() == "true":
         try:
             from services.email_send_log import log_email_send
             from services.email_service import send_welcome
@@ -1672,6 +1701,12 @@ async def register(
                 "welcome_email_failed email=%s err=%s", user.email, exc
             )
 
+    resp_msg = (
+        "Your registration is under review. You will be notified once approved."
+        if initial_account_status == "pending"
+        else None
+    )
+
     return UserResponse(
         id=str(user.id),
         username=user.username,
@@ -1679,6 +1714,8 @@ async def register(
         role=user.role,
         mfa_enabled=user.mfa_enabled,
         is_active=user.is_active,
+        account_status=getattr(user, "account_status", "active"),
+        message=resp_msg,
         created_at=user.created_at,
         updated_at=user.updated_at,
         last_login=user.last_login,
@@ -1972,7 +2009,30 @@ async def login(
         # body.username — the token is authoritative).
         result = await db.execute(select(User).where(User.id == challenge_user_id))
         user = result.scalar_one_or_none()
-        if user is None or not user.is_active:
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
+            )
+        if getattr(user, "account_status", "active") == "pending":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "ACCOUNT_PENDING_APPROVAL",
+                    "message": "Your account is pending admin approval. Please wait for review.",
+                    "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
+                },
+            )
+        if getattr(user, "account_status", "active") == "rejected":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "ACCOUNT_REJECTED",
+                    "message": "Your account registration was not approved.",
+                    "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
+                },
+            )
+        if not user.is_active:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
@@ -2000,6 +2060,27 @@ async def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
+        )
+
+    if getattr(user, "account_status", "active") == "pending":
+        _logger.warning("auth_failed_pending_account user_id=%s username=%s", user.id, body.username)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_PENDING_APPROVAL",
+                "message": "Your account is pending admin approval. Please wait for review.",
+                "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
+            },
+        )
+    if getattr(user, "account_status", "active") == "rejected":
+        _logger.warning("auth_failed_rejected_account user_id=%s username=%s", user.id, body.username)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_REJECTED",
+                "message": "Your account registration was not approved.",
+                "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
+            },
         )
 
     if not user.is_active:
@@ -2120,6 +2201,24 @@ async def refresh(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
+        )
+    if getattr(user, "account_status", "active") == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_PENDING_APPROVAL",
+                "message": "Your account is pending admin approval. Please wait for review.",
+                "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
+            },
+        )
+    if getattr(user, "account_status", "active") == "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_REJECTED",
+                "message": "Your account registration was not approved.",
+                "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
+            },
         )
 
     access_token = _create_access_token(
@@ -2701,6 +2800,7 @@ async def list_users(
                 role=u.role,
                 mfa_enabled=u.mfa_enabled,
                 is_active=u.is_active,
+                account_status=getattr(u, "account_status", "active"),
                 created_at=u.created_at,
                 updated_at=u.updated_at,
                 last_login=u.last_login,
@@ -2752,3 +2852,134 @@ async def delete_user(
     await db.flush()
 
     return {"message": "User has been deactivated"}
+
+
+@router.get(
+    "/admin/users/pending",
+    response_model=UserListResponse,
+    summary="List pending user registrations (admin only)",
+    responses={
+        403: {"description": "Forbidden — admin role required"},
+    },
+)
+async def list_pending_users(
+    db: DbDep,
+    user: CurrentUser = Depends(require_role("admin")),  # NOSONAR
+    pagination=Depends(pagination_params),  # NOSONAR
+) -> Any:
+    """Return a paginated list of users with account_status == 'pending'. Requires the admin role."""
+    count_stmt = select(func.count()).select_from(User).where(User.account_status == "pending")
+    query_stmt = (
+        select(User)
+        .where(User.account_status == "pending")
+        .order_by(User.created_at.desc())
+        .offset(pagination.offset)
+        .limit(pagination.page_size)
+    )
+    if user.tenant_id:
+        count_stmt = count_stmt.where(User.tenant_id == user.tenant_id)
+        query_stmt = query_stmt.where(User.tenant_id == user.tenant_id)
+
+    count_result = await db.execute(count_stmt)
+    total = count_result.scalar_one()
+
+    result = await db.execute(query_stmt)
+    users = result.scalars().all()
+
+    return UserListResponse(
+        users=[
+            UserResponse(
+                id=str(u.id),
+                username=u.username,
+                email=u.email,
+                role=u.role,
+                mfa_enabled=u.mfa_enabled,
+                is_active=u.is_active,
+                account_status=getattr(u, "account_status", "pending"),
+                created_at=u.created_at,
+                updated_at=u.updated_at,
+                last_login=u.last_login,
+                tenant_id=str(u.tenant_id) if getattr(u, "tenant_id", None) else None,
+            )
+            for u in users
+        ],
+        total=total,
+        page=pagination.page,
+        page_size=pagination.page_size,
+    )
+
+
+@router.patch(
+    "/admin/users/{user_id}/review",
+    status_code=status.HTTP_200_OK,
+    summary="Review pending user registration (admin only)",
+    responses={
+        400: {"description": "Bad request — user not pending"},
+        403: {"description": "Forbidden — admin role required or self-review"},
+        404: {"description": "User not found"},
+    },
+)
+async def review_user_registration(
+    user_id: str,
+    body: UserReviewRequest,
+    db: DbDep,
+    user: CurrentUser = Depends(require_role("admin")),  # NOSONAR
+) -> dict[str, Any]:
+    """Approve or reject a pending user registration.
+
+    Admins cannot review their own account (HTTP 403).
+    """
+    if user_id == user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot review your own account",
+        )
+
+    query = select(User).where(User.id == user_id)
+    if user.tenant_id:
+        query = query.where(User.tenant_id == user.tenant_id)
+    result = await db.execute(query)
+    target = result.scalar_one_or_none()
+
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=MSG_USER_NOT_FOUND,
+        )
+
+    if getattr(target, "account_status", "active") != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User is not pending review",
+        )
+
+    now = datetime.now(UTC)
+    if body.action == "approve":
+        target.account_status = "active"
+        target.is_active = True
+        target.role = body.role or "viewer"
+        msg = "User approved successfully"
+    else:  # reject
+        target.account_status = "rejected"
+        target.is_active = False
+        msg = "User rejected successfully"
+
+    target.updated_at = now
+    db.add(target)
+    await db.flush()
+
+    _logger.info(
+        "ADMIN_USER_REVIEW: admin=%s target=%s action=%s role=%s reason=%s",
+        user.user_id,
+        user_id,
+        body.action,
+        target.role,
+        body.reason,
+    )
+
+    return {
+        "message": msg,
+        "user_id": str(target.id),
+        "account_status": target.account_status,
+        "role": target.role,
+    }

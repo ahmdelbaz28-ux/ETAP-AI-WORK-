@@ -168,6 +168,7 @@ class CurrentUser(BaseModel):
     email: str
     role: str
     is_active: bool = True
+    account_status: str = "active"
     tenant_id: str = ""
 
 
@@ -319,6 +320,25 @@ async def get_current_user(
             detail=MSG_USER_NOT_FOUND,
         )
 
+    if getattr(user, "account_status", "active") == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_PENDING_APPROVAL",
+                "message": "Your account is pending admin approval. Please wait for review.",
+                "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
+            },
+        )
+    if getattr(user, "account_status", "active") == "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_REJECTED",
+                "message": "Your account registration was not approved.",
+                "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
+            },
+        )
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -343,6 +363,7 @@ async def get_current_user(
         email=user.email,
         role=user.role,
         is_active=user.is_active,
+        account_status=getattr(user, "account_status", "active"),
         tenant_id=db_tenant_id,
     )
 
