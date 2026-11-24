@@ -32,6 +32,7 @@ import {
   Sparkles,
   Sun,
   Upload,
+  UserCheck,
   Wrench,
   X,
 } from "lucide-react";
@@ -145,6 +146,12 @@ const navItems: NavItem[] = [
     to: "/admin/rbac",
     icon: Shield,
     labelKey: "sidebar.rbacAdmin",
+    section: "system",
+  },
+  {
+    to: "/admin/approvals",
+    icon: UserCheck,
+    labelKey: "sidebar.userApprovals",
     section: "system",
   },
   {

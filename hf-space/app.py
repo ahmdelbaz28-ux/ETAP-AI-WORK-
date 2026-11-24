@@ -119,7 +119,8 @@ async def lifespan(_app: FastAPI):
 
     # STEP 0c: Log active registration mode (diagnostics & drift prevention per P1-3)
     reg_mode = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().upper()
-    logger.info("registration mode: %s", reg_mode)
+    reg_requires_approval = os.environ.get("REGISTRATION_REQUIRES_APPROVAL", "false").strip().lower() == "true"
+    logger.info("registration mode: %s (requires_approval: %s)", reg_mode, reg_requires_approval)
     try:
         from integrations.provider_policy import load_provider_policy
 
@@ -2323,6 +2324,7 @@ async def settings_health(_: Annotated[str, Depends(get_api_key)]):
     data["last_error_code"] = email_status.get("last_error_code", None)
     data["checked_at"] = datetime.now(timezone.utc).isoformat()
     data["registration_mode"] = os.environ.get("REGISTRATION_MODE", "INVITE_ONLY").strip().lower()
+    data["registration_requires_approval"] = os.environ.get("REGISTRATION_REQUIRES_APPROVAL", "false").strip().lower() == "true"
     return {"success": True, "data": data}
 
 

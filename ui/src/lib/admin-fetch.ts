@@ -171,3 +171,49 @@ export async function adminFetch<T>(
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// User Approvals Admin API
+// ---------------------------------------------------------------------------
+
+export interface PendingUser {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+  account_status: string;
+  created_at: string;
+  tenant_id?: string | null;
+}
+
+export interface PendingUsersResponse {
+  users: PendingUser[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ReviewUserPayload {
+  action: "approve" | "reject";
+  role?: "viewer" | "engineer";
+  reason?: string;
+}
+
+export async function fetchPendingUsers(page = 1, pageSize = 20): Promise<PendingUsersResponse> {
+  return adminFetch<PendingUsersResponse>(
+    `/api/v1/auth/admin/users/pending?page=${page}&page_size=${pageSize}`
+  );
+}
+
+export async function reviewUserRegistration(
+  userId: string,
+  payload: ReviewUserPayload
+): Promise<{ message: string; user_id: string; account_status: string; role: string }> {
+  return adminFetch<{ message: string; user_id: string; account_status: string; role: string }>(
+    `/api/v1/auth/admin/users/${userId}/review`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}

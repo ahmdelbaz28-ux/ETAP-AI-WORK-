@@ -3,11 +3,13 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle,
+  Clock,
   Eye,
   EyeOff,
   Globe,
   Lock,
   Mail,
+  ShieldAlert,
   User,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -37,6 +39,7 @@ export default function Register() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [inviteToken, setInviteToken] = useState("");
   const [emailLocked, setEmailLocked] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
     document.documentElement.dir = i18n.language === "ar" ? "rtl" : "ltr";
@@ -100,7 +103,11 @@ export default function Register() {
       setAuthError(null);
       setLoading(true);
       try {
-        await register(email, password, name, inviteToken || undefined);
+        const res = await register(email, password, name, inviteToken || undefined);
+        if (res && res.account_status === "pending") {
+          setPendingApproval(true);
+          return;
+        }
         notify(
           "success",
           i18n.language === "ar"
@@ -140,6 +147,7 @@ export default function Register() {
       authError={authError}
       inviteActive={Boolean(inviteToken)}
       emailLocked={emailLocked}
+      pendingApproval={pendingApproval}
       onNameChange={setName}
       onEmailChange={setEmail}
       onPasswordChange={setPassword}
@@ -161,6 +169,7 @@ interface RegisterViewProps {
   readonly authError: string | null;
   readonly inviteActive: boolean;
   readonly emailLocked: boolean;
+  readonly pendingApproval: boolean;
   readonly onNameChange: (v: string) => void;
   readonly onEmailChange: (v: string) => void;
   readonly onPasswordChange: (v: string) => void;
@@ -180,6 +189,7 @@ function RegisterView({
   authError,
   inviteActive,
   emailLocked,
+  pendingApproval,
   onNameChange,
   onEmailChange,
   onPasswordChange,
@@ -218,57 +228,103 @@ function RegisterView({
           className="w-full max-w-[380px] bg-[var(--bg-card)]/80 backdrop-blur-md border border-[var(--border-primary)] p-8 rounded-2xl shadow-2xl"
         >
           <MobileHeader />
-          <TitleSection />
-          {inviteActive && (
-            <div
-              className="my-3 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex items-start gap-2.5"
-              data-testid="invite-active-badge"
-            >
-              <CheckCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">
-                  {isRtl ? "دعوة بيتا معتمدة" : "Authorized Beta Invitation Active"}
-                </p>
-                <p className="text-blue-200/80 text-[11px] mt-0.5">
-                  {isRtl
-                    ? "تم ربط الحساب بالمؤسسة المصرح لها تلقائياً."
-                    : "Account will be provisioned in your authorized organization tenant."}
-                </p>
-              </div>
-            </div>
+          {pendingApproval ? (
+            <PendingApprovalView isRtl={isRtl} email={email} />
+          ) : (
+            <>
+              <TitleSection />
+              {inviteActive && (
+                <div
+                  className="my-3 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex items-start gap-2.5"
+                  data-testid="invite-active-badge"
+                >
+                  <CheckCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      {isRtl ? "دعوة بيتا معتمدة" : "Authorized Beta Invitation Active"}
+                    </p>
+                    <p className="text-blue-200/80 text-[11px] mt-0.5">
+                      {isRtl
+                        ? "تم ربط الحساب بالمؤسسة المصرح لها تلقائياً."
+                        : "Account will be provisioned in your authorized organization tenant."}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {authError && <ErrorAlert message={authError} />}
+              <form onSubmit={onSubmit} className="space-y-4">
+                <NameField name={name} onChange={onNameChange} isRtl={isRtl} />
+                <RegisterEmailField
+                  email={email}
+                  onChange={onEmailChange}
+                  isRtl={isRtl}
+                  isLocked={emailLocked}
+                />
+                <RegisterPasswordField
+                  password={password}
+                  onChange={onPasswordChange}
+                  onToggle={onTogglePassword}
+                  showPassword={showPassword}
+                  isRtl={isRtl}
+                />
+                <ConfirmPasswordField
+                  password={password}
+                  confirmPassword={confirmPassword}
+                  onChange={onConfirmPasswordChange}
+                  showPassword={showPassword}
+                  isRtl={isRtl}
+                />
+                <SubmitButton
+                  loading={loading}
+                  isRtl={isRtl}
+                  loadingText={t("auth.creatingAccount")}
+                  defaultText={t("auth.createAccountButton")}
+                />
+              </form>
+              <Footer />
+            </>
           )}
-          {authError && <ErrorAlert message={authError} />}
-          <form onSubmit={onSubmit} className="space-y-4">
-            <NameField name={name} onChange={onNameChange} isRtl={isRtl} />
-            <RegisterEmailField
-              email={email}
-              onChange={onEmailChange}
-              isRtl={isRtl}
-              isLocked={emailLocked}
-            />
-            <RegisterPasswordField
-              password={password}
-              onChange={onPasswordChange}
-              onToggle={onTogglePassword}
-              showPassword={showPassword}
-              isRtl={isRtl}
-            />
-            <ConfirmPasswordField
-              password={password}
-              confirmPassword={confirmPassword}
-              onChange={onConfirmPasswordChange}
-              showPassword={showPassword}
-              isRtl={isRtl}
-            />
-            <SubmitButton
-              loading={loading}
-              isRtl={isRtl}
-              loadingText={t("auth.creatingAccount")}
-              defaultText={t("auth.createAccountButton")}
-            />
-          </form>
-          <Footer />
         </motion.div>
+      </div>
+    </div>
+  );
+}
+
+function PendingApprovalView({ isRtl, email }: { readonly isRtl: boolean; readonly email: string }) {
+  return (
+    <div className="text-center py-4 space-y-4" data-testid="pending-approval-card">
+      <div className="w-16 h-16 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+        <Clock className="w-8 h-8" />
+      </div>
+      <div>
+        <h2 className="text-lg font-bold text-[var(--text-primary)]">
+          {isRtl ? "تم استلام طلبك بنجاح ✅" : "Registration Received ✅"}
+        </h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+          {isRtl
+            ? `طلب التسجيل الخاص بالحساب (${email}) قيد المراجعة حالياً من قِبل إدارة المنصة.`
+            : `Your registration for (${email}) is under review by the platform administrator.`}
+        </p>
+      </div>
+      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 text-start">
+        <p className="font-semibold flex items-center gap-1.5">
+          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+          {isRtl ? "في انتظار موافقة المسؤول" : "Pending Administrator Review"}
+        </p>
+        <p className="text-[11px] mt-1 text-amber-300/80 leading-normal">
+          {isRtl
+            ? "سيتم تفعيل حسابك وإخطارك فور اعتماد التسجيل وتحديد الصلاحيات الهندسية المناسبة."
+            : "You will be notified and granted access once your account and engineering role are approved."}
+        </p>
+      </div>
+      <div className="pt-2">
+        <Link
+          to="/login"
+          className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white font-medium text-xs transition-colors shadow-lg shadow-[var(--accent-primary)]/20"
+        >
+          <span>{isRtl ? "العودة لتسجيل الدخول" : "Return to Sign In"}</span>
+          <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+        </Link>
       </div>
     </div>
   );

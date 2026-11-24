@@ -23,13 +23,26 @@ interface User {
   role: string;
 }
 
+export interface RegisterResult {
+  id?: string;
+  username?: string;
+  email?: string;
+  account_status?: string;
+  message?: string;
+}
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void | Promise<void>;
-  register: (email: string, password: string, name: string, inviteToken?: string) => Promise<void>;
+  register: (
+    email: string,
+    password: string,
+    name: string,
+    inviteToken?: string,
+  ) => Promise<RegisterResult | void>;
   refreshToken: () => Promise<void>;
 }
 
@@ -312,8 +325,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error(await extractErrorMessage(response, "Registration failed"));
     }
 
+    const data: RegisterResult = await response.json();
+
+    // If account_status is "pending", do not auto-login (user is awaiting admin review)
+    if (data.account_status === "pending") {
+      return data;
+    }
+
     // Register returns UserResponse (no tokens). Auto-login to get tokens.
     await login(email, password);
+    return data;
   };
 
   const refreshToken = async () => {
