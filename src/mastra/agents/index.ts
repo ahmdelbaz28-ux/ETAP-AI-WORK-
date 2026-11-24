@@ -24,7 +24,7 @@ const request_canonical_execution = createTool({
     'Constructs a canonical ExecutionRequest with capability_id, system model, parameters, and provenance.',
   inputSchema: z.object({
     capability_id: z.string().describe(
-      'Canonical capability or study type (e.g. LOAD_FLOW, SHORT_CIRCUIT, ARC_FLASH, PROTECTION_COORDINATION, MOTOR_STARTING)',
+      'Canonical capability or study type (e.g. LOAD_FLOW, SHORT_CIRCUIT, ARC_FLASH, PROTECTION_COORDINATION, MOTOR_STARTING, CAD_SLD_DXF_EXPORT, BIM_REVIT_EXPORT)',
     ),
     goal: z.string().describe('The user goal or engineering objective for this study'),
     parameters: z.record(z.any()).optional().describe('Study parameters (e.g. max_iterations, tolerance, fault_type)'),
