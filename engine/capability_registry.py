@@ -931,12 +931,12 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
     registry.register(
         CapabilityDefinition(
             capability_id="CAD_SLD_DXF_EXPORT",
-            study_type="CAD_SLD_DXF_EXPORT",
+            study_type=None,
             executor_kind=ExecutorKind.AGENT,
             handler="cad_bim.agents.cad_drafting_agent.CadDraftingAgent",
             requires_system=False,
             required_params=(),
-            agent_key="cad_drafting_agent",
+            agent_key=None,
             benchmark_status="VERIFIED_CANONICAL",
             standards_scope="IEEE 3002.7-2018 / IEC 60909 / AutoCAD DXF R2018",
             validation_evidence="ezdxf drawing integrity audit, Title Block study_run_id binding",
@@ -952,12 +952,12 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
     registry.register(
         CapabilityDefinition(
             capability_id="BIM_REVIT_EXPORT",
-            study_type="BIM_REVIT_EXPORT",
+            study_type=None,
             executor_kind=ExecutorKind.AGENT,
             handler="cad_bim.revit.bim_sync_service.BimSyncService",
             requires_system=False,
             required_params=(),
-            agent_key="cad_drafting_agent",
+            agent_key=None,
             benchmark_status="VERIFIED_CANONICAL",
             standards_scope="IEC 60364-5-52:2009 / IEC 61386",
             validation_evidence="conduit sizing calculations, grouping derating factors, M-1 idempotency",

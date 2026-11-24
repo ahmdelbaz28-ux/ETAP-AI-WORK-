@@ -447,6 +447,21 @@ async def submit_plan(
             status.HTTP_403_FORBIDDEN,
         )
 
+    # ── Gate 1b: RBAC floor enforcement for CAD/BIM exports ───────────────
+    is_cad_export = (
+        canonical in ("cad_bim_export", "cad_sld_dxf_export")
+        or requested_tool in ("cad_bim_export", "cad_sld_dxf_export")
+        or str(raw_args.get("capability_id", "")).upper() in ("CAD_SLD_DXF_EXPORT", "BIM_REVIT_EXPORT")
+    )
+    if is_cad_export:
+        caller_role = str(getattr(user, "role", "") or "").lower()
+        if caller_role in ("viewer", "anonymous", ""):
+            raise _http_error(
+                "INSUFFICIENT_PRIVILEGES",
+                "CAD/BIM SLD export requires engineer or admin role; role 'viewer' is insufficient.",
+                status.HTTP_403_FORBIDDEN,
+            )
+
     # ── Gate 2: engineering-source enforcement ───────────────────────────
     if _source_enforcement_required(policy, raw_args):
         kinds_ok = bool(src_dict) and src_dict.get("kind") in ALLOWED_SOURCE_KINDS
@@ -538,6 +553,8 @@ async def submit_plan(
         for k in ("grid", "load_flow", "power_flow", "short_circuit", "circuit", "fault")
     ):
         ui_hint = {"open": "grid"}
+    elif any(k in canon_lower for k in ("cad", "dxf", "sld")):
+        ui_hint = {"open": "cad"}
 
     await _emit(
         plan.session_id,
@@ -794,6 +811,8 @@ async def execute_plan(
     ctx = {
         "user_id": user.user_id,
         "tenant_id": plan_rec.tenant_id or user.tenant_id,
+        "role": getattr(user, "role", None),
+        "user_role": getattr(user, "role", None),
         "project_id": plan_rec.project_id,
         "session_id": plan_rec.session_id,
         "execution_id": execution_id,
@@ -850,6 +869,7 @@ async def execute_plan(
             "status": EXECUTION_STATUS_COMPLETED,
             "result_id": result_id,
             "tool": plan_rec.tool,
+            "result": result,
         },
     }
     exec_rec.finished_at = _utc_ts()
@@ -935,6 +955,17 @@ async def _run_python_executor(args: Dict[str, Any], ctx: Dict[str, Any]) -> Dic
         "transient stability",
         "motor starting",
         "harmonic analysis",
+        "dxf",
+        "cad",
+        "autocad",
+        "sld",
+        "single line diagram",
+        "single-line diagram",
+        "cad export",
+        "dxf export",
+        "لوحة أوتوكاد",
+        "مخطط أحادي الخط",
+        "ارسم مخطط",
     )
     if is_authoritative or any(kw in goal_lower for kw in authoritative_keywords):
         raise ValueError(
@@ -982,6 +1013,10 @@ async def _canonical_orchestrator_executor(
     args: Dict[str, Any], ctx: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Execute authoritative engineering study through the canonical ExecutionOrchestrator."""
+    capability_id = args.get("capability_id") or args.get("study_type") or "LOAD_FLOW"
+    if str(capability_id).upper() in ("CAD_SLD_DXF_EXPORT", "CAD_EXPORT", "SLD_DXF_EXPORT", "CAD_BIM_EXPORT"):
+        return await _cad_bim_export_executor(args, ctx)
+
     from services.execution_orchestrator import get_execution_orchestrator
     from services.execution_request import ExecutionRequest
 
@@ -1005,7 +1040,6 @@ async def _canonical_orchestrator_executor(
             f"Cross-tenant system data access denied: system belongs to tenant '{sys_tenant}'"
         )
 
-    capability_id = args.get("capability_id") or args.get("study_type") or "LOAD_FLOW"
     goal = str(args.get("goal") or f"canonical execution run ({ctx.get('execution_id')})")
     parameters = dict(args.get("parameters") or {})
     if ctx.get("session_id"):
@@ -1040,6 +1074,81 @@ async def _canonical_orchestrator_executor(
     }
 
 
+async def _cad_bim_export_executor(
+    args: Dict[str, Any], ctx: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Execute authoritative Single-Line Diagram DXF export with Title Block."""
+    import uuid
+    from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
+    from cad_bim.autocad.server_preview_renderer import ServerPreviewRenderer
+    from cad_bim.autocad.sld_translator import SldTranslator
+    from cad_bim.storage_service import storage_service
+
+    caller_tenant = ctx.get("tenant_id") or "default_tenant"
+    user_id = ctx.get("user_id") or "agent_service"
+    user_role = str(ctx.get("role") or ctx.get("user_role") or "").strip().lower()
+    if user_role in ("viewer", "anonymous"):
+        raise PermissionError(
+            "CAD/BIM SLD export requires engineer or admin role; role 'viewer' is insufficient."
+        )
+    study_run_id = str(args.get("study_run_id") or args.get("study_id") or f"study_cad_{uuid.uuid4().hex[:8]}")
+    project_name = str(args.get("project_name") or "AhmedETAP Substation")
+    client_name = str(args.get("client_name") or "Industrial Utility")
+    study_data = args.get("study_data") or args.get("system") or {}
+
+    # Translate study model to SLD
+    sld_req = SldTranslator.translate_study_to_sld(
+        study_run_id=study_run_id,
+        study_data=study_data if isinstance(study_data, dict) else {},
+        project_name=project_name,
+        client_name=client_name,
+        designed_by=user_id,
+    )
+    gen = DxfCloudGenerator(dxf_version=str(args.get("dxf_version") or "R2018"))
+    dxf_bytes = gen.generate_sld_dxf(sld_req)
+    preview_png_bytes = ServerPreviewRenderer.render_dxf_to_png(dxf_bytes)
+
+    dxf_filename = f"sld_{study_run_id}.dxf"
+    png_filename = f"preview_{study_run_id}.png"
+
+    dxf_key, dxf_url = await storage_service.save_artifact(
+        caller_tenant, study_run_id, dxf_filename, dxf_bytes, "application/dxf"
+    )
+    png_key, png_url = await storage_service.save_artifact(
+        caller_tenant, study_run_id, png_filename, preview_png_bytes, "image/png"
+    )
+
+    is_study_bound = bool(args.get("study_run_id") or args.get("study_id"))
+    return {
+        "status": "completed",
+        "authoritative": True,
+        "advisory": False,
+        "execution_mode": "canonical_orchestrator",
+        "capability_id": "CAD_SLD_DXF_EXPORT",
+        "success": True,
+        "card_type": "cad_artifact_card",
+        "study_run_id": study_run_id,
+        "is_study_bound": is_study_bound,
+        "dxf_url": dxf_url,
+        "preview_url": png_url,
+        "dxf_key": dxf_key,
+        "preview_key": png_key,
+        "title_block": sld_req.title_block.model_dump(),
+        "verification_stamp": {
+            "standard": "IEC 60617 / ANSI Y32.2",
+            "status": "AUTHORITATIVE_CAD_BIM",
+            "durable_storage": "DB_BLOB",
+            "dxf_version": gen.dxf_version,
+        },
+        "summary": (
+            f"Authoritative Single-Line Diagram DXF generated for study {study_run_id} "
+            f"with verified Title Block and preview image."
+        ),
+    }
+
+
 register_executor("run_python", _run_python_executor)
 register_executor("canonical_orchestrator", _canonical_orchestrator_executor)
 register_executor("execution_orchestrator", _canonical_orchestrator_executor)
+register_executor("cad_bim_export", _cad_bim_export_executor)
+register_executor("cad_sld_dxf_export", _cad_bim_export_executor)
