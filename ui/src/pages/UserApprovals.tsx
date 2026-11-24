@@ -22,7 +22,7 @@ import {
 } from "../lib/admin-fetch";
 
 export default function UserApprovals() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { notify } = useNotify();
   const isRtl = i18n.language === "ar";
 
@@ -43,12 +43,12 @@ export default function UserApprovals() {
       setUsers(res.users || []);
       setTotal(res.total || 0);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to load pending users";
+      const msg = err instanceof Error ? err.message : t("userApprovals.loadError", "Failed to load pending users");
       notify("error", msg);
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, notify]);
+  }, [page, pageSize, notify, t]);
 
   useEffect(() => {
     loadData();
@@ -72,8 +72,13 @@ export default function UserApprovals() {
       notify(
         "success",
         action === "approve"
-          ? (isRtl ? `تمت الموافقة على الحساب وتعيين الدور: ${role}` : `User approved as ${role}`)
-          : (isRtl ? "تم رفض طلب التسجيل بنجاح" : "User registration rejected")
+          ? t("userApprovals.approvedSuccess", {
+              role,
+              defaultValue: isRtl ? `تمت الموافقة على الحساب وتعيين الدور: ${role}` : `User approved as ${role}`,
+            })
+          : t("userApprovals.rejectedSuccess", {
+              defaultValue: isRtl ? "تم رفض طلب التسجيل بنجاح" : "User registration rejected",
+            })
       );
       // Remove reviewed user immediately and refresh total
       setUsers((prev) => prev.filter((u) => u.id !== userId));
@@ -85,7 +90,7 @@ export default function UserApprovals() {
         loadData();
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Review action failed";
+      const msg = err instanceof Error ? err.message : t("userApprovals.reviewError", "Review action failed");
       notify("error", msg);
     } finally {
       setReviewingId(null);
@@ -115,16 +120,19 @@ export default function UserApprovals() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-xl font-bold text-[var(--text-primary)]">
-                  {isRtl ? "موافقات المستخدمين" : "User Approvals"}
+                  {t("userApprovals.title", isRtl ? "موافقات المستخدمين" : "User Approvals")}
                 </h1>
                 <Badge variant={total > 0 ? "warning" : "default"}>
-                  {total} {isRtl ? "معلّق" : "Pending"}
+                  {total} {t("userApprovals.pendingBadge", isRtl ? "معلّق" : "Pending")}
                 </Badge>
               </div>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                {isRtl
-                  ? "مراجعة واعتماد طلبات التسجيل الجديدة وتحديد الصلاحيات الهندسية"
-                  : "Review and approve new registration requests and assign role privileges"}
+                {t(
+                  "userApprovals.description",
+                  isRtl
+                    ? "مراجعة واعتماد طلبات التسجيل الجديدة وتحديد الصلاحيات الهندسية"
+                    : "Review and approve new registration requests and assign role privileges"
+                )}
               </p>
             </div>
           </div>
@@ -138,7 +146,7 @@ export default function UserApprovals() {
             disabled={loading}
             icon={RefreshCw}
           >
-            {isRtl ? "تحديث" : "Refresh"}
+            {t("userApprovals.refresh", isRtl ? "تحديث" : "Refresh")}
           </Button>
         </div>
       </div>
@@ -151,7 +159,7 @@ export default function UserApprovals() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={isRtl ? "بحث بالاسم أو البريد..." : "Search by name or email..."}
+            placeholder={t("userApprovals.searchPlaceholder", isRtl ? "بحث بالاسم أو البريد..." : "Search by name or email...")}
             className="w-full bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl py-2 pl-9 pr-3 rtl:pl-3 rtl:pr-9 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
           />
         </div>
@@ -162,19 +170,20 @@ export default function UserApprovals() {
         <div className="flex flex-col items-center justify-center py-16 gap-3">
           <div className="w-8 h-8 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
           <p className="text-xs text-[var(--text-muted)]">
-            {isRtl ? "جاري تحميل الطلبات..." : "Loading pending requests..."}
+            {t("userApprovals.loading", isRtl ? "جاري تحميل الطلبات..." : "Loading pending requests...")}
           </p>
         </div>
       ) : filteredUsers.length === 0 ? (
         <Card className="p-12 text-center">
           <EmptyState
             icon={<ShieldCheck className="w-12 h-12 text-emerald-400 mx-auto" />}
-            title={isRtl ? "لا توجد طلبات معلقة حالياً" : "No Pending Approvals"}
-            description={
+            title={t("userApprovals.emptyTitle", isRtl ? "لا توجد طلبات معلقة حالياً" : "No Pending Approvals")}
+            description={t(
+              "userApprovals.emptyDescription",
               isRtl
                 ? "تمت مراجعة جميع طلبات التسجيل بنجاح. ستظهر هنا الطلبات الجديدة عند تقديمها."
                 : "All registration requests have been reviewed. New requests will appear here."
-            }
+            )}
           />
         </Card>
       ) : (
@@ -209,10 +218,12 @@ export default function UserApprovals() {
                         <span className="text-sm font-semibold text-[var(--text-primary)]">
                           {u.username}
                         </span>
-                        <Badge variant="warning">{isRtl ? "قيد المراجعة" : "Pending Review"}</Badge>
+                        <Badge variant="warning">
+                          {t("userApprovals.pendingReviewBadge", isRtl ? "قيد المراجعة" : "Pending Review")}
+                        </Badge>
                         {u.tenant_id && (
                           <span className="text-[10px] px-2 py-0.5 rounded bg-gray-500/10 text-[var(--text-muted)] border border-gray-500/20">
-                            Tenant: {u.tenant_id}
+                            {t("userApprovals.tenant", "Tenant")}: {u.tenant_id}
                           </span>
                         )}
                       </div>
@@ -237,7 +248,7 @@ export default function UserApprovals() {
                         htmlFor={`role-select-${u.id}`}
                         className="text-xs text-[var(--text-secondary)] font-medium whitespace-nowrap"
                       >
-                        {isRtl ? "الدور:" : "Role:"}
+                        {t("userApprovals.role", isRtl ? "الدور:" : "Role:")}
                       </label>
                       <select
                         id={`role-select-${u.id}`}
@@ -249,10 +260,10 @@ export default function UserApprovals() {
                         className="bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                       >
                         <option value="viewer">
-                          {isRtl ? "مستعرض (Viewer)" : "Viewer (Read-only)"}
+                          {t("userApprovals.roleViewer", isRtl ? "مستعرض (Viewer)" : "Viewer (Read-only)")}
                         </option>
                         <option value="engineer">
-                          {isRtl ? "مهندس (Engineer)" : "Engineer (Studies & Edits)"}
+                          {t("userApprovals.roleEngineer", isRtl ? "مهندس (Engineer)" : "Engineer (Studies & Edits)")}
                         </option>
                       </select>
                     </div>
@@ -260,7 +271,7 @@ export default function UserApprovals() {
                     {/* Optional Reason Input */}
                     <input
                       type="text"
-                      placeholder={isRtl ? "ملاحظة / سبب (اختياري)..." : "Note / reason (optional)..."}
+                      placeholder={t("userApprovals.reasonPlaceholder", isRtl ? "ملاحظة / سبب (اختياري)..." : "Note / reason (optional)...")}
                       value={reviewReasons[u.id] || ""}
                       onChange={(e) => handleReasonChange(u.id, e.target.value)}
                       disabled={isProcessing}
@@ -275,7 +286,9 @@ export default function UserApprovals() {
                       disabled={isProcessing}
                       icon={CheckCircle2}
                     >
-                      {isProcessing ? (isRtl ? "جاري الاعتماد..." : "Approving...") : isRtl ? "موافقة" : "Approve"}
+                      {isProcessing
+                        ? t("userApprovals.approving", isRtl ? "جاري الاعتماد..." : "Approving...")
+                        : t("userApprovals.approve", isRtl ? "موافقة" : "Approve")}
                     </Button>
 
                     {/* Reject Button */}
@@ -286,7 +299,9 @@ export default function UserApprovals() {
                       disabled={isProcessing}
                       icon={XCircle}
                     >
-                      {isProcessing ? (isRtl ? "جاري الرفض..." : "Rejecting...") : isRtl ? "رفض" : "Reject"}
+                      {isProcessing
+                        ? t("userApprovals.rejecting", isRtl ? "جاري الرفض..." : "Rejecting...")
+                        : t("userApprovals.reject", isRtl ? "رفض" : "Reject")}
                     </Button>
                   </div>
                 </div>
