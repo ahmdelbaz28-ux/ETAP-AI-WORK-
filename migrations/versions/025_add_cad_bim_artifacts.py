@@ -28,8 +28,9 @@ def upgrade() -> None:
             sa.Column("tenant_id", sa.String(64), nullable=False, index=True),
             sa.Column("study_run_id", sa.String(128), nullable=False, index=True),
             sa.Column("artifact_type", sa.String(32), nullable=False, index=True),
-            sa.Column("file_key", sa.String(512), nullable=False),
+            sa.Column("file_key", sa.String(512), nullable=False, index=True),
             sa.Column("file_size", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("file_data", sa.LargeBinary(), nullable=True),
             sa.Column("metadata_json", sa.Text(), nullable=True),
             sa.Column("created_by", sa.String(128), nullable=True),
             sa.Column(
@@ -40,6 +41,11 @@ def upgrade() -> None:
                 index=True,
             ),
         )
+    else:
+        # Idempotent column check for existing deployments
+        existing_cols = [c["name"] for c in inspector.get_columns("cad_bim_artifacts")]
+        if "file_data" not in existing_cols:
+            op.add_column("cad_bim_artifacts", sa.Column("file_data", sa.LargeBinary(), nullable=True))
 
 
 def downgrade() -> None:
