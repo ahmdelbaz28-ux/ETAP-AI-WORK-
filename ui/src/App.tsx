@@ -70,6 +70,7 @@ const AssetLibraryPage = lazyLoad(() => import("./pages/AssetLibrary"));
 const ComponentLibraryPage = lazyLoad(() => import("./pages/ComponentLibrary"));
 const ComponentReviewPage = lazyLoad(() => import("./pages/ComponentReview"));
 const RbacAdminPage = lazyLoad(() => import("./pages/RbacAdmin"));
+const UserApprovalsPage = lazyLoad(() => import("./pages/UserApprovals"));
 const EquipmentManagementPage = lazyLoad(() => import("./pages/EquipmentManagement"));
 const EmailDashboardPage = lazyLoad(() => import("./pages/EmailDashboard"));
 const EmailWebhooksPage = lazyLoad(() => import("./pages/EmailWebhooks"));
@@ -219,6 +220,7 @@ export default function App() {
                 <Route path="/admin" element={<AdministrationPage />} />
                 <Route path="/admin/cua-monitor" element={<CuaMonitorPage />} />
                 <Route path="/admin/rbac" element={<RbacAdminPage />} />
+                <Route path="/admin/approvals" element={<UserApprovalsPage />} />
                 <Route path="/admin/email-dashboard" element={<EmailDashboardPage />} />
                 <Route path="/admin/email-digest" element={<EmailDigestPage />} />
                 <Route path="/admin/study-versions" element={<StudyVersionsPage />} />

@@ -16,6 +16,7 @@
     "settings": "Settings",
     "administration": "Administration",
     "rbacAdmin": "RBAC Admin",
+    "userApprovals": "User Approvals",
     "emailDashboard": "Email Dashboard",
     "emailDigest": "Email Digest",
     "agentsControlPanel": "Agents Control Panel",
