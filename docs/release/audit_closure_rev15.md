@@ -281,6 +281,37 @@ Process finished with exit code 0
    (data_dir / ".gitkeep").write_text("", encoding="utf-8")
    ```
 
+### 6.2. Live Dual Space Deployment Verification Evidence
+
+Both Hugging Face Spaces were deployed from git tag `v2.3.2` (`db6b59884ad858409f66cef9e073e4ab4124b1d4`). Live HTTP probes executed against both Spaces confirm operational health, environment separation, and version synchronization:
+
+#### Staging Space (`https://bazahmedux-ahmedetap.hf.space`)
+```text
+=== Probing Staging (https://bazahmedux-ahmedetap.hf.space) ===
+/healthz: 200 -> {"status":"ok","environment":"staging","database":"postgresql","redis":"disabled_by_config"}
+/version: 200 -> {"version":"2.3.2","commit_sha":"db6b59884ad858409f66cef9e073e4ab4124b1d4","environment":"staging","status":"ok"}
+/docs: 200 -> <!DOCTYPE html> ... (Swagger UI accessible in staging)
+/api/v1/agents: 200 -> 4 agents discovered
+```
+
+#### Production Space (`https://ahmdelbaz28-ahmedetap-platform.hf.space`)
+```text
+=== Probing Production (https://ahmdelbaz28-ahmedetap-platform.hf.space) ===
+/healthz: 200 -> {"status":"ok","environment":"production","database":"postgresql","redis":"disabled_by_config"}
+/version: 200 -> {"version":"2.3.2","commit_sha":"db6b59884ad858409f66cef9e073e4ab4124b1d4","environment":"production","status":"ok"}
+/docs: HTTP 404 (Swagger UI correctly gated in production)
+/api/v1/agents: 200 -> 4 agents discovered
+```
+
+#### Tag-Triplet Parity Verification
+```text
+- Local HEAD SHA:       db6b59884ad858409f66cef9e073e4ab4124b1d4
+- Git Tag v2.3.2:       db6b59884ad858409f66cef9e073e4ab4124b1d4
+- DEPLOY_SHA:           db6b59884ad858409f66cef9e073e4ab4124b1d4
+- Prod /version SHA:    db6b59884ad858409f66cef9e073e4ab4124b1d4
+- Parity Status:        VERIFIED IDENTICAL
+```
+
 ---
 
 ## 7. Open Owner Action Items
