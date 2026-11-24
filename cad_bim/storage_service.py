@@ -227,6 +227,7 @@ class CadStorageService:
         async def _do_purge(session) -> int:
             sel_q = text("SELECT file_key FROM cad_bim_artifacts WHERE created_at < :cutoff AND file_data IS NOT NULL")
             rows = (await session.execute(sel_q, {"cutoff": cutoff})).fetchall()
+            r2_inst = self._get_r2_instance()
             for r in rows:
                 k = r[0]
                 local_f = self.local_dir / k.replace("/", os.sep)
@@ -235,6 +236,13 @@ class CadStorageService:
                         local_f.unlink()
                     except Exception as err:
                         logger.debug("Could not unlink cache file %s: %s", local_f, err)
+
+                # Gate C rider: Also purge object from Cloudflare R2 if configured
+                if r2_inst is not None:
+                    try:
+                        await r2_inst.delete(k)
+                    except Exception as r2_err:
+                        logger.debug("R2 object deletion error for %s: %s", k, r2_err)
 
             upd_q = text("""
                 UPDATE cad_bim_artifacts
