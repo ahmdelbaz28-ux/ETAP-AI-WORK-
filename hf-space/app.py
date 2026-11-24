@@ -795,6 +795,7 @@ async def root(request: Request):
       <div class="stat"><div class="stat-num">{len(SUPPORTED_STANDARDS)}</div><div class="stat-label">Standards</div></div>
     </div>
     <div class="links">
+      <a href="/login" style="background:#f6c90e;color:#0f0c29;font-weight:700;border-color:#f6c90e;">Open App →</a>
       <a href="{_DOCS_PATH}">Swagger Docs</a>
       <a href="{_REDOC_PATH}">ReDoc</a>
       <a href="/healthz">Health</a>

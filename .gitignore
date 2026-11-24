@@ -245,10 +245,9 @@ pnpm-debug.log*
 # Build outputs
 .next/
 out/
-ui-dist/*
-!ui-dist/.gitkeep
 duplicate-audit/
 scientific_validation_report.json
+DEPLOY_SHA
 
 # Testing
 coverage/
