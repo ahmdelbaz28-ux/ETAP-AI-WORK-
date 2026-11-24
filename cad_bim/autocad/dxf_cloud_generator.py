@@ -66,7 +66,7 @@ class DxfCloudGenerator:
             y = bus.y
             bus_positions[bus.bus_id] = (bus.x, y, bus.voltage_kv)
 
-            # Draw thick busbar (polyline or wide line)
+            # Draw thick busbar
             msp.add_lwpolyline([(x_start, y), (x_end, y)], dxfattribs={"layer": layer, "const_width": 0.8})
 
             # Bus Annotation
@@ -152,13 +152,13 @@ class DxfCloudGenerator:
         # Outer Border
         msp.add_lwpolyline(
             [(0, 0), (width, 0), (width, height), (0, height), (0, 0)],
-            dxfattribs={"layer": "E-BORDER-TITLE", "start_width": 0.5, "end_width": 0.5},
+            dxfattribs={"layer": "E-BORDER-TITLE", "const_width": 0.5},
         )
         # Inner Margin
         m = 4.0
         msp.add_lwpolyline(
             [(m, m), (width - m, m), (width - m, height - m), (m, height - m), (m, m)],
-            dxfattribs={"layer": "E-BORDER-TITLE", "start_width": 0.2, "end_width": 0.2},
+            dxfattribs={"layer": "E-BORDER-TITLE", "const_width": 0.2},
         )
 
         # Title Block Box (Lower-Right corner)
@@ -169,7 +169,7 @@ class DxfCloudGenerator:
 
         msp.add_lwpolyline(
             [(tb_x0, tb_y0), (tb_x0 + tb_w, tb_y0), (tb_x0 + tb_w, tb_y0 + tb_h), (tb_x0, tb_y0 + tb_h), (tb_x0, tb_y0)],
-            dxfattribs={"layer": "E-BORDER-TITLE", "start_width": 0.4, "end_width": 0.4},
+            dxfattribs={"layer": "E-BORDER-TITLE", "const_width": 0.4},
         )
 
         # Internal dividers
@@ -184,7 +184,6 @@ class DxfCloudGenerator:
         solver = tb.solver_type if tb else "Newton-Raphson"
         rev = tb.revision if tb else "Rev 1.0"
         date_val = tb.date_str if tb else "2026-11-24"
-        stamp = tb.verification_stamp if tb else "AhmedETAP Verified Study"
 
         msp.add_text("AHMEDETAP ENGINEERING PLATFORM", dxfattribs={"layer": "E-TEXT-ANNO", "height": 2.2, "insert": (tb_x0 + 2.0, tb_y0 + 29.0)})
         msp.add_text(f"PROJECT: {p_name}", dxfattribs={"layer": "E-TEXT-ANNO", "height": 1.8, "insert": (tb_x0 + 2.0, tb_y0 + 21.0)})
