@@ -695,6 +695,22 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 
 ---
 
+## Task 10: Operational Hygiene & Platform Resiliency Backlog (F-R10-7, Gate 11-F)
+
+### 1. SPA Unknown Asset 404 Routing
+- **Problem**: When a client requests an outdated or non-existent static bundle file (e.g. `GET /assets/index-old.js`), the FastAPI static/SPA fallback serves the SPA `index.html` shell with HTTP 200 instead of a clean HTTP 404 Not Found. This can cause client-side script execution syntax errors (`Uncaught SyntaxError: Unexpected token '<'`).
+- **Remediation**: Configure `StaticFiles` route handlers in `hf-space/app.py` and `engineering_service.py` to intercept requests under `/assets/` and explicitly return HTTP 404 for missing asset filenames, preserving HTML5 history routing only for non-asset browser navigation.
+
+### 2. Rate-Limiting Header Standardization (Retry-After)
+- **Problem**: In automated testing against direct endpoints, rate-limiting handlers emit `Retry-After: 300` headers on HTTP 429 Too Many Requests responses. Edge proxies and reverse-proxy layers may omit or normalize custom rate-limit headers.
+- **Remediation**: Standardize rate-limiting middleware to emit RFC 6585 compliant `Retry-After` and `X-RateLimit-*` headers universally across direct, edge, and staging deployments.
+
+### 3. Production Database Hygiene & QA Account Retention
+- **Problem**: Repeated post-deployment smoke tests and acceptance suites create test accounts (e.g. `qa_ga_*`, `user_*`, `smoke_*`) in the database.
+- **Remediation**: Establish an automated retention policy and periodic maintenance script (`scripts/maintenance/cleanup_qa_accounts.py`) to purge unverified test accounts older than 7 days that possess no saved engineering projects, maintaining production database cleanliness and performance.
+
+---
+
 ## Revision History
 
 | Rev | Date | Author | Change |
@@ -705,3 +721,4 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 | 1.3 | 2026-11-22 | AI Assistant (Launch Closure Round 5) | Added Task 7: Database Backup & Restore Drill, Task 8: UptimeRobot Specs, Task 9: CI Gate Chain & Runner Standards (G-B, G-E). |
 | 1.4 | 2026-11-24 | AI Assistant (Launch Closure Round 6) | Updated Task 9: Documented 5 approved ubuntu-22.04 runner exceptions, deterministic vendored Helm chart policy (F6), DEPLOY_SHA parity policy (F4), dynamic deploy messages (F5), and data/ artifact exclusion (F9). |
 | 1.5 | 2026-11-24 | AI Assistant (Pre-Launch Round 7) | Updated Task 9: Added git archive release provenance deployment, universal LF line-ending normalization for Space tree hash parity, and Space README synchronization (Gate 7-C). |
+| 1.6 | 2026-11-24 | Platform Release Engineer (Round 11) | Added Task 10: Operational Hygiene & Platform Resiliency Backlog (assets 404, Retry-After header, QA accounts hygiene per Gate 11-F / F-R10-7). |
