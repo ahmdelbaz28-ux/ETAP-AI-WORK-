@@ -453,6 +453,17 @@
         "coordination": "Verify protection coordination time-current curves (TCC)",
         "uploadGrid": "Preview and validate network topology file",
         "summarizeResults": "Summarize recent study results and violation checks"
+      },
+      "cad": {
+        "routing": "Routing request to AutoCAD SLD generator",
+        "generating": "Drafting single-line diagram and rendering preview...",
+        "success": "AutoCAD Single-Line Diagram generated successfully",
+        "preview": "DXF Drawing Preview",
+        "downloadDxf": "Download DXF Drawing",
+        "studyBound": "Bound to study execution",
+        "freeformDraft": "Free-form engineering draft",
+        "approvalRequired": "Dual-control maker-checker approval required for DXF export",
+        "exportError": "Failed to generate AutoCAD SLD: {{error}}"
       }
     }
   },

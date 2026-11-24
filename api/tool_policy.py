@@ -65,6 +65,18 @@ TOOL_POLICIES: dict[str, dict[str, Any]] = {
         "classification": "critical",
         "deny_in_agent_exec": False,
     },
+    "canonical_orchestrator": {
+        "classification": "mutating",
+        "deny_in_agent_exec": False,
+    },
+    "cad_bim_export": {
+        "classification": "mutating",
+        "deny_in_agent_exec": False,
+    },
+    "cad_sld_dxf_export": {
+        "classification": "mutating",
+        "deny_in_agent_exec": False,
+    },
 }
 
 # Alias map: actual Mastra tool names (variable names / `id` strings seen in
@@ -73,6 +85,12 @@ TOOL_POLICIES: dict[str, dict[str, Any]] = {
 # (`weather-tool`) or the registered Mastra tool name (`weather` /
 # `run-python` / ...).
 TOOL_ALIASES: dict[str, str] = {
+    # CAD / BIM tool aliases
+    "cad-bim-export": "cad_bim_export",
+    "cad_export": "cad_bim_export",
+    "cad-sld-dxf-export": "cad_sld_dxf_export",
+    "canonical-orchestrator": "canonical_orchestrator",
+    "execution_orchestrator": "canonical_orchestrator",
     # weather-tool.ts -> id 'weather'
     "weather": "weather-tool",
     # python-tool.ts -> export const run_python, id 'run-python'
