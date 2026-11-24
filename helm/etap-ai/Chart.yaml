@@ -2,8 +2,8 @@ apiVersion: v2
 name: etap-ai
 description: A Helm chart for ETAP-AI-WORK Engineering Service
 type: application
-version: 2.3.2
-appVersion: "2.3.2"
+version: 2.3.3
+appVersion: "2.3.3"
 maintainers:
   - name: ETAP-AI Team
     email: ahmdelbaz28@gmail.com

@@ -164,9 +164,7 @@ def main() -> int:
             sys.stderr.write(f"::error::Required file missing: {desc} ({req_file})\n")
             return 1
 
-    shutil.copy2(readme_hf, stage_dir / "README.md")
-
-    # 2) Root files
+    # 2) Root files & dirs to include in deployment payload
     root_files = [
         "Dockerfile",
         ".dockerignore",
@@ -175,21 +173,7 @@ def main() -> int:
         "compat.py",
         "alembic.ini",
     ]
-    for rf in root_files:
-        p = repo_root / rf
-        if p.exists():
-            shutil.copy2(p, stage_dir / rf)
 
-    # 3) DEPLOY_SHA
-    res = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=True
-    )
-    commit_sha = res.stdout.strip()
-    (stage_dir / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
-    (repo_root / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
-    print(f"Staged & Recorded DEPLOY_SHA: {commit_sha}")
-
-    # 4) Directories to copy
     dirs_to_copy = [
         "hf-space",
         "migrations",
@@ -226,14 +210,71 @@ def main() -> int:
         "scripts",
         "scada_model",
         "scada_protocols",
-        "ui-dist",
     ]
 
-    for d in dirs_to_copy:
-        src = repo_root / d
-        dst = stage_dir / d
-        if src.exists() and src.is_dir():
-            shutil.copytree(src, dst, dirs_exist_ok=True)
+    # 3) Resolve tag/ref provenance (Gate 7-C: deploy from tag git archive)
+    version_file = repo_root / "VERSION"
+    version_str = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unknown"
+    target_ref = f"v{version_str}"
+
+    tag_check = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{target_ref}^{{commit}}"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+    )
+    if tag_check.returncode == 0:
+        deploy_ref = target_ref
+        commit_sha = tag_check.stdout.strip()
+        print(f"Deploying from release tag: {deploy_ref} ({commit_sha})")
+    else:
+        res = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=True
+        )
+        deploy_ref = "HEAD"
+        commit_sha = res.stdout.strip()
+        print(f"Tag {target_ref} not found locally; deploying from HEAD: {commit_sha}")
+
+    # Extract provenance archive from deploy_ref directly using git archive
+    print(f"Extracting provenance git archive from ref '{deploy_ref}'...")
+    import io
+    import tarfile
+
+    archive_proc = subprocess.run(
+        ["git", "archive", "--format=tar", deploy_ref],
+        cwd=repo_root,
+        capture_output=True,
+        check=True,
+    )
+
+    allowed_prefixes = tuple(f"{d}/" for d in dirs_to_copy)
+    with tarfile.open(fileobj=io.BytesIO(archive_proc.stdout), mode="r") as tar:
+        members = [
+            m
+            for m in tar.getmembers()
+            if m.name in root_files
+            or m.name == "README.hf.md"
+            or m.name in dirs_to_copy
+            or m.name.startswith(allowed_prefixes)
+        ]
+        tar.extractall(path=stage_dir, members=members)
+
+    # Replace stage README with Space-facing README.hf.md
+    if (stage_dir / "README.hf.md").exists():
+        shutil.copy2(stage_dir / "README.hf.md", stage_dir / "README.md")
+        (stage_dir / "README.hf.md").unlink()
+    else:
+        shutil.copy2(readme_hf, stage_dir / "README.md")
+
+    # Record DEPLOY_SHA with exact commit_sha
+    (stage_dir / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
+    (repo_root / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
+    print(f"Staged & Recorded DEPLOY_SHA: {commit_sha}")
+
+    # Stage pre-built UI distribution (ui-dist)
+    ui_dist_src = repo_root / "ui-dist"
+    if ui_dist_src.exists() and ui_dist_src.is_dir():
+        shutil.copytree(ui_dist_src, stage_dir / "ui-dist", dirs_exist_ok=True)
 
     # Explicitly exclude data/ runtime artifacts (results/, etap_exports/, skills/, *.db) per F9.
     # Create empty data/ directory in stage_dir with .gitkeep so Dockerfile COPY succeeds cleanly.
@@ -250,6 +291,18 @@ def main() -> int:
                     bfile.unlink()
                 except Exception:
                     pass
+
+    # Normalize line endings to LF across all text files in stage_dir (Gate 7-C: ensure identical tree hash)
+    for p in stage_dir.rglob("*"):
+        if p.is_file() and not p.name.endswith(
+            (".tgz", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".db")
+        ):
+            try:
+                data = p.read_bytes()
+                if b"\r\n" in data:
+                    p.write_bytes(data.replace(b"\r\n", b"\n"))
+            except Exception:
+                pass
 
     # Clean all __pycache__ and *.pyc files (Hugging Face rejects binary .pyc files)
     for pyc in stage_dir.rglob("*.py[co]"):
