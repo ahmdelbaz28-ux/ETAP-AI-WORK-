@@ -110,3 +110,79 @@ async def test_api_download_resolves_through_durable_storage():
         # Verify path traversal rejection (either 400 from handler or 403 from RASP defense-in-depth)
         bad_resp = await client.get("/api/v1/cad-bim/artifacts/file/../../../etc/passwd")
         assert bad_resp.status_code in (400, 403)
+
+
+@pytest.mark.asyncio
+async def test_artifact_size_cap_413_rejection():
+    """Gate A: Verify artifact size cap rejection with HTTP 413 when exceeding 10MB."""
+    from fastapi import HTTPException
+    service = CadStorageService(max_bytes=1024 * 1024)  # 1 MB test cap
+
+    oversized_data = b"X" * (1024 * 1024 + 100)  # Exceeds cap
+
+    with pytest.raises(HTTPException) as exc_info:
+        await service.save_artifact(
+            tenant_id="tenant_cap_test",
+            study_run_id="study_oversized_01",
+            filename="oversized.dxf",
+            data=oversized_data,
+        )
+
+    assert exc_info.value.status_code == 413
+    assert exc_info.value.detail["code"] == "ARTIFACT_TOO_LARGE"
+    assert "exceeds maximum allowed limit" in exc_info.value.detail["message"]
+    assert "يتجاوز الحد الأقصى" in exc_info.value.detail["message"]
+
+
+@pytest.mark.asyncio
+async def test_artifact_30_day_retention_purge():
+    """Gate A: Verify 30-day retention job purges expired BLOBs and preserves fresh ones."""
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import text
+    from api.database import async_session
+
+    service = CadStorageService()
+    tenant_id = "tenant_retention_test"
+
+    # 1. Create a fresh artifact (should survive)
+    fresh_key, _ = await service.save_artifact(
+        tenant_id=tenant_id,
+        study_run_id="study_fresh_01",
+        filename="fresh_drawing.dxf",
+        data=b"FRESH_DATA_BLOB_SURVIVES",
+    )
+
+    # 2. Create an expired artifact (older than 30 days)
+    expired_key, _ = await service.save_artifact(
+        tenant_id=tenant_id,
+        study_run_id="study_expired_01",
+        filename="expired_drawing.dxf",
+        data=b"EXPIRED_DATA_BLOB_PURGED",
+    )
+
+    # Manually backdate the expired artifact created_at timestamp to 35 days ago
+    backdate = datetime.now(timezone.utc) - timedelta(days=35)
+    async with async_session() as session:
+        await session.execute(
+            text("UPDATE cad_bim_artifacts SET created_at = :backdate WHERE file_key = :file_key"),
+            {"backdate": backdate, "file_key": expired_key},
+        )
+        await session.commit()
+
+    # 3. Run retention purge job for 30 days
+    purged_count = await service.purge_expired_artifacts(days=30)
+    assert purged_count >= 1
+
+    # 4. Verify fresh artifact survives with bytes intact
+    fresh_bytes = await service.get_artifact_bytes(fresh_key)
+    assert fresh_bytes == b"FRESH_DATA_BLOB_SURVIVES"
+
+    # 5. Verify expired artifact BLOB was purged from database
+    async with async_session() as session:
+        res = await session.execute(
+            text("SELECT file_data FROM cad_bim_artifacts WHERE file_key = :file_key"),
+            {"file_key": expired_key},
+        )
+        row = res.fetchone()
+        assert row is not None
+        assert row[0] is None  # file_data BLOB purged to reclaim DB storage!

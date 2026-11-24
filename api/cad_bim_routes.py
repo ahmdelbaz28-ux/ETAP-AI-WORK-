@@ -245,6 +245,16 @@ async def get_local_artifact_file(
     )
 
 
+@router.post("/artifacts/purge-expired")
+async def purge_expired_artifacts_endpoint(
+    days: int = Query(30, ge=1, le=365, description="Retention threshold in days"),
+    current_user: CurrentUser = Depends(require_role("admin")),
+) -> dict[str, Any]:
+    """Purge expired artifact BLOBs older than specified days (Admin only, Gate A)."""
+    count = await storage_service.purge_expired_artifacts(days=days)
+    return {"success": True, "purged_count": count, "retention_days": days}
+
+
 # ============================================================================
 # Phase 2: Desktop Pairing, WSS Channel & Dispatch Endpoints
 # ============================================================================
