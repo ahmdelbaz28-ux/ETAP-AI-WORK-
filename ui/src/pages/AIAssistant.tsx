@@ -8,6 +8,8 @@ import {
   Cpu,
   Key,
   Loader2,
+  Mic,
+  MicOff,
   RotateCcw,
   Send,
   Settings as SettingsIcon,
@@ -19,6 +21,7 @@ import { useNavigate } from "react-router";
 import remarkGfm from "remark-gfm";
 import { ProviderLogo } from "../components/ProviderLogo";
 import { useNotify } from "../context/NotificationContext";
+import { useVoiceControl, type ElectricalVoiceCommand } from "../hooks/useVoiceControl";
 import { type AgentMeta, fetchAgents } from "../lib/api";
 import {
   getDeobfuscatedSettings,
@@ -173,6 +176,21 @@ export default function AIAssistant() {
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null); // null = not checked yet
   const { notify } = useNotify();
   const navigate = useNavigate();
+
+  const {
+    isListening: isVoiceListening,
+    interimTranscript: voiceInterim,
+    startListening: startVoiceListening,
+    stopListening: stopVoiceListening,
+  } = useVoiceControl({
+    onTranscript: (finalText) => {
+      setInput((prev) => (prev ? `${prev} ${finalText}` : finalText));
+    },
+    onCommand: (cmd: ElectricalVoiceCommand) => {
+      notify("info", `Voice command: ${cmd.commandText} (${cmd.description})`);
+      setInput(cmd.commandText + " ");
+    },
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // AbortController for cancelling in-flight chat/stream requests.
@@ -662,6 +680,28 @@ export default function AIAssistant() {
             }}
             className="relative flex flex-col bg-white dark:bg-[#27272a] border border-gray-300 dark:border-gray-700 rounded-2xl shadow-sm focus-within:border-[#d97706] focus-within:ring-1 focus-within:ring-[#d97706] transition-all overflow-hidden"
           >
+            {isVoiceListening && (
+              <div
+                className="px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 flex items-center justify-between animate-pulse"
+                data-testid="ai-assistant-voice-listening"
+              >
+                <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+                  </span>
+                  <span className="font-medium shrink-0">Listening:</span>
+                  <span className="italic truncate">{voiceInterim || "Speak now..."}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={stopVoiceListening}
+                  className="text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-[11px] underline ml-2 shrink-0 cursor-pointer"
+                >
+                  Stop
+                </button>
+              </div>
+            )}
             <textarea
               ref={inputRef}
               value={input}
@@ -677,18 +717,41 @@ export default function AIAssistant() {
                 <Cpu className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">ETAP Engineering Engine</span>
               </div>
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className={cn(
-                  "p-2 rounded-xl transition-all duration-200 flex items-center justify-center",
-                  !input.trim()
-                    ? "bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed"
-                    : "bg-[#d97706] hover:bg-[#b45309] text-white shadow-md shadow-amber-500/20",
-                )}
-              >
-                <Send className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isVoiceListening) {
+                      stopVoiceListening();
+                    } else {
+                      startVoiceListening();
+                    }
+                  }}
+                  className={cn(
+                    "p-2 rounded-xl transition-all duration-200 flex items-center justify-center cursor-pointer",
+                    isVoiceListening
+                      ? "bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400 animate-pulse shadow-md shadow-amber-500/30"
+                      : "bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300",
+                  )}
+                  aria-label={isVoiceListening ? "Stop voice input" : "Start voice input"}
+                  title={isVoiceListening ? "Stop voice input" : "Start voice input"}
+                  data-testid="ai-assistant-voice-btn"
+                >
+                  {isVoiceListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  className={cn(
+                    "p-2 rounded-xl transition-all duration-200 flex items-center justify-center",
+                    !input.trim()
+                      ? "bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed"
+                      : "bg-[#d97706] hover:bg-[#b45309] text-white shadow-md shadow-amber-500/20",
+                  )}
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </form>
           <div className="text-center mt-3">

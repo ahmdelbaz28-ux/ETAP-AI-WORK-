@@ -11,10 +11,12 @@
  * - Displays ImportPreviewResponse in ActionCard with Approval Gateway guarded execution
  * - Never stores secrets or credentials in component or browser state
  */
-import { FileText, FolderKanban, Play, Send, ShieldAlert, ShieldCheck, Upload, Wrench, X } from "lucide-react";
+import { FileText, FolderKanban, Mic, MicOff, Play, Send, ShieldAlert, ShieldCheck, Upload, Wrench, X } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useCallback, useRef, useState } from "react";
 import { API_BASE_URL } from "../../lib/api-config";
+import { toast } from "../../lib/toast";
 import { getAuthToken } from "../../lib/tokenStorage";
+import { useVoiceControl, type ElectricalVoiceCommand } from "../../hooks/useVoiceControl";
 import { useChatStore } from "../../store/chatStore";
 import { cn } from "../../utils/helpers";
 import { Badge } from "../ui/Badge";
@@ -80,6 +82,26 @@ export function MessageInput({
   const isEmergencyStopped = emergencyStop.active;
   const busy = disabled || sending || storeStreaming || executing || isEmergencyStopped;
   const trimmed = draft.trim();
+
+  const {
+    isListening,
+    interimTranscript,
+    startListening,
+    stopListening,
+  } = useVoiceControl({
+    onTranscript: (finalText) => {
+      setDraft((prev) => (prev ? `${prev} ${finalText}` : finalText));
+    },
+    onCommand: (cmd: ElectricalVoiceCommand) => {
+      if (cmd.type === "EMERGENCY_STOP") {
+        void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+        toast.warning("EMERGENCY STOP activated via voice command");
+      } else {
+        toast.info(`Voice command: ${cmd.commandText} (${cmd.description})`);
+        setDraft(cmd.commandText + " ");
+      }
+    },
+  });
 
   const runPreview = async (fileToPreview: File) => {
     setPreviewLoading(true);
@@ -488,6 +510,30 @@ export function MessageInput({
         </div>
       )}
 
+      {/* Voice Recognition Interim Banner */}
+      {isListening && (
+        <div
+          className="mx-3 mb-1 px-3 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-400 flex items-center justify-between animate-pulse"
+          data-testid="voice-listening-indicator"
+        >
+          <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+            </span>
+            <span className="font-medium shrink-0">Listening:</span>
+            <span className="italic truncate">{interimTranscript || "Speak now..."}</span>
+          </div>
+          <button
+            type="button"
+            onClick={stopListening}
+            className="text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-[11px] underline ml-2 shrink-0 cursor-pointer"
+          >
+            Stop
+          </button>
+        </div>
+      )}
+
       <form onSubmit={submit} className="flex items-end gap-2 p-3" data-testid="message-input-form">
         {attachmentsEnabled && (
           <>
@@ -547,6 +593,27 @@ export function MessageInput({
             "px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]",
             "focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:opacity-50",
           )}
+        />
+        <Button
+          type="button"
+          variant={isListening ? "primary" : "outline"}
+          size="sm"
+          icon={isListening ? MicOff : Mic}
+          disabled={busy}
+          onClick={() => {
+            if (isListening) {
+              stopListening();
+            } else {
+              startListening();
+            }
+          }}
+          className={cn(
+            "shrink-0 transition-all",
+            isListening && "bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400 ring-offset-1 animate-pulse border-amber-600"
+          )}
+          aria-label={isListening ? "Stop voice input" : "Start voice input"}
+          title={isListening ? "Stop voice input" : "Start voice input"}
+          data-testid="voice-input-btn"
         />
         <Button
           type="submit"
