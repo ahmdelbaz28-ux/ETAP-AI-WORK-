@@ -249,6 +249,9 @@ starlette>=1.3.1
 # Celery for async task queue
 celery>=5.3,<5.7
 
+# aiohttp — async HTTP client/server (SECURITY: aiohttp>=3.14.5 fixes GHSA-2g87-pp6c-29x5, CVE-2026-111063, CVE-2026-111064)
+aiohttp>=3.14.5
+
 # Google Gemini Vision SDK — visual perception layer for the CUA Loop
 google-generativeai~=0.8.0
 
