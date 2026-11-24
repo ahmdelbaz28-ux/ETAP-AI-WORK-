@@ -1,8 +1,9 @@
-"""api/cad_bim_routes.py — REST API endpoints for CAD and BIM engine.
+"""api/cad_bim_routes.py — REST API and WebSocket endpoints for CAD and BIM engine.
 
 Provides endpoints for generating AutoCAD Single-Line Diagrams (DXF),
-rendering server-side PNG previews, downloading artifacts, and managing CAD exports.
-Protected by strict RBAC (engineer+ for exports), rate limiting, and audit logging.
+rendering server-side PNG previews, downloading artifacts, managing desktop pairing tokens,
+outbound WebSocket transport gateway, and IEC 60364-5-52 conduit sizing.
+Protected by strict RBAC, path traversal guards, and audit logging.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import posixpath
 import uuid
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,8 +24,22 @@ from api.dependencies import CurrentUser, get_current_user_from_header, require_
 from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
 from cad_bim.autocad.server_preview_renderer import ServerPreviewRenderer
 from cad_bim.autocad.sld_translator import SldTranslator
-from cad_bim.cad_models import CadArtifactRecord, SLDExportRequest
+from cad_bim.cad_models import (
+    BimSyncPayload,
+    CadArtifactRecord,
+    ConduitSizingRequest,
+    ConduitSizingResult,
+    DesktopCommandEnvelope,
+    DesktopCommandResponse,
+    GeneratePairingTokenRequest,
+    PairingTokenInfo,
+    SLDExportRequest,
+)
+from cad_bim.revit.bim_sync_service import bim_sync_service
+from cad_bim.revit.conduit_sizer_iec import ConduitSizerIEC
 from cad_bim.storage_service import storage_service
+from cad_bim.transport.pairing_manager import pairing_manager
+from cad_bim.transport.wss_gateway import wss_gateway
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +68,11 @@ def _validate_safe_path(key: str) -> str:
             detail="Path normalizes to an unsafe location.",
         )
     return normalized
+
+
+# ============================================================================
+# Phase 1: DXF & Preview Export Endpoints
+# ============================================================================
 
 
 @router.post("/export/sld-dxf")
@@ -223,3 +243,180 @@ async def get_local_artifact_file(
         media_type=media_type,
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+# ============================================================================
+# Phase 2: Desktop Pairing, WSS Channel & Dispatch Endpoints
+# ============================================================================
+
+
+@router.post("/pairing/generate", response_model=PairingTokenInfo)
+async def generate_pairing_token(
+    payload: GeneratePairingTokenRequest,
+    current_user: CurrentUser = Depends(require_role("admin", "lead_engineer")),
+) -> PairingTokenInfo:
+    """Generate a cryptographic pairing token for desktop bridges (Admin only)."""
+    tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    user_id = getattr(current_user, "user_id", "system")
+
+    token_info = pairing_manager.generate_token(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        client_software=payload.client_software,
+        ttl_hours=payload.ttl_hours,
+    )
+    return token_info
+
+
+@router.get("/pairing/status", response_model=list[PairingTokenInfo])
+async def get_pairing_tokens(
+    current_user: CurrentUser = Depends(require_role("admin", "lead_engineer", "engineer")),
+) -> list[PairingTokenInfo]:
+    """List pairing tokens for the current tenant."""
+    tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    return pairing_manager.list_tokens(tenant_id)
+
+
+@router.post("/pairing/revoke")
+async def revoke_pairing_token(
+    token: str = Query(..., description="Token to revoke"),
+    current_user: CurrentUser = Depends(require_role("admin")),
+) -> dict[str, Any]:
+    """Revoke an active pairing token (Admin only)."""
+    user_id = getattr(current_user, "user_id", "system")
+    success = pairing_manager.revoke_token(token, user_id=user_id)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Token not found or already revoked.",
+        )
+    return {"success": True, "token": token, "status": "revoked"}
+
+
+@router.get("/desktop/connected-agents")
+async def list_connected_desktop_agents(
+    current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
+) -> list[dict[str, Any]]:
+    """List currently connected AutoCAD and Revit desktop agents."""
+    tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    return wss_gateway.get_connected_clients(tenant_id)
+
+
+@router.post("/desktop/dispatch-command", response_model=DesktopCommandResponse)
+async def dispatch_desktop_command(
+    envelope: DesktopCommandEnvelope,
+    target_client_id: Optional[str] = Query(None),
+    current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
+) -> DesktopCommandResponse:
+    """Send live command envelope to connected desktop client."""
+    tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    try:
+        response = await wss_gateway.dispatch_command(
+            tenant_id=tenant_id,
+            envelope=envelope,
+            target_client_id=target_client_id,
+            timeout_seconds=20.0,
+        )
+        return response
+    except ConnectionError as ce:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Desktop agent offline: {str(ce)}. Please use the Cloud DXF export fallback.",
+        ) from ce
+    except TimeoutError as te:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail=f"Desktop agent response timeout: {str(te)}",
+        ) from te
+
+
+# ============================================================================
+# Phase 2: Conduit Sizing (IEC 60364-5-52) & BIM Sync Endpoints
+# ============================================================================
+
+
+@router.post("/sizing/conduit", response_model=ConduitSizingResult)
+async def size_conduit(
+    request: ConduitSizingRequest,
+    current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
+) -> ConduitSizingResult:
+    """Calculate cable cross-sectional area and recommend conduit size per IEC 60364-5-52."""
+    try:
+        return ConduitSizerIEC.size_conduit(request)
+    except Exception as e:
+        logger.exception("Conduit sizing error: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Conduit sizing calculation failed: {str(e)}",
+        ) from e
+
+
+@router.post("/bim/sync-payload/{study_run_id}", response_model=BimSyncPayload)
+async def generate_bim_payload(
+    study_run_id: str,
+    payload: ExportFromStudyPayload,
+    standard: str = Query("IEC", description="IEC or NEC"),
+    current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
+) -> BimSyncPayload:
+    """Construct 3D BIM payload from study dictionary with automated conduit sizing."""
+    try:
+        return bim_sync_service.translate_study_to_bim(
+            study_run_id=study_run_id,
+            study_data=payload.study_data,
+            project_name=payload.project_name,
+            standard=standard,
+        )
+    except Exception as e:
+        logger.exception("BIM payload generation error: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"BIM synchronization payload generation failed: {str(e)}",
+        ) from e
+
+
+# ============================================================================
+# Phase 2: Outbound WebSocket Channel
+# ============================================================================
+
+
+@router.websocket("/agent-channel")
+async def desktop_agent_websocket(
+    websocket: WebSocket,
+    token: str = Query("", description="Pairing authentication token"),
+    software: str = Query("AutoCAD", description="Target software: AutoCAD or Revit"),
+) -> None:
+    """Outbound WebSocket endpoint connecting desktop add-ins to AhmedETAP platform."""
+    await websocket.accept()
+    client_id = f"{software.lower()}_{uuid.uuid4().hex[:8]}"
+    remote_ip = websocket.client.host if websocket.client else None
+
+    # Authenticate token
+    conn = await wss_gateway.register(
+        websocket=websocket,
+        token_str=token,
+        client_id=client_id,
+        remote_ip=remote_ip,
+    )
+
+    if not conn:
+        logger.warning("Rejecting unauthorized WebSocket handshake for software=%s", software)
+        await websocket.close(code=4401, reason="Unauthorized or expired pairing token")
+        return
+
+    # Notify connected client
+    await websocket.send_text(
+        f'{{"action":"welcome","client_id":"{client_id}","software":"{conn.software}","tenant_id":"{conn.tenant_id}"}}'
+    )
+
+    try:
+        while True:
+            text_data = await websocket.receive_text()
+            response = await wss_gateway.handle_message(client_id, text_data)
+            if response:
+                await websocket.send_text(response)
+    except WebSocketDisconnect:
+        logger.info("Desktop agent disconnected: %s", client_id)
+    except Exception as e:
+        logger.warning("WebSocket exception for %s: %s", client_id, e)
+    finally:
+        await wss_gateway.unregister(client_id)

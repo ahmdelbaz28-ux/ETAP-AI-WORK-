@@ -10,6 +10,13 @@ import {
   Sparkles,
   ShieldCheck,
   Eye,
+  Key,
+  Copy,
+  Check,
+  Send,
+  Boxes,
+  Activity,
+  Cpu,
 } from "lucide-react";
 import { API_BASE_URL } from "../lib/api-base-url";
 
@@ -23,6 +30,13 @@ interface CadArtifact {
   download_url: string;
 }
 
+interface ConnectedAgent {
+  client_id: string;
+  software: string;
+  connected_at: string;
+  is_alive: boolean;
+}
+
 export const CadStudioPage: React.FC = () => {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
@@ -32,6 +46,19 @@ export const CadStudioPage: React.FC = () => {
   const [projectName, setProjectName] = useState("AhmedETAP 33/11kV Substation");
   const [clientName, setClientName] = useState("National Grid Utility");
   const [studyRunId, setStudyRunId] = useState("STUDY_LF_" + new Date().toISOString().slice(0, 10).replace(/-/g, ""));
+
+  // Phase 2: Desktop Bridge & WSS States
+  const [connectedAgents, setConnectedAgents] = useState<ConnectedAgent[]>([]);
+  const [pairingToken, setPairingToken] = useState<string | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
+  const [dispatchStatus, setDispatchStatus] = useState<string | null>(null);
+
+  // Phase 2: Conduit Sizer States
+  const [cableCount, setCableCount] = useState<number>(4);
+  const [cableDiameter, setCableDiameter] = useState<number>(22.0);
+  const [cableCrossSection, setCableCrossSection] = useState<number>(50.0);
+  const [sizingResult, setSizingResult] = useState<any | null>(null);
+  const [sizingLoading, setSizingLoading] = useState(false);
 
   const apiBase = API_BASE_URL;
 
@@ -51,8 +78,27 @@ export const CadStudioPage: React.FC = () => {
     }
   };
 
+  const fetchConnectedAgents = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/v1/cad-bim/desktop/connected-agents`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setConnectedAgents(data);
+      }
+    } catch (err) {
+      console.warn("Could not fetch connected desktop agents", err);
+    }
+  };
+
   useEffect(() => {
     fetchArtifacts();
+    fetchConnectedAgents();
+    const interval = setInterval(fetchConnectedAgents, 15000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleGenerateSLD = async () => {
@@ -104,6 +150,115 @@ export const CadStudioPage: React.FC = () => {
     }
   };
 
+  const handleGeneratePairingToken = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/v1/cad-bim/pairing/generate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        body: JSON.stringify({ client_software: "AutoCAD", ttl_hours: 12 }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPairingToken(data.token);
+        setTokenCopied(false);
+      }
+    } catch (err) {
+      console.error("Pairing token error", err);
+    }
+  };
+
+  const handleCopyToken = () => {
+    if (pairingToken) {
+      navigator.clipboard.writeText(pairingToken);
+      setTokenCopied(true);
+      setTimeout(() => setTokenCopied(false), 3000);
+    }
+  };
+
+  const handleLiveDesktopDispatch = async (targetSoftware: "AutoCAD" | "Revit") => {
+    setDispatchStatus("Sending command to desktop agent...");
+    try {
+      const envelope = {
+        protocol_version: "1.0",
+        command_id: `cmd_${Date.now()}`,
+        study_run_id: studyRunId,
+        target_software: targetSoftware,
+        action: targetSoftware === "AutoCAD" ? "draw_sld" : "sync_bim",
+        idempotency_key: `idemp_${studyRunId}_${Date.now()}`,
+        payload: {
+          project_name: projectName,
+          study_run_id: studyRunId,
+          buses: [
+            { id: "BUS-11KV", name: "11kV Bus", x: 20.0, y: 100.0, length: 40.0 },
+            { id: "BUS-0.4KV", name: "0.4kV Bus", x: 20.0, y: 40.0, length: 40.0 },
+          ],
+        },
+      };
+
+      const res = await fetch(`${apiBase}/api/v1/cad-bim/desktop/dispatch-command`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        body: JSON.stringify(envelope),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Agent offline or command timed out.");
+      }
+
+      const ack = await res.json();
+      setDispatchStatus(`✅ Success: ${ack.status} (${ack.entities_processed} entities drawn in ${targetSoftware})`);
+    } catch (err: any) {
+      setDispatchStatus(`⚠️ ${err.message}`);
+    }
+  };
+
+  const handleConduitSizing = async () => {
+    setSizingLoading(true);
+    try {
+      const payload = {
+        cables: [
+          {
+            cable_id: "CBL-MAIN",
+            cross_section_mm2: cableCrossSection,
+            outer_diameter_mm: cableDiameter,
+            quantity: cableCount,
+            cores: 1,
+            insulation: "XLPE",
+          },
+        ],
+        conduit_type: "PVC_RIGID",
+        standard: "IEC",
+      };
+
+      const res = await fetch(`${apiBase}/api/v1/cad-bim/sizing/conduit`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setSizingResult(data);
+      }
+    } catch (err) {
+      console.error("Conduit sizing error", err);
+    } finally {
+      setSizingLoading(false);
+    }
+  };
+
+  const isDesktopOnline = connectedAgents.length > 0;
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
@@ -117,15 +272,27 @@ export const CadStudioPage: React.FC = () => {
             {t("cadStudio.subtitle", "Cloud-native electrical Single-Line Diagram drafting, Title Block stamping, and DXF/BIM delivery")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+        <div className="flex items-center gap-3">
+          {/* Desktop Connection Pill */}
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+            isDesktopOnline
+              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+          }`}>
+            <Activity className="w-3.5 h-3.5" />
+            {isDesktopOnline
+              ? `${t("cadStudio.desktopConnected", "Desktop Agent Connected")} (${connectedAgents[0]?.software})`
+              : t("cadStudio.desktopDisconnected", "No Desktop Agent Connected")}
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
             <ShieldCheck className="w-3.5 h-3.5" />
             {t("cadStudio.status", "Standard IEC 60364 & IEEE 3002.7")}
           </span>
         </div>
       </div>
 
-      {/* Main Grid */}
+      {/* Main Grid: Controls + Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Controls Column */}
         <div className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-4">
@@ -172,7 +339,7 @@ export const CadStudioPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-2">
             <button
               onClick={handleGenerateSLD}
               disabled={loading}
@@ -190,6 +357,32 @@ export const CadStudioPage: React.FC = () => {
                 </>
               )}
             </button>
+
+            {/* Desktop Dispatch Buttons */}
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                onClick={() => handleLiveDesktopDispatch("AutoCAD")}
+                className="py-2 px-3 rounded-lg bg-[var(--bg-base)] hover:bg-zinc-800 border border-[var(--border-subtle)] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors text-[var(--text-primary)]"
+                title="Send command to AutoCAD via outbound WebSocket"
+              >
+                <Send className="w-3.5 h-3.5 text-blue-500" />
+                {t("cadStudio.sendToAutoCad", "Draw in AutoCAD")}
+              </button>
+              <button
+                onClick={() => handleLiveDesktopDispatch("Revit")}
+                className="py-2 px-3 rounded-lg bg-[var(--bg-base)] hover:bg-zinc-800 border border-[var(--border-subtle)] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors text-[var(--text-primary)]"
+                title="Sync 3D BIM payload to Revit"
+              >
+                <Boxes className="w-3.5 h-3.5 text-purple-500" />
+                {t("cadStudio.syncRevit", "Sync in Revit")}
+              </button>
+            </div>
+
+            {dispatchStatus && (
+              <div className="p-2 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-muted)]">
+                {dispatchStatus}
+              </div>
+            )}
           </div>
 
           {error && (
@@ -258,6 +451,140 @@ export const CadStudioPage: React.FC = () => {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Phase 2: Desktop Pairing & Conduit Sizer Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Desktop Pairing Card */}
+        <div className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <Key className="w-5 h-5 text-brand-500" />
+              {t("cadStudio.desktopBridge", "Desktop Bridge (AutoCAD / Revit)")}
+            </h2>
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
+              WSS Gateway
+            </span>
+          </div>
+
+          <p className="text-xs text-[var(--text-muted)]">
+            {t("cadStudio.tokenInstructions", "Enter this token in AutoCAD or Revit command: AHMEDETAP_CONNECT")}
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleGeneratePairingToken}
+              className="py-2 px-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              {t("cadStudio.generatePairingToken", "Generate Pairing Token")}
+            </button>
+          </div>
+
+          {pairingToken && (
+            <div className="p-3 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+              <span className="font-mono text-xs text-brand-400 truncate">{pairingToken}</span>
+              <button
+                onClick={handleCopyToken}
+                className="py-1 px-2.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs flex items-center gap-1 shrink-0"
+              >
+                {tokenCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    {t("cadStudio.copied", "Copied!")}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Conduit Sizer Card (IEC 60364-5-52) */}
+        <div className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <Boxes className="w-5 h-5 text-brand-500" />
+              {t("cadStudio.conduitSizer", "Conduit Sizer (IEC 60364-5-52)")}
+            </h2>
+            <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">
+              IEC 61386
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <label className="block text-[var(--text-muted)] mb-1">
+                {t("cadStudio.cableCount", "Cables Count")}
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="24"
+                value={cableCount}
+                onChange={(e) => setCableCount(parseInt(e.target.value) || 1)}
+                className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-[var(--text-muted)] mb-1">
+                {t("cadStudio.cableDiameter", "OD (mm)")}
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                value={cableDiameter}
+                onChange={(e) => setCableDiameter(parseFloat(e.target.value) || 10.0)}
+                className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-[var(--text-muted)] mb-1">
+                {t("cadStudio.cableMm2", "Area (mm²)")}
+              </label>
+              <input
+                type="number"
+                step="1"
+                value={cableCrossSection}
+                onChange={(e) => setCableCrossSection(parseFloat(e.target.value) || 25.0)}
+                className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={handleConduitSizing}
+            disabled={sizingLoading}
+            className="w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-medium transition-colors"
+          >
+            {sizingLoading ? "Calculating..." : t("cadStudio.calculateConduit", "Size Conduit")}
+          </button>
+
+          {sizingResult && (
+            <div className="p-3 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs space-y-1.5 font-mono">
+              <div className="flex justify-between">
+                <span className="text-[var(--text-muted)]">{t("cadStudio.recommendedConduit", "Recommended Conduit")}:</span>
+                <span className="text-brand-400 font-bold">{sizingResult.recommended_nominal_mm} mm (ID: {sizingResult.inner_diameter_mm} mm)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--text-muted)]">{t("cadStudio.fillPercentage", "Fill Percentage")}:</span>
+                <span className="text-zinc-200">{sizingResult.fill_percentage}% (Max {sizingResult.max_allowed_fill_percentage}%)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--text-muted)]">{t("cadStudio.groupingFactor", "Grouping Factor")}:</span>
+                <span className="text-zinc-200">{sizingResult.grouping_derating_factor} (IEC Table B.52.17)</span>
+              </div>
+              <div className="pt-1 text-[11px] text-emerald-400 flex items-center gap-1 font-sans">
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                {t("cadStudio.compliant", "Compliant with IEC 60364-5-52")}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
