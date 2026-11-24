@@ -32,12 +32,16 @@ if not HF_TOKEN:
             if HF_TOKEN:
                 break
 
+SPACE_REPO = os.environ.get("SPACE_REPO") or ("bazahmedux/AHMEDETAP" if "--staging" in sys.argv else "ahmdelbaz28/AhmedETAP-Platform")
+CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
+
 if not HF_TOKEN:
-    # Fallback to git credential manager
+    # Fallback to git credential manager for the target space owner
+    target_user = "bazahmedux" if ("AHMEDETAP" in SPACE_REPO or "--staging" in sys.argv) else "ahmdelbaz28"
     try:
         p = subprocess.run(
             ["git", "credential", "fill"],
-            input="protocol=https\nhost=huggingface.co\n\n",
+            input=f"protocol=https\nhost=huggingface.co\nusername={target_user}\n\n",
             capture_output=True,
             text=True,
             check=False,
@@ -48,9 +52,21 @@ if not HF_TOKEN:
                 break
     except Exception:
         pass
-
-SPACE_REPO = os.environ.get("SPACE_REPO") or ("bazahmedux/AHMEDETAP" if "--staging" in sys.argv else "ahmdelbaz28/AhmedETAP-Platform")
-CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
+    if not HF_TOKEN:
+        try:
+            p = subprocess.run(
+                ["git", "credential", "fill"],
+                input="protocol=https\nhost=huggingface.co\n\n",
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            for line in p.stdout.splitlines():
+                if line.startswith("password="):
+                    HF_TOKEN = line.split("=", 1)[1].strip()
+                    break
+        except Exception:
+            pass
 
 
 import json
