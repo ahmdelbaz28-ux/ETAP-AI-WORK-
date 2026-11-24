@@ -37,6 +37,7 @@ from api.assets import router as assets_router
 from api.audit_logs import router as audit_logs_router
 from api.auth import router as auth_router
 from api.autodesk_connectors import router as autodesk_connectors_router
+from api.cad_bim_routes import router as cad_bim_router
 from api.cad_simready import router as cad_simready_router
 from api.chat_stream import router as chat_stream_router
 from api.components import router as components_router
@@ -829,6 +830,7 @@ app.include_router(
 app.include_router(
     cad_simready_router
 )  # /api/v1/cad-simready/* — NVIDIA CAD to SimReady 3D OpenUSD converter
+app.include_router(cad_bim_router)  # /api/v1/cad-bim/* — Native CAD and BIM drafting & SLD engine
 app.include_router(audit_logs_router)  # /api/v1/security/audit-logs/* — Security audit log API
 app.include_router(solver_parameters_router)  # /api/v1/studies/parameters/* — Solver parameters
 app.include_router(
