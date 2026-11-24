@@ -1,17 +1,18 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": {
     "agent-architecture-audit": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/agent-architecture-audit/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
       "sourceType": "github",
       "skillPath": "skills/agent-browser/SKILL.md",
-      "computedHash": "a674b7d81066e3cc471a7512ddb4ae724418cbfefa75cbb050b0dc430e4d57a0"
+      "computedHash": ""
     },
     "ahmed-etap": {
       "source": "./local",
@@ -21,423 +22,455 @@
       "runtimeModule": "agents/ahmed_etap_orchestrator.py",
       "promptHandle": "ahmed_etap_agent",
       "studyType": "ahmed_etap_orchestration",
-      "computedHash": "computed-at-install-time",
-      "_note": "AhmedETAP orchestration skill \u2014 enforces SharedContext, TokenBudget, MathGuard, PeerReview per REFERENCE.md."
+      "computedHash": "",
+      "_note": "AhmedETAP orchestration skill — enforces SharedContext, TokenBudget, MathGuard, PeerReview per REFERENCE.md."
     },
     "anti-koshary": {
       "source": "ismail9k/skills",
       "sourceType": "github",
       "skillPath": "skills/anti-koshary/SKILL.md",
-      "computedHash": "baa9cd33b7a9677642c6a17a253d52a523e310230c97190daee2dfaa283ae079"
+      "computedHash": "f289bf13cc6ea01100e70ba2774429971316325b98c41a03f27e54f5da7efee8"
     },
     "api-design": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/api-design/SKILL.md",
-      "computedHash": "f3c716e9ee0a1076496629807ee311c1b81b358e84d86956abcbc91e6b995e8f"
+      "computedHash": "4df38e2b41b9c0dda301fbe54921d58d736da8850c589e37ddc749691980f251"
     },
     "backend-code-review": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/backend-code-review/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "better-auth-security-best-practices": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/better-auth-security-best-practices/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "brainstorming": {
       "source": "obra/superpowers",
       "sourceType": "github",
       "skillPath": "skills/brainstorming/SKILL.md",
-      "computedHash": "0eb8e9ba100985eb4da20c46807268cafd72ec1c4ea58132edf9be6c469867fe"
+      "computedHash": ""
     },
     "caveman": {
       "source": "juliusbrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman/SKILL.md",
-      "computedHash": "59e1fe0d3eeb4189ee5c467efde567672e5cacb41f157c477a6152ca907d44ea"
+      "computedHash": ""
     },
     "caveman-commit": {
       "source": "juliusbrussee/caveman",
       "sourceType": "github",
       "skillPath": "skills/caveman-commit/SKILL.md",
-      "computedHash": "f028652defd5fdeddcce2994083cb1a7b201ee827bba8e2495546ee159fca3de"
+      "computedHash": ""
     },
     "ce-commit-push-pr": {
       "source": "everyinc/compound-engineering-plugin",
       "sourceType": "github",
       "skillPath": "skills/ce-commit-push-pr/SKILL.md",
-      "computedHash": "a5b24cb881c579e32e3f644703cd78a258bd306bacf15bfc69007a2625097b13"
+      "computedHash": ""
     },
     "ci-cd-and-automation": {
       "source": "addyosmani/agent-skills",
+      "commit": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
       "sourceType": "github",
       "skillPath": "skills/ci-cd-and-automation/SKILL.md",
-      "computedHash": "578b098a7d2352ccdac8b8abdc40eb6803538e81cf8382f138da6188a655087c"
+      "computedHash": "307f1eeee27c29693dd6b229b1706f6a867eef5a7f381d4d6f06736a4c230576"
     },
     "code-review": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/code-review/SKILL.md",
-      "computedHash": "591a274f7be02c24da6628b464b66be44c351adfccd7e8c12f550715c695e3fe"
+      "computedHash": ""
     },
     "code-review-and-quality": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/code-review-and-quality/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "context-focus-guard": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/context-focus-guard/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "create-readme": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/create-readme/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "daytona-chrome-cdp": {
       "source": "different-ai/openwork",
       "sourceType": "github",
       "skillPath": ".opencode/skills/daytona-chrome-cdp/SKILL.md",
-      "computedHash": "8ea2eaabb5a3689af9beb0a4c46556f5e7812ef3c5b3fc6f8971cae0cb5df958"
+      "computedHash": ""
     },
     "debugging-wizard": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/debugging-wizard/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
-      "computedHash": "dcaaa3eb81195329f65f27574d9a67dc776160dd2e4d7798d1afb1e4a5f3695a"
+      "computedHash": ""
     },
     "docker-patterns": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/docker-patterns/SKILL.md",
-      "computedHash": "af6deba271429bcb5198a7e56a4f71f948509e06037e6a3210d0ad5f516eeb29"
+      "computedHash": ""
     },
     "documentation-and-adrs": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/documentation-and-adrs/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "domain-modeling": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/domain-modeling/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "e2e-testing": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/e2e-testing/SKILL.md",
-      "computedHash": "ae1a9cb885532edccb80682df28f269ada8bda86deedd00b282a82b03e011b2e"
+      "computedHash": "8fcd852826a2486c8f09f9493e0536adc505ccd641b70841e74915ce2f1ffb41"
     },
     "enhance-prompt": {
       "source": "google-labs-code/stitch-skills",
       "sourceType": "github",
       "skillPath": "plugins/stitch-utilities/skills/enhance-prompt/SKILL.md",
-      "computedHash": "28c47bcbc0e8d81f48fbbbe41d227efe4018a32c5d4674b0d052a70d215072d3"
+      "computedHash": ""
+    },
+    "error-handling": {
+      "source": "affaan-m/ECC",
+      "sourceType": "github",
+      "skillPath": "skills/error-handling/SKILL.md",
+      "computedHash": ""
     },
     "etap-expert": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/etap-expert/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "experiment-suite": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/experiment-suite/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "finance": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/finance/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "find-skills": {
       "source": "vercel-labs/skills",
       "sourceType": "github",
       "skillPath": "skills/find-skills/SKILL.md",
-      "computedHash": "b146008599c31057cef1c145774cea5d5afb30e8f43fa802e47a4b461419aaaf"
+      "computedHash": ""
     },
     "finding-duplicate-functions": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/finding-duplicate-functions/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "fix-dependabot": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/fix-dependabot/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "frontend-design": {
       "source": "anthropics/skills",
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
+      "computedHash": ""
     },
     "git-commit": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
       "skillPath": "skills/git-commit/SKILL.md",
-      "computedHash": "2607fc60629b82b257136dd2a7a373f0a4466c0b49df7746d845d59313c99b21"
+      "computedHash": ""
     },
     "grilling": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/grilling/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "handoff": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/productivity/handoff/SKILL.md",
-      "computedHash": "9ea2a5de5ca2d717f913356de982fdc4fe27d28a300c16598cd43a4865491008"
+      "computedHash": ""
     },
     "improve-codebase-architecture": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "016f12709bff30a27419e8add978a9be70f5ca1fb6738b3be6793038e0aba631"
+      "computedHash": ""
     },
     "lint": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/lint/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "lint-all": {
       "source": "denoland/deno",
       "sourceType": "github",
       "skillPath": ".claude/skills/lint-all/SKILL.md",
-      "computedHash": "626bae6c185e24e6eb297fabd568e5206535c50797244f7ce624cbe1751d2722"
+      "computedHash": ""
     },
     "literature-survey": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/literature-survey/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "omniverse-cad-to-simready": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/omniverse-cad-to-simready/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "performance": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/performance/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "playwright-best-practices": {
       "source": "currents-dev/playwright-best-practices-skill",
       "sourceType": "github",
       "skillPath": "playwright-best-practices/SKILL.md",
-      "computedHash": "88623575c97314e115f0e361a7d942e31d3b7a4e8925832257e1ad33f52096e4"
+      "computedHash": ""
     },
     "postgres-patterns": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/postgres-patterns/SKILL.md",
-      "computedHash": "5ec6a4f0504f15fe9464ccaed3ab51afcb52345b9456f36b65afc4e5af1fc6aa"
+      "computedHash": ""
     },
     "ppt": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/ppt/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "production-audit": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/production-audit/SKILL.md",
-      "computedHash": "3c38cf12fdb504f6ce53fa9d33f4f0fff1aee3df8e96fbb4fdb76831b5fd51ce"
+      "computedHash": "3c6c32f825a6ac78bafda43d6341b6a34016561ffcce7f00ca690fb4d1312125"
     },
     "prototype": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/prototype/SKILL.md",
-      "computedHash": "62979fe039ef64407b258f8824db41b9185f788638747df803032df4153c2aae"
+      "computedHash": ""
     },
     "rag-blueprint": {
       "source": "NVIDIA/skills",
       "sourceType": "github",
       "skillPath": ".agents/skills/rag-blueprint/SKILL.md",
-      "computedHash": "e890b21a37c98b671a4f08920194bc028fa160912185c60205847b2c58908321",
+      "computedHash": "",
       "_note": "NVIDIA RAG Blueprint skill for enterprise multimodal RAG, hybrid search, and guardrails."
     },
     "rag-eval": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/rag-eval/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "readme-wizard": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/readme-wizard/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "receiving-code-review": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/receiving-code-review/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "refactor": {
       "source": "github/awesome-copilot",
       "sourceType": "github",
       "skillPath": "skills/refactor/SKILL.md",
-      "computedHash": "87789a786b96f99ba0680e89345a975106e10e7db1071c7cdc2e76d507c449d6"
+      "computedHash": ""
     },
     "research-explorer": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/research-explorer/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "resolve-merge-conflicts": {
       "source": "warpdotdev/common-skills",
       "sourceType": "github",
       "skillPath": ".agents/skills/resolve-merge-conflicts/SKILL.md",
-      "computedHash": "23f28117a0d622d494a1b7650305507a2a76d4c51f609b34654c7b1866e4542d"
+      "computedHash": ""
     },
     "resolving-merge-conflicts": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/resolving-merge-conflicts/SKILL.md",
-      "computedHash": "436698459190d8e9f03dc32ada08401b56e352fb6a19bf71a2227fad8b80d98f"
+      "computedHash": ""
     },
     "security-audit": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/security-audit/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "security-requirement-extraction": {
       "source": "wshobson/agents",
       "sourceType": "github",
       "skillPath": "plugins/security-scanning/skills/security-requirement-extraction/SKILL.md",
-      "computedHash": "70e17a537800fc5fa01925317093a436edbb98986aaff090ec6ee0cfced9b9fc"
+      "computedHash": ""
     },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "computedHash": "a45163cba56f72f5f224c46557c047d51547147a29e383e5a769ec39eecd1188"
+      "computedHash": ""
     },
     "setup-pre-commit": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/setup-pre-commit/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "setup-ts-deep-modules": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/setup-ts-deep-modules/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "shipping-and-launch": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/shipping-and-launch/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "systematic-debugging": {
       "source": "obra/superpowers",
       "sourceType": "github",
       "skillPath": "skills/systematic-debugging/SKILL.md",
-      "computedHash": "a2750dfbaed1690da73b120254892c4f926b4576cb82eb16fc877783941fe39b"
+      "computedHash": "8dc186c086fecc59d5011ad462c27f6b0460d785e80734ef27620f64073d9a31"
     },
     "tdd": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/tdd/SKILL.md",
-      "computedHash": "c1ed8cd854c64d4d226097255d3fa662dae4a758a1462fadd63cc10e413d88d7"
+      "computedHash": ""
     },
     "test-driven-development": {
       "source": "obra/superpowers",
       "sourceType": "github",
       "skillPath": "skills/test-driven-development/SKILL.md",
-      "computedHash": "a4126a9c5f17be3c228aa9e5755898ade283448b86099f56f40852e8c14532be"
+      "computedHash": ""
     },
     "test-engineer": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/test-engineer/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "triage": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/triage/SKILL.md",
-      "computedHash": "363ca4f1b97ca5227d41d3973178ab301d7c498ba41b466dfe30b6163f6d72b5"
+      "computedHash": ""
     },
     "triage-vulnerabilities": {
       "source": "warpdotdev/warp",
       "sourceType": "github",
       "skillPath": "skills/triage-vulnerabilities/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "ce0af583006d2fd4731663adc50c0a5df1121f0d49a5bb9c308eca4ee295c60a"
+      "computedHash": ""
     },
     "using-superpowers": {
       "source": "obra/superpowers",
       "sourceType": "github",
       "skillPath": "skills/using-superpowers/SKILL.md",
-      "computedHash": "c7abe8bdc2099bbe4f245454d32c7563ccd2bb41dcc218b02b461c2acc3c6ae6"
+      "computedHash": ""
     },
     "vercel-react-best-practices": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "6b526d013e28073246a36f99b529bc43745d30832ecfa8217b359c34f260ca6b"
+      "computedHash": ""
     },
     "verification-loop": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/verification-loop/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "web-design-guidelines": {
       "source": "./.agents/skills",
       "sourceType": "local",
       "skillPath": ".agents/skills/web-design-guidelines/SKILL.md",
-      "status": "active"
+      "status": "active",
+      "computedHash": ""
     },
     "wizard": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/in-progress/wizard/SKILL.md",
-      "computedHash": "c75a4b0f51705c6bbbc5c2082d927380198219bdcba8ff64832b689564d57b48"
-    },
-    "error-handling": {
-      "source": "affaan-m/ECC",
-      "sourceType": "github",
-      "skillPath": "skills/error-handling/SKILL.md",
-      "computedHash": "8e833dd4aff05d0483435433abc85ab74cb5fbf89d8d870622806edc1ce9551a"
+      "computedHash": ""
     }
   }
 }
