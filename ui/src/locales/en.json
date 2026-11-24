@@ -454,5 +454,29 @@
         "summarizeResults": "Summarize recent study results and violation checks"
       }
     }
+  },
+  "userApprovals": {
+    "title": "User Approvals",
+    "pendingBadge": "Pending",
+    "pendingReviewBadge": "Pending Review",
+    "description": "Review and approve new registration requests and assign role privileges",
+    "refresh": "Refresh",
+    "searchPlaceholder": "Search by name or email...",
+    "loading": "Loading pending requests...",
+    "emptyTitle": "No Pending Approvals",
+    "emptyDescription": "All registration requests have been reviewed. New requests will appear here.",
+    "role": "Role:",
+    "roleViewer": "Viewer (Read-only)",
+    "roleEngineer": "Engineer (Studies & Edits)",
+    "reasonPlaceholder": "Note / reason (optional)...",
+    "approve": "Approve",
+    "approving": "Approving...",
+    "reject": "Reject",
+    "rejecting": "Rejecting...",
+    "approvedSuccess": "User approved as {{role}}",
+    "rejectedSuccess": "User registration rejected",
+    "loadError": "Failed to load pending users",
+    "reviewError": "Review action failed",
+    "tenant": "Tenant"
   }
 }
