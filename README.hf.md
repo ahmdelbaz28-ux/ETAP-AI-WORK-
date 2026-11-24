@@ -23,7 +23,7 @@ app_port: 7860
 <br/>
 
 <!-- Identity badges -->
-[![Version](https://img.shields.io/badge/version-2.1.0-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
+[![Version](https://img.shields.io/badge/version-2.3.3-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
@@ -43,6 +43,9 @@ app_port: 7860
 [![MCP](https://img.shields.io/badge/MCP-Smithery-FFB400?style=flat-square&logo=data:image/svg%2Bxml;base64,&logoColor=white)](https://smithery.ai)
 [![CI/CD](https://img.shields.io/badge/CI/CD-GitHub%20Actions-2088FF?style=flat-square&logo=github-actions&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions)
 [![Standards](https://img.shields.io/badge/Standards-IEEE%20%7C%20IEC-0052cc?style=flat-square&logo=ieee&logoColor=white)](docs/ARCHITECTURE.md)
+
+> [!NOTE]
+> **Email Delivery Mode**: Transactional email (Resend) is operating in `sandbox_restricted` mode pending custom domain verification (O-1). Password authentication is in General Availability (GA). Acceptance verification suites exit with code `2` on sandbox-restricted email without blocking password-based engineering workflows.
 
 <br/>
 

@@ -673,12 +673,14 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 - All subchart archives are vendored directly in `helm/etap-ai/charts/` (e.g. `redis-19.0.2.tgz`, SHA-256 digest `e2ffc36e24efc399cb65764bf3d903a541cee14dbcc480279f1b6eff16ba2e9f` matching `Chart.lock`).
 - Offline builds run deterministically without pulling unverified remote charts during CI/CD.
 
-### Release & Deployment Parity Policy (F4, F5, F9)
+### Release & Deployment Parity Policy (F4, F5, F9, Gate 7-C)
 
-1. **Tag-Only Deployment Rule**: Production and staging deployments must only be executed from immutable release tags (e.g., `git checkout v2.3.2`). Release audit documentation and changelogs must be committed to `main` *prior* to tagging.
-2. **Synchronized DEPLOY_SHA Record**: Deploy scripts (`scripts/deploy_to_hf_space.py`) write `DEPLOY_SHA` into both the staged build and the repository root (`repo_root / "DEPLOY_SHA"`). The deployed SHA is committed back to `origin/main` (`chore(release): record deployed sha {sha}`), guaranteeing that `origin/main` always records what is live on production and staging spaces.
-3. **Runtime Artifact Exclusion (F9)**: Runtime and test artifacts (`data/results/`, `data/etap_exports/`, `data/skills/`, and SQLite `*.db*` files) are strictly excluded from Space deployments. The deploy script provisions a pristine `data/` directory containing only `.gitkeep` to satisfy Dockerfile build constraints without polluting Space git history.
-4. **Dynamic Deployment Commit Labeling (F5)**: Deploy scripts extract the release version dynamically from `VERSION` and detect the environment target from `SPACE_REPO`, generating standard conventional commits (`deploy(prod): release {sha} (v{VERSION})` or `deploy(staging): release {sha} (v{VERSION})`).
+1. **Tag-Only Provenance Deployment via `git archive`**: Production and staging deployments must only be executed from immutable release tags. `scripts/deploy_to_hf_space.py` directly executes `git archive --format=tar {deploy_ref}` to extract only version-controlled files, eliminating accidental inclusion of untracked local developer files. Release audit documentation and changelogs must be committed to `main` *prior* to tagging.
+2. **Universal LF Line-Ending Normalization (Gate 7-C)**: To prevent line ending divergence between Windows and Linux environments, the deploy script explicitly normalizes all text files to LF (`\n`) prior to committing to Space git repositories. This ensures that both Staging and Production Spaces produce identical tree hashes (`git rev-parse HEAD^{tree}`).
+3. **Synchronized DEPLOY_SHA Record**: Deploy scripts (`scripts/deploy_to_hf_space.py`) write `DEPLOY_SHA` into both the staged build and the repository root (`repo_root / "DEPLOY_SHA"`). The deployed SHA is committed back to `origin/main` (`chore(release): record deployed sha {sha}`), guaranteeing that `origin/main` always records what is live on production and staging spaces.
+4. **Runtime Artifact Exclusion (F9)**: Runtime and test artifacts (`data/results/`, `data/etap_exports/`, `data/skills/`, and SQLite `*.db*` files) are strictly excluded from Space deployments. The deploy script provisions a pristine `data/` directory containing only `.gitkeep` to satisfy Dockerfile build constraints without polluting Space git history.
+5. **Dynamic Deployment Commit Labeling (F5)**: Deploy scripts extract the release version dynamically from `VERSION` and detect the environment target from `SPACE_REPO`, generating standard conventional commits (`deploy(prod): release {sha} (v{VERSION})` or `deploy(staging): release {sha} (v{VERSION})`).
+6. **Space README Synchronization**: `README.hf.md` (containing YAML frontmatter metadata for Hugging Face Spaces) is extracted and copied to `README.md` in the Space repository root, ensuring Space metadata and badges reflect the canonical release version.
 
 ### Canonical Gate Chain Pipeline
 
@@ -702,3 +704,4 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 | 1.2 | 2026-11-22 | AI Assistant (Launch Closure Round 4) | Added Task 5: Initial Administrator Bootstrap (F5) and Task 6: Resend Key Rotation & Domain Verification (F8). |
 | 1.3 | 2026-11-22 | AI Assistant (Launch Closure Round 5) | Added Task 7: Database Backup & Restore Drill, Task 8: UptimeRobot Specs, Task 9: CI Gate Chain & Runner Standards (G-B, G-E). |
 | 1.4 | 2026-11-24 | AI Assistant (Launch Closure Round 6) | Updated Task 9: Documented 5 approved ubuntu-22.04 runner exceptions, deterministic vendored Helm chart policy (F6), DEPLOY_SHA parity policy (F4), dynamic deploy messages (F5), and data/ artifact exclusion (F9). |
+| 1.5 | 2026-11-24 | AI Assistant (Pre-Launch Round 7) | Updated Task 9: Added git archive release provenance deployment, universal LF line-ending normalization for Space tree hash parity, and Space README synchronization (Gate 7-C). |
