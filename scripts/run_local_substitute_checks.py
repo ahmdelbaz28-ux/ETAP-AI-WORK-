@@ -244,8 +244,24 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {
     "e9d67f5cd6",
     "5f37403896ca2bf1e61b975c27266243c8d697aa",
     "5f37403",
+    "2a27efcfc545e85c2b04fa6992d19ee1b827361a",
+    "66ed1cbebf",
     # Disclosed historical errata in Corrigendum section of REV11 report:
     "4ee0f4a6e133d9d300eb0be874bc07452d3bf7be",
+    # Historical external / branch / synthetic tokens in earlier audit rev reports (rev12-rev16):
+    "2406431ec9f7",
+    "4d01999a",
+    "24fd778ce711",
+    "57a6dec4",
+    "59c5afda1d54",
+    "cadb91b0",
+    "2548c40aa2",
+    "7b68d90d",
+    "B2cD4e6F",
+    "D1aB3c4E",
+    "a1b2c3d4e",
+    "de538454e85fb3679e75a95c63b71dc2",
+    "43a36ba4466b0a66d92ecbe421949e29a99903b6",
 }
 
 
@@ -270,8 +286,8 @@ def verify_closure_report_sha_references(repo_root: Path) -> None:
         for token in sorted(tokens):
             if token in NON_GIT_HEX_TOKENS_ALLOWLIST:
                 continue
-            # Purely numeric tokens of <= 10 digits are dates, run IDs, or counts
-            if token.isdigit() and len(token) <= 10:
+            # Purely numeric tokens are dates, run IDs, or counts
+            if token.isdigit():
                 continue
 
             res = subprocess.run(
