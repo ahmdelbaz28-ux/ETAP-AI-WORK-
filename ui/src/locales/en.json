@@ -496,6 +496,24 @@
     "noDrawingYet": "No drawing generated yet",
     "previewPrompt": "Click 'Draft AutoCAD SLD' to translate electrical study data into AutoCAD R2018 DXF with Title Block and live preview.",
     "artifactsTitle": "CAD & BIM Artifacts Archive",
-    "noArtifacts": "No artifacts recorded in the current session."
+    "noArtifacts": "No artifacts recorded in the current session.",
+    "desktopBridge": "Desktop Bridge (AutoCAD / Revit)",
+    "desktopConnected": "Desktop Agent Connected",
+    "desktopDisconnected": "No Desktop Agent Connected",
+    "generatePairingToken": "Generate Pairing Token",
+    "pairingToken": "Pairing Token",
+    "tokenInstructions": "Enter this token in AutoCAD or Revit command: AHMEDETAP_CONNECT",
+    "copied": "Copied!",
+    "sendToAutoCad": "Live Draw in AutoCAD",
+    "syncRevit": "Sync 3D BIM in Revit",
+    "conduitSizer": "Conduit Sizer (IEC 60364-5-52)",
+    "cableCount": "Cables Count",
+    "cableDiameter": "Cable Outer Diameter (mm)",
+    "cableMm2": "Conductor Area (mm²)",
+    "calculateConduit": "Size Conduit",
+    "recommendedConduit": "Recommended Conduit",
+    "fillPercentage": "Fill Percentage",
+    "groupingFactor": "Grouping Factor",
+    "compliant": "Compliant with IEC 60364-5-52"
   }
 }

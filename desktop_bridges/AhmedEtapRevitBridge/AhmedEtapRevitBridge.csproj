@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AhmedEtap.RevitBridge</RootNamespace>
+    <AssemblyName>AhmedEtapRevitBridge</AssemblyName>
+    <Description>AhmedETAP Native Revit 3D Electrical BIM Bridge Extension with Outbound WSS Transport</Description>
+    <Company>AhmedETAP Platform</Company>
+    <Product>AhmedETAP CAD &amp; BIM Suite</Product>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+
+  <!-- Revit API references (Provided by host runtime in production) -->
+  <ItemGroup>
+    <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2024.0.0" Condition="'$(RevitInstalled)' == 'true'" />
+  </ItemGroup>
+
+</Project>

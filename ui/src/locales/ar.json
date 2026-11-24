@@ -496,6 +496,24 @@
     "noDrawingYet": "لم يتم توليد أي مخطط حتى الآن",
     "previewPrompt": "اضغط على زر 'توليد مخطط أوتوكاد' لترجمة نتائج الحسابات إلى ملف DXF متوافق مع أوتوكاد 2018 مع الخرطوشة والمعاينة الحية.",
     "artifactsTitle": "أرشيف مخططات ونماذج CAD و BIM",
-    "noArtifacts": "لا توجد مخططات مؤرشفة في الجلسة الحالية."
+    "noArtifacts": "لا توجد مخططات مؤرشفة في الجلسة الحالية.",
+    "desktopBridge": "الجسر المكتبي المباشر (AutoCAD / Revit)",
+    "desktopConnected": "الوكيل المكتبي متصل وجاهز",
+    "desktopDisconnected": "لا يوجد وكيل مكتبي متصل حالياً",
+    "generatePairingToken": "توليد توكن اقتران مكتبي",
+    "pairingToken": "توكن اقتران الوكيل",
+    "tokenInstructions": "انسخ هذا التوكن وأدخله في أوتوكاد أو ريفيت بالأمر: AHMEDETAP_CONNECT",
+    "copied": "تم النسخ بنجاح!",
+    "sendToAutoCad": "رسم حي داخل AutoCAD",
+    "syncRevit": "مزامنة 3D في Revit",
+    "conduitSizer": "حاسبة أقطار المواسير (IEC 60364-5-52)",
+    "cableCount": "عدد الكابلات",
+    "cableDiameter": "القطر الخارجي للكابل (مم)",
+    "cableMm2": "مقطع الموصل (مم²)",
+    "calculateConduit": "حساب قطر الماسورة",
+    "recommendedConduit": "القطر الاسمي الموصى به",
+    "fillPercentage": "نسبة امتلاء الماسورة",
+    "groupingFactor": "معامل تصحيح التجميع",
+    "compliant": "مطابق لمعيار IEC 60364-5-52"
   }
 }
