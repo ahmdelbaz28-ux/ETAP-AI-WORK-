@@ -49,7 +49,7 @@ if not HF_TOKEN:
     except Exception:
         pass
 
-SPACE_REPO = "ahmdelbaz28/AhmedETAP-Platform"
+SPACE_REPO = os.environ.get("SPACE_REPO") or ("bazahmedux/AHMEDETAP" if "--staging" in sys.argv else "ahmdelbaz28/AhmedETAP-Platform")
 CLEAN_REMOTE_URL = f"https://huggingface.co/spaces/{SPACE_REPO}"
 
 
@@ -170,7 +170,8 @@ def main() -> int:
     )
     commit_sha = res.stdout.strip()
     (stage_dir / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
-    print(f"Staged DEPLOY_SHA: {commit_sha}")
+    (repo_root / "DEPLOY_SHA").write_text(commit_sha + "\n", encoding="utf-8")
+    print(f"Staged & Recorded DEPLOY_SHA: {commit_sha}")
 
     # 4) Directories to copy
     dirs_to_copy = [
@@ -204,11 +205,11 @@ def main() -> int:
         "contracts",
         "copilot",
         "config",
+        "docs",
         "etap_integration",
         "scripts",
         "scada_model",
         "scada_protocols",
-        "data",
         "ui-dist",
     ]
 
@@ -218,12 +219,10 @@ def main() -> int:
         if src.exists() and src.is_dir():
             shutil.copytree(src, dst, dirs_exist_ok=True)
 
-    # Clean runtime DB files from data/
-    for db_file in (stage_dir / "data").glob("*.db*"):
-        try:
-            db_file.unlink()
-        except Exception:
-            pass
+    # Explicitly exclude data/ runtime artifacts (results/, etap_exports/, skills/, *.db) per F9.
+    # Create empty data/ directory in stage_dir with .gitkeep so Dockerfile COPY succeeds cleanly.
+    (stage_dir / "data").mkdir(exist_ok=True)
+    (stage_dir / "data" / ".gitkeep").write_text("", encoding="utf-8")
 
     # Clean all __pycache__ and *.pyc files (Hugging Face rejects binary .pyc files)
     for pyc in stage_dir.rglob("*.py[co]"):
@@ -293,8 +292,12 @@ def main() -> int:
             print(f"[SUCCESS] Hugging Face Space ({SPACE_REPO}) is already up to date with {commit_sha[:9]}!")
             return 0
 
+        version_file = repo_root / "VERSION"
+        version_str = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unknown"
+        env_label = "staging" if ("AHMEDETAP" in SPACE_REPO or "staging" in SPACE_REPO.lower()) else "prod"
+
         subprocess.run(
-            ["git", "-C", str(clone_dir), "commit", "-m", f"deploy(prod): release {commit_sha[:9]} (v2.2.0)"],
+            ["git", "-C", str(clone_dir), "commit", "-m", f"deploy({env_label}): release {commit_sha[:9]} (v{version_str})"],
             check=True,
         )
 

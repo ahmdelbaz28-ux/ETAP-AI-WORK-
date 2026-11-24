@@ -654,12 +654,31 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 
 ---
 
-## Task 9: GitHub Actions CI Gate Chain & Runner Standards (G-B)
+## Task 9: GitHub Actions CI Gate Chain, Runner Standards & Deploy Governance (G-B, F4, F6)
 
 ### Standard Runner Specification
 
-- **Approved Runner Image**: `ubuntu-latest` (resolves to standard GitHub-hosted Linux environment).
+- **Approved Runner Image**: `ubuntu-latest` (resolves to standard GitHub-hosted Linux environment across 47 updated workflows).
 - **Forbidden Image**: `ubuntu-24.04` (strictly forbidden; causes unassigned runner queue stalls and runner_id=0 failures in private repositories).
+- **Approved `ubuntu-22.04` Exceptions (5 Workflows)**:
+  1. `.github/workflows/etap-infra-integration.yml`: pinned to `ubuntu-22.04` for legacy cloud-provider CLI tooling compatibility.
+  2. `.github/workflows/etap-infra-validate.yml`: pinned to `ubuntu-22.04` for Terraform binary and provider glibc compatibility.
+  3. `.github/workflows/etap-agent-evaluation.yml`: pinned to `ubuntu-22.04` for Python 3.10 legacy evaluation harness support.
+  4. `.github/workflows/etap-infra-release.yml`: pinned to `ubuntu-22.04` for stable immutable release packaging toolchain.
+  5. `.github/workflows/etap-boundary-tests.yml`: pinned to `ubuntu-22.04` for legacy electrical simulation sandbox libraries.
+
+### IaC Deterministic Vendored Chart Policy (F6)
+
+- In `.github/workflows/iac-validation.yml`, Helm dependency resolution strictly executes `helm dependency build` with `continue-on-error: false`.
+- All subchart archives are vendored directly in `helm/etap-ai/charts/` (e.g. `redis-19.0.2.tgz`, SHA-256 digest `e2ffc36e24efc399cb65764bf3d903a541cee14dbcc480279f1b6eff16ba2e9f` matching `Chart.lock`).
+- Offline builds run deterministically without pulling unverified remote charts during CI/CD.
+
+### Release & Deployment Parity Policy (F4, F5, F9)
+
+1. **Tag-Only Deployment Rule**: Production and staging deployments must only be executed from immutable release tags (e.g., `git checkout v2.3.2`). Release audit documentation and changelogs must be committed to `main` *prior* to tagging.
+2. **Synchronized DEPLOY_SHA Record**: Deploy scripts (`scripts/deploy_to_hf_space.py`) write `DEPLOY_SHA` into both the staged build and the repository root (`repo_root / "DEPLOY_SHA"`). The deployed SHA is committed back to `origin/main` (`chore(release): record deployed sha {sha}`), guaranteeing that `origin/main` always records what is live on production and staging spaces.
+3. **Runtime Artifact Exclusion (F9)**: Runtime and test artifacts (`data/results/`, `data/etap_exports/`, `data/skills/`, and SQLite `*.db*` files) are strictly excluded from Space deployments. The deploy script provisions a pristine `data/` directory containing only `.gitkeep` to satisfy Dockerfile build constraints without polluting Space git history.
+4. **Dynamic Deployment Commit Labeling (F5)**: Deploy scripts extract the release version dynamically from `VERSION` and detect the environment target from `SPACE_REPO`, generating standard conventional commits (`deploy(prod): release {sha} (v{VERSION})` or `deploy(staging): release {sha} (v{VERSION})`).
 
 ### Canonical Gate Chain Pipeline
 
@@ -668,7 +687,7 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 | 1 | **Lint** | `pnpm run lint` (`tsc --noEmit`, ESLint) | Fail-closed (Blocks PR) |
 | 2 | **TypeCheck** | `pnpm exec tsc --noEmit` | Fail-closed (Blocks PR) |
 | 3 | **Unit Tests** | `vitest`, `pytest` | Fail-closed (Blocks PR) |
-| 4 | **IaC Validation** | `helm lint`, `helm template`, `kubeconform`, `terraform fmt`, `terraform validate`, `tflint`, `tfsec` | Fail-closed (Blocks PR) |
+| 4 | **IaC Validation** | `helm lint`, `helm dependency build`, `helm template`, `kubeconform`, `terraform fmt`, `terraform validate`, `tflint`, `tfsec` | Fail-closed (Blocks PR) |
 | 5 | **Security Scans** | Secret detection, Dependabot, Trivy container audit | Non-blocking advisory / Security Gate |
 | 6 | **Release Gate** | Byte-identical verification, live smoke acceptance | Mandatory before tag deployment |
 
@@ -682,3 +701,4 @@ Continuous external uptime and latency monitoring to detect cold-boot degradatio
 | 1.1 | 2026-11-22 | AI Assistant (Launch Closure Round 3) | Added Task 4: In-Memory Token Store & Multi-Replica Operations Runbook (P2-1). |
 | 1.2 | 2026-11-22 | AI Assistant (Launch Closure Round 4) | Added Task 5: Initial Administrator Bootstrap (F5) and Task 6: Resend Key Rotation & Domain Verification (F8). |
 | 1.3 | 2026-11-22 | AI Assistant (Launch Closure Round 5) | Added Task 7: Database Backup & Restore Drill, Task 8: UptimeRobot Specs, Task 9: CI Gate Chain & Runner Standards (G-B, G-E). |
+| 1.4 | 2026-11-24 | AI Assistant (Launch Closure Round 6) | Updated Task 9: Documented 5 approved ubuntu-22.04 runner exceptions, deterministic vendored Helm chart policy (F6), DEPLOY_SHA parity policy (F4), dynamic deploy messages (F5), and data/ artifact exclusion (F9). |
