@@ -6,7 +6,7 @@
   "commands": {
     "get_info": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD"],
+      "targets": ["AutoCAD", "Revit"],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true

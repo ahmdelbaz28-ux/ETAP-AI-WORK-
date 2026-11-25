@@ -38,6 +38,9 @@ namespace AhmedEtap.RevitBridge
 
                         switch (item.Action)
                         {
+                            case "get_info":
+                                count = 1;
+                                break;
                             case "sync_bim":
                             case "route_conduits":
                                 count = ProcessBimElements(doc, item.Payload);

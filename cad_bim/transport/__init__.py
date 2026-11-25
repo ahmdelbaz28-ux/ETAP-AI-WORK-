@@ -18,6 +18,9 @@ from cad_bim.transport.named_pipe_protocol import (
     encode_pipe_message,
 )
 from cad_bim.transport.pairing_manager import pairing_manager
+from cad_bim.transport.pipe_utils import BaseNamedPipeServer
+from cad_bim.transport.revit_bridge import RevitBridge
+from cad_bim.transport.revit_named_pipe_server import RevitNamedPipeServer
 from cad_bim.transport.screen_capture import ScreenCapture, ScreenCaptureError
 from cad_bim.transport.security import (
     BUILTIN_ADMINISTRATORS_SID,
@@ -36,6 +39,7 @@ __all__ = [
     "AutoCADNamedPipeServer",
     "BUILTIN_ADMINISTRATORS_SID",
     "BaseDesktopBridge",
+    "BaseNamedPipeServer",
     "BridgeFeatureDisabledError",
     "LOCAL_SYSTEM_SID",
     "MAX_PIPE_MESSAGE_BYTES",
@@ -50,6 +54,8 @@ __all__ = [
     "PipeSecurityError",
     "PipeTargetSoftware",
     "REVIT_PIPE_NAME",
+    "RevitBridge",
+    "RevitNamedPipeServer",
     "ScreenCapture",
     "ScreenCaptureError",
     "decode_pipe_message",

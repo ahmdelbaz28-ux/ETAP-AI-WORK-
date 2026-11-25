@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>AhmedETAP BAZspark Revit Bridge</Name>
+    <Assembly>BazSparkRevitBridge.dll</Assembly>
+    <FullClassName>BazSparkRevitBridge.Application</FullClassName>
+    <ClientId>4A3B2C1D-0000-0000-0000-BAZSPARK00001</ClientId>
+    <VendorId>AhmedETAP</VendorId>
+    <VendorDescription>AhmedETAP Minimal IExternalEventHandler Bridge</VendorDescription>
+  </AddIn>
+</RevitAddIns>
