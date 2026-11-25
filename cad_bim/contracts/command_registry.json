@@ -11,17 +11,73 @@
       "requires_approval": false,
       "expose_to_planner": true
     },
+    "draw_line": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_polyline": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_circle": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_arc": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_text": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_mtext": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_layer": {
+      "category": "REVERSIBLE",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "set_active_layer": {
+      "category": "REVERSIBLE",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
     "query_elements": {
       "category": "READ_ONLY",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "get_entity_info": {
       "category": "READ_ONLY",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
