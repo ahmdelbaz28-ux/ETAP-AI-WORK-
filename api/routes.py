@@ -34,6 +34,7 @@ from api.ai_ml import router as ai_ml_router
 from api.approvals import router as approvals_router
 from api.approvals import session_router as approvals_session_router
 from api.assets import router as assets_router
+from api.audio_routes import router as audio_router
 from api.audit_logs import router as audit_logs_router
 from api.auth import router as auth_router
 from api.autodesk_connectors import router as autodesk_connectors_router
@@ -823,6 +824,7 @@ app.include_router(email_digest_router)  # /api/v1/email-digest/*
 app.include_router(email_webhooks_router)  # /api/v1/email/webhooks/*
 app.include_router(email_dashboard_router)  # /api/v1/email-dashboard/*
 app.include_router(copilot_config_router)  # /api/v1/copilot/config/*
+app.include_router(audio_router)  # /api/v1/audio/* — Voice & audio transcription sanitization
 app.include_router(storage_management_router)  # /api/v1/storage/* — R2 storage management
 app.include_router(
     autodesk_connectors_router
