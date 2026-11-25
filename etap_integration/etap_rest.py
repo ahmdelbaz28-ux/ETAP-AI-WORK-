@@ -245,6 +245,9 @@ class EtapRestClient:
           cloud metadata 169.254.0.0/16 and link-local remain strictly blocked).
         - Connects to ``resolved.literal_url`` with ``Host: resolved.host_header``
           (zero second DNS lookup) and ``follow_redirects=False``.
+        - Note (Gate T-A5.2): Literal IP pinning works directly for internal ``http``
+          targets; ``https`` targets require an SNI-aware SSL context (future
+          operational enhancement).
         """
         base_override: str | None = None
         extra_headers: dict[str, str] | None = None

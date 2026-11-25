@@ -260,3 +260,60 @@ class TestPinnedIPAndRedirectBlocking:
             with patch("urllib.request.build_opener", side_effect=fake_build_opener):
                 with pytest.raises(_SSRFBlockedError, match="redirects are forbidden"):
                     _deliver_to_endpoint(ep, b"{}", "sig", "study.done")
+
+
+class TestPlanIdempotencyIntegration:
+    @pytest.mark.asyncio
+    async def test_submit_plan_deduplicates_same_key_and_rejects_conflict_with_409(self):
+        from fastapi import HTTPException
+        from api.agent_executor import (
+            _PLAN_IDEMPOTENCY_STORE,
+            _STATE_STORE,
+            EngineeringSource,
+            ToolPlan,
+            submit_plan,
+        )
+        from api.dependencies import CurrentUser
+
+        _PLAN_IDEMPOTENCY_STORE._entries.clear()
+        user = CurrentUser(
+            user_id="eng-t-a1",
+            username="eng-t-a1",
+            email="eng-t-a1@example.com",
+            tenant_id="tenant-t-a1",
+            role="engineer",
+            auth_type="jwt",
+        )
+        plan = ToolPlan(
+            tool="run_load_flow",
+            args={"bus_id": "B1"},
+            source=EngineeringSource(kind="user_input", ref="manual"),
+            idempotency_key="idem-key-ta1",
+        )
+
+        save_calls = 0
+        orig_save = _STATE_STORE.save_plan
+
+        def counting_save(rec):
+            nonlocal save_calls
+            save_calls += 1
+            return orig_save(rec)
+
+        with patch.object(_STATE_STORE, "save_plan", side_effect=counting_save):
+            first = await submit_plan(plan, user=user)
+            second = await submit_plan(plan, user=user)
+
+        assert save_calls == 1
+        assert first["plan_id"] == second["plan_id"]
+        assert second.get("deduplicated") is True
+
+        # Same key with different payload -> HTTP 409
+        conflicting_plan = ToolPlan(
+            tool="run_load_flow",
+            args={"bus_id": "B2"},
+            source=EngineeringSource(kind="user_input", ref="manual"),
+            idempotency_key="idem-key-ta1",
+        )
+        with pytest.raises(HTTPException) as exc_409:
+            await submit_plan(conflicting_plan, user=user)
+        assert exc_409.value.status_code == 409
