@@ -671,6 +671,14 @@ class RestEtapProvider(IEtapProvider):
     def is_available(self) -> bool:
         return bool(self.use_etap and self._client is not None)
 
+    def availability_status(self):
+        """Return 3-state AvailabilityStatus for DataHub REST provider."""
+        from etap_integration.etap_availability import AvailabilityStatus
+
+        if not self.use_etap or self._client is None:
+            return AvailabilityStatus.UNAVAILABLE
+        return AvailabilityStatus.AVAILABLE
+
     def execute_study(
         self,
         project_path: str,
