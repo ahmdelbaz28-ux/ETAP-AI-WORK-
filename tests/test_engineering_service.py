@@ -477,23 +477,27 @@ class TestStudyRunAPIKey:
 
 
 class TestCORS:
+    _ALLOWED_ORIGIN = "http://localhost:5173"
+
     async def test_cors_headers_present(self, client):
-        """Preflight OPTIONS response includes access-control-allow-methods."""
+        """Preflight OPTIONS response for allowlisted origin includes access-control-allow-methods."""
         resp = await client.options(
             "/health",
             headers={
-                "Origin": "https://example.com",
+                "Origin": self._ALLOWED_ORIGIN,
                 "Access-Control-Request-Method": "GET",
             },
         )
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == self._ALLOWED_ORIGIN
         assert "access-control-allow-methods" in resp.headers
 
     async def test_cors_preflight_allows_expected_methods(self, client):
-        """CORS preflight should list standard HTTP methods."""
+        """CORS preflight should list standard HTTP methods for allowlisted origins."""
         resp = await client.options(
             "/health",
             headers={
-                "Origin": "https://example.com",
+                "Origin": self._ALLOWED_ORIGIN,
                 "Access-Control-Request-Method": "GET",
             },
         )
@@ -506,7 +510,7 @@ class TestCORS:
         resp = await client.options(
             "/health",
             headers={
-                "Origin": "https://example.com",
+                "Origin": self._ALLOWED_ORIGIN,
                 "Access-Control-Request-Method": "GET",
                 "Access-Control-Request-Headers": "x-api-key",
             },
@@ -515,19 +519,21 @@ class TestCORS:
         assert "x-api-key" in allowed
 
     async def test_cors_regular_get_request_succeeds(self, client):
-        """A regular (non-preflight) GET with an Origin header should succeed."""
+        """A regular (non-preflight) GET with a disallowed Origin omits ACAO/ACAC headers."""
         resp = await client.get(
             "/health",
-            headers={"Origin": "https://example.com"},
+            headers={"Origin": "https://evil.example"},
         )
         assert resp.status_code == 200
+        assert "access-control-allow-origin" not in resp.headers
+        assert "access-control-allow-credentials" not in resp.headers
 
     async def test_cors_preflight_post(self, client):
-        """CORS preflight for POST method should also work."""
+        """CORS preflight for POST method should also work for allowlisted origin."""
         resp = await client.options(
             "/api/v1/studies/run",
             headers={
-                "Origin": "https://example.com",
+                "Origin": self._ALLOWED_ORIGIN,
                 "Access-Control-Request-Method": "POST",
                 "Access-Control-Request-Headers": "content-type,x-api-key",
             },
