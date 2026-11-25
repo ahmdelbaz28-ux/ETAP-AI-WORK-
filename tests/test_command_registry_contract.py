@@ -225,8 +225,8 @@ class TestDispatchContractAndApprovals:
         env_unimpl = DesktopCommandEnvelope(
             command_id="c2",
             study_run_id="s1",
-            target_software="AutoCAD",
-            action="delete_entity",
+            target_software="Revit",
+            action="post_command",
             idempotency_key="k2",
         )
         with pytest.raises(CommandContractError, match="NOT_IMPLEMENTED"):

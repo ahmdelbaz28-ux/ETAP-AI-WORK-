@@ -126,6 +126,7 @@ class AcadApi:
         try:
             try:
                 app = win32com.client.GetActiveObject(self._prog_id)
+                _ = app.Name
                 self._thread_local.app = app
                 logger.info("acad_com_attached", prog_id=self._prog_id, thread_id=threading.get_ident())
                 return app
@@ -135,6 +136,8 @@ class AcadApi:
                         "AUTOCAD_NOT_RUNNING",
                         f"No running '{self._prog_id}' COM instance found: {get_exc}",
                     ) from get_exc
+                # If a prior instance is terminating, briefly wait before Dispatch
+                time.sleep(0.5)
                 app = win32com.client.Dispatch(self._prog_id)
                 try:
                     app.Visible = self._visible_on_launch
@@ -169,14 +172,40 @@ class AcadApi:
     def disconnect(self, *, quit_if_launched: bool = False) -> None:
         """Release COM references cleanly; optionally quit if spawned by this wrapper."""
         app = getattr(self._thread_local, "app", None)
+        did_quit = False
         if quit_if_launched and self._launched_by_self and app is not None:
             try:
+                for doc in list(getattr(app, "Documents", []) or []):
+                    try:
+                        doc.Close(False)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            try:
                 app.Quit()
+                did_quit = True
             except Exception:
                 pass
             self._launched_by_self = False
+        app = None
         self._thread_local.app = None
         self._cleanup_com_thread()
+        if did_quit and platform.system() == "Windows":
+            import pythoncom
+            import win32com.client
+
+            pythoncom.CoInitialize()
+            try:
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    try:
+                        win32com.client.GetActiveObject(self._prog_id)
+                        time.sleep(0.25)
+                    except Exception:
+                        break
+            finally:
+                pythoncom.CoUninitialize()
         logger.info("acad_com_disconnected")
 
     def get_active_document(self, *, wait_ready_sec: float = 15.0) -> Any:
@@ -719,3 +748,528 @@ class AcadApi:
         if ent is None:
             raise AcadApiError("ENTITY_NOT_FOUND", f"Entity handle '{handle}' not found.")
         return self._com_call(self._build_entity_summary, ent)
+
+    # ------------------------------------------------------------------
+    # Priority 2 Advanced Geometry, Annotations, Blocks & Document Ops
+    # ------------------------------------------------------------------
+
+    def _resolve_entity(self, doc: Any, handle: str) -> Any:
+        try:
+            ent = self._com_call(doc.HandleToObject, handle)
+        except Exception as exc:
+            raise AcadApiError("ENTITY_NOT_FOUND", f"Entity handle '{handle}' not found: {exc}") from exc
+        if ent is None:
+            raise AcadApiError("ENTITY_NOT_FOUND", f"Entity handle '{handle}' not found.")
+        return ent
+
+    def draw_ellipse(
+        self,
+        center: Sequence[float],
+        *,
+        major_axis_vector: Sequence[float] = (10.0, 0.0, 0.0),
+        minor_ratio: float = 0.5,
+        layer: Optional[str] = None,
+        color: Optional[int] = None,
+        source_element_id: Optional[str] = None,
+        element_type: str = "ellipse",
+    ) -> dict[str, Any]:
+        """Draw a ModelSpace Ellipse entity."""
+        if not (0.0 < minor_ratio <= 1.0):
+            raise AcadApiError("INVALID_ARGUMENT", "minor_ratio must be within (0.0, 1.0].")
+        doc = self.get_active_document()
+        try:
+            def _op() -> dict[str, Any]:
+                ent = doc.ModelSpace.AddEllipse(
+                    self._to_com_doubles(point3d(center)),
+                    self._to_com_doubles(point3d(major_axis_vector)),
+                    float(minor_ratio),
+                )
+                return self._finalize_entity(
+                    doc,
+                    ent,
+                    layer=layer,
+                    color=color,
+                    source_element_id=source_element_id,
+                    element_type=element_type,
+                    extra={"minor_ratio": float(minor_ratio)},
+                )
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed drawing ellipse: {exc}") from exc
+
+    def draw_hatch(
+        self,
+        boundary_handle: str,
+        *,
+        pattern: str = "SOLID",
+        scale: float = 1.0,
+        layer: Optional[str] = None,
+        color: Optional[int] = None,
+        source_element_id: Optional[str] = None,
+        element_type: str = "hatch",
+    ) -> dict[str, Any]:
+        """Draw an AutoCAD Hatch enclosed by ``boundary_handle``."""
+        doc = self.get_active_document()
+        boundary = self._resolve_entity(doc, boundary_handle)
+        try:
+            def _op() -> dict[str, Any]:
+                # AcPatternType 0 = acHatchPatternTypePreDefined
+                hatch = doc.ModelSpace.AddHatch(0, str(pattern), True)
+                try:
+                    hatch.PatternScale = float(scale)
+                except Exception:
+                    pass
+                if hasattr(hatch, "AppendOuterLoop"):
+                    try:
+                        hatch.AppendOuterLoop([boundary])
+                    except TypeError:
+                        import pythoncom
+                        import win32com.client
+
+                        hatch.AppendOuterLoop(
+                            win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [boundary])
+                        )
+                if hasattr(hatch, "Evaluate"):
+                    hatch.Evaluate()
+                return self._finalize_entity(
+                    doc,
+                    hatch,
+                    layer=layer,
+                    color=color,
+                    source_element_id=source_element_id,
+                    element_type=element_type,
+                    extra={"pattern": str(pattern), "scale": float(scale), "boundary_handle": boundary_handle},
+                )
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed drawing hatch: {exc}") from exc
+
+    def draw_dimension(
+        self,
+        start_point: Sequence[float],
+        end_point: Sequence[float],
+        dim_line_point: Sequence[float],
+        *,
+        text_override: Optional[str] = None,
+        layer: Optional[str] = None,
+        color: Optional[int] = None,
+        source_element_id: Optional[str] = None,
+        element_type: str = "dimension",
+    ) -> dict[str, Any]:
+        """Draw an AlignedDimension between ``start_point`` and ``end_point``."""
+        doc = self.get_active_document()
+        p1 = point3d(start_point)
+        p2 = point3d(end_point)
+        p_dim = point3d(dim_line_point)
+        dist = round(((p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2 + (p2[2] - p1[2]) ** 2) ** 0.5, 6)
+        try:
+            def _op() -> dict[str, Any]:
+                dim = doc.ModelSpace.AddDimAligned(
+                    self._to_com_doubles(p1),
+                    self._to_com_doubles(p2),
+                    self._to_com_doubles(p_dim),
+                )
+                if text_override is not None:
+                    try:
+                        dim.TextOverride = str(text_override)
+                    except Exception:
+                        pass
+                return self._finalize_entity(
+                    doc,
+                    dim,
+                    layer=layer,
+                    color=color,
+                    source_element_id=source_element_id,
+                    element_type=element_type,
+                    extra={"measurement": float(getattr(dim, "Measurement", dist))},
+                )
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed drawing aligned dimension: {exc}") from exc
+
+    def draw_leader(
+        self,
+        start_point: Sequence[float],
+        end_point: Sequence[float],
+        *,
+        annotation: str = "",
+        layer: Optional[str] = None,
+        color: Optional[int] = None,
+        source_element_id: Optional[str] = None,
+        element_type: str = "leader",
+    ) -> dict[str, Any]:
+        """Draw a ModelSpace Leader with optional bound MText annotation."""
+        doc = self.get_active_document()
+        p1 = point3d(start_point)
+        p2 = point3d(end_point)
+        try:
+            def _op() -> dict[str, Any]:
+                anno_obj = None
+                if annotation:
+                    anno_obj = doc.ModelSpace.AddMText(
+                        self._to_com_doubles(p2),
+                        40.0,
+                        str(annotation),
+                    )
+                    self._apply_entity_properties(doc, anno_obj, layer=layer, color=color)
+                # Type 2 = acLineWithArrow
+                pts_flat = [p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]]
+                leader = doc.ModelSpace.AddLeader(self._to_com_doubles(pts_flat), anno_obj, 2)
+                return self._finalize_entity(
+                    doc,
+                    leader,
+                    layer=layer,
+                    color=color,
+                    source_element_id=source_element_id,
+                    element_type=element_type,
+                    extra={"annotation": annotation},
+                )
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed drawing leader: {exc}") from exc
+
+    def insert_block(
+        self,
+        block_name: str,
+        insertion_point: Sequence[float],
+        *,
+        scale_x: float = 1.0,
+        scale_y: float = 1.0,
+        scale_z: float = 1.0,
+        rotation: float = 0.0,
+        attributes: Optional[dict[str, str]] = None,
+        layer: Optional[str] = None,
+        color: Optional[int] = None,
+        source_element_id: Optional[str] = None,
+        element_type: str = "block",
+    ) -> dict[str, Any]:
+        """Insert a BlockReference into ModelSpace and populate matching attribute tags."""
+        doc = self.get_active_document()
+        try:
+            def _op() -> dict[str, Any]:
+                blocks_tbl = getattr(doc, "Blocks", None)
+                if blocks_tbl is not None and hasattr(blocks_tbl, "Item"):
+                    try:
+                        blocks_tbl.Item(block_name)
+                    except Exception as blk_exc:
+                        raise AcadApiError(
+                            "BLOCK_NOT_FOUND",
+                            f"Block definition '{block_name}' does not exist in document: {blk_exc}",
+                        ) from blk_exc
+
+                bref = doc.ModelSpace.InsertBlock(
+                    self._to_com_doubles(point3d(insertion_point)),
+                    str(block_name),
+                    float(scale_x),
+                    float(scale_y),
+                    float(scale_z),
+                    float(rotation),
+                )
+                updated_attrs: dict[str, str] = {}
+                if attributes and hasattr(bref, "GetAttributes"):
+                    lower_map = {str(k).lower(): str(v) for k, v in attributes.items()}
+                    for att in bref.GetAttributes() or ():
+                        tag = str(getattr(att, "TagString", ""))
+                        if tag.lower() in lower_map:
+                            att.TextString = lower_map[tag.lower()]
+                        if tag:
+                            updated_attrs[tag] = str(getattr(att, "TextString", ""))
+                return self._finalize_entity(
+                    doc,
+                    bref,
+                    layer=layer,
+                    color=color,
+                    source_element_id=source_element_id,
+                    element_type=element_type,
+                    extra={"name": block_name, "attributes": updated_attrs},
+                )
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed inserting block '{block_name}': {exc}") from exc
+
+    def get_block_attributes(self, handle: str) -> dict[str, Any]:
+        """Read static tag->value attributes and dynamic properties for a block reference."""
+        doc = self.get_active_document()
+        ent = self._resolve_entity(doc, handle)
+        summary = self._com_call(self._build_entity_summary, ent)
+        if "block" not in summary["type"].lower():
+            raise AcadApiError("INVALID_ENTITY_TYPE", f"Entity '{handle}' ({summary['type']}) is not a BlockReference.")
+        return {
+            "handle": handle,
+            "block_name": summary["block_name"],
+            "attributes": summary["attributes"],
+            "dynamic_properties": summary["dynamic_properties"],
+            "success": True,
+        }
+
+    def modify_entity(self, handle: str, properties: dict[str, Any]) -> dict[str, Any]:
+        """Modify common properties and geometry attributes of an existing entity."""
+        doc = self.get_active_document()
+        ent = self._resolve_entity(doc, handle)
+        try:
+            def _op() -> dict[str, Any]:
+                if "layer" in properties or "color" in properties:
+                    self._apply_entity_properties(
+                        doc,
+                        ent,
+                        layer=properties.get("layer"),
+                        color=properties.get("color"),
+                    )
+                if "start_point" in properties and hasattr(ent, "StartPoint"):
+                    ent.StartPoint = self._to_com_doubles(point3d(properties["start_point"]))
+                if "end_point" in properties and hasattr(ent, "EndPoint"):
+                    ent.EndPoint = self._to_com_doubles(point3d(properties["end_point"]))
+                if "center" in properties and hasattr(ent, "Center"):
+                    ent.Center = self._to_com_doubles(point3d(properties["center"]))
+                if "radius" in properties and hasattr(ent, "Radius"):
+                    ent.Radius = float(properties["radius"])
+                if "text" in properties:
+                    if hasattr(ent, "TextString"):
+                        ent.TextString = str(properties["text"])
+                    elif hasattr(ent, "Contents"):
+                        ent.Contents = str(properties["text"])
+                if "height" in properties and hasattr(ent, "Height"):
+                    ent.Height = float(properties["height"])
+                if "rotation" in properties and hasattr(ent, "Rotation"):
+                    ent.Rotation = float(properties["rotation"])
+                return {"handle": handle, "updated": True, "success": True}
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed modifying entity '{handle}': {exc}") from exc
+
+    def delete_entity(self, handle: str) -> dict[str, Any]:
+        """Erase an entity by handle inside active document."""
+        doc = self.get_active_document()
+        ent = self._resolve_entity(doc, handle)
+        try:
+            self._com_call(ent.Delete)
+            return {"handle": handle, "deleted": True, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed deleting entity '{handle}': {exc}") from exc
+
+    def plot_pdf(
+        self,
+        filepath: str,
+        *,
+        layout: str = "Model",
+        media_name: str = "ISO_full_bleed_A3_(420.00_x_297.00_MM)",
+    ) -> dict[str, Any]:
+        """Plot the specified layout synchronously to a PDF file using ``DWG To PDF.pc3``."""
+        from pathlib import Path
+
+        doc = self.get_active_document()
+        out_path = Path(filepath).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            def _op() -> dict[str, Any]:
+                try:
+                    doc.SetVariable("BACKGROUNDPLOT", 0)
+                except Exception:
+                    pass
+                if hasattr(doc, "Regen"):
+                    try:
+                        doc.Regen(1)
+                    except Exception:
+                        pass
+                layout_obj = doc.Layouts.Item(layout)
+                device_name = "DWG To PDF.pc3"
+                if hasattr(layout_obj, "RefreshPlotDeviceInfo"):
+                    try:
+                        layout_obj.RefreshPlotDeviceInfo()
+                    except Exception:
+                        pass
+                if hasattr(layout_obj, "GetPlotDeviceNames"):
+                    try:
+                        devices = list(layout_obj.GetPlotDeviceNames())
+                        if "DWG To PDF.pc3" in devices:
+                            device_name = "DWG To PDF.pc3"
+                        else:
+                            device_name = next((d for d in devices if "PDF" in str(d).upper()), device_name)
+                    except Exception:
+                        pass
+                layout_obj.ConfigName = device_name
+                if hasattr(layout_obj, "RefreshPlotDeviceInfo"):
+                    try:
+                        layout_obj.RefreshPlotDeviceInfo()
+                    except Exception:
+                        pass
+                try:
+                    layout_obj.CanonicalMediaName = media_name
+                except Exception:
+                    if hasattr(layout_obj, "GetCanonicalMediaNames"):
+                        try:
+                            medias = list(layout_obj.GetCanonicalMediaNames())
+                            fallback_media = next((m for m in medias if "A3" in str(m).upper()), medias[0] if medias else None)
+                            if fallback_media:
+                                layout_obj.CanonicalMediaName = fallback_media
+                        except Exception:
+                            pass
+                for plot_type in (4, 1, 0):  # acExtents -> acLimits -> acDisplay
+                    try:
+                        layout_obj.PlotType = plot_type
+                        break
+                    except Exception:
+                        continue
+                try:
+                    layout_obj.UseStandardScale = True
+                    layout_obj.StandardScale = 0  # acScaleToFit
+                except Exception:
+                    pass
+                try:
+                    layout_obj.CenterPlot = True
+                except Exception:
+                    pass
+                ok = doc.Plot.PlotToFile(str(out_path), device_name)
+                if ok is False:
+                    raise AcadApiError("PLOT_FAILED", f"AutoCAD PlotToFile returned False for '{out_path}'.")
+                return {
+                    "plotted": True,
+                    "path": str(out_path),
+                    "layout": layout,
+                    "media_name": str(getattr(layout_obj, "CanonicalMediaName", media_name)),
+                    "device": device_name,
+                    "success": True,
+                }
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("PLOT_FAILED", f"Failed plotting PDF '{filepath}': {exc}") from exc
+
+    def save_document(self) -> dict[str, Any]:
+        """Save the active drawing (reports saved=False if unsaved DrawingN.dwg)."""
+        doc = self.get_active_document()
+        try:
+            name = str(getattr(doc, "Name", ""))
+            full_name = str(getattr(doc, "FullName", ""))
+            if not full_name and (not name or name.lower().startswith("drawing")):
+                return {"saved": False, "reason": "Document has not been saved to disk yet.", "success": True}
+            self._com_call(doc.Save)
+            return {"saved": True, "path": full_name or name, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed saving document: {exc}") from exc
+
+    def save_document_as(self, filepath: str) -> dict[str, Any]:
+        """Save active document to ``filepath``."""
+        from pathlib import Path
+
+        doc = self.get_active_document()
+        out_path = str(Path(filepath).resolve())
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self._com_call(doc.SaveAs, out_path)
+            return {"saved": True, "path": out_path, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed SaveAs '{filepath}': {exc}") from exc
+
+    def open_drawing(self, filepath: str, *, read_only: bool = False) -> dict[str, Any]:
+        """Open an existing DWG/DXF drawing under validated path allowlist."""
+        from pathlib import Path
+
+        target = Path(filepath).resolve()
+        if not target.exists():
+            raise AcadApiError("FILE_NOT_FOUND", f"Drawing not found: {target}")
+        app = self._get_app()
+        try:
+            def _op() -> dict[str, Any]:
+                opened = app.Documents.Open(str(target), bool(read_only))
+                return {"opened": True, "name": str(getattr(opened, "Name", target.name)), "path": str(target), "success": True}
+
+            return self._com_call(_op)
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed opening drawing '{target}': {exc}") from exc
+
+    def close_document(self, *, save_changes: bool = False) -> dict[str, Any]:
+        """Close the active document."""
+        doc = self.get_active_document()
+        try:
+            name = str(getattr(doc, "Name", ""))
+            self._com_call(doc.Close, bool(save_changes))
+            return {"closed": True, "name": name, "save_changes": save_changes, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed closing document: {exc}") from exc
+
+    def zoom_extents(self) -> dict[str, Any]:
+        """Zoom the active viewport to drawing extents (headless-safe fallback)."""
+        app = self._get_app()
+        try:
+            if hasattr(app, "ZoomExtents"):
+                try:
+                    self._com_call(app.ZoomExtents)
+                    return {"zoomed": "extents", "success": True}
+                except Exception:
+                    doc = self.get_active_document()
+                    self._com_call(doc.SendCommand, "_.ZOOM _E ")
+                    time.sleep(0.3)
+                    return {"zoomed": "extents", "mode": "command_fallback", "success": True}
+            doc = self.get_active_document()
+            self._com_call(doc.SendCommand, "_.ZOOM _E ")
+            return {"zoomed": "extents", "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed ZoomExtents: {exc}") from exc
+
+    def undo_group(self, *, mode: str = "begin") -> dict[str, Any]:
+        """Begin, commit, or rollback an undo transaction boundary."""
+        doc = self.get_active_document()
+        try:
+            if mode == "begin":
+                if hasattr(doc, "StartUndoMark"):
+                    self._com_call(doc.StartUndoMark)
+            elif mode == "commit":
+                if hasattr(doc, "EndUndoMark"):
+                    self._com_call(doc.EndUndoMark)
+            elif mode == "rollback":
+                if hasattr(doc, "EndUndoMark"):
+                    self._com_call(doc.EndUndoMark)
+                if hasattr(doc, "SendCommand"):
+                    self._com_call(doc.SendCommand, "_U ")
+            return {"mode": mode, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed undo_group({mode}): {exc}") from exc
+
+    def send_command(self, command_string: str) -> dict[str, Any]:
+        """Passthrough to AutoCAD command line after strict <=5000 char validation."""
+        cleaned = command_string.strip()
+        if not cleaned or len(cleaned) > 5000:
+            raise AcadApiError("INVALID_ARGUMENT", "command_string must be 1..5000 characters.")
+        doc = self.get_active_document()
+        try:
+            self._com_call(doc.SendCommand, cleaned + "\n")
+            return {"queued": True, "command": cleaned, "success": True}
+        except AcadApiError:
+            raise
+        except Exception as exc:
+            raise AcadApiError("COM_CALL_FAILED", f"Failed SendCommand: {exc}") from exc
