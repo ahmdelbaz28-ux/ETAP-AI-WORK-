@@ -166,6 +166,7 @@ class ApprovalRecord(BaseModel):
     created_at: str = Field(..., description="ISO-8601 UTC creation timestamp")
     expires_at: str = Field(..., description="ISO-8601 UTC expiry timestamp (<= 15 min)")
     payload_sha256: str = Field(..., description="SHA-256 hex digest of canonical payload")
+    consumed_at: Optional[str] = Field(default=None, description="ISO-8601 UTC timestamp when consumed (consume-once)")
 
 
 class DesktopCommandEnvelope(BaseModel):
@@ -258,6 +259,9 @@ class BimSyncPayload(BaseModel):
     study_run_id: str
     project_name: str
     elements: list[BimElementItem] = Field(default_factory=list)
+    data_gaps: list[str] = Field(default_factory=list)
+    verification_stamp: str = Field(default=STAMP_INCOMPLETE)
+    metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: str = Field(
         default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
     )

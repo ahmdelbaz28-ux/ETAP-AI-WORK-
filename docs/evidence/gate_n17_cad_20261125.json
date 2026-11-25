@@ -1,0 +1,15 @@
+{
+  "round": 17,
+  "gate": "N2_REMEDIATION_AND_OWNER_PREP",
+  "branch": "feature/cad-bim-engine",
+  "date": "2026-11-25",
+  "tasks": ["T-A2", "T-A3", "T-A5.1", "T-B1.3"],
+  "pytest_command": "C:\\Users\\EWS-01\\Desktop\\etap\\.venv-fix\\Scripts\\python.exe -m pytest tests/test_command_registry_contract.py tests/test_cad_bim_honesty_and_sld.py tests/test_cad_bim_transport.py -v --tb=short",
+  "pytest_result": "29 passed in 103.80s (0:01:43)",
+  "dotnet_build_autocad": "Build succeeded (0 Error(s))",
+  "dotnet_build_revit": "Build succeeded (0 Error(s))",
+  "open_operational_items": [
+    "_DESKTOP_APPROVALS is in-memory single-process only; multi-worker deployments require a shared persistent store (Redis/PostgreSQL) for atomic consume-once.",
+    "TC-01..TC-06 remain unverified until Windows QA."
+  ]
+}

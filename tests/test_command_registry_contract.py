@@ -345,3 +345,85 @@ class TestDispatchContractAndApprovals:
         assert pm.validate_token(issued.token) is not None
         assert pm.revoke_token(issued.token, user_id="u1") is True
         assert pm.validate_token(issued.token) is None
+
+    def test_bim_sync_truth_maintenance_invalidates_on_voltage_mutation(self):
+        from cad_bim.autocad.sld_translator import STAMP_VERIFIED
+        from cad_bim.revit.bim_sync_service import _TRUTH_TRACKERS, BimSyncService
+
+        _TRUTH_TRACKERS.pop("STUDY_X", None)
+        p1 = BimSyncService.translate_study_to_bim(
+            "STUDY_X",
+            {"buses": [{"id": "B1", "bus_voltage_kv": 13.8, "voltage_kv": 13.8}]},
+        )
+        assert p1.metadata["derived_valid"] is True
+
+        p2 = BimSyncService.translate_study_to_bim(
+            "STUDY_X",
+            {"buses": [{"id": "B1", "bus_voltage_kv": 33.0, "voltage_kv": 33.0}], "bus_voltage_kv": 33.0},
+        )
+        assert p2.metadata["derived_valid"] is False
+        assert len(p2.metadata["invalidated_reasons"]) >= 1
+        assert "REQUIRES_RECOMPUTATION" in p2.data_gaps
+        assert p2.verification_stamp != STAMP_VERIFIED
+
+    @pytest.mark.asyncio
+    async def test_approval_consume_once_and_server_derived_source_kind(self):
+        from fastapi import HTTPException
+        from api.cad_bim_routes import (
+            consume_desktop_approval,
+            dispatch_desktop_command,
+            register_desktop_approval,
+            validate_desktop_approval,
+        )
+
+        rec = register_desktop_approval(
+            issued_by="admin-ta3",
+            issued_by_role="admin",
+            approved_for_tenant="t-ta3",
+            action="open_document",
+            payload={"path": "sub.dwg"},
+        )
+        # First validation passes; consume_desktop_approval marks consumed_at
+        validate_desktop_approval(
+            rec.id,
+            tenant_id="t-ta3",
+            action="open_document",
+            payload={"path": "sub.dwg"},
+            executor_user_id="eng-ta3",
+        )
+        consume_desktop_approval(rec.id)
+
+        # Second validation must fail with APPROVAL_ALREADY_USED
+        with pytest.raises(HTTPException) as exc_used:
+            validate_desktop_approval(
+                rec.id,
+                tenant_id="t-ta3",
+                action="open_document",
+                payload={"path": "sub.dwg"},
+                executor_user_id="eng-ta3",
+            )
+        assert exc_used.value.status_code == 403
+        assert "APPROVAL_ALREADY_USED" in str(exc_used.value.detail)
+
+        # Server-derived source_kind: spoofing source_kind="planner" on expose_to_planner=false -> PLANNER_FORBIDDEN
+        normal_user = MagicMock(tenant_id="t-ta3", user_id="eng-ta3", role="engineer", is_agent=False, auth_type="jwt")
+        spoofed_env = DesktopCommandEnvelope(
+            command_id="c-ta3",
+            study_run_id="s-ta3",
+            target_software="AutoCAD",
+            action="send_command",
+            idempotency_key="k-ta3",
+            source_kind="planner",
+        )
+        with pytest.raises(HTTPException) as exc_planner:
+            await dispatch_desktop_command(spoofed_env, current_user=normal_user)
+        assert exc_planner.value.status_code == 403
+        assert "PLANNER_FORBIDDEN" in str(exc_planner.value.detail)
+
+        # Authenticated planner session spoofing source_kind="user" -> server overrides to "planner" -> PLANNER_FORBIDDEN
+        planner_session = MagicMock(tenant_id="t-ta3", user_id="agent-1", role="planner", is_agent=True, auth_type="agent")
+        agent_spoof_user = spoofed_env.model_copy(update={"source_kind": "user"})
+        with pytest.raises(HTTPException) as exc_planner2:
+            await dispatch_desktop_command(agent_spoof_user, current_user=planner_session)
+        assert exc_planner2.value.status_code == 403
+        assert "PLANNER_FORBIDDEN" in str(exc_planner2.value.detail)
