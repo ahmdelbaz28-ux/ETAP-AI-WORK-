@@ -283,6 +283,7 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const optionsRef = useRef<VoiceControlOptions | undefined>(options);
 
   useEffect(() => {
@@ -314,7 +315,7 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
 
   // Initialize SpeechRecognition
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined") return undefined;
 
     const SpeechRecognitionCtor =
       (
@@ -328,8 +329,11 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
         }
       ).webkitSpeechRecognition;
 
-    if (SpeechRecognitionCtor) {
-      const rec = new SpeechRecognitionCtor();
+    if (!SpeechRecognitionCtor) {
+      return undefined;
+    }
+
+    const rec = new SpeechRecognitionCtor();
       rec.continuous = options?.continuous ?? false;
       rec.interimResults = options?.interimResults ?? true;
       rec.lang = resolveSpeechLocale(options?.lang);
@@ -396,18 +400,30 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
 
       return () => {
         i18n.off("languageChanged", handleLanguageChanged);
+        if (restartTimerRef.current) {
+          clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = null;
+        }
         try {
           rec.abort();
         } catch {
           // Ignore abort errors during cleanup
         }
       };
-    }
   }, [options?.continuous, options?.interimResults, options?.lang]);
 
-  // Clean up media recorder stream on unmount
+  // Clean up media recorder, audio chunks, and media stream tracks on unmount
   useEffect(() => {
     return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop errors during cleanup
+        }
+      }
+      mediaRecorderRef.current = null;
+      audioChunksRef.current = [];
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
@@ -433,7 +449,11 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     } catch {
       try {
         recognition.stop();
-        setTimeout(() => {
+        if (restartTimerRef.current) {
+          clearTimeout(restartTimerRef.current);
+        }
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
           try {
             recognition.start();
             setIsListening(true);
@@ -448,6 +468,10 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
   }, []);
 
   const stopListening = useCallback(() => {
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     const recognition = recognitionRef.current;
     if (recognition) {
       try {
@@ -480,10 +504,14 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
       };
 
       recorder.onstop = () => {
-        const mimeType = recorder.mimeType || "audio/webm";
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        setAudioBlob(blob);
+        // Gate G.2: Audio stays strictly local — stop all mic tracks and discard Blob immediately.
+        audioChunksRef.current = [];
+        setAudioBlob(null);
         setIsRecording(false);
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
       };
 
       recorder.start();
@@ -501,15 +529,21 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     return new Promise((resolve) => {
       const recorder = mediaRecorderRef.current;
       if (!recorder || recorder.state === "inactive") {
+        audioChunksRef.current = [];
+        setAudioBlob(null);
         setIsRecording(false);
-        resolve(audioBlob);
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        resolve(null);
         return;
       }
 
       recorder.onstop = () => {
-        const mimeType = recorder.mimeType || "audio/webm";
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        setAudioBlob(blob);
+        // Gate G.2: Stop all MediaStream tracks and discard local Blob; zero audio leaves browser.
+        audioChunksRef.current = [];
+        setAudioBlob(null);
         setIsRecording(false);
 
         if (mediaStreamRef.current) {
@@ -517,12 +551,12 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
           mediaStreamRef.current = null;
         }
 
-        resolve(blob);
+        resolve(null);
       };
 
       recorder.stop();
     });
-  }, [audioBlob]);
+  }, []);
 
   const clearTranscript = useCallback(() => {
     setTranscript("");
