@@ -186,3 +186,87 @@ async def test_artifact_30_day_retention_purge():
         row = res.fetchone()
         assert row is not None
         assert row[0] is None  # file_data BLOB purged to reclaim DB storage!
+
+
+@pytest.mark.asyncio
+async def test_purge_expired_artifacts_r2_mock_and_error_resilience(monkeypatch, caplog):
+    """Gate F.2: Verify R2 deletion path (non-None R2 mock), warning log on exception, and R2=None isolation."""
+    import logging
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import AsyncMock, MagicMock
+    from sqlalchemy import text
+    import api.r2_storage as r2_mod
+    from api.database import async_session
+
+    service = CadStorageService()
+    tenant_id = "tenant_r2_purge_gate_f"
+    backdate = datetime.now(timezone.utc) - timedelta(days=40)
+
+    # Save artifacts locally first (R2 disabled during seed)
+    monkeypatch.setattr(r2_mod, "R2_ENABLED", False)
+    exp_key_1, _ = await service.save_artifact(tenant_id, "study_r2_1", "r2_exp_1.dxf", b"EXP1")
+    exp_key_2, _ = await service.save_artifact(tenant_id, "study_r2_2", "r2_exp_2.dxf", b"EXP2")
+    fresh_key, _ = await service.save_artifact(tenant_id, "study_r2_3", "r2_fresh.dxf", b"FRESH")
+
+    async with async_session() as session:
+        await session.execute(
+            text("UPDATE cad_bim_artifacts SET created_at = :backdate WHERE file_key IN (:k1, :k2)"),
+            {"backdate": backdate, "k1": exp_key_1, "k2": exp_key_2},
+        )
+        await session.commit()
+
+    # Case 1: R2 enabled -> api.r2_storage.delete called once per expired key, NOT called for fresh key
+    mock_delete_ok = AsyncMock(return_value=None)
+    monkeypatch.setattr(r2_mod, "R2_ENABLED", True)
+    monkeypatch.setattr(r2_mod, "delete", mock_delete_ok)
+
+    with caplog.at_level(logging.INFO, logger="cad_bim.storage_service"):
+        purged_1 = await service.purge_expired_artifacts(days=30)
+
+    assert purged_1 >= 2
+    called_keys = [call.args[0] for call in mock_delete_ok.await_args_list]
+    assert exp_key_1 in called_keys
+    assert exp_key_2 in called_keys
+    assert fresh_key not in called_keys
+    assert mock_delete_ok.await_count == len(called_keys)
+
+    # Case 2: R2 delete raises exception -> purge does NOT crash and logs warning with key + summary
+    monkeypatch.setattr(r2_mod, "R2_ENABLED", False)
+    exp_key_err, _ = await service.save_artifact(tenant_id, "study_r2_err", "r2_exp_err.dxf", b"ERR")
+    async with async_session() as session:
+        await session.execute(
+            text("UPDATE cad_bim_artifacts SET created_at = :backdate WHERE file_key = :k"),
+            {"backdate": backdate, "k": exp_key_err},
+        )
+        await session.commit()
+
+    mock_delete_fail = AsyncMock(side_effect=RuntimeError("R2 upstream timeout"))
+    monkeypatch.setattr(r2_mod, "R2_ENABLED", True)
+    monkeypatch.setattr(r2_mod, "delete", mock_delete_fail)
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="cad_bim.storage_service"):
+        purged_2 = await service.purge_expired_artifacts(days=30)
+
+    assert purged_2 >= 1
+    assert mock_delete_fail.await_count >= 1
+    warning_msgs = [rec.getMessage() for rec in caplog.records if rec.levelno >= logging.WARNING]
+    assert any(exp_key_err in msg and "R2 upstream timeout" in msg for msg in warning_msgs)
+    assert any("R2 purge summary" in msg and "r2_failed=" in msg for msg in warning_msgs)
+
+    # Case 3: r2_inst is None (R2_ENABLED=False) -> zero delete calls, DB purge still works
+    exp_key_none, _ = await service.save_artifact(tenant_id, "study_r2_none", "r2_exp_none.dxf", b"NONE")
+    async with async_session() as session:
+        await session.execute(
+            text("UPDATE cad_bim_artifacts SET created_at = :backdate WHERE file_key = :k"),
+            {"backdate": backdate, "k": exp_key_none},
+        )
+        await session.commit()
+
+    mock_delete_unused = AsyncMock(return_value=None)
+    monkeypatch.setattr(r2_mod, "R2_ENABLED", False)
+    monkeypatch.setattr(r2_mod, "delete", mock_delete_unused)
+
+    purged_3 = await service.purge_expired_artifacts(days=30)
+    assert purged_3 >= 1
+    assert mock_delete_unused.await_count == 0
