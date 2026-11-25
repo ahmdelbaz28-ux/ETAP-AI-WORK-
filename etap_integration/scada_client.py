@@ -269,6 +269,9 @@ class SCADAClient:
             if self._host:
                 from security.ssrf_guard import validate_outbound_url
 
+                # Gate T5.2: Intentional admin_allowlist=[self._host] for configured
+                # internal IEC 61850 substation hosts; metadata (169.254.0.0/16) and
+                # link-local addresses remain strictly blocked.
                 await validate_outbound_url(
                     f"http://{self._host}:{self._port}",
                     admin_allowlist=[self._host],

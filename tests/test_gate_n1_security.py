@@ -196,3 +196,67 @@ class TestResilienceContracts:
 
         with pytest.raises(IdempotencyConflictError):
             store.get_or_record("key-1", {"bus": "B2", "kv": 33.0}, lambda: {"ok": 3})
+
+
+class TestPinnedIPAndRedirectBlocking:
+    @pytest.mark.asyncio
+    async def test_etap_rest_sends_request_to_pinned_ip_with_host_header(self):
+        from unittest.mock import AsyncMock, MagicMock
+        from etap_integration.etap_rest import EtapRestClient
+        from security.ssrf_guard import ResolvedTarget
+
+        client = EtapRestClient("http://etap.internal:8080", "tok")
+        captured: dict[str, str] = {}
+
+        async def fake_validate(url: str, admin_allowlist=None):
+            return ResolvedTarget(
+                original_url=url,
+                scheme="http",
+                hostname="etap.internal",
+                port=8080,
+                pinned_ip="10.20.30.40",
+                literal_url="http://10.20.30.40:8080",
+                host_header="etap.internal:8080",
+            )
+
+        fake_resp = MagicMock()
+        fake_resp.status_code = 200
+        fake_http = MagicMock()
+        fake_http.base_url = "http://10.20.30.40:8080"
+        fake_http.headers = {"Host": "etap.internal:8080"}
+        fake_http.request = AsyncMock(return_value=fake_resp)
+        fake_http.__aenter__ = AsyncMock(return_value=fake_http)
+        fake_http.__aexit__ = AsyncMock(return_value=False)
+
+        def fake_client_builder(*, base_url_override=None, extra_headers=None):
+            captured["base_url"] = base_url_override or ""
+            captured["host"] = (extra_headers or {}).get("Host", "")
+            return fake_http
+
+        with patch("security.ssrf_guard.validate_outbound_url", side_effect=fake_validate):
+            with patch.object(client, "_client", side_effect=fake_client_builder):
+                resp = await client._request("GET", "/health")
+
+        assert resp.status_code == 200
+        assert captured["base_url"] == "http://10.20.30.40:8080"
+        assert captured["host"] == "etap.internal:8080"
+
+    def test_webhook_redirect_to_metadata_is_blocked(self):
+        import urllib.request
+        from api.email_webhooks import WebhookEndpoint, _SSRFBlockedError, _deliver_to_endpoint
+
+        ep = WebhookEndpoint(id="w1", url="https://hooks.example/cb", secret="test-secret", events=["*"])
+        with patch("api.email_webhooks._validate_webhook_url", return_value=ep.url):
+            def fake_build_opener(handler):
+                # Trigger the NoRedirectHandler directly as urllib would on HTTP 302
+                handler().redirect_request(
+                    urllib.request.Request(ep.url),
+                    None,
+                    302,
+                    "Found",
+                    {},
+                    "http://169.254.169.254/latest/meta-data/",
+                )
+            with patch("urllib.request.build_opener", side_effect=fake_build_opener):
+                with pytest.raises(_SSRFBlockedError, match="redirects are forbidden"):
+                    _deliver_to_endpoint(ep, b"{}", "sig", "study.done")
