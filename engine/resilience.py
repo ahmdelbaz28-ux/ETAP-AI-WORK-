@@ -7,8 +7,11 @@ and computational stability enforcement.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import random
+import secrets
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -78,12 +81,16 @@ class RetryHandler:
         max_delay: float = 60.0,
         exponential_base: float = 2.0,
         jitter: bool = True,
+        total_timeout_budget_seconds: float | None = None,
+        rng: random.Random | None = None,
     ) -> None:
         self.max_retries = max_retries
         self.base_delay = base_delay
         self.max_delay = max_delay
         self.exponential_base = exponential_base
         self.jitter = jitter
+        self.total_timeout_budget_seconds = total_timeout_budget_seconds
+        self._rng = rng if rng is not None else secrets.SystemRandom()
 
         self._total_calls = 0
         self._total_retries = 0
@@ -102,7 +109,7 @@ class RetryHandler:
         delay = self.base_delay * (self.exponential_base**attempt)
         delay = min(delay, self.max_delay)
         if self.jitter:
-            delay = random.uniform(0, delay)
+            delay = self._rng.uniform(0, delay)
         return delay
 
     def _default_retryable(self, exc: BaseException) -> bool:
@@ -140,6 +147,7 @@ class RetryHandler:
             The last exception raised if all retries are exhausted.
         """
         last_exc: BaseException | None = None
+        start_ts = time.monotonic()
 
         with self._lock:
             self._total_calls += 1
@@ -151,6 +159,17 @@ class RetryHandler:
                 last_exc = exc
                 if attempt < self.max_retries and self._is_retryable(exc, retryable_exceptions):
                     delay = self._compute_delay(attempt)
+                    if self.total_timeout_budget_seconds is not None:
+                        elapsed = time.monotonic() - start_ts
+                        remaining = self.total_timeout_budget_seconds - elapsed
+                        if remaining <= 0:
+                            logger.error(
+                                "Total timeout budget (%.2fs) exhausted for %s.",
+                                self.total_timeout_budget_seconds,
+                                fn.__name__,
+                            )
+                            break
+                        delay = min(delay, remaining)
                     with self._lock:
                         self._total_retries += 1
                     logger.warning(
@@ -189,6 +208,7 @@ class RetryHandler:
         import asyncio
 
         last_exc: BaseException | None = None
+        start_ts = time.monotonic()
 
         with self._lock:
             self._total_calls += 1
@@ -200,6 +220,17 @@ class RetryHandler:
                 last_exc = exc
                 if attempt < self.max_retries and self._is_retryable(exc, retryable_exceptions):
                     delay = self._compute_delay(attempt)
+                    if self.total_timeout_budget_seconds is not None:
+                        elapsed = time.monotonic() - start_ts
+                        remaining = self.total_timeout_budget_seconds - elapsed
+                        if remaining <= 0:
+                            logger.error(
+                                "Total timeout budget (%.2fs) exhausted for %s.",
+                                self.total_timeout_budget_seconds,
+                                fn.__name__,
+                            )
+                            break
+                        delay = min(delay, remaining)
                     with self._lock:
                         self._total_retries += 1
                     logger.warning(
@@ -986,3 +1017,79 @@ def get_resilience_stats() -> dict[str, Any]:
         },
         "timestamp": time.time(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Gate N1.3: ConcurrencyLimiter (ETAP Worker seats) & IdempotencyStore
+# ---------------------------------------------------------------------------
+
+
+class ConcurrencyLimiter:
+    """Bounded Semaphore limiter for ETAP Worker license seats."""
+
+    def __init__(self, max_concurrent: int = 4) -> None:
+        if max_concurrent < 1:
+            raise ValueError("max_concurrent must be >= 1")
+        import asyncio
+
+        self.max_concurrent = max_concurrent
+        self._sync_sem = threading.BoundedSemaphore(max_concurrent)
+        self._async_sem = asyncio.Semaphore(max_concurrent)
+
+    def acquire(self, timeout: float | None = None) -> bool:
+        return self._sync_sem.acquire(timeout=timeout) if timeout is not None else self._sync_sem.acquire()
+
+    def release(self) -> None:
+        self._sync_sem.release()
+
+    def __enter__(self) -> ConcurrencyLimiter:
+        self._sync_sem.acquire()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._sync_sem.release()
+
+    async def __aenter__(self) -> ConcurrencyLimiter:
+        await self._async_sem.acquire()
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        self._async_sem.release()
+
+
+class IdempotencyConflictError(ValueError):
+    """Raised when an idempotency key is reused with a different payload hash."""
+
+
+class IdempotencyStore:
+    """In-memory idempotency store with payload-hash collision detection."""
+
+    def __init__(self, ttl_seconds: float = 86400.0) -> None:
+        self.ttl_seconds = ttl_seconds
+        self._entries: dict[str, tuple[str, Any, float]] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def compute_payload_hash(payload: Any) -> str:
+        serialized = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+        return hashlib.sha256(serialized).hexdigest()
+
+    def get_or_record(self, key: str, payload: Any, result_factory: Callable[[], Any]) -> Any:
+        payload_hash = self.compute_payload_hash(payload)
+        now = time.monotonic()
+        with self._lock:
+            existing = self._entries.get(key)
+            if existing is not None:
+                stored_hash, stored_result, expires_at = existing
+                if expires_at > now:
+                    if stored_hash != payload_hash:
+                        raise IdempotencyConflictError(
+                            f"Idempotency key '{key}' reused with conflicting payload hash"
+                        )
+                    return stored_result
+                del self._entries[key]
+
+        result = result_factory()
+        with self._lock:
+            self._entries[key] = (payload_hash, result, now + self.ttl_seconds)
+        return result
