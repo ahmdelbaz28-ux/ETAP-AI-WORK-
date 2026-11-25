@@ -172,6 +172,69 @@
       "requires_approval": false,
       "expose_to_planner": true
     },
+    "list_elements": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "list_levels": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "list_views": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "list_grids": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_conduit_run": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "place_family_instance": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "place_family_instance_hosted": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_level": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_grid": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
     "sync_bim": {
       "category": "ENGINEERING",
       "targets": ["Revit"],
