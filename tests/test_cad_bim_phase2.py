@@ -176,7 +176,7 @@ async def test_cad_drafting_agent():
         parameters={
             "action": "sync_bim",
             "study_run_id": "study_lf_100",
-            "study_data": {"buses": [{"id": "BUS-1", "name": "Bus 1"}]},
+            "study_data": {"buses": [{"id": "BUS-1", "name": "Bus 1", "voltage_kv": 11.0}]},
         },
     )
     res_bim = await agent.execute(task_bim)

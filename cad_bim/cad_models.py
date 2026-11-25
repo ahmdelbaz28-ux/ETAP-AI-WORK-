@@ -17,6 +17,11 @@ from pydantic import BaseModel, Field
 # ============================================================================
 
 
+STAMP_VERIFIED = "AhmedETAP Verified Engineering Study — inputs verified"
+STAMP_PRELIMINARY = "AhmedETAP Engineering Study — PRELIMINARY (contains labeled assumptions)"
+STAMP_INCOMPLETE = "AhmedETAP Engineering Study — INCOMPLETE (data gaps marked)"
+
+
 class TitleBlockMetadata(BaseModel):
     """Metadata for the engineering Title Block stamped on the drawing."""
 
@@ -32,8 +37,8 @@ class TitleBlockMetadata(BaseModel):
         description="ISO date string",
     )
     verification_stamp: str = Field(
-        default="AhmedETAP Verified Engineering Study",
-        description="Formal validation watermark",
+        default=STAMP_INCOMPLETE,
+        description="Validation watermark computed from input completeness and assumptions",
     )
 
 
@@ -43,11 +48,13 @@ class BusCadElement(BaseModel):
     bus_id: str
     name: str
     voltage_kv: float
-    voltage_pu: float = 1.0
-    angle_deg: float = 0.0
+    voltage_pu: Optional[float] = None
+    angle_deg: Optional[float] = None
     x: float = 0.0
     y: float = 0.0
     length: float = 30.0
+    assumptions: list[str] = Field(default_factory=list)
+    data_markers: list[str] = Field(default_factory=list)
 
 
 class TransformerCadElement(BaseModel):
@@ -60,7 +67,9 @@ class TransformerCadElement(BaseModel):
     rating_mva: float
     primary_kv: float
     secondary_kv: float
-    loading_pct: float = 0.0
+    loading_pct: Optional[float] = None
+    assumptions: list[str] = Field(default_factory=list)
+    data_markers: list[str] = Field(default_factory=list)
 
 
 class BranchCadElement(BaseModel):
@@ -69,10 +78,12 @@ class BranchCadElement(BaseModel):
     branch_id: str
     from_bus: str
     to_bus: str
-    length_km: float = 1.0
-    current_ka: float = 0.0
-    r_pu: float = 0.0
-    x_pu: float = 0.0
+    length_km: Optional[float] = None
+    current_ka: Optional[float] = None
+    r_pu: Optional[float] = None
+    x_pu: Optional[float] = None
+    assumptions: list[str] = Field(default_factory=list)
+    data_markers: list[str] = Field(default_factory=list)
 
 
 class BreakerCadElement(BaseModel):
@@ -80,8 +91,10 @@ class BreakerCadElement(BaseModel):
 
     breaker_id: str
     bus_id: str
-    rating_ka: float = 25.0
+    rating_ka: float
     status: str = "closed"  # "closed" | "open"
+    assumptions: list[str] = Field(default_factory=list)
+    data_markers: list[str] = Field(default_factory=list)
 
 
 class SLDExportRequest(BaseModel):
@@ -94,6 +107,11 @@ class SLDExportRequest(BaseModel):
     branches: list[BranchCadElement] = Field(default_factory=list)
     breakers: list[BreakerCadElement] = Field(default_factory=list)
     dxf_version: str = Field(default="R2018", description="AutoCAD DXF version: R2018, R2010, R2000")
+    is_empty_study: bool = False
+    data_gaps: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    sld_skeleton_only: bool = False
+    reconciliation: Optional[dict[str, Any]] = None
 
 
 class CadArtifactRecord(BaseModel):

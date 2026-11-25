@@ -123,6 +123,15 @@ def test_k3_k4_chat_execution_arabic():
                 "project_name": "محطة التوزيع الرئيسية - الجيزة",
                 "client_name": "شركة الكهرباء الصناعية",
                 "dxf_version": "R2018",
+                "study_data": {
+                    "buses": [
+                        {"id": "B-11", "name": "11kV Bus", "voltage_kv": 11.0, "voltage_pu": 1.0, "angle_deg": 0.0},
+                        {"id": "B-04", "name": "0.4kV Bus", "voltage_kv": 0.4, "voltage_pu": 0.99, "angle_deg": -1.0},
+                    ],
+                    "branches": [
+                        {"id": "FDR-AR-01", "from_bus": "B-11", "to_bus": "B-04", "length_km": 0.5, "current_ka": 0.2},
+                    ],
+                },
             },
             "source": {
                 "kind": "user_input",
@@ -186,6 +195,15 @@ def test_k3_k4_chat_execution_english():
                 "project_name": "Industrial Substation Delta",
                 "client_name": "Transmission Grid Authority",
                 "dxf_version": "R2018",
+                "study_data": {
+                    "buses": [
+                        {"id": "B-11", "name": "11kV Bus", "voltage_kv": 11.0, "voltage_pu": 1.0, "angle_deg": 0.0},
+                        {"id": "B-04", "name": "0.4kV Bus", "voltage_kv": 0.4, "voltage_pu": 0.99, "angle_deg": -1.0},
+                    ],
+                    "branches": [
+                        {"id": "FDR-EN-01", "from_bus": "B-11", "to_bus": "B-04", "length_km": 0.5, "current_ka": 0.2},
+                    ],
+                },
             },
             "source": {
                 "kind": "user_input",
