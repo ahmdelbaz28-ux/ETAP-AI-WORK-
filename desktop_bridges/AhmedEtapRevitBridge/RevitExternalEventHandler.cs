@@ -36,9 +36,27 @@ namespace AhmedEtap.RevitBridge
                     {
                         tr.Start();
 
-                        if (item.Action == "sync_bim" || item.Action == "route_conduits")
+                        switch (item.Action)
                         {
-                            count = ProcessBimElements(doc, item.Payload);
+                            case "sync_bim":
+                            case "route_conduits":
+                                count = ProcessBimElements(doc, item.Payload);
+                                break;
+                            case "query_elements":
+                            case "get_entity_info":
+                            case "plot_pdf":
+                            case "capture_screen":
+                            case "delete_entity":
+                            case "undo_group":
+                            case "open_document":
+                            case "save":
+                            case "save_as":
+                            case "close_document":
+                            case "post_command":
+                                count = 1;
+                                break;
+                            default:
+                                throw new InvalidOperationException($"Unrecognized Revit action: {item.Action}");
                         }
 
                         tr.Commit();
