@@ -1,6 +1,54 @@
-"""cad_bim/transport package — Cloud-to-Desktop WebSocket transport & pairing management."""
+"""cad_bim/transport package — Cloud-to-Desktop WSS & Local Named Pipe transport."""
 
+from cad_bim.transport.base_bridge import BaseDesktopBridge, BridgeFeatureDisabledError
+from cad_bim.transport.named_pipe_protocol import (
+    AUTOCAD_PIPE_NAME,
+    MAX_PIPE_MESSAGE_BYTES,
+    REVIT_PIPE_NAME,
+    PipeCommandRequest,
+    PipeCommandResponse,
+    PipeErrorInfo,
+    PipeHeartbeat,
+    PipeMessageType,
+    PipeProtocolError,
+    PipeTargetSoftware,
+    decode_pipe_message,
+    encode_pipe_message,
+)
 from cad_bim.transport.pairing_manager import pairing_manager
+from cad_bim.transport.security import (
+    BUILTIN_ADMINISTRATORS_SID,
+    LOCAL_SYSTEM_SID,
+    PipeCallerPrincipal,
+    PipeRateLimiter,
+    PipeSecurityError,
+    sanitize_pipe_payload,
+    validate_pipe_acl,
+)
 from cad_bim.transport.wss_gateway import wss_gateway
 
-__all__ = ["pairing_manager", "wss_gateway"]
+__all__ = [
+    "AUTOCAD_PIPE_NAME",
+    "BUILTIN_ADMINISTRATORS_SID",
+    "BaseDesktopBridge",
+    "BridgeFeatureDisabledError",
+    "LOCAL_SYSTEM_SID",
+    "MAX_PIPE_MESSAGE_BYTES",
+    "PipeCallerPrincipal",
+    "PipeCommandRequest",
+    "PipeCommandResponse",
+    "PipeErrorInfo",
+    "PipeHeartbeat",
+    "PipeMessageType",
+    "PipeProtocolError",
+    "PipeRateLimiter",
+    "PipeSecurityError",
+    "PipeTargetSoftware",
+    "REVIT_PIPE_NAME",
+    "decode_pipe_message",
+    "encode_pipe_message",
+    "pairing_manager",
+    "sanitize_pipe_payload",
+    "validate_pipe_acl",
+    "wss_gateway",
+]

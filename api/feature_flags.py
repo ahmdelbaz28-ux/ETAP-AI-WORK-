@@ -347,6 +347,30 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "description": "AhmedETAP orchestrator alias - PILOT fail-closed",
         "rollout_percentage": 0,
     },
+    "cad_desktop_bridge": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "Desktop Named Pipe bridge transport for AutoCAD/Revit - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
+    "autocad_drawing": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "AutoCAD desktop drawing execution via Named Pipe bridge - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
+    "revit_bim": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "Revit BIM family placement and MEP routing bridge - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
+    "revit_sync": {
+        "enabled": False,
+        "status": "pilot",
+        "description": "Revit BIM bidirectional project synchronization bridge - PILOT fail-closed",
+        "rollout_percentage": 0,
+    },
 }
 
 FEATURE_FLAGS = DEFAULT_FEATURE_FLAGS
