@@ -409,7 +409,16 @@ async def submit_plan(
     requested_tool = plan.tool
     canonical = _canonical_tool(requested_tool)
     policy = _resolve_policy(canonical)
-    raw_args: Dict[str, Any] = dict(plan.args or {})
+    # Gate N1.2: sanitize string arguments at agent plan intake
+    from security.prompt_shield import sanitize_prompt_input
+
+    raw_args: Dict[str, Any] = {}
+    for k, v in dict(plan.args or {}).items():
+        if isinstance(v, str):
+            clean_v, _ws, _pats = sanitize_prompt_input(v, source="api.agent_executor.plan")
+            raw_args[k] = clean_v
+        else:
+            raw_args[k] = v
     src_dict: Optional[Dict[str, Any]] = (
         {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
     )
