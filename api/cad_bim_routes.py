@@ -328,8 +328,13 @@ async def list_connected_desktop_agents(
     return wss_gateway.get_connected_clients(tenant_id)
 
 
-# Gate T3: In-memory dual-control approval store for desktop bridge commands
+# Gate T3 / T-A3: In-memory single-process dual-control approval store for desktop bridge commands.
+# OPERATIONAL LIMIT (F-16.4): Single-process only — multi-worker production deployments require a
+# shared persistent store (Redis / PostgreSQL) so consume-once state is atomic across workers.
+import threading as _threading
+
 _DESKTOP_APPROVALS: dict[str, ApprovalRecord] = {}
+_APPROVAL_LOCK = _threading.Lock()
 
 
 def register_desktop_approval(
@@ -383,34 +388,68 @@ def validate_desktop_approval(
     payload: dict[str, Any],
     executor_user_id: Optional[str] = None,
 ) -> ApprovalRecord:
-    """Verify ApprovalRecord matches action, tenant, payload SHA-256, expiry, and maker-checker."""
+    """Verify ApprovalRecord matches action, tenant, payload SHA-256, expiry, consume-once, and maker-checker."""
     import datetime
     from cad_bim.truth.integrity_gate import compute_sha256
 
-    if not approval_id or approval_id not in _DESKTOP_APPROVALS:
-        logger.warning("DESKTOP_APPROVAL_REJECTED reason=MISSING_OR_UNKNOWN action=%s tenant=%s", action, tenant_id)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_REQUIRED: Valid ApprovalRecord required.")
+    with _APPROVAL_LOCK:
+        if not approval_id or approval_id not in _DESKTOP_APPROVALS:
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=MISSING_OR_UNKNOWN action=%s tenant=%s", action, tenant_id)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_REQUIRED: Valid ApprovalRecord required.")
 
-    rec = _DESKTOP_APPROVALS[approval_id]
-    if rec.approved_for_tenant != tenant_id or rec.action != action:
-        logger.warning("DESKTOP_APPROVAL_REJECTED reason=SCOPE_MISMATCH id=%s action=%s", approval_id, action)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_SCOPE_MISMATCH")
+        rec = _DESKTOP_APPROVALS[approval_id]
+        if rec.consumed_at is not None:
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=APPROVAL_ALREADY_USED id=%s action=%s", approval_id, action)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_ALREADY_USED")
 
-    now = datetime.datetime.now(datetime.timezone.utc)
-    if now >= datetime.datetime.fromisoformat(rec.expires_at):
-        logger.warning("DESKTOP_APPROVAL_REJECTED reason=EXPIRED id=%s action=%s", approval_id, action)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_EXPIRED")
+        if rec.approved_for_tenant != tenant_id or rec.action != action:
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=SCOPE_MISMATCH id=%s action=%s", approval_id, action)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_SCOPE_MISMATCH")
 
-    if rec.payload_sha256 != compute_sha256(payload):
-        logger.warning("DESKTOP_APPROVAL_REJECTED reason=PAYLOAD_HASH_MISMATCH id=%s", approval_id)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_PAYLOAD_MISMATCH")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        if now >= datetime.datetime.fromisoformat(rec.expires_at):
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=EXPIRED id=%s action=%s", approval_id, action)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_EXPIRED")
 
-    if executor_user_id and rec.issued_by == executor_user_id:
-        logger.warning("DESKTOP_APPROVAL_REJECTED reason=MAKER_CHECKER_VIOLATION id=%s user=%s", approval_id, executor_user_id)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MAKER_CHECKER_VIOLATION: Approver cannot execute own approval.")
+        if rec.payload_sha256 != compute_sha256(payload):
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=PAYLOAD_HASH_MISMATCH id=%s", approval_id)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_PAYLOAD_MISMATCH")
 
-    logger.info("DESKTOP_APPROVAL_ACCEPTED id=%s action=%s tenant=%s", approval_id, action, tenant_id)
-    return rec
+        if executor_user_id and rec.issued_by == executor_user_id:
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=MAKER_CHECKER_VIOLATION id=%s user=%s", approval_id, executor_user_id)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MAKER_CHECKER_VIOLATION: Approver cannot execute own approval.")
+
+        logger.info("DESKTOP_APPROVAL_ACCEPTED id=%s action=%s tenant=%s", approval_id, action, tenant_id)
+        return rec
+
+
+def consume_desktop_approval(approval_id: str) -> None:
+    """Mark an ApprovalRecord as consumed (consume-once) after successful dispatch."""
+    import datetime
+
+    with _APPROVAL_LOCK:
+        rec = _DESKTOP_APPROVALS.get(approval_id)
+        if rec is not None and rec.consumed_at is None:
+            _DESKTOP_APPROVALS[approval_id] = rec.model_copy(
+                update={"consumed_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+            )
+
+
+def derive_server_source_kind(current_user: Any, client_claimed_source: Optional[str] = None) -> str:
+    """Derive source_kind strictly from server auth context (Gate T-A3.2).
+
+    Never trusts client-supplied ``source_kind="user"`` if the authenticated session
+    is an agent/planner. Also preserves ``"planner"`` if client explicitly declares
+    planner origin so ``expose_to_planner=false`` still fails closed.
+    """
+    role = str(getattr(current_user, "role", "") or "").lower()
+    auth_type = str(getattr(current_user, "auth_type", "") or "").lower()
+    is_agent = bool(getattr(current_user, "is_agent", False))
+    if is_agent or role in ("planner", "agent") or auth_type in ("planner", "agent"):
+        return "planner"
+    if (client_claimed_source or "").lower() in ("planner", "agent"):
+        return "planner"
+    return "user"
 
 
 @router.post("/desktop/approvals", response_model=ApprovalRecord)
@@ -445,12 +484,19 @@ async def dispatch_desktop_command(
 
     tenant_id = getattr(current_user, "tenant_id", "default_tenant")
     user_id = getattr(current_user, "user_id", None)
+    # Gate T-A3.2: server-derive source_kind from auth context before contract check
+    server_source_kind = derive_server_source_kind(current_user, envelope.source_kind)
+    envelope = envelope.model_copy(update={"source_kind": server_source_kind})
+
     try:
         reg = load_command_registry()
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"REGISTRY_UNAVAILABLE: {exc}") from exc
 
     spec = reg.get("commands", {}).get(envelope.action)
+    if spec and envelope.source_kind in ("planner", "agent") and not spec.get("expose_to_planner", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"PLANNER_FORBIDDEN: Action '{envelope.action}' cannot be invoked by planner/agent.")
+
     has_valid_approval = False
     if spec and spec.get("requires_approval", False):
         validate_desktop_approval(
@@ -470,6 +516,8 @@ async def dispatch_desktop_command(
             timeout_seconds=20.0,
             has_valid_approval=has_valid_approval,
         )
+        if has_valid_approval and envelope.approval_id:
+            consume_desktop_approval(envelope.approval_id)
         return response
     except CommandContractError as cce:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(cce)) from cce
