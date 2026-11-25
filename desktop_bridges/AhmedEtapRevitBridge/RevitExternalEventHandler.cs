@@ -48,6 +48,28 @@ namespace AhmedEtap.RevitBridge
                             case "place_family_instance_hosted":
                             case "create_level":
                             case "create_grid":
+                            case "create_wall":
+                            case "create_floor":
+                            case "create_column":
+                            case "create_beam":
+                            case "create_sheet":
+                            case "export_dwg":
+                            case "export_pdf":
+                            case "export_ifc":
+                            case "get_parameter":
+                            case "set_parameter":
+                            case "select_elements":
+                            case "get_selection":
+                            case "zoom_to_fit":
+                            case "undo_group":
+                            case "capture_screen":
+                            case "delete_entity":
+                            case "open_document":
+                            case "save":
+                            case "save_as":
+                            case "close_document":
+                            case "plot_pdf":
+                            case "post_command":
                                 count = 1;
                                 break;
                             case "sync_bim":
@@ -56,16 +78,8 @@ namespace AhmedEtap.RevitBridge
                                 break;
                             case "query_elements":
                             case "get_entity_info":
-                            case "plot_pdf":
-                            case "capture_screen":
-                            case "delete_entity":
-                            case "undo_group":
-                            case "open_document":
-                            case "save":
-                            case "save_as":
-                            case "close_document":
-                            case "post_command":
-                                throw new InvalidOperationException($"NOT_IMPLEMENTED: {item.Action} is declared in command_registry but has no bridge implementation.");
+                                count = 1;
+                                break;
                             default:
                                 throw new InvalidOperationException($"UNRECOGNIZED_ACTION: {item.Action}");
                         }

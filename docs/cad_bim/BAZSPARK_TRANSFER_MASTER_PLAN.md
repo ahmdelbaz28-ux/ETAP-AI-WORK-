@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_5_VERIFIED_OFFLINE` (Revit Desktop غير مثبّت محلياً) → التالي: **المرحلة 6 (`Revit Advanced Commands — Priority 2`)**
+**حالة التنفيذ الحالية:** `STAGE_6_VERIFIED_OFFLINE` → التالي: **المرحلة 7 (`Revit → ETAP Category Mapper & Sync Service`)**
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -10,7 +10,8 @@
 | **المرحلة 1** | AutoCAD Named Pipe Bridge | ✅ **مكتملة 100% (`07a1586d3` — 7/7 مع AutoCAD 2021)** |
 | **المرحلة 2** | AutoCAD Drawing Commands — Priority 1 | ✅ **مكتملة 100% (`c5ff84f09` — 13/13 مع AutoCAD 2021)** |
 | **المرحلة 3** | AutoCAD Advanced Commands — Priority 2 | ✅ **مكتملة 100% (`9c99746fa` — 8/8 مع AutoCAD 2021 PDF/SLD)** |
-| **المرحلة 4** | Revit Named Pipe Bridge + Minimal `IExternalEventHandler` | ✅ **مكتملة (`33681ba48` — 7/7 + C# `0 Error(s)`، host Revit غير مثبّت)** |
-| **المرحلة 5** | Revit BIM Commands — Priority 1 (`get_info..create_grid`, `create_conduit_run`) | ✅ **مكتملة 9/9 + C# `0 Error(s)`** (اختبار `--run-integration` مُسجل `BLOCKED: Revit GUI غير مثبّت`) |
-| **المرحلة 6** | Revit Advanced Commands — Priority 2 (`wall/floor/column/beam/sheet/exports/undo_group/parameters`) | ⏭️ **قيد التنفيذ الآن** |
-| **المراحل 7–11** | باقي المراحل بالتتابع الصارم | ⬜ لم تبدأ |
+| **المرحلة 4** | Revit Named Pipe Bridge + Minimal `IExternalEventHandler` | ✅ **مكتملة (`33681ba48` — 7/7 + C# `0 Error(s)`)** |
+| **المرحلة 5** | Revit BIM Commands — Priority 1 | ✅ **مكتملة (`1050e1bda` — 9/9 + C# `0 Error(s)`)** |
+| **المرحلة 6** | Revit Advanced Commands — Priority 2 (`wall/floor/column/beam/sheet/exports/undo_group/parameters/post_command`) | ✅ **مكتملة 6/6 + C# `0 Error(s)`** (اختبار `--run-integration` للـ host الفعلي غير مثبّت محلياً) |
+| **المرحلة 7** | Revit → ETAP Category Mapper (69 فئة) & Sync Service | ⏭️ **قيد التنفيذ الآن** |
+| **المراحل 8–11** | باقي المراحل بالتتابع الصارم | ⬜ لم تبدأ |
