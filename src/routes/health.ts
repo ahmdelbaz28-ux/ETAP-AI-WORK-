@@ -8,11 +8,12 @@ import { getAllCircuitHealth } from '../core/circuitBreaker.js';
 import { composeMetrics } from '../utils/metrics.js';
 import { getAuditBufferLength } from '../utils/audit.js';
 import { checkEngineeringServiceHealth } from '../core/engineeringService.js';
+import { PLATFORM_VERSION } from '../version.js';
 
 export async function handleRoot(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const origin = request.headers.get('origin') || '';
   return jsonResponse(200, {
-    service: 'AhmedETAP', version: '1.0.0',
+    service: 'AhmedETAP', version: PLATFORM_VERSION,
     documentation: '/api/v1/docs', health: '/health', traceId: crypto.randomUUID(),
   }, corsHeaders(origin, env));
 }
@@ -23,7 +24,7 @@ export async function handleHealth(request: Request, env: Env, ctx: ExecutionCon
   const circuits = getAllCircuitHealth();
   const engHealth = await checkEngineeringServiceHealth(env);
   return jsonResponse(200, {
-    ok: true, service: 'etap-ai-platform', version: '1.0.0',
+    ok: true, service: 'etap-ai-platform', version: PLATFORM_VERSION,
     traceId: crypto.randomUUID(), timestamp: new Date().toISOString(),
     providers, circuits, anyProviderHealthy: providers.length > 0,
     engineeringService: {
@@ -36,7 +37,7 @@ export async function handleHealth(request: Request, env: Env, ctx: ExecutionCon
 export async function handleMetrics(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const origin = request.headers.get('origin') || '';
   return jsonResponse(200, {
-    service: 'etap-ai-platform', version: '1.0.0',
+    service: 'etap-ai-platform', version: PLATFORM_VERSION,
     traceId: crypto.randomUUID(), timestamp: new Date().toISOString(),
     metrics: await composeMetrics(env),
     audit: { bufferSize: getAuditBufferLength() },

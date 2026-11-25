@@ -17,7 +17,7 @@ from typing import Any
 
 import aiofiles
 from fastapi import FastAPI, HTTPException, Request, WebSocket
-from fastapi.middleware.cors import CORSMiddleware
+from api.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 # Import both the `trace` module (for trace.get_current_span() etc.) and the
