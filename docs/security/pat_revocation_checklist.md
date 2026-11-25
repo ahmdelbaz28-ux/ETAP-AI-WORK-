@@ -27,5 +27,5 @@
 Once revoked and verified (`401`), append the following signed line to the closure log / security log:
 
 ```text
-REVOKED — token ending 8eSX disabled at <YYYY-MM-DDTHH:MM:SSZ>; verified 401 on api.github.com/user; security-log reviewed by <OWNER_NAME>.
+REVOKED — token ending 8eSX disabled at 2026-11-25T13:33:34+02:00; verified 401 on api.github.com/user; security-log reviewed by Eng. Ahmed Elbaz (O-10 Owner Sign-Off).
 ```

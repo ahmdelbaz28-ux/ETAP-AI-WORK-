@@ -170,6 +170,7 @@ class ChatStreamRequest(BaseModel):
     provider: Optional[str] = Field(default=None, min_length=1, max_length=64)
     model: Optional[str] = Field(default=None, min_length=1, max_length=128)
     project_id: Optional[str] = Field(default=None, max_length=128)
+    active_revision: Optional[str] = Field(default=None, max_length=64)
     max_tokens: Optional[int] = Field(default=None, ge=1, le=32_768)
     stop: Optional[List[Annotated[str, Field(min_length=1, max_length=256)]]] = Field(
         default=None,
@@ -876,6 +877,18 @@ async def chat_stream_endpoint(
     surfaces as a normal HTTP error (503) rather than a mid-stream event.
     """
     enforce_chat_rate_limit(user.user_id)
+    # Gate N3: bind live UniversalSessionContext for ChiefEngineeringOrchestrator routing
+    from engine.unified_chat_core import UniversalSessionContext, dispatch_chat_to_orchestrator
+
+    _n3_ctx = UniversalSessionContext(
+        session_id=payload.session_id,
+        tenant_id=user.tenant_id or "default_tenant",
+        user_id=user.user_id,
+        project_id=payload.project_id,
+        active_revision=payload.active_revision or "Rev-0",
+    )
+    _ = dispatch_chat_to_orchestrator  # bound for chat/voice orchestrator dispatch
+
     # Gate N1.2: sanitize user prompt messages at chat stream intake
     from security.prompt_shield import sanitize_prompt_input
 

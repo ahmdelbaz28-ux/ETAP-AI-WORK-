@@ -1,6 +1,6 @@
 {
   "name": "etap-ai-engineering-platform",
-  "version": "2.3.6-hotfix.1",
+  "version": "2.3.6-hotfix.2",
   "packageManager": "pnpm@9.15.4",
   "description": "Enterprise-grade AI engineering platform for validated power-system studies, ETAP automation, GIS enrichment, and autonomous technical workflows.",
   "main": "index.js",
