@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from api._messages import ISO_8601_UTC_FMT
 from api.environment import get_environment, is_production_environment
+from api.shared_handlers import VERSION
 from core.bootstrap import (
     _failed_count,
     _metrics_lock,
@@ -79,7 +80,7 @@ class MetricsResponse(BaseModel):
 @router.get("/")
 async def root() -> Dict[str, str]:
     """Root endpoint — also handles HEAD / for HF Spaces health checks."""
-    return {"message": "Ahmed etap Engineering Platform", "version": "1.0.0"}
+    return {"message": "Ahmed etap Engineering Platform", "version": VERSION}
 
 
 @router.head("/healthz")
@@ -265,7 +266,7 @@ async def schema_health() -> Dict[str, object]:
 async def health_check(request: Request) -> HealthResponse:
     return HealthResponse(
         status="healthy",
-        version="1.0.0",
+        version=VERSION,
         timestamp=time.strftime(ISO_8601_UTC_FMT, time.gmtime()),
         trace_id=request.state.trace_id,
     )
@@ -282,7 +283,7 @@ async def platform_info(request: Request) -> Dict[str, object]:
     from api.shared_handlers import AGENT_COUNT, AGENTS, SUPPORTED_STANDARDS
 
     return {
-        "version": "1.0.0",
+        "version": VERSION,
         "name": "AhmedETAP Engineering Platform",
         "status": "healthy",
         "agent_count": AGENT_COUNT,

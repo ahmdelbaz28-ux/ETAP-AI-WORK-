@@ -112,10 +112,12 @@ export default {
       if (isAllowedCors) {
         corsHeaders["Access-Control-Allow-Origin"] = clientOrigin;
         corsHeaders["Access-Control-Allow-Credentials"] = "true";
-      } else {
-        corsHeaders["Access-Control-Allow-Origin"] = "https://etap-ai-work-staging.vercel.app";
+        return new Response(null, { status: 204, headers: corsHeaders });
       }
-      return new Response(null, { status: 204, headers: corsHeaders });
+      return new Response("Disallowed CORS origin", {
+        status: 403,
+        headers: { "Vary": "Origin" },
+      });
     }
 
     // 1. Build and sanitize target upstream URL
@@ -195,9 +197,8 @@ export default {
       if (isAllowedCors) {
         idHeaders["Access-Control-Allow-Origin"] = clientOrigin;
         idHeaders["Access-Control-Allow-Credentials"] = "true";
-      } else {
-        idHeaders["Access-Control-Allow-Origin"] = "https://etap-ai-work-staging.vercel.app";
       }
+      idHeaders["Vary"] = "Origin";
       return new Response(JSON.stringify(workerInfo, null, 2), {
         status: 200,
         headers: idHeaders,
