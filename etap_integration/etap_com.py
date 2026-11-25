@@ -309,6 +309,12 @@ class ETAPProject:
         warnings: list[str] = []
         errors: list[str] = []
 
+        from engine.resilience import ConcurrencyLimiter
+
+        if not hasattr(ETAPProject, "_seat_limiter"):
+            ETAPProject._seat_limiter = ConcurrencyLimiter(max_concurrent=4)
+
+        ETAPProject._seat_limiter.acquire()
         try:
             if study_type == ETAPStudyType.LOAD_FLOW:
                 result = self._run_load_flow(**kwargs)
@@ -363,6 +369,8 @@ class ETAPProject:
                 errors=errors,
                 timestamp=start_time,
             )
+        finally:
+            ETAPProject._seat_limiter.release()
 
     def _run_load_flow(self, **kwargs) -> dict[str, Any]:
         """Run load flow study (params already validated by run_study)."""

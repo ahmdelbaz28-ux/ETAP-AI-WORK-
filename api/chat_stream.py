@@ -876,6 +876,17 @@ async def chat_stream_endpoint(
     surfaces as a normal HTTP error (503) rather than a mid-stream event.
     """
     enforce_chat_rate_limit(user.user_id)
+    # Gate N1.2: sanitize user prompt messages at chat stream intake
+    from security.prompt_shield import sanitize_prompt_input
+
+    sanitized_messages = []
+    for msg in payload.messages:
+        clean_text, _was_sanitized, _patterns = sanitize_prompt_input(
+            msg.content, source="api.chat_stream"
+        )
+        sanitized_messages.append(msg.model_copy(update={"content": clean_text}))
+    payload = payload.model_copy(update={"messages": sanitized_messages})
+
     user_api_key = request.headers.get("x-user-llm-key", "").strip() or None
     user_provider = request.headers.get("x-user-llm-provider", "").strip().lower() or None
 
