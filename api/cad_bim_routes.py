@@ -89,22 +89,29 @@ async def export_sld_dxf(
     user_id = getattr(current_user, "user_id", "system")
 
     try:
-        # 1. Generate DXF drawing
+        # 1. Generate DXF drawing + reconciliation metadata
         gen = DxfCloudGenerator(dxf_version=request.dxf_version)
-        dxf_bytes = gen.generate_sld_dxf(request)
+        dxf_bytes, dxf_meta = gen.generate_sld_dxf_with_metadata(request)
 
         # 2. Render server-side PNG preview
         preview_png_bytes = ServerPreviewRenderer.render_dxf_to_png(dxf_bytes)
 
-        # 3. Persist artifacts to R2 / durable storage
+        # 3. Persist artifacts + reconciliation report to R2 / durable storage
+        import json as _json
+
         dxf_filename = f"sld_{request.study_run_id}.dxf"
         png_filename = f"preview_{request.study_run_id}.png"
+        recon_filename = f"reconciliation_{request.study_run_id}.json"
 
         dxf_key, dxf_url = await storage_service.save_artifact(
             tenant_id, request.study_run_id, dxf_filename, dxf_bytes, "application/dxf"
         )
         png_key, png_url = await storage_service.save_artifact(
             tenant_id, request.study_run_id, png_filename, preview_png_bytes, "image/png"
+        )
+        recon_bytes = _json.dumps(dxf_meta["reconciliation"], indent=2).encode("utf-8")
+        recon_key, recon_url = await storage_service.save_artifact(
+            tenant_id, request.study_run_id, recon_filename, recon_bytes, "application/json"
         )
 
         # 4. Record metadata in database
@@ -129,7 +136,7 @@ async def export_sld_dxf(
                     "artifact_type": "dxf",
                     "file_key": dxf_key,
                     "file_size": len(dxf_bytes),
-                    "metadata_json": "{}",
+                    "metadata_json": _json.dumps(dxf_meta),
                     "created_by": user_id,
                 },
             )
@@ -143,10 +150,18 @@ async def export_sld_dxf(
             "study_run_id": request.study_run_id,
             "dxf_url": dxf_url,
             "preview_url": png_url,
+            "reconciliation_url": recon_url,
+            "reconciliation_key": recon_key,
             "file_size": len(dxf_bytes),
             "preview_size": len(preview_png_bytes),
             "layers": list(DxfCloudGenerator.LAYERS.keys()),
-            "verification_stamp": "AhmedETAP Verified Engineering Study",
+            "entity_count": dxf_meta["entity_count"],
+            "feeder_id_rendered": dxf_meta["feeder_id_rendered"],
+            "reconciliation": dxf_meta["reconciliation"],
+            "is_empty_study": dxf_meta["is_empty_study"],
+            "data_gaps": dxf_meta["data_gaps"],
+            "assumptions": dxf_meta["assumptions"],
+            "verification_stamp": dxf_meta["verification_stamp"],
         }
 
     except Exception as e:
