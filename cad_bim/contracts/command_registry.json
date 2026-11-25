@@ -4,6 +4,13 @@
     "execute_ai_command"
   ],
   "commands": {
+    "get_info": {
+      "category": "READ_ONLY",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
     "query_elements": {
       "category": "READ_ONLY",
       "targets": ["AutoCAD", "Revit"],

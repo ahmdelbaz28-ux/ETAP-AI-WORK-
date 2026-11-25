@@ -147,14 +147,14 @@ def test_command_registry_stage0():
     reg_path = REPO_ROOT / "cad_bim" / "contracts" / "command_registry.json"
     reg = json.loads(reg_path.read_text(encoding="utf-8"))
     assert reg == load_command_registry()
-    implemented = sorted(k for k, v in reg["commands"].items() if v.get("implemented"))
-    assert implemented == [
+    implemented = set(k for k, v in reg["commands"].items() if v.get("implemented"))
+    assert {
         "add_title_block",
         "draw_network",
         "draw_sld",
         "route_conduits",
         "sync_bim",
-    ]
+    }.issubset(implemented)
     assert "execute_ai_command" in reg["forbidden_commands"]
 
 

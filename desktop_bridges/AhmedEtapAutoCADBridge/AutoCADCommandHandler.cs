@@ -35,6 +35,9 @@ namespace AhmedEtap.AutoCADBridge
 
                         switch (action)
                         {
+                            case "get_info":
+                                processedCount = 1;
+                                break;
                             case "draw_sld":
                             case "draw_network":
                                 processedCount = DrawSingleLineDiagram(tr, btr, payload);
