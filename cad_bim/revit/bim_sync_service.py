@@ -21,6 +21,9 @@ from cad_bim.revit.element_registry import element_registry
 
 logger = logging.getLogger(__name__)
 
+# Gate T-A2: Module-level TruthMaintenanceTracker registry keyed by study_run_id
+_TRUTH_TRACKERS: dict[str, Any] = {}
+
 
 class BimSyncService:
     """Orchestrates BIM payload generation from electrical studies."""
@@ -34,9 +37,26 @@ class BimSyncService:
         standard: str = "IEC",
     ) -> BimSyncPayload:
         """Construct a complete 3D BIM synchronization payload."""
-        from cad_bim.truth import TruthMaintenanceTracker, compute_sha256, verify_artifact_integrity
+        from cad_bim.autocad.sld_translator import compute_verification_stamp
+        from cad_bim.truth import TruthMaintenanceTracker
 
-        tracker = TruthMaintenanceTracker.from_inputs(study_data)
+        data_gaps: list[str] = []
+        derived_valid = True
+        invalidated_reasons: list[str] = []
+
+        existing_tracker = _TRUTH_TRACKERS.get(study_run_id)
+        if existing_tracker is None:
+            _TRUTH_TRACKERS[study_run_id] = TruthMaintenanceTracker.from_inputs(study_data)
+        else:
+            still_valid = existing_tracker.check_mutation(
+                study_data,
+                changed_fields=["bus_voltage_kv", "voltage_kv", "base_kv", "z_pct", "relay_setting"],
+            )
+            if not still_valid:
+                derived_valid = False
+                invalidated_reasons = list(existing_tracker.invalidated_reasons)
+                data_gaps.append("REQUIRES_RECOMPUTATION")
+
         elements: list[BimElementItem] = []
 
         buses = study_data.get("buses") or study_data.get("bus_results") or []
@@ -199,10 +219,17 @@ class BimSyncService:
                 )
             )
 
+        stamp = compute_verification_stamp(data_gaps=data_gaps, assumptions=[])
         payload = BimSyncPayload(
             study_run_id=study_run_id,
             project_name=project_name,
             elements=elements,
+            data_gaps=data_gaps,
+            verification_stamp=stamp,
+            metadata={
+                "derived_valid": derived_valid,
+                "invalidated_reasons": invalidated_reasons,
+            },
         )
 
         logger.info(

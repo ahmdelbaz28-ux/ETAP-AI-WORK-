@@ -19,6 +19,7 @@ from typing import Any
 logger = logging.getLogger("cad_bim.command_registry")
 
 _REGISTRY_PATH = Path(__file__).resolve().parent / "command_registry.json"
+_REGISTRY_CACHE: dict[str, Any] = {"mtime_ns": None, "data": None}
 
 
 class CommandCategory(str, Enum):
@@ -34,7 +35,14 @@ class CommandContractError(ValueError):
 
 
 def load_command_registry() -> dict[str, Any]:
-    return json.loads(_REGISTRY_PATH.read_text(encoding="utf-8"))
+    """Load command_registry.json with mtime caching; fails closed on read errors."""
+    stat_res = _REGISTRY_PATH.stat()
+    if _REGISTRY_CACHE["data"] is not None and _REGISTRY_CACHE["mtime_ns"] == stat_res.st_mtime_ns:
+        return _REGISTRY_CACHE["data"]
+    data = json.loads(_REGISTRY_PATH.read_text(encoding="utf-8"))
+    _REGISTRY_CACHE["mtime_ns"] = stat_res.st_mtime_ns
+    _REGISTRY_CACHE["data"] = data
+    return data
 
 
 def get_command_spec(action: str) -> dict[str, Any]:
