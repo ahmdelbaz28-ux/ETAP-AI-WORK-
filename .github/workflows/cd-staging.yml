@@ -265,7 +265,7 @@ jobs:
           cp -r network_solver services api utils ai_context_engine stage/
           cp -r integrations ml stage/
           cp -r curves visualization reporting digital_twin security gis_integration adms_control stage/
-          cp -r contracts etap_integration scripts scada_model scada_protocols copilot config stage/
+          cp -r contracts cad_bim scada etap_integration scripts scada_model scada_protocols copilot config stage/
 
           # 5) data directory minus databases
           cp -r data stage/

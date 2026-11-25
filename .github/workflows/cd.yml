@@ -232,7 +232,7 @@ jobs:
           cp -r network_solver services api utils ai_context_engine stage/
           cp -r integrations ml stage/
           # 7 مجلدات كانت مفقودة (RC-3 fix): curves visualization reporting digital_twin security gis_integration adms_control
-          cp -r curves visualization reporting digital_twin security gis_integration adms_control stage/
+          cp -r curves visualization reporting digital_twin cad_bim scada security gis_integration adms_control stage/
           # runtime modules required by Dockerfile
           cp -r contracts etap_integration scripts scada_model scada_protocols copilot config stage/
           # 5) data/ minus runtime DBs
