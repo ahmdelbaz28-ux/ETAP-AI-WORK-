@@ -312,5 +312,5 @@ search_path = ["."]
 # pyrefly autoconfigures python-version from the `python` on PATH (ETAP's
 # bundled 3.8). Pin the version pyrefly checks against; site-package
 # resolution still uses the queried interpreter, which resolves third-party
-# deps. See pyproject `requires-python` (>=3.13,<3.14).
+# deps. See pyproject `requires-python` (>=3.12,<3.14).
 python-version = "3.13"
