@@ -247,6 +247,13 @@ def _validate_remote_hostname(hostname: str, url_str: str) -> str:
         ips = {ip}
 
     for resolved_ip in ips:
+        from security.ssrf_guard import SSRFBlockedError as _CoreSSRFBlockedError
+        from security.ssrf_guard import validate_ip_address as _core_validate_ip
+
+        try:
+            _core_validate_ip(str(resolved_ip), allow_internal=False)
+        except _CoreSSRFBlockedError as exc:
+            raise _SSRFBlockedError(str(exc)) from exc
         if resolved_ip.is_private or resolved_ip.is_loopback or resolved_ip.is_link_local:
             raise _SSRFBlockedError(
                 f"Webhook target resolves to a private/loopback/link-local address: {resolved_ip}"

@@ -82,6 +82,10 @@ from api.tool_policy import (
 
 logger = logging.getLogger("api.agent_executor")
 
+from engine.resilience import IdempotencyStore as _ResilienceIdempotencyStore
+
+_PLAN_IDEMPOTENCY_STORE = _ResilienceIdempotencyStore(ttl_seconds=86400.0)
+
 router = APIRouter(prefix="/api/v1/agent-exec", tags=["agent-exec"])
 
 # ─── Configuration ─────────────────────────────────────────────────────────
@@ -104,6 +108,7 @@ APPROVAL_REQUIRED = "APPROVAL_REQUIRED"
 IDEMPOTENCY_KEY_CONFLICT = "IDEMPOTENCY_KEY_CONFLICT"
 NO_EXECUTOR_REGISTERED = "NO_EXECUTOR_REGISTERED"
 CROSS_TENANT_DENIED = "CROSS_TENANT_DENIED"
+PLAN_USER_MISMATCH = "PLAN_USER_MISMATCH"
 
 
 def _norm_tenant(tenant_id: Optional[str]) -> str:
@@ -142,6 +147,7 @@ class ToolPlan(BaseModel):
     session_id: Optional[str] = None
     tenant_id: Optional[str] = None
     project_id: Optional[str] = None
+    idempotency_key: Optional[str] = None
 
 
 class ExecuteRequest(BaseModel):
@@ -409,7 +415,16 @@ async def submit_plan(
     requested_tool = plan.tool
     canonical = _canonical_tool(requested_tool)
     policy = _resolve_policy(canonical)
-    raw_args: Dict[str, Any] = dict(plan.args or {})
+    # Gate N1.2: sanitize string arguments at agent plan intake
+    from security.prompt_shield import sanitize_prompt_input
+
+    raw_args: Dict[str, Any] = {}
+    for k, v in dict(plan.args or {}).items():
+        if isinstance(v, str):
+            clean_v, _ws, _pats = sanitize_prompt_input(v, source="api.agent_executor.plan")
+            raw_args[k] = clean_v
+        else:
+            raw_args[k] = v
     src_dict: Optional[Dict[str, Any]] = (
         {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
     )
@@ -521,26 +536,71 @@ async def submit_plan(
     except Exception as e:
         logger.debug("RAG retrieval skipped: %s", e)
 
-    plan_id = f"plan_{uuid.uuid4().hex}"
+    def _save_and_build_response() -> Dict[str, Any]:
+        plan_id = f"plan_{uuid.uuid4().hex}"
+        plan_record = PlanRecord(
+            plan_id=plan_id,
+            tool=canonical,
+            requested_tool=requested_tool,
+            args=raw_args,
+            source=src_dict,
+            session_id=plan.session_id,
+            # Security Gate: tenant identity always comes from the authenticated
+            # caller, never from the request body (no arbitrary tenant stamping).
+            tenant_id=user.tenant_id or None,
+            project_id=getattr(plan, "project_id", None) or raw_args.get("project_id"),
+            user_id=user.user_id,
+            decision=decision,
+            reason=reason,
+            created_at=now,
+            expires_at=now + PLAN_TTL_SECONDS,
+        )
+        _STATE_STORE.save_plan(plan_record)
+        return {
+            "plan_id": plan_id,
+            "decision": decision,
+            "reason": reason,
+        }
 
-    plan_record = PlanRecord(
-        plan_id=plan_id,
-        tool=canonical,
-        requested_tool=requested_tool,
-        args=raw_args,
-        source=src_dict,
-        session_id=plan.session_id,
-        # Security Gate: tenant identity always comes from the authenticated
-        # caller, never from the request body (no arbitrary tenant stamping).
-        tenant_id=user.tenant_id or None,
-        project_id=getattr(plan, "project_id", None) or raw_args.get("project_id"),
-        user_id=user.user_id,
-        decision=decision,
-        reason=reason,
-        created_at=now,
-        expires_at=now + PLAN_TTL_SECONDS,
-    )
-    _STATE_STORE.save_plan(plan_record)
+    # Gate T-A1: IdempotencyStore integration when caller supplies idempotency_key
+    was_deduplicated = False
+    if plan.idempotency_key:
+        from engine.resilience import IdempotencyConflictError
+
+        factory_ran = False
+
+        def _tracked_factory() -> Dict[str, Any]:
+            nonlocal factory_ran
+            factory_ran = True
+            return _save_and_build_response()
+
+        try:
+            response_payload = dict(
+                _PLAN_IDEMPOTENCY_STORE.get_or_record(
+                    f"{effective_tenant}:{user.user_id}:{plan.idempotency_key}",
+                    {
+                        "plan": plan.model_dump(exclude={"idempotency_key"}),
+                        "user_id": user.user_id,
+                    },
+                    _tracked_factory,
+                )
+            )
+        except IdempotencyConflictError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": IDEMPOTENCY_KEY_CONFLICT,
+                    "message": str(exc),
+                },
+            ) from exc
+
+        if not factory_ran:
+            response_payload["deduplicated"] = True
+            return response_payload
+    else:
+        response_payload = _save_and_build_response()
+
+    plan_id = response_payload["plan_id"]
 
     ui_hint = None
     canon_lower = canonical.lower()
@@ -573,12 +633,6 @@ async def submit_plan(
             "approval_result",
             {"tool": canonical, "decision": decision, "reason": reason, "plan_id": plan_id},
         )
-
-    response_payload: Dict[str, Any] = {
-        "plan_id": plan_id,
-        "decision": decision,
-        "reason": reason,
-    }
 
     try:
         from api.feature_flags import is_feature_enabled
@@ -732,6 +786,25 @@ async def execute_plan(
         raise _http_error(
             CROSS_TENANT_DENIED,
             "The executing user belongs to a different tenant than the plan.",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    # ── User binding gate (Gate T-A1 / F-17.1): fail-closed if executing user != plan owner
+    if plan_rec.user_id and plan_rec.user_id != user.user_id:
+        await _emit(
+            plan_rec.session_id,
+            "approval_result",
+            {
+                "tool": plan_rec.tool,
+                "decision": plan_rec.decision,
+                "reason": PLAN_USER_MISMATCH,
+                "plan_id": plan_rec.plan_id,
+                "execution_blocked": True,
+            },
+        )
+        raise _http_error(
+            PLAN_USER_MISMATCH,
+            "The executing user does not match the plan owner.",
             status.HTTP_403_FORBIDDEN,
         )
 

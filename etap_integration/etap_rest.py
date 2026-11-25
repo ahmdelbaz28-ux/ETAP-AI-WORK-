@@ -224,19 +224,52 @@ class EtapRestClient:
         self.retry_delays = retry_delays
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
+    def _client(self, *, base_url_override: str | None = None, extra_headers: dict[str, str] | None = None) -> httpx.AsyncClient:
+        headers = {"Authorization": f"Bearer {self._token}"}
+        if extra_headers:
+            headers.update(extra_headers)
         return httpx.AsyncClient(
-            base_url=self.base_url,
+            base_url=base_url_override or self.base_url,
             timeout=self.timeout,
             transport=self._transport,
-            headers={"Authorization": f"Bearer {self._token}"},
+            headers=headers,
+            follow_redirects=False,
         )
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        """Send with retry on 502/503/504 ONLY. 401 => unavailable (fail-closed)."""
+        """Send with retry on 502/503/504 ONLY. 401 => unavailable (fail-closed).
+
+        Gate T5.2/T5.3:
+        - Resolves DNS once via ``validate_outbound_url`` using intentional internal
+          ``admin_allowlist=[host]`` (ETAP DataHub servers are internal LAN hosts, while
+          cloud metadata 169.254.0.0/16 and link-local remain strictly blocked).
+        - Connects to ``resolved.literal_url`` with ``Host: resolved.host_header``
+          (zero second DNS lookup) and ``follow_redirects=False``.
+        - Note (Gate T-A5.2): Literal IP pinning works directly for internal ``http``
+          targets; ``https`` targets require an SNI-aware SSL context (future
+          operational enhancement).
+        """
+        base_override: str | None = None
+        extra_headers: dict[str, str] | None = None
+        if self._transport is None:
+            from urllib.parse import urlparse
+            from security.ssrf_guard import SSRFBlockedError, validate_outbound_url
+
+            parsed_base = urlparse(self.base_url)
+            host = (parsed_base.hostname or "").strip().lower()
+            try:
+                resolved = await validate_outbound_url(
+                    self.base_url,
+                    admin_allowlist=[host] if host else None,
+                )
+            except SSRFBlockedError as exc:
+                raise ETAPRestError("SSRF_BLOCKED", str(exc)) from exc
+            base_override = resolved.literal_url.rstrip("/")
+            extra_headers = {"Host": resolved.host_header}
+
         last_exc: Exception | None = None
         attempts = max(1, self.retries)
-        async with self._client() as client:
+        async with self._client(base_url_override=base_override, extra_headers=extra_headers) as client:
             for attempt in range(attempts):
                 try:
                     resp = await client.request(method, path, **kwargs)
