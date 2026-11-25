@@ -181,3 +181,59 @@ def test_voice_sanitized_command_cannot_bypass_unified_dispatch_rbac(client):
     )
     assert plan_resp.status_code == 200
     assert plan_resp.json()["decision"] == "pending"
+
+
+def test_audio_sanitize_realistic_english_sqli_keywords_not_blocked_by_waf(client):
+    """Gate K.2 (F-R12-1): Legitimate English voice phrases with SQL-like words pass WAF and sanitize cleanly."""
+    app.dependency_overrides[get_current_user_from_header] = lambda: _VIEWER_USER
+    for phrase in (
+        "select bus 1 for the short circuit calculation",
+        "select bus 1 from feeder 2 for load flow calculation",
+    ):
+        resp = client.post("/api/v1/audio/sanitize", json={"text": phrase})
+        assert resp.status_code == 200, f"Unexpected WAF/error block for '{phrase}': {resp.text}"
+        data = resp.json()
+        assert data["success"] is True
+        assert data["sanitized_text"] == phrase
+
+
+def test_audio_sanitize_realistic_arabic_prompt_not_blocked_by_waf(client):
+    """Gate K.2 (F-R12-1): Legitimate Arabic voice phrases with backticks/SQL words pass WAF and sanitize cleanly."""
+    app.dependency_overrides[get_current_user_from_header] = lambda: _VIEWER_USER
+    phrase = "احسب تيار القصر عند القضيب رقم 2 `select` ${bus}"
+    resp = client.post("/api/v1/audio/sanitize", json={"text": phrase})
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["success"] is True
+    assert "`" not in data["sanitized_text"]
+    assert "${" not in data["sanitized_text"]
+    assert "احسب تيار القصر عند القضيب رقم 2" in data["sanitized_text"]
+
+
+def test_audio_sanitize_adversarial_counter_cases_fail_closed(client):
+    """Gate K.2.4: Platform WAF remains enforced on query/headers and other endpoints; oversized input fails 422."""
+    app.dependency_overrides[get_current_user_from_header] = lambda: _VIEWER_USER
+
+    # 1. Query-string SQLi on /api/v1/audio/sanitize STILL blocked 403 by RASP
+    q_resp = client.post(
+        "/api/v1/audio/sanitize?filter=UNION%20SELECT%20password%20FROM%20users",
+        json={"text": "run load flow"},
+    )
+    assert q_resp.status_code == 403
+    assert q_resp.json()["rule"] == "sqli_basic"
+
+    # 2. Body SQLi on regular engineering execution endpoint STILL blocked 403 by RASP
+    body_sqli_resp = client.post(
+        "/api/v1/agent-exec/plan",
+        json={
+            "tool": "run_python",
+            "args": {"goal": "SELECT * FROM users; DROP TABLE users --"},
+            "source": {"kind": "user_input", "ref": "adversarial_test"},
+        },
+    )
+    assert body_sqli_resp.status_code == 403
+    assert body_sqli_resp.json()["rule"] == "sqli_basic"
+
+    # 3. Oversized voice payload (>10,000 chars) rejected by Pydantic validation (422)
+    oversize_resp = client.post("/api/v1/audio/sanitize", json={"text": "a" * 10001})
+    assert oversize_resp.status_code == 422

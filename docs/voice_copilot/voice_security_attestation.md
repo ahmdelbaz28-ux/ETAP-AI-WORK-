@@ -58,3 +58,20 @@
 
 - **TC-V1:** *بعد فتح/استخدام الميكروفون ثم مغادرة الصفحة، يتأكد QA أن مؤشر الميكروفون في نظام التشغيل (Windows: شريط المهام) انطفأ تماماً على Chrome وEdge.*
   - Sign-off: `[ ]` Date: `______` Initials: `___`
+
+---
+
+## 6. WAF/RASP Interaction & i18n Key Reconciliation (Gate K.2 & K.3)
+
+### K.2 — RASP Body Exemption for `/api/v1/audio/sanitize`
+- `RASPMiddleware` (`security/wiring.py`) enforces platform-wide SQLi/XSS/CMDi inspection. Because natural electrical engineering speech (`"select bus 1 from feeder 2"`) matches `sqli_basic` (`\bselect\s+...\s+from\b`), `/api/v1/audio/sanitize` is placed in `RASPMiddleware._body_exempt_paths`.
+- **Fail-Closed Guarantees Preserved:** `/api/v1/audio/sanitize` remains protected by JWT RBAC (`require_role` min `viewer`), SlowAPI rate-limiting (`30/minute`), Pydantic `max_length=10000` validation (`422`), `sanitize_transcribed_text` defanging + `500 AUDIO_SANITIZE_FAILED`, AND full RASP inspection on `query`/`path`/`headers`. RASP body inspection remains 100% active on all other API endpoints.
+
+### K.3 — i18n Key Count Methodology Reconciliation
+| Branch | Total Nodes (Dict + Leaf) | Leaf Translation Keys | Delta vs `origin/main` |
+|---|---|---|---|
+| `origin/main` (`75eab0a12`) | `440` | `400` | baseline |
+| `origin/feature/voice-copilot` | `442` | `402` | `+2` leaf keys (`voiceInput.commandRecognized`, `voiceInput.networkError`) |
+| `origin/feature/cad-bim-engine` (`840d9ff41`) | `486` | `444` | `+44` leaf keys + `+2` dict nodes (`chat.quickActions.cad`, `cadStudio`) |
+
+The `486` baseline reported in earlier CAD/BIM reviews counted **total JSON nodes (444 leaves + 42 intermediate dictionary objects)** on `feature/cad-bim-engine`, whereas `feature/voice-copilot` branches directly from `origin/main` (`440` nodes / `400` leaves) and adds `2` leaf keys (`442` nodes / `402` leaves). Zero keys were removed.

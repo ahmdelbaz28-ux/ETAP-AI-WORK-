@@ -69,6 +69,7 @@ if _HAS_STARLETTE:
             app: Any,
             engine: Any | None = None,
             public_paths: list[str] | None = None,
+            body_exempt_paths: list[str] | set[str] | None = None,
         ) -> None:
             self.app = app
             if engine is None:
@@ -80,6 +81,14 @@ if _HAS_STARLETTE:
                     logger.error("Failed to import RASPEngine: %s", exc)
                     engine = None
             self.engine = engine
+            # Gate K.2: Voice transcript sanitization endpoint accepts arbitrary user speech
+            # (e.g. "select bus 1 from feeder 2") behind JWT RBAC + rate-limit + regex sanitizer
+            # and executes no DB/shell/FS calls, so inspect path/query/headers only.
+            self._body_exempt_paths: set[str] = (
+                set(body_exempt_paths)
+                if body_exempt_paths is not None
+                else {"/api/v1/audio/sanitize"}
+            )
             if public_paths:
                 self._public_paths = list(public_paths)
             else:
@@ -242,7 +251,7 @@ if _HAS_STARLETTE:
             }
 
             downstream_receive = receive
-            if request.method in ("POST", "PUT", "PATCH"):
+            if request.method in ("POST", "PUT", "PATCH") and path not in self._body_exempt_paths:
                 content_type = request.headers.get("content-type", "").lower()
                 downstream_receive = await self._extract_body_and_replay(
                     receive, inspect_data, content_type
