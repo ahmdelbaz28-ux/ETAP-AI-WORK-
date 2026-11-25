@@ -50,6 +50,12 @@ class DrawArcInput(_ReconciliationMeta):
     end_angle_deg: float = 90.0
 
 
+class DrawEllipseInput(_ReconciliationMeta):
+    center: list[float] = Field(min_length=2, max_length=3)
+    major_axis_vector: list[float] = Field(default_factory=lambda: [10.0, 0.0, 0.0], min_length=2, max_length=3)
+    minor_ratio: float = Field(default=0.5, gt=0.0, le=1.0)
+
+
 def execute_draw_line(acad: AcadApi, params: dict[str, Any]) -> dict[str, Any]:
     """Validate parameters and draw a LINE entity via ``AcadApi``."""
     cfg = DrawLineInput.model_validate(params)
@@ -99,6 +105,20 @@ def execute_draw_arc(acad: AcadApi, params: dict[str, Any]) -> dict[str, Any]:
         cfg.radius,
         start_angle_deg=cfg.start_angle_deg,
         end_angle_deg=cfg.end_angle_deg,
+        layer=cfg.layer,
+        color=cfg.color,
+        source_element_id=cfg.source_element_id,
+        element_type=cfg.element_type,
+    )
+
+
+def execute_draw_ellipse(acad: AcadApi, params: dict[str, Any]) -> dict[str, Any]:
+    """Validate parameters and draw an ELLIPSE entity via ``AcadApi``."""
+    cfg = DrawEllipseInput.model_validate(params)
+    return acad.draw_ellipse(
+        cfg.center,
+        major_axis_vector=cfg.major_axis_vector,
+        minor_ratio=cfg.minor_ratio,
         layer=cfg.layer,
         color=cfg.color,
         source_element_id=cfg.source_element_id,

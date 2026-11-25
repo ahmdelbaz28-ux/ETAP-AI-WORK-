@@ -84,7 +84,70 @@
     "plot_pdf": {
       "category": "REVERSIBLE",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_ellipse": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_hatch": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_dimension": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_leader": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "insert_block": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "insert_block_instance": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "get_block_attributes": {
+      "category": "READ_ONLY",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "modify_entity": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "zoom_extents": {
+      "category": "READ_ONLY",
+      "targets": ["AutoCAD"],
+      "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
@@ -126,7 +189,7 @@
     "undo_group": {
       "category": "REVERSIBLE",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "expose_to_planner": true,
       "notes": "TransactionGroup + Assimilate pattern"
@@ -134,7 +197,7 @@
     "capture_screen": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "expose_to_planner": true,
       "notes": "Dual-control approval gate required"
@@ -142,7 +205,7 @@
     "delete_entity": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "requires_undo_group": true,
       "expose_to_planner": true
@@ -150,7 +213,16 @@
     "open_document": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
+      "requires_approval": true,
+      "path_allowlist_required": true,
+      "audit_logged": true,
+      "expose_to_planner": true
+    },
+    "open_drawing": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD"],
+      "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
       "audit_logged": true,
@@ -159,7 +231,7 @@
     "save": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
       "audit_logged": true,
@@ -168,7 +240,7 @@
     "save_as": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
       "audit_logged": true,
@@ -177,7 +249,7 @@
     "close_document": {
       "category": "SAFETY_CRITICAL",
       "targets": ["AutoCAD", "Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
       "audit_logged": true,
@@ -186,7 +258,7 @@
     "send_command": {
       "category": "CRITICAL_PASSTHROUGH",
       "targets": ["AutoCAD"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "expose_to_planner": false
     },

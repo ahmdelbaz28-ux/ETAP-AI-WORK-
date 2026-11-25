@@ -15,18 +15,40 @@ from typing import Any, Callable, Optional
 import structlog
 
 from cad_bim.autocad.acad_api import AcadApi, AcadApiError
-from cad_bim.autocad.commands.annotation import execute_draw_mtext, execute_draw_text
+from cad_bim.autocad.commands.annotation import (
+    execute_draw_dimension,
+    execute_draw_hatch,
+    execute_draw_leader,
+    execute_draw_mtext,
+    execute_draw_text,
+)
 from cad_bim.autocad.commands.basic_geometry import (
     execute_draw_arc,
     execute_draw_circle,
+    execute_draw_ellipse,
     execute_draw_line,
     execute_draw_polyline,
+)
+from cad_bim.autocad.commands.blocks import (
+    execute_get_block_attributes,
+    execute_insert_block,
+)
+from cad_bim.autocad.commands.document import (
+    execute_close_document,
+    execute_open_document,
+    execute_plot_pdf,
+    execute_save,
+    execute_save_as,
+    execute_send_command,
+    execute_undo_group,
+    execute_zoom_extents,
 )
 from cad_bim.autocad.commands.layers import (
     ensure_standard_electrical_layers,
     execute_create_layer,
     execute_set_active_layer,
 )
+from cad_bim.autocad.commands.modify import execute_delete_entity, execute_modify_entity
 from cad_bim.autocad.commands.query import execute_get_entity_info, execute_query_elements
 from cad_bim.autocad.sld_translator import SldTranslator
 from cad_bim.contracts.command_registry import CommandContractError, validate_command_dispatch
@@ -69,7 +91,26 @@ class AutoCADCommandDispatcher:
             "set_active_layer": lambda r: execute_set_active_layer(self._acad, r.params),
             "query_elements": lambda r: execute_query_elements(self._acad, r.params),
             "get_entity_info": lambda r: execute_get_entity_info(self._acad, r.params),
-            # Electrical SLD workflow built on P1 primitives
+            # Priority 2 AutoCAD Advanced Commands (Stage 3)
+            "draw_ellipse": lambda r: execute_draw_ellipse(self._acad, r.params),
+            "draw_hatch": lambda r: execute_draw_hatch(self._acad, r.params),
+            "draw_dimension": lambda r: execute_draw_dimension(self._acad, r.params),
+            "draw_leader": lambda r: execute_draw_leader(self._acad, r.params),
+            "insert_block": lambda r: execute_insert_block(self._acad, r.params),
+            "insert_block_instance": lambda r: execute_insert_block(self._acad, r.params),
+            "get_block_attributes": lambda r: execute_get_block_attributes(self._acad, r.params),
+            "modify_entity": lambda r: execute_modify_entity(self._acad, r.params),
+            "delete_entity": lambda r: execute_delete_entity(self._acad, r.params),
+            "plot_pdf": lambda r: execute_plot_pdf(self._acad, r.params),
+            "save": lambda r: execute_save(self._acad, r.params),
+            "save_as": lambda r: execute_save_as(self._acad, r.params),
+            "open_document": lambda r: execute_open_document(self._acad, r.params),
+            "open_drawing": lambda r: execute_open_document(self._acad, r.params),
+            "close_document": lambda r: execute_close_document(self._acad, r.params),
+            "zoom_extents": lambda r: execute_zoom_extents(self._acad, r.params),
+            "undo_group": lambda r: execute_undo_group(self._acad, r.params),
+            "send_command": lambda r: execute_send_command(self._acad, r.params),
+            # Electrical SLD workflow built on P1/P2 primitives
             "draw_sld": self._handle_draw_sld,
             "draw_network": self._handle_draw_sld,
         }
