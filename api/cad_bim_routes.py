@@ -25,6 +25,7 @@ from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
 from cad_bim.autocad.server_preview_renderer import ServerPreviewRenderer
 from cad_bim.autocad.sld_translator import SldTranslator
 from cad_bim.cad_models import (
+    ApprovalRecord,
     BimSyncPayload,
     CadArtifactRecord,
     ConduitSizingRequest,
@@ -327,6 +328,112 @@ async def list_connected_desktop_agents(
     return wss_gateway.get_connected_clients(tenant_id)
 
 
+# Gate T3: In-memory dual-control approval store for desktop bridge commands
+_DESKTOP_APPROVALS: dict[str, ApprovalRecord] = {}
+
+
+def register_desktop_approval(
+    *,
+    issued_by: str,
+    issued_by_role: str,
+    approved_for_tenant: str,
+    action: str,
+    payload: dict[str, Any],
+    ttl_minutes: int = 15,
+) -> ApprovalRecord:
+    """Issue a bounded (<= 15 min) ApprovalRecord bound to action, tenant, and payload SHA-256."""
+    import datetime
+    from cad_bim.truth.integrity_gate import compute_sha256
+
+    if issued_by_role not in ("admin", "lead_engineer"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="APPROVAL_ROLE_FORBIDDEN: Only admin or lead_engineer can issue desktop approvals.",
+        )
+    bounded_ttl = min(max(1, ttl_minutes), 15)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    expires = now + datetime.timedelta(minutes=bounded_ttl)
+    rec = ApprovalRecord(
+        id=f"apr_{uuid.uuid4().hex[:12]}",
+        issued_by=issued_by,
+        issued_by_role=issued_by_role,
+        approved_for_tenant=approved_for_tenant,
+        action=action,
+        created_at=now.isoformat(),
+        expires_at=expires.isoformat(),
+        payload_sha256=compute_sha256(payload),
+    )
+    _DESKTOP_APPROVALS[rec.id] = rec
+    logger.info(
+        "DESKTOP_APPROVAL_ISSUED id=%s action=%s tenant=%s by=%s role=%s",
+        rec.id,
+        action,
+        approved_for_tenant,
+        issued_by,
+        issued_by_role,
+    )
+    return rec
+
+
+def validate_desktop_approval(
+    approval_id: Optional[str],
+    *,
+    tenant_id: str,
+    action: str,
+    payload: dict[str, Any],
+    executor_user_id: Optional[str] = None,
+) -> ApprovalRecord:
+    """Verify ApprovalRecord matches action, tenant, payload SHA-256, expiry, and maker-checker."""
+    import datetime
+    from cad_bim.truth.integrity_gate import compute_sha256
+
+    if not approval_id or approval_id not in _DESKTOP_APPROVALS:
+        logger.warning("DESKTOP_APPROVAL_REJECTED reason=MISSING_OR_UNKNOWN action=%s tenant=%s", action, tenant_id)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_REQUIRED: Valid ApprovalRecord required.")
+
+    rec = _DESKTOP_APPROVALS[approval_id]
+    if rec.approved_for_tenant != tenant_id or rec.action != action:
+        logger.warning("DESKTOP_APPROVAL_REJECTED reason=SCOPE_MISMATCH id=%s action=%s", approval_id, action)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_SCOPE_MISMATCH")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    if now >= datetime.datetime.fromisoformat(rec.expires_at):
+        logger.warning("DESKTOP_APPROVAL_REJECTED reason=EXPIRED id=%s action=%s", approval_id, action)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_EXPIRED")
+
+    if rec.payload_sha256 != compute_sha256(payload):
+        logger.warning("DESKTOP_APPROVAL_REJECTED reason=PAYLOAD_HASH_MISMATCH id=%s", approval_id)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_PAYLOAD_MISMATCH")
+
+    if executor_user_id and rec.issued_by == executor_user_id:
+        logger.warning("DESKTOP_APPROVAL_REJECTED reason=MAKER_CHECKER_VIOLATION id=%s user=%s", approval_id, executor_user_id)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MAKER_CHECKER_VIOLATION: Approver cannot execute own approval.")
+
+    logger.info("DESKTOP_APPROVAL_ACCEPTED id=%s action=%s tenant=%s", approval_id, action, tenant_id)
+    return rec
+
+
+@router.post("/desktop/approvals", response_model=ApprovalRecord)
+async def create_desktop_approval(
+    action: str = Query(...),
+    payload: dict[str, Any] | None = None,
+    ttl_minutes: int = Query(15, ge=1, le=15),
+    current_user: CurrentUser = Depends(require_role("admin", "lead_engineer")),
+) -> ApprovalRecord:
+    """Issue a dual-control ApprovalRecord (admin / lead_engineer only, <= 15 min)."""
+    tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    user_id = getattr(current_user, "user_id", "unknown")
+    role = getattr(current_user, "role", "admin")
+    return register_desktop_approval(
+        issued_by=user_id,
+        issued_by_role=role,
+        approved_for_tenant=tenant_id,
+        action=action,
+        payload=payload or {},
+        ttl_minutes=ttl_minutes,
+    )
+
+
 @router.post("/desktop/dispatch-command", response_model=DesktopCommandResponse)
 async def dispatch_desktop_command(
     envelope: DesktopCommandEnvelope,
@@ -334,15 +441,38 @@ async def dispatch_desktop_command(
     current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
 ) -> DesktopCommandResponse:
     """Send live command envelope to connected desktop client."""
+    from cad_bim.contracts.command_registry import CommandContractError, load_command_registry
+
     tenant_id = getattr(current_user, "tenant_id", "default_tenant")
+    user_id = getattr(current_user, "user_id", None)
+    try:
+        reg = load_command_registry()
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"REGISTRY_UNAVAILABLE: {exc}") from exc
+
+    spec = reg.get("commands", {}).get(envelope.action)
+    has_valid_approval = False
+    if spec and spec.get("requires_approval", False):
+        validate_desktop_approval(
+            envelope.approval_id,
+            tenant_id=tenant_id,
+            action=envelope.action,
+            payload=envelope.payload,
+            executor_user_id=user_id,
+        )
+        has_valid_approval = True
+
     try:
         response = await wss_gateway.dispatch_command(
             tenant_id=tenant_id,
             envelope=envelope,
             target_client_id=target_client_id,
             timeout_seconds=20.0,
+            has_valid_approval=has_valid_approval,
         )
         return response
+    except CommandContractError as cce:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(cce)) from cce
     except ConnectionError as ce:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

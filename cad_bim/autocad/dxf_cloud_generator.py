@@ -239,11 +239,30 @@ class DxfCloudGenerator:
         doc.write(out)
         dxf_bytes = out.getvalue().encode("utf-8")
 
+        # Gate T4.1: Integrity SHA-256 + Export Fidelity wired into DXF export
+        from cad_bim.truth import (
+            classify_export_fidelity,
+            compute_sha256,
+            verify_artifact_integrity,
+        )
+
+        dxf_sha256 = compute_sha256(dxf_bytes)
+        verify_artifact_integrity(dxf_sha256, dxf_bytes)
+
+        total_src = len(request.buses) + len(request.transformers) + len(request.branches)
+        mapped_cnt = len(matched_ids)
+        fidelity = classify_export_fidelity(
+            total_elements=total_src,
+            mapped_elements=mapped_cnt,
+            unsupported_elements=len(source_without_drawing),
+        )
+
         reconciliation = {
             "mapping": reconciliation_map,
             "matched": matched_ids,
             "source_without_drawing": source_without_drawing,
             "drawing_without_source": drawing_without_source,
+            "export_fidelity": fidelity.value,
         }
         metadata = {
             "study_run_id": request.study_run_id,
@@ -257,6 +276,8 @@ class DxfCloudGenerator:
             "verification_stamp": tb.verification_stamp if tb else STAMP_INCOMPLETE,
             "data_gaps": list(request.data_gaps),
             "assumptions": list(request.assumptions),
+            "export_fidelity": fidelity.value,
+            "artifact_sha256": dxf_sha256,
             "reconciliation": reconciliation,
         }
         self.last_metadata = metadata

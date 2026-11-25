@@ -53,11 +53,11 @@ namespace AhmedEtap.AutoCADBridge
                             case "save_as":
                             case "close_document":
                             case "send_command":
-                                processedCount = 1;
-                                break;
+                                tr.Abort();
+                                return (false, 0, $"NOT_IMPLEMENTED: {action} is declared in command_registry but has no bridge implementation.");
                             default:
                                 tr.Abort();
-                                return (false, 0, $"Unrecognized command action: {action}");
+                                return (false, 0, $"UNRECOGNIZED_ACTION: {action}");
                         }
 
                         // Commit transaction cleanly

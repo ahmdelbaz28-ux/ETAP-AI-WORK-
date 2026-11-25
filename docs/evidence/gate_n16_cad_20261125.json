@@ -1,0 +1,12 @@
+{
+  "round": 16,
+  "gate": "N2_CLOSURE",
+  "branch": "feature/cad-bim-engine",
+  "date": "2026-11-25",
+  "tasks": ["T1", "T2", "T3", "T4.1", "T5.1"],
+  "dotnet_build_autocad": "Build succeeded (0 Error(s))",
+  "dotnet_build_revit": "Build succeeded (0 Error(s))",
+  "pytest_command": "python -m pytest tests/test_command_registry_contract.py tests/test_cad_bim_honesty_and_sld.py tests/test_cad_bim_transport.py -v --tb=short",
+  "pytest_result": "27 passed in 69.69s (0:01:09)",
+  "unverified_until_windows_qa": ["TC-01..TC-06"]
+}

@@ -34,6 +34,9 @@ class BimSyncService:
         standard: str = "IEC",
     ) -> BimSyncPayload:
         """Construct a complete 3D BIM synchronization payload."""
+        from cad_bim.truth import TruthMaintenanceTracker, compute_sha256, verify_artifact_integrity
+
+        tracker = TruthMaintenanceTracker.from_inputs(study_data)
         elements: list[BimElementItem] = []
 
         buses = study_data.get("buses") or study_data.get("bus_results") or []

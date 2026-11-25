@@ -112,12 +112,13 @@ namespace AhmedEtap.AutoCADBridge
                     Application.WriteToCommandLine($"\n[AhmedETAP WSS] Executing command '{action}' (ID: {cmdId})...\n");
                     var (success, count, err) = AutoCADCommandHandler.ProcessCommand(action, payload);
 
-                    // Send response ACK
+                    // Send response ACK — strictly emit COMPLETED only when success == true and err is null
+                    bool isCompleted = success && string.IsNullOrEmpty(err);
                     var responseObj = new
                     {
                         command_id = cmdId,
-                        status = success ? "COMPLETED" : "FAILED",
-                        entities_processed = count,
+                        status = isCompleted ? "COMPLETED" : "FAILED",
+                        entities_processed = isCompleted ? count : 0,
                         error = err,
                         timestamp = DateTime.UtcNow.ToString("o")
                     };

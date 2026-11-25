@@ -86,16 +86,10 @@ class WssGateway:
         return None, "MISSING_PAIRING_TOKEN_HEADER"
 
     def verify_token_constant_time(self, presented_token: str) -> Optional[PairingTokenInfo]:
-        """Validate pairing token using secrets.compare_digest before accept()."""
+        """Validate pairing token via pairing_mgr (SHA-256 + secrets.compare_digest)."""
         if not presented_token:
             return None
-        token_info = self.pairing_mgr.validate_token(presented_token)
-        if not token_info:
-            return None
-        stored_token = getattr(token_info, "token", "")
-        if stored_token and not secrets.compare_digest(presented_token, stored_token):
-            return None
-        return token_info
+        return self.pairing_mgr.validate_token(presented_token)
 
     async def register(
         self,
@@ -190,13 +184,48 @@ class WssGateway:
         envelope: DesktopCommandEnvelope,
         target_client_id: Optional[str] = None,
         timeout_seconds: float = 30.0,
+        has_valid_approval: bool = False,
     ) -> DesktopCommandResponse:
         """Dispatch a command envelope to connected desktop client(s).
 
-        Raises:
-            TimeoutError: If client fails to respond within timeout.
-            ConnectionError: If no desktop client is currently connected.
+        Gate T2: Enforces command_registry.json fail-closed BEFORE any send_text:
+        - Registry load failure -> reject all dispatch
+        - Unknown / forbidden / unimplemented action -> reject
+        - expose_to_planner == false when source_kind in ('planner', 'agent') -> reject
+        - requires_approval == true without valid approval -> reject
         """
+        from cad_bim.contracts.command_registry import CommandContractError, load_command_registry
+
+        def _reject(reason_code: str, detail: str) -> None:
+            logger.warning(
+                "DISPATCH_REJECTED command_id=%s action=%s reason=%s",
+                envelope.command_id,
+                envelope.action,
+                reason_code,
+            )
+            raise CommandContractError(f"{reason_code}: {detail}")
+
+        try:
+            reg = load_command_registry()
+        except Exception as exc:
+            _reject("REGISTRY_UNAVAILABLE", f"Command registry failed to load: {exc}")
+
+        if envelope.action in reg.get("forbidden_commands", []):
+            _reject("FORBIDDEN", f"Action '{envelope.action}' is permanently forbidden.")
+
+        spec = reg.get("commands", {}).get(envelope.action)
+        if spec is None:
+            _reject("UNKNOWN_ACTION", f"Action '{envelope.action}' is not in command_registry.json.")
+
+        if not spec.get("implemented", False):
+            _reject("NOT_IMPLEMENTED", f"Action '{envelope.action}' is not implemented on desktop bridges.")
+
+        if envelope.source_kind in ("planner", "agent") and not spec.get("expose_to_planner", False):
+            _reject("PLANNER_FORBIDDEN", f"Action '{envelope.action}' cannot be invoked by planner/agent.")
+
+        if spec.get("requires_approval", False) and not (has_valid_approval or envelope.approval_id):
+            _reject("APPROVAL_REQUIRED", f"Action '{envelope.action}' requires dual-control approval.")
+
         target_conn: Optional[DesktopConnection] = None
 
         async with self._lock:

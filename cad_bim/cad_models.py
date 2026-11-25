@@ -155,6 +155,19 @@ class GeneratePairingTokenRequest(BaseModel):
     ttl_hours: int = Field(default=12, ge=1, le=72, description="Token validity in hours (1-72)")
 
 
+class ApprovalRecord(BaseModel):
+    """Dual-control approval record for SAFETY_CRITICAL / CRITICAL_PASSTHROUGH bridge actions (Gate T3)."""
+
+    id: str = Field(..., description="Unique approval ID")
+    issued_by: str = Field(..., description="Approver user ID")
+    issued_by_role: str = Field(..., description="Approver role: admin or lead_engineer")
+    approved_for_tenant: str = Field(..., description="Tenant ID authorized")
+    action: str = Field(..., description="Approved command action")
+    created_at: str = Field(..., description="ISO-8601 UTC creation timestamp")
+    expires_at: str = Field(..., description="ISO-8601 UTC expiry timestamp (<= 15 min)")
+    payload_sha256: str = Field(..., description="SHA-256 hex digest of canonical payload")
+
+
 class DesktopCommandEnvelope(BaseModel):
     """Strict JSON envelope for cloud-to-desktop and desktop-to-cloud commands."""
 
@@ -165,6 +178,8 @@ class DesktopCommandEnvelope(BaseModel):
     action: str = Field(..., description="Action: draw_sld, sync_bim, query_status, ping")
     idempotency_key: str = Field(..., description="Unique key to prevent duplicated execution")
     payload: dict[str, Any] = Field(default_factory=dict, description="Command payload data")
+    approval_id: Optional[str] = Field(default=None, description="Dual-control ApprovalRecord ID when required")
+    source_kind: str = Field(default="user", description="Caller origin: user | planner | agent")
     timestamp: str = Field(
         default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat(),
         description="ISO timestamp",
