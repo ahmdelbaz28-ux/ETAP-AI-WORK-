@@ -146,6 +146,7 @@ class ToolPlan(BaseModel):
     session_id: Optional[str] = None
     tenant_id: Optional[str] = None
     project_id: Optional[str] = None
+    idempotency_key: Optional[str] = None
 
 
 class ExecuteRequest(BaseModel):
@@ -519,26 +520,68 @@ async def submit_plan(
     except Exception as e:
         logger.debug("RAG retrieval skipped: %s", e)
 
-    plan_id = f"plan_{uuid.uuid4().hex}"
+    def _save_and_build_response() -> Dict[str, Any]:
+        plan_id = f"plan_{uuid.uuid4().hex}"
+        plan_record = PlanRecord(
+            plan_id=plan_id,
+            tool=canonical,
+            requested_tool=requested_tool,
+            args=raw_args,
+            source=src_dict,
+            session_id=plan.session_id,
+            # Security Gate: tenant identity always comes from the authenticated
+            # caller, never from the request body (no arbitrary tenant stamping).
+            tenant_id=user.tenant_id or None,
+            project_id=getattr(plan, "project_id", None) or raw_args.get("project_id"),
+            user_id=user.user_id,
+            decision=decision,
+            reason=reason,
+            created_at=now,
+            expires_at=now + PLAN_TTL_SECONDS,
+        )
+        _STATE_STORE.save_plan(plan_record)
+        return {
+            "plan_id": plan_id,
+            "decision": decision,
+            "reason": reason,
+        }
 
-    plan_record = PlanRecord(
-        plan_id=plan_id,
-        tool=canonical,
-        requested_tool=requested_tool,
-        args=raw_args,
-        source=src_dict,
-        session_id=plan.session_id,
-        # Security Gate: tenant identity always comes from the authenticated
-        # caller, never from the request body (no arbitrary tenant stamping).
-        tenant_id=user.tenant_id or None,
-        project_id=getattr(plan, "project_id", None) or raw_args.get("project_id"),
-        user_id=user.user_id,
-        decision=decision,
-        reason=reason,
-        created_at=now,
-        expires_at=now + PLAN_TTL_SECONDS,
-    )
-    _STATE_STORE.save_plan(plan_record)
+    # Gate T-A1: IdempotencyStore integration when caller supplies idempotency_key
+    was_deduplicated = False
+    if plan.idempotency_key:
+        from engine.resilience import IdempotencyConflictError
+
+        factory_ran = False
+
+        def _tracked_factory() -> Dict[str, Any]:
+            nonlocal factory_ran
+            factory_ran = True
+            return _save_and_build_response()
+
+        try:
+            response_payload = dict(
+                _PLAN_IDEMPOTENCY_STORE.get_or_record(
+                    f"{effective_tenant}:{plan.idempotency_key}",
+                    plan.model_dump(exclude={"idempotency_key"}),
+                    _tracked_factory,
+                )
+            )
+        except IdempotencyConflictError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": IDEMPOTENCY_KEY_CONFLICT,
+                    "message": str(exc),
+                },
+            ) from exc
+
+        if not factory_ran:
+            response_payload["deduplicated"] = True
+            return response_payload
+    else:
+        response_payload = _save_and_build_response()
+
+    plan_id = response_payload["plan_id"]
 
     ui_hint = None
     canon_lower = canonical.lower()
@@ -569,12 +612,6 @@ async def submit_plan(
             "approval_result",
             {"tool": canonical, "decision": decision, "reason": reason, "plan_id": plan_id},
         )
-
-    response_payload: Dict[str, Any] = {
-        "plan_id": plan_id,
-        "decision": decision,
-        "reason": reason,
-    }
 
     try:
         from api.feature_flags import is_feature_enabled
