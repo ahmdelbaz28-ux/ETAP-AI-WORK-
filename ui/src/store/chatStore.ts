@@ -216,6 +216,14 @@ export interface ChatWorkspaceState {
   approvals: PendingApproval[];
   results: ResultEntry[];
   decisions: DecisionEntry[];
+  workflowRunId: string | null;
+  workflowSteps: Array<{
+    step_id: string;
+    action: string;
+    status: string;
+    requires_approval?: boolean;
+    pending_action_id?: string;
+  }>;
   selectedResultId: string | null;
   approvalsError: string | null;
   autoApprove: { enabled: boolean; loading: boolean; error: string | null };
@@ -234,6 +242,7 @@ export interface ChatWorkspaceState {
   setWsStatus: (status: WsConnectionStatus, error?: string | null) => void;
   sendMessage: (text: string) => Promise<boolean>;
   setStreamStatus: (status: ChatStreamStatus) => void;
+  restoreWorkflowRun: () => Promise<void>;
   refreshApprovals: () => Promise<void>;
   resolveApproval: (
     approvalId: string,
@@ -631,6 +640,8 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
   approvals: [],
   results: [],
   decisions: [],
+  workflowRunId: null,
+  workflowSteps: [],
   selectedResultId: null,
   approvalsError: null,
   autoApprove: initialAutoApprove(),
@@ -662,6 +673,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
   },
 
   connectSession: () => {
+    void get().restoreWorkflowRun();
     const { wsStatus } = get();
     if (wsStatus === "connected" || wsStatus === "connecting") return;
     if (typeof WebSocket === "undefined") {
@@ -787,7 +799,39 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
 
       armStreamTimeout();
       let acc = "";
-      for await (const delta of streamFromServerChat(history, controller.signal, get().projectId)) {
+      for await (const delta of streamFromServerChat(history, {
+        signal: controller.signal,
+        projectId: get().projectId,
+        activeRevision: get().activeRevision,
+        onRevisionUpdate: (rev) => {
+          get().setActiveRevision(rev);
+        },
+        onWorkflowStep: (step) => {
+          const stepId = String(step.step_id ?? "");
+          const action = String(step.action ?? "");
+          const status = String(step.status ?? "READY");
+          const runId = typeof step.run_id === "string" ? step.run_id : get().workflowRunId;
+          const pendingActionId =
+            typeof step.pending_action_id === "string" ? step.pending_action_id : undefined;
+          const existing = get().workflowSteps.filter((s) => s.step_id !== stepId);
+          set({
+            workflowRunId: runId,
+            workflowSteps: [
+              ...existing,
+              {
+                step_id: stepId,
+                action,
+                status,
+                requires_approval: Boolean(step.requires_approval),
+                pending_action_id: pendingActionId,
+              },
+            ],
+          });
+          if (status === "PENDING_APPROVAL") {
+            void get().refreshApprovals();
+          }
+        },
+      })) {
         armStreamTimeout();
         acc += delta;
         appendStreamDelta(acc, get, set);
@@ -997,6 +1041,39 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
         r.resultId === resultId ? { ...r, loading: false, error: message } : r,
       );
       set({ results: updated });
+    }
+  },
+
+  restoreWorkflowRun: async () => {
+    try {
+      const qs = new URLSearchParams({ session_id: get().sessionId });
+      if (get().projectId) qs.set("project_id", get().projectId!);
+      const res = await request<{
+        data?: {
+          run_id?: string;
+          active_revision?: string;
+          steps?: Array<{
+            step_id: string;
+            action: string;
+            status: string;
+            requires_approval?: boolean;
+            pending_action_id?: string;
+          }>;
+        } | null;
+      }>(`/api/v1/chat/runs/current?${qs.toString()}`);
+      const run = res?.data;
+      if (run) {
+        set({
+          workflowRunId: run.run_id ?? null,
+          workflowSteps: Array.isArray(run.steps) ? run.steps : [],
+          ...(run.active_revision ? { activeRevision: run.active_revision } : {}),
+        });
+        if ((run.steps ?? []).some((s) => s.status === "PENDING_APPROVAL")) {
+          void get().refreshApprovals();
+        }
+      }
+    } catch {
+      /* fail-closed: leave existing store state intact if offline */
     }
   },
 

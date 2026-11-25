@@ -171,6 +171,7 @@ class ChatStreamRequest(BaseModel):
     model: Optional[str] = Field(default=None, min_length=1, max_length=128)
     project_id: Optional[str] = Field(default=None, max_length=128)
     active_revision: Optional[str] = Field(default=None, max_length=64)
+    system_data: Optional[dict[str, Any]] = Field(default=None)
     max_tokens: Optional[int] = Field(default=None, ge=1, le=32_768)
     stop: Optional[List[Annotated[str, Field(min_length=1, max_length=256)]]] = Field(
         default=None,
@@ -856,7 +857,207 @@ async def _chat_event_stream(
         )
 
 
+async def _resolve_project_system_data(
+    project_id: Optional[str],
+    tenant_id: Optional[str],
+) -> Optional[dict[str, Any]]:
+    """Fetch persisted Project.system_config for tenant-scoped zero-guessing lookup."""
+    if not project_id:
+        return None
+    try:
+        from sqlalchemy import select
+        from api.database import async_session
+        from api.projects import Project
+
+        async with async_session() as db:
+            stmt = select(Project).where(Project.id == project_id)
+            if tenant_id:
+                stmt = stmt.where((Project.tenant_id == tenant_id) | (Project.tenant_id.is_(None)))
+            proj = (await db.execute(stmt)).scalar_one_or_none()
+            if proj is not None and isinstance(proj.system_config, dict):
+                return proj.system_config
+    except Exception as exc:
+        logger.debug("Project system_config lookup skipped: %s", exc)
+    return None
+
+
+async def _study_intent_event_stream(
+    *,
+    prompt: str,
+    context: Any,
+    study_type: str,
+    requires_approval: bool,
+    system_data: Optional[dict[str, Any]],
+) -> AsyncIterator[str]:
+    """Active Gate N3 SSE stream: disambiguation (Format B) or DAG orchestrator dispatch."""
+    import uuid as _uuid
+    from engine.unified_chat_core import (
+        AgentRunStore,
+        CompositeWorkflowDAG,
+        DAGStep,
+        dispatch_chat_to_orchestrator,
+        next_revision_label,
+        validate_study_inputs_zero_guessing,
+    )
+
+    disamb = validate_study_inputs_zero_guessing(study_type, system_data)
+    if disamb is not None:
+        yield _sse(
+            "disambiguation",
+            {
+                "type": "disambiguation",
+                "format": disamb.format,
+                "status": disamb.status,
+                "study_type": disamb.study_type,
+                "missing_fields": disamb.missing_fields,
+                "questions": disamb.questions,
+                "message": disamb.message,
+                "session_id": context.session_id,
+                "project_id": context.project_id,
+            },
+        )
+        yield _sse("token", {"delta": disamb.message})
+        yield _sse(
+            "done",
+            {
+                "session_id": context.session_id,
+                "provider": "unified_chat_core",
+                "disambiguation": True,
+                "active_revision": context.active_revision,
+            },
+        )
+        return
+
+    steps: list[DAGStep] = []
+    if requires_approval:
+        steps.append(
+            DAGStep(
+                step_id="s1",
+                action="load_flow",
+                depends_on=[],
+                requires_approval=False,
+                parameters={"system_data_keys": sorted((system_data or {}).keys())},
+            )
+        )
+        steps.append(
+            DAGStep(
+                step_id="s2",
+                action=study_type,
+                depends_on=["s1"],
+                requires_approval=True,
+                parameters={"project_id": context.project_id},
+            )
+        )
+    else:
+        steps.append(
+            DAGStep(
+                step_id="s1",
+                action=study_type,
+                depends_on=[],
+                requires_approval=False,
+                parameters={"project_id": context.project_id},
+            )
+        )
+
+    dag = CompositeWorkflowDAG(steps)
+    plan = dag.prepare_execution_plan(approved_steps=set())
+    run_id = str(_uuid.uuid4())
+    store = AgentRunStore()
+    step_map = {s.step_id: s for s in steps}
+
+    for entry in plan:
+        if entry["status"] == "PENDING_APPROVAL":
+            pending_id = await store.create_pending_approval_for_step(
+                context=context,
+                step=step_map[entry["step_id"]],
+            )
+            entry["pending_action_id"] = pending_id
+        yield _sse("workflow_step", {"type": "workflow_step", "run_id": run_id, **entry})
+
+    run_status = "PENDING_APPROVAL" if any(p["status"] == "PENDING_APPROVAL" for p in plan) else "READY"
+    await store.save_run(run_id=run_id, context=context, steps=plan, status=run_status)
+
+    summary_parts: list[str] = []
+    for entry in plan:
+        if entry["status"] == "READY":
+            dispatch_res = await dispatch_chat_to_orchestrator(
+                prompt=prompt,
+                context=context,
+                study_type=entry["action"],
+                system_data=system_data,
+            )
+            if dispatch_res.get("orchestrated"):
+                entry["status"] = "COMPLETED"
+                new_rev = next_revision_label(context.active_revision)
+                context.active_revision = new_rev
+                yield _sse(
+                    "workflow_step",
+                    {"type": "workflow_step", "run_id": run_id, **entry, "result": dispatch_res.get("result")},
+                )
+                yield _sse(
+                    "revision_update",
+                    {
+                        "type": "revision_update",
+                        "active_revision": new_rev,
+                        "project_id": context.project_id,
+                        "session_id": context.session_id,
+                        "status": "completed",
+                    },
+                )
+                summary_parts.append(
+                    f"Completed {entry['action']} (active revision: {new_rev})."
+                )
+            else:
+                entry["status"] = "BLOCKED"
+                yield _sse("workflow_step", {"type": "workflow_step", "run_id": run_id, **entry})
+                summary_parts.append(str(dispatch_res.get("reason") or "Study blocked."))
+        elif entry["status"] == "PENDING_APPROVAL":
+            summary_parts.append(
+                f"Step '{entry['action']}' halted at Dual-Control Gate (PENDING_APPROVAL, action_id={entry.get('pending_action_id')})."
+            )
+
+    final_status = (
+        "PENDING_APPROVAL"
+        if any(p["status"] == "PENDING_APPROVAL" for p in plan)
+        else ("BLOCKED" if any(p["status"] == "BLOCKED" for p in plan) else "COMPLETED")
+    )
+    await store.save_run(run_id=run_id, context=context, steps=plan, status=final_status)
+
+    yield _sse("token", {"delta": " ".join(summary_parts)})
+    yield _sse(
+        "done",
+        {
+            "session_id": context.session_id,
+            "provider": "unified_chat_core",
+            "run_id": run_id,
+            "active_revision": context.active_revision,
+            "status": final_status,
+        },
+    )
+
+
 # ─── Endpoint ──────────────────────────────────────────────────────────────
+@router.get(
+    "/runs/current",
+    summary="Restore latest CompositeWorkflowDAG run for session/project (Gate N3)",
+)
+async def get_current_workflow_run(
+    user: Annotated[CurrentUser, Depends(get_current_user_from_header)],
+    session_id: Optional[str] = None,
+    project_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Return the latest persisted AgentRunRecord for UI refresh & approval recovery."""
+    from engine.unified_chat_core import AgentRunStore
+
+    store = AgentRunStore()
+    run = await store.get_latest_run(
+        session_id=session_id,
+        project_id=project_id,
+        tenant_id=user.tenant_id or "default_tenant",
+    )
+    return {"success": True, "data": run}
+
+
 @router.post(
     "/stream",
     summary="Server-side LLM chat stream (SSE) — P4b",
@@ -878,16 +1079,18 @@ async def chat_stream_endpoint(
     """
     enforce_chat_rate_limit(user.user_id)
     # Gate N3: bind live UniversalSessionContext for ChiefEngineeringOrchestrator routing
-    from engine.unified_chat_core import UniversalSessionContext, dispatch_chat_to_orchestrator
+    from engine.unified_chat_core import (
+        UniversalSessionContext,
+        parse_chat_study_intent,
+    )
 
-    _n3_ctx = UniversalSessionContext(
+    n3_ctx = UniversalSessionContext(
         session_id=payload.session_id,
         tenant_id=user.tenant_id or "default_tenant",
         user_id=user.user_id,
         project_id=payload.project_id,
         active_revision=payload.active_revision or "Rev-0",
     )
-    _ = dispatch_chat_to_orchestrator  # bound for chat/voice orchestrator dispatch
 
     # Gate N1.2: sanitize user prompt messages at chat stream intake
     from security.prompt_shield import sanitize_prompt_input
@@ -899,6 +1102,34 @@ async def chat_stream_endpoint(
         )
         sanitized_messages.append(msg.model_copy(update={"content": clean_text}))
     payload = payload.model_copy(update={"messages": sanitized_messages})
+
+    # T-20.1: Active Intent Interceptor -> Zero-Guessing Disambiguation or Orchestrator Dispatch
+    last_user_msg = next(
+        (m.content for m in reversed(payload.messages) if m.role == "user"),
+        "",
+    )
+    intent = parse_chat_study_intent(last_user_msg)
+    if intent is not None:
+        resolved_system_data = (
+            payload.system_data
+            if payload.system_data is not None
+            else await _resolve_project_system_data(payload.project_id, n3_ctx.tenant_id)
+        )
+        return StreamingResponse(
+            _study_intent_event_stream(
+                prompt=last_user_msg,
+                context=n3_ctx,
+                study_type=intent.study_type,
+                requires_approval=intent.requires_approval,
+                system_data=resolved_system_data,
+            ),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     user_api_key = request.headers.get("x-user-llm-key", "").strip() or None
     user_provider = request.headers.get("x-user-llm-provider", "").strip().lower() or None

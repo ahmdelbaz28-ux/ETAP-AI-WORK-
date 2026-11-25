@@ -122,16 +122,16 @@ def _acquire_flags_lock():
 # ─── Defaults (loaded on first import or when DB file is missing) ────────
 DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
     "harmonic_analysis": {
-        "enabled": False,
-        "status": "beta",
-        "description": "Harmonic analysis (IEEE 519) - Beta fail-closed",
-        "rollout_percentage": 0,
+        "enabled": True,
+        "status": "ga",
+        "description": "Harmonic analysis (IEEE 519) - GA Phase 1 Activated",
+        "rollout_percentage": 100,
     },
     "motor_starting": {
-        "enabled": False,
-        "status": "beta",
-        "description": "Motor starting analysis (IEEE 399) - Beta fail-closed",
-        "rollout_percentage": 0,
+        "enabled": True,
+        "status": "ga",
+        "description": "Motor starting analysis (IEEE 399) - GA Phase 1 Activated",
+        "rollout_percentage": 100,
     },
     "transient_stability": {
         "enabled": False,
@@ -146,10 +146,10 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "rollout_percentage": 0,
     },
     "cable_sizing": {
-        "enabled": False,
-        "status": "beta",
-        "description": "Cable sizing per IEC 60364 (ampacity, derating, voltage drop) - Beta fail-closed",
-        "rollout_percentage": 0,
+        "enabled": True,
+        "status": "ga",
+        "description": "Cable sizing per IEC 60364 (ampacity, derating, voltage drop) - GA Phase 1 Activated",
+        "rollout_percentage": 100,
     },
     "earth_grid": {
         "enabled": False,
@@ -498,6 +498,10 @@ async def sync_feature_flags_from_db(session: AsyncSession) -> dict[str, dict[st
     snapshot = {r.key: r.to_dict() for r in records}
     _RUNTIME_FLAGS_SNAPSHOT = snapshot
     _FLAGS_INITIALIZED_FROM_DB = True
+    try:
+        _save_flags(snapshot)
+    except Exception as disk_err:
+        logger.debug("Skipped .feature-flags.json disk sync during DB sync: %s", disk_err)
     return copy.deepcopy(_RUNTIME_FLAGS_SNAPSHOT)
 
 

@@ -669,6 +669,7 @@ class StudyResult(_BaseSpecModel):
     )
     compliance_status: str | None = None
     compliance_disclaimer: str | None = None
+    disclaimer: str | None = None
 
     @model_validator(mode="before")
     @classmethod

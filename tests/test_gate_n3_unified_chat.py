@@ -73,3 +73,104 @@ async def test_dispatch_chat_to_orchestrator_zero_guessing_and_delegation():
     assert res["orchestrated"] is True
     assert res["active_revision"] == "Rev-3"
     assert res["result"]["converged"] is True
+
+
+def _build_chat_stream_test_client():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.chat_stream import router as chat_router
+    from api.dependencies import CurrentUser, get_current_user_from_header
+
+    app = FastAPI()
+    app.include_router(chat_router)
+    app.dependency_overrides[get_current_user_from_header] = lambda: CurrentUser(
+        user_id="eng-n3",
+        username="eng-n3",
+        email="eng-n3@etap.local",
+        tenant_id="tenant-n3",
+        role="engineer",
+    )
+    return TestClient(app)
+
+
+def test_chat_stream_intercepts_study_intent_dispatches_and_streams_revision():
+    client = _build_chat_stream_test_client()
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        new=AsyncMock(return_value={"status": "completed", "converged": True}),
+    ):
+        resp = client.post(
+            "/api/v1/chat/stream",
+            json={
+                "session_id": "sess-n3-live",
+                "project_id": "proj-n3-live",
+                "active_revision": "Rev-0",
+                "messages": [{"role": "user", "content": "Please run load flow on this grid"}],
+                "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+            },
+        )
+    assert resp.status_code == 200
+    body = resp.text
+    assert "event: workflow_step" in body
+    assert "event: revision_update" in body
+    assert '"active_revision": "Rev-1"' in body
+
+    # Verify persistent AgentRunStore restores the completed run & revision after refresh
+    restore = client.get(
+        "/api/v1/chat/runs/current",
+        params={"session_id": "sess-n3-live", "project_id": "proj-n3-live"},
+    )
+    assert restore.status_code == 200
+    run_data = restore.json()["data"]
+    assert run_data is not None
+    assert run_data["active_revision"] == "Rev-1"
+    assert run_data["status"] == "COMPLETED"
+    assert run_data["steps"][0]["status"] == "COMPLETED"
+
+
+def test_chat_stream_zero_guessing_returns_disambiguation_when_data_missing():
+    client = _build_chat_stream_test_client()
+    resp = client.post(
+        "/api/v1/chat/stream",
+        json={
+            "session_id": "sess-n3-missing",
+            "messages": [{"role": "user", "content": "احسب تيار القصر للشبكة"}],
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.text
+    assert "event: disambiguation" in body
+    assert '"format": "Format B"' in body
+    assert '"status": "INCOMPLETE"' in body
+
+
+def test_chat_stream_dual_control_persists_pending_approval_across_refresh():
+    client = _build_chat_stream_test_client()
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        new=AsyncMock(return_value={"status": "completed", "converged": True}),
+    ):
+        resp = client.post(
+            "/api/v1/chat/stream",
+            json={
+                "session_id": "sess-n3-dc",
+                "project_id": "proj-n3-dc",
+                "active_revision": "Rev-2",
+                "messages": [{"role": "user", "content": "Please draw in etap after check"}],
+                "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+            },
+        )
+    assert resp.status_code == 200
+    assert "PENDING_APPROVAL" in resp.text
+
+    restore = client.get(
+        "/api/v1/chat/runs/current",
+        params={"session_id": "sess-n3-dc", "project_id": "proj-n3-dc"},
+    )
+    assert restore.status_code == 200
+    run_data = restore.json()["data"]
+    assert run_data["status"] == "PENDING_APPROVAL"
+    pending_steps = [s for s in run_data["steps"] if s["status"] == "PENDING_APPROVAL"]
+    assert len(pending_steps) == 1
+    assert pending_steps[0].get("pending_action_id")
