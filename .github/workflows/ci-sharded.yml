@@ -1,0 +1,35 @@
+# Draft Sharded CI Workflow for Option 2 (O-2) — Gate T-B1.2
+# STATUS: INACTIVE DRAFT (workflow_dispatch only; no push/PR triggers until owner O-2 authorization)
+name: CI Sharded Pytest (Option 2 Draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      timeout_seconds:
+        description: "Per-test timeout in seconds"
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+
+jobs:
+  pytest-sharded:
+    name: Pytest Shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies (uv)
+        run: |
+          pip install uv
+          uv sync --dev
+      - name: Run pytest shard ${{ matrix.shard }}/4
+        run: |
+          uv run pytest --splits 4 --group ${{ matrix.shard }} --timeout=${{ github.event.inputs.timeout_seconds }} -q --tb=short tests
