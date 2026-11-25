@@ -284,7 +284,15 @@ async def platform_info(request: Request) -> Dict[str, object]:
     - Unauthenticated: {name, version, status} only
     - Authenticated (Bearer token or API key present): full payload
     """
-    from api.shared_handlers import AGENT_COUNT, AGENTS, SUPPORTED_STANDARDS
+    from api.shared_handlers import AGENT_COUNT, AGENTS, SUPPORTED_STANDARDS, rate_limiter
+
+    client_ip = request.client.host if request.client else "unknown"
+    if not rate_limiter.is_allowed(f"info:{client_ip}"):
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded for /info"},
+            headers={"Retry-After": str(getattr(rate_limiter, "window", 60))},
+        )
 
     # Minimal public payload (always returned)
     public_payload: Dict[str, object] = {

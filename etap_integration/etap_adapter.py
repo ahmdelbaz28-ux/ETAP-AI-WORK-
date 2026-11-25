@@ -61,6 +61,12 @@ class ETAPAdapter(ABC):
         """Check if ETAP provider is available."""
         pass
 
+    def availability_status(self):
+        """Return 3-state AvailabilityStatus for this adapter."""
+        from .etap_availability import AvailabilityStatus
+
+        return AvailabilityStatus.AVAILABLE if self.is_available() else AvailabilityStatus.UNAVAILABLE
+
     @abstractmethod
     def execute_study(
         self,
@@ -106,6 +112,16 @@ class ETAPProviderAdapter(ETAPAdapter):
     def is_available(self) -> bool:
         """Check if ETAP provider is available."""
         return self._available
+
+    def availability_status(self):
+        """Delegate 3-state AvailabilityStatus to underlying IEtapProvider when present."""
+        from .etap_availability import AvailabilityStatus
+
+        if not self.use_etap or self._provider is None:
+            return AvailabilityStatus.UNAVAILABLE
+        if hasattr(self._provider, "availability_status"):
+            return self._provider.availability_status()
+        return AvailabilityStatus.AVAILABLE if self._available else AvailabilityStatus.UNAVAILABLE
 
     def execute_study(
         self,

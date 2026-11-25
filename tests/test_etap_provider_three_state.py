@@ -136,3 +136,39 @@ class TestProbeRemoteHttpAvailability:
             probe_remote_http_availability("http://etap-worker:8080/")
 
         assert captured.get("url") == "http://etap-worker:8080/health"
+
+
+# ---------------------------------------------------------------------------
+# Provider & Registry 3-state integration (RestEtapProvider, ETAPAdapter, CapabilityRegistry)
+# ---------------------------------------------------------------------------
+
+
+class TestProviderAndRegistryThreeState:
+    def test_rest_provider_unavailable_without_client(self):
+        from etap_integration.etap_provider import RestEtapProvider
+
+        with patch.dict("os.environ", {"USE_ETAP": "false"}):
+            prov = RestEtapProvider()
+        assert prov.availability_status() == AvailabilityStatus.UNAVAILABLE
+
+    def test_rest_provider_available_with_client_and_enabled(self):
+        from etap_integration.etap_provider import RestEtapProvider
+
+        with patch.dict("os.environ", {"USE_ETAP": "true"}):
+            prov = RestEtapProvider(client=MagicMock())
+        assert prov.availability_status() == AvailabilityStatus.AVAILABLE
+
+    def test_capability_registry_consumes_availability_status(self):
+        from engine.capability_registry import get_capability_registry
+
+        reg = get_capability_registry()
+        mock_prov = MagicMock()
+        mock_prov.availability_status.return_value = AvailabilityStatus.UNKNOWN
+        with patch("etap_integration.etap_provider.get_etap_provider", return_value=mock_prov):
+            assert reg.get_etap_availability_status() == "unknown"
+            assert reg.is_etap_integration_available() is False
+
+        mock_prov.availability_status.return_value = AvailabilityStatus.AVAILABLE
+        with patch("etap_integration.etap_provider.get_etap_provider", return_value=mock_prov):
+            assert reg.get_etap_availability_status() == "available"
+            assert reg.is_etap_integration_available() is True

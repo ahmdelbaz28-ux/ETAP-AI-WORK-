@@ -340,6 +340,23 @@ class CapabilityRegistry:
         )
         return dict.fromkeys(supported_studies, ETAPExecutionAgent)
 
+    def get_etap_availability_status(self) -> str:
+        """Consume 3-state AvailabilityStatus from etap_integration provider.
+
+        Never advertises ETAP-integration as 'available' unless the live
+        provider probe confirms AvailabilityStatus.AVAILABLE.
+        """
+        try:
+            from etap_integration.etap_provider import get_etap_provider
+
+            return get_etap_provider().availability_status().value
+        except Exception:
+            return "unknown"
+
+    def is_etap_integration_available(self) -> bool:
+        """Return True ONLY when ETAP provider reports AvailabilityStatus.AVAILABLE."""
+        return self.get_etap_availability_status() == "available"
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Factory & Built-in Canonical Population
