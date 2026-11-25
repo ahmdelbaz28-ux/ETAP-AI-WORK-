@@ -869,7 +869,8 @@ class TestSupportedStudyTypes:
                 "system": _MINI_SYSTEM,
             },
         )
-        assert resp.status_code in (200, 400)  # accepted but may be unsupported
+        # 403 when feature flag for motor_starting is disabled (intentional design — flag-gated PRODUCTION cap)
+        assert resp.status_code in (200, 400, 403)  # accepted, unsupported, or flag-gated
 
     async def test_harmonic_analysis(self, client):
         """harmonic_analysis requires a system model."""
@@ -880,7 +881,8 @@ class TestSupportedStudyTypes:
                 "system": _MINI_SYSTEM,
             },
         )
-        assert resp.status_code in (200, 400)  # accepted but may be unsupported
+        # 403 when feature flag for harmonic_analysis is disabled (intentional design — flag-gated PRODUCTION cap)
+        assert resp.status_code in (200, 400, 403)  # accepted, unsupported, or flag-gated
 
     async def test_optimal_power_flow(self, client):
         """optimal_power_flow requires a system model."""
@@ -891,7 +893,8 @@ class TestSupportedStudyTypes:
                 "system": _MINI_SYSTEM,
             },
         )
-        assert resp.status_code in (200, 400)
+        # 403 when feature flag for optimal_power_flow is disabled (intentional design — flag-gated PRODUCTION cap)
+        assert resp.status_code in (200, 400, 403)
 
     # --- ETAP-prefixed study types (pass validation; may fail at execution) ---
 
@@ -956,8 +959,10 @@ class TestSupportedStudyTypes:
     async def test_unsupported_study_type_returns_422(self, client, invalid_type):
         """Study types not in the validator's allowed set should return 422, while policy-gated capabilities fail with 403."""
         resp = await client.post("/api/v1/studies/run", json={"study_type": invalid_type})
-        if invalid_type == "scada":
-            # 'scada' is recognized in _ALLOWED_STUDY_TYPES but fails closed at the execution policy/role gate
+        if invalid_type in ("scada", "cable_sizing", "earth_grid", "battery_storage"):
+            # These are recognized by the system but fail closed at the execution policy/feature-flag gate.
+            # cable_sizing, earth_grid, battery_storage: PRODUCTION-lifecycle, flag-gated (rollout=0%) → 403
+            # scada: recognized in _ALLOWED_STUDY_TYPES but policy-gated → 403
             assert resp.status_code == 403
         else:
             assert resp.status_code == 422
