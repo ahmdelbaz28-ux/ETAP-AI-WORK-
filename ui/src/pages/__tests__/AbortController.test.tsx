@@ -26,12 +26,16 @@ vi.mock("../../lib/api", () => ({
   fetchAgents: (...args: unknown[]) => mockFetchAgents(...args),
 }));
 
-vi.mock("../../lib/llm-chat", () => ({
-  chatWithLLM: (...args: unknown[]) => mockChatWithLLM(...args),
-  chatWithLLMStream: (...args: unknown[]) => mockChatWithLLMStream(...args),
-  getActiveProvider: (...args: unknown[]) => mockGetActiveProvider(...args),
-  getConfiguredProviders: (...args: unknown[]) => mockGetConfiguredProviders(...args),
-}));
+vi.mock("../../lib/llm-chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/llm-chat")>();
+  return {
+    ...actual,
+    chatWithLLM: (...args: unknown[]) => mockChatWithLLM(...args),
+    chatWithLLMStream: (...args: unknown[]) => mockChatWithLLMStream(...args),
+    getActiveProvider: (...args: unknown[]) => mockGetActiveProvider(...args),
+    getConfiguredProviders: (...args: unknown[]) => mockGetConfiguredProviders(...args),
+  };
+});
 
 vi.mock("framer-motion", () => ({
   motion: {
