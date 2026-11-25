@@ -427,3 +427,50 @@ class TestDispatchContractAndApprovals:
             await dispatch_desktop_command(agent_spoof_user, current_user=planner_session)
         assert exc_planner2.value.status_code == 403
         assert "PLANNER_FORBIDDEN" in str(exc_planner2.value.detail)
+
+    def test_atomic_approval_concurrency_and_release_on_failure(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from fastapi import HTTPException
+        from api.cad_bim_routes import (
+            register_desktop_approval,
+            release_desktop_approval,
+            validate_and_consume_desktop_approval,
+        )
+
+        rec = register_desktop_approval(
+            issued_by="admin-conc",
+            issued_by_role="admin",
+            approved_for_tenant="t-conc",
+            action="open_document",
+            payload={"path": "conc.dwg"},
+        )
+
+        def _try_consume():
+            try:
+                validate_and_consume_desktop_approval(
+                    rec.id,
+                    tenant_id="t-conc",
+                    action="open_document",
+                    payload={"path": "conc.dwg"},
+                    executor_user_id="eng-conc",
+                )
+                return "RESERVED"
+            except HTTPException as exc:
+                return f"REJECTED:{exc.status_code}:{exc.detail}"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            r1, r2 = pool.submit(_try_consume).result(), pool.submit(_try_consume).result()
+
+        outcomes = sorted([r1, r2])
+        assert outcomes == ["REJECTED:403:APPROVAL_ALREADY_USED", "RESERVED"]
+
+        # Release on dispatch failure allows legitimate retry
+        release_desktop_approval(rec.id)
+        retried = validate_and_consume_desktop_approval(
+            rec.id,
+            tenant_id="t-conc",
+            action="open_document",
+            payload={"path": "conc.dwg"},
+            executor_user_id="eng-conc",
+        )
+        assert retried.consumed_at is not None

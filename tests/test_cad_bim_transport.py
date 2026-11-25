@@ -233,3 +233,32 @@ async def test_wss_gateway_envelope_validation_and_offline_fallback():
         )
     assert "No active desktop agent connected" in str(exc_info.value)
     assert "AutoCAD" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_wss_gateway_rejects_fake_envelope_approval_id_without_server_validation(monkeypatch):
+    """Gate T-A4 (F-17.5): envelope.approval_id='fake' without has_valid_approval=True -> APPROVAL_REQUIRED."""
+    from cad_bim.contracts.command_registry import CommandContractError, load_command_registry
+
+    real_reg = load_command_registry()
+    patched_reg = {
+        **real_reg,
+        "commands": {
+            **real_reg["commands"],
+            "open_document": {**real_reg["commands"]["open_document"], "implemented": True},
+        },
+    }
+    monkeypatch.setattr("cad_bim.contracts.command_registry.load_command_registry", lambda: patched_reg)
+
+    gw = WssGateway()
+    env = DesktopCommandEnvelope(
+        protocol_version="1.0",
+        command_id="cmd_fake_apr",
+        study_run_id="study_1",
+        target_software="AutoCAD",
+        action="open_document",
+        idempotency_key="idemp_fake_apr",
+        approval_id="fake",
+    )
+    with pytest.raises(CommandContractError, match="APPROVAL_REQUIRED"):
+        await gw.dispatch_command("t1", env, has_valid_approval=False)

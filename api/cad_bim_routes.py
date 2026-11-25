@@ -380,7 +380,7 @@ def register_desktop_approval(
     return rec
 
 
-def validate_desktop_approval(
+def validate_and_consume_desktop_approval(
     approval_id: Optional[str],
     *,
     tenant_id: str,
@@ -388,7 +388,13 @@ def validate_desktop_approval(
     payload: dict[str, Any],
     executor_user_id: Optional[str] = None,
 ) -> ApprovalRecord:
-    """Verify ApprovalRecord matches action, tenant, payload SHA-256, expiry, consume-once, and maker-checker."""
+    """Atomically validate AND reserve/consume an ApprovalRecord in one critical section (Gate T-A2).
+
+    Prevents TOCTOU concurrent replay by setting ``consumed_at`` under ``_APPROVAL_LOCK``
+    before dispatch. If dispatch fails (``CommandContractError`` / ``ConnectionError`` /
+    ``TimeoutError``), callers MUST invoke ``release_desktop_approval(approval_id)`` so
+    legitimate retries remain possible.
+    """
     import datetime
     from cad_bim.truth.integrity_gate import compute_sha256
 
@@ -419,20 +425,30 @@ def validate_desktop_approval(
             logger.warning("DESKTOP_APPROVAL_REJECTED reason=MAKER_CHECKER_VIOLATION id=%s user=%s", approval_id, executor_user_id)
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MAKER_CHECKER_VIOLATION: Approver cannot execute own approval.")
 
-        logger.info("DESKTOP_APPROVAL_ACCEPTED id=%s action=%s tenant=%s", approval_id, action, tenant_id)
-        return rec
+        consumed_rec = rec.model_copy(update={"consumed_at": now.isoformat()})
+        _DESKTOP_APPROVALS[approval_id] = consumed_rec
+        logger.info("DESKTOP_APPROVAL_RESERVED id=%s action=%s tenant=%s", approval_id, action, tenant_id)
+        return consumed_rec
+
+
+def release_desktop_approval(approval_id: Optional[str]) -> None:
+    """Release an atomic approval reservation when dispatch fails before completion."""
+    if not approval_id:
+        return
+    with _APPROVAL_LOCK:
+        rec = _DESKTOP_APPROVALS.get(approval_id)
+        if rec is not None and rec.consumed_at is not None:
+            _DESKTOP_APPROVALS[approval_id] = rec.model_copy(update={"consumed_at": None})
+            logger.info("DESKTOP_APPROVAL_RELEASED id=%s", approval_id)
+
+
+# Backward-compat aliases for existing callers/tests
+validate_desktop_approval = validate_and_consume_desktop_approval
 
 
 def consume_desktop_approval(approval_id: str) -> None:
-    """Mark an ApprovalRecord as consumed (consume-once) after successful dispatch."""
-    import datetime
-
-    with _APPROVAL_LOCK:
-        rec = _DESKTOP_APPROVALS.get(approval_id)
-        if rec is not None and rec.consumed_at is None:
-            _DESKTOP_APPROVALS[approval_id] = rec.model_copy(
-                update={"consumed_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-            )
+    """No-op compatibility helper; reservation is now atomic inside validate_and_consume_desktop_approval."""
+    _ = approval_id
 
 
 def derive_server_source_kind(current_user: Any, client_claimed_source: Optional[str] = None) -> str:
@@ -499,7 +515,7 @@ async def dispatch_desktop_command(
 
     has_valid_approval = False
     if spec and spec.get("requires_approval", False):
-        validate_desktop_approval(
+        validate_and_consume_desktop_approval(
             envelope.approval_id,
             tenant_id=tenant_id,
             action=envelope.action,
@@ -516,17 +532,21 @@ async def dispatch_desktop_command(
             timeout_seconds=20.0,
             has_valid_approval=has_valid_approval,
         )
-        if has_valid_approval and envelope.approval_id:
-            consume_desktop_approval(envelope.approval_id)
         return response
     except CommandContractError as cce:
+        if has_valid_approval:
+            release_desktop_approval(envelope.approval_id)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(cce)) from cce
     except ConnectionError as ce:
+        if has_valid_approval:
+            release_desktop_approval(envelope.approval_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Desktop agent offline: {str(ce)}. Please use the Cloud DXF export fallback.",
         ) from ce
     except TimeoutError as te:
+        if has_valid_approval:
+            release_desktop_approval(envelope.approval_id)
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail=f"Desktop agent response timeout: {str(te)}",
@@ -559,11 +579,14 @@ async def generate_bim_payload(
     study_run_id: str,
     payload: ExportFromStudyPayload,
     standard: str = Query("IEC", description="IEC or NEC"),
+    acknowledge_stale: bool = Query(False, description="Explicitly acknowledge stale/incomplete study data"),
     current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
 ) -> BimSyncPayload:
     """Construct 3D BIM payload from study dictionary with automated conduit sizing."""
+    from cad_bim.autocad.sld_translator import STAMP_VERIFIED
+
     try:
-        return bim_sync_service.translate_study_to_bim(
+        bim_payload = bim_sync_service.translate_study_to_bim(
             study_run_id=study_run_id,
             study_data=payload.study_data,
             project_name=payload.project_name,
@@ -575,6 +598,26 @@ async def generate_bim_payload(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"BIM synchronization payload generation failed: {str(e)}",
         ) from e
+
+    if bim_payload.verification_stamp != STAMP_VERIFIED:
+        if not acknowledge_stale:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "STALE_STUDY_REQUIRES_RECOMPUTATION",
+                    "verification_stamp": bim_payload.verification_stamp,
+                    "data_gaps": bim_payload.data_gaps,
+                    "invalidated_reasons": bim_payload.metadata.get("invalidated_reasons", []),
+                },
+            )
+        logger.warning(
+            "STALE_STUDY_ACKNOWLEDGED study_run_id=%s user=%s stamp=%s",
+            study_run_id,
+            getattr(current_user, "user_id", None),
+            bim_payload.verification_stamp,
+        )
+
+    return bim_payload
 
 
 # ============================================================================
