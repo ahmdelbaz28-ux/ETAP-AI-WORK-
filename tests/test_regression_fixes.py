@@ -89,7 +89,14 @@ class TestAgentCountConsistency:
         assert r.json()["agents"] == AGENT_COUNT
 
     def test_info_endpoint_reports_correct_count(self, hf_app_client):
-        r = hf_app_client.get("/api/v1/info")
+        # Unauthenticated /api/v1/info returns restricted payload without agents count (Track C.3)
+        # Override client-level X-API-Key header to simulate an unauthenticated caller.
+        r_anon = hf_app_client.get("/api/v1/info", headers={"X-API-Key": ""})
+        assert r_anon.status_code == 200
+        assert "agents" not in r_anon.json()
+
+        # Authenticated /api/v1/info returns full payload including AGENT_COUNT
+        r = hf_app_client.get("/api/v1/info", headers={"Authorization": "Bearer test-token"})
         assert r.status_code == 200
         from api.shared_handlers import AGENT_COUNT
 

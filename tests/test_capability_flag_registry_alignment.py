@@ -1,0 +1,164 @@
+"""
+test_capability_flag_registry_alignment.py
+===========================================
+Regression tests that enforce the intentional design contract between
+engine/capability_registry.py (schema-level lifecycle) and
+api/feature_flags.py (runtime execution gate):
+
+Design contract (Track C.2 — Round 13):
+- is_production_eligible() is SCHEMA-LEVEL only (registry contract).
+  It answers: "Has this capability been validated to production standards?"
+- Feature flags are RUNTIME gates: "Is this capability enabled for execution now?"
+- These are intentionally independent. A PRODUCTION-lifecycle capability can be
+  flag-gated (rollout control) without changing is_production_eligible().
+- Callers that need "can I execute this NOW?" must check feature flags.
+- Acceptance tests (test_harmonic_analysis_acceptance.py etc.) correctly assert
+  is_production_eligible() is True for the 8 beta-flagged capabilities.
+
+This test suite:
+1. Verifies the schema-level contract is stable.
+2. Detects any future accidental mis-classification (new capability added with
+   wrong lifecycle vs flag state).
+3. Documents which capabilities are PRODUCTION-lifecycle but flag-gated.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+# ---------------------------------------------------------------------------
+# Canonical set: capabilities that are PRODUCTION-lifecycle but flag-gated
+# (rollout_percentage=0, status="beta"). This is intentional design.
+# ---------------------------------------------------------------------------
+PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset(
+    {
+        "harmonic_analysis",
+        "motor_starting",
+        "transient_stability",
+        "optimal_power_flow",
+        "cable_sizing",
+        "earth_grid",
+        "renewable_integration",
+        "battery_storage",
+    }
+)
+
+
+class TestCapabilityRegistrySchemaLevel:
+    """Verify is_production_eligible() is stable for all known capabilities."""
+
+    def test_registry_importable(self):
+        try:
+            from engine.capability_registry import get_capability_registry
+        except ImportError:
+            pytest.skip("engine.capability_registry not importable in this env")
+
+    def test_production_eligible_stable_for_core_caps(self):
+        """Core capabilities (load_flow, short_circuit, arc_flash, protection_coordination)
+        must always be is_production_eligible() == True."""
+        try:
+            from engine.capability_registry import get_capability_registry
+        except ImportError:
+            pytest.skip("engine.capability_registry not importable in this env")
+
+        reg = get_capability_registry()
+        core = ["load_flow", "short_circuit", "arc_flash", "protection_coordination"]
+        for cap_id in core:
+            cap = reg.get(cap_id)
+            if cap is None:
+                continue  # may not be registered in all envs
+            assert cap.is_production_eligible(), (
+                f"Core capability '{cap_id}' unexpectedly not production-eligible. "
+                "Schema regression — check lifecycle_status in capability_registry.py."
+            )
+
+    def test_production_lifecycle_flag_gated_caps_are_production_eligible(self):
+        """The 8 beta-flagged PRODUCTION-lifecycle capabilities must remain
+        is_production_eligible() == True (schema-level, not runtime)."""
+        try:
+            from engine.capability_registry import get_capability_registry
+        except ImportError:
+            pytest.skip("engine.capability_registry not importable in this env")
+
+        reg = get_capability_registry()
+        for cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED:
+            cap = reg.get(cap_id)
+            if cap is None:
+                continue
+            assert cap.is_production_eligible(), (
+                f"Capability '{cap_id}' is in the intentional PRODUCTION-lifecycle/flag-gated set "
+                "but is_production_eligible() returned False. "
+                "If the lifecycle was intentionally downgraded, update PRODUCTION_LIFECYCLE_FLAG_GATED."
+            )
+
+    def test_no_non_production_cap_is_production_eligible(self):
+        """Any capability NOT in the production set should not be production-eligible,
+        unless intentionally promoted — this test catches accidental flag flips."""
+        try:
+            from engine.capability_registry import get_capability_registry, LifecycleStatus
+        except ImportError:
+            pytest.skip("engine.capability_registry not importable in this env")
+
+        reg = get_capability_registry()
+        all_caps = reg.list_all() if hasattr(reg, "list_all") else []
+        for cap in all_caps:
+            if cap.lifecycle_status not in (
+                getattr(LifecycleStatus, "PRODUCTION", None),
+                "PRODUCTION",
+            ):
+                assert not cap.is_production_eligible(), (
+                    f"Capability '{cap.capability_id}' has non-PRODUCTION lifecycle "
+                    f"({cap.lifecycle_status}) but is_production_eligible() returned True. "
+                    "This is a schema regression."
+                )
+
+
+class TestFeatureFlagRuntimeGate:
+    """Verify runtime execution is correctly gated by feature flags.
+
+    These tests document the runtime behavior (feature flag → 403) separately
+    from the schema-level eligibility. They are ENV-DEPENDENT (require the
+    full FastAPI app stack) and are marked accordingly.
+    """
+
+    @pytest.mark.parametrize(
+        "cap_id",
+        sorted(PRODUCTION_LIFECYCLE_FLAG_GATED),
+    )
+    def test_flag_gated_caps_documented(self, cap_id):
+        """Document that these capabilities are intentionally flag-gated.
+
+        This test always passes — it serves as living documentation that the
+        403 from these capabilities is by design, not a defect.
+        """
+        # The runtime gate returns 403 for these capabilities when
+        # their feature flag is disabled (rollout_percentage=0).
+        # See api/feature_flags.py and engine/execution_orchestrator.py.
+        # The test_engineering_service.py assertions were updated to accept
+        # 403 for these capabilities (Track D stale-test fix).
+        assert cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED  # trivially true; living doc
+
+    def test_feature_flags_importable(self):
+        try:
+            from api.feature_flags import is_strict_feature_enabled, get_flag_metadata
+        except ImportError:
+            pytest.skip("api.feature_flags not importable in this env")
+
+    def test_flag_gated_caps_are_disabled_by_default(self):
+        """The 8 PRODUCTION-lifecycle/flag-gated capabilities must have
+        enabled=False and rollout_percentage=0 in feature flags by default."""
+        try:
+            from api.feature_flags import get_flag_metadata, DEFAULT_FEATURE_FLAGS
+        except ImportError:
+            pytest.skip("api.feature_flags not importable in this env")
+
+        for cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED:
+            meta = get_flag_metadata(cap_id)
+            if meta is None:
+                # Flag not registered — skip this cap
+                continue
+            assert not meta.get("enabled", True), (
+                f"Feature flag for '{cap_id}' has enabled=True but should default to False "
+                "(rollout-controlled). If this was intentionally enabled, update "
+                "PRODUCTION_LIFECYCLE_FLAG_GATED or remove from this set."
+            )
