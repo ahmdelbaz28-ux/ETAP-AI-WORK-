@@ -44,11 +44,15 @@ class BimSyncService:
         bus_coords: dict[str, list[float]] = {}
         bus_idx = 0
 
-        # 1. Synthesize Switchgear / Bus Elements
+        # 1. Synthesize Switchgear / Bus Elements (no silent 11.0 kV fallback)
         for bus in buses:
             b_id = str(bus.get("bus_id") or bus.get("id") or f"BUS-{bus_idx+1}")
             b_name = str(bus.get("name") or b_id)
-            v_kv = float(bus.get("voltage_kv") or bus.get("base_kv") or 11.0)
+            raw_v = bus.get("voltage_kv") if bus.get("voltage_kv") is not None else bus.get("base_kv")
+            if raw_v is None:
+                logger.warning("Skipping bus %s in BIM sync: INSUFFICIENT_DATA:voltage_kv", b_id)
+                continue
+            v_kv = float(raw_v)
 
             # Spatial layout: arrange along X-axis with 5m spacing, 1.2m elevation
             x_m = float(bus.get("x") or (bus_idx * 6.0))
@@ -76,12 +80,16 @@ class BimSyncService:
             )
             bus_idx += 1
 
-        # 2. Synthesize Transformers
+        # 2. Synthesize Transformers (no silent 2.5 MVA fallback)
         for idx, tx in enumerate(transformers):
             tx_id = str(tx.get("transformer_id") or tx.get("id") or f"TX-{idx+1}")
             from_b = str(tx.get("from_bus") or tx.get("bus1") or "")
             to_b = str(tx.get("to_bus") or tx.get("bus2") or "")
-            mva = float(tx.get("rating_mva") or 2.5)
+            raw_mva = tx.get("rating_mva")
+            if raw_mva is None or not from_b or not to_b:
+                logger.warning("Skipping transformer %s in BIM sync: INSUFFICIENT_DATA", tx_id)
+                continue
+            mva = float(raw_mva)
 
             # Position transformer between buses if known, else offset
             start_coord = bus_coords.get(from_b, [idx * 8.0, 4.0, 0.0])
@@ -105,12 +113,16 @@ class BimSyncService:
                 )
             )
 
-        # 3. Synthesize Branch Feeder Conduits with Automated Sizing
+        # 3. Synthesize Branch Feeder Conduits with Automated Sizing (no silent 120.0 A fallback)
         for idx, br in enumerate(branches):
             br_id = str(br.get("branch_id") or br.get("id") or f"FEEDER-{idx+1}")
             from_b = str(br.get("from_bus") or br.get("from") or "")
             to_b = str(br.get("to_bus") or br.get("to") or "")
-            current_a = float(br.get("current_a") or br.get("loading_a") or 120.0)
+            raw_cur = br.get("current_a") if br.get("current_a") is not None else br.get("loading_a")
+            if raw_cur is None or not from_b or not to_b:
+                logger.warning("Skipping branch %s in BIM sync: INSUFFICIENT_DATA", br_id)
+                continue
+            current_a = float(raw_cur)
 
             start_pt = bus_coords.get(from_b, [0.0, 0.0, 1.2])
             end_pt = bus_coords.get(to_b, [10.0, 0.0, 1.2])

@@ -1105,11 +1105,14 @@ async def _cad_bim_export_executor(
         designed_by=user_id,
     )
     gen = DxfCloudGenerator(dxf_version=str(args.get("dxf_version") or "R2018"))
-    dxf_bytes = gen.generate_sld_dxf(sld_req)
+    dxf_bytes, dxf_meta = gen.generate_sld_dxf_with_metadata(sld_req)
     preview_png_bytes = ServerPreviewRenderer.render_dxf_to_png(dxf_bytes)
+
+    import json as _json
 
     dxf_filename = f"sld_{study_run_id}.dxf"
     png_filename = f"preview_{study_run_id}.png"
+    recon_filename = f"reconciliation_{study_run_id}.json"
 
     dxf_key, dxf_url = await storage_service.save_artifact(
         caller_tenant, study_run_id, dxf_filename, dxf_bytes, "application/dxf"
@@ -1117,11 +1120,23 @@ async def _cad_bim_export_executor(
     png_key, png_url = await storage_service.save_artifact(
         caller_tenant, study_run_id, png_filename, preview_png_bytes, "image/png"
     )
+    recon_key, recon_url = await storage_service.save_artifact(
+        caller_tenant,
+        study_run_id,
+        recon_filename,
+        _json.dumps(dxf_meta["reconciliation"], indent=2).encode("utf-8"),
+        "application/json",
+    )
 
     is_study_bound = bool(args.get("study_run_id") or args.get("study_id"))
+    stamp_status = (
+        "INCOMPLETE_DATA_GAPS"
+        if sld_req.data_gaps
+        else ("PRELIMINARY_ASSUMPTIONS" if sld_req.assumptions else "AUTHORITATIVE_CAD_BIM")
+    )
     return {
         "status": "completed",
-        "authoritative": True,
+        "authoritative": not bool(sld_req.data_gaps),
         "advisory": False,
         "execution_mode": "canonical_orchestrator",
         "capability_id": "CAD_SLD_DXF_EXPORT",
@@ -1131,18 +1146,27 @@ async def _cad_bim_export_executor(
         "is_study_bound": is_study_bound,
         "dxf_url": dxf_url,
         "preview_url": png_url,
+        "reconciliation_url": recon_url,
         "dxf_key": dxf_key,
         "preview_key": png_key,
+        "reconciliation_key": recon_key,
         "title_block": sld_req.title_block.model_dump(),
+        "entity_count": dxf_meta["entity_count"],
+        "feeder_id_rendered": dxf_meta["feeder_id_rendered"],
+        "reconciliation": dxf_meta["reconciliation"],
+        "is_empty_study": sld_req.is_empty_study,
+        "data_gaps": sld_req.data_gaps,
+        "assumptions": sld_req.assumptions,
         "verification_stamp": {
             "standard": "IEC 60617 / ANSI Y32.2",
-            "status": "AUTHORITATIVE_CAD_BIM",
+            "status": stamp_status,
+            "label": dxf_meta["verification_stamp"],
             "durable_storage": "DB_BLOB",
             "dxf_version": gen.dxf_version,
         },
         "summary": (
-            f"Authoritative Single-Line Diagram DXF generated for study {study_run_id} "
-            f"with verified Title Block and preview image."
+            f"Single-Line Diagram DXF generated for study {study_run_id} "
+            f"[{dxf_meta['verification_stamp']}]."
         ),
     }
 

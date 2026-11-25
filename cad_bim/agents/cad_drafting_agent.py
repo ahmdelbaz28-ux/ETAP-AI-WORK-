@@ -53,10 +53,10 @@ class CadDraftingAgent(BaseAgent):
                     designed_by="AhmedETAP CAD Specialist",
                 )
 
-                # 2. Generate DXF drawing
+                # 2. Generate DXF drawing with reconciliation metadata
                 dxf_version = params.get("dxf_version", "R2018")
                 gen = DxfCloudGenerator(dxf_version=dxf_version)
-                dxf_bytes = gen.generate_sld_dxf(sld_req)
+                dxf_bytes, dxf_meta = gen.generate_sld_dxf_with_metadata(sld_req)
 
                 # 3. Render server preview PNG
                 preview_png_bytes = ServerPreviewRenderer.render_dxf_to_png(dxf_bytes)
@@ -74,7 +74,13 @@ class CadDraftingAgent(BaseAgent):
                         "buses_drawn": len(sld_req.buses),
                         "transformers_drawn": len(sld_req.transformers),
                         "branches_drawn": len(sld_req.branches),
-                        "verification_stamp": sld_req.title_block.verification_stamp if sld_req.title_block else "AhmedETAP Verified Study",
+                        "is_empty_study": sld_req.is_empty_study,
+                        "data_gaps": sld_req.data_gaps,
+                        "assumptions": sld_req.assumptions,
+                        "entity_count": dxf_meta["entity_count"],
+                        "feeder_id_rendered": dxf_meta["feeder_id_rendered"],
+                        "reconciliation": dxf_meta["reconciliation"],
+                        "verification_stamp": dxf_meta["verification_stamp"],
                     },
                     execution_time=0.5,
                 )
@@ -104,9 +110,16 @@ class CadDraftingAgent(BaseAgent):
 
             elif action in ("size_conduit", "conduit_fill"):
                 cables_raw = params.get("cables") or []
-                cables = [CableSizingItem(**c) for c in cables_raw] if cables_raw else [
-                    CableSizingItem(cable_id="CBL-01", cross_section_mm2=50.0, outer_diameter_mm=22.0, quantity=3)
-                ]
+                if not cables_raw:
+                    self.status = AgentStatus.FAILED
+                    return AgentResult(
+                        agent_name=self.agent_name,
+                        study_type=task.study_types[0] if task.study_types else StudyType.LOAD_FLOW,
+                        status=AgentStatus.FAILED,
+                        data={"data_gaps": ["INSUFFICIENT_DATA:cables"]},
+                        validation_errors=["INSUFFICIENT_DATA:cables — explicit cable sizing inputs required."],
+                    )
+                cables = [CableSizingItem(**c) for c in cables_raw]
                 req = ConduitSizingRequest(
                     cables=cables,
                     conduit_type=params.get("conduit_type", "PVC_RIGID"),
