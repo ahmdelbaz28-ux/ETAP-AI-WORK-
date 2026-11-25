@@ -11,15 +11,12 @@
 
 ## 2. Reproducible Build Commands (Headless Reference Build vs. Full Host Build)
 
-1. **Compile-only / Reference-Assembly Build (no GUI AutoCAD/Revit installation required):**
+1. **Headless Reference Build (Gate N2.2 — no GUI AutoCAD/Revit installation required; `ExcludeAssets="runtime"`):**
    ```powershell
-   dotnet restore desktop_bridges/AhmedEtapAutoCADBridge/AhmedEtapAutoCADBridge.csproj -p:AutoCADInstalled=true
-   dotnet build desktop_bridges/AhmedEtapAutoCADBridge/AhmedEtapAutoCADBridge.csproj -c Release -p:AutoCADInstalled=true --no-restore
-
-   dotnet restore desktop_bridges/AhmedEtapRevitBridge/AhmedEtapRevitBridge.csproj -p:RevitInstalled=true
-   dotnet build desktop_bridges/AhmedEtapRevitBridge/AhmedEtapRevitBridge.csproj -c Release -p:RevitInstalled=true --no-restore
+   dotnet build desktop_bridges/AhmedEtapAutoCADBridge/AhmedEtapAutoCADBridge.csproj
+   dotnet build desktop_bridges/AhmedEtapRevitBridge/AhmedEtapRevitBridge.csproj
    ```
-   > NuGet provides the pinned AutoCAD 24.3.0 and Revit 2024.0.0 reference assemblies so compilation succeeds without installing the desktop CAD/BIM GUIs.
+   > NuGet provides the pinned AutoCAD 24.3.0 and Revit 2024.0.0 reference assemblies with `ExcludeAssets="runtime"`, so `dotnet build` succeeds with `0 Error(s)` without installing the desktop CAD/BIM GUIs. Runtime execution remains **`unverified until Windows QA`**.
 
 2. **Host-Runtime Build (on Windows workstation with local AutoCAD/Revit SDK DLLs):**
    ```powershell

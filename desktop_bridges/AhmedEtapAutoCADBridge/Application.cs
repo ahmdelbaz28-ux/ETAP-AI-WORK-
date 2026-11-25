@@ -51,7 +51,7 @@ namespace AhmedEtap.AutoCADBridge
         [CommandMethod("AHMEDETAP_CONNECT")]
         public static void ConnectToCloud()
         {
-            var doc = Application.DocumentManager.MdiActiveDocument;
+            var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
             var ed = doc.Editor;
 
@@ -79,7 +79,7 @@ namespace AhmedEtap.AutoCADBridge
         [CommandMethod("AHMEDETAP_STATUS")]
         public static void ShowStatus()
         {
-            var doc = Application.DocumentManager.MdiActiveDocument;
+            var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             if (doc == null) return;
 
             bool isConnected = _wssClient != null && _wssClient.IsConnected;
@@ -89,7 +89,7 @@ namespace AhmedEtap.AutoCADBridge
         [CommandMethod("AHMEDETAP_DISCONNECT")]
         public static void DisconnectCloud()
         {
-            var doc = Application.DocumentManager.MdiActiveDocument;
+            var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             _cts?.Cancel();
             _wssClient?.Dispose();
             _wssClient = null;
@@ -100,7 +100,7 @@ namespace AhmedEtap.AutoCADBridge
         {
             try
             {
-                var doc = Application.DocumentManager.MdiActiveDocument;
+                var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
                 doc?.Editor.WriteMessage(message);
             }
             catch

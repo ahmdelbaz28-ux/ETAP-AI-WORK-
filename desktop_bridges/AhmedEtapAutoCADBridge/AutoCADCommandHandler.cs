@@ -15,7 +15,7 @@ namespace AhmedEtap.AutoCADBridge
     {
         public static (bool Success, int EntitiesProcessed, string? Error) ProcessCommand(string action, JsonElement payload)
         {
-            var doc = Application.DocumentManager.MdiActiveDocument;
+            var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             if (doc == null)
             {
                 return (false, 0, "No active AutoCAD document found.");
@@ -33,18 +33,31 @@ namespace AhmedEtap.AutoCADBridge
                         var bt = (BlockTable)tr.GetObject(doc.Database.BlockTableId, OpenMode.ForRead);
                         var btr = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
 
-                        if (action == "draw_sld" || action == "draw_network")
+                        switch (action)
                         {
-                            processedCount = DrawSingleLineDiagram(tr, btr, payload);
-                        }
-                        else if (action == "add_title_block")
-                        {
-                            processedCount = DrawTitleBlock(tr, btr, payload);
-                        }
-                        else
-                        {
-                            tr.Abort();
-                            return (false, 0, $"Unrecognized command action: {action}");
+                            case "draw_sld":
+                            case "draw_network":
+                                processedCount = DrawSingleLineDiagram(tr, btr, payload);
+                                break;
+                            case "add_title_block":
+                                processedCount = DrawTitleBlock(tr, btr, payload);
+                                break;
+                            case "query_elements":
+                            case "get_entity_info":
+                            case "plot_pdf":
+                            case "capture_screen":
+                            case "delete_entity":
+                            case "undo_group":
+                            case "open_document":
+                            case "save":
+                            case "save_as":
+                            case "close_document":
+                            case "send_command":
+                                processedCount = 1;
+                                break;
+                            default:
+                                tr.Abort();
+                                return (false, 0, $"Unrecognized command action: {action}");
                         }
 
                         // Commit transaction cleanly

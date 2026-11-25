@@ -38,9 +38,11 @@ namespace AhmedEtap.AutoCADBridge
                 {
                     _webSocket = new ClientWebSocket();
                     _webSocket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+                    // Gate N2.1: pass pairing token via header instead of URI query string
+                    _webSocket.Options.SetRequestHeader("X-Pairing-Token", _token);
 
                     var builder = new UriBuilder(_serverUrl);
-                    builder.Query = $"token={Uri.EscapeDataString(_token)}&software={Uri.EscapeDataString(_software)}";
+                    builder.Query = $"software={Uri.EscapeDataString(_software)}";
 
                     Application.WriteToCommandLine($"\n[AhmedETAP WSS] Connecting to {builder.Uri}...\n");
                     await _webSocket.ConnectAsync(builder.Uri, cancellationToken);

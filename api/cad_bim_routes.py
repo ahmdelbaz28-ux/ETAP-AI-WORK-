@@ -407,15 +407,27 @@ async def generate_bim_payload(
 @router.websocket("/agent-channel")
 async def desktop_agent_websocket(
     websocket: WebSocket,
-    token: str = Query("", description="Pairing authentication token"),
     software: str = Query("AutoCAD", description="Target software: AutoCAD or Revit"),
 ) -> None:
-    """Outbound WebSocket endpoint connecting desktop add-ins to AhmedETAP platform."""
-    await websocket.accept()
+    """Outbound WebSocket endpoint connecting desktop add-ins to AhmedETAP platform.
+
+    Gate N2.1: Authenticates X-Pairing-Token / Sec-WebSocket-Protocol header
+    BEFORE websocket.accept(), rejecting query-string tokens fail-closed (4401).
+    """
+    token, reject_reason = wss_gateway.extract_token_before_accept(websocket)
+    if reject_reason or not token:
+        logger.warning(
+            "Rejecting unauthorized WebSocket handshake before accept (software=%s reason=%s)",
+            software,
+            reject_reason,
+        )
+        await websocket.close(code=4401, reason=reject_reason or "Unauthorized")
+        return
+
     client_id = f"{software.lower()}_{uuid.uuid4().hex[:8]}"
     remote_ip = websocket.client.host if websocket.client else None
 
-    # Authenticate token
+    # Authenticate token in constant time BEFORE accept()
     conn = await wss_gateway.register(
         websocket=websocket,
         token_str=token,
@@ -427,6 +439,8 @@ async def desktop_agent_websocket(
         logger.warning("Rejecting unauthorized WebSocket handshake for software=%s", software)
         await websocket.close(code=4401, reason="Unauthorized or expired pairing token")
         return
+
+    await websocket.accept()
 
     # Notify connected client
     await websocket.send_text(
