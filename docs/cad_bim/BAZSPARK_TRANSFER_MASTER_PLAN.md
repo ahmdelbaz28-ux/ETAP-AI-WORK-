@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_1_COMPLETED` → التالي: **المرحلة 2 (`AutoCAD Drawing Commands — Priority 1`)**
+**حالة التنفيذ الحالية:** `STAGE_2_COMPLETED` → التالي: **المرحلة 3 (`AutoCAD Advanced Commands — Priority 2`)**
 
 ---
 
@@ -21,9 +21,9 @@
 | المرحلة | النطاق | الحالة |
 |---|---|---|
 | **المرحلة 0** | البنية التحتية والتحضير (`named_pipe_protocol.py`, `security.py`, `base_bridge.py`, `feature_flags.py`, `tests/cad_bim/test_transport_protocol.py`) | ✅ **مكتملة 100% (Verified @ `d846a473b`)** |
-| **المرحلة 1** | AutoCAD Named Pipe Bridge (`autocad_named_pipe_server.py`, `autocad_bridge.py`, `acad_api.py`, `command_dispatcher.py`, `screen_capture.py`) | ✅ **مكتملة 100% (Verified 7/7 incl. `--run-integration`)** |
-| **المرحلة 2** | AutoCAD Drawing Commands — Priority 1 (`draw_line..get_entity_info`, SLD integration) | ⏭️ **المرحلة التالية** |
-| **المرحلة 3** | AutoCAD Advanced Commands — Priority 2 (`ellipse/hatch/dimension/leader/blocks/modify/delete/plot_pdf/document/send_command`) | ⬜ لم تبدأ |
+| **المرحلة 1** | AutoCAD Named Pipe Bridge (`autocad_named_pipe_server.py`, `autocad_bridge.py`, `acad_api.py`, `command_dispatcher.py`, `screen_capture.py`) | ✅ **مكتملة 100% (Verified @ `07a1586d3`, 7/7 incl. `--run-integration`)** |
+| **المرحلة 2** | AutoCAD Drawing Commands — Priority 1 (`draw_line..get_entity_info`, SLD integration, Layer standards, Reconciliation, `INSUFFICIENT_DATA`) | ✅ **مكتملة 100% (Verified 13/13 incl. live `--run-integration`)** |
+| **المرحلة 3** | AutoCAD Advanced Commands — Priority 2 (`ellipse/hatch/dimension/leader/blocks/modify/delete/plot_pdf/document/send_command`) | ⏭️ **قيد البدء الآن** |
 | **المرحلة 4** | Revit Named Pipe Bridge + Minimal `IExternalEventHandler` | ⬜ لم تبدأ |
 | **المرحلة 5** | Revit BIM Commands — Priority 1 (`get_info..create_grid`, `create_conduit_run`) | ⬜ لم تبدأ |
 | **المرحلة 6** | Revit Advanced Commands — Priority 2 (`wall/floor/column/beam/sheet/exports/undo_group/parameters`) | ⬜ لم تبدأ |
@@ -35,9 +35,10 @@
 
 ---
 
-## 3. سجل التحقق التراكمي (Stage 0 + Stage 1)
+## 3. سجل التحقق التراكمي (Stages 0–2)
 
 | المرحلة | الفحوصات المنجزة | النتيجة الفعلية |
 |---|---|---|
 | **المرحلة 0** | `test_transport_protocol.py` (6/6), flags `[False, False, False, False]`, `ci_anti_greenwash_guard.py` (0 violations), `check_docker_drift.py` | **PASSED 100%** |
-| **المرحلة 1** | `pytest tests/cad_bim/test_autocad_bridge.py -xvs --run-integration` (7/7 مع `AutoCAD.Application` 2021 الحقيقي), `test_command_registry_contract.py` + `test_transport_protocol.py` (24/24), `ruff check` (All checks passed), `dotnet build AhmedEtapAutoCADBridge.csproj -c Release` (`0 Error(s)`) | **PASSED 100%** |
+| **المرحلة 1** | `pytest tests/cad_bim/test_autocad_bridge.py -xvs --run-integration` (7/7 مع `AutoCAD.Application` 2021 الحقيقي), `test_command_registry_contract.py` + `test_transport_protocol.py` (24/24), `ruff check`, `dotnet build -c Release` (`0 Error(s)`) | **PASSED 100%** |
+| **المرحلة 2** | `pytest tests/cad_bim/test_autocad_commands.py -xvs --run-integration` (13/13 مع `AutoCAD.Application` 2021 الحقيقي), `Gate N2 + Stage 0/1` (36 passed, 1 skipped-without-flag), `ruff check` (All passed), `dotnet build -c Release` (`0 Error(s)`), `ci_anti_greenwash_guard.py` (0 violations) | **PASSED 100%** |
