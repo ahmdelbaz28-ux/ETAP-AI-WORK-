@@ -84,4 +84,12 @@ async def get_provider_catalog(
     return JSONResponse(content={"success": True, "data": {"providers": providers}})
 
 
-__all__ = ["router"]
+__all__ = ["router", "validate_provider_endpoint"]
+
+
+async def validate_provider_endpoint(url: str) -> str:
+    """Validate and DNS-pin a custom provider endpoint URL via AsyncSSRFGuard."""
+    from security.ssrf_guard import validate_outbound_url
+
+    resolved = await validate_outbound_url(url)
+    return resolved.literal_url

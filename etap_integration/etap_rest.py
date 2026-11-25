@@ -234,6 +234,21 @@ class EtapRestClient:
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         """Send with retry on 502/503/504 ONLY. 401 => unavailable (fail-closed)."""
+        if self._transport is None:
+            from urllib.parse import urlparse
+            from security.ssrf_guard import SSRFBlockedError, validate_outbound_url
+
+            parsed_base = urlparse(self.base_url)
+            host = (parsed_base.hostname or "").strip().lower()
+            try:
+                resolved = await validate_outbound_url(
+                    self.base_url,
+                    admin_allowlist=[host] if host else None,
+                )
+            except SSRFBlockedError as exc:
+                raise ETAPRestError("SSRF_BLOCKED", str(exc)) from exc
+            _ = resolved  # literal IP validated before HTTP
+
         last_exc: Exception | None = None
         attempts = max(1, self.retries)
         async with self._client() as client:

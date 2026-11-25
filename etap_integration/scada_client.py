@@ -266,6 +266,13 @@ class SCADAClient:
             active_power, reactive_power, timestamp, source.
         """
         if self._connected and self._client is not None:
+            if self._host:
+                from security.ssrf_guard import validate_outbound_url
+
+                await validate_outbound_url(
+                    f"http://{self._host}:{self._port}",
+                    admin_allowlist=[self._host],
+                )
             return await self._read_from_server()
         return self._read_from_simulation()
 

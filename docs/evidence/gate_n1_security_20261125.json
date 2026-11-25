@@ -1,0 +1,39 @@
+{
+  "gate": "N1",
+  "branch": "feature/security-r15-gate-n1",
+  "date": "2026-11-25",
+  "items": {
+    "N1.1_ssrf_guard": {
+      "module": "security/ssrf_guard.py",
+      "asyncio_first": true,
+      "dns_pinning_single_lookup": true,
+      "ttl_positive_sec": 60,
+      "ttl_negative_sec": 10,
+      "wired_callers": [
+        "api/providers.py",
+        "etap_integration/etap_rest.py",
+        "etap_integration/scada_client.py",
+        "api/email_webhooks.py"
+      ]
+    },
+    "N1.2_prompt_shield": {
+      "module": "security/prompt_shield.py",
+      "wired_callers": [
+        "api/chat_stream.py",
+        "api/agent_executor.py"
+      ],
+      "redacted_logging": "security/log_redaction.py"
+    },
+    "N1.3_resilience": {
+      "module": "engine/resilience.py",
+      "jitter": "secrets.SystemRandom",
+      "timeout_budget": "total_timeout_budget_seconds",
+      "concurrency_limiter": "ConcurrencyLimiter",
+      "idempotency_store": "IdempotencyStore"
+    }
+  },
+  "verification": {
+    "pytest_gate_n1": "14 passed in 89.46s",
+    "ci_anti_greenwash_guard": "PASS (0 greenwashing violations detected)"
+  }
+}
