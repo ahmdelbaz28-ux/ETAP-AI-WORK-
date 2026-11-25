@@ -16,8 +16,12 @@ vi.mock("../lib/llm-chat", () => ({
   CHAT_STREAM_TIMEOUT_MS: 15000,
   streamFromServerChat: async function* (
     _messages: unknown,
-    signal?: AbortSignal,
+    signalOrOptions?: AbortSignal | { signal?: AbortSignal },
   ): AsyncGenerator<string, void, unknown> {
+    const signal =
+      signalOrOptions && typeof signalOrOptions === "object" && "signal" in signalOrOptions
+        ? signalOrOptions.signal
+        : (signalOrOptions as AbortSignal | undefined);
     if (mockStreamDelayMs > 0) {
       await new Promise((resolve, reject) => {
         const timer = setTimeout(resolve, mockStreamDelayMs);

@@ -108,3 +108,52 @@ async def test_load_test_harness_protection_mode_enforces_4_and_rejects_46():
     report = await run_harness(concurrency=50, elevate_limits=False, simulated_study_delay_sec=0.3)
     assert report["succeeded_200"] == 4
     assert report["rate_limited_429"] == 46
+
+
+def _extract_pdf_text_streams(pdf_bytes: bytes) -> str:
+    """Extract readable text from uncompressed, FlateDecode, and ASCII85Decode+FlateDecode PDF streams."""
+    import base64
+    import re
+    import zlib
+
+    chunks: list[str] = [pdf_bytes.decode("latin-1", errors="ignore")]
+    for match in re.finditer(rb"stream\r?\n(.*?)endstream", pdf_bytes, flags=re.DOTALL):
+        raw_stream = match.group(1).strip()
+        decoded = raw_stream
+        if decoded.endswith(b"~>"):
+            try:
+                decoded = base64.a85decode(b"<~" + decoded, adobe=True)
+            except Exception:
+                pass
+        try:
+            chunks.append(zlib.decompress(decoded).decode("latin-1", errors="ignore"))
+        except Exception:
+            chunks.append(decoded.decode("latin-1", errors="ignore"))
+    joined = "\n".join(chunks).replace(r"\(", "(").replace(r"\)", ")")
+    # Collapse ReportLab word-level `(word) Tj` / `[(word)] TJ` fragments for substring matching
+    tj_words = re.findall(r"\(([^()]*)\)", joined)
+    return joined + "\n" + "".join(tj_words)
+
+
+def test_arc_flash_pdf_export_contains_disclaimer_and_pe_stamp_record():
+    from datetime import UTC, datetime
+
+    from api.services.export_generator import generate_pdf_export
+
+    study = SimpleNamespace(
+        id="st-af-pdf-1",
+        study_type="arc_flash",
+        status="completed",
+        created_at=datetime.now(UTC),
+        results={
+            "incident_energy_cal_per_cm2": 6.4,
+            "arc_flash_boundary_mm": 1120.0,
+        },
+    )
+    pdf_bytes = generate_pdf_export("Arc Flash Substations QA", [study])
+    assert isinstance(pdf_bytes, (bytes, bytearray))
+    assert pdf_bytes.startswith(b"%PDF-")
+
+    extracted = _extract_pdf_text_streams(pdf_bytes)
+    assert "SAFETY WARNING (NFPA 70E & IEEE 1584-2018)" in extracted
+    assert "P.E. Stamp Record" in extracted

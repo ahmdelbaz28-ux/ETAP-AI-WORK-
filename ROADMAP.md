@@ -1,21 +1,21 @@
 ---
 title: "AhmedETAP Product Roadmap"
-version: "2.1.0"
-last_updated: "2026-10-06"
+version: "2.3.6.2"
+last_updated: "2026-11-25"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
 
 # AhmedETAP — Product Roadmap
 
-> **Current Version:** v2.1.0  
-> **Last Updated:** 2026-10-06  
+> **Current Version:** v2.3.6.2  
+> **Last Updated:** 2026-11-25  
 > **Maintainer:** Eng. Ahmed Elbaz / Platform Core Team  
 
 ---
 
 ## Table of Contents
 
-1. [Current Version (v2.1.0)](#current-version-v210)
+1. [Current Version (v2.3.6.2)](#current-version-v2362)
 2. [Short-Term — Q3 2026 (Completed Milestones)](#short-term--q3-2026)
 3. [Medium-Term — Q4 2026 (Next 3 Months)](#medium-term--q4-2026)
 4. [Long-Term — 2027](#long-term--2027)
@@ -25,11 +25,20 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 ---
 
-## Current Version (v2.1.0)
+## Current Version (v2.3.6.2)
 
-### What Has Been Delivered
+### What Has Been Delivered (Release Package + Gate N3)
 
-AhmedETAP v2.1.0 is an enterprise-grade autonomous engineering intelligence platform for validated power-system studies, ETAP automation, GIS enrichment, and AI-driven workflows. The following capabilities are production-ready:
+AhmedETAP v2.3.6.2 is an enterprise-grade autonomous engineering intelligence platform for validated power-system studies, ETAP automation, GIS enrichment, and AI-driven workflows. The following capabilities are shipped and verified:
+
+#### Release Package Highlights (v2.3.6.2)
+
+- **Phase 1 Production Feature Flags Activated:** `harmonic_analysis`, `motor_starting`, and `cable_sizing` promoted to `status: "ga"`, `enabled: true`, `rollout_percentage: 100` in `api/feature_flags.py` and `.feature-flags.json` (with DB-to-disk sync).
+- **Arc Flash Life-Safety Disclaimers:** Mandatory `IEEE 1584-2018` / `NFPA 70E` warning and `PEStampRecord` signature wired into `/api/v1/studies/run`, PDF exports (`api/services/export_generator.py`), and `ChatWorkspace.tsx`.
+- **Core Study Runbooks & Enterprise SLA:** Published `docs/runbooks/RUNBOOK_01_LOAD_FLOW.md` through `RUNBOOK_04_PROTECTION_COORDINATION.md` and `docs/contracts/ENTERPRISE_SLA_SCHEDULE.md` (`99.99%` availability, `P95 < 1000ms`, `24/7` 15-min TAM/Slack Connect).
+- **Gate N3 Unified Chat Core:** Operational `engine/unified_chat_core.py` (`UniversalSessionContext`, `CompositeWorkflowDAG` with Kahn ordering + Dual-Control `PENDING_APPROVAL` halts, `AgentRunStore` persistence), active intent dispatch and live `revision_update` SSE streaming in `api/chat_stream.py` + `ui/src/store/chatStore.ts`.
+- **Concurrency & Load Test Harness:** `scripts/load_test_harness.py` validating tenant concurrency protection (`4` x `200` + `46` x `429`) and `--elevate-limits` scaled capacity.
+- **Physical Honesty Boundary:** Real desktop integration (`AutoCAD / Revit / ETAP COM`) remains scaffold-verified via unit tests and gated on Windows QA (`TC-01..TC-06`) before live production actuation.
 
 #### Core Engineering Engine
 
