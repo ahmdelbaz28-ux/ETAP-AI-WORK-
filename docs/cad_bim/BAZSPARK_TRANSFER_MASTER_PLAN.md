@@ -1,8 +1,8 @@
 # الخطة المرجعية المعتمدة — نقل طبقة التكامل المكتبي (`BAZspark_review` → `AhmedETAP`)
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
-**الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_6_VERIFIED_OFFLINE` → التالي: **المرحلة 7 (`Revit → ETAP Category Mapper & Sync Service`)**
+**الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `cad_bim/agents/`, `api/`, `src/mastra/agents/`, `desktop_bridges/`  
+**حالة التنفيذ الحالية:** `STAGE_7_COMPLETED` → التالي: **المرحلة 8 (`Unified Chat Integration`)**
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -12,6 +12,7 @@
 | **المرحلة 3** | AutoCAD Advanced Commands — Priority 2 | ✅ **مكتملة 100% (`9c99746fa` — 8/8 مع AutoCAD 2021 PDF/SLD)** |
 | **المرحلة 4** | Revit Named Pipe Bridge + Minimal `IExternalEventHandler` | ✅ **مكتملة (`33681ba48` — 7/7 + C# `0 Error(s)`)** |
 | **المرحلة 5** | Revit BIM Commands — Priority 1 | ✅ **مكتملة (`1050e1bda` — 9/9 + C# `0 Error(s)`)** |
-| **المرحلة 6** | Revit Advanced Commands — Priority 2 (`wall/floor/column/beam/sheet/exports/undo_group/parameters/post_command`) | ✅ **مكتملة 6/6 + C# `0 Error(s)`** (اختبار `--run-integration` للـ host الفعلي غير مثبّت محلياً) |
-| **المرحلة 7** | Revit → ETAP Category Mapper (69 فئة) & Sync Service | ⏭️ **قيد التنفيذ الآن** |
-| **المراحل 8–11** | باقي المراحل بالتتابع الصارم | ⬜ لم تبدأ |
+| **المرحلة 6** | Revit Advanced Commands — Priority 2 | ✅ **مكتملة (`5c8b2c3d2` — 6/6 + C# `0 Error(s)`)** |
+| **المرحلة 7** | Revit → ETAP Category Mapper (69 فئة) & Sync Service (`category_mapper.py`, `dto.py`, `sync_service.py`, `electrical_extractor.py`) | ✅ **مكتملة 100% (9/9 + 76/76 regression)** |
+| **المرحلة 8** | Unified Chat Integration (`cad_drafting_agent.py`, `src/mastra/agents/`, `request_canonical_execution`) | ⏭️ **قيد التنفيذ الآن** |
+| **المراحل 9–11** | Visual Verification, E2E + Docs (`ADR-020`), GA Release | ⬜ لم تبدأ |
