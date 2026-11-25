@@ -82,6 +82,10 @@ from api.tool_policy import (
 
 logger = logging.getLogger("api.agent_executor")
 
+from engine.resilience import IdempotencyStore as _ResilienceIdempotencyStore
+
+_PLAN_IDEMPOTENCY_STORE = _ResilienceIdempotencyStore(ttl_seconds=86400.0)
+
 router = APIRouter(prefix="/api/v1/agent-exec", tags=["agent-exec"])
 
 # ─── Configuration ─────────────────────────────────────────────────────────
