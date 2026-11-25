@@ -12,11 +12,11 @@
     <Version>1.1.0</Version>
   </PropertyGroup>
 
-  <!-- AutoCAD References (Provided by host runtime in production) -->
+  <!-- AutoCAD References (Provided by host runtime in production; ExcludeAssets=runtime enables headless build) -->
   <ItemGroup>
-    <PackageReference Include="AutoCAD.NET" Version="24.3.0" Condition="'$(AutoCADInstalled)' == 'true'" />
-    <PackageReference Include="AutoCAD.NET.Model" Version="24.3.0" Condition="'$(AutoCADInstalled)' == 'true'" />
-    <PackageReference Include="AutoCAD.NET.Core" Version="24.3.0" Condition="'$(AutoCADInstalled)' == 'true'" />
+    <PackageReference Include="AutoCAD.NET" Version="24.3.0" ExcludeAssets="runtime" />
+    <PackageReference Include="AutoCAD.NET.Model" Version="24.3.0" ExcludeAssets="runtime" />
+    <PackageReference Include="AutoCAD.NET.Core" Version="24.3.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
 </Project>

@@ -11,6 +11,7 @@ import asyncio
 import datetime
 import json
 import logging
+import secrets
 from typing import Any, Optional
 from fastapi import WebSocket
 
@@ -52,6 +53,50 @@ class WssGateway:
         self._connections: dict[str, DesktopConnection] = {}
         self._lock = asyncio.Lock()
 
+    def extract_token_before_accept(self, websocket: WebSocket) -> tuple[Optional[str], Optional[str]]:
+        """Extract pairing token from headers BEFORE websocket.accept() (Gate N2.1).
+
+        Rejects legacy query-string tokens explicitly. Supports:
+        1. ``X-Pairing-Token`` header (primary)
+        2. ``Sec-WebSocket-Protocol`` header (fallback, e.g. ``bearer.<token>`` or raw token)
+
+        Returns ``(token, reject_reason)``.
+        """
+        query_params = getattr(websocket, "query_params", {}) or {}
+        if query_params.get("token"):
+            logger.warning("WSS rejected connection: legacy pairing token in query string is forbidden")
+            return None, "QUERY_STRING_TOKEN_FORBIDDEN"
+
+        headers = getattr(websocket, "headers", {}) or {}
+        header_token = headers.get("x-pairing-token") or headers.get("X-Pairing-Token")
+        if header_token:
+            return header_token.strip(), None
+
+        proto_header = headers.get("sec-websocket-protocol") or headers.get("Sec-WebSocket-Protocol")
+        if proto_header:
+            parts = [p.strip() for p in proto_header.split(",") if p.strip()]
+            for part in parts:
+                if part.lower().startswith("bearer."):
+                    return part[7:].strip(), None
+                if part.startswith("aet_"):
+                    return part, None
+            if parts:
+                return parts[0], None
+
+        return None, "MISSING_PAIRING_TOKEN_HEADER"
+
+    def verify_token_constant_time(self, presented_token: str) -> Optional[PairingTokenInfo]:
+        """Validate pairing token using secrets.compare_digest before accept()."""
+        if not presented_token:
+            return None
+        token_info = self.pairing_mgr.validate_token(presented_token)
+        if not token_info:
+            return None
+        stored_token = getattr(token_info, "token", "")
+        if stored_token and not secrets.compare_digest(presented_token, stored_token):
+            return None
+        return token_info
+
     async def register(
         self,
         websocket: WebSocket,
@@ -60,9 +105,9 @@ class WssGateway:
         remote_ip: Optional[str] = None,
     ) -> Optional[DesktopConnection]:
         """Authenticate token and register connected desktop client."""
-        token_info = self.pairing_mgr.validate_token(token_str)
+        token_info = self.verify_token_constant_time(token_str)
         if not token_info:
-            logger.warning("WSS rejected connection: invalid or expired token '%s...'", token_str[:8] if token_str else "")
+            logger.warning("WSS rejected connection: invalid or expired pairing token")
             return None
 
         # Bind token to client
