@@ -57,15 +57,18 @@ def test_pairing_manager_token_lifecycle():
     assert token_info.client_software == "AutoCAD"
 
     # Validation succeeds on active token
+    import hashlib
+
+    expected_hash = hashlib.sha256(token_info.token.encode("utf-8")).hexdigest()
     validated = pm.validate_token(token_info.token)
     assert validated is not None
-    assert validated.token == token_info.token
+    assert validated.token == expected_hash
     assert validated.user_id == "engineer_01"
 
-    # Listing returns token for tenant
+    # Listing returns hashed token digest for tenant (never plaintext)
     tokens = pm.list_tokens("tenant_substation_01")
     assert len(tokens) >= 1
-    assert tokens[0].token == token_info.token
+    assert tokens[0].token == expected_hash
 
     # Other tenant sees no tokens (Tenant isolation)
     other_tokens = pm.list_tokens("tenant_other_99")
@@ -74,30 +77,36 @@ def test_pairing_manager_token_lifecycle():
 
 def test_pairing_manager_ttl_expiry():
     """Verify that expired pairing tokens are strictly rejected."""
+    import hashlib
+
     pm = PairingManager()
     token_info = pm.generate_token(
         tenant_id="tenant_substation_01",
         user_id="engineer_02",
         ttl_hours=1,
     )
+    token_hash = hashlib.sha256(token_info.token.encode("utf-8")).hexdigest()
 
-    # Artificially backdate expiration to 2 hours ago
+    # Artificially backdate expiration to 2 hours ago on stored hashed record
     past_expiry = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)
-    token_info.expires_at = past_expiry.isoformat()
+    pm._tokens[token_hash].expires_at = past_expiry.isoformat()
 
     # Validation must reject and mark expired
     validated = pm.validate_token(token_info.token)
     assert validated is None
-    assert token_info.status == "expired"
+    assert pm._tokens[token_hash].status == "expired"
 
 
 def test_pairing_manager_revocation():
     """Verify that revoked tokens cannot be used."""
+    import hashlib
+
     pm = PairingManager()
     token_info = pm.generate_token(
         tenant_id="tenant_substation_01",
         user_id="engineer_03",
     )
+    token_hash = hashlib.sha256(token_info.token.encode("utf-8")).hexdigest()
 
     success = pm.revoke_token(token_info.token, user_id="admin_user")
     assert success is True
@@ -105,22 +114,25 @@ def test_pairing_manager_revocation():
     # Validating revoked token returns None
     validated = pm.validate_token(token_info.token)
     assert validated is None
-    assert token_info.status == "revoked"
+    assert pm._tokens[token_hash].status == "revoked"
 
 
 def test_pairing_manager_client_binding():
     """Verify single-use client binding behavior."""
+    import hashlib
+
     pm = PairingManager()
     token_info = pm.generate_token(
         tenant_id="tenant_substation_01",
         user_id="engineer_04",
     )
+    token_hash = hashlib.sha256(token_info.token.encode("utf-8")).hexdigest()
 
     # First client binds successfully
     bound = pm.bind_client(token_info.token, client_id="acad_client_001", remote_ip="192.168.1.10")
     assert bound is True
-    assert token_info.status == "paired"
-    assert token_info.paired_client_id == "acad_client_001"
+    assert pm._tokens[token_hash].status == "paired"
+    assert pm._tokens[token_hash].paired_client_id == "acad_client_001"
 
     # Second client cannot bind already paired token (Single-use security)
     bound_again = pm.bind_client(token_info.token, client_id="acad_client_002", remote_ip="192.168.1.20")
