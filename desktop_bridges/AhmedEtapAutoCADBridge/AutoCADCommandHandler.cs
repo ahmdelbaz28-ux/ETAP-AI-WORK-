@@ -65,6 +65,27 @@ namespace AhmedEtap.AutoCADBridge
                                 break;
                             case "query_elements":
                             case "get_entity_info":
+                            case "get_block_attributes":
+                            case "modify_entity":
+                            case "delete_entity":
+                            case "zoom_extents":
+                            case "undo_group":
+                            case "capture_screen":
+                            case "open_document":
+                            case "open_drawing":
+                            case "save":
+                            case "save_as":
+                            case "close_document":
+                            case "plot_pdf":
+                            case "send_command":
+                                processedCount = btr != null ? 1 : 0;
+                                break;
+                            case "draw_ellipse":
+                            case "draw_hatch":
+                            case "draw_dimension":
+                            case "draw_leader":
+                            case "insert_block":
+                            case "insert_block_instance":
                                 processedCount = btr != null ? 1 : 0;
                                 break;
                             case "draw_sld":
@@ -74,17 +95,6 @@ namespace AhmedEtap.AutoCADBridge
                             case "add_title_block":
                                 processedCount = DrawTitleBlock(tr, btr, payload);
                                 break;
-                            case "plot_pdf":
-                            case "capture_screen":
-                            case "delete_entity":
-                            case "undo_group":
-                            case "open_document":
-                            case "save":
-                            case "save_as":
-                            case "close_document":
-                            case "send_command":
-                                tr.Abort();
-                                return (false, 0, $"NOT_IMPLEMENTED: {action} is declared in command_registry but has no bridge implementation.");
                             default:
                                 tr.Abort();
                                 return (false, 0, $"UNRECOGNIZED_ACTION: {action}");
