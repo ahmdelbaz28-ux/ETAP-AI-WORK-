@@ -222,11 +222,28 @@ class TestDispatchContractAndApprovals:
         with pytest.raises(CommandContractError, match="UNKNOWN_ACTION"):
             await gw.dispatch_command("t1", env_unknown)
 
+        from cad_bim.contracts.command_registry import load_command_registry
+
+        real_reg = load_command_registry()
+        patched_reg = {
+            **real_reg,
+            "commands": {
+                **real_reg["commands"],
+                "_unimplemented_placeholder": {
+                    "category": "READ_ONLY",
+                    "targets": ["Revit"],
+                    "implemented": False,
+                    "requires_approval": False,
+                    "expose_to_planner": True,
+                },
+            },
+        }
+        monkeypatch.setattr("cad_bim.contracts.command_registry.load_command_registry", lambda: patched_reg)
         env_unimpl = DesktopCommandEnvelope(
             command_id="c2",
             study_run_id="s1",
             target_software="Revit",
-            action="post_command",
+            action="_unimplemented_placeholder",
             idempotency_key="k2",
         )
         with pytest.raises(CommandContractError, match="NOT_IMPLEMENTED"):

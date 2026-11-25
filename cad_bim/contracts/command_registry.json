@@ -235,6 +235,97 @@
       "requires_approval": false,
       "expose_to_planner": true
     },
+    "create_wall": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_floor": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_column": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_beam": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "create_sheet": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "export_dwg": {
+      "category": "REVERSIBLE",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "export_pdf": {
+      "category": "REVERSIBLE",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "export_ifc": {
+      "category": "REVERSIBLE",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "get_parameter": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "set_parameter": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "select_elements": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "get_selection": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "zoom_to_fit": {
+      "category": "READ_ONLY",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
     "sync_bim": {
       "category": "ENGINEERING",
       "targets": ["Revit"],
@@ -328,7 +419,7 @@
     "post_command": {
       "category": "CRITICAL_PASSTHROUGH",
       "targets": ["Revit"],
-      "implemented": false,
+      "implemented": true,
       "requires_approval": true,
       "expose_to_planner": false
     }
