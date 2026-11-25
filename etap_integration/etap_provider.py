@@ -103,6 +103,20 @@ class IEtapProvider(ABC):
         """
         return False
 
+    def availability_status(self):
+        """Return AvailabilityStatus 3-state enum for this provider.
+
+        AVAILABLE   — backend confirmed reachable
+        UNAVAILABLE — backend confirmed unreachable or explicitly disabled
+        UNKNOWN     — probe timed out or could not determine state
+
+        Default returns UNAVAILABLE (no backend wired up). Concrete
+        providers override to use probe helpers from etap_availability.
+        """
+        from etap_integration.etap_availability import AvailabilityStatus
+
+        return AvailabilityStatus.UNAVAILABLE
+
 
 class LocalEtapProvider(IEtapProvider):
     """Windows-only provider using direct COM automation."""
@@ -124,6 +138,27 @@ class LocalEtapProvider(IEtapProvider):
 
     def is_available(self) -> bool:
         return self._available
+
+    def availability_status(self):
+        """3-state availability via COM probe.
+
+        Uses etap_availability.probe_local_com_availability() with a 10 s
+        timeout so callers get UNKNOWN (not False) when COM is reachable but
+        slow to respond, rather than a spurious UNAVAILABLE.
+        """
+        from etap_integration.etap_availability import (
+            AvailabilityStatus,
+            probe_local_com_availability,
+        )
+
+        if not self.use_etap:
+            return AvailabilityStatus.UNAVAILABLE
+        if not self._available:
+            # _available is False only when sys.platform != 'win32' or
+            # ETAPAutomation import failed — both are confirmed UNAVAILABLE.
+            return AvailabilityStatus.UNAVAILABLE
+        # _available is True: platform is win32 and import OK — do live probe.
+        return probe_local_com_availability()
 
     def execute_study(
         self,
@@ -212,6 +247,19 @@ class RemoteEtapProvider(IEtapProvider):
             return response.status_code == 200
         except Exception:
             return False
+
+    def availability_status(self):
+        """3-state availability via /health HTTP probe."""
+        from etap_integration.etap_availability import (
+            AvailabilityStatus,
+            probe_remote_http_availability,
+        )
+
+        if not self.use_etap:
+            return AvailabilityStatus.UNAVAILABLE
+        if not self.worker_url:
+            return AvailabilityStatus.UNAVAILABLE
+        return probe_remote_http_availability(self.worker_url)
 
     def execute_study(
         self,
@@ -466,6 +514,14 @@ class MockEtapProvider(IEtapProvider):
             return False
         return self.use_etap
 
+    def availability_status(self):
+        """MockEtapProvider is AVAILABLE in development, UNAVAILABLE in production."""
+        from etap_integration.etap_availability import AvailabilityStatus
+
+        if _is_production():
+            return AvailabilityStatus.UNAVAILABLE
+        return AvailabilityStatus.AVAILABLE if self.use_etap else AvailabilityStatus.UNAVAILABLE
+
     def execute_study(
         self,
         project_path: str,
@@ -535,6 +591,12 @@ class NullEtapProvider(IEtapProvider):
 
     def is_available(self) -> bool:
         return False
+
+    def availability_status(self):
+        """NullEtapProvider is always UNAVAILABLE — no backend wired."""
+        from etap_integration.etap_availability import AvailabilityStatus
+
+        return AvailabilityStatus.UNAVAILABLE
 
     def execute_study(
         self,
@@ -716,6 +778,10 @@ class ETAPExecutor:
     def is_available(self) -> bool:
         """Probe underlying provider reachability with fail-closed production checks."""
         return self._provider.is_available()
+
+    def availability_status(self):
+        """Return 3-state AvailabilityStatus from underlying provider."""
+        return self._provider.availability_status()
 
     def execute_study(
         self,

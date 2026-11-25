@@ -978,7 +978,18 @@ async def prometheus_metrics() -> Response:
 # -- Platform Info ------------------------------------------------------------
 @app.get("/info", tags=["Platform"])
 @app.get("/api/v1/info", tags=["Platform"])
-async def platform_info():
+async def platform_info(request: Request):
+    """Platform information endpoint — restricted for unauthenticated callers (Track C.3)."""
+    auth_header = request.headers.get("Authorization", "")
+    api_key_header = request.headers.get("X-API-Key", "") or request.headers.get(
+        "X-Engineering-API-Key", ""
+    )
+    if not (auth_header or api_key_header):
+        return {
+            "name": "AhmedETAP",
+            "version": VERSION,
+            "status": "healthy",
+        }
     return build_platform_info()
 
 

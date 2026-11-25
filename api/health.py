@@ -63,6 +63,7 @@ class ReadyResponse(BaseModel):
     ready: bool
     native_engine_available: bool
     etap_available: bool
+    etap_availability_status: str = "unavailable"
     timestamp: Optional[str] = None
     trace_id: Optional[str] = None
 
@@ -276,15 +277,36 @@ async def health_check(request: Request) -> HealthResponse:
 async def platform_info(request: Request) -> Dict[str, object]:
     """Platform information endpoint — returns version, agent count, and module list.
 
-    Provides a single endpoint for dashboards and monitoring tools to discover
-    what this platform is and what it supports.
+    C.3 (Track C, Round 13): This endpoint is PUBLIC (no auth required) for
+    backward compatibility with monitoring tools. The payload is RESTRICTED for
+    unauthenticated callers to prevent agent-count / module enumeration.
+
+    - Unauthenticated: {name, version, status} only
+    - Authenticated (Bearer token or API key present): full payload
     """
     from api.shared_handlers import AGENT_COUNT, AGENTS, SUPPORTED_STANDARDS
 
-    return {
-        "version": "1.0.0",
+    # Minimal public payload (always returned)
+    public_payload: Dict[str, object] = {
         "name": "AhmedETAP Engineering Platform",
+        "version": "1.0.0",
         "status": "healthy",
+    }
+
+    # Determine if request carries a credential
+    _auth_header = request.headers.get("Authorization", "")
+    _api_key_header = request.headers.get("X-API-Key", "") or request.headers.get(
+        "X-Engineering-API-Key", ""
+    )
+    _is_authenticated = bool(_auth_header or _api_key_header)
+
+    if not _is_authenticated:
+        # Unauthenticated: return restricted payload only
+        return public_payload
+
+    # Authenticated: return full platform info
+    return {
+        **public_payload,
         "agent_count": AGENT_COUNT,
         "active_agents": sum(1 for a in AGENTS if a.get("status") == "active"),
         "beta_agents": sum(1 for a in AGENTS if a.get("status") == "beta"),
@@ -324,6 +346,7 @@ async def knowledge_info():
 async def readiness_check(request: Request) -> ReadyResponse:
     native_ok = False
     etap_ok = False
+    etap_status = "unavailable"
     try:
         import numpy  # noqa: F401
         import scipy  # noqa: F401
@@ -335,7 +358,9 @@ async def readiness_check(request: Request) -> ReadyResponse:
         from etap_integration.etap_provider import get_etap_provider
 
         provider = get_etap_provider()
-        etap_ok = provider.is_available()
+        status_enum = provider.availability_status()
+        etap_status = status_enum.value
+        etap_ok = etap_status == "available"
     except Exception as exc:
         from logging import getLogger
 
@@ -345,6 +370,7 @@ async def readiness_check(request: Request) -> ReadyResponse:
         ready=native_ok,
         native_engine_available=native_ok,
         etap_available=etap_ok,
+        etap_availability_status=etap_status,
         timestamp=time.strftime(ISO_8601_UTC_FMT, time.gmtime()),
         trace_id=request.state.trace_id,
     )
