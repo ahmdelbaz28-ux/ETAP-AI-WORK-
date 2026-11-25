@@ -282,6 +282,8 @@ def main() -> int:
         "visualization",
         "reporting",
         "digital_twin",
+        "cad_bim",
+        "scada",
         "security",
         "gis_integration",
         "adms_control",
