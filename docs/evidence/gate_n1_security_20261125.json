@@ -10,7 +10,6 @@
       "ttl_positive_sec": 60,
       "ttl_negative_sec": 10,
       "wired_callers": [
-        "api/providers.py",
         "etap_integration/etap_rest.py",
         "etap_integration/scada_client.py",
         "api/email_webhooks.py"
