@@ -64,7 +64,9 @@
     "speakNow": "Speak now",
     "notSupported": "Speech recognition is not supported in this browser. Please use Chrome or Edge.",
     "microphoneDenied": "Microphone access denied. Please allow microphone access to use voice typing.",
-    "recognitionFailed": "Voice recognition failed"
+    "recognitionFailed": "Voice recognition failed",
+    "commandRecognized": "Command detected: {{cmd}}",
+    "networkError": "Speech recognition network error. Please check your connection."
   },
   "dashboard": {
     "title": "Dashboard",
