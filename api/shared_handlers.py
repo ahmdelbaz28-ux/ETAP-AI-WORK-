@@ -53,7 +53,7 @@ def _load_version() -> str:
         v = v_file.read_text(encoding="utf-8").strip()
         if v:
             return v
-    return "2.1.1"
+    raise RuntimeError("VERSION file is missing or empty; single source of truth required")
 
 
 VERSION = _load_version()
@@ -581,6 +581,16 @@ def build_metrics_response(platform: str = "huggingface-spaces") -> dict[str, An
 
 def build_platform_info() -> dict[str, Any]:
     """Return platform metadata."""
+    from api.environment import is_strict_production_environment
+
+    endpoints: dict[str, str] = {
+        "health": "/healthz",
+        "studies": "/api/v1/studies/run",
+        "agents": "/api/v1/agents",
+    }
+    if not is_strict_production_environment():
+        endpoints["docs"] = "/docs"
+
     return {
         "name": "AhmedETAP",
         "version": VERSION,
@@ -593,12 +603,7 @@ def build_platform_info() -> dict[str, Any]:
             "zenon_guides": ZENON_GUIDE_COUNT,
             "total_chunks": "5000+",
         },
-        "endpoints": {
-            "docs": "/docs",
-            "health": "/healthz",
-            "studies": "/api/v1/studies/run",
-            "agents": "/api/v1/agents",
-        },
+        "endpoints": endpoints,
         "concurrency_limits": {
             "max_concurrent_studies": int(os.environ.get("MAX_CONCURRENT_STUDIES", "8")),
             "topology": "single_replica_bounded",

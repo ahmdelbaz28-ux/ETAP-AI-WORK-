@@ -7,7 +7,7 @@ sdk: docker
 pinned: false
 license: mit
 app_port: 7860
-version: "2.1.0"
+version: "2.3.6.1"
 last_updated: "2026-10-19"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
@@ -29,7 +29,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-2.3.6-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
+[![Version](https://img.shields.io/badge/version-2.3.6.1-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
