@@ -123,6 +123,7 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
   const results = useChatStore((s) => s.results);
   const activity = useChatStore((s) => s.activity);
   const projectId = useChatStore((s) => s.projectId);
+  const activeRevision = useChatStore((s) => s.activeRevision);
   const sessionId = useChatStore((s) => s.sessionId);
   const startNewSession = useChatStore((s) => s.startNewSession);
   const exportSessionMarkdown = useChatStore((s) => s.exportSessionMarkdown);
@@ -174,7 +175,7 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
               {t("chat.workspace", "Chat Workspace")}
             </h1>
             <p className="text-[10px] text-[var(--text-tertiary)] leading-none">
-              {t("chat.subtitle", "MV Protection & Studies")} • Rev: —
+              {t("chat.subtitle", "MV Protection & Studies")} • Rev: {activeRevision ?? (projectId ? "Active" : "—")}
             </p>
           </div>
         </div>
