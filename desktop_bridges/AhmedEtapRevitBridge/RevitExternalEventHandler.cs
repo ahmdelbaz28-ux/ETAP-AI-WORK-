@@ -53,10 +53,9 @@ namespace AhmedEtap.RevitBridge
                             case "save_as":
                             case "close_document":
                             case "post_command":
-                                count = 1;
-                                break;
+                                throw new InvalidOperationException($"NOT_IMPLEMENTED: {item.Action} is declared in command_registry but has no bridge implementation.");
                             default:
-                                throw new InvalidOperationException($"Unrecognized Revit action: {item.Action}");
+                                throw new InvalidOperationException($"UNRECOGNIZED_ACTION: {item.Action}");
                         }
 
                         tr.Commit();

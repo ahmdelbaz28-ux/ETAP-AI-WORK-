@@ -105,14 +105,15 @@ namespace AhmedEtap.RevitBridge
                     string cmdId = root.TryGetProperty("command_id", out var idProp) ? idProp.GetString() ?? "" : "";
                     var payload = root.TryGetProperty("payload", out var p) ? p : default;
 
-                    // Enqueue onto Revit UI thread via ExternalEvent
+                    // Enqueue onto Revit UI thread via ExternalEvent — emit COMPLETED only when success == true
                     _eventHandler.Enqueue(action, payload, async (success, count, err) =>
                     {
+                        bool isCompleted = success && string.IsNullOrEmpty(err);
                         var responseObj = new
                         {
                             command_id = cmdId,
-                            status = success ? "COMPLETED" : "FAILED",
-                            entities_processed = count,
+                            status = isCompleted ? "COMPLETED" : "FAILED",
+                            entities_processed = isCompleted ? count : 0,
                             error = err,
                             timestamp = DateTime.UtcNow.ToString("o")
                         };

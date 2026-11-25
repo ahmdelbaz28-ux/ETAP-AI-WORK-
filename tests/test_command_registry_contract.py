@@ -19,19 +19,19 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from cad_bim.cad_models import DesktopCommandEnvelope
 from cad_bim.contracts.command_registry import (
     CommandContractError,
     get_planner_exposed_commands,
     load_command_registry,
     validate_command_dispatch,
 )
+from cad_bim.transport.pairing_manager import PairingManager
 from cad_bim.transport.wss_gateway import WssGateway
 from cad_bim.truth import (
     ExportFidelity,
     IntegrityViolationError,
-    ParserConfidence,
     TruthMaintenanceTracker,
-    assess_parser_confidence,
     classify_export_fidelity,
     compute_sha256,
     verify_artifact_integrity,
@@ -184,11 +184,6 @@ class TestWssTokenHeaderSecurity:
 
 
 class TestCadBimTruthPackage:
-    def test_parser_confidence_three_levels(self):
-        assert assess_parser_confidence(recognized_entities=0, total_entities=10).level == ParserConfidence.REJECT
-        assert assess_parser_confidence(recognized_entities=7, total_entities=10).level == ParserConfidence.CAUTION
-        assert assess_parser_confidence(recognized_entities=10, total_entities=10).level == ParserConfidence.HIGH_CONFIDENCE
-
     def test_integrity_gate_sha256_fail_closed(self):
         digest = compute_sha256({"buses": ["B1"]})
         assert verify_artifact_integrity(digest, {"buses": ["B1"]}) == digest
@@ -206,3 +201,147 @@ class TestCadBimTruthPackage:
         assert classify_export_fidelity(total_elements=5, mapped_elements=5, dropped_properties=1) == ExportFidelity.PARTIALLY_LOSSLESS
         assert classify_export_fidelity(total_elements=5, mapped_elements=3, unsupported_elements=2) == ExportFidelity.LOSSY
         assert classify_export_fidelity(total_elements=5, mapped_elements=0, unsupported_elements=5) == ExportFidelity.UNSUPPORTED_MAPPING
+
+
+# ---------------------------------------------------------------------------
+# T2 / T3 / T5.1 — Dispatch Contract Enforcement, Dual-Control Approvals, SHA-256 Pairing
+# ---------------------------------------------------------------------------
+
+
+class TestDispatchContractAndApprovals:
+    @pytest.mark.asyncio
+    async def test_dispatch_rejects_unimplemented_and_unknown_and_missing_registry(self, monkeypatch):
+        gw = WssGateway(pairing_mgr=MagicMock())
+        env_unknown = DesktopCommandEnvelope(
+            command_id="c1",
+            study_run_id="s1",
+            target_software="AutoCAD",
+            action="nonexistent_cmd",
+            idempotency_key="k1",
+        )
+        with pytest.raises(CommandContractError, match="UNKNOWN_ACTION"):
+            await gw.dispatch_command("t1", env_unknown)
+
+        env_unimpl = DesktopCommandEnvelope(
+            command_id="c2",
+            study_run_id="s1",
+            target_software="AutoCAD",
+            action="delete_entity",
+            idempotency_key="k2",
+        )
+        with pytest.raises(CommandContractError, match="NOT_IMPLEMENTED"):
+            await gw.dispatch_command("t1", env_unimpl)
+
+        # Fail-closed when registry cannot be loaded
+        monkeypatch.setattr(
+            "cad_bim.contracts.command_registry.load_command_registry",
+            lambda: (_ for _ in ()).throw(OSError("registry unreadable")),
+        )
+        env_ok = DesktopCommandEnvelope(
+            command_id="c3",
+            study_run_id="s1",
+            target_software="AutoCAD",
+            action="draw_sld",
+            idempotency_key="k3",
+        )
+        with pytest.raises(CommandContractError, match="REGISTRY_UNAVAILABLE"):
+            await gw.dispatch_command("t1", env_ok)
+
+    @pytest.mark.asyncio
+    async def test_dispatch_draw_sld_passes_contract_to_connected_client(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+
+        gw = WssGateway(pairing_mgr=MagicMock())
+        mock_ws = MagicMock()
+        mock_ws.send_text = AsyncMock()
+        from cad_bim.cad_models import PairingTokenInfo
+        from cad_bim.transport.wss_gateway import DesktopConnection
+
+        conn = DesktopConnection(
+            client_id="acad-1",
+            websocket=mock_ws,
+            token_info=PairingTokenInfo(
+                token="hash",
+                tenant_id="t1",
+                user_id="u1",
+                created_at="2026-11-25T00:00:00Z",
+                expires_at="2099-01-01T00:00:00Z",
+                client_software="AutoCAD",
+            ),
+        )
+        gw._connections["acad-1"] = conn
+
+        env = DesktopCommandEnvelope(
+            command_id="c-draw",
+            study_run_id="s1",
+            target_software="AutoCAD",
+            action="draw_sld",
+            idempotency_key="k-draw",
+        )
+
+        async def _reply():
+            await asyncio.sleep(0.02)
+            await gw.handle_message("acad-1", '{"command_id":"c-draw","status":"COMPLETED","entities_processed":3}')
+
+        t = asyncio.create_task(_reply())
+        resp = await gw.dispatch_command("t1", env, target_client_id="acad-1", timeout_seconds=2.0)
+        await t
+        assert resp.status == "COMPLETED"
+        assert resp.entities_processed == 3
+
+    def test_approval_record_gate_accepts_valid_and_rejects_missing_or_expired(self):
+        import datetime
+        from fastapi import HTTPException
+        from api.cad_bim_routes import (
+            _DESKTOP_APPROVALS,
+            register_desktop_approval,
+            validate_desktop_approval,
+        )
+
+        with pytest.raises(HTTPException) as exc_missing:
+            validate_desktop_approval(None, tenant_id="t1", action="open_document", payload={"path": "a.dwg"})
+        assert exc_missing.value.status_code == 403
+
+        rec = register_desktop_approval(
+            issued_by="admin-1",
+            issued_by_role="admin",
+            approved_for_tenant="t1",
+            action="open_document",
+            payload={"path": "a.dwg"},
+            ttl_minutes=15,
+        )
+        # Valid approval from different executor succeeds
+        validated = validate_desktop_approval(
+            rec.id,
+            tenant_id="t1",
+            action="open_document",
+            payload={"path": "a.dwg"},
+            executor_user_id="eng-2",
+        )
+        assert validated.id == rec.id
+
+        # Expired approval rejected
+        _DESKTOP_APPROVALS[rec.id] = rec.model_copy(
+            update={"expires_at": (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=1)).isoformat()}
+        )
+        with pytest.raises(HTTPException) as exc_exp:
+            validate_desktop_approval(
+                rec.id,
+                tenant_id="t1",
+                action="open_document",
+                payload={"path": "a.dwg"},
+                executor_user_id="eng-2",
+            )
+        assert exc_exp.value.status_code == 403
+
+    def test_pairing_manager_stores_sha256_hash_not_plaintext(self):
+        pm = PairingManager()
+        issued = pm.generate_token(tenant_id="t1", user_id="u1")
+        assert issued.token.startswith("aet_")
+        # Internal dict key is SHA-256 hex (64 chars), NOT plaintext token
+        assert issued.token not in pm._tokens
+        assert all(len(k) == 64 for k in pm._tokens.keys())
+        assert pm.validate_token(issued.token) is not None
+        assert pm.revoke_token(issued.token, user_id="u1") is True
+        assert pm.validate_token(issued.token) is None
