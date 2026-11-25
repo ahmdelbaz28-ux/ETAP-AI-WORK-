@@ -78,6 +78,7 @@ const EmailDigestPage = lazyLoad(() => import("./pages/EmailDigest"));
 const StudyVersionsPage = lazyLoad(() => import("./pages/StudyVersions"));
 const EmailOtpPage = lazyLoad(() => import("./pages/EmailOtp"));
 const AIPlaygroundPage = lazyLoad(() => import("./pages/AIPlayground"));
+const CadStudioPage = lazyLoad(() => import("./pages/CadStudio"));
 const MagicLinksPage = lazyLoad(() => import("./pages/MagicLinks"));
 const MfaPage = lazyLoad(() => import("./pages/Mfa"));
 const AgentsControlPanelPage = lazyLoad(() => import("./pages/AgentsControlPanel"));
@@ -260,6 +261,8 @@ export default function App() {
                 <Route path="/advanced/asset-library" element={<AssetLibraryPage />} />
                 <Route path="/advanced/component-library" element={<ComponentLibraryPage />} />
                 <Route path="/component-library" element={<ComponentLibraryPage />} />
+                <Route path="/advanced/cad-studio" element={<CadStudioPage />} />
+                <Route path="/cad-studio" element={<Navigate to="/advanced/cad-studio" replace />} />
                 {/* P8 legacy: SPA redirects → /advanced (params/search/hash preserved) */}
                 <Route path="/dashboard" element={<AdvancedRedirect legacy="/dashboard" />} />
                 <Route path="/studies" element={<AdvancedRedirect legacy="/studies" />} />

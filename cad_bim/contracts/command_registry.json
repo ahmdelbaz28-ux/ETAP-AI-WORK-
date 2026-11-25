@@ -1,0 +1,138 @@
+{
+  "version": "1.0.0",
+  "forbidden_commands": [
+    "execute_ai_command"
+  ],
+  "commands": {
+    "query_elements": {
+      "category": "READ_ONLY",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "get_entity_info": {
+      "category": "READ_ONLY",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "plot_pdf": {
+      "category": "REVERSIBLE",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_sld": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "draw_network": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "add_title_block": {
+      "category": "ENGINEERING",
+      "targets": ["AutoCAD"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "sync_bim": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "route_conduits": {
+      "category": "ENGINEERING",
+      "targets": ["Revit"],
+      "implemented": true,
+      "requires_approval": false,
+      "expose_to_planner": true
+    },
+    "undo_group": {
+      "category": "REVERSIBLE",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "expose_to_planner": true,
+      "notes": "TransactionGroup + Assimilate pattern"
+    },
+    "capture_screen": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "expose_to_planner": true,
+      "notes": "Dual-control approval gate required"
+    },
+    "delete_entity": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "requires_undo_group": true,
+      "expose_to_planner": true
+    },
+    "open_document": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "path_allowlist_required": true,
+      "audit_logged": true,
+      "expose_to_planner": true
+    },
+    "save": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "path_allowlist_required": true,
+      "audit_logged": true,
+      "expose_to_planner": true
+    },
+    "save_as": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "path_allowlist_required": true,
+      "audit_logged": true,
+      "expose_to_planner": true
+    },
+    "close_document": {
+      "category": "SAFETY_CRITICAL",
+      "targets": ["AutoCAD", "Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "path_allowlist_required": true,
+      "audit_logged": true,
+      "expose_to_planner": true
+    },
+    "send_command": {
+      "category": "CRITICAL_PASSTHROUGH",
+      "targets": ["AutoCAD"],
+      "implemented": false,
+      "requires_approval": true,
+      "expose_to_planner": false
+    },
+    "post_command": {
+      "category": "CRITICAL_PASSTHROUGH",
+      "targets": ["Revit"],
+      "implemented": false,
+      "requires_approval": true,
+      "expose_to_planner": false
+    }
+  }
+}

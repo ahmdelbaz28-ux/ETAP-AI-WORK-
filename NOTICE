@@ -7,6 +7,10 @@ Third-Party Trademarks:
 - This project is independent and not affiliated with ETAP Corporation.
 - IEEE, IEC, NFPA are standards organizations. This project implements
   their published standards but is not endorsed by them.
+- Autodesk, AutoCAD, Revit are registered trademarks of Autodesk, Inc.
+  This software provides independent data exchange formats and is not affiliated with Autodesk, Inc.
+- ezdxf library v1.4.4 is licensed under the MIT License.
+- matplotlib library is licensed under the Matplotlib / PSF License.
 
 All other product names, logos, and brands referenced in this project are
 property of their respective owners and are used for identification

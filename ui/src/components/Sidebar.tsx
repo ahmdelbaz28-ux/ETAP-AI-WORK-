@@ -88,6 +88,12 @@ const navItems: NavItem[] = [
     section: "engineering",
   },
   {
+    to: "/cad-studio",
+    icon: Layers,
+    labelKey: "sidebar.cadStudio",
+    section: "engineering",
+  },
+  {
     to: "/vision-keys",
     icon: KeyRound,
     labelKey: "sidebar.visionKeys",

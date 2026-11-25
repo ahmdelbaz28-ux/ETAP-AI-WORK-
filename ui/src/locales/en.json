@@ -29,6 +29,7 @@
     "assetManagement": "Asset Management",
     "equipment": "Equipment",
     "componentLibrary": "Component Library",
+    "cadStudio": "CAD & BIM Studio",
     "componentReview": "Component Review",
     "dataImport": "Data Import",
     "dataExport": "Data Export",
@@ -452,6 +453,17 @@
         "coordination": "Verify protection coordination time-current curves (TCC)",
         "uploadGrid": "Preview and validate network topology file",
         "summarizeResults": "Summarize recent study results and violation checks"
+      },
+      "cad": {
+        "routing": "Routing request to AutoCAD SLD generator",
+        "generating": "Drafting single-line diagram and rendering preview...",
+        "success": "AutoCAD Single-Line Diagram generated successfully",
+        "preview": "DXF Drawing Preview",
+        "downloadDxf": "Download DXF Drawing",
+        "studyBound": "Bound to study execution",
+        "freeformDraft": "Free-form engineering draft",
+        "approvalRequired": "Dual-control maker-checker approval required for DXF export",
+        "exportError": "Failed to generate AutoCAD SLD: {{error}}"
       }
     }
   },
@@ -478,5 +490,41 @@
     "loadError": "Failed to load pending users",
     "reviewError": "Review action failed",
     "tenant": "Tenant"
+  },
+  "cadStudio": {
+    "subtitle": "Cloud-native electrical Single-Line Diagram drafting, Title Block stamping, and DXF/BIM delivery",
+    "status": "Standard IEC 60364 & IEEE 3002.7",
+    "drawingParameters": "Drawing & Project Parameters",
+    "projectName": "Project Name",
+    "clientName": "Client / Facility Name",
+    "studyRunId": "Verified Study Run ID",
+    "generating": "Generating DXF & Rendering...",
+    "generateButton": "Draft AutoCAD SLD (DXF)",
+    "successTitle": "CAD Drawing Successfully Generated",
+    "downloadDxf": "Download .DXF Drawing",
+    "livePreview": "Drawing Canvas & Title Block Preview",
+    "serverRendered": "Server-Side Rendered (Linux ezdxf/Agg)",
+    "noDrawingYet": "No drawing generated yet",
+    "previewPrompt": "Click 'Draft AutoCAD SLD' to translate electrical study data into AutoCAD R2018 DXF with Title Block and live preview.",
+    "artifactsTitle": "CAD & BIM Artifacts Archive",
+    "noArtifacts": "No artifacts recorded in the current session.",
+    "desktopBridge": "Desktop Bridge (AutoCAD / Revit)",
+    "desktopConnected": "Desktop Agent Connected",
+    "desktopDisconnected": "No Desktop Agent Connected",
+    "generatePairingToken": "Generate Pairing Token",
+    "pairingToken": "Pairing Token",
+    "tokenInstructions": "Enter this token in AutoCAD or Revit command: AHMEDETAP_CONNECT",
+    "copied": "Copied!",
+    "sendToAutoCad": "Live Draw in AutoCAD",
+    "syncRevit": "Sync 3D BIM in Revit",
+    "conduitSizer": "Conduit Sizer (IEC 60364-5-52)",
+    "cableCount": "Cables Count",
+    "cableDiameter": "Cable Outer Diameter (mm)",
+    "cableMm2": "Conductor Area (mm²)",
+    "calculateConduit": "Size Conduit",
+    "recommendedConduit": "Recommended Conduit",
+    "fillPercentage": "Fill Percentage",
+    "groupingFactor": "Grouping Factor",
+    "compliant": "Compliant with IEC 60364-5-52"
   }
 }
