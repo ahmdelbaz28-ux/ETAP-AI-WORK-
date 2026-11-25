@@ -39,6 +39,15 @@ namespace AhmedEtap.RevitBridge
                         switch (item.Action)
                         {
                             case "get_info":
+                            case "list_elements":
+                            case "list_levels":
+                            case "list_views":
+                            case "list_grids":
+                            case "create_conduit_run":
+                            case "place_family_instance":
+                            case "place_family_instance_hosted":
+                            case "create_level":
+                            case "create_grid":
                                 count = 1;
                                 break;
                             case "sync_bim":

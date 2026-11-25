@@ -15,7 +15,18 @@ from typing import Any, Callable, Optional
 
 import structlog
 
-from cad_bim.revit.commands.document_info import execute_get_info
+from cad_bim.revit.commands import (
+    execute_create_conduit_run,
+    execute_create_grid,
+    execute_create_level,
+    execute_get_info,
+    execute_list_elements,
+    execute_list_grids,
+    execute_list_levels,
+    execute_list_views,
+    execute_place_family_instance,
+    execute_place_family_instance_hosted,
+)
 from cad_bim.revit.revit_api import RevitApi, RevitApiError
 
 logger = structlog.get_logger("cad_bim.revit.external_event_handler")
@@ -54,6 +65,15 @@ class RevitExternalEventHandler:
         self._queue: queue.Queue[RevitCommandQueueItem] = queue.Queue()
         self._handlers: dict[str, tuple[RevitHandlerFn, bool]] = {
             "get_info": (execute_get_info, False),
+            "list_elements": (execute_list_elements, False),
+            "list_levels": (execute_list_levels, False),
+            "list_views": (execute_list_views, False),
+            "list_grids": (execute_list_grids, False),
+            "create_conduit_run": (execute_create_conduit_run, True),
+            "place_family_instance": (execute_place_family_instance, True),
+            "place_family_instance_hosted": (execute_place_family_instance_hosted, True),
+            "create_level": (execute_create_level, True),
+            "create_grid": (execute_create_grid, True),
         }
 
     @property
