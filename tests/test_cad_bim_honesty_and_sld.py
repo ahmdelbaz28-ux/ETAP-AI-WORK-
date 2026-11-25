@@ -176,3 +176,45 @@ async def test_cad_drafting_agent_size_conduit_fails_closed_without_cables():
     )
     assert res.status == AgentStatus.FAILED
     assert "INSUFFICIENT_DATA:cables" in res.data["data_gaps"]
+
+
+@pytest.mark.asyncio
+async def test_bim_sync_endpoint_fails_closed_on_stale_unless_acknowledged():
+    from unittest.mock import MagicMock
+    from fastapi import HTTPException
+    from api.cad_bim_routes import ExportFromStudyPayload, generate_bim_payload
+    from cad_bim.autocad.sld_translator import STAMP_VERIFIED
+    from cad_bim.revit.bim_sync_service import _TRUTH_TRACKERS
+
+    _TRUTH_TRACKERS.pop("STUDY_TA5_CLEAN", None)
+    _TRUTH_TRACKERS.pop("STUDY_TA5_STALE", None)
+    user = MagicMock(user_id="eng-ta5")
+
+    # 1. Clean study -> 200 without acknowledge_stale
+    clean_req = ExportFromStudyPayload(
+        study_data={"buses": [{"id": "B1", "bus_voltage_kv": 13.8, "voltage_kv": 13.8}]}
+    )
+    clean_res = await generate_bim_payload(
+        "STUDY_TA5_CLEAN", clean_req, acknowledge_stale=False, current_user=user
+    )
+    assert clean_res.verification_stamp == STAMP_VERIFIED
+
+    # 2. Mutated study without acknowledge_stale -> 409 STALE_STUDY_REQUIRES_RECOMPUTATION
+    init_req = ExportFromStudyPayload(
+        study_data={"buses": [{"id": "B1", "bus_voltage_kv": 13.8, "voltage_kv": 13.8}]}
+    )
+    await generate_bim_payload("STUDY_TA5_STALE", init_req, acknowledge_stale=False, current_user=user)
+    mutated_req = ExportFromStudyPayload(
+        study_data={"buses": [{"id": "B1", "bus_voltage_kv": 33.0, "voltage_kv": 33.0}], "bus_voltage_kv": 33.0}
+    )
+    with pytest.raises(HTTPException) as exc_409:
+        await generate_bim_payload("STUDY_TA5_STALE", mutated_req, acknowledge_stale=False, current_user=user)
+    assert exc_409.value.status_code == 409
+    assert exc_409.value.detail["code"] == "STALE_STUDY_REQUIRES_RECOMPUTATION"
+
+    # 3. Mutated study WITH acknowledge_stale=True -> 200 with REQUIRES_RECOMPUTATION
+    ack_res = await generate_bim_payload(
+        "STUDY_TA5_STALE", mutated_req, acknowledge_stale=True, current_user=user
+    )
+    assert "REQUIRES_RECOMPUTATION" in ack_res.data_gaps
+    assert ack_res.verification_stamp != STAMP_VERIFIED

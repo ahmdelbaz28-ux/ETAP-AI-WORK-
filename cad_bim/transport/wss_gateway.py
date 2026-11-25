@@ -223,8 +223,8 @@ class WssGateway:
         if envelope.source_kind in ("planner", "agent") and not spec.get("expose_to_planner", False):
             _reject("PLANNER_FORBIDDEN", f"Action '{envelope.action}' cannot be invoked by planner/agent.")
 
-        if spec.get("requires_approval", False) and not (has_valid_approval or envelope.approval_id):
-            _reject("APPROVAL_REQUIRED", f"Action '{envelope.action}' requires dual-control approval.")
+        if spec.get("requires_approval", False) and not has_valid_approval:
+            _reject("APPROVAL_REQUIRED", f"Action '{envelope.action}' requires server-verified dual-control approval.")
 
         target_conn: Optional[DesktopConnection] = None
 
