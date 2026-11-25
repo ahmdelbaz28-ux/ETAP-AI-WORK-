@@ -108,6 +108,7 @@ APPROVAL_REQUIRED = "APPROVAL_REQUIRED"
 IDEMPOTENCY_KEY_CONFLICT = "IDEMPOTENCY_KEY_CONFLICT"
 NO_EXECUTOR_REGISTERED = "NO_EXECUTOR_REGISTERED"
 CROSS_TENANT_DENIED = "CROSS_TENANT_DENIED"
+PLAN_USER_MISMATCH = "PLAN_USER_MISMATCH"
 
 
 def _norm_tenant(tenant_id: Optional[str]) -> str:
@@ -561,8 +562,11 @@ async def submit_plan(
         try:
             response_payload = dict(
                 _PLAN_IDEMPOTENCY_STORE.get_or_record(
-                    f"{effective_tenant}:{plan.idempotency_key}",
-                    plan.model_dump(exclude={"idempotency_key"}),
+                    f"{effective_tenant}:{user.user_id}:{plan.idempotency_key}",
+                    {
+                        "plan": plan.model_dump(exclude={"idempotency_key"}),
+                        "user_id": user.user_id,
+                    },
                     _tracked_factory,
                 )
             )
@@ -765,6 +769,25 @@ async def execute_plan(
         raise _http_error(
             CROSS_TENANT_DENIED,
             "The executing user belongs to a different tenant than the plan.",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    # ── User binding gate (Gate T-A1 / F-17.1): fail-closed if executing user != plan owner
+    if plan_rec.user_id and plan_rec.user_id != user.user_id:
+        await _emit(
+            plan_rec.session_id,
+            "approval_result",
+            {
+                "tool": plan_rec.tool,
+                "decision": plan_rec.decision,
+                "reason": PLAN_USER_MISMATCH,
+                "plan_id": plan_rec.plan_id,
+                "execution_blocked": True,
+            },
+        )
+        raise _http_error(
+            PLAN_USER_MISMATCH,
+            "The executing user does not match the plan owner.",
             status.HTTP_403_FORBIDDEN,
         )
 

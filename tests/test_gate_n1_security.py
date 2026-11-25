@@ -317,3 +317,79 @@ class TestPlanIdempotencyIntegration:
         with pytest.raises(HTTPException) as exc_409:
             await submit_plan(conflicting_plan, user=user)
         assert exc_409.value.status_code == 409
+
+    @pytest.mark.asyncio
+    async def test_idempotency_is_user_scoped_and_execute_enforces_plan_user_mismatch(self):
+        from fastapi import HTTPException
+        from unittest.mock import MagicMock
+        from api.agent_executor import (
+            _PLAN_IDEMPOTENCY_STORE,
+            EngineeringSource,
+            ExecuteRequest,
+            ToolPlan,
+            execute_plan,
+            submit_plan,
+        )
+        from api.dependencies import CurrentUser
+
+        _PLAN_IDEMPOTENCY_STORE._entries.clear()
+        user_a = CurrentUser(
+            user_id="eng-a",
+            username="eng-a",
+            email="eng-a@example.com",
+            tenant_id="shared-tenant",
+            role="engineer",
+            auth_type="jwt",
+        )
+        user_b = CurrentUser(
+            user_id="eng-b",
+            username="eng-b",
+            email="eng-b@example.com",
+            tenant_id="shared-tenant",
+            role="engineer",
+            auth_type="jwt",
+        )
+        plan = ToolPlan(
+            tool="run_load_flow",
+            args={"bus_id": "B1"},
+            source=EngineeringSource(kind="user_input", ref="manual"),
+            idempotency_key="shared-key-123",
+        )
+        res_a = await submit_plan(plan, user=user_a)
+        res_b = await submit_plan(plan, user=user_b)
+        assert res_a["plan_id"] != res_b["plan_id"]
+        assert res_b.get("deduplicated") is not True
+
+        # Executing user_a's plan as user_b in same tenant must fail with 403 PLAN_USER_MISMATCH
+        with pytest.raises(HTTPException) as exc_403:
+            await execute_plan(
+                ExecuteRequest(plan_id=res_a["plan_id"]),
+                idempotency_key="exec-key-1",
+                db=MagicMock(),
+                user=user_b,
+            )
+        assert exc_403.value.status_code == 403
+        assert "PLAN_USER_MISMATCH" in str(exc_403.value.detail)
+
+    def test_idempotency_store_concurrent_threads_run_factory_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        store = IdempotencyStore(ttl_seconds=60.0)
+        calls = 0
+        calls_lock = __import__("threading").Lock()
+
+        def slow_factory():
+            nonlocal calls
+            time.sleep(0.05)
+            with calls_lock:
+                calls += 1
+                return {"plan_id": f"p-{calls}"}
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(store.get_or_record, "conc-key", {"x": 1}, slow_factory)
+            f2 = pool.submit(store.get_or_record, "conc-key", {"x": 1}, slow_factory)
+            r1 = f1.result()
+            r2 = f2.result()
+
+        assert calls == 1
+        assert r1 == r2 == {"plan_id": "p-1"}
