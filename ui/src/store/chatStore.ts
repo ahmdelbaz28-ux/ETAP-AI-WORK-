@@ -201,6 +201,7 @@ function setupWebSocketHandlers(
 export interface ChatWorkspaceState {
   sessionId: string;
   projectId: string | null;
+  activeRevision: string | null;
   activeView: "scada" | "gis" | "grid" | null;
   messages: ChatMessage[];
   streamStatus: ChatStreamStatus;
@@ -225,6 +226,7 @@ export interface ChatWorkspaceState {
     error: string | null;
   };
   setProjectId: (projectId: string | null) => void;
+  setActiveRevision: (activeRevision: string | null) => void;
   setActiveView: (activeView: "scada" | "gis" | "grid" | null) => void;
   connectSession: () => void;
   disconnectSession: () => void;
@@ -614,6 +616,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     typeof localStorage !== "undefined"
       ? localStorage.getItem("etap_last_project_id") || null
       : null,
+  activeRevision: null,
   activeView: null,
   messages: loadSavedMessages(getChatSessionId()),
   streamStatus: "idle",
@@ -647,6 +650,8 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     }
     set({ projectId });
   },
+
+  setActiveRevision: (activeRevision) => set({ activeRevision }),
 
   setActiveView: (activeView) => set({ activeView }),
 

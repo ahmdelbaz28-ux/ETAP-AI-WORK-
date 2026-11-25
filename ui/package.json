@@ -1,7 +1,7 @@
 {
   "name": "ui",
   "private": true,
-  "version": "2.3.6-hotfix.1",
+  "version": "2.3.6-hotfix.2",
   "type": "module",
   "packageManager": "pnpm@9.15.4",
   "scripts": {

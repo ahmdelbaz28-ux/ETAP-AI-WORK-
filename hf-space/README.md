@@ -23,7 +23,7 @@ app_port: 7860
 <br/>
 
 <!-- Identity badges -->
-[![Version](https://img.shields.io/badge/version-2.3.6.1-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
+[![Version](https://img.shields.io/badge/version-2.3.6.2-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
@@ -347,7 +347,7 @@ mkdocs serve -f docs/mkdocs.yml   # http://127.0.0.1:8000
 
 <p align="center">
   <a href="https://github.com/ahmdelbaz28-ux/AhmedETAP/releases">
-    <img src="https://img.shields.io/badge/version-2.3.6.1-blue?style=for-the-badge" alt="Version">
+    <img src="https://img.shields.io/badge/version-2.3.6.2-blue?style=for-the-badge" alt="Version">
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-green?style=for-the-badge" alt="License">
