@@ -344,7 +344,7 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
           <div className="h-3 w-px bg-[var(--border-primary)]" />
           <div>
             <span className="text-[var(--text-muted)]">REV:</span>{" "}
-            <span className="text-[var(--text-primary)]">—</span>
+            <span className="text-[var(--text-primary)]">{activeRevision ?? (projectId ? "Active" : "—")}</span>
           </div>
           <div className="h-3 w-px bg-[var(--border-primary)]" />
           <div>
@@ -364,6 +364,28 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
           </div>
         </div>
       </div>
+
+      {/* Arc Flash Life-Safety Banner (NFPA 70E & IEEE 1584) */}
+      {(selectedResult?.tool === "arc_flash" ||
+        selectedResult?.summary?.study_type === "arc_flash" ||
+        results.some(
+          (r) =>
+            r.tool === "arc_flash" ||
+            r.summary?.study_type === "arc_flash" ||
+            Boolean(r.summary?.incident_energy_cal_per_cm2),
+        )) && (
+        <div
+          role="alert"
+          className="px-4 py-2 bg-gradient-to-r from-orange-600/20 via-red-600/20 to-orange-600/20 border-b border-red-500/40 text-xs text-red-200 flex items-center gap-2 shrink-0"
+        >
+          <span className="font-bold uppercase tracking-wide text-orange-300">
+            NFPA 70E &amp; IEEE 1584 SAFETY WARNING:
+          </span>
+          <span>
+            Arc flash incident energy values require formal review and physical P.E. stamp before field PPE selection or live work.
+          </span>
+        </div>
+      )}
 
       {/* Main Workspace Layout */}
       <div className="flex flex-1 min-h-0 relative overflow-hidden">
