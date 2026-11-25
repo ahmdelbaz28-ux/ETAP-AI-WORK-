@@ -36,11 +36,12 @@ class CadStorageService:
             logger.info("CadStorageService operating in Cloud/Spaces mode: Local disk is ephemeral cache; DB BLOB / R2 is durable source of truth.")
 
     def _get_r2_instance(self):
-        """Safely import and retrieve configured R2 instance."""
+        """Safely import and retrieve configured R2 storage module."""
         try:
-            from api.r2_storage import R2_ENABLED, r2
-            if R2_ENABLED:
-                return r2
+            import api.r2_storage as r2_mod
+
+            if getattr(r2_mod, "R2_ENABLED", False):
+                return r2_mod
         except Exception as e:
             logger.debug("R2 storage not available: %s", e)
         return None
@@ -228,6 +229,8 @@ class CadStorageService:
             sel_q = text("SELECT file_key FROM cad_bim_artifacts WHERE created_at < :cutoff AND file_data IS NOT NULL")
             rows = (await session.execute(sel_q, {"cutoff": cutoff})).fetchall()
             r2_inst = self._get_r2_instance()
+            r2_deleted = 0
+            r2_failed = 0
             for r in rows:
                 k = r[0]
                 local_f = self.local_dir / k.replace("/", os.sep)
@@ -237,12 +240,18 @@ class CadStorageService:
                     except Exception as err:
                         logger.debug("Could not unlink cache file %s: %s", local_f, err)
 
-                # Gate C rider: Also purge object from Cloudflare R2 if configured
+                # Gate C / Gate F.4: Purge object from Cloudflare R2 if configured (fail-closed visibility)
                 if r2_inst is not None:
                     try:
                         await r2_inst.delete(k)
+                        r2_deleted += 1
                     except Exception as r2_err:
-                        logger.debug("R2 object deletion error for %s: %s", k, r2_err)
+                        r2_failed += 1
+                        logger.warning(
+                            "R2 object deletion failed for expired artifact key '%s': %s",
+                            k,
+                            r2_err,
+                        )
 
             upd_q = text("""
                 UPDATE cad_bim_artifacts
@@ -252,7 +261,20 @@ class CadStorageService:
             res = await session.execute(upd_q, {"cutoff": cutoff})
             await session.commit()
             count = len(rows)
-            logger.info("Purged %d expired CAD/BIM artifact BLOBs older than %d days (cutoff: %s)", count, days, cutoff.isoformat())
+            logger.info(
+                "Purged %d expired CAD/BIM artifact BLOBs older than %d days (cutoff: %s, r2_deleted=%d, r2_failed=%d)",
+                count,
+                days,
+                cutoff.isoformat(),
+                r2_deleted,
+                r2_failed,
+            )
+            if r2_failed > 0:
+                logger.warning(
+                    "R2 purge summary: r2_deleted=%d, r2_failed=%d (orphan reconciliation required)",
+                    r2_deleted,
+                    r2_failed,
+                )
             return count
 
         if db_session is not None:
