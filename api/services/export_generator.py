@@ -364,6 +364,24 @@ def generate_pdf_export(
                 ])
             )
             elements.append(af_table)
+            elements.append(Spacer(1, 8))
+            elements.append(
+                Paragraph(
+                    "<b>SAFETY WARNING (NFPA 70E &amp; IEEE 1584-2018):</b> Arc flash incident energy values "
+                    "are calculated strictly per IEEE 1584-2018. Field PPE selection and live work require "
+                    "formal review and physical stamp by a licensed Professional Engineer (P.E.) per NFPA 70E.",
+                    body_style,
+                )
+            )
+            elements.append(
+                Paragraph(
+                    f"<b>P.E. Stamp Record:</b> {pe_stamp_record.engineer_name} "
+                    f"(License: {pe_stamp_record.license_id}, SHA-256: {pe_stamp_record.signature_sha256[:16]}...)",
+                    body_style,
+                )
+            )
+            elements.append(Spacer(1, 12))
+            elements.append(af_table)
             elements.append(Spacer(1, 16))
 
         # Footer sign-off

@@ -1077,6 +1077,17 @@ interface ServerChatEventData {
   code?: unknown;
   message?: unknown;
   detail?: unknown;
+  type?: unknown;
+  active_revision?: unknown;
+  project_id?: unknown;
+  run_id?: unknown;
+  step_id?: unknown;
+  action?: unknown;
+  status?: unknown;
+  requires_approval?: unknown;
+  pending_action_id?: unknown;
+  questions?: unknown;
+  missing_fields?: unknown;
 }
 
 function extractErrorMessage(parsed: ServerChatEventData): string {
@@ -1113,6 +1124,9 @@ async function buildServerChatHttpError(res: Response): Promise<Error> {
 
 type SseAction =
   | { type: "token"; delta: string }
+  | { type: "revision_update"; activeRevision: string; projectId?: string }
+  | { type: "workflow_step"; payload: ServerChatEventData }
+  | { type: "disambiguation"; payload: ServerChatEventData }
   | { type: "done" }
   | { type: "error"; error: Error }
   | { type: "none" };
@@ -1136,7 +1150,19 @@ function handleSseLine(line: string, state: { currentEvent: string }): SseAction
   const evt = state.currentEvent;
   state.currentEvent = "";
 
-  if (evt === "token") {
+  if (evt === "revision_update" || parsed.type === "revision_update") {
+    if (typeof parsed.active_revision === "string" && parsed.active_revision) {
+      return {
+        type: "revision_update",
+        activeRevision: parsed.active_revision,
+        projectId: typeof parsed.project_id === "string" ? parsed.project_id : undefined,
+      };
+    }
+  } else if (evt === "workflow_step" || parsed.type === "workflow_step") {
+    return { type: "workflow_step", payload: parsed };
+  } else if (evt === "disambiguation" || parsed.type === "disambiguation") {
+    return { type: "disambiguation", payload: parsed };
+  } else if (evt === "token") {
     if (typeof parsed.delta === "string" && parsed.delta) {
       return { type: "token", delta: parsed.delta };
     }
@@ -1222,9 +1248,13 @@ function createTimeoutController(
 export interface ServerChatStreamOptions {
   signal?: AbortSignal;
   projectId?: string | null;
+  activeRevision?: string | null;
   maxTokens?: number;
   stopSequences?: string[];
   provider?: string;
+  onRevisionUpdate?: (activeRevision: string, projectId?: string) => void;
+  onWorkflowStep?: (step: Record<string, unknown>) => void;
+  onDisambiguation?: (payload: Record<string, unknown>) => void;
 }
 
 // ── Server-side provider selection ───────────────────────────────────────────
@@ -1288,18 +1318,20 @@ async function prepareServerChatRequest(
     session_id: getChatSessionId(),
     messages,
     project_id: resolvedProjectId || undefined,
+    active_revision: options?.activeRevision || undefined,
     provider: provider || undefined,
     max_tokens: maxTokens,
     stop: stopSequences,
   });
 
-  return { controller, cleanup, resetTimeout, headers, body };
+  return { controller, cleanup, resetTimeout, headers, body, options };
 }
 
 async function* processServerChatStream(
   res: Response,
   controller: AbortController,
   resetTimeout?: () => void,
+  options?: ServerChatStreamOptions,
 ): AsyncGenerator<string, void, unknown> {
   const reader = res.body?.getReader();
   if (!reader) return;
@@ -1320,6 +1352,12 @@ async function* processServerChatStream(
       const action = handleSseLine(line, sseState);
       if (action.type === "token") {
         yield action.delta;
+      } else if (action.type === "revision_update") {
+        options?.onRevisionUpdate?.(action.activeRevision, action.projectId);
+      } else if (action.type === "workflow_step") {
+        options?.onWorkflowStep?.(action.payload as Record<string, unknown>);
+      } else if (action.type === "disambiguation") {
+        options?.onDisambiguation?.(action.payload as Record<string, unknown>);
       } else if (action.type === "done") {
         return;
       } else if (action.type === "error") {
@@ -1339,7 +1377,7 @@ export async function* streamFromServerChat(
   signalOrOptions?: AbortSignal | ServerChatStreamOptions,
   projectId?: string | null,
 ): AsyncGenerator<string, void, unknown> {
-  const { controller, cleanup, resetTimeout, headers, body } = await prepareServerChatRequest(
+  const { controller, cleanup, resetTimeout, headers, body, options } = await prepareServerChatRequest(
     messages,
     signalOrOptions,
     projectId,
@@ -1357,7 +1395,7 @@ export async function* streamFromServerChat(
       throw await buildServerChatHttpError(res);
     }
 
-    yield* processServerChatStream(res, controller, resetTimeout);
+    yield* processServerChatStream(res, controller, resetTimeout, options);
   } finally {
     cleanup();
   }

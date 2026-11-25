@@ -491,6 +491,16 @@ async def run_study(
                 raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
 
         result = canonical_res.to_study_result()
+        if str(payload.study_type).lower() == "arc_flash":
+            arc_flash_disclaimer = (
+                "SAFETY WARNING: Arc flash incident energy values are calculated strictly per IEEE 1584-2018. "
+                "Field PPE selection and live work require formal review and physical stamp by a licensed "
+                "Professional Engineer (P.E.) per NFPA 70E."
+            )
+            result.disclaimer = arc_flash_disclaimer
+            result.compliance_disclaimer = arc_flash_disclaimer
+            if isinstance(result.data, dict):
+                result.data.setdefault("disclaimer", arc_flash_disclaimer)
         # P5 ResultStore: persist the successful study summary and surface the
         # new result_id on the response.
         if req is not None and result and getattr(result, "success", False):
