@@ -15,7 +15,11 @@
 import { type StoreApi, create } from "zustand";
 import { request } from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
-import { getChatSessionId, streamFromServerChat } from "../lib/llm-chat";
+import {
+  CHAT_STREAM_TIMEOUT_MS,
+  getChatSessionId,
+  streamFromServerChat,
+} from "../lib/llm-chat";
 import {
   type TokenBudgetState,
   calculateTokenBudgetState,
@@ -756,23 +760,47 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       streamStatus: "connecting",
     });
 
+    let timedOut = false;
+    let streamTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+    const armStreamTimeout = () => {
+      if (streamTimeoutTimer !== null) clearTimeout(streamTimeoutTimer);
+      streamTimeoutTimer = setTimeout(() => {
+        timedOut = true;
+        try {
+          controller.abort(new Error("Chat stream timed out after 15s"));
+        } catch {
+          controller.abort();
+        }
+      }, CHAT_STREAM_TIMEOUT_MS);
+    };
+
     try {
       const rawHistory = get()
         .messages.filter((m) => m.status !== "error")
         .map((m) => ({ role: m.role, content: m.content }));
       const history = pruneMessagesForBudget(rawHistory);
 
+      armStreamTimeout();
       let acc = "";
       for await (const delta of streamFromServerChat(history, controller.signal, get().projectId)) {
+        armStreamTimeout();
         acc += delta;
         appendStreamDelta(acc, get, set);
       }
       finalizeStreamCompletion(acc, get, set);
       return true;
     } catch (err) {
-      handleStreamError(err, controller, get, set);
+      const finalErr =
+        timedOut && !(err instanceof Error && (err.message.includes("15s") || err.message.includes("timed out")))
+          ? new Error("Chat stream timed out after 15s")
+          : err;
+      handleStreamError(finalErr, controller, get, set);
       return false;
     } finally {
+      if (streamTimeoutTimer !== null) {
+        clearTimeout(streamTimeoutTimer);
+        streamTimeoutTimer = null;
+      }
       if (activeChatAbort === controller) activeChatAbort = null;
     }
   },

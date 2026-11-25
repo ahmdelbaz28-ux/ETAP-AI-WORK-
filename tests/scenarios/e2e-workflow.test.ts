@@ -375,12 +375,24 @@ describe('E2E Full Workflow — Create → Import → Study → Report → Expor
   });
 
   it('14. exercises the real Python PowerSystemEngine through a subprocess', async () => {
-    // Skip if Python or numpy is not available (e.g. in CI Code Quality Check
+    // Skip if Python, numpy, or scipy is not available (e.g. in CI Code Quality Check
     // job which only installs Node dependencies, not Python ones).
-    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
+    const { existsSync } = await import('node:fs');
+    const path = await import('node:path');
+    const venvCandidates = [
+      process.env.PYTHON_BIN,
+      path.resolve(process.cwd(), '.venv-fix', 'Scripts', 'python.exe'),
+      path.resolve(process.cwd(), '.venv', 'Scripts', 'python.exe'),
+      path.resolve(process.cwd(), '..', 'etap', '.venv-fix', 'Scripts', 'python.exe'),
+      path.resolve(process.cwd(), '..', 'etap', '.venv', 'Scripts', 'python.exe'),
+      process.platform === 'win32' ? 'python' : 'python3',
+    ].filter((c): c is string => Boolean(c));
+    const pythonCmd =
+      venvCandidates.find((c) => c === 'python' || c === 'python3' || existsSync(c)) ??
+      (process.platform === 'win32' ? 'python' : 'python3');
     const probeResult = await new Promise<{ ok: boolean; reason?: string }>((resolve) => {
-      execFile(pythonCmd, ['-c', 'import numpy, sys; sys.exit(0)'], (err) => {
-        if (err) resolve({ ok: false, reason: 'numpy not installed in Python environment' });
+      execFile(pythonCmd, ['-c', 'import numpy, scipy, sys; sys.exit(0)'], (err) => {
+        if (err) resolve({ ok: false, reason: 'numpy or scipy not installed in Python environment' });
         else resolve({ ok: true });
       });
     });
