@@ -37,6 +37,7 @@ import {
 } from "../lib/llm-chat";
 import { cn } from "../utils/helpers";
 import { POPULAR_PROVIDERS } from "../lib/providers";
+import { useChatStore } from "../store/chatStore";
 
 interface Message {
   id: string;
@@ -187,8 +188,13 @@ export default function AIAssistant() {
       setInput((prev) => (prev ? `${prev} ${finalText}` : finalText));
     },
     onCommand: (cmd: ElectricalVoiceCommand) => {
-      notify("info", `Voice command: ${cmd.commandText} (${cmd.description})`);
-      setInput(cmd.commandText + " ");
+      if (cmd.type === "EMERGENCY_STOP") {
+        void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+        notify("warning", "EMERGENCY STOP activated via voice command");
+      } else {
+        notify("info", `Voice command: ${cmd.commandText} (${cmd.description})`);
+        setInput(cmd.commandText + " ");
+      }
     },
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
