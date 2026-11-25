@@ -1,3 +1,7 @@
+# C# desktop bridge build artifacts
+desktop_bridges/*/bin/
+desktop_bridges/*/obj/
+
 # Python
 __pycache__/
 *.pyc
