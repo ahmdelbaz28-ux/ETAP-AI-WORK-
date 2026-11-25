@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AhmedEtap.AutoCADBridge</RootNamespace>
+    <AssemblyName>AhmedEtapAutoCADBridge</AssemblyName>
+    <Description>AhmedETAP Native AutoCAD Bridge Extension with Outbound WSS Transport</Description>
+    <Company>AhmedETAP Platform</Company>
+    <Product>AhmedETAP CAD &amp; BIM Suite</Product>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+
+  <!-- AutoCAD References (Provided by host runtime in production; ExcludeAssets=runtime enables headless build) -->
+  <ItemGroup>
+    <PackageReference Include="AutoCAD.NET" Version="24.3.0" ExcludeAssets="runtime" />
+    <PackageReference Include="AutoCAD.NET.Model" Version="24.3.0" ExcludeAssets="runtime" />
+    <PackageReference Include="AutoCAD.NET.Core" Version="24.3.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+</Project>

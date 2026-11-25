@@ -1,4 +1,4 @@
-﻿# 🔧 CAD/BIM API INTEGRATION GUIDE
+# 🔧 CAD/BIM API INTEGRATION GUIDE
 
 **Date:** 2026-06-16  
 **Status:** ✅ COMPLETE — Ready for Integration  
@@ -409,3 +409,18 @@ pip install pywin32 ezdxf
 
 **Integration Complete:** 2026-06-16T07:45:00Z  
 **Next Step:** Register routers in app.py and test endpoints
+
+---
+
+## 💾 Durable Storage Architecture & Capacity Planning (Gate A / O-7)
+
+### Database BLOB Storage Growth Estimates
+- **Average Size per Export**: A typical single-line diagram (SLD) export generates:
+  - DXF drawing file: ~60 KB
+  - PNG preview image: ~30 KB
+  - Combined total: ~90 KB per export run.
+- **Estimated Growth per 1,000 Exports**: ~90 MB of PostgreSQL `LargeBinary` / `BYTEA` storage.
+- **Hard Size Cap**: Enforced at `10 MB` per file (`MAX_CAD_ARTIFACT_BYTES`), returning HTTP 413 `ARTIFACT_TOO_LARGE` if exceeded.
+- **30-Day Retention Policy**: The background maintenance routine `purge_expired_artifacts(days=30)` automatically purges binary data older than 30 days while preserving auditable metadata rows, bounding total steady-state table volume.
+- **Operational Backup (O-7)**: The canonical `pg_dump` backup/restore drill defined in `OPS_RUNBOOK.md` (Task 7) fully encompasses the `cad_bim_artifacts` table, ensuring zero data loss across container rebuilds or cluster migrations.
+- **Cloudflare R2 Backend**: When `R2_ENABLED` is true, artifact binaries stream directly to R2 object storage with 24-hour presigned download URLs, reducing database BLOB load to zero.

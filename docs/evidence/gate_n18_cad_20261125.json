@@ -1,0 +1,12 @@
+{
+  "round": 18,
+  "gate": "CAD_REMEDIATION",
+  "branch": "feature/cad-bim-engine",
+  "date": "2026-11-25",
+  "tasks": ["T-A2", "T-A4", "T-A5"],
+  "findings_closed": ["F-17.3", "F-17.4", "F-17.5"],
+  "pytest_command": "C:\\Users\\EWS-01\\Desktop\\etap\\.venv-fix\\Scripts\\python.exe -m pytest tests/test_command_registry_contract.py tests/test_cad_bim_honesty_and_sld.py tests/test_cad_bim_transport.py -v --tb=short",
+  "pytest_result": "32 passed in 116.22s (0:01:56)",
+  "ci_anti_greenwash_guard": "PASS (0 greenwashing violations detected)",
+  "unverified_until_windows_qa": ["TC-01..TC-06"]
+}

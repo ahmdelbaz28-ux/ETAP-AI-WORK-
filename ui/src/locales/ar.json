@@ -29,6 +29,7 @@
     "assetManagement": "إدارة الأصول",
     "equipment": "المعدات",
     "componentLibrary": "مكتبة المكونات القياسية",
+    "cadStudio": "استوديو CAD و BIM",
     "componentReview": "مراجعة المكونات",
     "dataImport": "استيراد البيانات",
     "dataExport": "تصدير البيانات",
@@ -452,6 +453,17 @@
         "coordination": "تحقق من التنسيق الزمني وقواطع الحماية ومطابقة المنحنيات (TCC)",
         "uploadGrid": "معاينة وتحليل ملف شبكة كهربائية ومطابقته",
         "summarizeResults": "لخص أحدث نتائج الدراسات المكتملة وتجاوزات الحدود المسموحة"
+      },
+      "cad": {
+        "routing": "توجيه الطلب إلى محرك رسم مخططات الأوتوكاد (SLD)",
+        "generating": "جارٍ رسم المخطط أحادي الخط وتوليد المعاينة...",
+        "success": "تم إنشاء مخطط الأوتوكاد بنجاح",
+        "preview": "معاينة الرسم الهندسي DXF",
+        "downloadDxf": "تحميل ملف DXF",
+        "studyBound": "مرتبط بنتائج دراسة معتمدة",
+        "freeformDraft": "مسودة هندسية حرة",
+        "approvalRequired": "مطلوب موافقة نظام المراقبة المزدوجة لتصدير DXF",
+        "exportError": "فشل توليد مخطط الأوتوكاد: {{error}}"
       }
     }
   },
@@ -478,5 +490,41 @@
     "loadError": "فشل تحميل قائمة الطلبات",
     "reviewError": "فشل تنفيذ العملية",
     "tenant": "المستأجر"
+  },
+  "cadStudio": {
+    "subtitle": "توليد ورسم المخططات أحادية الخط SLD وتوثيق الخرطوشة الهندسية وتصدير DXF ونماذج BIM",
+    "status": "المعايير القياسية IEC 60364 و IEEE 3002.7",
+    "drawingParameters": "معاملات وبيانات المشروع والرسم",
+    "projectName": "اسم المشروع",
+    "clientName": "اسم العميل / المنشأة",
+    "studyRunId": "معرف دراسة الشبكة المعتمدة",
+    "generating": "جاري بناء المخطط والرندر السيرفري...",
+    "generateButton": "توليد مخطط أوتوكاد (DXF)",
+    "successTitle": "تم توليد وتوثيق المخطط الهندسي بنجاح",
+    "downloadDxf": "تحميل ملف المخطط (.DXF)",
+    "livePreview": "لوحة الرسم ومعاينة الخرطوشة الهندسية",
+    "serverRendered": "معاينة سيرفرية آمنة (Linux ezdxf/Agg)",
+    "noDrawingYet": "لم يتم توليد أي مخطط حتى الآن",
+    "previewPrompt": "اضغط على زر 'توليد مخطط أوتوكاد' لترجمة نتائج الحسابات إلى ملف DXF متوافق مع أوتوكاد 2018 مع الخرطوشة والمعاينة الحية.",
+    "artifactsTitle": "أرشيف مخططات ونماذج CAD و BIM",
+    "noArtifacts": "لا توجد مخططات مؤرشفة في الجلسة الحالية.",
+    "desktopBridge": "الجسر المكتبي المباشر (AutoCAD / Revit)",
+    "desktopConnected": "الوكيل المكتبي متصل وجاهز",
+    "desktopDisconnected": "لا يوجد وكيل مكتبي متصل حالياً",
+    "generatePairingToken": "توليد توكن اقتران مكتبي",
+    "pairingToken": "توكن اقتران الوكيل",
+    "tokenInstructions": "انسخ هذا التوكن وأدخله في أوتوكاد أو ريفيت بالأمر: AHMEDETAP_CONNECT",
+    "copied": "تم النسخ بنجاح!",
+    "sendToAutoCad": "رسم حي داخل AutoCAD",
+    "syncRevit": "مزامنة 3D في Revit",
+    "conduitSizer": "حاسبة أقطار المواسير (IEC 60364-5-52)",
+    "cableCount": "عدد الكابلات",
+    "cableDiameter": "القطر الخارجي للكابل (مم)",
+    "cableMm2": "مقطع الموصل (مم²)",
+    "calculateConduit": "حساب قطر الماسورة",
+    "recommendedConduit": "القطر الاسمي الموصى به",
+    "fillPercentage": "نسبة امتلاء الماسورة",
+    "groupingFactor": "معامل تصحيح التجميع",
+    "compliant": "مطابق لمعيار IEC 60364-5-52"
   }
 }
