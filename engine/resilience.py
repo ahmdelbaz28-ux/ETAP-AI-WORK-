@@ -1062,21 +1062,34 @@ class IdempotencyConflictError(ValueError):
 
 
 class IdempotencyStore:
-    """In-memory idempotency store with payload-hash collision detection."""
+    """In-memory idempotency store with per-key double-checked locking and payload-hash collision detection.
+
+    Note (Gate T-A3 / F-17.2): ``_key_locks`` retains per-key locks until expired entries
+    are pruned under ``_lock``.
+    """
 
     def __init__(self, ttl_seconds: float = 86400.0) -> None:
+        from collections import defaultdict
+
         self.ttl_seconds = ttl_seconds
         self._entries: dict[str, tuple[str, Any, float]] = {}
         self._lock = threading.Lock()
+        self._key_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 
     @staticmethod
     def compute_payload_hash(payload: Any) -> str:
         serialized = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
         return hashlib.sha256(serialized).hexdigest()
 
+    def _get_key_lock(self, key: str) -> threading.Lock:
+        with self._lock:
+            return self._key_locks[key]
+
     def get_or_record(self, key: str, payload: Any, result_factory: Callable[[], Any]) -> Any:
         payload_hash = self.compute_payload_hash(payload)
         now = time.monotonic()
+
+        # Fast path under global lock
         with self._lock:
             existing = self._entries.get(key)
             if existing is not None:
@@ -1088,8 +1101,25 @@ class IdempotencyStore:
                         )
                     return stored_result
                 del self._entries[key]
+                self._key_locks.pop(key, None)
 
-        result = result_factory()
-        with self._lock:
-            self._entries[key] = (payload_hash, result, now + self.ttl_seconds)
-        return result
+        # Double-checked locking per key so concurrent callers share one factory execution
+        key_lock = self._get_key_lock(key)
+        with key_lock:
+            now = time.monotonic()
+            with self._lock:
+                existing = self._entries.get(key)
+                if existing is not None:
+                    stored_hash, stored_result, expires_at = existing
+                    if expires_at > now:
+                        if stored_hash != payload_hash:
+                            raise IdempotencyConflictError(
+                                f"Idempotency key '{key}' reused with conflicting payload hash"
+                            )
+                        return stored_result
+                    del self._entries[key]
+
+            result = result_factory()
+            with self._lock:
+                self._entries[key] = (payload_hash, result, time.monotonic() + self.ttl_seconds)
+            return result
