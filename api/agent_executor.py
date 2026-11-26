@@ -571,7 +571,6 @@ async def submit_plan(
         }
 
     # Gate T-A1: IdempotencyStore integration when caller supplies idempotency_key
-    was_deduplicated = False
     if plan.idempotency_key:
         from engine.resilience import IdempotencyConflictError
 
@@ -1172,6 +1171,7 @@ async def _cad_bim_export_executor(
 ) -> Dict[str, Any]:
     """Execute authoritative Single-Line Diagram DXF export with Title Block."""
     import uuid
+
     from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
     from cad_bim.autocad.server_preview_renderer import ServerPreviewRenderer
     from cad_bim.autocad.sld_translator import SldTranslator
@@ -1280,6 +1280,7 @@ async def _cad_bim_capability_executor(
 ) -> Dict[str, Any]:
     """Execute Stage 8 CAD/BIM drafting, panel/cable schedule, or Revit sync via CadDraftingAgent."""
     import uuid
+
     from agents.models import AgentStatus, EngineeringTask, StudyType
     from cad_bim.agents.cad_drafting_agent import CadDraftingAgent
 

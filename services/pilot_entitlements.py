@@ -25,7 +25,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, UniqueConstraint, select, update
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    select,
+)
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -349,8 +357,10 @@ class PilotEntitlementStore:
                         or cap_def.risk_class == "critical"
                     ):
                         import hmac
-                        from api.approvals import PendingAction, compute_args_hash
+
                         from sqlalchemy import select, update
+
+                        from api.approvals import PendingAction, compute_args_hash
 
                         # Row-level locking on PendingAction row inside this transaction
                         stmt = select(PendingAction).where(PendingAction.id == clean_approval_ref).with_for_update()

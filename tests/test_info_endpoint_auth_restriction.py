@@ -52,6 +52,7 @@ def eng_client():
     try:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
+
         from api.health import router
 
         app = FastAPI()

@@ -23,7 +23,6 @@ from fastapi.testclient import TestClient
 import api.agent_executor as agent_exec
 from api.agent_executor import register_executor, reset_agent_exec_state
 from api.approvals import _session_auto_approve
-from api.session_ownership import _flags as _session_flags
 from api.csrf import generate_csrf_token
 from api.dependencies import (
     JWT_ALGORITHM,
@@ -32,6 +31,7 @@ from api.dependencies import (
     get_current_user_from_header,
 )
 from api.routes import app
+from api.session_ownership import _flags as _session_flags
 from engine.capability_registry import get_capability_registry
 
 # Standard test users
@@ -361,9 +361,9 @@ def test_k5_locale_key_parity_asserted():
     assert en_path.exists(), f"en.json missing: {en_path}"
     assert ar_path.exists(), f"ar.json missing: {ar_path}"
 
-    with open(en_path, "r", encoding="utf-8") as f:
+    with open(en_path, encoding="utf-8") as f:
         en_data = json.load(f)
-    with open(ar_path, "r", encoding="utf-8") as f:
+    with open(ar_path, encoding="utf-8") as f:
         ar_data = json.load(f)
 
     en_chat_cad = en_data.get("adminPages", {}).get("chat", {}).get("cad", {})

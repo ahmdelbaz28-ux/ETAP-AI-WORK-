@@ -17,7 +17,6 @@ from typing import Any
 
 import aiofiles
 from fastapi import FastAPI, HTTPException, Request, WebSocket
-from api.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 # Import both the `trace` module (for trace.get_current_span() etc.) and the
@@ -44,6 +43,7 @@ from api.chat_stream import router as chat_stream_router
 from api.components import router as components_router
 from api.context_engine import router as context_engine_router
 from api.copilot_config import router as copilot_config_router
+from api.cors import CORSMiddleware
 from api.csrf import CSRFMiddleware, csrf_router
 from api.data_import import router as data_import_router
 from api.digital_twin import router as digital_twin_router

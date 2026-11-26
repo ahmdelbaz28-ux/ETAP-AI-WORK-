@@ -352,7 +352,6 @@ class StudyEngine:
             ArcFlashEngine,
             ElectrodeConfig,
             EnclosureType,
-            classify_nfpa70e_ppe,
         )
 
         missing_af = []

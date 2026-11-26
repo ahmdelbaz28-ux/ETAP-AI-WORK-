@@ -22,7 +22,6 @@ from starlette.middleware.cors import CORSMiddleware as _StarletteCORSMiddleware
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-
 _CORS_RESPONSE_HEADER_PREFIX = "access-control-allow-"
 _CORS_EXPOSE_HEADER = "access-control-expose-headers"
 
@@ -99,7 +98,7 @@ class CORSMiddleware(_StarletteCORSMiddleware):
                     raw_headers = MutableHeaders(scope=message)
                     to_delete = [
                         k
-                        for k in raw_headers.keys()
+                        for k in raw_headers
                         if k.lower().startswith(_CORS_RESPONSE_HEADER_PREFIX)
                         or k.lower() == _CORS_EXPOSE_HEADER
                     ]

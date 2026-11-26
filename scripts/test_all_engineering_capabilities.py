@@ -4339,7 +4339,6 @@ def main():
     sse_streaming_gate_passed = eval_res["sse_streaming_gate_passed"]
     sse_verdict = eval_res["sse_verdict"]
     ci_checks_gate_passed = eval_res["ci_checks_gate_passed"]
-    ci_checks_verdict = eval_res["ci_checks_verdict"]
     blockers = eval_res["blockers"]
     acceptance_gate_passed = overall_release_gate_passed
     verdict = overall_release_verdict

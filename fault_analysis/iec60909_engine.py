@@ -276,7 +276,7 @@ class IEC60909Engine:
         elif base_kv is not None:
             kv_val = float(base_kv)
             self.base_kv = kv_val
-            self.bus_base_kv = {i: kv_val for i in range(self.n_buses)}
+            self.bus_base_kv = dict.fromkeys(range(self.n_buses), kv_val)
             self.base_z = (kv_val**2) / base_mva  # ohms
             self.base_i = (base_mva * 1000) / (kv_val * np.sqrt(3))  # amps
         else:

@@ -14,7 +14,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-
 DEFAULT_TARGETS = [
     ("staging", "https://bazahmedux-ahmedetap.hf.space"),
     ("production", "https://ahmdelbaz28-ahmedetap-platform.hf.space"),
