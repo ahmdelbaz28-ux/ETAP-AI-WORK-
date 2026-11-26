@@ -80,21 +80,49 @@ def find_zenon_gateway() -> tuple[Optional[str], Optional[str]]:
 
 
 def find_etap_rest() -> tuple[Optional[str], Optional[str]]:
-    """Detect running ETAP DataHub REST HTTP server and local ETAP installation path."""
+    """Detect running ETAP DataHub REST HTTP server (including 50000/swaggerui) and local binaries."""
     etap_url: Optional[str] = None
+    hosts = ["127.0.0.1"]
+    try:
+        local_ip = socket.gethostbyname(socket.gethostname())
+        if local_ip and local_ip not in hosts:
+            hosts.append(local_ip)
+    except OSError:
+        pass
+
     if httpx is not None:
-        for port in (8080, 8081, 8443, 9090, 5000, 5001, 8001, 8002, 1050):
-            if not check_port("127.0.0.1", port):
-                continue
-            for scheme in ("https", "http"):
-                for path in ("/etapapi/health", "/health", "/api/v1/health", "/etapapi/swagger/index.html"):
-                    try:
-                        resp = httpx.get(f"{scheme}://127.0.0.1:{port}{path}", timeout=1.5, verify=False)
-                        if resp.status_code == 200 and "etap" in resp.text.lower():
-                            etap_url = f"{scheme}://127.0.0.1:{port}"
-                            break
-                    except Exception:
-                        continue
+        ports = (50000, 8080, 8081, 8082, 8083, 8443, 8444, 9090, 5000, 5001, 5002, 8001, 8002, 1050)
+        paths = (
+            "/etap/api/v1/application/ping",
+            "/etap/api/v1/diagnostics/ping",
+            "/swaggerui",
+            "/etapapi/health",
+            "/health",
+            "/api/v1/health",
+            "/etapapi/swagger/index.html",
+        )
+        for host in hosts:
+            for port in ports:
+                if not check_port(host, port):
+                    continue
+                for scheme in ("http", "https"):
+                    for path in paths:
+                        try:
+                            resp = httpx.get(
+                                f"{scheme}://{host}:{port}{path}",
+                                timeout=1.5,
+                                verify=(scheme != "https"),
+                            )
+                            body_low = resp.text.lower()
+                            if resp.status_code == 200 and (
+                                "etap" in body_low or "swagger" in body_low or port == 50000
+                            ):
+                                etap_url = f"{scheme}://{host}:{port}"
+                                break
+                        except Exception:
+                            continue
+                    if etap_url:
+                        break
                 if etap_url:
                     break
             if etap_url:
