@@ -78,6 +78,58 @@ RISK_CLASS = "high"
 FLAG_KEY = "etap_rest_draw"
 
 
+def _get_configured_approval_store():
+    """Return configured ApprovalStore when REDIS_URL is set, otherwise None (DB-only fallback)."""
+    import os
+
+    from cad_bim.transport.pairing_manager import get_approval_store
+
+    if os.getenv("REDIS_URL", "").strip():
+        return get_approval_store()
+    return None
+
+
+async def _mirror_approval_create(
+    action_id: str,
+    tenant_id: str,
+    project_id: str,
+    requested_by: str,
+    ttl_sec: int = APPROVAL_TTL_SECONDS,
+) -> None:
+    store = _get_configured_approval_store()
+    if store is None:
+        return
+    try:
+        await store.atomic_create(
+            action_id,
+            {
+                "action_id": action_id,
+                "tenant_id": tenant_id,
+                "project_id": project_id,
+                "requested_by_user_id": requested_by,
+            },
+            ttl_sec=ttl_sec,
+        )
+    finally:
+        close_fn = getattr(store, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
+
+async def _consume_approval_if_configured(action_id: str, consumer_id: str) -> bool:
+    """Atomically consume approval from configured ApprovalStore; returns False on concurrent replay."""
+    store = _get_configured_approval_store()
+    if store is None:
+        return True
+    try:
+        consumed = await store.atomic_consume(action_id, consumer_id=consumer_id)
+        return consumed is not None
+    finally:
+        close_fn = getattr(store, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
+
 
 def is_draw_enabled() -> bool:
     """Stored-flag gate. Default deny in EVERY environment.
@@ -217,6 +269,7 @@ async def propose_draw(
 
     await _store_idempotent(db, idempotency_key, endpoint, user.tenant_id, response_data)
     await db.commit()
+    await _mirror_approval_create(action.id, user.tenant_id, plan.project_id, user.user_id)
 
     logger.info(
         "ETAP draw proposed: action_id=%s project=%s by user=%s",
@@ -350,6 +403,16 @@ async def resolve_draw(
                 "message": "Self-approval is forbidden. A different authorized admin must approve this draw.",
             },
         )
+
+    if not await _consume_approval_if_configured(action.id, consumer_id=user.user_id):
+        return {
+            "success": False,
+            "error": {
+                "code": "ALREADY_RESOLVED",
+                "status": "consumed",
+                "message": "Action was already consumed by another worker.",
+            },
+        }
 
     now = datetime.now(UTC)
     action.decided_by_user_id = user.user_id
@@ -1056,5 +1119,6 @@ async def propose_draw_from_project(
 
     await _store_idempotent(db, idempotency_key, endpoint, user.tenant_id, response_data)
     await db.commit()
+    await _mirror_approval_create(action.id, user.tenant_id, body.project_id, user.user_id)
 
     return response_data
