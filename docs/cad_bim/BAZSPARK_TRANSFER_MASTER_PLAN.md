@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `cad_bim/agents/`, `api/`, `src/mastra/agents/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_9_COMPLETED` → التالي: **المرحلة 10 (`E2E Integration Testing & Documentation`)**
+**حالة التنفيذ الحالية:** `STAGE_10_COMPLETED` → التالي: **المرحلة 11 (`Production Hardening & Release`)**
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -16,5 +16,5 @@
 | **المرحلة 7** | Revit → ETAP Category Mapper (69 فئة) & Sync Service (`category_mapper.py`, `dto.py`, `sync_service.py`, `electrical_extractor.py`) | ✅ **مكتملة 100% (9/9 + 76/76 regression)** |
 | **المرحلة 8** | Unified Chat Integration (`cad_drafting_agent.py`, `src/mastra/agents/`, `request_canonical_execution`, Zero-Leak pipe names) | ✅ **مكتملة 100% (`37 passed` + `AutoCAD 2021` + `Gate C-1` + `Ruff` 0 errors)** |
 | **المرحلة 9** | Screen Capture & Visual Verification (`cad_bim/transport/screen_capture.py`, `tests/cad_bim/test_screen_capture.py`) | ✅ **مكتملة 100% (`7/7` متضمنة نافذة `AutoCAD 2021` الحيّة `< 500ms` + `Ruff` + `Gate C-1`)** |
-| **المرحلة 10** | E2E Integration Testing & Documentation (`ADR-020`, guides, security & performance suites) | ⏭️ **قيد التنفيذ الآن** |
-| **المرحلة 11** | Production Hardening, C# Artifacts, `VERSION` `2.4.0`, & GA Release | ⬜ لم تبدأ |
+| **المرحلة 10** | E2E Integration Testing & Documentation (`ADR-020`, guides, security, concurrency & performance suites) | ✅ **مكتملة 100% (`21 passed` مع `AutoCAD 2021` + LoadFlow + 69-Cat Revit + Security + `Ruff` 0 errors؛ `live Revit` BLOCKED لعدم تثبيته)** |
+| **المرحلة 11** | Production Hardening, C# Artifacts, `VERSION` `2.4.0`, & GA Release | ⏭️ **قيد التنفيذ الآن** |
