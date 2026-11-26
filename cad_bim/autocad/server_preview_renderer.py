@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import io
 import logging
-from typing import Optional
 
 import ezdxf
+import matplotlib
 from ezdxf.addons.drawing import Frontend, RenderContext
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
-import matplotlib
+
 matplotlib.use("Agg")  # Non-interactive background backend
 import matplotlib.pyplot as plt
 

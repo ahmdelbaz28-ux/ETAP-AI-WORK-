@@ -1,21 +1,21 @@
 ---
 title: "AhmedETAP Product Roadmap"
-version: "2.3.6.2"
-last_updated: "2026-11-25"
+version: "2.4.0"
+last_updated: "2026-11-26"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
 
 # AhmedETAP — Product Roadmap
 
-> **Current Version:** v2.3.6.2  
-> **Last Updated:** 2026-11-25  
+> **Current Version:** v2.4.0  
+> **Last Updated:** 2026-11-26  
 > **Maintainer:** Eng. Ahmed Elbaz / Platform Core Team  
 
 ---
 
 ## Table of Contents
 
-1. [Current Version (v2.3.6.2)](#current-version-v2362)
+1. [Current Version (v2.4.0)](#current-version-v240)
 2. [Short-Term — Q3 2026 (Completed Milestones)](#short-term--q3-2026)
 3. [Medium-Term — Q4 2026 (Next 3 Months)](#medium-term--q4-2026)
 4. [Long-Term — 2027](#long-term--2027)
@@ -25,20 +25,28 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 ---
 
-## Current Version (v2.3.6.2)
+## Current Version (v2.4.0)
 
-### What Has Been Delivered (Release Package + Gate N3)
+### What Has Been Delivered (Desktop CAD/BIM GA + Release Package)
 
-AhmedETAP v2.3.6.2 is an enterprise-grade autonomous engineering intelligence platform for validated power-system studies, ETAP automation, GIS enrichment, and AI-driven workflows. The following capabilities are shipped and verified:
+AhmedETAP v2.4.0 is an enterprise-grade autonomous engineering intelligence platform for validated power-system studies, ETAP automation, AutoCAD & Revit desktop CAD/BIM integration, GIS enrichment, and AI-driven workflows. The following capabilities are shipped and verified:
 
-#### Release Package Highlights (v2.3.6.2)
+#### CAD/BIM Desktop Integration Highlights (v2.4.0)
+
+- **Architecture & Transport (`ADR-020`):** Win32 Named Pipe JSON-Line protocol (`\\.\pipe\ahmedetap_autocad`, `\\.\pipe\ahmedetap_revit`) with Windows SID Admin ACL enforcement, Dual-Control (`approved=true`) checks, project-root path containment, and zero external brand leaks (`Gate C-1`).
+- **AutoCAD Live Integration (Stages 1–3, 8–10):** Thread-safe COM automation (`AcadApi`, `AutoCADCommandDispatcher`) + Release C# bridge (`AhmedEtapAutoCADBridge.dll`) **live-verified against Autodesk AutoCAD 2021** (SLD layers, geometry, dimensions, leaders, title block stamping, DWG save, vector `%PDF-1.7` plot, and Win32 `PrintWindow` screen capture `< 500ms`).
+- **Revit BIM 69-Category Integration (Stages 4–7, 10):** `RevitExternalEventHandler` main-thread dispatch + `TransactionGroup` rollback + `CategoryMapper` (69 categories, 10 equipment classes, metric transforms) + `RevitSyncService` (M-1 idempotency, `ExportFidelity`) + `BazSparkRevitBridge.dll` C# build (`0 Error(s)`). Live Revit GUI actuation remains honestly gated (`BLOCKED` where Autodesk Revit desktop host is absent on CI/headless workstations).
+- **Unified Chat Routing (`CadDraftingAgent` & Mastra):** `cadDraftingAgent` (`cad_drafting_agent`) registered under `powerSystemCoordinatorAgent`, supporting `CAD_SLD_DXF_EXPORT`, `BIM_REVIT_EXPORT`, `AUTOCAD_DRAWING`, and `REVIT_SYNC` with RBAC floor and fail-closed feature flags (`cad_desktop_bridge`, `autocad_drawing`, `revit_bim`, `revit_sync`).
+- **Documentation & Workstation Deployment:** Published `docs/adr/ADR-020_cad_bim_desktop_integration.md`, `docs/cad_bim/{developer_guide,user_guide,api_reference,deployment}.md`, C# Release artifacts in `artifacts/cad_bim/`, and `cad_bim/addin/install_cad_bim_bridges.ps1`.
+
+#### Release Package Highlights (v2.3.6.2 Foundation)
 
 - **Phase 1 Production Feature Flags Activated:** `harmonic_analysis`, `motor_starting`, and `cable_sizing` promoted to `status: "ga"`, `enabled: true`, `rollout_percentage: 100` in `api/feature_flags.py` and `.feature-flags.json` (with DB-to-disk sync).
 - **Arc Flash Life-Safety Disclaimers:** Mandatory `IEEE 1584-2018` / `NFPA 70E` warning and `PEStampRecord` signature wired into `/api/v1/studies/run`, PDF exports (`api/services/export_generator.py`), and `ChatWorkspace.tsx`.
 - **Core Study Runbooks & Enterprise SLA:** Published `docs/runbooks/RUNBOOK_01_LOAD_FLOW.md` through `RUNBOOK_04_PROTECTION_COORDINATION.md` and `docs/contracts/ENTERPRISE_SLA_SCHEDULE.md` (`99.99%` availability, `P95 < 1000ms`, `24/7` 15-min TAM/Slack Connect).
 - **Gate N3 Unified Chat Core:** Operational `engine/unified_chat_core.py` (`UniversalSessionContext`, `CompositeWorkflowDAG` with Kahn ordering + Dual-Control `PENDING_APPROVAL` halts, `AgentRunStore` persistence), active intent dispatch and live `revision_update` SSE streaming in `api/chat_stream.py` + `ui/src/store/chatStore.ts`.
 - **Concurrency & Load Test Harness:** `scripts/load_test_harness.py` validating tenant concurrency protection (`4` x `200` + `46` x `429`) and `--elevate-limits` scaled capacity.
-- **Physical Honesty Boundary:** Real desktop integration (`AutoCAD / Revit / ETAP COM`) remains scaffold-verified via unit tests and gated on Windows QA (`TC-01..TC-06`) before live production actuation.
+- **Physical Honesty Boundary:** AutoCAD COM integration has been live-verified against Autodesk AutoCAD 2021 on Windows QA (`EWS-01`); live Revit GUI and ETAP COM actuation remain gated cleanly (`BLOCKED`) on hosts where Revit/ETAP desktop applications are not installed, while cloud DXF/BIM synthesis and C# Release builds operate deterministically.
 
 #### Core Engineering Engine
 

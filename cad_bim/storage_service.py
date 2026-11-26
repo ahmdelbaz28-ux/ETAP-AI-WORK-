@@ -13,7 +13,7 @@ import logging
 import os
 import posixpath
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -195,8 +195,9 @@ class CadStorageService:
 
         # 3. Check durable Database BLOB (Survives container rebuilds on Hugging Face Spaces)
         try:
-            from api.database import async_session
             from sqlalchemy import text
+
+            from api.database import async_session
             async with async_session() as session:
                 res = await session.execute(
                     text("SELECT file_data FROM cad_bim_artifacts WHERE file_key = :file_key AND file_data IS NOT NULL"),
@@ -222,6 +223,7 @@ class CadStorageService:
         Returns the count of purged artifacts.
         """
         from datetime import datetime, timedelta, timezone
+
         from sqlalchemy import text
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
@@ -258,7 +260,7 @@ class CadStorageService:
                 SET file_data = NULL
                 WHERE created_at < :cutoff AND file_data IS NOT NULL
             """)
-            res = await session.execute(upd_q, {"cutoff": cutoff})
+            await session.execute(upd_q, {"cutoff": cutoff})
             await session.commit()
             count = len(rows)
             logger.info(

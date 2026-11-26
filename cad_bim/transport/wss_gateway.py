@@ -11,8 +11,8 @@ import asyncio
 import datetime
 import json
 import logging
-import secrets
 from typing import Any, Optional
+
 from fastapi import WebSocket
 
 from cad_bim.cad_models import DesktopCommandEnvelope, DesktopCommandResponse, PairingTokenInfo
@@ -263,7 +263,7 @@ class WssGateway:
         try:
             response = await asyncio.wait_for(future, timeout=timeout_seconds)
             return response
-        except asyncio.TimeoutError:
+        except TimeoutError:
             target_conn.pending_commands.pop(envelope.command_id, None)
             raise TimeoutError(
                 f"Desktop agent '{target_conn.client_id}' timed out after {timeout_seconds}s on command {envelope.command_id}."

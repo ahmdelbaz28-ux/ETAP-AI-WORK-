@@ -175,53 +175,60 @@ def read_pipe_line_overlapped(
         win32api.CloseHandle(evt)
 
 
-def probe_windows_pipe(pipe_name: str, *, wait_ms: int = 1000) -> None:
-    """Verify a Windows Named Pipe is currently accepting connections."""
+def _open_windows_pipe_with_retry(pipe_name: str, *, wait_ms: int = 1000) -> Any:
+    """Open a Windows Named Pipe handle, tolerating brief server recycle windows."""
     if platform.system() != "Windows":
         raise ConnectionError("Windows Named Pipes are unavailable on non-Windows hosts.")
     import pywintypes
-    import win32api
     import win32file
     import win32pipe
 
+    deadline = time.monotonic() + max(0.5, min(wait_ms / 1000.0, 5.0))
+    while True:
+        remaining_ms = max(50, min(200, int((deadline - time.monotonic()) * 1000.0)))
+        try:
+            win32pipe.WaitNamedPipe(pipe_name, remaining_ms)
+            return win32file.CreateFile(
+                pipe_name,
+                win32file.GENERIC_READ | win32file.GENERIC_WRITE,
+                0,
+                None,
+                win32file.OPEN_EXISTING,
+                0,
+                None,
+            )
+        except pywintypes.error as exc:
+            # 2=ERROR_FILE_NOT_FOUND, 231=ERROR_PIPE_BUSY, 121=ERROR_SEM_TIMEOUT
+            if exc.winerror in (2, 121, 231) and time.monotonic() < deadline:
+                time.sleep(0.005)
+                continue
+            raise
+
+
+def probe_windows_pipe(pipe_name: str, *, wait_ms: int = 1000) -> None:
+    """Verify a Windows Named Pipe is currently accepting connections."""
+    import win32api
+
     try:
-        win32pipe.WaitNamedPipe(pipe_name, wait_ms)
-        handle = win32file.CreateFile(
-            pipe_name,
-            win32file.GENERIC_READ | win32file.GENERIC_WRITE,
-            0,
-            None,
-            win32file.OPEN_EXISTING,
-            0,
-            None,
-        )
+        handle = _open_windows_pipe_with_retry(pipe_name, wait_ms=wait_ms)
         win32api.CloseHandle(handle)
-    except pywintypes.error as exc:
+    except Exception as exc:
+        if isinstance(exc, ConnectionError):
+            raise
         raise ConnectionError(f"Named Pipe '{pipe_name}' unreachable: {exc}") from exc
 
 
 def exchange_windows_pipe_sync(pipe_name: str, payload: bytes, timeout_sec: float) -> bytes:
     """Send newline-delimited bytes to a Windows Named Pipe and read one newline-delimited reply."""
-    if platform.system() != "Windows":
-        raise ConnectionError("Windows Named Pipes are unavailable on non-Windows hosts.")
-    import pywintypes
     import win32api
     import win32file
-    import win32pipe
 
     timeout_ms = max(250, int(timeout_sec * 1000))
     try:
-        win32pipe.WaitNamedPipe(pipe_name, timeout_ms)
-        handle = win32file.CreateFile(
-            pipe_name,
-            win32file.GENERIC_READ | win32file.GENERIC_WRITE,
-            0,
-            None,
-            win32file.OPEN_EXISTING,
-            0,
-            None,
-        )
-    except pywintypes.error as exc:
+        handle = _open_windows_pipe_with_retry(pipe_name, wait_ms=timeout_ms)
+    except Exception as exc:
+        if isinstance(exc, ConnectionError):
+            raise
         raise ConnectionError(f"Failed opening pipe '{pipe_name}': {exc}") from exc
 
     try:
