@@ -370,3 +370,90 @@ async def test_datahub21_dialect_flow_and_cleanup():
     assert res.drawing_id == "LEC2:OLV1"
     await client.delete_elements("LEC2", res.created_ids)
     assert any("/deleteelementinold/BUS/VERIFY_BUS_21/" in p for _, p in calls)
+
+
+async def test_datahub21_dynamic_presentation_and_studycase():
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.raw_path.decode("ascii")))
+        path = request.url.path
+        if path.endswith("/api/v1/application/getactivescenario"):
+            return httpx.Response(
+                200,
+                json={
+                    "Presentation": "Operator View",
+                    "Revision": "Base",
+                    "Config": "Normal",
+                    "StudyCase": "",
+                    "Mode": "Study_Edit",
+                    "OutputReport": "LF_Summer",
+                },
+                request=request,
+            )
+        if path.endswith("/api/v1/projectdata/getstudycasenames"):
+            return httpx.Response(
+                200,
+                json={"Default": ["SC", "Distrib_LF", "ULF"], "NonDefault": ["DF150", "Summer", "UnifiedLF"]},
+                request=request,
+            )
+        if "/api/v1/projectdata/createelementinold/" in path:
+            return httpx.Response(200, json={"Value": "True"}, request=request)
+        if path.endswith("/api/v1/application/projectfile"):
+            return httpx.Response(200, json={"ProjectName": "Example-IEC"}, request=request)
+        if path.endswith("/api/v1/projectdata/getelementnames"):
+            return httpx.Response(200, json=["Bus1", "VERIFY_OP_1"], request=request)
+        if "/api/v1/projectdata/deleteelementinold/" in path:
+            return httpx.Response(200, json={"Value": "True"}, request=request)
+        if "/api/v1/studies/runlf/" in path:
+            return httpx.Response(200, json={"ReportPath": r"D:\etap21\Example-IEC\LF_Summer.LF1S"}, request=request)
+        return httpx.Response(404, json={}, request=request)
+
+    client = EtapRestClient(
+        base_url="http://127.0.0.1:53848/etap",
+        token="local",
+        transport=httpx.MockTransport(handler),
+        retry_delays=(0, 0),
+    )
+    plan = EtapDrawPlan(
+        project_id="Example-IEC",
+        items=[{"element_type": "bus", "name": "VERIFY_OP_1", "properties": {"base_kv": 11.0}}],
+        reason="Dynamic presentation and studyCase test",
+    )
+    res = await client.apply_draw(plan)
+    assert res.readback_verified is True
+    assert res.drawing_id == "Example-IEC:Operator View"
+    await client.delete_elements("Example-IEC", res.created_ids)
+    lf_res = await client.run_load_flow(output_report="Untitled")
+    assert lf_res["ReportPath"].endswith("LF_Summer.LF1S")
+
+    raw_paths = [p for _, p in calls]
+    assert any("/createelementinold/BUS/VERIFY_OP_1/Operator%20View/0/" in p for p in raw_paths)
+    assert any("/deleteelementinold/BUS/VERIFY_OP_1/Operator%20View/0" in p for p in raw_paths)
+    assert any("/studies/runlf/Base/Normal/DF150/Operator%20View/Untitled/False/False" in p for p in raw_paths)
+
+
+async def test_datahub21_empty_presentation_fails_closed():
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path.endswith("/api/v1/application/getactivescenario"):
+            return httpx.Response(200, json={"Presentation": "", "Mode": ""}, request=request)
+        return httpx.Response(200, json={}, request=request)
+
+    client = EtapRestClient(
+        base_url="http://127.0.0.1:53848/etap",
+        token="local",
+        transport=httpx.MockTransport(handler),
+        retry_delays=(0, 0),
+    )
+    plan = EtapDrawPlan(
+        project_id="Example-IEC",
+        items=[{"element_type": "bus", "name": "VERIFY_EMPTY_1", "properties": {"base_kv": 11.0}}],
+        reason="Fail closed on empty presentation",
+    )
+    with pytest.raises(ETAPRestError) as exc_info:
+        await client.apply_draw(plan)
+    assert exc_info.value.code == "NO_ACTIVE_PRESENTATION"
+    assert not any("/createelementinold/" in p for p in calls)

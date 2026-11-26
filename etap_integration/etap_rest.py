@@ -346,24 +346,50 @@ class EtapRestClient:
             logger.warning("ETAP REST health check failed: %s", getattr(exc, "code", type(exc).__name__))
             return False
 
-    async def _resolve_datahub21_context(self) -> tuple[str, str, str, str]:
-        """Query live ETAP 21 scenario & study cases, falling back safely to OLV1/LF/Base/Normal."""
+    async def _resolve_datahub21_context(self) -> tuple[str, str, str, str, str]:
+        """Query live ETAP 21 active scenario & study cases.
+
+        - Reads active ``Presentation`` dynamically (e.g. ``"Operator View"`` on ``Example-IEC``).
+        - Fails closed with ``ETAPRestError("NO_ACTIVE_PRESENTATION")`` if the server explicitly
+          reports ``Presentation == ""``.
+        - Falls back to ``"OLV1"`` ONLY when ``getactivescenario`` cannot be retrieved.
+        - Dynamically infers a valid AC Load Flow ``StudyCase`` from ``getstudycasenames``
+          (preferring active ``StudyCase`` in ``Study_LoadFlow`` mode, then ``LF``, ``DF150``,
+          ``Summer``, ``DFMin``, ``PF`` — avoiding ``UnifiedLF``/``ULF``/``Distrib_LF`` which
+          ETAP 21 ``runlf`` rejects with 404).
+        """
         presentation = "OLV1"
         revision = "Base"
         config = "Normal"
         study_case = ""
+        output_report = "Untitled"
+        mode = ""
+
         try:
             resp = await self._request("GET", "/api/v1/application/getactivescenario")
             scen = resp.json()
             if isinstance(scen, dict):
-                if str(scen.get("Presentation") or "").strip():
-                    presentation = str(scen["Presentation"]).strip()
+                if "Presentation" in scen:
+                    raw_pres = str(scen.get("Presentation") or "").strip()
+                    if not raw_pres:
+                        raise ETAPRestError(
+                            "NO_ACTIVE_PRESENTATION",
+                            "ETAP 21 DataHub reported empty active Presentation (''); open an OLV/Operator View diagram in Edit/Study view first.",
+                            {"active_scenario": scen},
+                        )
+                    presentation = raw_pres
                 if str(scen.get("Revision") or "").strip():
                     revision = str(scen["Revision"]).strip()
                 if str(scen.get("Config") or "").strip():
                     config = str(scen["Config"]).strip()
                 if str(scen.get("StudyCase") or "").strip():
                     study_case = str(scen["StudyCase"]).strip()
+                if str(scen.get("OutputReport") or "").strip():
+                    output_report = str(scen["OutputReport"]).strip()
+                mode = str(scen.get("Mode") or "").strip()
+        except ETAPRestError as exc:
+            if exc.code == "NO_ACTIVE_PRESENTATION":
+                raise
         except Exception:
             pass
 
@@ -379,22 +405,27 @@ class EtapRestClient:
         except Exception:
             pass
 
-        chosen_case = study_case
-        if available and (not chosen_case or chosen_case not in available):
-            for cand in ("LF", "DF150", "Summer", "DFMin", "UnifiedLF", "Distrib_LF", "ULF"):
+        lf_candidates = ("LF", "DF150", "Summer", "DFMin", "LoadFlow", "PF")
+        chosen_case = ""
+        if study_case and (mode == "Study_LoadFlow" or study_case in lf_candidates):
+            if not available or study_case in available:
+                chosen_case = study_case
+
+        if not chosen_case and available:
+            for cand in lf_candidates:
                 if cand in available:
                     chosen_case = cand
                     break
         if not chosen_case:
             chosen_case = "LF"
-        return presentation, chosen_case, revision, config
+        return presentation, chosen_case, revision, config, output_report
 
     async def create_elements(self, project_id: str, items: list[EtapElement]) -> list[str]:
         """POST electrical data. Returns server element IDs (OBJECTIDs or OLV names)."""
         if self._is_datahub21():
             from urllib.parse import quote
 
-            presentation, _, _, _ = await self._resolve_datahub21_context()
+            presentation, _, _, _, _ = await self._resolve_datahub21_context()
             safe_pres = quote(presentation, safe="")
             created_names: list[str] = []
             for idx, item in enumerate(items):
@@ -440,13 +471,16 @@ class EtapRestClient:
     async def trigger_autobuild(self, project_id: str) -> str:
         """Ask ETAP to generate the drawing server-side. Returns drawing ID."""
         if self._is_datahub21():
+            pres = str(getattr(self, "_last_pres", "") or "")
+            if not pres:
+                pres, _, _, _, _ = await self._resolve_datahub21_context()
             resp = await self._request("GET", "/api/v1/application/projectfile")
             try:
                 data = resp.json()
                 proj = data.get("ProjectName") or project_id
-                return f"{proj}:OLV1"
+                return f"{proj}:{pres}"
             except ValueError:
-                return f"{project_id}:OLV1"
+                return f"{project_id}:{pres}"
 
         path = _ENDPOINTS["trigger_autobuild"].format(project_id=project_id)
         resp = await self._request("POST", path, json={"project_id": project_id})
@@ -492,7 +526,13 @@ class EtapRestClient:
         if self._is_datahub21():
             from urllib.parse import quote
 
-            safe_pres = quote(str(getattr(self, "_last_pres", "OLV1") or "OLV1"), safe="")
+            pres = str(getattr(self, "_last_pres", "") or "")
+            if not pres:
+                try:
+                    pres, _, _, _, _ = await self._resolve_datahub21_context()
+                except ETAPRestError:
+                    pres = "OLV1"
+            safe_pres = quote(pres or "OLV1", safe="")
             for el_id in ids:
                 etap_type = self._created_types.get(el_id, "BUS")
                 safe_name = quote(el_id, safe="")
@@ -516,22 +556,23 @@ class EtapRestClient:
         config: str = "",
         study_case: str = "",
         presentation: str = "",
-        output_report: str = "Untitled",
+        output_report: str = "",
     ) -> dict[str, Any]:
         """Run a Load Flow study via ETAP 21 DataHub REST API."""
         from urllib.parse import quote
 
-        live_pres, live_case, live_rev, live_cfg = await self._resolve_datahub21_context()
+        live_pres, live_case, live_rev, live_cfg, live_out = await self._resolve_datahub21_context()
         rev = revision or live_rev
         cfg = config or live_cfg
         sc = study_case or live_case
-        pres = presentation or live_pres or "OLV1"
+        pres = presentation or live_pres
+        out_rep = output_report or live_out or "Untitled"
 
         path = (
             f"/api/v1/studies/runlf/"
             f"{quote(rev, safe='')}/{quote(cfg, safe='')}/"
             f"{quote(sc, safe='')}/{quote(pres, safe='')}/"
-            f"{quote(output_report, safe='')}/False/False"
+            f"{quote(out_rep, safe='')}/False/False"
         )
         resp = await self._request("POST", path, json={"Commands": []})
         try:
