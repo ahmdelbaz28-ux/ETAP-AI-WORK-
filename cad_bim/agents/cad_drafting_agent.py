@@ -379,7 +379,7 @@ class CadDraftingAgent(BaseAgent):
                     "action": "draw_text",
                     "params": {
                         "text": label,
-                        "position": [x_cursor - 3.0, 54.0, 0.0],
+                        "insertion_point": [x_cursor - 3.0, 54.0, 0.0],
                         "height": 1.8,
                         "layer": "E-TEXT-ANNO",
                         "source_element_id": rid,
@@ -395,8 +395,8 @@ class CadDraftingAgent(BaseAgent):
                 {
                     "action": "draw_line",
                     "params": {
-                        "start": [20.0 + idx * 25.0, 63.5, 0.0],
-                        "end": [20.0 + idx * 25.0, 78.0, 0.0],
+                        "start_point": [20.0 + idx * 25.0, 63.5, 0.0],
+                        "end_point": [20.0 + idx * 25.0, 78.0, 0.0],
                         "layer": "E-POWR-CTRL",
                         "source_element_id": bid,
                         "element_type": "trip_circuit",
@@ -471,7 +471,7 @@ class CadDraftingAgent(BaseAgent):
                 "action": "draw_text",
                 "params": {
                     "text": f"PANEL SCHEDULE: {panel_name} ({project_name})",
-                    "position": [10.0, 200.0, 0.0],
+                    "insertion_point": [10.0, 200.0, 0.0],
                     "height": 2.5,
                     "layer": "E-TEXT-ANNO",
                     "source_element_id": panel_name,
@@ -503,7 +503,7 @@ class CadDraftingAgent(BaseAgent):
                     "action": "draw_text",
                     "params": {
                         "text": f"{cid} | {row['description']} | {row['load_kva']} kVA | {row['breaker_amps']} A",
-                        "position": [10.0, 192.0 - (idx * 5.0), 0.0],
+                        "insertion_point": [10.0, 192.0 - (idx * 5.0), 0.0],
                         "height": 1.8,
                         "layer": "E-TEXT-ANNO",
                         "source_element_id": cid,
@@ -570,7 +570,7 @@ class CadDraftingAgent(BaseAgent):
                 "action": "draw_text",
                 "params": {
                     "text": f"CABLE SCHEDULE: {project_name}",
-                    "position": [10.0, 180.0, 0.0],
+                    "insertion_point": [10.0, 180.0, 0.0],
                     "height": 2.5,
                     "layer": "E-TEXT-ANNO",
                     "source_element_id": study_run_id,
@@ -600,7 +600,7 @@ class CadDraftingAgent(BaseAgent):
                     "action": "draw_text",
                     "params": {
                         "text": f"{cid} | {row['from_bus']}->{row['to_bus']} | {row['size_mm2']} mm2 | {row['length_m']} m",
-                        "position": [10.0, 172.0 - (idx * 5.0), 0.0],
+                        "insertion_point": [10.0, 172.0 - (idx * 5.0), 0.0],
                         "height": 1.8,
                         "layer": "E-TEXT-ANNO",
                         "source_element_id": cid,
