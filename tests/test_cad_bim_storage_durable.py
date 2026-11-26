@@ -12,6 +12,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 from pathlib import Path
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -138,7 +139,9 @@ async def test_artifact_size_cap_413_rejection():
 async def test_artifact_30_day_retention_purge():
     """Gate A: Verify 30-day retention job purges expired BLOBs and preserves fresh ones."""
     from datetime import datetime, timedelta, timezone
+
     from sqlalchemy import text
+
     from api.database import async_session
 
     service = CadStorageService()
@@ -194,7 +197,9 @@ async def test_purge_expired_artifacts_r2_mock_and_error_resilience(monkeypatch,
     import logging
     from datetime import datetime, timedelta, timezone
     from unittest.mock import AsyncMock, MagicMock
+
     from sqlalchemy import text
+
     import api.r2_storage as r2_mod
     from api.database import async_session
 

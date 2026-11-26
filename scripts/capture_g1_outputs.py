@@ -98,7 +98,7 @@ def http_get(url: str, headers: Optional[Dict[str, str]] = None, timeout: float 
                 parsed_json = None
             return {
                 "status": resp.status,
-                "headers": {k: v for k, v in resp.headers.items()},
+                "headers": dict(resp.headers.items()),
                 "body_snippet": sanitize_text(raw_body[:500]),
                 "json": parsed_json,
                 "error": None,
@@ -111,7 +111,7 @@ def http_get(url: str, headers: Optional[Dict[str, str]] = None, timeout: float 
             parsed_json = None
         return {
             "status": e.code,
-            "headers": {k: v for k, v in e.headers.items()},
+            "headers": dict(e.headers.items()),
             "body_snippet": sanitize_text(raw_body[:500]),
             "json": parsed_json,
             "error": f"HTTPError {e.code}",
@@ -157,7 +157,7 @@ def check_paginated_reviews(token: Optional[str] = None) -> Dict[str, Any]:
         "total_reviews": len(all_reviews),
         "human_reviews": len(human_reviews),
         "approvals": len(approvals),
-        "reviewers": sorted(list({r.get("user", {}).get("login", "unknown") for r in all_reviews})),
+        "reviewers": sorted({r.get("user", {}).get("login", "unknown") for r in all_reviews}),
     }
 
 

@@ -18,7 +18,8 @@ import os
 import sys
 import time
 from pathlib import Path
-from playwright.sync_api import sync_playwright, Browser, Page
+
+from playwright.sync_api import Browser, Page, sync_playwright
 
 
 def parse_args() -> argparse.Namespace:

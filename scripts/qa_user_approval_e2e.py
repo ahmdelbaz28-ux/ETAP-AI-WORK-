@@ -35,7 +35,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -63,8 +62,9 @@ os.environ["AUTH_DISABLED"] = "false"
 
 def create_local_client():
     from starlette.testclient import TestClient
-    from api.routes import app
+
     from api.csrf import generate_csrf_token
+    from api.routes import app
 
     client = TestClient(app)
     csrf_token = generate_csrf_token()
@@ -77,8 +77,7 @@ def create_local_client():
 
 def seed_admin_user():
     """Ensure an active admin user exists in the database for login authentication."""
-    from api.auth import UserService, _hash_password, User
-    from api.database import get_db_context
+    from api.auth import UserService
 
     ts = int(time.time())
     admin_uname = f"qa_admin_{ts}_{uuid.uuid4().hex[:4]}"
@@ -87,10 +86,10 @@ def seed_admin_user():
 
     # Use synchronous DB session if available or run async helper
     import asyncio
-    from api.database import get_db
+
 
     async def _create_admin():
-        from api.database import init_db, async_session_factory
+        from api.database import async_session_factory, init_db
         await init_db()
         if async_session_factory:
             async with async_session_factory() as session:
@@ -203,7 +202,7 @@ def run_e2e_simulation(client, admin_creds=None) -> int:
     review_data = r_review.json()
     assert review_data.get("account_status") == "active", f"Expected account_status='active', got {review_data.get('account_status')}"
     assert review_data.get("role") == "engineer", f"Expected role='engineer', got {review_data.get('role')}"
-    print(f"   SUCCESS: User approved! account_status='active', role='engineer'")
+    print("   SUCCESS: User approved! account_status='active', role='engineer'")
 
     # --------------------------------------------------------------------------
     # الخطوة 5: تسجيل دخول المستخدم بعد الموافقة (Post-Approval Login Success)
@@ -272,6 +271,7 @@ def main() -> int:
 
     if args.base_url:
         import httpx
+
         from api.csrf import generate_csrf_token
         client = httpx.Client(base_url=args.base_url.rstrip("/"), timeout=30.0, follow_redirects=True)
         client.headers.update({"x-csrf-token": generate_csrf_token()})

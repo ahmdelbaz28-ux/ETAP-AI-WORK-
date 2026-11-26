@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
+
 import pytest
 
 from agents.models import AgentStatus, EngineeringTask, StudyType

@@ -181,7 +181,9 @@ async def test_cad_drafting_agent_size_conduit_fails_closed_without_cables():
 @pytest.mark.asyncio
 async def test_bim_sync_endpoint_fails_closed_on_stale_unless_acknowledged():
     from unittest.mock import MagicMock
+
     from fastapi import HTTPException
+
     from api.cad_bim_routes import ExportFromStudyPayload, generate_bim_payload
     from cad_bim.autocad.sld_translator import STAMP_VERIFIED
     from cad_bim.revit.bim_sync_service import _TRUTH_TRACKERS

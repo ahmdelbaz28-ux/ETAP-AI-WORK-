@@ -26,7 +26,6 @@ from engine.resilience import (
 from security.prompt_shield import sanitize_prompt_input
 from security.ssrf_guard import AsyncSSRFGuard, SSRFBlockedError
 
-
 # ---------------------------------------------------------------------------
 # N1.1 — SSRF Guard
 # ---------------------------------------------------------------------------
@@ -202,6 +201,7 @@ class TestPinnedIPAndRedirectBlocking:
     @pytest.mark.asyncio
     async def test_etap_rest_sends_request_to_pinned_ip_with_host_header(self):
         from unittest.mock import AsyncMock, MagicMock
+
         from etap_integration.etap_rest import EtapRestClient
         from security.ssrf_guard import ResolvedTarget
 
@@ -243,7 +243,8 @@ class TestPinnedIPAndRedirectBlocking:
 
     def test_webhook_redirect_to_metadata_is_blocked(self):
         import urllib.request
-        from api.email_webhooks import WebhookEndpoint, _SSRFBlockedError, _deliver_to_endpoint
+
+        from api.email_webhooks import WebhookEndpoint, _deliver_to_endpoint, _SSRFBlockedError
 
         ep = WebhookEndpoint(id="w1", url="https://hooks.example/cb", secret="test-secret", events=["*"])
         with patch("api.email_webhooks._validate_webhook_url", return_value=ep.url):
@@ -266,6 +267,7 @@ class TestPlanIdempotencyIntegration:
     @pytest.mark.asyncio
     async def test_submit_plan_deduplicates_same_key_and_rejects_conflict_with_409(self):
         from fastapi import HTTPException
+
         from api.agent_executor import (
             _PLAN_IDEMPOTENCY_STORE,
             _STATE_STORE,
@@ -320,8 +322,10 @@ class TestPlanIdempotencyIntegration:
 
     @pytest.mark.asyncio
     async def test_idempotency_is_user_scoped_and_execute_enforces_plan_user_mismatch(self):
-        from fastapi import HTTPException
         from unittest.mock import MagicMock
+
+        from fastapi import HTTPException
+
         from api.agent_executor import (
             _PLAN_IDEMPOTENCY_STORE,
             EngineeringSource,

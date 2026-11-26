@@ -14,9 +14,7 @@ from __future__ import annotations
 import concurrent.futures
 import logging
 import sys
-import threading
 from enum import Enum
-from typing import Any
 
 logger = logging.getLogger(__name__)
 

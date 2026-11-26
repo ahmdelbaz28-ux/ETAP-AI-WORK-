@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import sys
 import uuid
+
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,7 +38,7 @@ def test_migration_024_contract():
         "024_add_account_status_to_users.py",
     )
     assert os.path.exists(migration_path), f"Migration file missing at {migration_path}"
-    with open(migration_path, "r", encoding="utf-8") as f:
+    with open(migration_path, encoding="utf-8") as f:
         content = f.read()
 
     assert "023_add_dual_control_audit_events_table" in content
