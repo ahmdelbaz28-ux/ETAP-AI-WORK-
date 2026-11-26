@@ -31,20 +31,36 @@ from integrations.zenon_network_export.live_values import enrich_zenon_live_valu
 from integrations.zenon_network_export.reader import ZenonImportResult
 
 
-def _build_probe_import_result(project_name: str) -> ZenonImportResult:
+def _build_probe_import_result(project_name: str, gateway_url: str = "") -> ZenonImportResult:
     sys_model = System(base_mva=100.0)
-    b1 = Bus(bus_id="BUS_132", base_kv=132.0, voltage_magnitude=1.0)
-    b2 = Bus(bus_id="BUS_33", base_kv=33.0, voltage_magnitude=1.0)
+    b1 = Bus(bus_id="BUS_132", base_kv=110.0, voltage_magnitude=1.0)
+    b2 = Bus(bus_id="BUS_33", base_kv=30.0, voltage_magnitude=1.0)
     sys_model.add_bus(b1)
     sys_model.add_bus(b2)
     sys_model.add_load(Load(load_id="LOAD_1", bus=b2, load_power=complex(10.0, 5.0)))
     contract = ZenonNetworkExport(
         project=ZenonProjectMetadata(name=project_name, source_system="zenon")
     )
+    extra: dict[str, object] = {
+        "breakers": [{"id": "BRK_1", "status": 0}],
+    }
+    if gateway_url.lower().startswith("opc.tcp://"):
+        extra["opcua_tag_map"] = {
+            "voltages": {
+                "BUS_132": os.getenv("ZENON_OPCUA_BUS1_TAG", "STA000_XXXXKV_DIR023_XXXXXU_XXXXMV"),
+                "BUS_33": os.getenv("ZENON_OPCUA_BUS2_TAG", "STA000_XXXXKV_DIR011_XXXXXU_XXXXMV"),
+            },
+            "loads": {
+                "LOAD_1": os.getenv("ZENON_OPCUA_LOAD1_TAG", "STA000_XXXXKV_DIR011_XXXXXP_XXXXMV"),
+            },
+            "status": {
+                "BRK_1": os.getenv("ZENON_OPCUA_BRK1_TAG", "STA000_XXXXKV_DIR011_SWI000_XXXXRV"),
+            },
+        }
     return ZenonImportResult(
         system=sys_model,
         contract=contract,
-        extra_elements={"breakers": [{"id": "BRK_1", "status": 0}]},
+        extra_elements=extra,
         warnings=[],
         errors=[],
         incomplete=[],
@@ -57,11 +73,12 @@ async def run_live_probe(gateway_url: str, project_name: str) -> int:
         return 2
 
     os.environ["FEATURE_FLAG_ZENON_LIVE_VALUES"] = "true"
-    sample = _build_probe_import_result(project_name)
+    sample = _build_probe_import_result(project_name, gateway_url=gateway_url)
     res = await enrich_zenon_live_values(sample, endpoint=gateway_url)
 
     blocked = any(
-        isinstance(item, dict) and item.get("status") in ("BLOCKED", "TELEMETRY_UNAVAILABLE")
+        isinstance(item, dict)
+        and item.get("status") in ("BLOCKED", "TELEMETRY_UNAVAILABLE", "EMPTY_TELEMETRY", "NO_MATCHING_TAGS")
         for item in res.incomplete
     )
     if blocked:
@@ -71,7 +88,9 @@ async def run_live_probe(gateway_url: str, project_name: str) -> int:
 
     print(
         f"PASS: project={project_name} endpoint={gateway_url} "
-        f"buses={len(res.system.buses)} warnings={len(res.warnings)}"
+        f"enrichment={res.extra_elements.get('zenon_live_enrichment')} "
+        f"counts={res.extra_elements.get('zenon_live_telemetry_counts')} "
+        f"discovered_nodes={res.extra_elements.get('opcua_discovered_nodes_count', 0)}"
     )
     return 0
 

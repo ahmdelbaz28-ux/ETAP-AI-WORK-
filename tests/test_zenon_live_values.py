@@ -120,7 +120,10 @@ async def test_tcp_connection_without_telemetry_reports_telemetry_unavailable(
     mock_writer.wait_closed = AsyncMock()
     mock_reader = AsyncMock()
 
-    with patch("asyncio.open_connection", return_value=(mock_reader, mock_writer)):
+    with (
+        patch("asyncio.open_connection", return_value=(mock_reader, mock_writer)),
+        patch("integrations.zenon_network_export.live_values._fetch_opcua_measurements", return_value=None),
+    ):
         res = await enrich_zenon_live_values(
             sample_import_result, endpoint="opc.tcp://127.0.0.1:4840/zenon/gateway"
         )
@@ -396,6 +399,10 @@ async def test_raw_tcp_connection_without_telemetry_produces_telemetry_unavailab
         return (MagicMock(), mock_writer)
 
     monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
+    monkeypatch.setattr(
+        "integrations.zenon_network_export.live_values._fetch_opcua_measurements",
+        AsyncMock(return_value=None),
+    )
 
     res = await enrich_zenon_live_values(
         sample_import_result,
@@ -420,6 +427,20 @@ async def test_live_gateway_enrichment(
     gateway_url = os.getenv("ZENON_GATEWAY_URL", "").strip()
     if not gateway_url:
         pytest.skip("ZENON_GATEWAY_URL is not set; skipping live Zenon gateway integration check.")
+
+    if gateway_url.lower().startswith("opc.tcp://"):
+        sample_import_result.extra_elements["opcua_tag_map"] = {
+            "voltages": {
+                "BUS_1": os.getenv("ZENON_OPCUA_BUS1_TAG", "STA000_XXXXKV_DIR023_XXXXXU_XXXXMV"),
+                "BUS_2": os.getenv("ZENON_OPCUA_BUS2_TAG", "STA000_XXXXKV_DIR011_XXXXXU_XXXXMV"),
+            },
+            "loads": {
+                "LOAD_1": os.getenv("ZENON_OPCUA_LOAD1_TAG", "STA000_XXXXKV_DIR011_XXXXXP_XXXXMV"),
+            },
+            "status": {
+                "BRK_1": os.getenv("ZENON_OPCUA_BRK1_TAG", "STA000_XXXXKV_DIR011_SWI000_XXXXRV"),
+            },
+        }
 
     monkeypatch.setenv("FEATURE_FLAG_ZENON_LIVE_VALUES", "true")
     res = await enrich_zenon_live_values(sample_import_result, endpoint=gateway_url)

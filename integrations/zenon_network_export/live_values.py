@@ -85,27 +85,6 @@ async def enrich_zenon_live_values(
             )
             writer.close()
             await writer.wait_closed()
-
-            # TCP connection succeeded, but opening a raw TCP socket does not acquire telemetry.
-            # No live Zenon binary stream / OPC UA client protocol is active to pull measurements.
-            logger.warning(
-                "Zenon gateway reachable via TCP at %s, but live telemetry data reader is unavailable. "
-                "No live telemetry data stream acquired; continuing with static import.",
-                target_endpoint,
-            )
-            import_result.warnings.append(
-                f"Zenon gateway at {target_endpoint} reachable via TCP, but live telemetry data reading is unavailable (not supported/no data stream). "
-                "Continuing with static import."
-            )
-            import_result.incomplete.append(
-                {
-                    "element": "zenon_live_values",
-                    "status": "TELEMETRY_UNAVAILABLE",
-                    "endpoint": target_endpoint,
-                    "reason": "TCP socket connected but live telemetry protocol reader is unavailable or unsupported; no telemetry stream acquired.",
-                }
-            )
-            return import_result
         except Exception as exc:
             logger.warning(
                 "Zenon live values server unreachable at %s (%s). Continuing with static import.",
@@ -121,6 +100,30 @@ async def enrich_zenon_live_values(
                     "status": "BLOCKED",
                     "endpoint": target_endpoint,
                     "reason": f"Connection failed: {exc}",
+                }
+            )
+            return import_result
+
+        if target_endpoint.lower().startswith("opc.tcp://"):
+            measurements = await _fetch_opcua_measurements(target_endpoint, import_result)
+
+        if measurements is None:
+            # TCP connection succeeded, but OPC UA protocol session/telemetry reader unavailable.
+            logger.warning(
+                "Zenon gateway reachable via TCP at %s, but live telemetry data reader is unavailable. "
+                "No live telemetry data stream acquired; continuing with static import.",
+                target_endpoint,
+            )
+            import_result.warnings.append(
+                f"Zenon gateway at {target_endpoint} reachable via TCP, but live telemetry data reading is unavailable (not supported/no data stream). "
+                "Continuing with static import."
+            )
+            import_result.incomplete.append(
+                {
+                    "element": "zenon_live_values",
+                    "status": "TELEMETRY_UNAVAILABLE",
+                    "endpoint": target_endpoint,
+                    "reason": "TCP socket connected but live telemetry protocol reader is unavailable or unsupported; no telemetry stream acquired.",
                 }
             )
             return import_result
@@ -260,3 +263,130 @@ async def enrich_zenon_live_values(
         "switches_updated": switches_updated,
     }
     return import_result
+
+
+async def _fetch_opcua_measurements(
+    endpoint: str,
+    import_result: ZenonImportResult,
+) -> Optional[dict[str, dict[str, Any]]]:
+    """Connect to a COPA-DATA zenon OPC UA Process Gateway and read mapped element tags.
+
+    Returns ``None`` when ``asyncua`` is absent or an OPC UA session cannot be established
+    (for example when only a raw TCP test socket is listening), preserving fail-closed
+    ``TELEMETRY_UNAVAILABLE`` behavior.
+    """
+    try:
+        import asyncio
+
+        from asyncua import Client
+    except ImportError:
+        return None
+
+    tag_map = import_result.extra_elements.get("opcua_tag_map")
+    tag_map = tag_map if isinstance(tag_map, dict) else {}
+
+    bus_targets = {
+        bus_id: str((tag_map.get("voltages") or {}).get(bus_id) or bus_id)
+        for bus_id in import_result.system.buses
+    }
+    load_targets: dict[str, str] = {}
+    for load_obj in import_result.system.loads:
+        lid = getattr(load_obj, "load_id", None)
+        if lid:
+            load_targets[lid] = str((tag_map.get("loads") or {}).get(lid) or lid)
+
+    status_targets: dict[str, str] = {}
+    for item in import_result.extra_elements.get("breakers", []) + import_result.extra_elements.get(
+        "switches", []
+    ):
+        eid = item.get("id") or item.get("name")
+        if eid:
+            status_targets[eid] = str((tag_map.get("status") or {}).get(eid) or eid)
+
+    all_tags = list(dict.fromkeys([*bus_targets.values(), *load_targets.values(), *status_targets.values()]))
+    if not all_tags:
+        return {"voltages": {}, "loads": {}, "status": {}}
+
+    try:
+        client = Client(url=endpoint, timeout=2.0)
+        await asyncio.wait_for(client.connect(), timeout=2.0)
+    except Exception as exc:
+        logger.debug("OPC UA handshake skipped/failed for %s: %s", endpoint, exc)
+        return None
+
+    tag_values: dict[str, Any] = {}
+    try:
+        ns_array = await asyncio.wait_for(client.get_namespace_array(), timeout=2.0)
+        ns_index = 2 if len(ns_array) > 2 else 1
+
+        # 1. Fast path: try direct NodeId reads (ns=2;s=<tag> for COPA-DATA AccessOPCUA)
+        unresolved: list[str] = []
+        for tag in all_tags:
+            node = (
+                client.get_node(tag)
+                if tag.startswith(("ns=", "i=", "s=", "g="))
+                else client.get_node(f"ns={ns_index};s={tag}")
+            )
+            try:
+                val = await asyncio.wait_for(node.read_value(), timeout=1.5)
+                if val is not None:
+                    tag_values[tag] = val
+                else:
+                    unresolved.append(tag)
+            except Exception:
+                unresolved.append(tag)
+
+        # 2. Browse fallback only if any tags could not be resolved directly
+        discovered_count = len(tag_values)
+        if unresolved:
+            unresolved_set = set(unresolved)
+            try:
+                objects = client.nodes.objects
+                for top in await asyncio.wait_for(objects.get_children(), timeout=2.0):
+                    top_name = (await top.read_browse_name()).Name
+                    if top_name in ("Server", "Aliases"):
+                        continue
+                    for sub in await asyncio.wait_for(top.get_children(), timeout=2.0):
+                        sub_children = await asyncio.wait_for(sub.get_children(), timeout=2.0)
+                        candidates = sub_children if sub_children else [sub]
+                        for leaf in candidates:
+                            discovered_count += 1
+                            ident = leaf.nodeid.Identifier if isinstance(leaf.nodeid.Identifier, str) else ""
+                            if ident in unresolved_set:
+                                try:
+                                    val = await asyncio.wait_for(leaf.read_value(), timeout=1.5)
+                                    if val is not None:
+                                        tag_values[ident] = val
+                                        unresolved_set.discard(ident)
+                                except Exception:
+                                    pass
+                            elif not ident:
+                                bname = (await leaf.read_browse_name()).Name
+                                if bname in unresolved_set:
+                                    try:
+                                        val = await asyncio.wait_for(leaf.read_value(), timeout=1.5)
+                                        if val is not None:
+                                            tag_values[bname] = val
+                                            unresolved_set.discard(bname)
+                                    except Exception:
+                                        pass
+                            if not unresolved_set:
+                                break
+                        if not unresolved_set:
+                            break
+            except Exception as browse_exc:
+                logger.debug("OPC UA folder browse fallback for %s: %s", endpoint, browse_exc)
+
+        import_result.extra_elements["opcua_server_endpoint"] = endpoint
+        import_result.extra_elements["opcua_discovered_nodes_count"] = discovered_count
+    finally:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+
+    return {
+        "voltages": {bid: tag_values[tag] for bid, tag in bus_targets.items() if tag in tag_values},
+        "loads": {lid: tag_values[tag] for lid, tag in load_targets.items() if tag in tag_values},
+        "status": {eid: tag_values[tag] for eid, tag in status_targets.items() if tag in tag_values},
+    }
