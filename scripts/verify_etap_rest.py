@@ -45,9 +45,12 @@ async def _main(url: str, token: str, project: str) -> int:
     if not await client.health_check():
         print("BLOCKED: DataHub/etapAPI not reachable — do not enable etap_rest_draw.")
         return 2
+    from uuid import uuid4
+
+    bus_name = f"VERIFY_BUS_{uuid4().hex[:6]}"
     plan = EtapDrawPlan(
         project_id=project,
-        items=[{"element_type": "bus", "name": "VERIFY_BUS_1", "properties": {"base_kv": 11.0}}],
+        items=[{"element_type": "bus", "name": bus_name, "properties": {"base_kv": 11.0}}],
         reason="manual verify-etap-rest gate",
     )
     try:

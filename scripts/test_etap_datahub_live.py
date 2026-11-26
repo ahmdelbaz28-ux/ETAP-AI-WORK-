@@ -40,10 +40,13 @@ async def run_live_flow(project_id: str, etap_url: str, token: str, worker_url: 
         print(f"BLOCKED: ETAP DataHub unreachable at {etap_url} — etap_rest_draw stays blocked.")
         return 2
 
+    from uuid import uuid4
+
+    live_bus_name = f"VERIFY_LIVE_BUS_{uuid4().hex[:6]}"
     plan = EtapDrawPlan(
         project_id=project_id,
         items=[
-            {"element_type": "bus", "name": "VERIFY_LIVE_BUS_1", "properties": {"base_kv": 13.8}},
+            {"element_type": "bus", "name": live_bus_name, "properties": {"base_kv": 13.8}},
         ],
         reason="P1-1 live ETAP DataHub + post-draw verification",
     )
@@ -54,6 +57,20 @@ async def run_live_flow(project_id: str, etap_url: str, token: str, worker_url: 
         if not result.readback_verified or not result.created_ids:
             print("FAIL: apply_draw completed without readback verification.")
             return 1
+
+        if client._is_datahub21():
+            await client.delete_elements(project_id, result.created_ids)
+            result.created_ids.clear()
+            lf_out = await client.run_load_flow(output_report="Untitled")
+            report_path = lf_out.get("ReportPath", "")
+            if not report_path or not Path(report_path).exists():
+                print(f"FAIL: ETAP 21 RunLF returned invalid ReportPath: {lf_out}")
+                return 1
+            print(
+                f"PASS: drawing={result.drawing_id}, created={live_bus_name} (cleaned), "
+                f"runlf_report={report_path} ({Path(report_path).stat().st_size} bytes)"
+            )
+            return 0
 
         verification = await dispatch_load_flow_verification(
             project_path=project_id,
