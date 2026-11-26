@@ -95,7 +95,7 @@ class TestCapabilityRegistrySchemaLevel:
         """Any capability NOT in the production set should not be production-eligible,
         unless intentionally promoted — this test catches accidental flag flips."""
         try:
-            from engine.capability_registry import get_capability_registry, LifecycleStatus
+            from engine.capability_registry import LifecycleStatus, get_capability_registry
         except ImportError:
             pytest.skip("engine.capability_registry not importable in this env")
 
@@ -140,7 +140,7 @@ class TestFeatureFlagRuntimeGate:
 
     def test_feature_flags_importable(self):
         try:
-            from api.feature_flags import is_strict_feature_enabled, get_flag_metadata
+            from api.feature_flags import get_flag_metadata, is_strict_feature_enabled
         except ImportError:
             pytest.skip("api.feature_flags not importable in this env")
 
@@ -148,7 +148,7 @@ class TestFeatureFlagRuntimeGate:
         """The 8 PRODUCTION-lifecycle/flag-gated capabilities must have
         enabled=False and rollout_percentage=0 in feature flags by default."""
         try:
-            from api.feature_flags import get_flag_metadata, DEFAULT_FEATURE_FLAGS
+            from api.feature_flags import DEFAULT_FEATURE_FLAGS, get_flag_metadata
         except ImportError:
             pytest.skip("api.feature_flags not importable in this env")
 

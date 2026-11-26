@@ -13,11 +13,11 @@ def test_version_sync_has_zero_drift():
 
 
 def test_shared_handlers_and_health_use_canonical_version():
-    from api.shared_handlers import VERSION
     from api.health import HealthResponse
+    from api.shared_handlers import VERSION
 
     canonical = read_canonical_version()
-    assert VERSION == canonical
+    assert canonical == VERSION
 
     repo_root = Path(__file__).resolve().parent.parent
     health_src = (repo_root / "api" / "health.py").read_text(encoding="utf-8")

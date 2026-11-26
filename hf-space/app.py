@@ -53,8 +53,9 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
-from api.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+
+from api.cors import CORSMiddleware
 
 # -- Shared handlers (single source of truth) ---------------------------------
 from api.shared_handlers import (

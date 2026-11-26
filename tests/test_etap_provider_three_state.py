@@ -14,12 +14,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from etap_integration.etap_availability import (
-    AvailabilityStatus,
     COM_PROBE_TIMEOUT_SECS,
+    AvailabilityStatus,
     probe_local_com_availability,
     probe_remote_http_availability,
 )
-
 
 # ---------------------------------------------------------------------------
 # AvailabilityStatus enum contract

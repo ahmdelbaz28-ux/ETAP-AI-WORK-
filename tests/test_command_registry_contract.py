@@ -309,7 +309,9 @@ class TestDispatchContractAndApprovals:
 
     def test_approval_record_gate_accepts_valid_and_rejects_missing_or_expired(self):
         import datetime
+
         from fastapi import HTTPException
+
         from api.cad_bim_routes import (
             _DESKTOP_APPROVALS,
             register_desktop_approval,
@@ -386,6 +388,7 @@ class TestDispatchContractAndApprovals:
     @pytest.mark.asyncio
     async def test_approval_consume_once_and_server_derived_source_kind(self):
         from fastapi import HTTPException
+
         from api.cad_bim_routes import (
             consume_desktop_approval,
             dispatch_desktop_command,
@@ -447,7 +450,9 @@ class TestDispatchContractAndApprovals:
 
     def test_atomic_approval_concurrency_and_release_on_failure(self):
         from concurrent.futures import ThreadPoolExecutor
+
         from fastapi import HTTPException
+
         from api.cad_bim_routes import (
             register_desktop_approval,
             release_desktop_approval,
