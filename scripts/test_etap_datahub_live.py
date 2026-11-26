@@ -40,9 +40,10 @@ async def run_live_flow(project_id: str, etap_url: str, token: str, worker_url: 
         print(f"BLOCKED: ETAP DataHub unreachable at {etap_url} — etap_rest_draw stays blocked.")
         return 2
 
+    import time
     from uuid import uuid4
 
-    live_bus_name = f"VERIFY_LIVE_BUS_{uuid4().hex[:6]}"
+    live_bus_name = f"VERIFY_LIVE_BUS_{int(time.time())}_{uuid4().hex[:4]}"
     plan = EtapDrawPlan(
         project_id=project_id,
         items=[
