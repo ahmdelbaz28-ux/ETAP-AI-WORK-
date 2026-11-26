@@ -621,7 +621,7 @@ def test_pilot_grant_capability_eligibility():
             )
 
     # Disabled capabilities must be rejected
-    for dis_cap in ("breaker_duty", "generative_design"):
+    for dis_cap in ("breaker_duty",):
         with pytest.raises(ValueError, match="not eligible for Pilot grants"):
             store.issue_grant(
                 admin_user=admin_user,

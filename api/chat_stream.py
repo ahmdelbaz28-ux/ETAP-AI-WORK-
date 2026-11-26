@@ -860,25 +860,32 @@ async def _chat_event_stream(
 async def _resolve_project_system_data(
     project_id: Optional[str],
     tenant_id: Optional[str],
-) -> Optional[dict[str, Any]]:
+    prompt: str = "",
+) -> tuple[Optional[str], Optional[dict[str, Any]]]:
     """Fetch persisted Project.system_config for tenant-scoped zero-guessing lookup."""
-    if not project_id:
-        return None
+    from engine.unified_chat_core import extract_project_id_from_prompt
+
+    resolved_pid = project_id or extract_project_id_from_prompt(prompt)
+    if not resolved_pid:
+        return None, None
     try:
         from sqlalchemy import select
+
         from api.database import async_session
         from api.projects import Project
 
         async with async_session() as db:
-            stmt = select(Project).where(Project.id == project_id)
+            stmt = select(Project).where(
+                (Project.id == resolved_pid) | (Project.name == resolved_pid)
+            )
             if tenant_id:
                 stmt = stmt.where((Project.tenant_id == tenant_id) | (Project.tenant_id.is_(None)))
             proj = (await db.execute(stmt)).scalar_one_or_none()
             if proj is not None and isinstance(proj.system_config, dict):
-                return proj.system_config
+                return proj.id, proj.system_config
     except Exception as exc:
         logger.debug("Project system_config lookup skipped: %s", exc)
-    return None
+    return resolved_pid, None
 
 
 async def _study_intent_event_stream(
@@ -891,6 +898,7 @@ async def _study_intent_event_stream(
 ) -> AsyncIterator[str]:
     """Active Gate N3 SSE stream: disambiguation (Format B) or DAG orchestrator dispatch."""
     import uuid as _uuid
+
     from engine.unified_chat_core import (
         AgentRunStore,
         CompositeWorkflowDAG,
@@ -900,7 +908,7 @@ async def _study_intent_event_stream(
         validate_study_inputs_zero_guessing,
     )
 
-    disamb = validate_study_inputs_zero_guessing(study_type, system_data)
+    disamb = validate_study_inputs_zero_guessing(study_type, system_data, prompt=prompt)
     if disamb is not None:
         yield _sse(
             "disambiguation",
@@ -929,7 +937,26 @@ async def _study_intent_event_stream(
         return
 
     steps: list[DAGStep] = []
-    if requires_approval:
+    if study_type == "zenon_etap_draw":
+        steps.append(
+            DAGStep(
+                step_id="s1",
+                action="zenon_import",
+                depends_on=[],
+                requires_approval=False,
+                parameters={"project_id": context.project_id},
+            )
+        )
+        steps.append(
+            DAGStep(
+                step_id="s2",
+                action="etap_draw",
+                depends_on=["s1"],
+                requires_approval=True,
+                parameters={"project_id": context.project_id},
+            )
+        )
+    elif requires_approval:
         steps.append(
             DAGStep(
                 step_id="s1",
@@ -1004,9 +1031,12 @@ async def _study_intent_event_stream(
                         "status": "completed",
                     },
                 )
-                summary_parts.append(
-                    f"Completed {entry['action']} (active revision: {new_rev})."
-                )
+                if dispatch_res.get("formatted_response"):
+                    summary_parts.append(str(dispatch_res["formatted_response"]))
+                else:
+                    summary_parts.append(
+                        f"Completed {entry['action']} (active revision: {new_rev})."
+                    )
             else:
                 entry["status"] = "BLOCKED"
                 yield _sse("workflow_step", {"type": "workflow_step", "run_id": run_id, **entry})
@@ -1110,11 +1140,14 @@ async def chat_stream_endpoint(
     )
     intent = parse_chat_study_intent(last_user_msg)
     if intent is not None:
-        resolved_system_data = (
-            payload.system_data
-            if payload.system_data is not None
-            else await _resolve_project_system_data(payload.project_id, n3_ctx.tenant_id)
-        )
+        if payload.system_data is not None:
+            resolved_system_data = payload.system_data
+        else:
+            resolved_pid, resolved_system_data = await _resolve_project_system_data(
+                payload.project_id, n3_ctx.tenant_id, prompt=last_user_msg
+            )
+            if resolved_pid and not n3_ctx.project_id:
+                n3_ctx.project_id = resolved_pid
         return StreamingResponse(
             _study_intent_event_stream(
                 prompt=last_user_msg,

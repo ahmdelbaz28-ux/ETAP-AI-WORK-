@@ -154,6 +154,14 @@ AGENT_CAPABILITY_MAP = {
     ],
     "etap-expert-agent": ["etap_expert", "format_a_b_c_d", "6_step_workflow"],
     "etap-gui-agent": ["etap_gui", "gui_automation", "cua", "screenshot_analysis"],
+    "design-agent": [
+        "generative_design",
+        "sld_synthesis",
+        "substation_design",
+        "ieee_141",
+        "iec_62271",
+        "iec_60076",
+    ],
 }
 
 

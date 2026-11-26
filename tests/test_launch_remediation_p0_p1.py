@@ -565,7 +565,7 @@ class TestP0P1FailClosedFeatureFlags:
     def test_gated_capabilities_env_override_rejected(self, monkeypatch):
         import api.feature_flags as ff
 
-        for gated in ["scada", "digital_twin", "etap_gui", "generative_design", "ahmed_etap_orchestration", "ahmed_etap"]:
+        for gated in ["scada", "digital_twin", "etap_gui", "ahmed_etap_orchestration", "ahmed_etap"]:
             monkeypatch.setenv(f"FEATURE_FLAG_{gated.upper()}", "true")
             assert ff.is_feature_enabled(gated) is False
             assert ff.is_strict_feature_enabled(gated) is False
@@ -577,7 +577,7 @@ class TestP0P1FailClosedFeatureFlags:
 
         orchestrator = get_execution_orchestrator()
 
-        for gated_id in ["scada", "digital_twin", "etap_gui", "generative_design", "ahmed_etap_orchestration"]:
+        for gated_id in ["scada", "digital_twin", "etap_gui", "ahmed_etap_orchestration"]:
             req = ExecutionRequest(
                 capability_id=gated_id,
                 tenant_id="test_tenant",

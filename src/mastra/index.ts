@@ -20,6 +20,7 @@ import { etapExpertAgent } from './agents/etap-expert-agent';
 import { protectionAgent } from './agents/protection-agent';
 import { powerSystemCoordinatorAgent } from './agents/power-system-coordinator-agent';
 import { codeGuardAgent } from './agents/code-guard-agent';
+import { designAgent } from './agents/design-agent';
 
 // IMPORTANT: We previously used MastraCompositeStore with a lazy-initialized
 // DuckDB observability store. However:
@@ -48,6 +49,7 @@ export const mastra = new Mastra({
     protectionAgent,
     powerSystemCoordinatorAgent,
     codeGuardAgent,
+    designAgent,
   },
   storage: new LibSQLStore({
     id: 'mastra-storage',

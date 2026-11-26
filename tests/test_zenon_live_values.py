@@ -52,8 +52,9 @@ def sample_import_result() -> ZenonImportResult:
     )
 
 
-def test_feature_flag_disabled_by_default(monkeypatch: pytest.MonkeyPatch):
+def test_feature_flag_disabled_by_default(monkeypatch: pytest.MonkeyPatch, tmp_path):
     monkeypatch.delenv("FEATURE_FLAG_ZENON_LIVE_VALUES", raising=False)
+    monkeypatch.setenv("FEATURE_FLAGS_PATH", str(tmp_path / "nonexistent-flags.json"))
     assert is_zenon_live_values_enabled() is False
 
 

@@ -282,6 +282,7 @@ class CapabilityRegistry:
         from agents.arc_flash_agent import ArcFlashAgent
         from agents.battery_storage_agent import BatteryStorageAgent
         from agents.cable_sizing_agent import CableSizingAgent
+        from agents.design_agent import DesignAgent
         from agents.digital_twin_agent import DigitalTwinAgent
         from agents.earth_grid_agent import EarthGridAgent
         from agents.etap_expert_agent import ETAPExpertAgent
@@ -316,6 +317,7 @@ class CapabilityRegistry:
             "digital_twin": DigitalTwinAgent,
             "etap_expert": ETAPExpertAgent,
             "etap_gui": ETAPGUIAgent,
+            "generative_design": DesignAgent,
         }
         res: dict[Any, Any] = {}
         for st in StudyType:
@@ -709,14 +711,15 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_params=(),
             agent_key="generative_design",
             feature_flag="generative_design",
-            benchmark_status="NONE",
-            standards_scope="Parametric Single-Line Diagram Topology Synthesis",
-            validation_evidence="Design agent unit tests",
-            production_supported=False,
+            benchmark_status="VERIFIED_CROSS_AGENT",
+            standards_scope="IEEE 141/242, IEC 62271/60076/60364/60909 Substation Topology Synthesis",
+            validation_evidence="DesignAgent scenario suite + cross-agent ShortCircuit/ArcFlash/CableSizing/Protection checks",
+            reference_cases=("generative_design_132_33kv_n1",),
+            production_supported=True,
             risk_class="high",
-            version="0.1.0",
-            lifecycle_status=LifecycleStatus.DISABLED,
-            description="Generative SLD topology synthesis (scaffold status; disabled by default).",
+            version="1.0.0",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            description="Generative substation & feeder SLD topology synthesis with cross-agent engineering validation.",
         )
     )
 
