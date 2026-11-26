@@ -1596,7 +1596,7 @@ async def test_orchestrator_rejects_disabled_even_when_flag_on():
 
     orchestrator = ExecutionOrchestrator()
     request = ExecutionRequest(
-        capability_id="generative_design",
+        capability_id="breaker_duty",
         tenant_id="tenant_p2",
         user_id="user_p2",
         input={"system": _MOCK_SYSTEM_SPEC},

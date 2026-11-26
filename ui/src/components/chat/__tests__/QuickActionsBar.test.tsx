@@ -35,7 +35,7 @@ describe("QuickActionsBar", () => {
     vi.clearAllMocks();
   });
 
-  it("renders all 8 quick action buttons", async () => {
+  it("renders all 9 quick action buttons including generative design", async () => {
     render(<QuickActionsBar />);
     expect(screen.getByTestId("quick-action-load_flow")).toBeDefined();
     expect(screen.getByTestId("quick-action-short_circuit")).toBeDefined();
@@ -45,6 +45,7 @@ describe("QuickActionsBar", () => {
     expect(screen.getByTestId("quick-action-harmonic")).toBeDefined();
     expect(screen.getByTestId("quick-action-stability")).toBeDefined();
     expect(screen.getByTestId("quick-action-report")).toBeDefined();
+    expect(screen.getByTestId("quick-action-generative_design")).toBeDefined();
   });
 
   it("shows warning and does not trigger sendMessage when no project is selected", async () => {

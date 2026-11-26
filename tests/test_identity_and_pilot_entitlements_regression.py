@@ -229,8 +229,9 @@ def test_disabled_lifecycle_breaker_duty_always_rejected():
     assert reason == "CAPABILITY_DISABLED"
 
 
-def test_disabled_lifecycle_generative_design_always_rejected():
-    """Verify that generative_design (DISABLED) is rejected even if feature flag is simulated enabled."""
+def test_disabled_lifecycle_generative_design_always_rejected(monkeypatch):
+    """Verify generative_design is PRODUCTION lifecycle gated cleanly by its feature flag."""
+    monkeypatch.setenv("FEATURE_FLAG_GENERATIVE_DESIGN", "false")
     allowed, reason, msg, cap = evaluate_canonical_execution_policy(
         capability_id="generative_design",
         user_id="admin_1",
@@ -238,24 +239,29 @@ def test_disabled_lifecycle_generative_design_always_rejected():
         user_role="admin",
     )
     assert allowed is False
-    assert reason == "CAPABILITY_DISABLED"
+    assert reason == "FEATURE_FLAG_DISABLED"
+
+    monkeypatch.setenv("FEATURE_FLAG_GENERATIVE_DESIGN", "true")
+    allowed_on, _, _, cap_on = evaluate_canonical_execution_policy(
+        capability_id="generative_design",
+        user_id="admin_1",
+        tenant_id="tenant_1",
+        user_role="admin",
+    )
+    assert allowed_on is True
+    assert cap_on is not None
 
 
 def test_study_executor_dispatch_rejects_disabled_and_unauthorized_pilot():
     """Verify StudyExecutor._dispatch and _dispatch_agent enforce fail-closed checks."""
     executor = StudyExecutor(cache=None)
 
-    # 1. breaker_duty fails closed
+    # 1. breaker_duty fails closed (DISABLED)
     with pytest.raises(SpecializedExecutionUnavailableError) as exc_bd:
         executor._dispatch("breaker_duty", system=None, parameters={})
     assert "disabled" in str(exc_bd.value).lower()
 
-    # 2. generative_design fails closed
-    with pytest.raises(SpecializedExecutionUnavailableError) as exc_gd:
-        executor._dispatch("generative_design", system=None, parameters={})
-    assert "disabled" in str(exc_gd.value).lower()
-
-    # 3. optimization fails closed without flag or grant
+    # 2. optimization fails closed without flag or grant
     with patch("api.feature_flags.is_strict_feature_enabled", return_value=False):
         with pytest.raises(SpecializedExecutionUnavailableError) as exc_opt:
             executor._dispatch("optimization", system=None, parameters={"description": "test"})
