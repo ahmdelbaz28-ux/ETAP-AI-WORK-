@@ -408,3 +408,153 @@ async def test_cross_worker_desktop_approval_via_live_redis(monkeypatch: pytest.
         executor_user_id="eng_worker_b",
     )
     assert retried.id == rec.id
+
+
+@pytest.mark.asyncio
+async def test_etap_draw_from_project_and_resolve_via_real_redis(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """End-to-end API proof that POST /from-project writes to live Redis and POST /resolve consumes from live Redis."""
+    redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+    if not _redis_reachable("127.0.0.1", 6379):
+        pytest.skip("Local Redis 6379 not running; live API Redis roundtrip skipped")
+
+    import api.etap_draw as draw_mod
+    import api.feature_flags as ff
+    from etap_integration.etap_rest import DrawResult
+    from etap_integration.post_draw_verifier import BusVerificationDetail, NetworkVerificationResult
+
+    flags_file = tmp_path / "flags_live_redis.json"
+    monkeypatch.setenv("FEATURE_FLAGS_PATH", str(flags_file))
+    monkeypatch.setenv("ETAP_REST_ALLOWLIST", "tenant_real_redis")
+    monkeypatch.setenv("REDIS_URL", redis_url)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    flags_file.write_text(
+        json.dumps(
+            {
+                "etap_rest_draw": {"enabled": True, "status": "ga", "rollout_percentage": 100},
+                "etap_draw_full_network": {"enabled": True, "status": "ga", "rollout_percentage": 100},
+                "zenon_import": {"enabled": True, "status": "ga", "rollout_percentage": 100},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    maker = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with maker() as db:
+        app = FastAPI()
+        app.include_router(projects_router)
+        app.include_router(etap_draw_router)
+
+        active = {
+            "user": CurrentUser(
+                user_id="maker_live",
+                username="maker_live",
+                email="maker@etap.local",
+                role="engineer",
+                tenant_id="tenant_real_redis",
+            )
+        }
+
+        async def _override_db():
+            yield db
+
+        app.dependency_overrides[get_db] = _override_db
+        app.dependency_overrides[get_api_key] = lambda: "k"
+        app.dependency_overrides[get_current_user_from_header] = lambda: active["user"]
+        app.dependency_overrides[get_optional_current_user_from_header] = lambda: active["user"]
+
+        mock_rest = AsyncMock()
+        mock_rest.apply_draw = AsyncMock(
+            return_value=DrawResult(created_ids=["E1"], drawing_id="DRW-LIVE-REDIS", readback_verified=True)
+        )
+        monkeypatch.setattr(draw_mod, "get_rest_client_from_env", lambda: mock_rest)
+        monkeypatch.setattr(
+            draw_mod,
+            "dispatch_load_flow_verification",
+            AsyncMock(
+                return_value=NetworkVerificationResult(
+                    passed=True,
+                    status="verified",
+                    max_voltage_diff_pct=0.05,
+                    bus_comparisons={
+                        "B1": BusVerificationDetail(
+                            bus_id="B1",
+                            expected_v_pu=1.0,
+                            calculated_v_pu=1.0,
+                            diff_pct=0.0,
+                            passed=True,
+                            message="OK",
+                        )
+                    },
+                )
+            ),
+        )
+
+        with TestClient(app) as client:
+            proj = client.post(
+                "/api/v1/projects",
+                json={
+                    "name": "REAL_REDIS_SUB",
+                    "system_config": {
+                        "zenon_network": {
+                            "contract_version": "1.0.0",
+                            "project": {"name": "REAL_REDIS_SUB", "source_system": "zenon"},
+                            "buses": [
+                                {"id": "B1", "name": "132kV", "base_kv": 132.0, "v_mag": 1.0, "v_ang": 0.0, "bus_type": "slack"},
+                                {"id": "B2", "name": "33kV", "base_kv": 33.0, "v_mag": 0.99, "v_ang": -1.0, "bus_type": "pq"},
+                            ],
+                            "transformers": [
+                                {
+                                    "id": "T1",
+                                    "name": "T1",
+                                    "from_bus": "B1",
+                                    "to_bus": "B2",
+                                    "rating_mva": 40.0,
+                                    "prim_kv": 132.0,
+                                    "sec_kv": 33.0,
+                                    "r_pu": 0.005,
+                                    "x_pu": 0.1,
+                                    "tap_ratio": 1.0,
+                                }
+                            ],
+                            "breakers": [],
+                            "lines": [],
+                            "loads": [],
+                        }
+                    },
+                },
+            )
+            assert proj.status_code in (200, 201), proj.text
+            pid = (proj.json().get("project") or proj.json().get("data") or proj.json())["id"]
+
+            propose = client.post(
+                "/api/v1/etap/draw/from-project",
+                json={"project_id": pid, "reason": "Verify real Redis store from API"},
+            )
+            assert propose.status_code == 202, propose.text
+            action_id = propose.json()["action_id"]
+
+            check_store = get_approval_store(redis_url)
+            try:
+                assert await check_store.get(action_id) is not None
+
+                active["user"] = CurrentUser(
+                    user_id="checker_live",
+                    username="checker_live",
+                    email="checker@etap.local",
+                    role="admin",
+                    tenant_id="tenant_real_redis",
+                )
+                resolve = client.post(
+                    f"/api/v1/etap/draw/{action_id}/resolve",
+                    json={"decision": "approve", "reason": "Approved via real Redis"},
+                )
+                assert resolve.status_code == 200, resolve.text
+                assert resolve.json()["success"] is True
+                assert await check_store.get(action_id) is None
+            finally:
+                await check_store.close()
+    await engine.dispose()
