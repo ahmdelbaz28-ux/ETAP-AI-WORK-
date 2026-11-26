@@ -245,6 +245,7 @@ filterwarnings = [
 markers = [
     "slow: marks tests as slow",
     "integration: marks tests as integration tests",
+    "run_integration: alias for integration",
     "regression: marks tests as regression tests",
     "unit: marks tests as unit tests",
     "timeout: marks tests with a timeout limit",
