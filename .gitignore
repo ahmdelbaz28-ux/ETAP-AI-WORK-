@@ -1,6 +1,8 @@
 # C# desktop bridge build artifacts
 desktop_bridges/*/bin/
 desktop_bridges/*/obj/
+cad_bim/addin/revit/bin/
+cad_bim/addin/revit/obj/
 
 # Python
 __pycache__/

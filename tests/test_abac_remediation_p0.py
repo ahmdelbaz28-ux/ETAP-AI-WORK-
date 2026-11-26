@@ -168,3 +168,16 @@ def test_human_jwt_works_on_sensitive_routes_when_authorized(abac_test_app):
     checker_token = _make_jwt(role="checker")
     res_appr = client.post("/api/v1/dual-control/approve/apr_test", headers={"Authorization": f"Bearer {checker_token}"})
     assert res_appr.status_code == 200
+
+
+def test_etap_draw_and_cad_bim_abac_mappings():
+    """Verify ETAP draw (dual-control) and CAD/BIM routes map to canonical ABAC actions and fail closed for API keys."""
+    assert resolve_action("GET", "/api/v1/etap/draw/pending") == "dual_control_read"
+    assert resolve_action("POST", "/api/v1/etap/draw/propose") == "dual_control_create"
+    assert resolve_action("POST", "/api/v1/etap/draw/from-project") == "dual_control_create"
+    assert resolve_action("POST", "/api/v1/etap/draw/act_1/resolve") == "dual_control_approve"
+    assert is_api_key_allowed("/api/v1/etap/draw/from-project") is False
+
+    assert resolve_action("GET", "/api/v1/cad-bim/artifacts") == "read"
+    assert resolve_action("POST", "/api/v1/cad-bim/export/sld-dxf") == "execute"
+    assert is_api_key_allowed("/api/v1/cad-bim/export/sld-dxf") is False
