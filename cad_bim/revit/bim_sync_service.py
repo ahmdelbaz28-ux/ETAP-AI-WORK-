@@ -8,7 +8,7 @@ with automated conduit sizing per IEC 60364-5-52 and deterministic AhmedEtap_Ele
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from cad_bim.cad_models import (
     BimElementItem,

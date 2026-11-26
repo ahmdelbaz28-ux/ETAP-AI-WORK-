@@ -170,7 +170,7 @@ class ScreenCapture:
                 1,
             )
             buf = io.BytesIO()
-            img.save(buf, format="PNG")
+            img.save(buf, format="PNG", compress_level=1)
             logger.info("screen_capture_hwnd_completed", hwnd=hwnd, width=width, height=height)
             return buf.getvalue()
         finally:
@@ -202,7 +202,7 @@ class ScreenCapture:
                 shot = sct.grab(monitor)
                 img = Image.frombytes("RGB", shot.size, shot.rgb)
                 buf = io.BytesIO()
-                img.save(buf, format="PNG")
+                img.save(buf, format="PNG", compress_level=1)
                 logger.info("screen_capture_fullscreen_completed", backend="mss", size=shot.size)
                 return buf.getvalue()
         except ImportError:
@@ -213,7 +213,7 @@ class ScreenCapture:
         try:
             img = ImageGrab.grab()
             buf = io.BytesIO()
-            img.save(buf, format="PNG")
+            img.save(buf, format="PNG", compress_level=1)
             logger.info("screen_capture_fullscreen_completed", backend="ImageGrab", size=img.size)
             return buf.getvalue()
         except Exception as exc:
