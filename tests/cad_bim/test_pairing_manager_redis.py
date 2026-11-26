@@ -341,3 +341,70 @@ async def test_etap_draw_api_creates_and_consumes_in_approval_store(tmp_path, mo
             assert resolve.json()["success"] is True
             assert await shared_store.get(action_id) is None
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_cross_worker_desktop_approval_via_live_redis(monkeypatch: pytest.MonkeyPatch):
+    """Verify Worker A desktop approval can be consumed once by Worker B via Redis and replay fails."""
+    redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+    if not _redis_reachable("127.0.0.1", 6379):
+        pytest.skip("Local Redis 6379 not running; live cross-worker desktop test skipped")
+
+    from fastapi import HTTPException
+
+    from api.cad_bim_routes import (
+        _DESKTOP_APPROVALS,
+        _release_desktop_approval_async,
+        _validate_and_consume_desktop_approval_async,
+        create_desktop_approval,
+    )
+
+    monkeypatch.setenv("REDIS_URL", redis_url)
+    maker = CurrentUser(
+        user_id="admin_worker_a",
+        username="admin_worker_a",
+        email="admin_a@etap.local",
+        role="admin",
+        tenant_id="t_multi",
+    )
+    payload = {"path": r"C:\projects\substation.dwg"}
+    rec = await create_desktop_approval(
+        action="open_document",
+        payload=payload,
+        ttl_minutes=5,
+        current_user=maker,
+    )
+
+    # Simulate Worker B with empty local _DESKTOP_APPROVALS dict
+    _DESKTOP_APPROVALS.clear()
+
+    consumed_rec = await _validate_and_consume_desktop_approval_async(
+        rec.id,
+        tenant_id="t_multi",
+        action="open_document",
+        payload=payload,
+        executor_user_id="eng_worker_b",
+    )
+    assert consumed_rec.id == rec.id
+
+    # Worker C replay fails because key was atomically deleted from Redis
+    with pytest.raises(HTTPException) as exc_replay:
+        await _validate_and_consume_desktop_approval_async(
+            rec.id,
+            tenant_id="t_multi",
+            action="open_document",
+            payload=payload,
+            executor_user_id="eng_worker_c",
+        )
+    assert exc_replay.value.status_code == 403
+
+    # Release restores key for retry, then final cleanup consumes it cleanly
+    await _release_desktop_approval_async(consumed_rec)
+    retried = await _validate_and_consume_desktop_approval_async(
+        rec.id,
+        tenant_id="t_multi",
+        action="open_document",
+        payload=payload,
+        executor_user_id="eng_worker_b",
+    )
+    assert retried.id == rec.id
