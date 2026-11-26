@@ -47,6 +47,22 @@ _ENDPOINTS = {
     "delete_elements": "/api/v1/projects/{project_id}/elements",
 }
 
+_DATAHUB21_ELEMENT_MAP: dict[str, str] = {
+    "bus": "BUS",
+    "transformer": "XFORM2W",
+    "breaker": "HVCB",
+    "line": "XLINE",
+    "cable": "CABLE",
+    "load": "LUMPEDLOAD",
+    "generator": "SYNGEN",
+    "motor": "INDMOTOR",
+    "capacitor": "CAPACITOR",
+    "reactor": "REACTOR",
+    "switch": "SINGLESWITCH",
+    "fuse": "FUSE",
+    "relay": "OCRELAY",
+}
+
 MAX_ELEMENTS_PER_REQUEST = 50
 RETRYABLE_STATUS = (502, 503, 504)
 DEFAULT_TIMEOUT_SEC = 30.0
@@ -216,6 +232,7 @@ class EtapRestClient:
         retries: int = DEFAULT_RETRIES,
         retry_delays: tuple[float, ...] = (0.5, 1.0, 2.0),
         transport: httpx.AsyncBaseTransport | None = None,
+        api_dialect: Literal["auto", "etapapi", "datahub21"] = "auto",
     ):
         self.base_url = base_url.rstrip("/")
         self._token = token
@@ -223,6 +240,15 @@ class EtapRestClient:
         self.retries = retries
         self.retry_delays = retry_delays
         self._transport = transport
+        self.api_dialect = api_dialect
+        self._created_types: dict[str, str] = {}
+
+    def _is_datahub21(self) -> bool:
+        if self.api_dialect == "datahub21":
+            return True
+        if self.api_dialect == "etapapi":
+            return False
+        return self.base_url.lower().endswith("/etap")
 
     def _client(self, *, base_url_override: str | None = None, extra_headers: dict[str, str] | None = None) -> httpx.AsyncClient:
         headers = {"Authorization": f"Bearer {self._token}"}
@@ -253,6 +279,7 @@ class EtapRestClient:
         extra_headers: dict[str, str] | None = None
         if self._transport is None:
             from urllib.parse import urlparse
+
             from security.ssrf_guard import SSRFBlockedError, validate_outbound_url
 
             parsed_base = urlparse(self.base_url)
@@ -310,14 +337,90 @@ class EtapRestClient:
     async def health_check(self) -> bool:
         """Probe the DataHub host. Any failure => False (caller decides)."""
         try:
+            if self._is_datahub21():
+                resp = await self._request("GET", "/api/v1/application/ping")
+                return bool(resp.json().get("Result") is True)
             await self._request("GET", _ENDPOINTS["health"])
             return True
-        except ETAPRestError as exc:
-            logger.warning("ETAP REST health check failed: %s", exc.code)
+        except (ETAPRestError, ValueError) as exc:
+            logger.warning("ETAP REST health check failed: %s", getattr(exc, "code", type(exc).__name__))
             return False
 
+    async def _resolve_datahub21_context(self) -> tuple[str, str, str, str]:
+        """Query live ETAP 21 scenario & study cases, falling back safely to OLV1/LF/Base/Normal."""
+        presentation = "OLV1"
+        revision = "Base"
+        config = "Normal"
+        study_case = ""
+        try:
+            resp = await self._request("GET", "/api/v1/application/getactivescenario")
+            scen = resp.json()
+            if isinstance(scen, dict):
+                if str(scen.get("Presentation") or "").strip():
+                    presentation = str(scen["Presentation"]).strip()
+                if str(scen.get("Revision") or "").strip():
+                    revision = str(scen["Revision"]).strip()
+                if str(scen.get("Config") or "").strip():
+                    config = str(scen["Config"]).strip()
+                if str(scen.get("StudyCase") or "").strip():
+                    study_case = str(scen["StudyCase"]).strip()
+        except Exception:
+            pass
+
+        available: list[str] = []
+        try:
+            sc_resp = await self._request("GET", "/api/v1/projectdata/getstudycasenames")
+            sc_data = sc_resp.json()
+            if isinstance(sc_data, dict):
+                available = [
+                    str(x)
+                    for x in (list(sc_data.get("NonDefault") or []) + list(sc_data.get("Default") or []))
+                ]
+        except Exception:
+            pass
+
+        chosen_case = study_case
+        if available and (not chosen_case or chosen_case not in available):
+            for cand in ("LF", "DF150", "Summer", "DFMin", "UnifiedLF", "Distrib_LF", "ULF"):
+                if cand in available:
+                    chosen_case = cand
+                    break
+        if not chosen_case:
+            chosen_case = "LF"
+        return presentation, chosen_case, revision, config
+
     async def create_elements(self, project_id: str, items: list[EtapElement]) -> list[str]:
-        """POST electrical data. Returns server element IDs (OBJECTIDs)."""
+        """POST electrical data. Returns server element IDs (OBJECTIDs or OLV names)."""
+        if self._is_datahub21():
+            from urllib.parse import quote
+
+            presentation, _, _, _ = await self._resolve_datahub21_context()
+            safe_pres = quote(presentation, safe="")
+            created_names: list[str] = []
+            for idx, item in enumerate(items):
+                etap_type = _DATAHUB21_ELEMENT_MAP.get(item.element_type, "BUS")
+                safe_name = quote(item.name, safe="")
+                loc_x = 30 + (idx % 10) * 15
+                loc_y = 30 + (idx // 10) * 15
+                path = f"/api/v1/projectdata/createelementinold/{etap_type}/{safe_name}/{safe_pres}/0/{loc_x}/{loc_y}"
+                resp = await self._request("POST", path)
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    await self.delete_elements(project_id, created_names)
+                    raise ETAPRestError("HTTP_ERROR", "ETAP 21 DataHub returned non-JSON on create.", {}) from exc
+                if str(data.get("Value", "")).lower() != "true":
+                    await self.delete_elements(project_id, created_names)
+                    raise ETAPRestError(
+                        "PARTIAL_RESULT",
+                        f"ETAP 21 DataHub rejected creation of '{item.name}'.",
+                        {"created_ids": created_names, "response": data},
+                    )
+                self._created_types[item.name] = etap_type
+                self._last_pres = presentation
+                created_names.append(item.name)
+            return created_names
+
         payload = {"items": [e.to_payload() for e in items]}
         path = _ENDPOINTS["create_elements"].format(project_id=project_id)
         resp = await self._request("POST", path, json=payload)
@@ -336,6 +439,15 @@ class EtapRestClient:
 
     async def trigger_autobuild(self, project_id: str) -> str:
         """Ask ETAP to generate the drawing server-side. Returns drawing ID."""
+        if self._is_datahub21():
+            resp = await self._request("GET", "/api/v1/application/projectfile")
+            try:
+                data = resp.json()
+                proj = data.get("ProjectName") or project_id
+                return f"{proj}:OLV1"
+            except ValueError:
+                return f"{project_id}:OLV1"
+
         path = _ENDPOINTS["trigger_autobuild"].format(project_id=project_id)
         resp = await self._request("POST", path, json={"project_id": project_id})
         try:
@@ -351,6 +463,17 @@ class EtapRestClient:
 
     async def get_elements(self, project_id: str, ids: list[str]) -> list[dict[str, Any]]:
         """Re-read elements for readback verification."""
+        if self._is_datahub21():
+            resp = await self._request("GET", "/api/v1/projectdata/getelementnames")
+            try:
+                names = resp.json()
+            except ValueError as exc:
+                raise ETAPRestError("HTTP_ERROR", "ETAP 21 DataHub returned non-JSON on getelementnames.", {}) from exc
+            if not isinstance(names, list):
+                return []
+            name_set = {str(n) for n in names}
+            return [{"id": el_id, "name": el_id} for el_id in ids if el_id in name_set]
+
         path = _ENDPOINTS["get_elements"].format(project_id=project_id)
         resp = await self._request("GET", path, params={"ids": ",".join(ids)})
         try:
@@ -366,11 +489,55 @@ class EtapRestClient:
         """Best-effort cleanup of explicitly listed IDs (rollback path)."""
         if not ids:
             return
+        if self._is_datahub21():
+            from urllib.parse import quote
+
+            safe_pres = quote(str(getattr(self, "_last_pres", "OLV1") or "OLV1"), safe="")
+            for el_id in ids:
+                etap_type = self._created_types.get(el_id, "BUS")
+                safe_name = quote(el_id, safe="")
+                path = f"/api/v1/projectdata/deleteelementinold/{etap_type}/{safe_name}/{safe_pres}/0"
+                try:
+                    await self._request("POST", path)
+                except ETAPRestError as exc:
+                    logger.warning("ETAP 21 cleanup delete failed for %s: %s", el_id, exc.code)
+            return
+
         path = _ENDPOINTS["delete_elements"].format(project_id=project_id)
         try:
             await self._request("DELETE", path, json={"ids": list(ids)})
         except ETAPRestError as exc:
             logger.warning("ETAP REST cleanup delete failed (best-effort): %s", exc.code)
+
+    async def run_load_flow(
+        self,
+        *,
+        revision: str = "",
+        config: str = "",
+        study_case: str = "",
+        presentation: str = "",
+        output_report: str = "Untitled",
+    ) -> dict[str, Any]:
+        """Run a Load Flow study via ETAP 21 DataHub REST API."""
+        from urllib.parse import quote
+
+        live_pres, live_case, live_rev, live_cfg = await self._resolve_datahub21_context()
+        rev = revision or live_rev
+        cfg = config or live_cfg
+        sc = study_case or live_case
+        pres = presentation or live_pres or "OLV1"
+
+        path = (
+            f"/api/v1/studies/runlf/"
+            f"{quote(rev, safe='')}/{quote(cfg, safe='')}/"
+            f"{quote(sc, safe='')}/{quote(pres, safe='')}/"
+            f"{quote(output_report, safe='')}/False/False"
+        )
+        resp = await self._request("POST", path, json={"Commands": []})
+        try:
+            return dict(resp.json())
+        except ValueError as exc:
+            raise ETAPRestError("HTTP_ERROR", "ETAP 21 RunLF returned non-JSON.", {}) from exc
 
     async def apply_draw(self, plan: EtapDrawPlan) -> DrawResult:
         """Full flow: validate -> POST data -> POST autobuild -> GET verify.

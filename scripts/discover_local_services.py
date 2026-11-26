@@ -91,7 +91,7 @@ def find_etap_rest() -> tuple[Optional[str], Optional[str]]:
         pass
 
     if httpx is not None:
-        ports = (50000, 8080, 8081, 8082, 8083, 8443, 8444, 9090, 5000, 5001, 5002, 8001, 8002, 1050)
+        ports = (53848, 50000, 8080, 8081, 8082, 8083, 8443, 8444, 9090, 5000, 5001, 5002, 8001, 8002, 1050)
         paths = (
             "/etap/api/v1/application/ping",
             "/etap/api/v1/diagnostics/ping",
@@ -114,9 +114,10 @@ def find_etap_rest() -> tuple[Optional[str], Optional[str]]:
                                 verify=(scheme != "https"),
                             )
                             body_low = resp.text.lower()
-                            if resp.status_code == 200 and (
-                                "etap" in body_low or "swagger" in body_low or port == 50000
-                            ):
+                            if resp.status_code == 200 and path.startswith("/etap/api/v1/"):
+                                etap_url = f"{scheme}://{host}:{port}/etap"
+                                break
+                            if resp.status_code == 200 and ("etap" in body_low or "swagger" in body_low):
                                 etap_url = f"{scheme}://{host}:{port}"
                                 break
                         except Exception:

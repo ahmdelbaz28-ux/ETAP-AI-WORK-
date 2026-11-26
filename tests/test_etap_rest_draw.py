@@ -330,3 +330,43 @@ def test_status_and_pending(client: TestClient):
     p = client.get("/api/v1/etap/draw/pending")
     assert p.status_code == 200
     assert p.json()["total"] >= 1
+
+
+async def test_datahub21_dialect_flow_and_cleanup():
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        path = request.url.path
+        if path.endswith("/api/v1/application/ping"):
+            return httpx.Response(200, json={"Result": True}, request=request)
+        if "/api/v1/projectdata/createelementinold/" in path:
+            return httpx.Response(200, json={"Value": "True"}, request=request)
+        if path.endswith("/api/v1/application/projectfile"):
+            return httpx.Response(200, json={"ProjectName": "LEC2"}, request=request)
+        if path.endswith("/api/v1/projectdata/getelementnames"):
+            return httpx.Response(200, json=["Bus1", "VERIFY_BUS_21"], request=request)
+        if "/api/v1/projectdata/deleteelementinold/" in path:
+            return httpx.Response(200, json={"Value": "True"}, request=request)
+        return httpx.Response(404, json={}, request=request)
+
+    client = EtapRestClient(
+        base_url="http://127.0.0.1:53848/etap",
+        token="local",
+        transport=httpx.MockTransport(handler),
+        retry_delays=(0, 0),
+    )
+    assert client._is_datahub21() is True
+    assert await client.health_check() is True
+
+    plan = EtapDrawPlan(
+        project_id="LEC2",
+        items=[{"element_type": "bus", "name": "VERIFY_BUS_21", "properties": {"base_kv": 11.0}}],
+        reason="DataHub 21 dialect verification",
+    )
+    res = await client.apply_draw(plan)
+    assert res.readback_verified is True
+    assert res.created_ids == ["VERIFY_BUS_21"]
+    assert res.drawing_id == "LEC2:OLV1"
+    await client.delete_elements("LEC2", res.created_ids)
+    assert any("/deleteelementinold/BUS/VERIFY_BUS_21/" in p for _, p in calls)
