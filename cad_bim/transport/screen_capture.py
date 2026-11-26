@@ -32,6 +32,36 @@ class ScreenCapture:
     """Unified Win32 window and desktop screen capture returning base64 PNGs."""
 
     @staticmethod
+    def find_window_by_title(*substrings: str) -> Optional[int]:
+        """Locate the first visible top-level window HWND matching any title substring."""
+        if platform.system() != "Windows":
+            return None
+        targets = tuple(s.lower() for s in substrings if s)
+        if not targets:
+            return None
+        try:
+            import win32gui
+        except ImportError:
+            return None
+
+        matches: list[int] = []
+
+        def _enum_cb(hwnd: int, _extra: object) -> bool:
+            if not win32gui.IsWindowVisible(hwnd):
+                return True
+            title = (win32gui.GetWindowText(hwnd) or "").lower()
+            if any(t in title for t in targets):
+                matches.append(int(hwnd))
+                return False
+            return True
+
+        try:
+            win32gui.EnumWindows(_enum_cb, None)
+        except Exception:
+            pass
+        return matches[0] if matches else None
+
+    @staticmethod
     def capture_window_bytes(hwnd: Optional[int] = None) -> bytes:
         """Capture a specific window by HWND (without focus stealing) or primary monitor."""
         if hwnd is not None and hwnd != 0:
@@ -45,6 +75,52 @@ class ScreenCapture:
         """Capture a specific window or full screen and return a base64-encoded PNG."""
         png_bytes = ScreenCapture.capture_window_bytes(hwnd)
         return base64.b64encode(png_bytes).decode("ascii")
+
+    @staticmethod
+    def capture_autocad_window(
+        hwnd: Optional[int] = None,
+        *,
+        fallback_to_fullscreen: bool = False,
+    ) -> str:
+        """Capture the active AutoCAD window by HWND or title discovery."""
+        resolved = hwnd or ScreenCapture.find_window_by_title("Autodesk AutoCAD", "AutoCAD")
+        if resolved:
+            return ScreenCapture.capture_window(hwnd=resolved)
+        if fallback_to_fullscreen:
+            return ScreenCapture.capture_window(hwnd=None)
+        raise ScreenCaptureError("AUTOCAD_WINDOW_NOT_FOUND: AutoCAD window handle not available.")
+
+    @staticmethod
+    def capture_revit_window(
+        hwnd: Optional[int] = None,
+        *,
+        fallback_to_fullscreen: bool = False,
+    ) -> str:
+        """Capture the active Revit window by HWND or title discovery."""
+        resolved = hwnd or ScreenCapture.find_window_by_title("Autodesk Revit", "Revit")
+        if resolved:
+            return ScreenCapture.capture_window(hwnd=resolved)
+        if fallback_to_fullscreen:
+            return ScreenCapture.capture_window(hwnd=None)
+        raise ScreenCaptureError("REVIT_WINDOW_NOT_FOUND: Revit window handle not available.")
+
+    @staticmethod
+    def validate_png_base64(image_b64: str) -> tuple[int, int]:
+        """Decode and verify a base64-encoded PNG, returning (width, height)."""
+        if not image_b64:
+            raise ScreenCaptureError("EMPTY_IMAGE_DATA: base64 payload is empty.")
+        try:
+            raw = base64.b64decode(image_b64, validate=True)
+            with Image.open(io.BytesIO(raw)) as img:
+                img.verify()
+            with Image.open(io.BytesIO(raw)) as img_reopened:
+                if img_reopened.format != "PNG":
+                    raise ScreenCaptureError(f"INVALID_FORMAT: expected PNG, got {img_reopened.format}.")
+                return img_reopened.size
+        except ScreenCaptureError:
+            raise
+        except Exception as exc:
+            raise ScreenCaptureError(f"INVALID_PNG_BASE64: {exc}") from exc
 
     @staticmethod
     def _capture_hwnd_windows(hwnd: int) -> bytes:
@@ -141,4 +217,18 @@ class ScreenCapture:
             logger.info("screen_capture_fullscreen_completed", backend="ImageGrab", size=img.size)
             return buf.getvalue()
         except Exception as exc:
+            if platform.system() == "Windows":
+                try:
+                    desktop_hwnd = int(ctypes.windll.user32.GetDesktopWindow() or 0)
+                    if desktop_hwnd:
+                        logger.warning(
+                            "screen_capture_imagegrab_failed_falling_back_to_desktop_hwnd",
+                            error=str(exc),
+                            desktop_hwnd=desktop_hwnd,
+                        )
+                        return ScreenCapture._capture_hwnd_windows(desktop_hwnd)
+                except Exception as desktop_exc:
+                    raise ScreenCaptureError(
+                        f"Fullscreen capture failed: {exc} (desktop HWND fallback failed: {desktop_exc})"
+                    ) from desktop_exc
             raise ScreenCaptureError(f"Fullscreen capture failed: {exc}") from exc
