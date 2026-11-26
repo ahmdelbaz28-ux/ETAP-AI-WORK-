@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class RevitNamedPipeServer(BaseNamedPipeServer):
-    """Fail-closed Windows Named Pipe server listening on ``\\\\.\\pipe\\bazspark_revit``."""
+    """Fail-closed Windows Named Pipe server listening on ``\\\\.\\pipe\\ahmedetap_revit``."""
 
     server_name = "RevitNamedPipeServer"
 

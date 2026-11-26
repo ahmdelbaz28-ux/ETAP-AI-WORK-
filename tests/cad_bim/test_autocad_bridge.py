@@ -76,11 +76,11 @@ def _fake_acad_app() -> SimpleNamespace:
 
 @pytest.mark.asyncio
 async def test_pipe_server_starts(monkeypatch):
-    """Server binds \\\\.\\pipe\\bazspark_autocad and serves real Windows Named Pipe calls."""
+    """Server binds \\\\.\\pipe\\ahmedetap_autocad and serves real Windows Named Pipe calls."""
     monkeypatch.setenv("FEATURE_FLAG_CAD_DESKTOP_BRIDGE", "true")
     monkeypatch.setenv("FEATURE_FLAG_AUTOCAD_DRAWING", "true")
 
-    assert AUTOCAD_PIPE_NAME == r"\\.\pipe\bazspark_autocad"
+    assert AUTOCAD_PIPE_NAME == r"\\.\pipe\ahmedetap_autocad"
     dispatcher = AutoCADCommandDispatcher(AcadApi(app_instance=_fake_acad_app()))
     server = AutoCADNamedPipeServer(
         pipe_name=AUTOCAD_PIPE_NAME,

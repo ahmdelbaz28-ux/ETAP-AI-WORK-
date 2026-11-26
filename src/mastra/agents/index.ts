@@ -24,7 +24,7 @@ const request_canonical_execution = createTool({
     'Constructs a canonical ExecutionRequest with capability_id, system model, parameters, and provenance.',
   inputSchema: z.object({
     capability_id: z.string().describe(
-      'Canonical capability or study type (e.g. LOAD_FLOW, SHORT_CIRCUIT, ARC_FLASH, PROTECTION_COORDINATION, MOTOR_STARTING, CAD_SLD_DXF_EXPORT, BIM_REVIT_EXPORT)',
+      'Canonical capability or study type (e.g. LOAD_FLOW, SHORT_CIRCUIT, ARC_FLASH, PROTECTION_COORDINATION, MOTOR_STARTING, CAD_SLD_DXF_EXPORT, BIM_REVIT_EXPORT, AUTOCAD_DRAWING, REVIT_SYNC, REVIT_DRAWING, CAD_DRAFTING)',
     ),
     goal: z.string().describe('The user goal or engineering objective for this study'),
     parameters: z.record(z.any()).optional().describe('Study parameters (e.g. max_iterations, tolerance, fault_type)'),
@@ -187,6 +187,7 @@ const standardAgentConfigs: Array<{
   { id: 'etap-engineer-agent', name: 'ETAP Engineering Agent', promptHandle: 'etap_engineer_agent' },
   { id: 'etap-expert-agent', name: 'ETAP Expert Skill Agent', promptHandle: 'etap_expert_agent' },
   { id: 'code-guard-agent', name: 'Code Guard Agent', promptHandle: 'code_guard_agent' },
+  { id: 'cad-drafting-agent', name: 'CAD Drafting Agent', promptHandle: 'design_agent' },
 ];
 
 const created: Record<string, Agent> = {};
@@ -208,6 +209,7 @@ const motorStartingAgent = created['motorstarting-agent'];
 const etapEngineerAgent = created['etap-engineer-agent'];
 const etapExpertAgent = created['etap-expert-agent'];
 const codeGuardAgent = created['code-guard-agent'];
+const cadDraftingAgent = created['cad-drafting-agent'];
 
 // Goal Planner — no tools, no memory, but has an output schema.
 const goalPlannerOutputSchema = z.object({
@@ -260,6 +262,7 @@ const powerSystemCoordinatorAgent = await createAgent({
     weatherAgent,
     etapExpertAgent,
     codeGuardAgent,
+    cadDraftingAgent,
   },
   defaultNetworkOptions: {
     maxSteps: 12,
@@ -279,7 +282,7 @@ NOT:
 
 AGENTS ROLE:
 - Reason, interpret intent, select capability from the canonical registry, construct parameters, coordinate specialized agents.
-- For authoritative studies (Load Flow, Short Circuit, Arc Flash, Relay Coordination, Motor Starting), build an ExecutionPlan and dispatch via request_canonical_execution.
+- For authoritative studies (Load Flow, Short Circuit, Arc Flash, Relay Coordination, Motor Starting) and CAD/BIM drafting/sync capabilities (CAD_SLD_DXF_EXPORT, BIM_REVIT_EXPORT, AUTOCAD_DRAWING, REVIT_SYNC), delegate to cad_drafting_agent and/or dispatch via request_canonical_execution.
 - NEVER calculate authoritative engineering studies directly in Python (no solving load flow, short circuit, arc flash in run_python).
 - run_python is strictly advisory-only for intermediate assistance (scratchpad math, unit conversion, formatting).
 - Review intermediate results from the canonical ExecutionOrchestrator and explain results to the user.
@@ -297,6 +300,8 @@ export {
   etapEngineerAgent,
   etapExpertAgent,
   codeGuardAgent,
+  cadDraftingAgent,
+  cadDraftingAgent as cad_drafting_agent,
   goalPlannerAgent,
   weatherAgent,
   powerSystemCoordinatorAgent,

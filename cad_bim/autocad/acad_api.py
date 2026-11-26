@@ -91,7 +91,11 @@ class AcadApi:
                 hresult = getattr(exc, "hresult", None)
                 if hresult is None and getattr(exc, "args", None):
                     hresult = exc.args[0] if isinstance(exc.args[0], int) else None
-                if hresult in (-2147418111, -2147417846) and attempt + 1 < max_attempts:
+                msg_lower = str(exc).lower()
+                is_transient = hresult in (-2147418111, -2147417846) or (
+                    "does not support enumeration" in msg_lower
+                )
+                if is_transient and attempt + 1 < max_attempts:
                     last_exc = exc
                     time.sleep(min(0.25, 0.04 * (attempt + 1)))
                     continue
@@ -244,7 +248,7 @@ class AcadApi:
         return hwnd
 
     def get_info(self) -> dict[str, Any]:
-        """Query active AutoCAD document metadata matching BAZspark GetInfo contract."""
+        """Query active AutoCAD document metadata matching desktop bridge GetInfo contract."""
         app = self._get_app()
         doc = self.get_active_document()
         try:
@@ -289,11 +293,22 @@ class AcadApi:
         layers = doc.Layers
         try:
             return layers.Item(name)
-        except Exception:
-            pass
-        for layer in layers:
-            if str(getattr(layer, "Name", "")).lower() == name.lower():
-                return layer
+        except Exception as exc:
+            hresult = getattr(exc, "hresult", None)
+            if hresult is None and getattr(exc, "args", None):
+                hresult = exc.args[0] if isinstance(exc.args[0], int) else None
+            if hresult in (-2147418111, -2147417846):
+                raise
+        try:
+            for layer in layers:
+                if str(getattr(layer, "Name", "")).lower() == name.lower():
+                    return layer
+        except TypeError:
+            count = int(getattr(layers, "Count", 0) or 0)
+            for idx in range(count):
+                layer = layers.Item(idx)
+                if str(getattr(layer, "Name", "")).lower() == name.lower():
+                    return layer
         return None
 
     def create_layer(

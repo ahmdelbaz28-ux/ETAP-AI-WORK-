@@ -1,6 +1,6 @@
 """cad_bim/transport/revit_bridge.py — Stage 4 Revit Named Pipe Bridge Client.
 
-Concrete ``BaseDesktopBridge`` client communicating over ``\\\\.\\pipe\\bazspark_revit``
+Concrete ``BaseDesktopBridge`` client communicating over ``\\\\.\\pipe\\ahmedetap_revit``
 with fail-closed ``revit_bim`` Feature Flag guards, ACL enforcement, rate limiting,
 exponential backoff reconnection, and 30s timeout protection.
 """

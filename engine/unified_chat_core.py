@@ -196,6 +196,24 @@ _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
         ("transient stability", "الاستقرار العابر"),
         False,
     ),
+    (
+        "cad_drafting",
+        (
+            "generate sld",
+            "export sld",
+            "draw sld",
+            "autocad",
+            "panel schedule",
+            "cable schedule",
+            "conduit layout",
+            "revit sync",
+            "sync revit",
+            "مخطط احادي",
+            "لوحة توزيع",
+            "مزامنة ريفيت",
+        ),
+        False,
+    ),
 )
 
 

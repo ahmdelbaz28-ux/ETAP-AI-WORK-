@@ -1,6 +1,6 @@
 """cad_bim/transport/autocad_bridge.py — Stage 1 AutoCAD Named Pipe Bridge Client.
 
-Concrete ``BaseDesktopBridge`` client communicating over ``\\\\.\\pipe\\bazspark_autocad``
+Concrete ``BaseDesktopBridge`` client communicating over ``\\\\.\\pipe\\ahmedetap_autocad``
 with fail-closed Feature Flag guards, ACL enforcement, rate limiting, exponential
 backoff reconnection, and 30s timeout protection.
 """

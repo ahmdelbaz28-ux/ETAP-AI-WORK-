@@ -16,8 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_PIPE_MESSAGE_BYTES = 1_048_576  # 1 MiB frame ceiling (DoS protection)
 MAX_PARAM_DEPTH = 8
-AUTOCAD_PIPE_NAME = r"\\.\pipe\bazspark_autocad"
-REVIT_PIPE_NAME = r"\\.\pipe\bazspark_revit"
+AUTOCAD_PIPE_NAME = r"\\.\pipe\ahmedetap_autocad"
+REVIT_PIPE_NAME = r"\\.\pipe\ahmedetap_revit"
 
 
 class PipeMessageType(str, Enum):
