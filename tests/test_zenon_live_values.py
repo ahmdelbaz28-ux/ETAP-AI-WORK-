@@ -407,3 +407,23 @@ async def test_raw_tcp_connection_without_telemetry_produces_telemetry_unavailab
     assert any("TELEMETRY_UNAVAILABLE" in w or "unavailable" in w for w in res.warnings)
     # Model remains unmodified
     assert res.system.buses["BUS_1"].voltage_magnitude == 1.0
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_live_gateway_enrichment(
+    sample_import_result: ZenonImportResult, monkeypatch: pytest.MonkeyPatch
+):
+    """Execute enrich_zenon_live_values against a configured live Zenon gateway endpoint."""
+    import os
+
+    gateway_url = os.getenv("ZENON_GATEWAY_URL", "").strip()
+    if not gateway_url:
+        pytest.skip("ZENON_GATEWAY_URL is not set; skipping live Zenon gateway integration check.")
+
+    monkeypatch.setenv("FEATURE_FLAG_ZENON_LIVE_VALUES", "true")
+    res = await enrich_zenon_live_values(sample_import_result, endpoint=gateway_url)
+    assert res.is_valid
+    if any(inc.get("status") in ("BLOCKED", "TELEMETRY_UNAVAILABLE") for inc in res.incomplete):
+        pytest.skip(f"Zenon gateway at {gateway_url} does not expose a live telemetry stream yet.")
+    assert res.extra_elements.get("zenon_live_enrichment") == "ENRICHED"
