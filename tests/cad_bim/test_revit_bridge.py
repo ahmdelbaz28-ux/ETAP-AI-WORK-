@@ -138,11 +138,11 @@ def test_external_event_registration():
 
 @pytest.mark.asyncio
 async def test_pipe_connection(monkeypatch):
-    """Verify RevitNamedPipeServer binds \\\\.\\pipe\\bazspark_revit and enforces ACL."""
+    """Verify RevitNamedPipeServer binds \\\\.\\pipe\\ahmedetap_revit and enforces ACL."""
     monkeypatch.setenv("FEATURE_FLAG_CAD_DESKTOP_BRIDGE", "true")
     monkeypatch.setenv("FEATURE_FLAG_REVIT_BIM", "true")
 
-    assert REVIT_PIPE_NAME == r"\\.\pipe\bazspark_revit"
+    assert REVIT_PIPE_NAME == r"\\.\pipe\ahmedetap_revit"
     uiapp = _fake_uiapp()
     handler = RevitExternalEventHandler(RevitApi(uiapp=uiapp))
     handler.register_external_event(

@@ -1,6 +1,6 @@
 """cad_bim/transport/screen_capture.py — Unified Window & Screen Capture Service.
 
-Python adaptation of BAZspark ``ScreenCapture.cs`` for AutoCAD and Revit
+Python desktop ``ScreenCapture`` helper for AutoCAD and Revit visual verification.
 visual verification without stealing foreground focus on Windows.
 Uses Win32 ``PrintWindow`` (``PW_CLIENTONLY | PW_RENDERFULLCONTENT``) with
 ``PIL`` and optional ``mss`` primary-monitor fallback.

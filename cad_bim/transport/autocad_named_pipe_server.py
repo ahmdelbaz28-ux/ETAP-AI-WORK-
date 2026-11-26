@@ -1,7 +1,7 @@
 """cad_bim/transport/autocad_named_pipe_server.py — Windows Named Pipe Server for AutoCAD.
 
-Python adaptation of BAZspark ``LocalAgentServer.cs`` listening on
-``\\\\.\\pipe\\bazspark_autocad`` with:
+Python desktop Named Pipe server (``LocalAgentServer``) listening on
+``\\\\.\\pipe\\ahmedetap_autocad`` with:
 - Restricted Win32 DACL (current user, Builtin Administrators, LocalSystem only)
 - Named-pipe client impersonation -> ``validate_pipe_acl`` fail-closed check
 - Exponential backoff with jitter on accept/pipe errors

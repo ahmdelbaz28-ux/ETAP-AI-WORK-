@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `cad_bim/agents/`, `api/`, `src/mastra/agents/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_7_COMPLETED` → التالي: **المرحلة 8 (`Unified Chat Integration`)**
+**حالة التنفيذ الحالية:** `STAGE_8_COMPLETED` → التالي: **المرحلة 9 (`Screen Capture & Visual Verification`)**
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -14,5 +14,6 @@
 | **المرحلة 5** | Revit BIM Commands — Priority 1 | ✅ **مكتملة (`1050e1bda` — 9/9 + C# `0 Error(s)`)** |
 | **المرحلة 6** | Revit Advanced Commands — Priority 2 | ✅ **مكتملة (`5c8b2c3d2` — 6/6 + C# `0 Error(s)`)** |
 | **المرحلة 7** | Revit → ETAP Category Mapper (69 فئة) & Sync Service (`category_mapper.py`, `dto.py`, `sync_service.py`, `electrical_extractor.py`) | ✅ **مكتملة 100% (9/9 + 76/76 regression)** |
-| **المرحلة 8** | Unified Chat Integration (`cad_drafting_agent.py`, `src/mastra/agents/`, `request_canonical_execution`) | ⏭️ **قيد التنفيذ الآن** |
-| **المراحل 9–11** | Visual Verification, E2E + Docs (`ADR-020`), GA Release | ⬜ لم تبدأ |
+| **المرحلة 8** | Unified Chat Integration (`cad_drafting_agent.py`, `src/mastra/agents/`, `request_canonical_execution`, Zero-Leak pipe names) | ✅ **مكتملة 100% (`37 passed` + `AutoCAD 2021` + `Gate C-1` + `Ruff` 0 errors)** |
+| **المرحلة 9** | Screen Capture & Visual Verification (`cad_bim/transport/screen_capture.py`, `tests/cad_bim/test_screen_capture.py`) | ⏭️ **قيد التنفيذ الآن** |
+| **المراحل 10–11** | E2E Testing + Documentation (`ADR-020`), Production Hardening & GA Release | ⬜ لم تبدأ |

@@ -464,9 +464,17 @@ async def submit_plan(
 
     # ── Gate 1b: RBAC floor enforcement for CAD/BIM exports ───────────────
     is_cad_export = (
-        canonical in ("cad_bim_export", "cad_sld_dxf_export")
-        or requested_tool in ("cad_bim_export", "cad_sld_dxf_export")
-        or str(raw_args.get("capability_id", "")).upper() in ("CAD_SLD_DXF_EXPORT", "BIM_REVIT_EXPORT")
+        canonical in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting")
+        or requested_tool in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting", "cad_drafting_agent")
+        or str(raw_args.get("capability_id", "")).upper()
+        in (
+            "CAD_SLD_DXF_EXPORT",
+            "BIM_REVIT_EXPORT",
+            "AUTOCAD_DRAWING",
+            "REVIT_SYNC",
+            "REVIT_DRAWING",
+            "CAD_DRAFTING",
+        )
     )
     if is_cad_export:
         caller_role = str(getattr(user, "role", "") or "").lower()
@@ -1086,9 +1094,21 @@ async def _canonical_orchestrator_executor(
     args: Dict[str, Any], ctx: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Execute authoritative engineering study through the canonical ExecutionOrchestrator."""
-    capability_id = args.get("capability_id") or args.get("study_type") or "LOAD_FLOW"
-    if str(capability_id).upper() in ("CAD_SLD_DXF_EXPORT", "CAD_EXPORT", "SLD_DXF_EXPORT", "CAD_BIM_EXPORT"):
+    capability_id = str(args.get("capability_id") or args.get("study_type") or "LOAD_FLOW")
+    cap_upper = capability_id.upper()
+    params = args.get("parameters") or {}
+    requested_action = str(params.get("action") or args.get("action") or "").strip().lower()
+
+    if cap_upper in ("CAD_SLD_DXF_EXPORT", "CAD_EXPORT", "SLD_DXF_EXPORT", "CAD_BIM_EXPORT") and (
+        not requested_action or requested_action in ("generate_sld", "dxf_export")
+    ):
         return await _cad_bim_export_executor(args, ctx)
+
+    if cap_upper in ("BIM_REVIT_EXPORT", "AUTOCAD_DRAWING", "REVIT_SYNC", "REVIT_DRAWING", "CAD_DRAFTING") or (
+        cap_upper in ("CAD_SLD_DXF_EXPORT", "CAD_EXPORT", "SLD_DXF_EXPORT", "CAD_BIM_EXPORT")
+        and requested_action
+    ):
+        return await _cad_bim_capability_executor(cap_upper, args, ctx)
 
     from services.execution_orchestrator import get_execution_orchestrator
     from services.execution_request import ExecutionRequest
@@ -1244,8 +1264,88 @@ async def _cad_bim_export_executor(
     }
 
 
+_DEFAULT_ACTION_BY_CAPABILITY: Dict[str, str] = {
+    "BIM_REVIT_EXPORT": "sync_bim",
+    "REVIT_SYNC": "sync_revit_model",
+    "REVIT_DRAWING": "create_conduit_layout",
+    "AUTOCAD_DRAWING": "draw_sld_detailed",
+    "CAD_DRAFTING": "generate_sld",
+}
+
+
+async def _cad_bim_capability_executor(
+    capability_id: str,
+    args: Dict[str, Any],
+    ctx: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Execute Stage 8 CAD/BIM drafting, panel/cable schedule, or Revit sync via CadDraftingAgent."""
+    import uuid
+    from agents.models import AgentStatus, EngineeringTask, StudyType
+    from cad_bim.agents.cad_drafting_agent import CadDraftingAgent
+
+    user_role = str(ctx.get("role") or ctx.get("user_role") or "").strip().lower()
+    if user_role in ("viewer", "anonymous"):
+        raise PermissionError(
+            "CAD/BIM capabilities require engineer or admin role; role 'viewer' is insufficient."
+        )
+
+    params = dict(args.get("parameters") or {})
+    action = str(
+        params.get("action")
+        or args.get("action")
+        or _DEFAULT_ACTION_BY_CAPABILITY.get(capability_id.upper(), "generate_sld")
+    )
+    study_run_id = str(
+        params.get("study_run_id")
+        or args.get("study_run_id")
+        or args.get("study_id")
+        or f"study_cad_{uuid.uuid4().hex[:8]}"
+    )
+    study_data = params.get("study_data") or args.get("study_data") or args.get("system") or {}
+
+    task_params: Dict[str, Any] = {
+        **params,
+        "action": action,
+        "study_run_id": study_run_id,
+        "project_name": str(params.get("project_name") or args.get("project_name") or "AhmedETAP Substation"),
+        "client_name": str(params.get("client_name") or args.get("client_name") or "Industrial Utility"),
+        "study_data": study_data if isinstance(study_data, dict) else {},
+        "user_id": str(ctx.get("user_id") or "agent_service"),
+        "tenant_id": str(ctx.get("tenant_id") or "default_tenant"),
+    }
+
+    agent = CadDraftingAgent()
+    res = await agent.execute(
+        EngineeringTask(
+            task_id=f"cad_task_{uuid.uuid4().hex[:8]}",
+            description=str(args.get("goal") or f"Execute {capability_id} ({action})"),
+            study_types=[StudyType.LOAD_FLOW],
+            parameters=task_params,
+        )
+    )
+    success = res.status == AgentStatus.COMPLETED
+    return {
+        "status": "completed" if success else "failed",
+        "authoritative": success and not bool(res.data.get("data_gaps")),
+        "advisory": False,
+        "execution_mode": "canonical_orchestrator",
+        "capability_id": capability_id.upper(),
+        "action": action,
+        "success": success,
+        "study_run_id": study_run_id,
+        "data": res.data,
+        "validation_errors": res.validation_errors,
+    }
+
+
 register_executor("run_python", _run_python_executor)
 register_executor("canonical_orchestrator", _canonical_orchestrator_executor)
 register_executor("execution_orchestrator", _canonical_orchestrator_executor)
 register_executor("cad_bim_export", _cad_bim_export_executor)
 register_executor("cad_sld_dxf_export", _cad_bim_export_executor)
+register_executor(
+    "cad_drafting",
+    lambda args, ctx: _cad_bim_capability_executor(
+        str(args.get("capability_id") or "CAD_DRAFTING"), args, ctx
+    ),
+)

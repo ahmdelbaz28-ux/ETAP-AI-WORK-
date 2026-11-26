@@ -987,6 +987,48 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             description="3D Electrical BIM spatial synthesis with automated IEC 60364 conduit sizing.",
         )
     )
+    registry.register(
+        CapabilityDefinition(
+            capability_id="AUTOCAD_DRAWING",
+            study_type=None,
+            executor_kind=ExecutorKind.AGENT,
+            handler="cad_bim.agents.cad_drafting_agent.CadDraftingAgent",
+            requires_system=False,
+            required_params=(),
+            agent_key=None,
+            benchmark_status="PILOT_CANONICAL",
+            standards_scope="IEC 60617 / ANSI Y32.2 / AutoCAD COM Named Pipe",
+            validation_evidence="Stage 1-3 AutoCAD 2021 live COM verification + reconciliation",
+            reference_cases=("cad_bim_sld_feeder_case",),
+            production_supported=False,
+            risk_class="medium",
+            authorization_policy="engineer",
+            version="1.0.0",
+            lifecycle_status=LifecycleStatus.PILOT,
+            description="Interactive AutoCAD desktop drawing, panel/cable schedule, and DWG export bridge.",
+        )
+    )
+    registry.register(
+        CapabilityDefinition(
+            capability_id="REVIT_SYNC",
+            study_type=None,
+            executor_kind=ExecutorKind.AGENT,
+            handler="cad_bim.agents.cad_drafting_agent.CadDraftingAgent",
+            requires_system=False,
+            required_params=(),
+            agent_key=None,
+            benchmark_status="PILOT_CANONICAL",
+            standards_scope="IEC 60364-5-52 / Revit 69-Category Electrical Mapping",
+            validation_evidence="Stage 4-7 Revit Pipe Bridge, 69-category mapper, and M-1 idempotent sync",
+            reference_cases=("cad_bim_conduit_sizing_case",),
+            production_supported=False,
+            risk_class="medium",
+            authorization_policy="engineer",
+            version="1.0.0",
+            lifecycle_status=LifecycleStatus.PILOT,
+            description="Revit BIM synchronization, 69-category electrical mapping, and conduit layout.",
+        )
+    )
 
 
 # Singleton Registry Instance
