@@ -97,6 +97,8 @@ audit/
 Thumbs.db
 node_modules
 .env
+.env.live
+integration_test_results.log
 
 # TS Service generated files
 coverage/

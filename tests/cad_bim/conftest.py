@@ -1,18 +1,11 @@
-"""tests/cad_bim/conftest.py — Pytest configuration & --run-integration hook for CAD/BIM suite."""
+"""tests/cad_bim/conftest.py — Pytest configuration & fixtures for CAD/BIM suite."""
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import pytest
-
-
-def pytest_addoption(parser: pytest.Parser) -> None:
-    """Register --run-integration flag to gate live AutoCAD/Revit desktop tests."""
-    parser.addoption(
-        "--run-integration",
-        action="store_true",
-        default=False,
-        help="Run live AutoCAD/Revit integration tests requiring desktop host software.",
-    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -23,9 +16,19 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if config.getoption("--run-integration"):
+    mark_expr = str(config.getoption("-m", default="") or "")
+    if config.getoption("--run-integration", default=False) or "integration" in mark_expr:
         return
-    skip_integration = pytest.mark.skip(reason="Pass --run-integration to execute live CAD/BIM host tests")
+    skip_integration = pytest.mark.skip(reason="Pass --run-integration or -m integration to execute live CAD/BIM host tests")
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip_integration)
+
+
+@pytest.fixture
+def revit_project_path() -> Path:
+    """Return configured REVIT_PROJECT_PATH or default test_substation.rvt fixture path."""
+    raw = os.getenv("REVIT_PROJECT_PATH", "").strip()
+    if raw:
+        return Path(raw)
+    return Path(__file__).resolve().parent / "fixtures" / "test_substation.rvt"

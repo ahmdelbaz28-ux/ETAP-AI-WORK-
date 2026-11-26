@@ -729,3 +729,13 @@ def sample_study_request(sample_3bus_network):
 # Re-export fake-COM fixtures from the WP0 harness so any ETAP test module
 # can request them without re-importing (avoids F811 shadowing).
 from tests.test_etap_com_mocked import fake_app, project_file  # noqa: E402,F401
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register --run-integration option globally so root and sub-suites accept it cleanly."""
+    parser.addoption(
+        "--run-integration",
+        action="store_true",
+        default=False,
+        help="Run live integration tests requiring desktop host software or external gateways.",
+    )
