@@ -84,6 +84,7 @@ _HUMAN_ONLY_PREFIXES: tuple[str, ...] = (
     "/api/v1/agents/etap-gui/siem",
     "/api/v1/agents/etap-gui",
     "/api/v1/approvals",
+    "/api/v1/etap/draw",
     "/api/v1/users",
     "/api/v1/roles",
     "/api/v1/permissions",
@@ -196,6 +197,12 @@ def resolve_action(method: str, path: str = "") -> str:
     # 7. Approvals
     if path_lower.startswith("/api/v1/approvals"):
         return "dual_control_read" if method_upper in ("GET", "HEAD") else "dual_control_approve"
+    if path_lower.startswith("/api/v1/etap/draw"):
+        if method_upper in ("GET", "HEAD"):
+            return "dual_control_read"
+        if path_lower in ("/api/v1/etap/draw/propose", "/api/v1/etap/draw/from-project"):
+            return "dual_control_create"
+        return "dual_control_approve"
 
     # 8. Reports & Exports
     if path_lower.startswith("/api/v1/export") or path_lower.startswith("/api/v1/exports") or path_lower.startswith("/api/v1/reports"):
@@ -219,6 +226,10 @@ def resolve_action(method: str, path: str = "") -> str:
 
     # 13. Notifications & Email
     if path_lower.startswith("/api/v1/notifications") or path_lower.startswith("/api/v1/email"):
+        return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 14. CAD/BIM Engine
+    if path_lower.startswith("/api/v1/cad-bim"):
         return "read" if method_upper in ("GET", "HEAD") else "execute"
 
     # Any route not explicitly mapped -> UNMAPPED (Default Deny)

@@ -1,13 +1,13 @@
 ---
 title: "AhmedETAP Product Roadmap"
-version: "2.4.0"
+version: "2.4.1"
 last_updated: "2026-11-26"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
 
 # AhmedETAP — Product Roadmap
 
-> **Current Version:** v2.4.0  
+> **Current Version:** v2.4.1  
 > **Last Updated:** 2026-11-26  
 > **Maintainer:** Eng. Ahmed Elbaz / Platform Core Team  
 
@@ -15,7 +15,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 ## Table of Contents
 
-1. [Current Version (v2.4.0)](#current-version-v240)
+1. [Current Version (v2.4.1)](#current-version-v241)
 2. [Short-Term — Q3 2026 (Completed Milestones)](#short-term--q3-2026)
 3. [Medium-Term — Q4 2026 (Next 3 Months)](#medium-term--q4-2026)
 4. [Long-Term — 2027](#long-term--2027)
@@ -25,7 +25,13 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 ---
 
-## Current Version (v2.4.0)
+## Current Version (v2.4.1)
+
+- **CAD/BIM Desktop Integration (GA)**: AutoCAD 2021 live COM/Named-Pipe bridge, `cad_drafting_agent`, unified `cad_bim/` transport & category mapper, and build artifact exclusion rules.
+- **Generative Design Agent (GA)**: Production-validated `DesignAgent` cross-checking sizing/short-circuit constraints (`agents/design_agent.py`), Mastra `design-agent.ts` + coordinator routing, and unified chat intent dispatch (`api/chat_stream.py`).
+- **Zenon/SCADA Import & Pilot Draw Controls**: Strict contract validation (`integrations/zenon_network_export/`), live values pilot (`zenon_live_values`), REST draw (`etap_rest_draw`), and dual-control full-network draw (`etap_draw_full_network`).
+
+### Previous Release (v2.4.0)
 
 ### What Has Been Delivered (Desktop CAD/BIM GA + Release Package)
 
