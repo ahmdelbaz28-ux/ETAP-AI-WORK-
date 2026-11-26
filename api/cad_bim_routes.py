@@ -452,6 +452,101 @@ def release_desktop_approval(approval_id: Optional[str]) -> None:
             logger.info("DESKTOP_APPROVAL_RELEASED id=%s", approval_id)
 
 
+async def _validate_and_consume_desktop_approval_async(
+    approval_id: Optional[str],
+    *,
+    tenant_id: str,
+    action: str,
+    payload: dict[str, Any],
+    executor_user_id: Optional[str] = None,
+) -> ApprovalRecord:
+    """Multi-worker async ApprovalRecord validation + atomic consume-once via Redis when REDIS_URL is set."""
+    if not os.getenv("REDIS_URL", "").strip():
+        return validate_and_consume_desktop_approval(
+            approval_id,
+            tenant_id=tenant_id,
+            action=action,
+            payload=payload,
+            executor_user_id=executor_user_id,
+        )
+
+    import datetime
+
+    from cad_bim.transport.pairing_manager import get_approval_store
+    from cad_bim.truth.integrity_gate import compute_sha256
+
+    if not approval_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_REQUIRED: Valid ApprovalRecord required.")
+
+    store = get_approval_store()
+    try:
+        raw = await store.get(approval_id)
+        if raw is None:
+            # Fallback for unit tests that populated _DESKTOP_APPROVALS synchronously without REDIS_URL
+            if approval_id in _DESKTOP_APPROVALS:
+                return validate_and_consume_desktop_approval(
+                    approval_id,
+                    tenant_id=tenant_id,
+                    action=action,
+                    payload=payload,
+                    executor_user_id=executor_user_id,
+                )
+            logger.warning("DESKTOP_APPROVAL_REJECTED reason=MISSING_OR_ALREADY_USED id=%s action=%s", approval_id, action)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_REQUIRED: Valid ApprovalRecord required.")
+
+        rec = ApprovalRecord(**raw)
+        if rec.consumed_at is not None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_ALREADY_USED")
+        if rec.approved_for_tenant != tenant_id or rec.action != action:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_SCOPE_MISMATCH")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        if now >= datetime.datetime.fromisoformat(rec.expires_at):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_EXPIRED")
+        if rec.payload_sha256 != compute_sha256(payload):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_PAYLOAD_MISMATCH")
+        if executor_user_id and rec.issued_by == executor_user_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MAKER_CHECKER_VIOLATION: Approver cannot execute own approval.")
+
+        consumed = await store.atomic_consume(approval_id, consumer_id=executor_user_id or "system")
+        if consumed is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="APPROVAL_ALREADY_USED")
+
+        consumed_rec = rec.model_copy(update={"consumed_at": consumed.get("consumed_at", now.isoformat())})
+        with _APPROVAL_LOCK:
+            if approval_id in _DESKTOP_APPROVALS:
+                _DESKTOP_APPROVALS[approval_id] = consumed_rec
+        return consumed_rec
+    finally:
+        close_fn = getattr(store, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
+
+async def _release_desktop_approval_async(rec: Optional[ApprovalRecord]) -> None:
+    """Release an atomic approval reservation back to in-memory/Redis store on pre-exec failure."""
+    if rec is None:
+        return
+    release_desktop_approval(rec.id)
+    if not os.getenv("REDIS_URL", "").strip():
+        return
+
+    import datetime
+
+    from cad_bim.transport.pairing_manager import get_approval_store
+
+    remaining = int((datetime.datetime.fromisoformat(rec.expires_at) - datetime.datetime.now(datetime.timezone.utc)).total_seconds())
+    if remaining <= 0:
+        return
+    store = get_approval_store()
+    try:
+        restored = rec.model_copy(update={"consumed_at": None})
+        await store.atomic_create(rec.id, restored.model_dump(), ttl_sec=remaining)
+    finally:
+        close_fn = getattr(store, "close", None)
+        if callable(close_fn):
+            await close_fn()
+
+
 # Backward-compat aliases for existing callers/tests
 validate_desktop_approval = validate_and_consume_desktop_approval
 
@@ -536,8 +631,9 @@ async def dispatch_desktop_command(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"PLANNER_FORBIDDEN: Action '{envelope.action}' cannot be invoked by planner/agent.")
 
     has_valid_approval = False
+    reserved_rec: Optional[ApprovalRecord] = None
     if spec and spec.get("requires_approval", False):
-        validate_and_consume_desktop_approval(
+        reserved_rec = await _validate_and_consume_desktop_approval_async(
             envelope.approval_id,
             tenant_id=tenant_id,
             action=envelope.action,
@@ -557,18 +653,18 @@ async def dispatch_desktop_command(
         return response
     except CommandContractError as cce:
         if has_valid_approval:
-            release_desktop_approval(envelope.approval_id)
+            await _release_desktop_approval_async(reserved_rec)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(cce)) from cce
     except ConnectionError as ce:
         if has_valid_approval:
-            release_desktop_approval(envelope.approval_id)
+            await _release_desktop_approval_async(reserved_rec)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Desktop agent offline: {str(ce)}. Please use the Cloud DXF export fallback.",
         ) from ce
     except TimeoutError as te:
         if has_valid_approval:
-            release_desktop_approval(envelope.approval_id)
+            await _release_desktop_approval_async(reserved_rec)
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail=f"Desktop agent response timeout: {str(te)}",
