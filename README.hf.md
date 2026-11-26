@@ -23,7 +23,7 @@ app_port: 7860
 <br/>
 
 <!-- Identity badges -->
-[![Version](https://img.shields.io/badge/version-2.3.6.2-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
+[![Version](https://img.shields.io/badge/version-2.4.0-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](#)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)

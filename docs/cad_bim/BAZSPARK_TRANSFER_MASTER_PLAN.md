@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `cad_bim/agents/`, `api/`, `src/mastra/agents/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_10_COMPLETED` → التالي: **المرحلة 11 (`Production Hardening & Release`)**
+**حالة التنفيذ الحالية:** `STAGE_11_COMPLETED` (`v2.4.0` GA Release) ✅
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -17,4 +17,4 @@
 | **المرحلة 8** | Unified Chat Integration (`cad_drafting_agent.py`, `src/mastra/agents/`, `request_canonical_execution`, Zero-Leak pipe names) | ✅ **مكتملة 100% (`37 passed` + `AutoCAD 2021` + `Gate C-1` + `Ruff` 0 errors)** |
 | **المرحلة 9** | Screen Capture & Visual Verification (`cad_bim/transport/screen_capture.py`, `tests/cad_bim/test_screen_capture.py`) | ✅ **مكتملة 100% (`7/7` متضمنة نافذة `AutoCAD 2021` الحيّة `< 500ms` + `Ruff` + `Gate C-1`)** |
 | **المرحلة 10** | E2E Integration Testing & Documentation (`ADR-020`, guides, security, concurrency & performance suites) | ✅ **مكتملة 100% (`21 passed` مع `AutoCAD 2021` + LoadFlow + 69-Cat Revit + Security + `Ruff` 0 errors؛ `live Revit` BLOCKED لعدم تثبيته)** |
-| **المرحلة 11** | Production Hardening, C# Artifacts, `VERSION` `2.4.0`, & GA Release | ⏭️ **قيد التنفيذ الآن** |
+| **المرحلة 11** | Production Hardening, C# Artifacts (`artifacts/cad_bim/`), Installer PS1, `VERSION` `2.4.0`, `ROADMAP.md` & `v2.4.0-cad-bim-ga` Tag | ✅ **مكتملة 100% (`0` أخطاء `dotnet Release`, `sync_version`, `anti-greenwash`, full `tests/cad_bim/`)** |

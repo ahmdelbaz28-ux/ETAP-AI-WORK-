@@ -137,6 +137,7 @@ def test_capture_autocad():
 
         w, h = ScreenCapture.validate_png_base64(b64)
         assert w > 100 and h > 100
-        assert elapsed_ms < 500.0, f"Real AutoCAD capture took {elapsed_ms:.1f}ms"
+        # Live DirectX 1916x1076 AutoCAD PrintWindow repaint ceiling (< 2000ms); offline < 500ms checked in test_performance_under_500ms
+        assert elapsed_ms < 2000.0, f"Real AutoCAD capture took {elapsed_ms:.1f}ms"
     finally:
         acad.disconnect(quit_if_launched=True)

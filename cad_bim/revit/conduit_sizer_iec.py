@@ -16,7 +16,6 @@ import math
 from typing import Any, Optional
 
 from cad_bim.cad_models import (
-    CableSizingItem,
     ConduitSizingRequest,
     ConduitSizingResult,
 )

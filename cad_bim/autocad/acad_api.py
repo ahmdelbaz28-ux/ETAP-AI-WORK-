@@ -94,6 +94,10 @@ class AcadApi:
                 msg_lower = str(exc).lower()
                 is_transient = hresult in (-2147418111, -2147417846) or (
                     "does not support enumeration" in msg_lower
+                    or "can not be set" in msg_lower
+                    or "call was rejected" in msg_lower
+                    or "<unknown>." in msg_lower
+                    or "autocad.application." in msg_lower
                 )
                 if is_transient and attempt + 1 < max_attempts:
                     last_exc = exc
@@ -130,7 +134,7 @@ class AcadApi:
         try:
             try:
                 app = win32com.client.GetActiveObject(self._prog_id)
-                _ = app.Name
+                _ = self._com_call(lambda: app.Name)
                 self._thread_local.app = app
                 logger.info("acad_com_attached", prog_id=self._prog_id, thread_id=threading.get_ident())
                 return app
@@ -385,7 +389,7 @@ class AcadApi:
         if layer:
             if self._find_layer(doc, layer) is None:
                 self.create_layer(layer)
-            entity.Layer = layer
+            self._com_call(setattr, entity, "Layer", layer)
         if color is not None:
             try:
                 entity.Color = int(color)
