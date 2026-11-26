@@ -14,7 +14,16 @@ import posixpath
 import uuid
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +36,6 @@ from cad_bim.autocad.sld_translator import SldTranslator
 from cad_bim.cad_models import (
     ApprovalRecord,
     BimSyncPayload,
-    CadArtifactRecord,
     ConduitSizingRequest,
     ConduitSizingResult,
     DesktopCommandEnvelope,
@@ -348,6 +356,7 @@ def register_desktop_approval(
 ) -> ApprovalRecord:
     """Issue a bounded (<= 15 min) ApprovalRecord bound to action, tenant, and payload SHA-256."""
     import datetime
+
     from cad_bim.truth.integrity_gate import compute_sha256
 
     if issued_by_role not in ("admin", "lead_engineer"):
@@ -396,6 +405,7 @@ def validate_and_consume_desktop_approval(
     legitimate retries remain possible.
     """
     import datetime
+
     from cad_bim.truth.integrity_gate import compute_sha256
 
     with _APPROVAL_LOCK:
@@ -479,7 +489,7 @@ async def create_desktop_approval(
     tenant_id = getattr(current_user, "tenant_id", "default_tenant")
     user_id = getattr(current_user, "user_id", "unknown")
     role = getattr(current_user, "role", "admin")
-    return register_desktop_approval(
+    rec = register_desktop_approval(
         issued_by=user_id,
         issued_by_role=role,
         approved_for_tenant=tenant_id,
@@ -487,6 +497,18 @@ async def create_desktop_approval(
         payload=payload or {},
         ttl_minutes=ttl_minutes,
     )
+    if os.getenv("REDIS_URL", "").strip():
+        from cad_bim.transport.pairing_manager import get_approval_store
+
+        store = get_approval_store()
+        try:
+            bounded_ttl = min(max(1, ttl_minutes), 15) * 60
+            await store.atomic_create(rec.id, rec.model_dump(), ttl_sec=bounded_ttl)
+        finally:
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                await close_fn()
+    return rec
 
 
 @router.post("/desktop/dispatch-command", response_model=DesktopCommandResponse)
