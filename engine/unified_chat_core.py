@@ -61,7 +61,7 @@ class CompositeWorkflowDAG:
 
     def topological_order(self) -> list[DAGStep]:
         """Return steps in topological order via Kahn's algorithm; fail-closed on cycles."""
-        in_degree: dict[str, int] = {sid: 0 for sid in self._steps}
+        in_degree: dict[str, int] = dict.fromkeys(self._steps, 0)
         dependents: dict[str, list[str]] = {sid: [] for sid in self._steps}
 
         for sid, step in self._steps.items():
@@ -121,7 +121,100 @@ async def dispatch_chat_to_orchestrator(
     """Bridge chat/voice intent to ChiefEngineeringOrchestrator without guessing parameters."""
     from agents.orchestrator import ChiefEngineeringOrchestrator
 
-    if not study_type or system_data is None:
+    if not study_type:
+        return {
+            "orchestrated": False,
+            "reason": "INSUFFICIENT_DATA: study_type is required (zero-guessing).",
+            "active_revision": context.active_revision,
+        }
+
+    if study_type == "generative_design":
+        from agents.design_agent import DesignAgent
+        from agents.models import EngineeringTask, StudyType
+        from agents.orchestrator import get_orchestrator
+
+        extracted = extract_generative_design_params(prompt)
+        merged_params = {**extracted, **system_data} if isinstance(system_data, dict) else extracted
+        if not all(
+            merged_params.get(k) is not None
+            for k in ("primary_voltage_kv", "secondary_voltage_kv", "total_load_mva")
+        ):
+            return {
+                "orchestrated": False,
+                "reason": "INSUFFICIENT_DATA: primary_voltage_kv, secondary_voltage_kv, and total_load_mva required (zero-guessing).",
+                "active_revision": context.active_revision,
+            }
+        agent = DesignAgent(orchestrator=get_orchestrator())
+        task = EngineeringTask(
+            task_id=f"chat_gd_{uuid.uuid4().hex[:8]}",
+            description=prompt or "Generative design from Unified Chat",
+            study_types=[StudyType.GENERATIVE_DESIGN],
+            parameters=merged_params,
+        )
+        res = await agent.execute(task)
+        if res.status.value != "completed":
+            return {
+                "orchestrated": False,
+                "reason": "; ".join(res.validation_errors) or "Generative design failed.",
+                "active_revision": context.active_revision,
+                "result": res.data,
+            }
+        formatted = format_generative_design_response(res.data)
+        return {
+            "orchestrated": True,
+            "active_revision": context.active_revision,
+            "result": res.data,
+            "formatted_response": formatted,
+        }
+
+    if study_type == "zenon_import":
+        from api.feature_flags import is_feature_enabled
+        from integrations.zenon_network_export.reader import parse_zenon_export
+
+        if not is_feature_enabled("zenon_import", default=False):
+            return {
+                "orchestrated": False,
+                "reason": "FEATURE_DISABLED: zenon_import is disabled.",
+                "active_revision": context.active_revision,
+            }
+        zenon_payload = (
+            system_data.get("zenon_network")
+            if isinstance(system_data, dict) and "zenon_network" in system_data
+            else system_data
+        )
+        if not isinstance(zenon_payload, dict) or not zenon_payload:
+            return {
+                "orchestrated": False,
+                "reason": "INSUFFICIENT_DATA: zenon_network export payload required for Zenon import.",
+                "active_revision": context.active_revision,
+            }
+        import_res = parse_zenon_export(zenon_payload)
+        if not import_res.is_valid:
+            return {
+                "orchestrated": False,
+                "reason": "; ".join(import_res.errors) or "Zenon network export validation failed.",
+                "active_revision": context.active_revision,
+            }
+        return {
+            "orchestrated": True,
+            "active_revision": context.active_revision,
+            "result": {
+                "status": "parsed",
+                "buses_count": len(import_res.contract.buses),
+                "transformers_count": len(import_res.contract.transformers),
+                "lines_count": len(import_res.contract.lines),
+                "breakers_count": len(import_res.contract.breakers),
+                "warnings": list(import_res.warnings),
+                "incomplete": list(import_res.incomplete),
+            },
+            "formatted_response": (
+                f"Zenon network parsed: {len(import_res.contract.buses)} buses, "
+                f"{len(import_res.contract.transformers)} transformers, "
+                f"{len(import_res.contract.lines)} lines."
+            ),
+        }
+
+    if system_data is None:
         return {
             "orchestrated": False,
             "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
@@ -156,6 +249,31 @@ class ChatStudyIntent:
 
 
 _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
+    (
+        "zenon_etap_draw",
+        (
+            "استورد شبكة zenon",
+            "استورد من zenon",
+            "import zenon",
+            "zenon network",
+            "zenon",
+            "زينون",
+        ),
+        True,
+    ),
+    (
+        "generative_design",
+        (
+            "صمم محطة",
+            "تصميم محطة",
+            "generative design",
+            "design substation",
+            "design a substation",
+            "substation design",
+            "synthesize topology",
+        ),
+        False,
+    ),
     (
         "etap_draw",
         ("draw in etap", "etap draw", "ارسم في etap", "تعديل المخطط", "update etap"),
@@ -244,13 +362,182 @@ class DisambiguationRequest(BaseModel):
     message: str
 
 
+def extract_project_id_from_prompt(prompt: str) -> Optional[str]:
+    """Extract an explicit project identifier (e.g. SUBSTATION_001) mentioned in chat text."""
+    text = prompt or ""
+    m = re.search(
+        r"(?:المشروع|مشروع|project)\s+([A-Za-z0-9_-]{2,64})",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if m:
+        return m.group(1)
+    return None
+
+
+def extract_generative_design_params(prompt: str) -> dict[str, Any]:
+    """Deterministically extract explicit substation design parameters from prompt text.
+
+    Zero Guessing: Only parameters explicitly stated by the user are populated.
+    """
+    text = prompt or ""
+    extracted: dict[str, Any] = {}
+
+    kv_match = re.search(
+        r"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*(?:kv|ك\.?ف|كيلو\s*فولت)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if kv_match:
+        extracted["primary_voltage_kv"] = float(kv_match.group(1))
+        extracted["secondary_voltage_kv"] = float(kv_match.group(2))
+
+    mva_match = re.search(
+        r"(\d+(?:\.\d+)?)\s*(?:mva|ميجا\s*فولت\s*أمبير)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if mva_match:
+        extracted["total_load_mva"] = float(mva_match.group(1))
+
+    if re.search(r"\bN-1\b", text, flags=re.IGNORECASE):
+        extracted["redundancy"] = "N-1"
+    elif re.search(r"\b(?:radial|أحادي|فريد)\b", text, flags=re.IGNORECASE):
+        extracted["redundancy"] = "RADIAL"
+
+    feeders_match = re.search(
+        r"(\d+)\s*(?:feeders?|فيدرات|فيدر|مغذيات|مغذي)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if feeders_match:
+        extracted["num_feeders"] = int(feeders_match.group(1))
+
+    margin_match = re.search(
+        r"(?:growth(?:\s+margin)?|margin|هامش(?:\s+النمو)?)\s*(\d+(?:\.\d+)?)\s*%?",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if margin_match:
+        extracted["growth_margin_pct"] = float(margin_match.group(1))
+
+    return extracted
+
+
+def format_generative_design_response(data: dict[str, Any]) -> str:
+    """Format DesignAgent synthesis & cross-agent validations in Format A."""
+    import json as _json
+
+    summary = data.get("summary") or {}
+    topology = data.get("topology") or {}
+    validations = data.get("validations") or {}
+    sc = validations.get("short_circuit") or {}
+    af = validations.get("arc_flash") or {}
+    cs = validations.get("cable_sizing") or {}
+    pc = validations.get("protection_coordination") or {}
+    transformers = topology.get("transformers") or []
+    xfmr_desc = (
+        f"{len(transformers)} x {summary.get('transformer_mva_each')} MVA "
+        f"({transformers[0].get('ratio_kv')} kV, Z={transformers[0].get('impedance_pct')}%)"
+        if transformers
+        else "N/A"
+    )
+    lines = [
+        "✅ REQUEST ANALYSIS: COMPLETE",
+        "",
+        "INTERNAL SIMULATION:",
+        f"- Substation Type: {summary.get('substation_type', 'N/A')} ({topology.get('bus_configuration', '')})",
+        f"- Transformers: {xfmr_desc}",
+        (
+            f"- Switchgear (IEC 62271): Primary {summary.get('primary_breaker_a')} A | "
+            f"Incomer {summary.get('secondary_breaker_a')} A | "
+            f"{summary.get('num_feeders')} Feeders @ {summary.get('feeder_breaker_a')} A | "
+            f"Breaking {sc.get('recommended_breaking_ka')} kA"
+        ),
+        (
+            f"- Short Circuit (IEC 60909): {sc.get('secondary_bus_fault_ka')} kA on BUS-SEC "
+            f"(valid={sc.get('validation_status')})"
+        ),
+        (
+            f"- Arc Flash (IEEE 1584 / Lee): {af.get('incident_energy_cal_cm2')} cal/cm², "
+            f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
+        ),
+        (
+            f"- Cable Sizing (IEC 60364): {cs.get('recommended_cross_section_mm2')} mm² Cu/XLPE, "
+            f"Vdrop={cs.get('voltage_drop_percent')}%"
+        ),
+        (
+            f"- Protection Coordination (IEC 60255): all_coordinated={pc.get('all_coordinated')} "
+            f"({pc.get('relay_count')} relays)"
+        ),
+        "",
+        "ETAP STEPS:",
+        "1. Create BUS-PRI and BUS-SEC buses with configured Double-bus / Single-bus layout.",
+        "2. Place sized power transformers per IEC 60076 with computed impedance.",
+        "3. Insert IEC 62271 incoming and feeder circuit breakers and IEC 60364 feeder cables.",
+        "4. Configure 87T, 87B, and graded 50/51 protection relays and run verification.",
+        "",
+        "VALIDATION:",
+        (
+            f"- Cross-Agent Checks Passed: {validations.get('overall_valid')} "
+            "(ShortCircuit, ArcFlash, CableSizing, ProtectionCoordination)"
+        ),
+        "- Engineering Governance: PE review & stamp required prior to physical construction or PPE labeling.",
+        "",
+        "```json",
+        _json.dumps(topology, ensure_ascii=False, indent=2),
+        "```",
+    ]
+    return "\n".join(lines)
+
+
 def validate_study_inputs_zero_guessing(
     study_type: str,
     system_data: Optional[dict[str, Any]],
+    prompt: str = "",
 ) -> Optional[DisambiguationRequest]:
-    """Fail-closed check ensuring required system_data exists before orchestration."""
-    missing: list[str] = []
-    questions: list[str] = []
+    """Fail-closed check ensuring required inputs exist before orchestration."""
+    if study_type == "generative_design":
+        extracted = extract_generative_design_params(prompt)
+        merged = {**extracted, **(system_data if isinstance(system_data, dict) else {})}
+        missing: list[str] = []
+        questions: list[str] = []
+        if merged.get("primary_voltage_kv") is None or merged.get("secondary_voltage_kv") is None:
+            missing.extend(["primary_voltage_kv", "secondary_voltage_kv"])
+            questions.append("ما هو الجهد الابتدائي والثانوي للمحطة (kV)؟ (مثال: 132/33 kV)")
+        if merged.get("total_load_mva") is None:
+            missing.append("total_load_mva")
+            questions.append("ما هي القدرة الإجمالية المطلوبة للحمل (MVA)؟ (مثال: 40 MVA)")
+        if not missing:
+            return None
+        return DisambiguationRequest(
+            study_type=study_type,
+            missing_fields=missing,
+            questions=questions[:3],
+            message=(
+                f"INCOMPLETE ({study_type}): Missing required design parameters ({', '.join(missing)}). "
+                + " ".join(questions[:2])
+            ),
+        )
+
+    if study_type == "zenon_etap_draw":
+        if isinstance(system_data, dict) and (system_data.get("zenon_network") or system_data.get("buses")):
+            return None
+        return DisambiguationRequest(
+            study_type=study_type,
+            missing_fields=["project_id", "system_data.zenon_network"],
+            questions=[
+                "ما هو معرف المشروع (project_id) الذي يحتوي على تصدير شبكة Zenon؟",
+                "يرجى اختيار المشروع أو تزويد ملف/بيانات تصدير شبكة Zenon (system_config.zenon_network).",
+            ],
+            message=(
+                f"INCOMPLETE ({study_type}): Missing project_id or zenon_network topology. "
+                "يرجى تحديد المشروع (project_id) الذي يحتوي على شبكة Zenon."
+            ),
+        )
+
+    missing = []
+    questions = []
     if not isinstance(system_data, dict) or not system_data:
         missing.append("system_data")
         questions.append(

@@ -54,7 +54,6 @@ GATED_CAPABILITY_KEYS: frozenset[str] = frozenset({
     "scada",
     "digital_twin",
     "etap_gui",
-    "generative_design",
     "ahmed_etap_orchestration",
     "ahmed_etap",
 })
@@ -225,6 +224,12 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "enabled": False,
         "status": "alpha",
         "description": "Zenon network export v1 parsing and IR conversion (fail-closed, OFF by default)",
+        "rollout_percentage": 0,
+    },
+    "zenon_live_values": {
+        "enabled": False,
+        "status": "alpha",
+        "description": "Zenon Process Gateway live SCADA telemetry enrichment (fail-closed, OFF by default)",
         "rollout_percentage": 0,
     },
     "etap_draw_full_network": {

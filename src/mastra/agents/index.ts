@@ -188,6 +188,7 @@ const standardAgentConfigs: Array<{
   { id: 'etap-expert-agent', name: 'ETAP Expert Skill Agent', promptHandle: 'etap_expert_agent' },
   { id: 'code-guard-agent', name: 'Code Guard Agent', promptHandle: 'code_guard_agent' },
   { id: 'cad-drafting-agent', name: 'CAD Drafting Agent', promptHandle: 'design_agent' },
+  { id: 'design-agent', name: 'Generative Substation Design Agent', promptHandle: 'design_agent' },
 ];
 
 const created: Record<string, Agent> = {};
@@ -210,6 +211,7 @@ const etapEngineerAgent = created['etap-engineer-agent'];
 const etapExpertAgent = created['etap-expert-agent'];
 const codeGuardAgent = created['code-guard-agent'];
 const cadDraftingAgent = created['cad-drafting-agent'];
+const designAgent = created['design-agent'];
 
 // Goal Planner — no tools, no memory, but has an output schema.
 const goalPlannerOutputSchema = z.object({
@@ -263,6 +265,7 @@ const powerSystemCoordinatorAgent = await createAgent({
     etapExpertAgent,
     codeGuardAgent,
     cadDraftingAgent,
+    designAgent,
   },
   defaultNetworkOptions: {
     maxSteps: 12,
@@ -282,6 +285,7 @@ NOT:
 
 AGENTS ROLE:
 - Reason, interpret intent, select capability from the canonical registry, construct parameters, coordinate specialized agents.
+- For substation/feeder generative design requests ("صمم محطة", topology synthesis, equipment & protection allocation), delegate to designAgent and/or dispatch GENERATIVE_DESIGN via request_canonical_execution.
 - For authoritative studies (Load Flow, Short Circuit, Arc Flash, Relay Coordination, Motor Starting) and CAD/BIM drafting/sync capabilities (CAD_SLD_DXF_EXPORT, BIM_REVIT_EXPORT, AUTOCAD_DRAWING, REVIT_SYNC), delegate to cad_drafting_agent and/or dispatch via request_canonical_execution.
 - NEVER calculate authoritative engineering studies directly in Python (no solving load flow, short circuit, arc flash in run_python).
 - run_python is strictly advisory-only for intermediate assistance (scratchpad math, unit conversion, formatting).
@@ -302,6 +306,8 @@ export {
   codeGuardAgent,
   cadDraftingAgent,
   cadDraftingAgent as cad_drafting_agent,
+  designAgent,
+  designAgent as design_agent,
   goalPlannerAgent,
   weatherAgent,
   powerSystemCoordinatorAgent,

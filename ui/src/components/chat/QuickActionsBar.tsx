@@ -93,6 +93,15 @@ export const QUICK_ACTIONS: QuickActionItem[] = [
     command: "أنشئ تقريراً هندسياً شاملاً ومعتمداً لكافة دراسات ونتائج المشروع",
     accentClass: "text-sky-400 hover:border-sky-500/50 hover:bg-sky-500/10",
   },
+  {
+    id: "generative_design",
+    labelKey: "chat.quickActions.generativeDesign",
+    defaultLabel: "Design Substation",
+    icon: Layers,
+    command: "صمم محطة توزيع 132/33 kV بحمل 40 MVA، N-1، 4 فيدرات، growth margin 20%",
+    flagKey: "generative_design",
+    accentClass: "text-teal-400 hover:border-teal-500/50 hover:bg-teal-500/10",
+  },
 ];
 
 export function QuickActionsBar() {

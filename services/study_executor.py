@@ -886,9 +886,31 @@ class StudyExecutor:
             return agent.answer(question)
 
         if canonical == "generative_design":
-            raise SpecializedExecutionUnavailableError(
-                "generative_design", "Capability 'generative_design' is DISABLED and cannot be executed."
+            from agents.design_agent import DesignAgent
+            from agents.models import EngineeringTask, StudyType
+            from agents.orchestrator import get_orchestrator
+
+            agent = DesignAgent(orchestrator=get_orchestrator())
+            design_task = EngineeringTask(
+                task_id=f"generative_design_{int(time.time())}",
+                description=str(parameters.get("description") or "Generative substation design synthesis"),
+                study_types=[StudyType.GENERATIVE_DESIGN],
+                parameters=parameters,
             )
+            try:
+                asyncio.get_running_loop()
+                import concurrent.futures as _cf
+
+                with _cf.ThreadPoolExecutor(max_workers=1) as pool:
+                    result = pool.submit(lambda: asyncio.run(agent.execute(design_task))).result()
+            except RuntimeError:
+                result = asyncio.run(agent.execute(design_task))
+            if result.status.value != "completed":
+                raise SpecializedExecutionUnavailableError(
+                    "generative_design",
+                    "; ".join(result.validation_errors) or "Generative design execution failed",
+                )
+            return dict(result.data)
 
         if canonical == "etap_gui":
             from agents.etap_gui_agent import ETAPGUIAgent
