@@ -16,7 +16,7 @@ FROM python:3.13-slim
 
 LABEL maintainer="Eng. Ahmed Elbaz <ahmdelbaz28@gmail.com>"
 LABEL description="AhmedETAP — Enterprise Engineering Intelligence Platform (HF Space)"
-LABEL version="2.4.0"
+LABEL version="2.4.1"
 LABEL build.rebuild="full"
 
 WORKDIR /app

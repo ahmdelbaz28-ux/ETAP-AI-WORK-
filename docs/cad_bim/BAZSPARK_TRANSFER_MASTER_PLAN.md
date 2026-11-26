@@ -2,7 +2,7 @@
 
 **المصدر المرجعي:** `C:\Users\EWS-01\Desktop\BAZspark_review`  
 **الهدف في AhmedETAP:** `cad_bim/`, `cad_bim/transport/`, `cad_bim/autocad/`, `cad_bim/revit/`, `cad_bim/addin/`, `cad_bim/agents/`, `api/`, `src/mastra/agents/`, `desktop_bridges/`  
-**حالة التنفيذ الحالية:** `STAGE_11_COMPLETED` (`v2.4.0` GA Release) ✅
+**حالة التنفيذ الحالية:** `STAGE_11_COMPLETED` (`v2.4.1` GA Release) ✅
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
