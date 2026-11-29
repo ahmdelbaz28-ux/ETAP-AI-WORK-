@@ -45,6 +45,8 @@ export interface ChatMessage {
   readonly status: "complete" | "streaming" | "error";
   readonly error?: string;
   readonly createdAt: number;
+  readonly assertionPassed?: boolean;
+  readonly assertionSummary?: Record<string, unknown> | string;
 }
 
 /** Event types published on the SessionStream hub (P3 wire contract). */
@@ -87,6 +89,8 @@ export interface ActivityProgress {
   readonly execution_id?: string;
   readonly phase: string;
   readonly pct: number;
+  readonly message?: string;
+  readonly agent_key?: string;
   readonly tool?: string;
   readonly ts?: string;
   readonly trace?: string[];
@@ -145,7 +149,7 @@ function wsBaseUrl(): string {
   if (!API_BASE_URL) {
     if (typeof window === "undefined") return "";
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${protocol}//${window.location.host}`;
+    return `${ protocol }//${ window.location.host }`;
   }
   return API_BASE_URL.replace(/^http/, "ws");
 }
@@ -161,10 +165,11 @@ function initialAutoApprove(): { enabled: boolean; loading: boolean; error: stri
 function initialEmergencyStop(): {
   active: boolean;
   activating: boolean;
+  scope?: "session" | "global" | null;
   lastResult: "success" | "error" | null;
   error: string | null;
 } {
-  return { active: false, activating: false, lastResult: null, error: null };
+  return { active: false, activating: false, scope: null, lastResult: null, error: null };
 }
 
 function setupWebSocketHandlers(
@@ -230,6 +235,7 @@ export interface ChatWorkspaceState {
   emergencyStop: {
     active: boolean;
     activating: boolean;
+    scope?: "session" | "global" | null;
     lastResult: "success" | "error" | null;
     error: string | null;
   };
@@ -330,7 +336,7 @@ function handleTokenEvent(payload: Record<string, unknown>, get: StoreGet, set: 
       }),
     });
   } else {
-    const newId = `${WS_TOKEN_MARKER}${generateId()}`;
+    const newId = `${ WS_TOKEN_MARKER }${ generateId() }`;
     const newMsg: ChatMessage = {
       id: newId,
       role: "assistant",
@@ -407,8 +413,8 @@ function handleJobProgressEvent(
   const rawTrace = Array.isArray(payload.trace)
     ? (payload.trace as string[])
     : typeof payload.message === "string"
-    ? [payload.message]
-    : [];
+      ? [payload.message]
+      : [];
   const sanitizedTrace = rawTrace.map(sanitizeTrace);
   const mergedTrace = existing?.trace
     ? Array.from(new Set([...existing.trace, ...sanitizedTrace]))
@@ -418,6 +424,8 @@ function handleJobProgressEvent(
     execution_id: execId,
     phase: typeof payload.phase === "string" ? payload.phase : (existing?.phase ?? "running"),
     pct: typeof payload.pct === "number" ? payload.pct : (existing?.pct ?? 0),
+    message: typeof payload.message === "string" ? sanitizeTrace(payload.message) : existing?.message,
+    agent_key: typeof payload.agent_key === "string" ? payload.agent_key : existing?.agent_key,
     tool: typeof payload.tool === "string" ? payload.tool : existing?.tool,
     ts,
     started_at: existing?.started_at ?? Date.now(),
@@ -522,7 +530,7 @@ function appendStreamDelta(acc: string, get: StoreGet, set: StoreSet): void {
     });
   } else {
     const assistantMessage: ChatMessage = {
-      id: `${WS_TOKEN_MARKER}${generateId()}`,
+      id: `${ WS_TOKEN_MARKER }${ generateId() }`,
       role: "assistant",
       content: acc,
       status: "streaming",
@@ -536,13 +544,35 @@ function appendStreamDelta(acc: string, get: StoreGet, set: StoreSet): void {
   }
 }
 
-function finalizeStreamCompletion(acc: string, get: StoreGet, set: StoreSet): void {
+interface StreamDoneMeta {
+  assertionPassed?: boolean;
+  assertionSummary?: Record<string, unknown> | string;
+}
+
+function finalizeStreamCompletion(
+  acc: string,
+  get: StoreGet,
+  set: StoreSet,
+  doneMeta?: StreamDoneMeta,
+): void {
   const { messages: afterStream } = get();
   const last = afterStream.at(-1);
   if (last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER)) {
     set({
       messages: afterStream.map((m) =>
-        m.id === last.id ? { ...m, status: "complete", content: acc || m.content } : m,
+        m.id === last.id
+          ? {
+            ...m,
+            status: "complete",
+            content: acc || m.content,
+            ...(typeof doneMeta?.assertionPassed === "boolean"
+              ? {
+                assertionPassed: doneMeta.assertionPassed,
+                assertionSummary: doneMeta.assertionSummary,
+              }
+              : {}),
+          }
+          : m,
       ),
       streamStatus: "completed",
     });
@@ -608,7 +638,7 @@ function resolvePendingApprovalsList(res: {
 function loadSavedMessages(sessionId: string): ChatMessage[] {
   if (typeof localStorage === "undefined") return [];
   try {
-    const raw = localStorage.getItem(`etap_chat_history_${sessionId}`);
+    const raw = localStorage.getItem(`etap_chat_history_${ sessionId }`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -688,10 +718,10 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
           { method: "POST", body: JSON.stringify({ session_id: get().sessionId }) },
         );
         if (!res?.ticket) throw new Error("No session stream ticket returned");
-        const resume = get().lastSeq > 0 ? `&after_seq=${get().lastSeq}` : "";
-        const url = `${wsBaseUrl()}/ws/sessions/${encodeURIComponent(get().sessionId)}?ticket=${encodeURIComponent(
+        const resume = get().lastSeq > 0 ? `&after_seq=${ get().lastSeq }` : "";
+        const url = `${ wsBaseUrl() }/ws/sessions/${ encodeURIComponent(get().sessionId) }?ticket=${ encodeURIComponent(
           res.ticket,
-        )}${resume}`;
+        ) }${ resume }`;
         const socket = new WebSocket(url);
         activeWs = socket;
         wsClosedByUser = false;
@@ -799,12 +829,27 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
 
       armStreamTimeout();
       let acc = "";
+      const doneMeta: StreamDoneMeta = {};
       for await (const delta of streamFromServerChat(history, {
         signal: controller.signal,
         projectId: get().projectId,
         activeRevision: get().activeRevision,
         onRevisionUpdate: (rev) => {
           get().setActiveRevision(rev);
+        },
+        onStreamDone: (donePayload) => {
+          if (typeof donePayload.assertion_passed === "boolean") {
+            doneMeta.assertionPassed = donePayload.assertion_passed;
+          }
+          if (
+            donePayload.assertion_summary &&
+            (typeof donePayload.assertion_summary === "object" ||
+              typeof donePayload.assertion_summary === "string")
+          ) {
+            doneMeta.assertionSummary = donePayload.assertion_summary as
+              | Record<string, unknown>
+              | string;
+          }
         },
         onWorkflowStep: (step) => {
           const stepId = String(step.step_id ?? "");
@@ -836,7 +881,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
         acc += delta;
         appendStreamDelta(acc, get, set);
       }
-      finalizeStreamCompletion(acc, get, set);
+      finalizeStreamCompletion(acc, get, set, doneMeta);
       return true;
     } catch (err) {
       const finalErr =
@@ -961,7 +1006,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       }>("/api/v1/import/execute", {
         method: "POST",
         headers: {
-          "Idempotency-Key": `idemp-import-${previewId}-${Date.now()}`,
+          "Idempotency-Key": `idemp-import-${ previewId }-${ Date.now() }`,
         },
         body: JSON.stringify({
           preview_id: previewId,
@@ -999,7 +1044,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     } catch (err) {
       const errMessage = toErrorMessage(err, "Failed to execute import");
       const pErr: ActivityProgress = {
-        phase: `failed: ${errMessage}`,
+        phase: `failed: ${ errMessage }`,
         pct: 0,
         tool: "data_import",
         ts,
@@ -1021,17 +1066,17 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     set({ results, selectedResultId: resultId });
     try {
       const data = await request<Record<string, unknown>>(
-        `/api/v1/results/${encodeURIComponent(resultId)}`,
+        `/api/v1/results/${ encodeURIComponent(resultId) }`,
       );
       const updated = get().results.map((r) =>
         r.resultId === resultId
           ? {
-              ...r,
-              loading: false,
-              loaded: true,
-              project_id: (data?.project_id as string | undefined) ?? r.project_id,
-              summary: (data?.summary as Record<string, unknown> | undefined) ?? r.summary ?? null,
-            }
+            ...r,
+            loading: false,
+            loaded: true,
+            project_id: (data?.project_id as string | undefined) ?? r.project_id,
+            summary: (data?.summary as Record<string, unknown> | undefined) ?? r.summary ?? null,
+          }
           : r,
       );
       set({ results: updated });
@@ -1060,7 +1105,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
             pending_action_id?: string;
           }>;
         } | null;
-      }>(`/api/v1/chat/runs/current?${qs.toString()}`);
+      }>(`/api/v1/chat/runs/current?${ qs.toString() }`);
       const run = res?.data;
       if (run) {
         set({
@@ -1080,7 +1125,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
   refreshApprovals: async () => {
     try {
       const res = await request<{ data?: PendingApproval[]; items?: PendingApproval[] }>(
-        `/api/v1/approvals/pending?session_id=${encodeURIComponent(get().sessionId)}`,
+        `/api/v1/approvals/pending?session_id=${ encodeURIComponent(get().sessionId) }`,
       );
       const list = resolvePendingApprovalsList(res);
       set({ approvals: list, approvalsError: null });
@@ -1098,7 +1143,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     set({ approvals: next });
     try {
       await request<{ success: boolean }>(
-        `/api/v1/approvals/${encodeURIComponent(approvalId)}/resolve`,
+        `/api/v1/approvals/${ encodeURIComponent(approvalId) }/resolve`,
         {
           method: "POST",
           body: JSON.stringify({
@@ -1117,7 +1162,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
         if (previewId) {
           void get()
             .executeImport(previewId, approvalId)
-            .catch(() => {});
+            .catch(() => { });
         }
       }
       return true;
@@ -1160,11 +1205,19 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
 
   checkEmergencyStop: async () => {
     try {
-      const res = await request<{ active?: boolean; enabled?: boolean; is_active?: boolean }>(
-        "/admin/cua/kill-switch",
-      );
+      const sid = get().sessionId?.trim();
+      const statusUrl = sid
+        ? `/api/v1/admin/cua/kill-switch/status?session_id=${ encodeURIComponent(sid) }`
+        : "/api/v1/admin/cua/kill-switch/status";
+      const res = await request<{
+        active?: boolean;
+        enabled?: boolean;
+        is_active?: boolean;
+        scope?: "session" | "global" | null;
+      }>(statusUrl);
       const active = !!(res?.active ?? res?.enabled ?? res?.is_active);
-      set({ emergencyStop: { ...get().emergencyStop, active, error: null } });
+      const scope = active ? (res?.scope ?? "session") : null;
+      set({ emergencyStop: { ...get().emergencyStop, active, scope, error: null } });
     } catch (err) {
       set({
         emergencyStop: {
@@ -1198,19 +1251,19 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     const { messages, sessionId, projectId, results } = get();
     const dateStr = new Date().toISOString();
     let md = `# AhmedETAP Engineering Session Transcript\n\n`;
-    md += `- **Date**: ${dateStr}\n`;
-    md += `- **Session ID**: \`${sessionId}\`\n`;
-    md += `- **Project ID**: \`${projectId || "UNASSIGNED"}\`\n`;
-    md += `- **Completed Studies**: ${results.length}\n`;
+    md += `- **Date**: ${ dateStr }\n`;
+    md += `- **Session ID**: \`${ sessionId }\`\n`;
+    md += `- **Project ID**: \`${ projectId || "UNASSIGNED" }\`\n`;
+    md += `- **Completed Studies**: ${ results.length }\n`;
     md += `- **Standards**: IEC 60909 / IEEE 1584 / IEEE 3002.7 / IEC 60255\n\n`;
     md += `---\n\n## Chat Messages\n\n`;
 
     for (const msg of messages) {
       const time = new Date(msg.createdAt).toLocaleTimeString();
       const role = msg.role === "user" ? "👤 Engineer" : "🤖 ETAP AI Assistant";
-      md += `### ${role} (${time})\n\n${msg.content}\n\n`;
+      md += `### ${ role } (${ time })\n\n${ msg.content }\n\n`;
       if (msg.error) {
-        md += `> ⚠️ **Error**: ${msg.error}\n\n`;
+        md += `> ⚠️ **Error**: ${ msg.error }\n\n`;
       }
     }
     return md;
@@ -1220,7 +1273,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     get().abortStream();
     get().disconnectSession();
     const newId = generateId();
-    const newSessionId = `sess-web-${Date.now().toString(36)}-${newId.slice(0, 8)}`;
+    const newSessionId = `sess-web-${ Date.now().toString(36) }-${ newId.slice(0, 8) }`;
     if (typeof window !== "undefined") {
       (window as unknown as { __chatSessionId?: string }).__chatSessionId = newSessionId;
     }
@@ -1247,12 +1300,21 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       session_id: get().sessionId,
     };
     try {
-      await request<{ success: boolean }>("/admin/cua/kill-switch/activate", {
-        method: "POST",
-        body: JSON.stringify(stopPayload),
-      });
+      const res = await request<{ success?: boolean; active?: boolean; scope?: "session" | "global" }>(
+        "/api/v1/admin/cua/kill-switch/activate",
+        {
+          method: "POST",
+          body: JSON.stringify(stopPayload),
+        },
+      );
       set({
-        emergencyStop: { active: true, activating: false, lastResult: "success", error: null },
+        emergencyStop: {
+          active: true,
+          activating: false,
+          scope: res?.scope ?? "session",
+          lastResult: "success",
+          error: null,
+        },
       });
       get().disconnectSession();
       return true;
@@ -1275,7 +1337,7 @@ if (typeof localStorage !== "undefined") {
   useChatStore.subscribe((state) => {
     try {
       if (state.sessionId && Array.isArray(state.messages)) {
-        localStorage.setItem(`etap_chat_history_${state.sessionId}`, JSON.stringify(state.messages));
+        localStorage.setItem(`etap_chat_history_${ state.sessionId }`, JSON.stringify(state.messages));
       }
     } catch {
       /* ignore quota errors */

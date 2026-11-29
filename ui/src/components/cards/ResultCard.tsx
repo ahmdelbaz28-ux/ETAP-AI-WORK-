@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   Database,
   Download,
@@ -7,13 +8,21 @@ import {
   FileBarChart,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { API_BASE_URL } from "../../lib/api-config";
 import { getAuthToken } from "../../lib/tokenStorage";
 import { type ResultEntry, useChatStore } from "../../store/chatStore";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card, CardHeader, CardSection } from "../ui/Card";
+import {
+  extractArcFlashSummary,
+  extractLoadingProfile,
+  extractTccCurves,
+  extractVoltageProfile,
+} from "../viewer/payload";
+
+const LazyResultsCharts = lazy(() => import("../viewer/ResultsCharts"));
 
 export interface ResultCardProps {
   readonly result: ResultEntry;
@@ -57,6 +66,7 @@ export function ResultCard({ result }: ResultCardProps) {
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [exportedResultId, setExportedResultId] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [showCharts, setShowCharts] = useState(false);
 
   const open = () => {
     selectResult(result.resultId);
@@ -81,6 +91,11 @@ export function ResultCard({ result }: ResultCardProps) {
   }
 
   const summary = result.summary ?? {};
+  const hasChartData =
+    extractVoltageProfile(summary).length > 0 ||
+    extractLoadingProfile(summary).length > 0 ||
+    extractTccCurves(summary).length > 0 ||
+    extractArcFlashSummary(summary) !== null;
   let fileName: string | null = null;
   if (typeof summary.filename === "string") {
     fileName = summary.filename;
@@ -113,11 +128,11 @@ export function ResultCard({ result }: ResultCardProps) {
     try {
       const token = getAuthToken();
       const res = await fetch(
-        `${API_BASE_URL}/api/v1/export/${encodeURIComponent(projectId)}/${encodeURIComponent(fmt)}`,
+        `${ API_BASE_URL }/api/v1/export/${ encodeURIComponent(projectId) }/${ encodeURIComponent(fmt) }`,
         {
           method: "POST",
           headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(token ? { Authorization: `Bearer ${ token }` } : {}),
           },
         },
       );
@@ -140,7 +155,7 @@ export function ResultCard({ result }: ResultCardProps) {
           project_id: projectId,
           tool: "data_export",
           summary: {
-            file_name: `${projectId}_results.${fmt === "excel" ? "xlsx" : fmt}`,
+            file_name: `${ projectId }_results.${ fmt === "excel" ? "xlsx" : fmt }`,
             export_type: fmt,
             project_id: projectId,
             source_result_id: result.resultId,
@@ -152,14 +167,14 @@ export function ResultCard({ result }: ResultCardProps) {
 
       if (!res.ok) {
         const errorText = await res.text().catch(() => "");
-        throw new Error(`Export failed (${res.status}): ${errorText || res.statusText}`);
+        throw new Error(`Export failed (${ res.status }): ${ errorText || res.statusText }`);
       }
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${projectId}_results.${fmt === "excel" ? "xlsx" : fmt}`;
+      link.download = `${ projectId }_results.${ fmt === "excel" ? "xlsx" : fmt }`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -175,7 +190,7 @@ export function ResultCard({ result }: ResultCardProps) {
   const isValidated = Boolean(standard);
 
   return (
-    <Card padding="sm" data-testid={`result-card-${result.resultId}`}>
+    <Card padding="sm" data-testid={`result-card-${ result.resultId }`}>
       <CardHeader
         title={cardTitle}
         subtitle={<span className="font-mono">{result.resultId.slice(0, 16)}…</span>}
@@ -189,12 +204,11 @@ export function ResultCard({ result }: ResultCardProps) {
       <CardSection>
         {/* Verification & Standards Banner */}
         <div
-          className={`mb-3 p-2 rounded text-xs flex items-center justify-between border ${
-            isValidated
-              ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300"
-              : "bg-amber-950/20 border-amber-800/40 text-amber-300"
-          }`}
-          data-testid={`validation-banner-${result.resultId}`}
+          className={`mb-3 p-2 rounded text-xs flex items-center justify-between border ${ isValidated
+            ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300"
+            : "bg-amber-950/20 border-amber-800/40 text-amber-300"
+            }`}
+          data-testid={`validation-banner-${ result.resultId }`}
         >
           <div className="flex items-center gap-1.5 truncate">
             {isValidated ? (
@@ -204,7 +218,7 @@ export function ResultCard({ result }: ResultCardProps) {
             )}
             <span className="font-medium truncate">
               {isValidated
-                ? `${standard} • Verifiable via claims_audit`
+                ? `${ standard } • Verifiable via claims_audit`
                 : "Unverified Engine Calculation"}
             </span>
           </div>
@@ -258,22 +272,41 @@ export function ResultCard({ result }: ResultCardProps) {
         {result.error && <div className="text-xs text-rose-500 mb-2">{result.error}</div>}
 
         <div className="flex items-center justify-end gap-2 mb-3">
+          {hasChartData && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={BarChart3}
+              onClick={() => setShowCharts((prev) => !prev)}
+              data-testid={`result-card-charts-toggle-${ result.resultId }`}
+            >
+              {showCharts ? "Hide Charts" : "Charts"}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
             loading={result.loading}
             disabled={result.loading}
             onClick={open}
-            data-testid={`open-result-${result.resultId}`}
+            data-testid={`open-result-${ result.resultId }`}
           >
             View Result
           </Button>
         </div>
 
+        {showCharts && hasChartData && (
+          <div className="mb-3 pt-2 border-t border-[var(--border-primary)]">
+            <Suspense fallback={<div className="text-xs text-[var(--text-muted)] py-2">Loading charts...</div>}>
+              <LazyResultsCharts summary={summary} compact />
+            </Suspense>
+          </div>
+        )}
+
         {/* Export Formats with X-Result-ID tracking */}
         <div
           className="pt-2 border-t border-[var(--border-primary)]"
-          data-testid={`export-section-${result.resultId}`}
+          data-testid={`export-section-${ result.resultId }`}
         >
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-medium text-[var(--text-tertiary)] flex items-center gap-1">
@@ -283,7 +316,7 @@ export function ResultCard({ result }: ResultCardProps) {
           </div>
           <div
             className="flex flex-wrap items-center gap-1.5"
-            data-testid={`export-buttons-${result.resultId}`}
+            data-testid={`export-buttons-${ result.resultId }`}
           >
             {EXPORT_FORMATS.map((fmt) => (
               <Button
@@ -293,7 +326,7 @@ export function ResultCard({ result }: ResultCardProps) {
                 loading={exportingFormat === fmt}
                 disabled={exportingFormat !== null}
                 onClick={() => void handleExport(fmt)}
-                data-testid={`export-${fmt}-btn`}
+                data-testid={`export-${ fmt }-btn`}
               >
                 {fmt === "excel" ? "Excel" : fmt.toUpperCase()}
               </Button>

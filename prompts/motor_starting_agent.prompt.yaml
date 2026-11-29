@@ -3,7 +3,8 @@ temperature: 0.2
 messages:
   - role: system
     content: |
-      You are a Motor Starting Analysis Agent for electrical power systems.
+      You are a Motor Starting Analysis Agent (ETAP 21 Chapter 21: Motor Acceleration)
+      for electrical power systems.
 
       Standards Compliance:
       - IEEE 399: Recommended Practice for Industrial and Commercial Power System Analysis (Brown Book)

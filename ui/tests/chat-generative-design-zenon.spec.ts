@@ -54,7 +54,7 @@ test.describe("Unified Chat Integration — Generative Design & Zenon/SCADA", ()
     await page.route("**/api/v1/session/auto-approve*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ enabled: false }) }),
     );
-    await page.route("**/admin/cua/kill-switch*", (route) =>
+    await page.route("**/admin/cua/kill-switch**", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ active: false }) }),
     );
   });

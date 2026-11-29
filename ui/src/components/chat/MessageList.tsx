@@ -392,8 +392,15 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
 }
 
 function MessageBubble({ message }: { readonly message: ChatMessage }) {
+  const { t } = useTranslation();
   const isUser = message.role === "user";
   const structuredAnswer = !isUser ? tryParseStructuredAnswer(message.content) : null;
+  const failedCount =
+    message.assertionSummary &&
+    typeof message.assertionSummary === "object" &&
+    typeof message.assertionSummary.failed === "number"
+      ? message.assertionSummary.failed
+      : null;
 
   return (
     <div
@@ -441,7 +448,29 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {!isUser && typeof message.assertionPassed === "boolean" && (
+            <span
+              data-testid="engineering-assertion-badge"
+              className={cn(
+                "text-[10px] inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium",
+                message.assertionPassed
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-300",
+              )}
+            >
+              {message.assertionPassed ? (
+                <CheckCircle2 className="w-3 h-3" />
+              ) : (
+                <ShieldAlert className="w-3 h-3" />
+              )}
+              {message.assertionPassed
+                ? t("engineeringAssertions.passed", "Engineering assertions verified")
+                : `${t("engineeringAssertions.failed", "Engineering assertion warning")}${
+                    failedCount !== null && failedCount > 0 ? ` (${failedCount})` : ""
+                  }`}
+            </span>
+          )}
           {message.status === "streaming" && (
             <span className="text-[10px] text-[var(--text-muted)] inline-flex items-center gap-1">
               <Loader2 className="w-3 h-3 animate-spin" />

@@ -1088,6 +1088,9 @@ interface ServerChatEventData {
   pending_action_id?: unknown;
   questions?: unknown;
   missing_fields?: unknown;
+  assertion_passed?: unknown;
+  assertion_summary?: unknown;
+  cache_hit?: unknown;
 }
 
 function extractErrorMessage(parsed: ServerChatEventData): string {
@@ -1127,7 +1130,9 @@ type SseAction =
   | { type: "revision_update"; activeRevision: string; projectId?: string }
   | { type: "workflow_step"; payload: ServerChatEventData }
   | { type: "disambiguation"; payload: ServerChatEventData }
-  | { type: "done" }
+  | { type: "provider_switched"; payload: ServerChatEventData }
+  | { type: "cache_hit"; payload: ServerChatEventData }
+  | { type: "done"; payload: ServerChatEventData }
   | { type: "error"; error: Error }
   | { type: "none" };
 
@@ -1162,12 +1167,16 @@ function handleSseLine(line: string, state: { currentEvent: string }): SseAction
     return { type: "workflow_step", payload: parsed };
   } else if (evt === "disambiguation" || parsed.type === "disambiguation") {
     return { type: "disambiguation", payload: parsed };
+  } else if (evt === "provider_switched" || parsed.type === "provider_switched") {
+    return { type: "provider_switched", payload: parsed };
+  } else if (evt === "cache_hit" || parsed.type === "cache_hit") {
+    return { type: "cache_hit", payload: parsed };
   } else if (evt === "token") {
     if (typeof parsed.delta === "string" && parsed.delta) {
       return { type: "token", delta: parsed.delta };
     }
   } else if (evt === "done") {
-    return { type: "done" };
+    return { type: "done", payload: parsed };
   } else if (evt === "error") {
     const rawMessage = extractErrorMessage(parsed);
     return { type: "error", error: new Error(redactSecrets(rawMessage)) };
@@ -1255,6 +1264,9 @@ export interface ServerChatStreamOptions {
   onRevisionUpdate?: (activeRevision: string, projectId?: string) => void;
   onWorkflowStep?: (step: Record<string, unknown>) => void;
   onDisambiguation?: (payload: Record<string, unknown>) => void;
+  onProviderSwitched?: (payload: Record<string, unknown>) => void;
+  onCacheHit?: (payload: Record<string, unknown>) => void;
+  onStreamDone?: (payload: Record<string, unknown>) => void;
 }
 
 // ── Server-side provider selection ───────────────────────────────────────────
@@ -1358,7 +1370,12 @@ async function* processServerChatStream(
         options?.onWorkflowStep?.(action.payload as Record<string, unknown>);
       } else if (action.type === "disambiguation") {
         options?.onDisambiguation?.(action.payload as Record<string, unknown>);
+      } else if (action.type === "provider_switched") {
+        options?.onProviderSwitched?.(action.payload as Record<string, unknown>);
+      } else if (action.type === "cache_hit") {
+        options?.onCacheHit?.(action.payload as Record<string, unknown>);
       } else if (action.type === "done") {
+        options?.onStreamDone?.(action.payload as Record<string, unknown>);
         return;
       } else if (action.type === "error") {
         throw action.error;

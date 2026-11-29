@@ -693,6 +693,7 @@ class BaseCUAExecutor(abc.ABC):
         allow_unverified: bool = False,
         single_operator_mode: bool = True,
         user_id: str | None = None,
+        session_id: str | None = None,
     ) -> CUAExecutionResult:
         """Run the CUA loop until objective is complete or max_steps reached.
 
@@ -935,6 +936,7 @@ class BaseCUAExecutor(abc.ABC):
                     vision_source=analysis.get("source", "gemini"),
                     mode=mode,
                     single_operator_mode=single_operator_mode,
+                    **({"session_id": session_id} if session_id is not None else {}),
                 )
                 if safety_check.blocked:
                     # ── Attempt rollback from pre-action snapshot ────────────

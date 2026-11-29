@@ -38,6 +38,7 @@ from typing import Any, Dict, Optional
 from api.feature_flags import FEATURE_FLAGS, is_feature_enabled
 from api.risk_scoring import compute_risk
 from core.exceptions import SpecializedExecutionUnavailableError
+from core.tracing import create_span, record_canonical_execution_attributes
 from core_model.bus import Bus
 from core_model.generator import Generator
 from core_model.line import Line
@@ -82,6 +83,118 @@ _ETAP_STUDY_TYPE_MAP: dict[str, ETAPStudyType] = {
     "etap_protection_coordination": ETAPStudyType.PROTECTION_COORDINATION,
 }
 _ETAP_STUDY_TYPES: frozenset[str] = frozenset(_ETAP_STUDY_TYPE_MAP.keys())
+
+
+def _build_iec_tcc_points(pickup_a: float, tds: float) -> list[dict[str, float]]:
+    """Compute IEC 60255 Standard Inverse curve points ONLY from explicit relay parameters."""
+    if pickup_a <= 0 or tds <= 0:
+        return []
+    multiples = (1.15, 1.5, 2.0, 3.0, 5.0, 8.0, 12.0, 20.0)
+    pts: list[dict[str, float]] = []
+    for mult in multiples:
+        denom = (mult**0.02) - 1.0
+        if denom <= 0:
+            continue
+        t_sec = round(max(0.01, (0.14 * tds) / denom), 4)
+        pts.append({"current_a": round(pickup_a * mult, 2), "time_s": t_sec})
+    return pts
+
+
+def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
+    """Build additive normalized visualization payload for Recharts UI (U-03, zero guessing)."""
+    if not isinstance(data, dict):
+        return None
+
+    if canonical == "load_flow":
+        voltages: list[dict[str, Any]] = []
+        raw_v = data.get("bus_voltages") or data.get("buses") or data.get("bus_results")
+        if isinstance(raw_v, dict):
+            for bus_name, val in raw_v.items():
+                if isinstance(val, dict):
+                    vm = val.get("vm_pu") or val.get("voltage_pu") or val.get("v_pu")
+                elif isinstance(val, (int, float)):
+                    vm = val
+                else:
+                    vm = None
+                if isinstance(vm, (int, float)) and math.isfinite(float(vm)):
+                    voltages.append({"bus": str(bus_name), "voltage_pu": round(float(vm), 4)})
+        elif isinstance(raw_v, list):
+            for idx, item in enumerate(raw_v):
+                if isinstance(item, dict):
+                    vm = item.get("vm_pu") or item.get("voltage_pu") or item.get("v_pu")
+                    if isinstance(vm, (int, float)) and math.isfinite(float(vm)):
+                        name = str(item.get("name") or item.get("id") or item.get("bus") or f"Bus {idx + 1}")
+                        voltages.append({"bus": name, "voltage_pu": round(float(vm), 4)})
+
+        loadings: list[dict[str, Any]] = []
+        raw_l = data.get("branch_loading") or data.get("line_flows") or data.get("branches")
+        if isinstance(raw_l, dict):
+            for br_name, val in raw_l.items():
+                pct = val.get("loading_pct") if isinstance(val, dict) else (val if isinstance(val, (int, float)) else None)
+                if isinstance(pct, (int, float)) and math.isfinite(float(pct)):
+                    loadings.append({"branch": str(br_name), "loading_pct": round(float(pct), 2)})
+        elif isinstance(raw_l, list):
+            for idx, item in enumerate(raw_l):
+                if isinstance(item, dict):
+                    pct = item.get("loading_pct")
+                    if isinstance(pct, (int, float)) and math.isfinite(float(pct)):
+                        name = str(item.get("name") or item.get("id") or f"Branch {idx + 1}")
+                        loadings.append({"branch": name, "loading_pct": round(float(pct), 2)})
+
+        if not voltages and not loadings:
+            return None
+        return {
+            "kind": "load_flow",
+            "voltage_profile": voltages,
+            "branch_loading": loadings,
+            "bounds": {"warn_low_pu": 0.95, "warn_high_pu": 1.05, "crit_low_pu": 0.90, "crit_high_pu": 1.10},
+        }
+
+    if canonical == "protection_coordination":
+        curves: list[dict[str, Any]] = []
+        raw_curves = data.get("tcc_curves") or data.get("coordination_curves") or data.get("devices") or data.get("relays")
+        if isinstance(raw_curves, list):
+            for idx, dev in enumerate(raw_curves):
+                if not isinstance(dev, dict):
+                    continue
+                name = str(dev.get("device") or dev.get("name") or dev.get("id") or f"Relay {idx + 1}")
+                pts = dev.get("points")
+                parsed_pts: list[dict[str, float]] = []
+                if isinstance(pts, list):
+                    for pt in pts:
+                        if isinstance(pt, dict):
+                            ia = pt.get("current_a")
+                            ts = pt.get("time_s")
+                            if isinstance(ia, (int, float)) and isinstance(ts, (int, float)) and ia > 0 and ts > 0:
+                                parsed_pts.append({"current_a": float(ia), "time_s": float(ts)})
+                elif isinstance(dev.get("pickup_a"), (int, float)) and isinstance(dev.get("tds"), (int, float)):
+                    parsed_pts = _build_iec_tcc_points(float(dev["pickup_a"]), float(dev["tds"]))
+                if parsed_pts:
+                    curves.append({
+                        "device": name,
+                        "curve_type": str(dev.get("curve_type") or "IEC_SI"),
+                        "points": parsed_pts,
+                    })
+        if not curves:
+            return None
+        return {"kind": "tcc", "curves": curves}
+
+    if canonical == "arc_flash":
+        ie = data.get("incident_energy_cal_cm2") or data.get("incident_energy")
+        afb = data.get("arc_flash_boundary_mm") or data.get("boundary_mm")
+        wd = data.get("working_distance_mm") or data.get("working_distance")
+        ppe = data.get("ppe_category") or data.get("hazard_category")
+        if ie is None and afb is None and wd is None:
+            return None
+        return {
+            "kind": "arc_flash",
+            "incident_energy_cal_cm2": float(ie) if isinstance(ie, (int, float)) else None,
+            "arc_flash_boundary_mm": float(afb) if isinstance(afb, (int, float)) else None,
+            "working_distance_mm": float(wd) if isinstance(wd, (int, float)) else None,
+            "ppe_category": str(ppe) if ppe is not None else None,
+        }
+
+    return None
 
 
 class StudyExecutor:
@@ -164,124 +277,171 @@ class StudyExecutor:
                         warnings.append(warn_msg)
                         logger.warning(warn_msg)
 
-        try:
-            data = self._dispatch(
-                canonical,
-                built_system,
-                params,
-                execution_context=request,
-            )
-            data = self._to_jsonable(data)
-            if isinstance(data, dict) and "warnings" in data and isinstance(data["warnings"], list):
-                for w in data["warnings"]:
-                    if w and str(w) not in warnings:
-                        warnings.append(str(w))
-            status = "success"
-        except ValueError:
-            raise
-        except Exception as e:
-            logger.exception(  # NOSONAR
-                "native_study_failed study_type=%s error=%s",
-                canonical,
-                str(e),
-                extra={"trace_id": trace_id},
-            )
-            errors.append("Study execution failed")
-            status = "failed"
-            data = {}
-
-        # Step 2: Executor Validation
-        if status == "success" and isinstance(data, dict):
-            if canonical in ("load_flow", "optimal_power_flow") and data.get("converged") is False:
-                status = "failed"
-                err_code = data.get("error_code")
-                if err_code == "DEGENERATE_SOLUTION":
-                    errors.append(f"DEGENERATE_SOLUTION: {data.get('error_message', 'حل منحل مرفوض فيزيائيًا')}")
-                else:
-                    errors.append("Load flow solver did not converge")
-
-        # Step 3: Canonical Engineering Validation (Phase 13 Authority)
-        validation_status = True
-        validation_report: dict[str, Any] = {}
-        if status == "success":
-            status = self._apply_post_execution_checks(data, canonical, errors)
-            validation_status = data.get("validation_status", status == "success")
-            validation_report = data.get("validation_report", {})
-            if "engineering_assertion_warnings" in data:
-                for w in data["engineering_assertion_warnings"]:
-                    msg = w.get("message") if isinstance(w, dict) else str(w)
-                    if msg and msg not in warnings:
-                        warnings.append(msg)
-        else:
-            validation_status = False
-
-        # Step 4: Risk Assessment
-        risk_info = compute_risk(canonical, data) if data else {"risk_score": "low"}
-        raw_risk_score = data.get("risk_score") or risk_info.get("risk_score", "low")
-        risk_class = raw_risk_score if isinstance(raw_risk_score, str) else "low"
-        risk_score_numeric = {
-            "low": 0.1,
-            "medium": 0.4,
-            "high": 0.7,
-            "critical": 1.0,
-        }.get(risk_class, 0.0)
-
-        # Step 5: Canonical Result (Phase 12)
-        completed_wall = time.time()
-        elapsed_sec = time.perf_counter() - start
-        exec_status = "completed" if status == "success" else "failed"
-
         execution_id = request.execution_id or task_id or uuid.uuid4().hex
-        provenance = {
-            "execution_id": execution_id,
-            "request_id": request.request_id,
-            "tenant_id": request.tenant_id,
-            "provider": "native",
-            "executor_kind": "native",
-            "solver": "newton_raphson" if canonical == "load_flow" else canonical,
-            "engine_version": "2.1.0",
-            "trace_id": trace_id,
-            "task_id": task_id,
-            "timestamp": completed_wall,
-            "validated_by": "EngineeringAssertionLayer",
-        }
-
-        if isinstance(data, dict):
-            data["warnings"] = list(warnings)
-
-        return StudyResult(
-            execution_id=execution_id,
-            request_id=request.request_id,
-            tenant_id=request.tenant_id,
-            capability_id=request.capability_id,
-            capability_version=request.capability_version or "1.0.0",
-            status=exec_status,
-            success=status == "success",
-            provider="native",
-            executor_kind="native",
-            solver="newton_raphson" if canonical == "load_flow" else canonical,
-            engine_version="2.1.0",
-            input_snapshot_hash=cache_params.get("input_hash", ""),
-            system_snapshot_hash=cache_params.get("system_snapshot_hash", ""),
-            parameter_hash=cache_params.get("parameters_hash", ""),
-            result=data,
-            data=data,
-            results=data,
-            validation_status=validation_status,
-            validation_report=validation_report,
-            risk_class=risk_class,
-            risk_score=risk_score_numeric,
-            warnings=warnings,
-            errors=errors,
-            provenance=provenance,
-            trace_id=trace_id,
-            task_id=task_id,
-            result_id=None,
-            created_at=start_wall,
-            completed_at=completed_wall,
-            execution_time_sec=round(elapsed_sec, 3),
-            study_type=request.capability_id,
+        span = create_span(
+            "study.execute_native",
+            attributes={
+                "ahmedetap.study_type": canonical,
+                "ahmedetap.request_id": str(request.request_id or ""),
+                "ahmedetap.trace_id": str(trace_id or ""),
+            },
         )
+        validation_status = False
+        validation_report: dict[str, Any] = {}
+        exec_status = "failed"
+        risk_class = "low"
+        risk_score_numeric = 0.0
+        _span_error_reason: str | None = None
+
+        try:
+            try:
+                data = self._dispatch(
+                    canonical,
+                    built_system,
+                    params,
+                    execution_context=request,
+                )
+                data = self._to_jsonable(data)
+                if canonical == "load_flow" and isinstance(data, dict):
+                    suggestion = self._build_solver_tuning_suggestion(built_system, params)
+                    if suggestion is not None:
+                        data["solver_tuning_suggestion"] = suggestion
+                if isinstance(data, dict) and "chart_payload" not in data:
+                    chart_payload = _build_chart_payload(canonical, data)
+                    if chart_payload is not None:
+                        data["chart_payload"] = chart_payload
+                if isinstance(data, dict) and "warnings" in data and isinstance(data["warnings"], list):
+                    for w in data["warnings"]:
+                        if w and str(w) not in warnings:
+                            warnings.append(str(w))
+                status = "success"
+            except ValueError as ve:
+                _span_error_reason = str(ve)
+                raise
+            except Exception as e:
+                logger.exception(  # NOSONAR
+                    "native_study_failed study_type=%s error=%s",
+                    canonical,
+                    str(e),
+                    extra={"trace_id": trace_id},
+                )
+                errors.append("Study execution failed")
+                status = "failed"
+                data = {}
+
+            # Step 2: Executor Validation
+            if status == "success" and isinstance(data, dict):
+                if canonical in ("load_flow", "optimal_power_flow") and data.get("converged") is False:
+                    status = "failed"
+                    err_code = data.get("error_code")
+                    if err_code == "DEGENERATE_SOLUTION":
+                        errors.append(f"DEGENERATE_SOLUTION: {data.get('error_message', 'حل منحل مرفوض فيزيائيًا')}")
+                    else:
+                        errors.append("Load flow solver did not converge")
+
+            # Step 3: Canonical Engineering Validation (Phase 13 Authority)
+            if status == "success":
+                status = self._apply_post_execution_checks(data, canonical, errors)
+                validation_status = data.get("validation_status", status == "success")
+                validation_report = data.get("validation_report", {})
+                if "engineering_assertion_warnings" in data:
+                    for w in data["engineering_assertion_warnings"]:
+                        msg = w.get("message") if isinstance(w, dict) else str(w)
+                        if msg and msg not in warnings:
+                            warnings.append(msg)
+            else:
+                validation_status = False
+
+            # Step 4: Risk Assessment
+            risk_info = compute_risk(canonical, data) if data else {"risk_score": "low"}
+            raw_risk_score = data.get("risk_score") or risk_info.get("risk_score", "low")
+            risk_class = raw_risk_score if isinstance(raw_risk_score, str) else "low"
+            risk_score_numeric = {
+                "low": 0.1,
+                "medium": 0.4,
+                "high": 0.7,
+                "critical": 1.0,
+            }.get(risk_class, 0.0)
+
+            # Step 5: Canonical Result (Phase 12)
+            completed_wall = time.time()
+            elapsed_sec = time.perf_counter() - start
+            exec_status = "completed" if status == "success" else "failed"
+            _span_error_reason = "; ".join(errors) if errors else None
+
+            provenance = {
+                "execution_id": execution_id,
+                "request_id": request.request_id,
+                "tenant_id": request.tenant_id,
+                "provider": "native",
+                "executor_kind": "native",
+                "solver": "newton_raphson" if canonical == "load_flow" else canonical,
+                "engine_version": "2.1.0",
+                "trace_id": trace_id,
+                "task_id": task_id,
+                "timestamp": completed_wall,
+                "validated_by": "EngineeringAssertionLayer",
+            }
+
+            if isinstance(data, dict):
+                data["warnings"] = list(warnings)
+
+            return StudyResult(
+                execution_id=execution_id,
+                request_id=request.request_id,
+                tenant_id=request.tenant_id,
+                capability_id=request.capability_id,
+                capability_version=request.capability_version or "1.0.0",
+                status=exec_status,
+                success=status == "success",
+                provider="native",
+                executor_kind="native",
+                solver="newton_raphson" if canonical == "load_flow" else canonical,
+                engine_version="2.1.0",
+                input_snapshot_hash=cache_params.get("input_hash", ""),
+                system_snapshot_hash=cache_params.get("system_snapshot_hash", ""),
+                parameter_hash=cache_params.get("parameters_hash", ""),
+                result=data,
+                data=data,
+                results=data,
+                validation_status=validation_status,
+                validation_report=validation_report,
+                risk_class=risk_class,
+                risk_score=risk_score_numeric,
+                warnings=warnings,
+                errors=errors,
+                provenance=provenance,
+                trace_id=trace_id,
+                task_id=task_id,
+                result_id=None,
+                created_at=start_wall,
+                completed_at=completed_wall,
+                execution_time_sec=round(elapsed_sec, 3),
+                study_type=request.capability_id,
+            )
+        finally:
+            try:
+                record_canonical_execution_attributes(
+                    span,
+                    trace_id=trace_id,
+                    request_id=request.request_id,
+                    execution_id=execution_id,
+                    user_id=getattr(request, "user_id", None),
+                    tenant_id=request.tenant_id,
+                    capability_id=canonical,
+                    executor_kind="native",
+                    provider="native",
+                    engine_version="2.1.0",
+                    status=exec_status,
+                    validation_status=validation_status,
+                    risk_class=risk_class,
+                    risk_score=risk_score_numeric,
+                    input_digest=cache_params.get("input_hash"),
+                    result_summary=f"{canonical}:{exec_status}",
+                    error_reason=_span_error_reason,
+                )
+            finally:
+                span.end()
 
     # ------------------------------------------------------------------
     # External / Legacy Adapter Interface
@@ -787,6 +947,38 @@ class StudyExecutor:
         raise SpecializedExecutionUnavailableError(
             canonical, f"handler_type '{registration.handler_type}' is external/not supported natively"
         )
+
+    @staticmethod
+    def _build_solver_tuning_suggestion(system: Any, params: Dict[str, Any]) -> Dict[str, Any] | None:
+        """Compute non-mutating SolverParameterTuner recommendation for load_flow outputs."""
+        try:
+            from engine.optimizers.solver_tuner import SolverParameterTuner
+
+            category = SolverParameterTuner.classify_system(system)
+            profile = SolverParameterTuner.get_optimal_parameters(system)
+            used_tol = float(
+                params.get("tol") or params.get("tolerance") or params.get("convergence_tolerance", 1e-6)
+            )
+            used_max_iter = int(params.get("max_iter") or params.get("max_iterations", 100))
+            return {
+                "category": category.value,
+                "recommended": {
+                    "max_iterations": int(profile.max_iterations),
+                    "tolerance": float(profile.tolerance),
+                    "damping_factor": float(profile.damping_factor),
+                    "use_sparse_solver": bool(profile.use_sparse_solver),
+                    "enable_lm_regularization": bool(profile.enable_lm_regularization),
+                },
+                "current": {
+                    "tolerance": used_tol,
+                    "max_iterations": used_max_iter,
+                },
+                "auto_applied": False,
+                "requires_user_approval": True,
+            }
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("SolverParameterTuner suggestion skipped: %s", exc)
+            return None
 
     def _dispatch_native(
         self, registration: StudyRegistration, system: Any, parameters: Dict[str, Any]

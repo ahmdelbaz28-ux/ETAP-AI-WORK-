@@ -252,7 +252,7 @@ def _write_secure_file(path: Path, content: str) -> None:
         raise
 
 
-def activate_kill_switch(reason: str = "manual") -> None:
+def activate_kill_switch(reason: str = "manual", *, persist_durable: bool = True) -> None:
     """Activate the kill switch. The CUA Loop will abort on the next check.
 
     This is the EMERGENCY STOP — call it from outside the CUA process
@@ -263,16 +263,31 @@ def activate_kill_switch(reason: str = "manual") -> None:
 
     Args:
         reason: why the kill switch was activated (logged)
+        persist_durable: persist to the durable DB store alongside the file gate
     """
+    activated_at = datetime.now(UTC).isoformat()
     payload = json.dumps(
         {
-            "activated_at": datetime.now(UTC).isoformat(),
+            "activated_at": activated_at,
             "reason": reason,
             "pid": os.getpid(),
         },
         indent=2,
     )
     _write_secure_file(KILL_SWITCH_PATH, payload)
+    if persist_durable:
+        try:
+            from api.kill_switch_store import sync_persist_kill_switch_state
+
+            sync_persist_kill_switch_state(
+                scope="global",
+                active=True,
+                reason=reason,
+                target_path=str(KILL_SWITCH_PATH),
+                activated_at=activated_at,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Sync durable persistence on activate_kill_switch skipped: %s", exc)
     logger.critical(  # NOSONAR pythonsecurity:S5145 — `reason` is operator-supplied kill-switch justification, not internet-facing user input; logged for forensic audit trail
         "🚨 CUA KILL SWITCH ACTIVATED — reason: %s", reason
     )
@@ -288,7 +303,7 @@ def activate_kill_switch(reason: str = "manual") -> None:
                 {
                     "event_type": "kill_switch_activated",
                     "reason": reason,
-                    "activated_at": datetime.now(UTC).isoformat(),
+                    "activated_at": activated_at,
                     "pid": os.getpid(),
                     "hostname": os.uname().nodename if hasattr(os, "uname") else "unknown",
                 },
@@ -297,21 +312,163 @@ def activate_kill_switch(reason: str = "manual") -> None:
         logger.debug("SIEM forward of kill_switch activation failed: %s", exc)
 
 
-def deactivate_kill_switch() -> bool:
+def deactivate_kill_switch(*, persist_durable: bool = True) -> bool:
     """Deactivate the kill switch. Returns True if it was active."""
+    was_active = False
     if KILL_SWITCH_PATH.exists():
         try:
             KILL_SWITCH_PATH.unlink()
             logger.info("Kill switch deactivated")
-            return True
+            was_active = True
         except OSError:
             return False
-    return False
+    if persist_durable:
+        try:
+            from api.kill_switch_store import sync_persist_kill_switch_state
+
+            sync_persist_kill_switch_state(
+                scope="global",
+                active=False,
+                reason=None,
+                target_path=str(KILL_SWITCH_PATH),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Sync durable clear on deactivate_kill_switch skipped: %s", exc)
+    return was_active
 
 
 def is_kill_switch_active() -> bool:
     """Check if the kill switch is active. Checked before EVERY CUA action."""
     return KILL_SWITCH_PATH.exists()
+
+
+def _safe_session_key(session_id: str) -> str:
+    """Return a filesystem-safe, collision-resistant key for *session_id*."""
+    sid = str(session_id or "").strip()
+    if not sid:
+        raise ValueError("session_id must be a non-empty string")
+    digest = hashlib.sha256(sid.encode("utf-8")).hexdigest()[:12]
+    sanitized = re.sub(r"[^A-Za-z0-9_.-]+", "_", sid).strip("._")[:48] or "session"
+    return f"{sanitized}_{digest}"
+
+
+def _session_kill_switch_path(session_id: str) -> Path:
+    """Return per-session kill-switch state file path inside KILL_SWITCH_PATH.parent."""
+    return KILL_SWITCH_PATH.parent / "cua_kill_switch_sessions" / f"{_safe_session_key(session_id)}.json"
+
+
+def activate_session_kill_switch(
+    session_id: str,
+    reason: str = "manual",
+    owner_id: str = "",
+    tenant_id: str = "",
+    *,
+    persist_durable: bool = True,
+) -> dict[str, Any]:
+    """Activate a kill switch scoped strictly to *session_id*."""
+    now_iso = datetime.now(UTC).isoformat()
+    payload: dict[str, Any] = {
+        "scope": "session",
+        "session_id": str(session_id).strip(),
+        "reason": reason,
+        "owner_id": owner_id,
+        "tenant_id": tenant_id,
+        "activated_at": now_iso,
+        "pid": os.getpid(),
+    }
+    session_path = _session_kill_switch_path(session_id)
+    _write_secure_file(session_path, json.dumps(payload, indent=2))
+    if persist_durable:
+        try:
+            from api.kill_switch_store import sync_persist_kill_switch_state
+
+            sync_persist_kill_switch_state(
+                scope="session",
+                active=True,
+                session_id=payload["session_id"],
+                reason=reason,
+                owner_id=owner_id,
+                tenant_id=tenant_id,
+                target_path=str(session_path),
+                activated_at=now_iso,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Sync durable persistence on activate_session_kill_switch skipped: %s", exc)
+    logger.critical(  # NOSONAR pythonsecurity:S5145
+        "🚨 CUA SESSION KILL SWITCH ACTIVATED — session=%s reason=%s",
+        session_id,
+        reason,
+    )
+    try:
+        from integrations.siem_syslog import siem_forwarder
+
+        if siem_forwarder.enabled:
+            siem_forwarder.forward(
+                {
+                    "event_type": "session_kill_switch_activated",
+                    "scope": "session",
+                    "session_id": payload["session_id"],
+                    "reason": reason,
+                    "owner_id": owner_id,
+                    "activated_at": now_iso,
+                    "pid": os.getpid(),
+                },
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("SIEM forward of session kill_switch activation failed: %s", exc)
+    return payload
+
+
+def deactivate_session_kill_switch(session_id: str, *, persist_durable: bool = True) -> bool:
+    """Deactivate a session-scoped kill switch. Returns True if it was active."""
+    path = _session_kill_switch_path(session_id)
+    was_active = False
+    if path.exists():
+        try:
+            path.unlink()
+            logger.info("Session kill switch deactivated — session=%s", session_id)
+            was_active = True
+        except OSError:
+            return False
+    if persist_durable:
+        try:
+            from api.kill_switch_store import sync_persist_kill_switch_state
+
+            sync_persist_kill_switch_state(
+                scope="session",
+                active=False,
+                session_id=str(session_id).strip(),
+                reason=None,
+                target_path=str(path),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Sync durable clear on deactivate_session_kill_switch skipped: %s", exc)
+    return was_active
+
+
+def get_session_kill_switch_info(session_id: str) -> dict[str, Any] | None:
+    """Return metadata dict for *session_id* if its session kill switch is active."""
+    if not session_id or not str(session_id).strip():
+        return None
+    path = _session_kill_switch_path(session_id)
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {"scope": "session", "session_id": str(session_id).strip(), "reason": "unknown"}
+
+
+def is_session_killed(session_id: str | None = None) -> bool:
+    """Return True if global kill switch OR *session_id*'s kill switch is active."""
+    if is_kill_switch_active():
+        return True
+    if not session_id or not str(session_id).strip():
+        return False
+    return _session_kill_switch_path(session_id).exists()
 
 
 # ─── 3. Pre-action check result ────────────────────────────────────────────
@@ -571,6 +728,7 @@ class LifeSafetyGuard:
         vision_source: str = "gemini",
         mode: str = "analyze",
         single_operator_mode: bool = False,
+        session_id: str | None = None,
     ) -> SafetyCheckResult:
         """Run ALL safety checks before executing an action.
 
@@ -589,7 +747,7 @@ class LifeSafetyGuard:
         """
         timestamp = datetime.now(UTC).isoformat()
 
-        # ── LAYER 1: Kill switch ──────────────────────────────────────────
+        # ── LAYER 1: Kill switch (global overrides all; session-scoped blocks target session) ──
         if is_kill_switch_active():
             try:
                 kill_data = json.loads(KILL_SWITCH_PATH.read_text())
@@ -599,6 +757,19 @@ class LifeSafetyGuard:
             result = SafetyCheckResult(
                 blocked=True,
                 reason=f"KILL SWITCH ACTIVE — emergency stop ({reason})",
+                safety_level="blocked",
+                timestamp=timestamp,
+            )
+            self._last_safety_check = result
+            self._append_audit("kill_switch_block", action, result)
+            return result
+
+        if session_id and is_session_killed(session_id):
+            info = get_session_kill_switch_info(session_id) or {}
+            reason = info.get("reason", "unknown")
+            result = SafetyCheckResult(
+                blocked=True,
+                reason=f"SESSION KILL SWITCH ACTIVE ({session_id}) — emergency stop ({reason})",
                 safety_level="blocked",
                 timestamp=timestamp,
             )
@@ -1233,7 +1404,11 @@ __all__ = [
     "SafetyCheckResult",
     "TamperEvidentAuditLog",
     "activate_kill_switch",
+    "activate_session_kill_switch",
     "deactivate_kill_switch",
+    "deactivate_session_kill_switch",
+    "get_session_kill_switch_info",
     "is_kill_switch_active",
+    "is_session_killed",
     "life_safety_guard",
 ]

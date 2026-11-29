@@ -362,6 +362,8 @@ def calculate_arcing_current_ieee1584(
     return i_arc, i_arc_min
 
 
+# REGISTERED-IDLE: Standard IEEE 1584-2018 §5.5 enclosure CF library primitive retained
+# for custom box geometry callers and validation tests (docs/DEAD_CODE_REGISTER.md; C-02).
 def calculate_enclosure_correction_factor(
     width_mm: float,
     height_mm: float,

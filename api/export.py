@@ -172,7 +172,7 @@ router = APIRouter(prefix="/api/v1/export", tags=["Export"], dependencies=[Depen
 
 
 async def _get_project_studies(project_id: str, db: AsyncSession) -> Sequence[Any]:
-    if project_id and project_id.startswith("ieee-"):
+    if project_id and project_id.startswith(("ieee-", "iec-60909")):
         # P1.4 — TTL cache: avoid re-solving matrices on every download request.
         now = _time.monotonic()
         cached = _IEEE_STUDY_CACHE.get(project_id)
@@ -183,12 +183,22 @@ async def _get_project_studies(project_id: str, db: AsyncSession) -> Sequence[An
         import math
         from types import SimpleNamespace
 
-        from engine.benchmarks.ieee_cases import build_ieee_9bus_system, build_ieee_14bus_system
+        from engine.benchmarks.ieee_cases import (
+            build_iec60909_benchmark_system,
+            build_ieee_9bus_system,
+            build_ieee_14bus_system,
+        )
         from fault_analysis.iec60909_engine import IEC60909Engine
         from load_flow.load_flow import LoadFlowSolver
 
         is_9bus = "9bus" in project_id
-        sys_model = build_ieee_9bus_system() if is_9bus else build_ieee_14bus_system()
+        is_60909 = "60909" in project_id
+        if is_60909:
+            sys_model = build_iec60909_benchmark_system()
+        elif is_9bus:
+            sys_model = build_ieee_9bus_system()
+        else:
+            sys_model = build_ieee_14bus_system()
         solver = LoadFlowSolver(sys_model)
         converged = solver.solve()
 

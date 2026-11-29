@@ -699,6 +699,23 @@ class EngineeringAssertionLayer:
                 # Unconverged load flow has no valid steady-state solution to validate
                 pass
             else:
+                def _extract_bus_voltage_scalar(entry: dict[str, Any]) -> float | None:
+                    for key in (
+                        "voltage_magnitude_pu",
+                        "vm_pu",
+                        "voltage_pu",
+                        "v_pu",
+                        "voltage_magnitude",
+                        "voltage_kv",
+                        "vm",
+                    ):
+                        if key in entry:
+                            try:
+                                return float(entry[key])
+                            except (TypeError, ValueError):
+                                pass
+                    return None
+
                 bus_voltages = data.get("bus_voltages")
                 if not bus_voltages:
                     raw_buses = data.get("buses") or data.get("bus_results") or data.get("results", {}).get("buses")
@@ -706,21 +723,9 @@ class EngineeringAssertionLayer:
                         bus_voltages = {}
                         for k, v in raw_buses.items():
                             if isinstance(v, dict):
-                                for key in (
-                                    "voltage_magnitude_pu",
-                                    "vm_pu",
-                                    "voltage_pu",
-                                    "v_pu",
-                                    "voltage_magnitude",
-                                    "voltage_kv",
-                                    "vm",
-                                ):
-                                    if key in v:
-                                        try:
-                                            bus_voltages[str(k)] = float(v[key])
-                                            break
-                                        except (TypeError, ValueError):
-                                            pass
+                                scalar = _extract_bus_voltage_scalar(v)
+                                if scalar is not None:
+                                    bus_voltages[str(k)] = scalar
                             elif isinstance(v, (int, float)):
                                 bus_voltages[str(k)] = float(v)
 
@@ -728,9 +733,13 @@ class EngineeringAssertionLayer:
                     mags = {}
                     for k, v in bus_voltages.items():
                         if isinstance(v, dict):
-                            re_v = float(v.get("re", v.get("real", 0.0)))
-                            im_v = float(v.get("im", v.get("imag", 0.0)))
-                            mags[str(k)] = (re_v**2 + im_v**2) ** 0.5
+                            if "re" in v or "real" in v or "im" in v or "imag" in v:
+                                re_v = float(v.get("re", v.get("real", 0.0)))
+                                im_v = float(v.get("im", v.get("imag", 0.0)))
+                                mags[str(k)] = (re_v**2 + im_v**2) ** 0.5
+                            else:
+                                scalar = _extract_bus_voltage_scalar(v)
+                                mags[str(k)] = abs(scalar) if scalar is not None else 0.0
                         elif isinstance(v, complex) or hasattr(v, "imag"):
                             mags[str(k)] = float(abs(v))
                         else:
@@ -963,6 +972,14 @@ def validate_fallback_output(
     report = layer.validate(output_data, output_type)
 
     if not report.passed:
+        try:
+            from core.metrics import ENGINEERING_ASSERTIONS_FAILED_TOTAL
+
+            ENGINEERING_ASSERTIONS_FAILED_TOTAL.labels(
+                study_type=(output_type or "unknown").strip().lower() or "unknown"
+            ).inc()
+        except Exception:  # noqa: BLE001 — metric export failure must never mask validation
+            pass
         logger.warning(
             "V-04: Fallback output validation FAILED for %s — %d of %d checks failed. "
             "Output will be rejected or flagged.",

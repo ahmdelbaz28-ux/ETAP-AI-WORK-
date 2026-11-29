@@ -177,8 +177,33 @@ export function extractVoltageProfile(
 ): VoltagePoint[] {
   if (!summary) return [];
 
+  const cp = (summary.chart_payload ?? (summary.data as Record<string, unknown> | undefined)?.chart_payload) as
+    | Record<string, unknown>
+    | undefined;
+  if (cp && Array.isArray(cp.voltage_profile)) {
+    const fromCp = extractVoltageFromArray(cp.voltage_profile);
+    if (fromCp.length > 0) return fromCp;
+  }
+
   const fromResults = extractVoltageFromArray(summary.results);
   if (fromResults.length > 0) return fromResults;
+
+  const rawBusDict =
+    summary.bus_voltages ??
+    (summary.data as Record<string, unknown> | undefined)?.bus_voltages;
+  if (rawBusDict && typeof rawBusDict === "object" && !Array.isArray(rawBusDict)) {
+    const fromDict: VoltagePoint[] = [];
+    for (const [bus, val] of Object.entries(rawBusDict as Record<string, unknown>)) {
+      const n =
+        typeof val === "number"
+          ? val
+          : val && typeof val === "object"
+            ? getFieldNumber(val as Record<string, unknown>, VOLTAGE_KEYS)
+            : null;
+      if (n !== null) fromDict.push({ bus, voltage_pu: n });
+    }
+    if (fromDict.length > 0) return fromDict;
+  }
 
   const snap = summary.network_snapshot;
   if (snap && typeof snap === "object" && !Array.isArray(snap)) {
@@ -216,6 +241,14 @@ export function extractLoadingProfile(
 ): LoadingPoint[] {
   if (!summary) return [];
 
+  const cp = (summary.chart_payload ?? (summary.data as Record<string, unknown> | undefined)?.chart_payload) as
+    | Record<string, unknown>
+    | undefined;
+  if (cp && Array.isArray(cp.branch_loading)) {
+    const fromCp = extractLoadingFromArray(cp.branch_loading);
+    if (fromCp.length > 0) return fromCp;
+  }
+
   const fromResults = extractLoadingFromArray(summary.results);
   if (fromResults.length > 0) return fromResults;
 
@@ -224,6 +257,96 @@ export function extractLoadingProfile(
     return extractLoadingFromArray((snap as Record<string, unknown>).branches);
   }
   return [];
+}
+
+// ─── TCC Curves & Arc Flash Visual Extractions (U-03) ──────────────────────
+
+export interface TccPoint {
+  readonly current_a: number;
+  readonly time_s: number;
+}
+
+export interface TccCurveSeries {
+  readonly device: string;
+  readonly curve_type: string;
+  readonly points: readonly TccPoint[];
+}
+
+export interface ArcFlashVisualSummary {
+  readonly incident_energy_cal_cm2: number | null;
+  readonly working_distance_mm: number | null;
+  readonly arc_flash_boundary_mm: number | null;
+  readonly ppe_category: string | null;
+}
+
+function parseTccSeries(raw: unknown): TccCurveSeries[] {
+  if (!Array.isArray(raw)) return [];
+  const curves: TccCurveSeries[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const r = item as Record<string, unknown>;
+    const device = getFieldString(r, ["device", "name", "id"]) ?? `Device ${i + 1}`;
+    const curveType = getFieldString(r, ["curve_type", "curve"]) ?? "IEC_SI";
+    const ptsRaw = Array.isArray(r.points) ? r.points : [];
+    const pts: TccPoint[] = [];
+    for (const p of ptsRaw) {
+      if (!p || typeof p !== "object" || Array.isArray(p)) continue;
+      const pr = p as Record<string, unknown>;
+      const ia = typeof pr.current_a === "number" && Number.isFinite(pr.current_a) && pr.current_a > 0 ? pr.current_a : null;
+      const ts = typeof pr.time_s === "number" && Number.isFinite(pr.time_s) && pr.time_s > 0 ? pr.time_s : null;
+      if (ia !== null && ts !== null) pts.push({ current_a: ia, time_s: ts });
+    }
+    if (pts.length > 0) {
+      curves.push({ device, curve_type: curveType, points: pts });
+    }
+  }
+  return curves;
+}
+
+/** Extract Protection Coordination TCC curves without fabricating missing curves (U-03). */
+export function extractTccCurves(
+  summary: Record<string, unknown> | null | undefined,
+): TccCurveSeries[] {
+  if (!summary) return [];
+  const data =
+    summary.data && typeof summary.data === "object" && !Array.isArray(summary.data)
+      ? (summary.data as Record<string, unknown>)
+      : summary;
+  const cp = (summary.chart_payload ?? data.chart_payload) as Record<string, unknown> | undefined;
+  if (cp && Array.isArray(cp.curves)) {
+    const parsed = parseTccSeries(cp.curves);
+    if (parsed.length > 0) return parsed;
+  }
+  return parseTccSeries(data.tcc_curves ?? summary.tcc_curves ?? data.coordination_curves);
+}
+
+/** Extract Arc Flash IEEE 1584 / educational card summary metrics cleanly (U-03). */
+export function extractArcFlashSummary(
+  summary: Record<string, unknown> | null | undefined,
+): ArcFlashVisualSummary | null {
+  if (!summary) return null;
+  const data =
+    summary.data && typeof summary.data === "object" && !Array.isArray(summary.data)
+      ? (summary.data as Record<string, unknown>)
+      : summary;
+  const cp = (summary.chart_payload ?? data.chart_payload) as Record<string, unknown> | undefined;
+  const src = cp && cp.kind === "arc_flash" ? cp : data;
+
+  const ie = getFieldNumber(src, ["incident_energy_cal_cm2", "incident_energy"]);
+  const afb = getFieldNumber(src, ["arc_flash_boundary_mm", "boundary_mm"]);
+  const wd = getFieldNumber(src, ["working_distance_mm", "working_distance"]);
+  const ppe = getFieldString(src, ["ppe_category", "hazard_category"]);
+
+  if (ie === null && afb === null && wd === null) {
+    return null;
+  }
+  return {
+    incident_energy_cal_cm2: ie,
+    working_distance_mm: wd,
+    arc_flash_boundary_mm: afb,
+    ppe_category: ppe,
+  };
 }
 
 // ─── Diagram node/edge extraction ──────────────────────────────────────────

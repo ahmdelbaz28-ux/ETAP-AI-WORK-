@@ -1,0 +1,254 @@
+{
+  "source_document": "ETAP USER GUIDE.PDF (ETAP 21.0.1 EN)",
+  "total_pages": 7632,
+  "chapters": [
+    {
+      "title": "Table of Contents",
+      "page": 1
+    },
+    {
+      "title": "Chapter 1 - Product Description",
+      "page": 19
+    },
+    {
+      "title": "Chapter 2 - Setup",
+      "page": 30
+    },
+    {
+      "title": "Chapter 3 - Overview",
+      "page": 86
+    },
+    {
+      "title": "Chapter 4 - Options (Preferences)",
+      "page": 193
+    },
+    {
+      "title": "Chapter 5 - Database and Project Management",
+      "page": 222
+    },
+    {
+      "title": "Chapter 6 - User Access Management",
+      "page": 340
+    },
+    {
+      "title": "Chapter 7 - Printing and Plotting",
+      "page": 368
+    },
+    {
+      "title": "Chapter 8 - Engineering Libraries",
+      "page": 487
+    },
+    {
+      "title": "Chapter 9 - One-Line Diagram GUI",
+      "page": 961
+    },
+    {
+      "title": "Chapter 10 - Menu Bars",
+      "page": 1175
+    },
+    {
+      "title": "Chapter 11 - AC Elements",
+      "page": 1304
+    },
+    {
+      "title": "Chapter 12 - Instrumentation Elements",
+      "page": 2447
+    },
+    {
+      "title": "Chapter 13 - AC-DC Elements",
+      "page": 2658
+    },
+    {
+      "title": "Chapter 14 - DC Elements",
+      "page": 2791
+    },
+    {
+      "title": "Chapter 15 - Short-Circuit",
+      "page": 3029
+    },
+    {
+      "title": "Chapter 16 - Star Protection and Coordination Analysis",
+      "page": 3201
+    },
+    {
+      "title": "Chapter 17 - Star View",
+      "page": 3308
+    },
+    {
+      "title": "Chapter 18 - Arc Flash",
+      "page": 3547
+    },
+    {
+      "title": "Chapter 19 - Load Flow",
+      "page": 4198
+    },
+    {
+      "title": "Chapter 20 - Unbalance Load Flow",
+      "page": 4307
+    },
+    {
+      "title": "Chapter 21 - Motor Acceleration",
+      "page": 4385
+    },
+    {
+      "title": "Chapter 22 - Transient Stability",
+      "page": 4462
+    },
+    {
+      "title": "Chapter 23 - Generator Start-Up",
+      "page": 4577
+    },
+    {
+      "title": "Chapter 24 - Dynamic Models",
+      "page": 4593
+    },
+    {
+      "title": "Chapter 25 - User-Defined Dynamic Models",
+      "page": 4872
+    },
+    {
+      "title": "Chapter 26 - Parameter Estimation and Tuning",
+      "page": 5131
+    },
+    {
+      "title": "Chapter 27 - Harmonic Analysis",
+      "page": 5175
+    },
+    {
+      "title": "Chapter 28 - Optimal Power Flow",
+      "page": 5278
+    },
+    {
+      "title": "Chapter 29 - Optimal Capacitor Placement",
+      "page": 5337
+    },
+    {
+      "title": "Chapter 30 - Reliability Assessment",
+      "page": 5385
+    },
+    {
+      "title": "Chapter 31 - Transformer MVA Sizing",
+      "page": 5437
+    },
+    {
+      "title": "Chapter 32 - Transformer Tap Optimization",
+      "page": 5447
+    },
+    {
+      "title": "Chapter 33 - DC Short-Circuit",
+      "page": 5463
+    },
+    {
+      "title": "Chapter 34 - DC Arc Flash",
+      "page": 5502
+    },
+    {
+      "title": "Chapter 35 - DC Load Flow",
+      "page": 5605
+    },
+    {
+      "title": "Chapter 36 - Battery Sizing -Discharge Analysis",
+      "page": 5643
+    },
+    {
+      "title": "Chapter 37 - Panel Systems",
+      "page": 5718
+    },
+    {
+      "title": "Chapter 38 - Data Exchange",
+      "page": 5778
+    },
+    {
+      "title": "Chapter 39 - CSD Elements",
+      "page": 5871
+    },
+    {
+      "title": "Chapter 40 - Control System Diagram",
+      "page": 6031
+    },
+    {
+      "title": "Chapter 41 - Data Synchronization",
+      "page": 6091
+    },
+    {
+      "title": "Chapter 42 - Geographical Information System",
+      "page": 6293
+    },
+    {
+      "title": "Chapter 43 - Ground Grid Systems",
+      "page": 6339
+    },
+    {
+      "title": "Chapter 44 - System Grounding",
+      "page": 6409
+    },
+    {
+      "title": "Chapter 45 - Cable Ampacity and Sizing",
+      "page": 6418
+    },
+    {
+      "title": "Chapter 46 - Protective Conductor Sizing and Shock Protection",
+      "page": 6512
+    },
+    {
+      "title": "Chapter 47 - Underground Raceway System",
+      "page": 6572
+    },
+    {
+      "title": "Chapter 48 - Cable Pulling System",
+      "page": 6716
+    },
+    {
+      "title": "Chapter 49 - Switching Interlock Enforcer",
+      "page": 6761
+    },
+    {
+      "title": "Chapter 50 - Switching Sequence Management",
+      "page": 6780
+    },
+    {
+      "title": "Chapter 51 - Contingency Analysis",
+      "page": 6815
+    },
+    {
+      "title": "Chapter 54 - Python Scripting",
+      "page": 6874
+    },
+    {
+      "title": "Chapter 55 - StarZ Mode",
+      "page": 7000
+    },
+    {
+      "title": "Chapter 56 - ArcFault",
+      "page": 7110
+    },
+    {
+      "title": "Chapter 57 - eTraX Analysis",
+      "page": 7179
+    },
+    {
+      "title": "Chapter 58 - Time Domain Unbalanced Load Flow",
+      "page": 7415
+    },
+    {
+      "title": "Chapter 59 - Voltage Stability Analysis",
+      "page": 7485
+    },
+    {
+      "title": "Chapter 60 - Grid Code Compliance",
+      "page": 7538
+    },
+    {
+      "title": "Chapter 62 - Communicating with ETAP (DataHub)",
+      "page": 7574
+    },
+    {
+      "title": "Appendix A - References",
+      "page": 7590
+    },
+    {
+      "title": "Appendix C - Standards",
+      "page": 7614
+    }
+  ]
+}

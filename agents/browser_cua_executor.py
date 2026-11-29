@@ -284,6 +284,7 @@ class BrowserCUAExecutor(BaseCUAExecutor):
         on_confirmation_request=None,
         context: str | None = None,
         mode: str = "control",
+        session_id: str | None = None,
     ) -> CUAExecutionResult:
         """Run the CUA Loop against a headless browser.
 
@@ -366,6 +367,7 @@ class BrowserCUAExecutor(BaseCUAExecutor):
                     on_confirmation_request=on_confirmation_request,
                     context=context,
                     mode=mode,
+                    **({"session_id": session_id} if session_id is not None else {}),
                 )
                 return result
         except Exception as exc:  # noqa: BLE001

@@ -206,6 +206,33 @@ class ETAPGuideRAG:
         results.sort(key=lambda x: x["score"], reverse=True)
         return results[:top_k]
 
+    def lookup_chapter_reference(self, query: str, top_k: int = 5) -> list[dict]:
+        """Lookup official ETAP 21 User Guide chapter titles and pages from indexed TOC."""
+        index_path = Path(__file__).resolve().parent / "etap21_chapters_index.json"
+        if not index_path.exists():
+            return []
+        try:
+            data = json.loads(index_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        terms = [t for t in query.lower().split() if len(t) > 1]
+        matches: list[dict] = []
+        for entry in data.get("chapters", []):
+            title = str(entry.get("title", ""))
+            title_lower = title.lower()
+            score = sum(1 for t in terms if t in title_lower)
+            if score > 0:
+                matches.append(
+                    {
+                        "title": title,
+                        "page": entry.get("page"),
+                        "score": score,
+                        "source": data.get("source_document", "ETAP USER GUIDE.PDF"),
+                    }
+                )
+        matches.sort(key=lambda m: (-m["score"], m.get("page") or 0))
+        return matches[:top_k]
+
     def get_etap_procedure(  # NOSONAR
         self, operation: str
     ) -> dict:  # NOSONAR cognitive complexity; scheduled for refactoring sprint (extract helpers / early returns)
@@ -222,11 +249,13 @@ class ETAPGuideRAG:
         """
         # Search for the procedure
         results = self.search(operation, top_k=10)
+        chapter_refs = self.lookup_chapter_reference(operation, top_k=3)
 
         if not results:
             return {
                 "found": False,
                 "operation": operation,
+                "chapter_references": chapter_refs,
                 "message": f"Procedure for '{operation}' not found in ETAP User Guide",
                 "recommendation": "Consult ETAP support or additional documentation",
             }
