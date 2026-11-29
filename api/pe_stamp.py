@@ -133,6 +133,9 @@ class PEStamp:
         return record.verify(study_data)
 
 
+# REGISTERED-IDLE: Regulatory PE signature helpers (generate_pe_stamp, verify_pe_stamp,
+# create_pe_stamp, requires_stamp) retained for compliance workflows and tests
+# (docs/DEAD_CODE_REGISTER.md; C-02).
 def generate_pe_stamp(
     study_data: Any,
     engineer_name: str = DEFAULT_ENGINEER_NAME,

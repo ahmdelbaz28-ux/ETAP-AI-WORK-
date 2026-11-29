@@ -32,6 +32,16 @@ from api.telemetry import tracker
 logger = logging.getLogger(__name__)
 
 
+def _sync_cache_metric(entry_count: int) -> None:
+    """Propagate current cache occupancy to Prometheus metric without failing writes."""
+    try:
+        from core.metrics import set_cache_entries
+
+        set_cache_entries(int(entry_count))
+    except Exception:
+        pass
+
+
 @dataclass
 class CachedResult:
     """Represents a cached study or agent result."""
@@ -375,6 +385,7 @@ class SemanticCache:
             }
             if self.storage_path:
                 self._persist_to_disk()
+            _sync_cache_metric(len(self._entries))
 
     def get_stats(self) -> CacheStats:
         """Return cache hit rate, size, and similarity statistics."""
@@ -404,6 +415,7 @@ class SemanticCache:
             self._hits = 0
             self._misses = 0
             self._similarities.clear()
+            _sync_cache_metric(0)
             if self.storage_path and self.storage_path.exists():
                 try:
                     self.storage_path.unlink()

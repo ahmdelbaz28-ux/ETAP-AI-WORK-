@@ -34,7 +34,7 @@ import { Button } from "../ui/Button";
 import { cn } from "../../utils/helpers";
 
 export function EmergencyStopButton() {
-  const { active, activating, lastResult, error } = useChatStore((s) => s.emergencyStop);
+  const { active, activating, scope, lastResult, error } = useChatStore((s) => s.emergencyStop);
   const activate = useChatStore((s) => s.activateEmergencyStop);
   const checkStatus = useChatStore((s) => s.checkEmergencyStop);
   const abortStream = useChatStore((s) => s.abortStream);
@@ -96,6 +96,11 @@ export function EmergencyStopButton() {
           {active ? "Active" : "Emergency Stop"}
         </Button>
         {active && <Badge variant="danger" dot>Active</Badge>}
+        {active && (
+          <Badge variant="default" data-testid="emergency-stop-scope-badge">
+            {scope === "global" ? "Scope: Global" : "Scope: Session"}
+          </Badge>
+        )}
       </div>
 
       {activating && (

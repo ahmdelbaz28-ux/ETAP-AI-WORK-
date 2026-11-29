@@ -165,6 +165,7 @@ class CUAExecutor(BaseCUAExecutor):
         on_confirmation_request=None,
         context: str | None = None,
         mode: str = "control",
+        session_id: str | None = None,
     ) -> CUAExecutionResult:
         """Run the desktop CUA loop on Windows.
 
@@ -188,6 +189,7 @@ class CUAExecutor(BaseCUAExecutor):
             on_confirmation_request=on_confirmation_request,
             context=context,
             mode=mode,
+            **({"session_id": session_id} if session_id is not None else {}),
         )
 
     # ─── Platform-specific hooks ──────────────────────────────────────────

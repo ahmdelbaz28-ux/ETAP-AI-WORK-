@@ -237,6 +237,10 @@ async def send_welcome(email: str, user_name: str | None = None) -> EmailResult:
     )
 
 
+# REGISTERED-IDLE: Transactional email template dispatchers (send_email_verification,
+# send_login_alert, send_account_lockout, send_study_complete_email,
+# send_study_failed_email, send_role_change_email, send_critical_alert) retained for
+# Resend-configured production deployments (docs/DEAD_CODE_REGISTER.md; C-02).
 async def send_email_verification(
     email: str,
     verify_link: str,

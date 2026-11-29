@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { AlertTriangle, Bot, Save, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ContextHelpButton } from "../components/help/ContextHelpButton";
+import { VoiceDialectSettingsCard } from "./settings/VoiceDialectSettingsCard";
 import { Button, Card, CardHeader, Toggle } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
 import { API_BASE_URL } from "../lib/api-config";
@@ -378,6 +379,8 @@ export default function AISettingsPanel() {
           </Card>
         </motion.div>
       </div>
+
+      <VoiceDialectSettingsCard />
 
       {/* Unsaved changes indicator */}
       {hasChanges && (

@@ -12,11 +12,12 @@ from typing import Dict, Optional
 
 logger = logging.getLogger("api.health")
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from api._messages import ISO_8601_UTC_FMT
+from api.dependencies import CurrentUser, require_role
 from api.environment import get_environment, is_production_environment
 from api.shared_handlers import VERSION
 from core.bootstrap import (
@@ -314,11 +315,29 @@ async def platform_info(request: Request) -> Dict[str, object]:
         return public_payload
 
     # Authenticated: return full platform info
+    _integrations_status = "unknown"
+    try:
+        from integrations import health_check_all
+
+        _integrations_status = str(health_check_all().get("overall", "unknown"))
+    except Exception:
+        pass
+
+    _untraced_llm_calls = 0
+    try:
+        from integrations.langfuse_llm import get_untraced_llm_call_count
+
+        _untraced_llm_calls = int(get_untraced_llm_call_count())
+    except Exception:
+        pass
+
     return {
         **public_payload,
         "agent_count": AGENT_COUNT,
         "active_agents": sum(1 for a in AGENTS if a.get("status") == "active"),
         "beta_agents": sum(1 for a in AGENTS if a.get("status") == "beta"),
+        "integrations_status": _integrations_status,
+        "untraced_llm_calls": _untraced_llm_calls,
         "supported_standards": list(SUPPORTED_STANDARDS)
         if hasattr(SUPPORTED_STANDARDS, "__iter__")
         else SUPPORTED_STANDARDS,
@@ -423,3 +442,90 @@ async def prometheus_metrics() -> Response:
         content=generate_metrics(),
         media_type=get_metrics_content_type(),
     )
+
+
+
+class UIBuildDiagnosticsResponse(BaseModel):
+    """Build parity diagnostics comparing backend metadata vs compiled ui-dist (U-02)."""
+
+    backend_version: str
+    deploy_sha: str
+    ui_dist_present: bool
+    ui_dist_entry_file: Optional[str] = None
+    ui_dist_entry_hash: Optional[str] = None
+    ui_dist_fingerprint: Optional[str] = None
+    computed_ui_fingerprint: Optional[str] = None
+    in_sync: bool = False
+
+
+def _compute_ui_dist_diagnostics() -> UIBuildDiagnosticsResponse:
+    import hashlib
+    import re
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parent.parent
+    ui_dist_dir = repo_root / "ui-dist"
+    fp_path = repo_root / "UI_BUILD_FINGERPRINT"
+    recorded_fp = fp_path.read_text(encoding="utf-8").strip() if fp_path.exists() else None
+    deploy_sha = (
+        os.environ.get("DEPLOY_SHA")
+        or os.environ.get("GIT_SHA")
+        or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
+        or "local-dev"
+    )
+
+    index_path = ui_dist_dir / "index.html"
+    assets_dir = ui_dist_dir / "assets"
+    if not index_path.exists() or not assets_dir.exists():
+        return UIBuildDiagnosticsResponse(
+            backend_version=VERSION,
+            deploy_sha=deploy_sha,
+            ui_dist_present=False,
+            ui_dist_fingerprint=recorded_fp,
+            in_sync=False,
+        )
+
+    index_bytes = index_path.read_bytes()
+    index_text = index_bytes.decode("utf-8", errors="ignore")
+    m = re.search(r"/assets/(index-[^\"'>\s]+\.js)", index_text)
+    entry_file = m.group(1) if m else None
+    entry_hash: Optional[str] = None
+    if entry_file and (assets_dir / entry_file).exists():
+        entry_hash = hashlib.sha256((assets_dir / entry_file).read_bytes()).hexdigest()[:16]
+
+    index_hash = hashlib.sha256(index_bytes).hexdigest()
+    sorted_assets = sorted(f.name for f in assets_dir.iterdir() if f.is_file())
+    computed_fp = hashlib.sha256((index_hash + "\n" + "\n".join(sorted_assets)).encode("utf-8")).hexdigest()
+
+    return UIBuildDiagnosticsResponse(
+        backend_version=VERSION,
+        deploy_sha=deploy_sha,
+        ui_dist_present=True,
+        ui_dist_entry_file=entry_file,
+        ui_dist_entry_hash=entry_hash,
+        ui_dist_fingerprint=recorded_fp,
+        computed_ui_fingerprint=computed_fp,
+        in_sync=bool(recorded_fp) and recorded_fp == computed_fp,
+    )
+
+
+_UI_BUILD_VIEWER_ROLES = (
+    "viewer",
+    "operator",
+    "analyst",
+    "engineer",
+    "lead_engineer",
+    "checker",
+    "auditor",
+    "safety_officer",
+    "admin",
+)
+
+
+@router.get("/api/v1/diagnostics/ui-build", response_model=UIBuildDiagnosticsResponse)
+async def ui_build_diagnostics(
+    current_user: CurrentUser = Depends(require_role(*_UI_BUILD_VIEWER_ROLES)),  # noqa: B008
+) -> UIBuildDiagnosticsResponse:
+    """Return UI bundle fingerprint & entry bundle hash parity metadata (U-02, viewer+ via RBAC)."""
+    _ = current_user
+    return _compute_ui_dist_diagnostics()

@@ -542,6 +542,7 @@ async def init_db() -> None:
     import api.auth  # noqa: F401  - registers User model
     import api.components  # noqa: F401  - registers Component model
     import api.export  # noqa: F401  - registers ExportHistory model
+    import api.kill_switch_store  # noqa: F401  - registers KillSwitchState model (V-04)
     import api.models.solver_parameters  # noqa: F401  - registers ProjectSolverParameters model
     import api.notification_config  # noqa: F401  - registers NotificationConfig & WebhookConfig models
     import api.notifications  # noqa: F401  - registers Notification model

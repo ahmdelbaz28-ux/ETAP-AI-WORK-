@@ -40,6 +40,13 @@ class HostValidationMiddleware:
 
 _HSTS_MAX_AGE = os.environ.get("HSTS_MAX_AGE", "31536000")
 _X_FRAME_OPTIONS = os.environ.get("X_FRAME_OPTIONS", "SAMEORIGIN")
+_DEFAULT_PERMISSIONS_POLICY = "geolocation=(), microphone=(self), camera=()"
+
+
+def _get_permissions_policy() -> str:
+    """Return configured Permissions-Policy, allowing mic on same-origin for voice control."""
+    override = os.environ.get("PERMISSIONS_POLICY_OVERRIDE", "").strip()
+    return override if override else _DEFAULT_PERMISSIONS_POLICY
 
 
 class SecurityHeadersMiddleware:
@@ -99,7 +106,7 @@ class SecurityHeadersMiddleware:
                 if "x-frame-options" not in headers:
                     headers["X-Frame-Options"] = _X_FRAME_OPTIONS
                 if "permissions-policy" not in headers:
-                    headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+                    headers["Permissions-Policy"] = _get_permissions_policy()
                 if "referrer-policy" not in headers:
                     headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
                 if "content-security-policy" not in headers:

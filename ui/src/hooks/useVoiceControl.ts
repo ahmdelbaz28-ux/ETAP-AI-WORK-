@@ -12,7 +12,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
+import { API_BASE_URL } from "../lib/api-config";
+import { containsPhrase, isNegatedUtterance, normalizeArabic } from "../lib/arabicText";
 import { toast } from "../lib/toast";
+import { getAuthToken } from "../lib/tokenStorage";
+import { GENERATED_VOICE_COMMANDS, VOICE_DISTRACTORS } from "../lib/voiceLexicon";
+import { getSavedVoiceDialect, resolveVoiceLocaleWithFallback } from "../lib/voicePreferences";
 
 // Web Speech API interfaces
 export interface SpeechRecognitionAlternative {
@@ -62,16 +67,44 @@ export interface ElectricalVoiceCommand {
   readonly type: string;
   readonly commandText: string;
   readonly description: string;
+  readonly matchedPhrase?: string;
 }
+
+export type VoiceCommandMatchResult =
+  | { readonly status: "matched"; readonly command: ElectricalVoiceCommand }
+  | {
+      readonly status: "ambiguous";
+      readonly suggestions: readonly ElectricalVoiceCommand[];
+      readonly matchedPhrases: readonly string[];
+    }
+  | { readonly status: "none" };
 
 export interface VoiceControlOptions {
   readonly onCommand?: (command: ElectricalVoiceCommand, transcript: string) => void;
+  readonly onAmbiguousCommand?: (
+    suggestions: readonly ElectricalVoiceCommand[],
+    transcript: string,
+  ) => void;
   readonly onTranscript?: (transcript: string) => void;
   readonly onInterim?: (interim: string) => void;
   readonly onError?: (error: string) => void;
   readonly lang?: string;
   readonly continuous?: boolean;
   readonly interimResults?: boolean;
+}
+
+export interface ServerAsrStatus {
+  readonly enabled: boolean;
+  readonly provider: string;
+  readonly max_size_bytes?: number;
+}
+
+export interface ServerTranscriptionResult {
+  readonly transcript: string;
+  readonly sanitized_text: string;
+  readonly normalized_text: string;
+  readonly detected_intent?: string | null;
+  readonly matched_phrase?: string | null;
 }
 
 export interface VoiceControlReturn {
@@ -82,10 +115,20 @@ export interface VoiceControlReturn {
   readonly transcript: string;
   readonly interimTranscript: string;
   readonly audioBlob: Blob | null;
+  readonly ambiguousSuggestions: readonly ElectricalVoiceCommand[];
+  readonly lastError: string | null;
+  readonly activeLocale: string;
+  readonly fallbackChain: readonly string[];
+  readonly serverAsrEnabled: boolean;
+  readonly asrStatus: "unknown" | "enabled" | "disabled";
+  readonly isTranscribing: boolean;
   readonly startListening: () => void;
   readonly stopListening: () => void;
   readonly startRecording: () => Promise<void>;
   readonly stopRecording: () => Promise<Blob | null>;
+  readonly checkServerAsrStatus: () => Promise<ServerAsrStatus>;
+  readonly uploadAudioForTranscription: (blob: Blob) => Promise<ServerTranscriptionResult | null>;
+  readonly stopRecordingAndTranscribe: () => Promise<string | null>;
   readonly clearTranscript: () => void;
 }
 
@@ -103,145 +146,233 @@ export function sanitizeVoiceInput(raw: string): string {
 }
 
 /**
- * Resolves standard speech recognition locale code based on i18n language.
+ * Best-effort server-side prompt-injection sanitization for recognized voice text
+ * (V-07 / Gate G.3). Sends ONLY plain text JSON to POST /api/v1/audio/sanitize —
+ * audio blobs NEVER leave the browser (Gate G.2).
  */
-export function resolveSpeechLocale(lang?: string): string {
-  const current = (lang || i18n.language || "en").toLowerCase();
-  return current.startsWith("ar") ? "ar-EG" : "en-US";
+export async function sanitizeTranscriptWithServer(rawText: string): Promise<string> {
+  const localClean = sanitizeVoiceInput(rawText);
+  if (!localClean) return "";
+  const token = getAuthToken();
+  if (!token || typeof fetch !== "function") {
+    return localClean;
+  }
+  try {
+    let csrfToken = "";
+    try {
+      const csrfResp = await fetch(`${API_BASE_URL}/api/v1/csrf/token`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (csrfResp.ok) {
+        const csrfJson = (await csrfResp.json()) as { csrf_token?: string; token?: string };
+        csrfToken = csrfJson.csrf_token || csrfJson.token || "";
+      }
+    } catch {
+      /* fail open on optional csrf preflight */
+    }
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+    if (csrfToken) {
+      headers["X-CSRF-Token"] = csrfToken;
+    }
+    const resp = await fetch(`${API_BASE_URL}/api/v1/audio/sanitize`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ text: localClean }),
+    });
+    if (!resp.ok) {
+      return localClean;
+    }
+    const data = (await resp.json()) as { sanitized_text?: string };
+    return typeof data.sanitized_text === "string" && data.sanitized_text.trim()
+      ? data.sanitized_text
+      : localClean;
+  } catch {
+    return localClean;
+  }
+}
+
+/**
+ * Resolves speech recognition locale code from user dialect preference + i18n language (VG-04).
+ */
+export function resolveSpeechLocale(lang?: string, preferredDialect?: string): string {
+  const current = (lang ?? i18n.language ?? "en").trim();
+  return resolveVoiceLocaleWithFallback(current, preferredDialect).primary;
+}
+
+/**
+ * Returns the ordered BCP-47 fallback chain (selected -> ar-SA -> ar-EG -> ar) for SpeechRecognition.
+ */
+export function getVoiceFallbackChain(lang?: string, preferredDialect?: string): readonly string[] {
+  const current = (lang ?? i18n.language ?? "en").trim();
+  return resolveVoiceLocaleWithFallback(current, preferredDialect).fallbackChain;
+}
+
+export interface VoiceCommandSpec {
+  readonly type: string;
+  readonly commandText: string;
+  readonly description: string;
+  readonly phrases: readonly string[];
+  readonly priority?: number;
+  readonly safetyOverride?: boolean;
+}
+
+/**
+ * Shared Arabic/English normalization delegating to ``normalizeArabic`` (VG-01).
+ */
+export function normalizeArabicVoiceText(input: string): string {
+  return normalizeArabic(input);
+}
+
+export const ELECTRICAL_VOICE_COMMANDS: readonly VoiceCommandSpec[] = GENERATED_VOICE_COMMANDS;
+
+const VOICE_DISTRACTOR_SET = new Set<string>(
+  VOICE_DISTRACTORS.map((d) => normalizeArabic(d)).filter(Boolean),
+);
+
+interface MatchedPhraseSpan {
+  readonly spec: VoiceCommandSpec;
+  readonly rawPhrase: string;
+  readonly normPhrase: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function findNormalizedPhraseSpans(normalizedText: string, normPhrase: string): Array<[number, number]> {
+  if (!normalizedText || !normPhrase || !containsPhrase(normalizedText, normPhrase)) {
+    return [];
+  }
+  const escaped = escapeRegExp(normPhrase).replace(/\s+/g, "\\s+");
+  const hasArabic = /[\u0600-\u06FF]/.test(normPhrase);
+  const pattern =
+    hasArabic && normPhrase.length >= 4
+      ? new RegExp(`(?:^|\\s)((?:[وفب](?:ال)?|ال)?${escaped})(?=\\s|$)`, "gu")
+      : new RegExp(`(?:^|\\s)(${escaped})(?=\\s|$)`, "gu");
+
+  const spans: Array<[number, number]> = [];
+  let match = pattern.exec(normalizedText);
+  while (match !== null) {
+    const leadingLen = match[0].length - match[1].length;
+    const start = match.index + leadingLen;
+    const end = start + match[1].length;
+    spans.push([start, end]);
+    match = pattern.exec(normalizedText);
+  }
+  return spans;
+}
+
+/**
+ * Matches domain-specific electrical power engineering voice commands with
+ * VG-01 Arabic normalization, VG-02 lexicon ranking (longest match first, then priority),
+ * distraction/negation filtering, and ambiguity reporting.
+ */
+export function resolveElectricalVoiceCommand(cleanText: string): VoiceCommandMatchResult {
+  const normalized = normalizeArabicVoiceText(cleanText);
+  if (!normalized || VOICE_DISTRACTOR_SET.has(normalized) || isNegatedUtterance(normalized)) {
+    return { status: "none" };
+  }
+
+  const allMatches: MatchedPhraseSpan[] = [];
+  for (const spec of ELECTRICAL_VOICE_COMMANDS) {
+    for (const rawPhrase of spec.phrases) {
+      const normPhrase = normalizeArabicVoiceText(rawPhrase);
+      if (!normPhrase) continue;
+      for (const [start, end] of findNormalizedPhraseSpans(normalized, normPhrase)) {
+        allMatches.push({
+          spec,
+          rawPhrase,
+          normPhrase,
+          start,
+          end,
+        });
+      }
+    }
+  }
+
+  if (allMatches.length === 0) {
+    return { status: "none" };
+  }
+
+  // Sort longest phrase first; then non-emergency priority first (EMERGENCY_STOP priority=1)
+  allMatches.sort(
+    (a, b) =>
+      b.normPhrase.length - a.normPhrase.length ||
+      (b.spec.priority ?? 10) - (a.spec.priority ?? 10),
+  );
+
+  // Drop shorter spans strictly contained inside an already-kept longer span
+  const kept: MatchedPhraseSpan[] = [];
+  for (const candidate of allMatches) {
+    const containedInLonger = kept.some(
+      (longer) => candidate.start >= longer.start && candidate.end <= longer.end,
+    );
+    if (!containedInLonger) {
+      kept.push(candidate);
+    }
+  }
+
+  // Safety override when an explicit emergency-stop phrase matched unambiguously
+  const emergencyMatch = kept.find((m) => m.spec.safetyOverride);
+  if (emergencyMatch) {
+    return {
+      status: "matched",
+      command: {
+        type: emergencyMatch.spec.type,
+        commandText: emergencyMatch.spec.commandText,
+        description: emergencyMatch.spec.description,
+        matchedPhrase: emergencyMatch.rawPhrase,
+      },
+    };
+  }
+
+  // Deduplicate by command type preserving longest-matched + priority ordering
+  const bestByType = new Map<string, MatchedPhraseSpan>();
+  for (const m of kept) {
+    if (!bestByType.has(m.spec.type)) {
+      bestByType.set(m.spec.type, m);
+    }
+  }
+
+  const uniqueMatches = Array.from(bestByType.values());
+  if (uniqueMatches.length === 1) {
+    const winner = uniqueMatches[0];
+    return {
+      status: "matched",
+      command: {
+        type: winner.spec.type,
+        commandText: winner.spec.commandText,
+        description: winner.spec.description,
+        matchedPhrase: winner.rawPhrase,
+      },
+    };
+  }
+
+  return {
+    status: "ambiguous",
+    suggestions: uniqueMatches.map((m) => ({
+      type: m.spec.type,
+      commandText: m.spec.commandText,
+      description: m.spec.description,
+      matchedPhrase: m.rawPhrase,
+    })),
+    matchedPhrases: uniqueMatches.map((m) => m.rawPhrase),
+  };
 }
 
 /**
  * Matches domain-specific electrical power engineering voice commands
- * in both Arabic and English.
+ * in both Arabic and English. Returns null when no command matches or when
+ * multiple distinct intents conflict (never guesses).
  */
 export function matchElectricalVoiceCommand(cleanText: string): ElectricalVoiceCommand | null {
-  const lower = cleanText.toLowerCase();
-
-  // Load Flow (IEEE 3002.7)
-  if (
-    lower.includes("load flow") ||
-    lower.includes("سريان الحمل") ||
-    lower.includes("تدفق الحمل") ||
-    lower.includes("احسب سريان") ||
-    lower.includes("تحليل سريان")
-  ) {
-    return {
-      type: "LOAD_FLOW",
-      commandText: "/flow",
-      description: "Run Newton-Raphson Load Flow (IEEE 3002.7)",
-    };
-  }
-
-  // Short Circuit (IEC 60909)
-  if (
-    lower.includes("short circuit") ||
-    lower.includes("fault") ||
-    lower.includes("تيار القصر") ||
-    lower.includes("قصر الدائرة") ||
-    lower.includes("احسب القصر") ||
-    lower.includes("حساب القصر") ||
-    lower.includes("عطل")
-  ) {
-    return {
-      type: "SHORT_CIRCUIT",
-      commandText: "/fault",
-      description: "Calculate short-circuit fault currents (IEC 60909)",
-    };
-  }
-
-  // Arc Flash (IEEE 1584)
-  if (
-    lower.includes("arc flash") ||
-    lower.includes("arc-flash") ||
-    lower.includes("وميض القوس") ||
-    lower.includes("قوس كهربائي") ||
-    lower.includes("حساب وميض")
-  ) {
-    return {
-      type: "ARC_FLASH",
-      commandText: "/arc-flash",
-      description: "Run IEEE 1584 Arc Flash Incident Energy & PPE assessment",
-    };
-  }
-
-  // Relay / Protection Coordination (IEC 60255)
-  if (
-    lower.includes("coordination") ||
-    lower.includes("protection") ||
-    lower.includes("relay") ||
-    lower.includes("تنسيق الوقاية") ||
-    lower.includes("أجهزة الوقاية") ||
-    lower.includes("منحنى التنسيق") ||
-    lower.includes("ريليه")
-  ) {
-    return {
-      type: "PROTECTION_COORDINATION",
-      commandText: "/coordination",
-      description: "Verify relay time-current curve coordination (IEC 60255)",
-    };
-  }
-
-  // Motor Starting (IEEE 399)
-  if (
-    lower.includes("motor start") ||
-    lower.includes("motor-start") ||
-    lower.includes("بدء المحرك") ||
-    lower.includes("إقلاع المحرك") ||
-    lower.includes("محرك")
-  ) {
-    return {
-      type: "MOTOR_STARTING",
-      commandText: "/motor-start",
-      description: "Simulate dynamic motor starting & voltage dip (IEEE 399)",
-    };
-  }
-
-  // Export / Reports
-  if (
-    lower.includes("export report") ||
-    lower.includes("تصدير التقرير") ||
-    lower.includes("تقرير بي دي اف") ||
-    lower.includes("export pdf")
-  ) {
-    return {
-      type: "EXPORT",
-      commandText: "/export pdf",
-      description: "Export calculation reports in PDF, Excel, CSV, or JSON",
-    };
-  }
-
-  // Draw SLD / CAD
-  if (
-    lower.includes("draw sld") ||
-    lower.includes("single line") ||
-    lower.includes("مخطط أحادي") ||
-    lower.includes("رسم شبكة") ||
-    lower.includes("لوحة أوتوكاد")
-  ) {
-    return {
-      type: "DRAW_SLD",
-      commandText: "/export dxf",
-      description: "Generate Single-Line Diagram DXF export",
-    };
-  }
-
-  // Emergency Stop
-  if (
-    lower.includes("emergency stop") ||
-    lower.includes("stop all") ||
-    lower.includes("halt") ||
-    lower.includes("إيقاف الطوارئ") ||
-    lower.includes("طوارئ") ||
-    lower.includes("وقف فوري")
-  ) {
-    return {
-      type: "EMERGENCY_STOP",
-      commandText: "EMERGENCY_STOP",
-      description: "Trigger system-wide emergency stop safeguard",
-    };
-  }
-
-  return null;
+  const res = resolveElectricalVoiceCommand(cleanText);
+  return res.status === "matched" ? res.command : null;
 }
 
 function handleSpeechError(err: string, onError?: (error: string) => void) {
@@ -278,12 +409,25 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
   const [transcript, setTranscript] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [ambiguousSuggestions, setAmbiguousSuggestions] = useState<
+    readonly ElectricalVoiceCommand[]
+  >([]);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const initialLocaleInfo = resolveVoiceLocaleWithFallback(options?.lang ?? i18n.language);
+  const [activeLocale, setActiveLocale] = useState<string>(initialLocaleInfo.primary);
+  const [fallbackChain, setFallbackChain] = useState<readonly string[]>(initialLocaleInfo.fallbackChain);
+  const [asrStatus, setAsrStatus] = useState<"unknown" | "enabled" | "disabled">("unknown");
+  const [isTranscribing, setIsTranscribing] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fallbackIndexRef = useRef<number>(0);
+  const fallbackChainRef = useRef<readonly string[]>(initialLocaleInfo.fallbackChain);
+  const sessionHadFinalRef = useRef<boolean>(false);
+  const sessionMatchedRef = useRef<boolean>(false);
   const optionsRef = useRef<VoiceControlOptions | undefined>(options);
 
   useEffect(() => {
@@ -336,10 +480,18 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     const rec = new SpeechRecognitionCtor();
       rec.continuous = options?.continuous ?? false;
       rec.interimResults = options?.interimResults ?? true;
-      rec.lang = resolveSpeechLocale(options?.lang);
+      const initialLocale = resolveVoiceLocaleWithFallback(options?.lang ?? i18n.language);
+      fallbackChainRef.current = initialLocale.fallbackChain;
+      fallbackIndexRef.current = 0;
+      setFallbackChain(initialLocale.fallbackChain);
+      setActiveLocale(initialLocale.primary);
+      rec.lang = initialLocale.primary;
 
       rec.onstart = () => {
+        sessionHadFinalRef.current = false;
+        sessionMatchedRef.current = false;
         setIsListening(true);
+        setLastError(null);
       };
 
       rec.onresult = (event: SpeechRecognitionEvent) => {
@@ -367,39 +519,88 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
 
         if (finalTranscript) {
           const cleanFinal = sanitizeVoiceInput(finalTranscript);
+          sessionHadFinalRef.current = true;
           setTranscript(cleanFinal);
           setInterimTranscript("");
           optionsRef.current?.onTranscript?.(cleanFinal);
 
-          const matchedCmd = matchElectricalVoiceCommand(cleanFinal);
-          if (matchedCmd) {
-            optionsRef.current?.onCommand?.(matchedCmd, cleanFinal);
+          const resolved = resolveElectricalVoiceCommand(cleanFinal);
+          if (resolved.status === "matched") {
+            sessionMatchedRef.current = true;
+            setAmbiguousSuggestions([]);
+            optionsRef.current?.onCommand?.(resolved.command, cleanFinal);
+          } else if (resolved.status === "ambiguous") {
+            sessionMatchedRef.current = true;
+            setAmbiguousSuggestions(resolved.suggestions);
+            optionsRef.current?.onAmbiguousCommand?.(resolved.suggestions, cleanFinal);
+          } else {
+            setAmbiguousSuggestions([]);
           }
         }
       };
 
       rec.onerror = (event: SpeechRecognitionErrorEvent) => {
         const err = event.error;
+        if (err === "language-not-supported") {
+          const nextIdx = fallbackIndexRef.current + 1;
+          const chain = fallbackChainRef.current;
+          if (nextIdx < chain.length) {
+            const nextLocale = chain[nextIdx];
+            fallbackIndexRef.current = nextIdx;
+            setActiveLocale(nextLocale);
+            rec.lang = nextLocale;
+            try {
+              rec.start();
+              setIsListening(true);
+              setLastError(null);
+              return;
+            } catch {
+              // Fall through to error handling if immediate fallback restart fails
+            }
+          }
+        }
         setIsListening(false);
+        setLastError(err);
         handleSpeechError(err, optionsRef.current?.onError);
       };
 
       rec.onend = () => {
         setIsListening(false);
+        if (sessionHadFinalRef.current && !sessionMatchedRef.current) {
+          toast.info(
+            i18n.t(
+              "voiceInput.noCommandMatch",
+              "No direct voice command matched — text kept for chat input.",
+            ),
+          );
+        }
+        sessionHadFinalRef.current = false;
+        sessionMatchedRef.current = false;
       };
 
       recognitionRef.current = rec;
 
-      const handleLanguageChanged = (newLang: string) => {
+      const syncLocaleFromPreference = (newLang?: string) => {
+        const nextInfo = resolveVoiceLocaleWithFallback(
+          newLang ?? optionsRef.current?.lang ?? i18n.language,
+          getSavedVoiceDialect(),
+        );
+        fallbackChainRef.current = nextInfo.fallbackChain;
+        fallbackIndexRef.current = 0;
+        setFallbackChain(nextInfo.fallbackChain);
+        setActiveLocale(nextInfo.primary);
         if (recognitionRef.current) {
-          recognitionRef.current.lang = resolveSpeechLocale(newLang);
+          recognitionRef.current.lang = nextInfo.primary;
         }
       };
 
-      i18n.on("languageChanged", handleLanguageChanged);
+      const handleDialectChanged = () => syncLocaleFromPreference();
+      i18n.on("languageChanged", syncLocaleFromPreference);
+      window.addEventListener("etap:voice-dialect-changed", handleDialectChanged);
 
       return () => {
-        i18n.off("languageChanged", handleLanguageChanged);
+        i18n.off("languageChanged", syncLocaleFromPreference);
+        window.removeEventListener("etap:voice-dialect-changed", handleDialectChanged);
         if (restartTimerRef.current) {
           clearTimeout(restartTimerRef.current);
           restartTimerRef.current = null;
@@ -434,6 +635,8 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
   const startListening = useCallback(() => {
     const recognition = recognitionRef.current;
     if (!recognition) {
+      setLastError("not-supported");
+      optionsRef.current?.onError?.("not-supported");
       const notSupportedMsg = i18n.t(
         "voiceInput.notSupported",
         "Speech recognition is not supported in this browser. Please use Chrome or Edge."
@@ -443,7 +646,12 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     }
 
     try {
-      recognition.lang = resolveSpeechLocale(optionsRef.current?.lang);
+      const nextInfo = resolveVoiceLocaleWithFallback(optionsRef.current?.lang ?? i18n.language);
+      fallbackChainRef.current = nextInfo.fallbackChain;
+      fallbackIndexRef.current = 0;
+      setFallbackChain(nextInfo.fallbackChain);
+      setActiveLocale(nextInfo.primary);
+      recognition.lang = nextInfo.primary;
       recognition.start();
       setIsListening(true);
     } catch {
@@ -558,10 +766,154 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     });
   }, []);
 
+  const checkServerAsrStatus = useCallback(async (): Promise<ServerAsrStatus> => {
+    const token = getAuthToken();
+    if (!token) {
+      setAsrStatus("disabled");
+      return { enabled: false, provider: "disabled" };
+    }
+    try {
+      const resp = await fetch(`${API_BASE_URL}/api/v1/audio/transcribe/status`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) {
+        setAsrStatus("disabled");
+        return { enabled: false, provider: "disabled" };
+      }
+      const data = (await resp.json()) as Partial<ServerAsrStatus>;
+      const enabled = Boolean(data.enabled);
+      setAsrStatus(enabled ? "enabled" : "disabled");
+      return {
+        enabled,
+        provider: typeof data.provider === "string" ? data.provider : enabled ? "unknown" : "disabled",
+        max_size_bytes: data.max_size_bytes,
+      };
+    } catch {
+      setAsrStatus("disabled");
+      return { enabled: false, provider: "disabled" };
+    }
+  }, []);
+
+  const uploadAudioForTranscription = useCallback(
+    async (blob: Blob): Promise<ServerTranscriptionResult | null> => {
+      const token = getAuthToken();
+      if (!token) {
+        setAsrStatus("disabled");
+        return null;
+      }
+      setIsTranscribing(true);
+      try {
+        const localeInfo = resolveVoiceLocaleWithFallback(
+          optionsRef.current?.lang ?? i18n.language,
+        );
+        const form = new FormData();
+        const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("wav") ? "wav" : "webm";
+        form.append("file", blob, `voice-command.${ext}`);
+        form.append("language", localeInfo.primary.split("-", 1)[0] || "ar");
+        form.append("dialect", getSavedVoiceDialect());
+
+        const resp = await fetch(`${API_BASE_URL}/api/v1/audio/transcribe`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
+        });
+        if (resp.status === 503) {
+          setAsrStatus("disabled");
+          toast.info(
+            i18n.t(
+              "voiceInput.serverAsrDisabled",
+              "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+            ),
+          );
+          return null;
+        }
+        if (!resp.ok) {
+          toast.error(i18n.t("voiceInput.recognitionFailed", "Voice recognition failed"));
+          return null;
+        }
+        const data = (await resp.json()) as ServerTranscriptionResult;
+        const cleanFinal = sanitizeVoiceInput(data.sanitized_text || data.transcript || "");
+        if (cleanFinal) {
+          setAsrStatus("enabled");
+          setTranscript(cleanFinal);
+          optionsRef.current?.onTranscript?.(cleanFinal);
+          const resolved = resolveElectricalVoiceCommand(cleanFinal);
+          if (resolved.status === "matched") {
+            setAmbiguousSuggestions([]);
+            optionsRef.current?.onCommand?.(resolved.command, cleanFinal);
+          } else if (resolved.status === "ambiguous") {
+            setAmbiguousSuggestions(resolved.suggestions);
+            optionsRef.current?.onAmbiguousCommand?.(resolved.suggestions, cleanFinal);
+          } else {
+            setAmbiguousSuggestions([]);
+          }
+        }
+        return data;
+      } catch {
+        toast.error(i18n.t("voiceInput.networkError", "Speech recognition network error."));
+        return null;
+      } finally {
+        setIsTranscribing(false);
+      }
+    },
+    [],
+  );
+
+  const stopRecordingAndTranscribe = useCallback(async (): Promise<string | null> => {
+    const capturedBlob: Blob | null = await new Promise((resolve) => {
+      const recorder = mediaRecorderRef.current;
+      if (!recorder || recorder.state === "inactive") {
+        audioChunksRef.current = [];
+        setAudioBlob(null);
+        setIsRecording(false);
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        resolve(null);
+        return;
+      }
+
+      recorder.onstop = () => {
+        const chunks = audioChunksRef.current;
+        const mimeType = recorder.mimeType || "audio/webm";
+        const assembled = chunks.length > 0 ? new Blob(chunks, { type: mimeType }) : null;
+        audioChunksRef.current = [];
+        setAudioBlob(null);
+        setIsRecording(false);
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+        }
+        resolve(assembled);
+      };
+
+      recorder.stop();
+    });
+
+    if (!capturedBlob) {
+      return null;
+    }
+    const statusInfo = await checkServerAsrStatus();
+    if (!statusInfo.enabled) {
+      toast.info(
+        i18n.t(
+          "voiceInput.serverAsrDisabled",
+          "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+        ),
+      );
+      return null;
+    }
+    const res = await uploadAudioForTranscription(capturedBlob);
+    return res?.sanitized_text ?? null;
+  }, [checkServerAsrStatus, uploadAudioForTranscription]);
+
   const clearTranscript = useCallback(() => {
     setTranscript("");
     setInterimTranscript("");
     setAudioBlob(null);
+    setAmbiguousSuggestions([]);
+    setLastError(null);
   }, []);
 
   return {
@@ -572,10 +924,20 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     transcript,
     interimTranscript,
     audioBlob,
+    ambiguousSuggestions,
+    lastError,
+    activeLocale,
+    fallbackChain,
+    serverAsrEnabled: asrStatus === "enabled",
+    asrStatus,
+    isTranscribing,
     startListening,
     stopListening,
     startRecording,
     stopRecording,
+    checkServerAsrStatus,
+    uploadAudioForTranscription,
+    stopRecordingAndTranscribe,
     clearTranscript,
   };
 }

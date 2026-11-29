@@ -253,6 +253,10 @@ def get_tracer() -> trace.Tracer:
 
 # ---------------------------------------------------------------------------
 # Span creation helpers
+# REGISTERED-IDLE: extract_context, inject_traceparent, get_current_trace_id,
+# and log_canonical_execution are retained OpenTelemetry instrumentation helpers
+# governed by docs/DEAD_CODE_REGISTER.md (C-02).
+# (create_span and record_canonical_execution_attributes are CONNECTED via services/study_executor.py.)
 # ---------------------------------------------------------------------------
 
 

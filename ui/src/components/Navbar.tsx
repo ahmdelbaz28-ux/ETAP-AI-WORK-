@@ -25,8 +25,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { markAllNotificationsRead } from "../lib/api";
 import { enterChatFirst } from "../lib/chat-first-ui";
-import { clearAuthTokens } from "../lib/tokenStorage";
+import { clearAuthTokens, getAuthToken } from "../lib/tokenStorage";
 import { useAppStore } from "../store";
 import { cn } from "../utils/helpers";
 import { BrandLogo } from "./BrandLogo";
@@ -180,6 +181,9 @@ export function Navbar() {
 
   const markAllRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (getAuthToken()) {
+      void markAllNotificationsRead().catch(() => undefined);
+    }
   };
 
   const dismissNotification = (id: string) => {

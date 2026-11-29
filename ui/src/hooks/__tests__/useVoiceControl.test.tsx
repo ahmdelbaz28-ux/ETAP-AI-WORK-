@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmergencyStopButton } from "../../components/chat/EmergencyStopButton";
 import { useChatStore, _resetWsStateForTesting } from "../../store/chatStore";
 import {
+  ELECTRICAL_VOICE_COMMANDS,
   matchElectricalVoiceCommand,
+  normalizeArabicVoiceText,
+  resolveElectricalVoiceCommand,
   resolveSpeechLocale,
   sanitizeVoiceInput,
   useVoiceControl,
@@ -36,14 +39,18 @@ describe("useVoiceControl - Unit Tests", () => {
     });
   });
 
-  describe("resolveSpeechLocale", () => {
-    it("resolves Arabic dialects to ar-EG", () => {
-      expect(resolveSpeechLocale("ar")).toBe("ar-EG");
+  describe("resolveSpeechLocale (VG-04 dynamic dialect + fallback chain)", () => {
+    it("respects explicit Gulf/Arabic BCP-47 locales instead of hardcoding ar-EG", () => {
+      localStorage.removeItem("etap_voice_dialect");
+      expect(resolveSpeechLocale("ar-SA")).toBe("ar-SA");
+      expect(resolveSpeechLocale("ar-AE")).toBe("ar-AE");
+      expect(resolveSpeechLocale("ar-KW")).toBe("ar-KW");
       expect(resolveSpeechLocale("ar-EG")).toBe("ar-EG");
-      expect(resolveSpeechLocale("ar-SA")).toBe("ar-EG");
+      expect(resolveSpeechLocale("ar")).toBe("ar-SA");
     });
 
-    it("resolves English and other dialects to en-US", () => {
+    it("resolves English and other non-Arabic dialects to en-US", () => {
+      localStorage.removeItem("etap_voice_dialect");
       expect(resolveSpeechLocale("en")).toBe("en-US");
       expect(resolveSpeechLocale("en-US")).toBe("en-US");
       expect(resolveSpeechLocale("en-GB")).toBe("en-US");
@@ -129,6 +136,126 @@ describe("useVoiceControl - Unit Tests", () => {
     it("returns null for non-command conversational text", () => {
       expect(matchElectricalVoiceCommand("hello how are you today")).toBeNull();
       expect(matchElectricalVoiceCommand("صباح الخير يا مهندس")).toBeNull();
+    });
+  });
+
+  describe("V-05 Declarative parser, Arabic normalization & ambiguity handling", () => {
+    it("declares all 8 canonical voice command categories", () => {
+      expect(ELECTRICAL_VOICE_COMMANDS.length).toBeGreaterThanOrEqual(8);
+    });
+
+    it("normalizes tashkeel, tatweel, hamza-alef, and teh marbuta", () => {
+      expect(normalizeArabicVoiceText("تَدَفُّقُ الحِمْلِ")).toBe("تدفق الحمل");
+      expect(normalizeArabicVoiceText("إيقافُ الطَّوَارِئ")).toBe("ايقاف الطوارئ");
+      expect(normalizeArabicVoiceText("سـريـان الـحـمل")).toBe("سريان الحمل");
+      expect(normalizeArabicVoiceText("قصر الدائرة")).toBe("قصر الدائره");
+    });
+
+    it.each([
+      ["تَدَفُّقُ الحِمْلِ على المغذي", "LOAD_FLOW", "/flow"],
+      ["سـريـان الحمل للشبكة", "LOAD_FLOW", "/flow"],
+      ["run power flow case B", "LOAD_FLOW", "/flow"],
+      ["قصر الدائره الثلاثي", "SHORT_CIRCUIT", "/fault"],
+      ["حساب fault current عند المحطة", "SHORT_CIRCUIT", "/fault"],
+      ["حساب وميض القوس الكهربائي", "ARC_FLASH", "/arc-flash"],
+      ["اجهزة الوقاية وتنسيق الريليه", "PROTECTION_COORDINATION", "/coordination"],
+      ["اقلاع المحرك الرئيسي", "MOTOR_STARTING", "/motor-start"],
+      ["simulate motor starting transient", "MOTOR_STARTING", "/motor-start"],
+      ["تصدير التقرير بصيغة pdf", "EXPORT", "/export pdf"],
+      ["export pdf study summary", "EXPORT", "/export pdf"],
+      ["مخطط احادي للمحطة", "DRAW_SLD", "/export dxf"],
+      ["لوحة اوتوكاد جديدة", "DRAW_SLD", "/export dxf"],
+      ["ايقاف الطوارئ فورا", "EMERGENCY_STOP", "EMERGENCY_STOP"],
+      ["halt everything right now", "EMERGENCY_STOP", "EMERGENCY_STOP"],
+    ])("matches normalized Arabic/English utterance %j → %s", (utterance, expectedType, expectedCmd) => {
+      const resolved = resolveElectricalVoiceCommand(utterance);
+      expect(resolved.status).toBe("matched");
+      if (resolved.status === "matched") {
+        expect(resolved.command.type).toBe(expectedType);
+        expect(resolved.command.commandText).toBe(expectedCmd);
+      }
+      expect(matchElectricalVoiceCommand(utterance)?.type).toBe(expectedType);
+    });
+
+    it("avoids false substring triggers inside unrelated words like asphalt", () => {
+      expect(resolveElectricalVoiceCommand("inspect the asphalt substation yard").status).toBe("none");
+      expect(matchElectricalVoiceCommand("inspect the asphalt substation yard")).toBeNull();
+    });
+
+    it("returns ambiguous with ordered suggestions and does not guess on multi-intent utterances", () => {
+      const pairs = [
+        "run load flow and short circuit together",
+        "سريان الحمل وتيار القصر",
+        "arc flash and export pdf",
+        "draw sld then motor start check",
+        "حساب القصر في المحرك",
+      ];
+      for (const text of pairs) {
+        const res = resolveElectricalVoiceCommand(text);
+        expect(res.status).toBe("ambiguous");
+        if (res.status === "ambiguous") {
+          expect(res.suggestions.length).toBeGreaterThanOrEqual(2);
+          // Longest matched phrase appears first
+          expect((res.suggestions[0].matchedPhrase ?? "").length).toBeGreaterThanOrEqual(
+            (res.suggestions[1].matchedPhrase ?? "").length,
+          );
+        }
+        // matchElectricalVoiceCommand must return null rather than silently picking one
+        expect(matchElectricalVoiceCommand(text)).toBeNull();
+      }
+    });
+
+    it("prioritizes EMERGENCY_STOP over any concurrent non-emergency phrase", () => {
+      const res = resolveElectricalVoiceCommand("emergency stop load flow study");
+      expect(res.status).toBe("matched");
+      if (res.status === "matched") {
+        expect(res.command.type).toBe("EMERGENCY_STOP");
+      }
+    });
+
+    it("invokes onAmbiguousCommand instead of onCommand when transcript contains conflicting commands", () => {
+      let localInstance: {
+        onresult: ((e: unknown) => void) | null;
+      } | null = null;
+      class AmbiguousSpeechRecognition {
+        continuous = false;
+        interimResults = true;
+        lang = "en-US";
+        onresult = null;
+        onerror = null;
+        onend = null;
+        onstart = null;
+        start = vi.fn();
+        stop = vi.fn();
+        abort = vi.fn();
+        constructor() {
+          // eslint-disable-next-line @typescript-eslint/no-this-alias
+          localInstance = this;
+        }
+      }
+      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = AmbiguousSpeechRecognition;
+
+      const onCommand = vi.fn();
+      const onAmbiguousCommand = vi.fn();
+      const { result } = renderHook(() =>
+        useVoiceControl({ onCommand, onAmbiguousCommand }),
+      );
+
+      act(() => {
+        localInstance?.onresult?.({
+          resultIndex: 0,
+          results: {
+            length: 1,
+            0: { isFinal: true, length: 1, 0: { transcript: "load flow and short circuit", confidence: 0.9 } },
+          },
+        });
+      });
+
+      expect(onCommand).not.toHaveBeenCalled();
+      expect(onAmbiguousCommand).toHaveBeenCalledTimes(1);
+      expect(result.current.ambiguousSuggestions.map((s) => s.type)).toEqual(
+        expect.arrayContaining(["LOAD_FLOW", "SHORT_CIRCUIT"]),
+      );
     });
   });
 

@@ -332,15 +332,10 @@ def _add_execution_time(delta: float) -> None:
 
 def _validate_environment() -> None:
     """Validate critical environment variables at startup."""
-    from api.environment import resolve_environment
+    from api.environment import precheck_deployment_environment
 
-    env = resolve_environment(default="development")
+    env = precheck_deployment_environment()
     is_production = env in ("production", "prod", "staging")
-
-    if is_production:
-        from api.config_prod import validate_production_config
-
-        validate_production_config(require_auth_keys=False)
 
     # Warn about missing optional-but-recommended vars
     warnings: list[str] = []
@@ -395,6 +390,11 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
 
     await init_db()
 
+    # V-04: Rehydrate durable kill-switch state across container restarts (fail-closed)
+    from api.kill_switch_store import rehydrate_kill_switches_from_durable_store
+
+    await rehydrate_kill_switches_from_durable_store()
+
     # Initialize cache
     global _study_cache
     _study_cache = await _initialize_cache_with_retry()
@@ -432,6 +432,19 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
             logger.warning("scada_protocols wiring skipped: %s", e)
 
     try:
+        from api.environment import resolve_environment
+        from api.shared_handlers import VERSION as _app_version
+        from core.metrics import set_app_info
+
+        set_app_info(
+            name="ahmedetap-engineering-service",
+            version=str(_app_version),
+            environment=resolve_environment(default="development"),
+        )
+    except Exception as metrics_err:
+        logger.debug("set_app_info skipped in lifespan: %s", metrics_err)
+
+    try:
         yield
     finally:
         logger.info("Application shutting down")
@@ -447,6 +460,12 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
             await close_db()
         except Exception as e:
             logger.warning("Database shutdown failed: %s", e, exc_info=True)
+        try:
+            from integrations import aclose_all
+
+            await aclose_all()
+        except Exception as e:
+            logger.warning("Integrations shutdown failed: %s", e, exc_info=True)
 
 
 async def _initialize_cache_with_retry(max_retries: int = 3) -> Any:

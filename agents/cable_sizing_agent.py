@@ -593,9 +593,13 @@ class CableSizingAgent(BaseAgent):
                 "suggestion": "Consider parallel cables, larger ducts, or reduced load",
             }
 
+        from core.units import mm2_to_nearest_awg
+
+        rec_mm2 = float(candidate["recommended_cross_section_mm2"])
         return {
             "recommendation": "Cable selected successfully",
             "recommended_cross_section_mm2": candidate["recommended_cross_section_mm2"],
+            "recommended_awg_equivalent": mm2_to_nearest_awg(rec_mm2),
             "ampacity_result": candidate["ampacity_result"],
             "voltage_drop_result": candidate["voltage_drop_result"],
             "short_circuit_result": candidate["short_circuit_result"],
@@ -642,7 +646,15 @@ class CableSizingAgent(BaseAgent):
                     execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
-            p = task.parameters  # shorthand
+            p = dict(task.parameters)  # shorthand copy for explicit unit normalization
+            if "cross_section_mm2" not in p:
+                raw_awg = p.get("awg_size") or p.get("cable_size_awg")
+                if isinstance(raw_awg, str) and raw_awg.strip():
+                    from core.units import awg_to_mm2
+
+                    converted_mm2 = awg_to_mm2(raw_awg)
+                    if converted_mm2 is not None and converted_mm2 > 0:
+                        p["cross_section_mm2"] = float(converted_mm2)
             if "analysis_type" not in p:
                 if "cross_section_mm2" in p and "fault_current_kA" in p and "load_current_A" not in p:
                     analysis_type = "short_circuit"

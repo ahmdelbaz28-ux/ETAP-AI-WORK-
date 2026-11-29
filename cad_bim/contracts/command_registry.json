@@ -6,343 +6,446 @@
   "commands": {
     "get_info": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_line": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_polyline": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_circle": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_arc": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_text": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_mtext": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_layer": {
       "category": "REVERSIBLE",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "set_active_layer": {
       "category": "REVERSIBLE",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "query_elements": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "get_entity_info": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "plot_pdf": {
       "category": "REVERSIBLE",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_ellipse": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_hatch": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_dimension": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_leader": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "insert_block": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "insert_block_instance": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "get_block_attributes": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "modify_entity": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "zoom_extents": {
       "category": "READ_ONLY",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_sld": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "draw_network": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "add_title_block": {
       "category": "ENGINEERING",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "list_elements": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "list_levels": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "list_views": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "list_grids": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_conduit_run": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "place_family_instance": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "place_family_instance_hosted": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_level": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_grid": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_wall": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_floor": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_column": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_beam": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "create_sheet": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "export_dwg": {
       "category": "REVERSIBLE",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "export_pdf": {
       "category": "REVERSIBLE",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "export_ifc": {
       "category": "REVERSIBLE",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "get_parameter": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "set_parameter": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "select_elements": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "get_selection": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "zoom_to_fit": {
       "category": "READ_ONLY",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "sync_bim": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "route_conduits": {
       "category": "ENGINEERING",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": false,
       "expose_to_planner": true
     },
     "undo_group": {
       "category": "REVERSIBLE",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "expose_to_planner": true,
@@ -350,7 +453,10 @@
     },
     "capture_screen": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "expose_to_planner": true,
@@ -358,7 +464,10 @@
     },
     "delete_entity": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "requires_undo_group": true,
@@ -366,7 +475,10 @@
     },
     "open_document": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
@@ -375,7 +487,9 @@
     },
     "open_drawing": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
@@ -384,7 +498,10 @@
     },
     "save": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
@@ -393,7 +510,10 @@
     },
     "save_as": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
@@ -402,7 +522,10 @@
     },
     "close_document": {
       "category": "SAFETY_CRITICAL",
-      "targets": ["AutoCAD", "Revit"],
+      "targets": [
+        "AutoCAD",
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "path_allowlist_required": true,
@@ -411,14 +534,18 @@
     },
     "send_command": {
       "category": "CRITICAL_PASSTHROUGH",
-      "targets": ["AutoCAD"],
+      "targets": [
+        "AutoCAD"
+      ],
       "implemented": true,
       "requires_approval": true,
       "expose_to_planner": false
     },
     "post_command": {
       "category": "CRITICAL_PASSTHROUGH",
-      "targets": ["Revit"],
+      "targets": [
+        "Revit"
+      ],
       "implemented": true,
       "requires_approval": true,
       "expose_to_planner": false

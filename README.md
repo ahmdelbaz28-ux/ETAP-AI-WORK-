@@ -583,6 +583,22 @@ AhmedETAP supports two authoritative paradigms for modeling electrical loads in 
 
 ---
 
+## 🔍 Deploy Snapshot vs Source Repository
+
+AhmedETAP maintains two intentionally distinct artifact layouts (`C-04`):
+
+| Aspect | Full Source Repository (`github.com/ahmdelbaz28-ux/ETAP-AI-WORK-`) | Hugging Face Space Deploy Snapshot (`scripts/deploy_to_hf_space.py`) |
+|---|---|---|
+| **Backend Services & Engines** | `api/`, `agents/`, `engine/`, `core/`, `services/`, `security/` | Identical FastAPI runtime & Python engineering engines copied into Space root |
+| **Frontend UI** | Full React/Vite TypeScript source in `ui/src/` (`pnpm --prefix ui run build`) | Precompiled production bundle in `ui-dist/` anchored by `UI_BUILD_FINGERPRINT` |
+| **Tests & CI Tooling** | `tests/` (425+ test files), `ui/tests/`, `.github/workflows/`, `pyproject.toml` | Omitted from runtime Space container image for minimal deployment footprint (`scripts/deploy_to_hf_space.py`) |
+| **Edge & Hosting Configs** | `vercel.json`, `docker-compose.yml`, `Dockerfile.hf`, `helm/`, `terraform/` | `hf-space/` runtime entrypoint + Space `Dockerfile` |
+| **Build Parity Verification** | Run `python scripts/verify_readme_paths.py` & `python scripts/check_ui_build_sync.py` | Query authenticated `GET /api/v1/diagnostics/ui-build` (`backend_version`, `deploy_sha`, `ui_dist_entry_hash`, `ui_dist_fingerprint`) |
+
+> Note: Frontend parity across Vercel (`etap-ai-work.vercel.app`) and HF Spaces (`ui-dist/`) can always be compared deterministically via `UI_BUILD_FINGERPRINT` and `GET /api/v1/diagnostics/ui-build`.
+
+---
+
 ## 📜 License
 
 MIT — see [`LICENSE`](LICENSE) for details.

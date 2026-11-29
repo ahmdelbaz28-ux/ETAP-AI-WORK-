@@ -51,6 +51,7 @@ def _emit_session_progress(
     phase: str,
     pct: float,
     message: str | None = None,
+    agent_key: str | None = None,
 ) -> None:
     """Emit a ``job_progress`` event for the task's session (best effort)."""
     try:
@@ -60,16 +61,20 @@ def _emit_session_progress(
             return
         from api.session_stream import get_hub
 
-        get_hub().publish(
-            str(session_id),
-            "job_progress",
-            {
-                "task_id": getattr(task, "task_id", None),
-                "phase": phase,
-                "pct": max(0.0, min(100.0, float(pct))),
-                "message": message,
-            },
-        )
+        payload: dict[str, Any] = {
+            "task_id": getattr(task, "task_id", None),
+            "phase": phase,
+            "pct": max(0.0, min(100.0, float(pct))),
+            "message": message,
+        }
+        exec_id = getattr(task, "task_id", None) or getattr(task, "run_id", None)
+        if exec_id:
+            payload["execution_id"] = str(exec_id)
+        if agent_key:
+            payload["agent_key"] = agent_key
+            payload["tool"] = agent_key
+
+        get_hub().publish(str(session_id), "job_progress", payload)
     except Exception:  # noqa: BLE001 - streaming is strictly additive
         logger.debug("job_progress emit skipped", exc_info=True)
 
@@ -476,9 +481,12 @@ class WorkflowEngine:
         # Execute batches in topological dependency order
         for b_idx, batch_node_ids in enumerate(batches):
             pct = 15.0 + 65.0 * (b_idx / max(total_batches, 1))
+            batch_end_pct = 15.0 + 65.0 * ((b_idx + 1) / max(total_batches, 1))
             _emit_session_progress(task, "solving", pct, f"Batch {b_idx + 1}/{total_batches}")
 
             batch_tasks = []
+            batch_total = max(len(batch_node_ids), 1)
+            batch_completed = [0]
             for node_id in batch_node_ids:
                 node = nodes_by_id.get(node_id)
                 study_val = node.study_type if node else "unknown"
@@ -544,16 +552,60 @@ class WorkflowEngine:
                 sub_task.run_id = getattr(task, "run_id", None)
                 sub_task.plan_id = getattr(task, "plan_id", None)
 
-                async def _run_single_node(ag: BaseAgent, st_task: EngineeringTask, nid: str, nd: Any) -> tuple[str, Any, AgentResult]:
+                async def _run_single_node(
+                    ag: BaseAgent,
+                    st_task: EngineeringTask,
+                    nid: str,
+                    nd: Any,
+                    st_label: str,
+                    node_pos: int,
+                    b_start: float,
+                    b_end: float,
+                    b_total: int,
+                    b_done: list[int],
+                ) -> tuple[str, Any, AgentResult]:
+                    ag_key = getattr(ag, "agent_key", None) or ag.__class__.__name__
+                    span = b_end - b_start
+                    start_node_pct = round(b_start + span * (node_pos / b_total) * 0.5, 1)
+                    _emit_session_progress(
+                        task,
+                        "solving",
+                        start_node_pct,
+                        f"Running {st_label} via {ag_key}",
+                        agent_key=ag_key,
+                    )
                     t_start = time.perf_counter()
                     res = await ag.execute(st_task)
                     res.execution_time = time.perf_counter() - t_start
                     res.run_id = st_task.run_id
                     res.plan_id = st_task.plan_id
                     res.node_id = nid
+                    b_done[0] += 1
+                    done_node_pct = round(b_start + span * (b_done[0] / b_total), 1)
+                    status_val = getattr(res.status, "value", str(res.status))
+                    _emit_session_progress(
+                        task,
+                        "solving",
+                        done_node_pct,
+                        f"Completed {st_label} ({status_val})",
+                        agent_key=ag_key,
+                    )
                     return nid, nd, res
 
-                batch_tasks.append(_run_single_node(agent, sub_task, node_id, node))
+                batch_tasks.append(
+                    _run_single_node(
+                        agent,
+                        sub_task,
+                        node_id,
+                        node,
+                        str(study_val),
+                        len(batch_tasks),
+                        pct,
+                        batch_end_pct,
+                        batch_total,
+                        batch_completed,
+                    )
+                )
 
             if batch_tasks:
                 batch_outputs = await asyncio.gather(*batch_tasks, return_exceptions=True)

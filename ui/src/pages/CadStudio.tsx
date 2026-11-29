@@ -19,6 +19,7 @@ import {
   Cpu,
 } from "lucide-react";
 import { API_BASE_URL } from "../lib/api-base-url";
+import { exportSldDxfDirect } from "../lib/api";
 
 interface CadArtifact {
   id: string;
@@ -145,6 +146,36 @@ export const CadStudioPage: React.FC = () => {
       fetchArtifacts();
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExportRawSldDxf = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await exportSldDxfDirect({
+        study_run_id: studyRunId,
+        title_block: {
+          project_name: projectName,
+          client_name: clientName,
+          study_run_id: studyRunId,
+        },
+        buses: [
+          { bus_id: "BUS-33KV", name: "33kV Infeed Busbar", voltage_kv: 33.0, voltage_pu: 1.0, angle_deg: 0.0 },
+          { bus_id: "BUS-11KV", name: "11kV Distribution Switchboard", voltage_kv: 11.0, voltage_pu: 0.994, angle_deg: -1.8 },
+        ],
+        transformers: [
+          { transformer_id: "TX-01", name: "Grid Intertie Transformer", from_bus: "BUS-33KV", to_bus: "BUS-11KV", rating_mva: 25.0, primary_kv: 33.0, secondary_kv: 11.0 },
+        ],
+        branches: [],
+        dxf_version: "R2018",
+      });
+      setExportSuccess(result);
+      fetchArtifacts();
+    } catch (err: any) {
+      setError(err?.message || "Failed to export direct SLD DXF.");
     } finally {
       setLoading(false);
     }
@@ -356,6 +387,17 @@ export const CadStudioPage: React.FC = () => {
                   {t("cadStudio.generateButton", "Draft AutoCAD SLD (DXF)")}
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportRawSldDxf}
+              disabled={loading}
+              data-testid="export-sld-dxf-direct-btn"
+              className="w-full py-2 px-4 rounded-lg bg-[var(--bg-base)] hover:bg-zinc-800 border border-[var(--border-subtle)] text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-60 text-[var(--text-primary)]"
+            >
+              <Download className="w-3.5 h-3.5 text-brand-500" />
+              {t("cadStudio.exportRawDxf", "Export Parametric SLD (DXF)")}
             </button>
 
             {/* Desktop Dispatch Buttons */}

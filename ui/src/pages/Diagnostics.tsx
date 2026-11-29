@@ -4,9 +4,22 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, EmptyState } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
 import { type HealthResponse, fetchHealth } from "../lib/api";
+import { API_BASE_URL } from "../lib/api-config";
+import { getAuthToken } from "../lib/tokenStorage";
 import { cn } from "../utils/helpers";
 
 import { ContextHelpButton } from "../components/help/ContextHelpButton";
+
+interface UIBuildDiagnostics {
+  readonly backend_version: string;
+  readonly deploy_sha: string;
+  readonly ui_dist_present: boolean;
+  readonly ui_dist_entry_file?: string | null;
+  readonly ui_dist_entry_hash?: string | null;
+  readonly ui_dist_fingerprint?: string | null;
+  readonly computed_ui_fingerprint?: string | null;
+  readonly in_sync: boolean;
+}
 interface DiagnosticCheck {
   name: string;
   status: "pass" | "fail" | "warn";
@@ -42,6 +55,8 @@ export default function Diagnostics() {
   const [checks, setChecks] = useState<DiagnosticCheck[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [uiBuild, setUiBuild] = useState<UIBuildDiagnostics | null>(null);
+  const [uiBuildStatus, setUiBuildStatus] = useState<"idle" | "loaded" | "unauth" | "error">("idle");
   const { notify } = useNotify();
 
   const runDiagnostics = useCallback(async () => {
@@ -50,6 +65,26 @@ export default function Diagnostics() {
     setChecks([]);
     const results: DiagnosticCheck[] = [];
     const start = performance.now();
+
+    const token = getAuthToken();
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/diagnostics/ui-build`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as UIBuildDiagnostics;
+          setUiBuild(payload);
+          setUiBuildStatus("loaded");
+        } else {
+          setUiBuildStatus(res.status === 401 || res.status === 403 ? "unauth" : "error");
+        }
+      } catch {
+        setUiBuildStatus("error");
+      }
+    } else {
+      setUiBuildStatus("unauth");
+    }
 
     // Simulate progress steps
     setProgress(10);
@@ -161,6 +196,53 @@ export default function Diagnostics() {
           </Card>
         </motion.div>
       )}
+
+      {/* U-02 UI Build Parity Diagnostics Panel */}
+      <Card padding="md" data-testid="diagnostics-ui-build-card">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              UI Build &amp; Deployment Parity
+            </h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              Compares backend version &amp; deploy SHA against served ui-dist bundle fingerprint
+            </p>
+          </div>
+          {uiBuildStatus === "loaded" && uiBuild ? (
+            <Badge variant={uiBuild.in_sync ? "success" : "warning"} size="sm">
+              {uiBuild.in_sync ? "IN SYNC" : "OUT OF SYNC"}
+            </Badge>
+          ) : (
+            <Badge variant="default" size="sm">
+              {uiBuildStatus === "unauth" ? "SIGN IN FOR DETAILS" : "UNAVAILABLE"}
+            </Badge>
+          )}
+        </div>
+        {uiBuildStatus === "loaded" && uiBuild && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="p-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)] mb-0.5">Backend Version</div>
+              <div className="font-mono font-semibold text-[var(--text-primary)]">{uiBuild.backend_version}</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)] mb-0.5">Deploy SHA</div>
+              <div className="font-mono text-[var(--text-primary)] truncate">{uiBuild.deploy_sha}</div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)] mb-0.5">UI Dist Entry Hash</div>
+              <div className="font-mono text-[var(--text-primary)] truncate">
+                {uiBuild.ui_dist_entry_hash ?? (uiBuild.ui_dist_present ? "n/a" : "missing")}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)] mb-0.5">UI Build Fingerprint</div>
+              <div className="font-mono text-[var(--text-primary)] truncate">
+                {uiBuild.ui_dist_fingerprint ?? uiBuild.computed_ui_fingerprint ?? "n/a"}
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
 
       {/* Summary Cards */}
       {checks.length > 0 && (

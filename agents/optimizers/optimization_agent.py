@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict
 
+import numpy as np
+
 from agents.orchestrator import (
     AgentResult,
     AgentStatus,
@@ -20,6 +22,7 @@ from agents.orchestrator import (
 )
 from coordination.optimizers.pso_coordinator import PSOCoordinationEngine
 from engine.optimizers.filter_design_pso import HarmonicFilterOptimizer
+from engine.optimizers.multi_objective import MultiObjectivePSO
 from engine.optimizers.placement_pso import OptimalPlacementPSO
 from load_flow.optimizers.pso_opf import PSOOptimalPowerFlow
 
@@ -52,10 +55,19 @@ class OptimizationAgent(BaseAgent):
                     break
 
         seed = int(task.parameters.get("seed", 42))
+        objectives_param = task.parameters.get("objectives")
+        use_multi_objective = (
+            study_type in ("multi_objective", "pareto", "mopso")
+            or (isinstance(objectives_param, (list, tuple)) and len(objectives_param) >= 2)
+        )
 
         try:
             violations: list[str] = []
-            if study_type in ("capacitor_placement", "placement"):
+            if use_multi_objective:
+                res = self._run_multi_objective(task.parameters, seed=seed)
+                if not res.get("converged", False) or int(res.get("n_points", 0)) <= 0:
+                    violations.append("MultiObjectivePSO failed to find non-dominated Pareto solutions")
+            elif study_type in ("capacitor_placement", "placement"):
                 res = self._run_placement(task.parameters, seed=seed)
                 if not res.get("converged", False):
                     violations.append("Capacitor placement optimization failed to converge")
@@ -201,4 +213,109 @@ class OptimizationAgent(BaseAgent):
             "total_losses_mw": res.total_losses,
             "generator_dispatch": {g: str(v) for g, v in res.generator_dispatch.items()},
             "success": res.success,
+        }
+
+    def _run_multi_objective(self, params: Dict[str, Any], seed: int = 42) -> Dict[str, Any]:
+        """Run MultiObjectivePSO Pareto exploration without fabricating system parameters."""
+        raw_objs = params.get("objectives")
+        objective_names = (
+            [str(o) for o in raw_objs]
+            if isinstance(raw_objs, (list, tuple)) and len(raw_objs) >= 2
+            else ["losses_mw", "investment_cost_usd"]
+        )
+        archive_size = int(params.get("archive_size", 30))
+        swarm_size = int(params.get("swarm_size", 24))
+        max_iter = int(params.get("max_iter", 25))
+
+        vector_fn = params.get("vector_fitness_fn")
+        lb = params.get("lower_bounds", params.get("lb"))
+        ub = params.get("upper_bounds", params.get("ub"))
+
+        if callable(vector_fn) and lb is not None and ub is not None:
+            mopso = MultiObjectivePSO(
+                n_objectives=len(objective_names),
+                objective_names=objective_names,
+                archive_size=archive_size,
+                swarm_size=swarm_size,
+                max_iter=max_iter,
+                seed=seed,
+            )
+            pareto_res = mopso.optimize(vector_fn, lb, ub)
+        else:
+            ybus = params.get("ybus")
+            bus_ids = params.get("bus_ids")
+            load_data = params.get("load_data")
+            if ybus is None or not bus_ids or load_data is None:
+                raise ValueError(
+                    "Multi-objective optimization requires either (vector_fitness_fn, lb, ub) "
+                    "or explicit network data (ybus, bus_ids, load_data)."
+                )
+            max_per_bus = float(params.get("max_per_bus_q_mvar", 5.0))
+            cost_per_kvar = float(params.get("cost_per_kvar", 30.0))
+            placement_helper = OptimalPlacementPSO(
+                ybus=ybus,
+                bus_ids=list(bus_ids),
+                load_data=load_data,
+                candidate_buses=params.get("candidate_buses"),
+                max_per_bus_q_mvar=max_per_bus,
+                cost_per_kvar=cost_per_kvar,
+                seed=seed,
+            )
+            n_dim = placement_helper.n_candidates
+            if n_dim <= 0:
+                raise ValueError("Multi-objective placement requires at least 1 candidate bus")
+            lb_arr = np.zeros(n_dim, dtype=np.float64)
+            ub_arr = np.full(n_dim, max_per_bus, dtype=np.float64)
+
+            def _network_objectives(vec: np.ndarray) -> np.ndarray:
+                q_map = {
+                    bid: float(vec[idx])
+                    for idx, bid in enumerate(placement_helper.candidate_buses)
+                }
+                v_bus, p_loss_mw, conv = placement_helper._solve_power_flow(q_map)
+                loss_val = float(p_loss_mw) if conv else 1e6
+                cost_val = float(np.sum(vec)) * 1000.0 * cost_per_kvar
+                v_dev = float(np.max(np.abs(np.abs(v_bus) - 1.0))) if conv else 1.0
+                vals: list[float] = []
+                for name in objective_names:
+                    key = name.lower()
+                    if "cost" in key or "capex" in key:
+                        vals.append(cost_val)
+                    elif "volt" in key:
+                        vals.append(v_dev)
+                    else:
+                        vals.append(loss_val)
+                return np.asarray(vals, dtype=np.float64)
+
+            mopso = MultiObjectivePSO(
+                n_objectives=len(objective_names),
+                objective_names=objective_names,
+                archive_size=archive_size,
+                swarm_size=swarm_size,
+                max_iter=max_iter,
+                seed=seed,
+            )
+            pareto_res = mopso.optimize(_network_objectives, lb_arr, ub_arr)
+
+        frontier = [
+            {
+                "decision_vector": [float(v) for v in pt.decision_vector.tolist()],
+                "objectives": [float(v) for v in pt.objectives.tolist()],
+                "crowding_distance": (
+                    None
+                    if np.isinf(pt.crowding_distance)
+                    else float(pt.crowding_distance)
+                ),
+            }
+            for pt in pareto_res.pareto_points
+        ]
+        return {
+            "converged": pareto_res.n_points > 0,
+            "optimization_mode": "multi_objective_pareto",
+            "objective_names": list(pareto_res.objective_names),
+            "n_points": int(pareto_res.n_points),
+            "pareto_optimal_count": int(pareto_res.n_points),
+            "n_evaluations": int(pareto_res.n_evaluations),
+            "trade_off_summary": pareto_res.trade_off_summary,
+            "pareto_frontier": frontier,
         }

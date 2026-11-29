@@ -1,0 +1,363 @@
+{
+  "version": "2.0.0",
+  "description": "Single source of truth for bilingual (MSA, Gulf Arabic 11-dialect, Arabizi, English) study intents and UI voice commands (VG-02).",
+  "dialects_covered": [
+    "msa",
+    "en",
+    "ar-SA",
+    "ar-AE",
+    "ar-KW",
+    "ar-BH",
+    "ar-QA",
+    "ar-OM",
+    "ar-EG",
+    "arabizi",
+    "mixed"
+  ],
+  "study_intents": [
+    {
+      "study_type": "zenon_etap_draw",
+      "requires_approval": true,
+      "priority": 30,
+      "phrases": [
+        { "text": "استورد شبكة zenon", "dialect": "msa" },
+        { "text": "استورد من zenon", "dialect": "msa" },
+        { "text": "import zenon", "dialect": "en" },
+        { "text": "zenon network", "dialect": "en" },
+        { "text": "zenon", "dialect": "en" },
+        { "text": "زينون", "dialect": "msa" },
+        { "text": "اسحب شبكة زينون", "dialect": "ar-SA" },
+        { "text": "استيراد من زينون", "dialect": "ar-AE" }
+      ]
+    },
+    {
+      "study_type": "generative_design",
+      "requires_approval": false,
+      "priority": 28,
+      "phrases": [
+        { "text": "صمم محطة", "dialect": "msa" },
+        { "text": "تصميم محطة", "dialect": "msa" },
+        { "text": "generative design", "dialect": "en" },
+        { "text": "design substation", "dialect": "en" },
+        { "text": "design a substation", "dialect": "en" },
+        { "text": "substation design", "dialect": "en" },
+        { "text": "synthesize topology", "dialect": "en" },
+        { "text": "تصميم محطه تحويل", "dialect": "ar-SA" },
+        { "text": "سولنا تصميم محطه", "dialect": "ar-KW" }
+      ]
+    },
+    {
+      "study_type": "etap_draw",
+      "requires_approval": true,
+      "priority": 26,
+      "phrases": [
+        { "text": "draw in etap", "dialect": "en" },
+        { "text": "etap draw", "dialect": "en" },
+        { "text": "ارسم في etap", "dialect": "mixed" },
+        { "text": "تعديل المخطط", "dialect": "msa" },
+        { "text": "update etap", "dialect": "en" },
+        { "text": "ارسم الشبكه في ايتاب", "dialect": "ar-AE" }
+      ]
+    },
+    {
+      "study_type": "load_flow",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "LOAD_FLOW",
+        "commandText": "/flow",
+        "description": "Run Newton-Raphson Load Flow (IEEE 3002.7)"
+      },
+      "phrases": [
+        { "text": "run load flow", "dialect": "en" },
+        { "text": "load flow", "dialect": "en" },
+        { "text": "power flow", "dialect": "en" },
+        { "text": "شغل تدفق الحمل", "dialect": "msa" },
+        { "text": "احسب تدفق الحمل", "dialect": "msa" },
+        { "text": "تدفق الحمل", "dialect": "msa" },
+        { "text": "سريان الحمل", "dialect": "msa" },
+        { "text": "احسب سريان", "dialect": "msa" },
+        { "text": "تحليل سريان", "dialect": "msa" },
+        { "text": "جريان الاحمال", "dialect": "msa" },
+        { "text": "فحص الجهد والتحميل", "dialect": "msa" },
+        { "text": "شغل اللود فلو", "dialect": "ar-SA" },
+        { "text": "احسب اللود فلو", "dialect": "ar-SA" },
+        { "text": "سوي تحليل سريان الحمل", "dialect": "ar-SA" },
+        { "text": "ابغى سريان الحمل", "dialect": "ar-SA" },
+        { "text": "شوف لنا الاحمال", "dialect": "ar-AE" },
+        { "text": "افحص جهد الباصات", "dialect": "ar-AE" },
+        { "text": "سولنا تحليل الحمل", "dialect": "ar-KW" },
+        { "text": "احسب توزيع الاحمال", "dialect": "ar-KW" },
+        { "text": "ودي تحسب تدفق الاحمال", "dialect": "ar-QA" },
+        { "text": "جيك على اللود فلو", "dialect": "ar-BH" },
+        { "text": "سوي فحص احمال الشبكه", "dialect": "ar-OM" },
+        { "text": "اعمل لود فلو", "dialect": "ar-EG" },
+        { "text": "احسب الباور فلو", "dialect": "mixed" },
+        { "text": "lod flow", "dialect": "arabizi" },
+        { "text": "shaghal load flow", "dialect": "arabizi" }
+      ]
+    },
+    {
+      "study_type": "short_circuit",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "SHORT_CIRCUIT",
+        "commandText": "/fault",
+        "description": "Calculate short-circuit fault currents (IEC 60909)"
+      },
+      "phrases": [
+        { "text": "run short circuit", "dialect": "en" },
+        { "text": "short circuit", "dialect": "en" },
+        { "text": "fault current", "dialect": "en" },
+        { "text": "fault", "dialect": "en" },
+        { "text": "احسب تيار القصر", "dialect": "msa" },
+        { "text": "تيار القصر", "dialect": "msa" },
+        { "text": "شغل القصر", "dialect": "msa" },
+        { "text": "قصر الدائرة", "dialect": "msa" },
+        { "text": "احسب القصر", "dialect": "msa" },
+        { "text": "حساب القصر", "dialect": "msa" },
+        { "text": "عطل", "dialect": "msa" },
+        { "text": "شورت سيركت", "dialect": "mixed" },
+        { "text": "شورت سركت", "dialect": "ar-SA" },
+        { "text": "سو شورت سركت", "dialect": "ar-SA" },
+        { "text": "احسب الشورت سيركت", "dialect": "ar-SA" },
+        { "text": "فحص تيار العطل", "dialect": "ar-AE" },
+        { "text": "شيك تيار القصر", "dialect": "ar-KW" },
+        { "text": "تحديد سعه القواطع", "dialect": "ar-QA" },
+        { "text": "حساب الفولت كرنت", "dialect": "mixed" },
+        { "text": "احسب اعلي تيار قصر", "dialect": "ar-BH" },
+        { "text": "اختبار الشورت على الباص", "dialect": "ar-OM" },
+        { "text": "اعمل شورت سيركت", "dialect": "ar-EG" },
+        { "text": "short crkt", "dialect": "arabizi" }
+      ]
+    },
+    {
+      "study_type": "arc_flash",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "ARC_FLASH",
+        "commandText": "/arc-flash",
+        "description": "Run IEEE 1584 Arc Flash Incident Energy & PPE assessment"
+      },
+      "phrases": [
+        { "text": "run arc flash", "dialect": "en" },
+        { "text": "arc flash", "dialect": "en" },
+        { "text": "arc-flash", "dialect": "en" },
+        { "text": "القوس الكهربائي", "dialect": "msa" },
+        { "text": "ومضة القوس", "dialect": "msa" },
+        { "text": "وميض القوس", "dialect": "msa" },
+        { "text": "قوس كهربائي", "dialect": "msa" },
+        { "text": "حساب وميض", "dialect": "msa" },
+        { "text": "حساب طاقة القوس", "dialect": "msa" },
+        { "text": "ارك فلاش", "dialect": "ar-SA" },
+        { "text": "سو ارك فلاش", "dialect": "ar-SA" },
+        { "text": "احسب الارك فلاش", "dialect": "ar-AE" },
+        { "text": "معدات الوقاية الشخصية", "dialect": "msa" },
+        { "text": "مستوى الحماية ppe", "dialect": "mixed" },
+        { "text": "مسافة الامان للقوس", "dialect": "ar-KW" },
+        { "text": "فحص حدود الوميض", "dialect": "ar-QA" },
+        { "text": "شيك على الارك فلاش", "dialect": "ar-BH" },
+        { "text": "تحليل الوميض الكهربائي", "dialect": "ar-OM" },
+        { "text": "اعمل حساب وميض القوس", "dialect": "ar-EG" },
+        { "text": "arcflsh", "dialect": "arabizi" }
+      ]
+    },
+    {
+      "study_type": "protection_coordination",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "PROTECTION_COORDINATION",
+        "commandText": "/coordination",
+        "description": "Verify relay time-current curve coordination (IEC 60255)"
+      },
+      "phrases": [
+        { "text": "protection coordination", "dialect": "en" },
+        { "text": "relay coordination", "dialect": "en" },
+        { "text": "coordination", "dialect": "en" },
+        { "text": "protection", "dialect": "en" },
+        { "text": "relay", "dialect": "en" },
+        { "text": "تنسيق الحماية", "dialect": "msa" },
+        { "text": "تتابع الحماية", "dialect": "msa" },
+        { "text": "تنسيق الوقاية", "dialect": "msa" },
+        { "text": "أجهزة الوقاية", "dialect": "msa" },
+        { "text": "منحنى التنسيق", "dialect": "msa" },
+        { "text": "ريليه", "dialect": "msa" },
+        { "text": "سوي تتابع الحماية", "dialect": "ar-SA" },
+        { "text": "ضبط المرحلات", "dialect": "msa" },
+        { "text": "تنسيق الريليهات", "dialect": "ar-EG" },
+        { "text": "تناسق القواطع", "dialect": "ar-KW" },
+        { "text": "فحص الانتقائية", "dialect": "ar-AE" },
+        { "text": "منحني tcc", "dialect": "mixed" },
+        { "text": "كوردينيشن الحماية", "dialect": "ar-QA" },
+        { "text": "تزامن الريليهات", "dialect": "ar-BH" },
+        { "text": "تنسيق قواطع الحمايه", "dialect": "ar-OM" },
+        { "text": "relay coord", "dialect": "arabizi" }
+      ]
+    },
+    {
+      "study_type": "motor_starting",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "MOTOR_STARTING",
+        "commandText": "/motor-start",
+        "description": "Simulate dynamic motor starting & voltage dip (IEEE 399)"
+      },
+      "phrases": [
+        { "text": "motor starting", "dialect": "en" },
+        { "text": "motor start", "dialect": "en" },
+        { "text": "motor-start", "dialect": "en" },
+        { "text": "بدء المحرك", "dialect": "msa" },
+        { "text": "تشغيل المحرك", "dialect": "msa" },
+        { "text": "إقلاع المحرك", "dialect": "msa" },
+        { "text": "محرك", "dialect": "msa" },
+        { "text": "ستارتنج الموتور", "dialect": "mixed" },
+        { "text": "اقلاع الموتور", "dialect": "ar-EG" },
+        { "text": "بداية تشغيل المحرك", "dialect": "ar-SA" },
+        { "text": "فحص هبوط الجهد للمحرك", "dialect": "ar-AE" },
+        { "text": "سوي اختبار اقلاع الموتور", "dialect": "ar-KW" },
+        { "text": "تشغيل الموتور الكبير", "dialect": "ar-QA" },
+        { "text": "جيك بدء المحرك", "dialect": "ar-BH" },
+        { "text": "تحليل بدء تشغيل المحرك", "dialect": "ar-OM" },
+        { "text": "motor startng", "dialect": "arabizi" }
+      ]
+    },
+    {
+      "study_type": "harmonic_analysis",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "HARMONIC_ANALYSIS",
+        "commandText": "/harmonics",
+        "description": "Run IEEE 519 Harmonic Analysis & THD evaluation"
+      },
+      "phrases": [
+        { "text": "harmonic analysis", "dialect": "en" },
+        { "text": "harmonics", "dialect": "en" },
+        { "text": "تحليل التوافقيات", "dialect": "msa" },
+        { "text": "التوافقيات", "dialect": "msa" },
+        { "text": "دراسة التوافقيات", "dialect": "msa" },
+        { "text": "فحص التوافقيات", "dialect": "ar-SA" },
+        { "text": "تشوه التوافقيات", "dialect": "msa" },
+        { "text": "هارمونكس", "dialect": "mixed" },
+        { "text": "فحص الهارمونيك", "dialect": "ar-AE" },
+        { "text": "نسبة التشوه التوافقي", "dialect": "ar-KW" },
+        { "text": "حساب thd", "dialect": "mixed" }
+      ]
+    },
+    {
+      "study_type": "transient_stability",
+      "requires_approval": false,
+      "priority": 20,
+      "ui_command": {
+        "type": "TRANSIENT_STABILITY",
+        "commandText": "/stability",
+        "description": "Run IEEE 399 Transient Stability simulation"
+      },
+      "phrases": [
+        { "text": "transient stability", "dialect": "en" },
+        { "text": "dynamic stability", "dialect": "en" },
+        { "text": "الاستقرار العابر", "dialect": "msa" },
+        { "text": "الاستقرار الديناميكي", "dialect": "msa" },
+        { "text": "استقرار المولدات", "dialect": "ar-SA" },
+        { "text": "ترانزيت ستابيليتي", "dialect": "mixed" },
+        { "text": "فحص استقرار الشبكه", "dialect": "ar-AE" },
+        { "text": "زمن الفصل الحرج", "dialect": "msa" }
+      ]
+    },
+    {
+      "study_type": "cad_drafting",
+      "requires_approval": false,
+      "priority": 18,
+      "ui_command": {
+        "type": "DRAW_SLD",
+        "commandText": "/export dxf",
+        "description": "Generate Single-Line Diagram DXF export"
+      },
+      "phrases": [
+        { "text": "generate sld", "dialect": "en" },
+        { "text": "export sld", "dialect": "en" },
+        { "text": "draw sld", "dialect": "en" },
+        { "text": "single line", "dialect": "en" },
+        { "text": "autocad", "dialect": "en" },
+        { "text": "panel schedule", "dialect": "en" },
+        { "text": "cable schedule", "dialect": "en" },
+        { "text": "conduit layout", "dialect": "en" },
+        { "text": "revit sync", "dialect": "en" },
+        { "text": "sync revit", "dialect": "en" },
+        { "text": "مخطط أحادي", "dialect": "msa" },
+        { "text": "رسم شبكة", "dialect": "msa" },
+        { "text": "لوحة أوتوكاد", "dialect": "msa" },
+        { "text": "مخطط احادي", "dialect": "msa" },
+        { "text": "لوحة توزيع", "dialect": "msa" },
+        { "text": "مزامنة ريفيت", "dialect": "msa" },
+        { "text": "ارسم السنجل لاين", "dialect": "ar-SA" },
+        { "text": "ارسم مخطط احادي", "dialect": "ar-AE" },
+        { "text": "صدر ملف اوتوكاد", "dialect": "ar-KW" },
+        { "text": "ارسم لوحة الشبكه", "dialect": "ar-EG" }
+      ]
+    }
+  ],
+  "ui_only_commands": [
+    {
+      "type": "EXPORT",
+      "commandText": "/export pdf",
+      "description": "Export calculation reports in PDF, Excel, CSV, or JSON",
+      "priority": 15,
+      "phrases": [
+        { "text": "export report", "dialect": "en" },
+        { "text": "export pdf", "dialect": "en" },
+        { "text": "تصدير التقرير", "dialect": "msa" },
+        { "text": "تقرير بي دي اف", "dialect": "mixed" },
+        { "text": "صدر التقرير", "dialect": "ar-SA" },
+        { "text": "نزل التقرير", "dialect": "ar-AE" },
+        { "text": "حمل التقرير pdf", "dialect": "ar-KW" },
+        { "text": "اطبع تقرير الدراسه", "dialect": "ar-QA" },
+        { "text": "تصدير نتايج الدراسه", "dialect": "ar-EG" }
+      ]
+    },
+    {
+      "type": "EMERGENCY_STOP",
+      "commandText": "EMERGENCY_STOP",
+      "description": "Trigger system-wide emergency stop safeguard",
+      "safetyOverride": true,
+      "priority": 1,
+      "phrases": [
+        { "text": "emergency stop", "dialect": "en" },
+        { "text": "stop all", "dialect": "en" },
+        { "text": "halt", "dialect": "en" },
+        { "text": "إيقاف الطوارئ", "dialect": "msa" },
+        { "text": "طوارئ", "dialect": "msa" },
+        { "text": "وقف فوري", "dialect": "msa" },
+        { "text": "طوارئ فورا", "dialect": "ar-SA" },
+        { "text": "ايقاف طارئ", "dialect": "msa" },
+        { "text": "فصل طارئ للشبكه", "dialect": "ar-AE" },
+        { "text": "شغل قاطع الطوارئ", "dialect": "ar-KW" },
+        { "text": "اضغط زر الطوارئ", "dialect": "ar-EG" }
+      ]
+    }
+  ],
+  "distractors": [
+    "inspect the asphalt substation yard",
+    "وقف التحميل لحظه",
+    "وقف التحميل مؤقتا",
+    "لا تشغل سريان الحمل الحين",
+    "ما نبي نسوي شورت سيركت",
+    "مش عاوز اعمل حساب القصر دلوقتي",
+    "hello how are you today",
+    "صباح الخير يا مهندس",
+    "كم درجه الحراره في الرياض اليوم",
+    "كيف حالة الطقس في دبي الان",
+    "اشرح لي نظريه قانون اوم",
+    "ما هو تعريف الجهد الكهربائي",
+    "ابحث عن خبر عن الشبكه العامه",
+    "احفظ المحادثه فقط بدون تشغيل",
+    "اقرا اخر رساله في الدردشه",
+    "just checking the weather forecast",
+    "do not trigger emergency shutdown",
+    "بدون تنفيذ اي دراسه الآن"
+  ]
+}

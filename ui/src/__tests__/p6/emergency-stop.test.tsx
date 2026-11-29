@@ -56,7 +56,7 @@ describe("EmergencyStopButton Component (P6)", () => {
     resetChatStore();
     // Default GET status check response on mount
     requestMock.mockImplementation((url: string) => {
-      if (url === "/admin/cua/kill-switch") {
+      if (url.startsWith("/api/v1/admin/cua/kill-switch/status") || url.startsWith("/admin/cua/kill-switch")) {
         return Promise.resolve({ active: false });
       }
       return Promise.resolve({ success: true });
@@ -100,11 +100,11 @@ describe("EmergencyStopButton Component (P6)", () => {
 
   it("(b) Server failure: No confirmed state displayed, honest error message shown", async () => {
     requestMock.mockImplementation((url: string) => {
-      if (url === "/admin/cua/kill-switch") {
-        return Promise.resolve({ active: false });
-      }
-      if (url === "/admin/cua/kill-switch/activate") {
+      if (url === "/api/v1/admin/cua/kill-switch/activate" || url === "/admin/cua/kill-switch/activate") {
         return Promise.reject(new Error("503 Service Unavailable: Kill-switch backend down"));
+      }
+      if (url.startsWith("/api/v1/admin/cua/kill-switch/status") || url.startsWith("/admin/cua/kill-switch")) {
+        return Promise.resolve({ active: false });
       }
       return Promise.resolve({});
     });
@@ -137,6 +137,8 @@ describe("EmergencyStopButton Component (P6)", () => {
     const button = screen.getByTestId("emergency-stop-button") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain("Active");
+    const scopeBadge = screen.getByTestId("emergency-stop-scope-badge");
+    expect(scopeBadge.textContent).toContain("Scope:");
 
     // Click should not trigger any action when disabled
     const activateSpy = vi.fn();

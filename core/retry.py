@@ -32,6 +32,9 @@ logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Pre-built retry decorators for common scenarios
+# REGISTERED-IDLE: network_retry, async_network_retry, conditional_retry, skill_retry,
+# and bounded_retry are retained as reusable tenacity decorator primitives for
+# outbound connectors and tests (see docs/DEAD_CODE_REGISTER.md; C-02).
 # ---------------------------------------------------------------------------
 
 
@@ -144,3 +147,22 @@ def bounded_retry(
         after=after_log(logger, logging.INFO),
         reraise=reraise,
     )
+
+
+NON_RETRYABLE_HTTP_STATUSES: frozenset[int] = frozenset({400, 401, 403, 404, 422})
+
+
+def is_transient_http_status(status_code: int) -> bool:
+    """Return True only for rate-limit (429) or server errors (5xx)."""
+    return status_code == 429 or status_code >= 500
+
+
+def get_retry_backoff_delay(
+    attempt: int,
+    schedule: tuple[float, ...] = (0.25, 0.75),
+) -> float:
+    """Return bounded retry delay in seconds for zero-indexed retry attempt."""
+    if not schedule:
+        return 0.0
+    idx = max(0, min(attempt, len(schedule) - 1))
+    return float(schedule[idx])

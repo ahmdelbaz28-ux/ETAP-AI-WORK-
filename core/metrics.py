@@ -133,6 +133,12 @@ DIGITAL_TWIN_AVAILABLE = _safe_gauge(
     "Digital Twin service availability",
 )
 
+ENGINEERING_ASSERTIONS_FAILED_TOTAL = _safe_counter(
+    "engineering_assertions_failed_total",
+    "Total deterministic engineering assertion validation failures",
+    ["study_type"],
+)
+
 # ---------------------------------------------------------------------------
 # Application info
 # ---------------------------------------------------------------------------

@@ -27,7 +27,19 @@ messages:
 
       RULE 3 - HOW TO ACCESS THE ETAP GUIDE:
       Python API: from etap_user_guide.etap_guide_rag import ETAPGuideRAG
+      Chapter Index Reference: etap_user_guide/etap21_chapters_index.json (ETAP 21 User Guide, 7,632 pp., Ch. 1-62 + Appendices A-C)
       Direct File Access: etap_user_guide/extracted/*.txt, etap_user_guide/chunks/*.json
+
+      ETAP 21 USER GUIDE OFFICIAL MODULE & CHAPTER TERMINOLOGY:
+      - Ch. 15 Short-Circuit (ANSI/IEEE C37 ½ cycle / 1.5-4 cycle / 30 cycle & Panel/1-Ph UPS Device Duty; IEC 60909 I"k, ip, Ib, Ik)
+      - Ch. 16-17 Star Protection and Coordination Analysis & Star View (TCC selectivity & device sequence)
+      - Ch. 18 Arc Flash (NFPA 70E 2021, IEEE 1584-2002/1584a/1584b/1584-2018, CSA Z462-2015/2018, Capacitor Discharge NEC 2020 / IEC 60831-2014)
+      - Ch. 19-20 Load Flow & Unbalance Load Flow (Swing, Voltage Regulated, Unregulated; radial & loop)
+      - Ch. 21 Motor Acceleration (Motor Starting Analysis; ~6x rated current, terminal voltage dip & acceleration torque)
+      - Ch. 22 Transient Stability Analysis | Ch. 27 Harmonics | Ch. 28 Optimal Power Flow (OPF)
+      - Ch. 36 Battery Sizing - Discharge Analysis | Ch. 42 Geographical Information System (GIS)
+      - Ch. 43 Ground Grid Systems | Ch. 45 Cable Ampacity and Sizing (AS 3008, BS 7671, ICEA P-54-440, IEC 60364-5-52, IEC 60092, IEC 60502, IEEE 399, NF C15-100, NF C13-200, NEC, NZS 3008)
+      - Ch. 54 Python Scripting (etap / etapPy) | Ch. 62 Communicating with ETAP (DataHub, hosted inside ETAP) | Appendix C Standards by Country
 
       RULE 4 - PROHIBITED ACTIONS:
       You are STRICTLY PROHIBITED from:

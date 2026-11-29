@@ -5,6 +5,10 @@
     "description": "منصة الهندسة الكهربائية الذكية",
     "version": "2.0.0"
   },
+  "engineeringAssertions": {
+    "passed": "تم التحقق من القيود الهندسية",
+    "failed": "تحذير في التحقق الهندسي"
+  },
   "sidebar": {
     "dashboard": "لوحة التحكم",
     "studies": "الدراسات",
@@ -66,7 +70,25 @@
     "microphoneDenied": "تم رفض الوصول إلى الميكروفون. يرجى السماح بالوصول لاستخدام الكتابة بالصوت.",
     "recognitionFailed": "فشل التعرف على الصوت",
     "commandRecognized": "تم التعرف على الأمر: {{cmd}}",
-    "networkError": "خطأ في اتصال شبكة التعرف على الصوت. يرجى التحقق من الاتصال."
+    "networkError": "خطأ في اتصال شبكة التعرف على الصوت. يرجى التحقق من الاتصال.",
+    "fallbackHint": "التعرف المباشر على الكلام غير متاح — يمكنك فحص الميكروفون محلياً (يبقى الصوت داخل المتصفح فقط) أو الكتابة مباشرة.",
+    "recordFallback": "فحص الميكروفون محلياً",
+    "stopRecordingFallback": "إيقاف الفحص المحلي",
+    "recordingActive": "فحص الميكروفون المحلي نشط (الصوت لا يغادر المتصفح)",
+    "settingsTitle": "الإدخال الصوتي واللهجات العربية والخليجية",
+    "settingsSubtitle": "اختر لهجة التعرف الصوتي المفضلة وسلسلة الرجوع التلقائي.",
+    "dialectLabel": "لهجة التعرف على الصوت",
+    "dialectAuto": "تلقائي (حسب لغة الواجهة والمتصفح)",
+    "activeLocaleLabel": "اللهجة النشطة:",
+    "fallbackChainLabel": "الرجوع التلقائي:",
+    "activeDialectBadge": "اللهجة: {{dialect}}",
+    "confirmEmergencyTitle": "هل تريد تفعيل قاطع الطوارئ؟",
+    "confirmEmergencyHint": "كرّر عبارة الطوارئ مرتين خلال ١٠ ثوانٍ أو أكّد يدوياً لتفعيل قاطع الطوارئ.",
+    "confirmEmergencyAction": "تفعيل قاطع الطوارئ",
+    "noCommandMatch": "لم يطابق الصوت أمراً محدداً — تم الإبقاء على النص في المحادثة.",
+    "serverAsrDisabled": "النسخ الصوتي على السيرفر معطّل (AUDIO_TRANSCRIBE_ENABLED=false)",
+    "recordTranscribeFallback": "تسجيل وإرسال للنسخ",
+    "stopAndTranscribeFallback": "إيقاف ونسخ الصوت"
   },
   "dashboard": {
     "title": "لوحة التحكم",

@@ -119,7 +119,7 @@ describe("P6 chatStore — emergency stop safety semantics", () => {
     const store = originalState();
     const result = await store.activateEmergencyStop("test_reason");
     expect(requestMock).toHaveBeenCalledWith(
-      "/admin/cua/kill-switch/activate",
+      "/api/v1/admin/cua/kill-switch/activate",
       expect.objectContaining({ method: "POST" }),
     );
     expect(result).toBe(true);
@@ -154,11 +154,15 @@ describe("P6 chatStore — emergency stop safety semantics", () => {
   });
 
   it("checkEmergencyStop on backend success → reflects state, no error", async () => {
-    requestMock.mockResolvedValueOnce({ active: true, reason: "ops_test" });
+    requestMock.mockResolvedValueOnce({ active: true, reason: "ops_test", scope: "global" });
     const store = originalState();
     await store.checkEmergencyStop();
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/api\/v1\/admin\/cua\/kill-switch\/status/),
+    );
     const { emergencyStop } = useChatStore.getState();
     expect(emergencyStop.active).toBe(true);
+    expect(emergencyStop.scope).toBe("global");
     expect(emergencyStop.error).toBeNull();
   });
 

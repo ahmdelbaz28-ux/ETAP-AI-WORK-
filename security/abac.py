@@ -79,10 +79,12 @@ def method_to_canonical_action(method: str) -> str:
 _HUMAN_ONLY_PREFIXES: tuple[str, ...] = (
     "/api/v1/dual-control",
     "/api/v1/settings",
+    "/api/v1/agents/health",
     "/api/v1/agents/etap-gui/safety",
     "/api/v1/agents/etap-gui/kill-switch",
     "/api/v1/agents/etap-gui/siem",
     "/api/v1/agents/etap-gui",
+    "/api/v1/admin/cua/kill-switch/status",
     "/api/v1/approvals",
     "/api/v1/etap/draw",
     "/api/v1/users",
@@ -104,6 +106,8 @@ ENGINEERING_API_KEY_ALLOWLIST: tuple[str, ...] = (
     "/api/v1/export",
     "/api/v1/exports",
     "/api/v1/reports",
+    "/admin/cua/kill-switch",
+    "/api/v1/admin/cua/kill-switch",
 )
 
 
@@ -163,9 +167,21 @@ def resolve_action(method: str, path: str = "") -> str:
         return "read" if method_upper in ("GET", "HEAD") else "update"
 
     # 4. Safety & Kill-Switch
-    if "/safety/kill-switch/deactivate" in path_lower:
+    if path_lower in (
+        "/admin/cua/kill-switch",
+        "/api/v1/admin/cua/kill-switch",
+        "/api/v1/admin/cua/kill-switch/status",
+    ) or (
+        (
+            path_lower.startswith("/admin/cua/kill-switch")
+            or path_lower.startswith("/api/v1/admin/cua/kill-switch")
+        )
+        and method_upper in ("GET", "HEAD")
+    ):
+        return "kill_switch_read"
+    if "/safety/kill-switch/deactivate" in path_lower or "/cua/kill-switch/deactivate" in path_lower:
         return "kill_switch_deactivate"
-    if "/safety/kill-switch" in path_lower:
+    if "/safety/kill-switch" in path_lower or "/cua/kill-switch" in path_lower:
         return "kill_switch_activate"
     if path_lower.startswith("/api/v1/agents/etap-gui/safety"):
         return "safety_audit_read"
@@ -177,6 +193,18 @@ def resolve_action(method: str, path: str = "") -> str:
         return "execute"
     if path_lower == "/api/v1/agents" or path_lower.startswith("/api/v1/agents/"):
         return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 5.5 Voice / Audio text sanitization & opt-in transcription (DEP-5)
+    if path_lower == "/api/v1/audio/sanitize" and method_upper == "POST":
+        return "audio_sanitize"
+    if path_lower == "/api/v1/audio/transcribe/status" and method_upper in ("GET", "HEAD"):
+        return "read"
+    if path_lower == "/api/v1/audio/transcribe" and method_upper == "POST":
+        return "audio_transcribe"
+
+    # 5.6 Diagnostics & build parity (U-02)
+    if path_lower == "/api/v1/diagnostics/ui-build" and method_upper in ("GET", "HEAD"):
+        return "read"
 
     # 6. Telemetry, SCADA, Digital Twin, Knowledge, Context, ML
     if path_lower.startswith("/api/v1/scada"):
@@ -1170,6 +1198,8 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
                 "dual_control_reject",
                 "dual_control_read",
                 "dual_control_qr_read",
+                "audio_sanitize",
+                "audio_transcribe",
             ],
             priority=50,
         ),
@@ -1189,6 +1219,11 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
                 "update",
                 "study_execute",
                 "dual_control_create",
+                "kill_switch_read",
+                "kill_switch_activate",
+                "kill_switch_deactivate",
+                "audio_sanitize",
+                "audio_transcribe",
             ],
             priority=50,
         ),
@@ -1208,6 +1243,8 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
                 "dual_control_reject",
                 "dual_control_read",
                 "dual_control_qr_read",
+                "audio_sanitize",
+                "audio_transcribe",
             ],
             priority=50,
         ),
@@ -1223,10 +1260,13 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
                 "view",
                 "get",
                 "list",
+                "kill_switch_read",
                 "kill_switch_activate",
                 "kill_switch_deactivate",
                 "safety_audit_read",
                 "siem_read",
+                "audio_sanitize",
+                "audio_transcribe",
             ],
             priority=50,
         ),
@@ -1244,6 +1284,8 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
                 "list",
                 "safety_audit_read",
                 "siem_read",
+                "audio_sanitize",
+                "audio_transcribe",
             ],
             priority=50,
         ),
@@ -1254,7 +1296,7 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="analyst_access",
             allowed_roles=["analyst"],
-            actions=["read", "view", "get", "list"],
+            actions=["read", "view", "get", "list", "audio_sanitize", "audio_transcribe"],
             priority=50,
         ),
     )
@@ -1264,7 +1306,7 @@ def create_default_etap_abac_engine() -> ABACPolicyEngine:
         make_role_policy(
             name="viewer_read",
             allowed_roles=["viewer"],
-            actions=["read", "view", "get", "list"],
+            actions=["read", "view", "get", "list", "audio_sanitize", "audio_transcribe"],
             priority=40,
         ),
     )

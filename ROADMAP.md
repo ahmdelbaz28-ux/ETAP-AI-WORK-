@@ -468,3 +468,19 @@ For security vulnerabilities, do **not** open a public issue. Email security@eta
 ### License
 
 AhmedETAP is released under the [MIT License](LICENSE).
+
+
+---
+
+## Directive v2.0 UI, Voice & Tracing Closure (Q4 2026)
+
+### Shipped in Directive v2.0 (`2.4.1+`)
+- **Gulf Arabic & Bilingual Voice Copilot (`VG-01`–`VG-05`, `V-05-2`, `V-07`):** Deterministic `arabic_text` / `arabicText` parity normalization, single-source JSON lexicon (`config/voice_intents_lexicon.json`) covering 11 dialects, optional server-side `POST /api/v1/audio/transcribe` (fail-closed `AUDIO_TRANSCRIBE_ENABLED=false` by default per `DEP-5`), `etap_voice_dialect` selector with BCP-47 fallback chain, `<= 10s` emergency stop repeat/confirm guard, and 114-case offline gold-set accuracy gates (`>= 95%` overall, `0` false emergency stops).
+- **Per-Node Live Telemetry (`U-01`):** `WorkflowEngine` per-node `job_progress` start/finish emissions with `agent_key` and `ChatWorkspace` live progress strip.
+- **UI Build Parity Diagnostics (`U-02`):** Authenticated `GET /api/v1/diagnostics/ui-build` endpoint, Diagnostics parity card, and `scripts/check_ui_build_sync.py`.
+- **Engineering Visualizations (`U-03`):** Load Flow ±5%/±10% reference bounds, logarithmic Protection Coordination TCC curves, Arc Flash 495mm / PPE visual severity card, and additive backend `chart_payload`.
+- **OTel Study Tracing (`C-02`):** Active span instrumentation (`create_span`, `record_canonical_execution_attributes`) in `StudyExecutor.execute_native()`.
+
+### Planned U-03 Enhancements (Deferred Roadmap Scope)
+- Multi-scenario overlay comparison inside the logarithmic TCC viewer (drag-to-adjust TDS curve overlay)
+- Interactive brush zoom & high-DPI SVG/PNG chart export into compliance PDF reports

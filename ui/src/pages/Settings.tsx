@@ -27,6 +27,7 @@ import { ProviderLogo } from "../components/ProviderLogo";
 import { Button, Card, CardHeader, TabPanels, Tabs, Toggle, useTabState } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
 import { getCachedSettings, isSecretField } from "../lib/api-config";
+import { changeMyPassword } from "../lib/api";
 import { testProviderConnection } from "../lib/llm-chat";
 import { cn } from "../utils/helpers";
 
@@ -43,6 +44,7 @@ import { ImportExportTab } from "./settings/ImportExportTab";
 import { useChatFirstUi } from "../lib/chat-first-ui";
 import { SecurityFlagsPanel } from "../components/settings/SecurityFlagsPanel";
 import { ContextHelpButton } from "../components/help/ContextHelpButton";
+import { VoiceDialectSettingsCard } from "../components/settings/VoiceDialectSettingsCard";
 import {
   type VisionKeyConfig,
   deleteVisionKey,
@@ -1727,6 +1729,87 @@ interface SettingsActiveTabPanelProps {
   readonly currentSections: Array<{ title: string; fields: string[] }>;
 }
 
+function ChangePasswordCard({
+  notify,
+}: {
+  readonly notify: (type: "success" | "error" | "info", msg: string) => void;
+}) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handlePasswordChange = async () => {
+    if (!currentPassword || newPassword.length < 8) {
+      notify("error", "Enter your current password and a new password (min 8 chars).");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      notify("error", "New password confirmation does not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await changeMyPassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      notify("success", "Password updated successfully.");
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : "Password change failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Card padding="md" data-testid="change-password-card">
+      <CardHeader
+        title="Account Password"
+        subtitle="Update your authenticated account password via PUT /api/v1/auth/me/password"
+        icon={<Key className="w-4 h-4" />}
+      />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input
+          type="password"
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
+          placeholder="Current password"
+          aria-label="Current password"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-[var(--text-primary)]"
+        />
+        <input
+          type="password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          placeholder="New password (min 8 chars)"
+          aria-label="New password"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-[var(--text-primary)]"
+        />
+        <input
+          type="password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          placeholder="Confirm new password"
+          aria-label="Confirm new password"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-[var(--text-primary)]"
+        />
+      </div>
+      <div className="mt-3 flex justify-end">
+        <Button
+          variant="primary"
+          size="sm"
+          loading={submitting}
+          onClick={handlePasswordChange}
+          data-testid="change-password-submit"
+        >
+          Update Password
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function SettingsActiveTabPanel({
   activeTab,
   chatFirstEnabled,
@@ -1742,11 +1825,14 @@ function SettingsActiveTabPanel({
       return chatFirstEnabled ? <SkillsPromptsTab notify={notify} /> : null;
     case "ai":
       return (
-        <AISettingsPanelInline
-          settings={settings}
-          setSettings={setSettings}
-          notify={notify}
-        />
+        <div className="space-y-4">
+          <AISettingsPanelInline
+            settings={settings}
+            setSettings={setSettings}
+            notify={notify}
+          />
+          <VoiceDialectSettingsCard />
+        </div>
       );
     case "providers":
       return <ProviderKeysPanel notify={notify} />;
@@ -1778,6 +1864,7 @@ function SettingsActiveTabPanel({
       return (
         <>
           {activeTab === "security" && <SecurityFlagsPanel notify={notify} />}
+          {activeTab === "security" && <ChangePasswordCard notify={notify} />}
           {currentSections.map((section) => (
             <Card key={section.title} padding="md">
               <CardHeader

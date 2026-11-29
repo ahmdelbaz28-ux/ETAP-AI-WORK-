@@ -12,16 +12,23 @@
  * - Never stores secrets or credentials in component or browser state
  */
 import { FileText, FolderKanban, Mic, MicOff, Play, Send, ShieldAlert, ShieldCheck, Upload, Wrench, X } from "lucide-react";
-import { type ChangeEvent, type FormEvent, useCallback, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { API_BASE_URL } from "../../lib/api-config";
 import { toast } from "../../lib/toast";
 import { getAuthToken } from "../../lib/tokenStorage";
-import { useVoiceControl, type ElectricalVoiceCommand } from "../../hooks/useVoiceControl";
+import {
+  sanitizeTranscriptWithServer,
+  useVoiceControl,
+  type ElectricalVoiceCommand,
+} from "../../hooks/useVoiceControl";
+import { shouldBypassEmergencyConfirm } from "../../lib/voicePreferences";
 import { useChatStore } from "../../store/chatStore";
 import { cn } from "../../utils/helpers";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card, CardHeader, CardSection } from "../ui/Card";
+import { VoiceEmergencyConfirmDialog } from "./VoiceEmergencyConfirmDialog";
 import {
   ALLOWED_EXTENSIONS,
   type ImportPreviewResponse,
@@ -53,6 +60,7 @@ export function MessageInput({
   className,
   attachmentsEnabled = false,
 }: MessageInputProps) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -83,25 +91,83 @@ export function MessageInput({
   const busy = disabled || sending || storeStreaming || executing || isEmergencyStopped;
   const trimmed = draft.trim();
 
+  const lastEmergencyVoiceAtRef = useRef<number | null>(null);
+  const [pendingEmergencyVoice, setPendingEmergencyVoice] = useState<{
+    transcript: string;
+  } | null>(null);
+
   const {
     isListening,
+    isRecording,
+    isSupported,
+    isMediaRecorderSupported,
     interimTranscript,
+    ambiguousSuggestions,
+    lastError,
+    activeLocale,
+    asrStatus,
+    serverAsrEnabled,
+    isTranscribing,
     startListening,
     stopListening,
+    startRecording,
+    stopRecording,
+    checkServerAsrStatus,
+    stopRecordingAndTranscribe,
+    clearTranscript,
   } = useVoiceControl({
     onTranscript: (finalText) => {
       setDraft((prev) => (prev ? `${prev} ${finalText}` : finalText));
+      void sanitizeTranscriptWithServer(finalText).then((sanitized) => {
+        if (sanitized && sanitized !== finalText) {
+          setDraft((prev) => prev.replace(finalText, sanitized));
+        }
+      });
     },
-    onCommand: (cmd: ElectricalVoiceCommand) => {
+    onCommand: (cmd: ElectricalVoiceCommand, transcriptText: string) => {
       if (cmd.type === "EMERGENCY_STOP") {
-        void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
-        toast.warning("EMERGENCY STOP activated via voice command");
+        const now = Date.now();
+        const bypassConfirm = shouldBypassEmergencyConfirm(
+          lastEmergencyVoiceAtRef.current,
+          now,
+          transcriptText,
+        );
+        lastEmergencyVoiceAtRef.current = now;
+        if (bypassConfirm) {
+          setPendingEmergencyVoice(null);
+          void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+          toast.warning("EMERGENCY STOP activated via voice command");
+        } else {
+          setPendingEmergencyVoice({ transcript: transcriptText });
+        }
       } else {
-        toast.info(`Voice command: ${cmd.commandText} (${cmd.description})`);
+        toast.info(
+          `${t("voiceInput.commandRecognized", {
+            cmd: cmd.commandText,
+            defaultValue: `Command detected: ${cmd.commandText}`,
+          })} (${cmd.description})`,
+        );
         setDraft(cmd.commandText + " ");
       }
     },
+    onAmbiguousCommand: (suggestions) => {
+      toast.info(suggestions.map((s) => s.commandText).join(" / "));
+    },
   });
+
+  const showVoiceFallback =
+    isRecording ||
+    (!isListening &&
+      lastError !== null &&
+      ["not-supported", "network", "audio-capture", "not-allowed", "permission-denied", "service-not-allowed"].includes(
+        lastError,
+      ));
+
+  useEffect(() => {
+    if (showVoiceFallback && asrStatus === "unknown") {
+      void checkServerAsrStatus();
+    }
+  }, [showVoiceFallback, asrStatus, checkServerAsrStatus]);
 
   const runPreview = async (fileToPreview: File) => {
     setPreviewLoading(true);
@@ -510,6 +576,39 @@ export function MessageInput({
         </div>
       )}
 
+      {/* Ambiguous Voice Command Suggestions (never auto-guesses) */}
+      {ambiguousSuggestions.length > 0 && (
+        <div
+          className="mx-3 mb-1 px-3 py-1.5 rounded-md bg-blue-500/10 border border-blue-500/30 text-xs flex flex-wrap items-center gap-2"
+          data-testid="voice-ambiguous-suggestions"
+        >
+          {ambiguousSuggestions.map((sugg) => (
+            <button
+              key={sugg.type}
+              type="button"
+              onClick={() => {
+                setDraft(`${sugg.commandText} `);
+                clearTranscript();
+              }}
+              className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:border-brand-500 font-mono text-[11px] cursor-pointer"
+            >
+              {sugg.commandText}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <VoiceEmergencyConfirmDialog
+        open={pendingEmergencyVoice !== null}
+        transcript={pendingEmergencyVoice?.transcript}
+        onCancel={() => setPendingEmergencyVoice(null)}
+        onConfirm={() => {
+          setPendingEmergencyVoice(null);
+          void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+          toast.warning("EMERGENCY STOP activated via voice command");
+        }}
+      />
+
       {/* Voice Recognition Interim Banner */}
       {isListening && (
         <div
@@ -521,16 +620,86 @@ export function MessageInput({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
             </span>
-            <span className="font-medium shrink-0">Listening:</span>
-            <span className="italic truncate">{interimTranscript || "Speak now..."}</span>
+            <span
+              data-testid="voice-active-dialect"
+              className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono text-[10px] shrink-0"
+            >
+              {activeLocale}
+            </span>
+            <span className="font-medium shrink-0">
+              {t("voiceInput.listening", "Listening...")}
+            </span>
+            <span className="italic truncate">
+              {interimTranscript || t("voiceInput.speakNow", "Speak now")}
+            </span>
           </div>
           <button
             type="button"
             onClick={stopListening}
             className="text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-[11px] underline ml-2 shrink-0 cursor-pointer"
           >
-            Stop
+            {t("voiceInput.stop", "Stop voice input")}
           </button>
+        </div>
+      )}
+
+      {/* V-07 MediaRecorder Fallback Banner (DEP-5 fail-closed by default; zero egress unless server ASR enabled) */}
+      {showVoiceFallback && (
+        <div
+          className="mx-3 mb-1 px-3 py-1.5 rounded-md bg-slate-500/10 border border-slate-500/30 text-xs text-[var(--text-secondary)] flex items-center justify-between gap-2"
+          data-testid="voice-fallback-banner"
+        >
+          <span className="truncate">
+            {isRecording
+              ? t(
+                  "voiceInput.recordingActive",
+                  "Local microphone check active (audio stays strictly in browser)",
+                )
+              : asrStatus === "disabled"
+                ? t(
+                    "voiceInput.serverAsrDisabled",
+                    "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                  )
+                : t(
+                    "voiceInput.fallbackHint",
+                    "Live speech recognition unavailable — you can run a local mic check (audio stays in browser) or type directly.",
+                  )}
+          </span>
+          {isMediaRecorderSupported && (
+            <button
+              type="button"
+              disabled={isTranscribing}
+              title={
+                asrStatus === "disabled"
+                  ? t(
+                      "voiceInput.serverAsrDisabled",
+                      "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                    )
+                  : undefined
+              }
+              onClick={() => {
+                if (isRecording) {
+                  if (serverAsrEnabled) {
+                    void stopRecordingAndTranscribe();
+                  } else {
+                    void stopRecording();
+                  }
+                } else {
+                  void startRecording();
+                }
+              }}
+              className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+              data-testid="voice-fallback-record-btn"
+            >
+              {isRecording
+                ? serverAsrEnabled
+                  ? t("voiceInput.stopAndTranscribeFallback", "Stop & Transcribe")
+                  : t("voiceInput.stopRecordingFallback", "Stop Local Check")
+                : serverAsrEnabled
+                  ? t("voiceInput.recordTranscribeFallback", "Record & Transcribe")
+                  : t("voiceInput.recordFallback", "Local Mic Check")}
+            </button>
+          )}
         </div>
       )}
 
@@ -596,13 +765,19 @@ export function MessageInput({
         />
         <Button
           type="button"
-          variant={isListening ? "primary" : "outline"}
+          variant={isListening || isRecording ? "primary" : "outline"}
           size="sm"
-          icon={isListening ? MicOff : Mic}
+          icon={isListening || isRecording ? MicOff : Mic}
           disabled={busy}
           onClick={() => {
             if (isListening) {
               stopListening();
+            } else if (!isSupported && isMediaRecorderSupported) {
+              if (isRecording) {
+                void stopRecording();
+              } else {
+                startListening();
+              }
             } else {
               startListening();
             }
@@ -611,8 +786,8 @@ export function MessageInput({
             "shrink-0 transition-all",
             isListening && "bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400 ring-offset-1 animate-pulse border-amber-600"
           )}
-          aria-label={isListening ? "Stop voice input" : "Start voice input"}
-          title={isListening ? "Stop voice input" : "Start voice input"}
+          aria-label={isListening ? t("voiceInput.stop", "Stop voice input") : t("voiceInput.start", "Start voice input")}
+          title={isListening ? t("voiceInput.stop", "Stop voice input") : t("voiceInput.start", "Start voice input")}
           data-testid="voice-input-btn"
         />
         <Button

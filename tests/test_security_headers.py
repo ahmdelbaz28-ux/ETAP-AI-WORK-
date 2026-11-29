@@ -41,6 +41,10 @@ def test_security_headers_injected():
     assert "default-src 'self'" in res.headers["Content-Security-Policy"]
     assert res.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert "Permissions-Policy" in res.headers
+    assert res.headers["Permissions-Policy"] == "geolocation=(), microphone=(self), camera=()"
+    assert "microphone=(self)" in res.headers["Permissions-Policy"]
+    assert "camera=()" in res.headers["Permissions-Policy"]
+    assert "geolocation=()" in res.headers["Permissions-Policy"]
 
     # HTTPS request (via X-Forwarded-Proto): HSTS is injected with max-age
     res_https = client.get("/test", headers={"X-Forwarded-Proto": "https"})
@@ -82,3 +86,37 @@ def test_https_redirect_not_enforced_when_proto_is_https(monkeypatch):
         headers={"X-Forwarded-Proto": "https", "Host": "etap.example.com"},
     )
     assert res.status_code == 200
+
+
+def test_permissions_policy_env_override(monkeypatch):
+    """PERMISSIONS_POLICY_OVERRIDE overrides the default policy and blank falls back safely."""
+    monkeypatch.setenv("PERMISSIONS_POLICY_OVERRIDE", "geolocation=(), microphone=(), camera=()")
+    client = TestClient(_build_test_app())
+    res = client.get("/test")
+    assert res.status_code == 200
+    assert res.headers["Permissions-Policy"] == "geolocation=(), microphone=(), camera=()"
+
+    monkeypatch.setenv("PERMISSIONS_POLICY_OVERRIDE", "   ")
+    res_default = client.get("/test")
+    assert res_default.headers["Permissions-Policy"] == "geolocation=(), microphone=(self), camera=()"
+
+
+def test_vercel_configs_allow_same_origin_microphone():
+    """Verify V-01 deployment header manifests allow microphone=(self) while keeping camera/geo locked."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("vercel.json", "ui/vercel.json"):
+        data = json.loads((root / rel).read_text(encoding="utf-8"))
+        pp_values = [
+            hdr["value"]
+            for rule in data.get("headers", [])
+            for hdr in rule.get("headers", [])
+            if hdr.get("key") == "Permissions-Policy"
+        ]
+        assert pp_values, f"Missing Permissions-Policy header in {rel}"
+        for val in pp_values:
+            assert "microphone=(self)" in val
+            assert "camera=()" in val
+            assert "geolocation=()" in val

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ContextHelpButton } from "../components/help/ContextHelpButton";
 import { Badge, Button, Card, CardHeader } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
+import { exportAuditLogsCsv } from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
 import { getAuthToken } from "../lib/tokenStorage";
 import { cn, formatDate } from "../utils/helpers";
@@ -115,29 +116,39 @@ export default function AuditLogViewer() {
     fetchLogs();
   }, [fetchLogs]);
 
-  // CSV export
-  const handleExportCSV = () => {
-    const headers = [
-      "Timestamp",
-      "User",
-      "Action",
-      "Resource",
-      "Severity",
-      "Details",
-      "IP Address",
-    ];
-    const rows = logs.map((log) => [
-      log.timestamp,
-      log.user,
-      log.action,
-      log.resource,
-      log.severity,
-      `"${log.details.replace(/"/g, '""')}"`,
-      log.ip_address,
-    ]);
+  // CSV export via /api/v1/security/audit-logs/export/csv (with local table fallback)
+  const handleExportCSV = async () => {
+    let csvContent: string;
+    try {
+      csvContent = await exportAuditLogsCsv({
+        severity: severityFilter,
+        action: actionFilter || undefined,
+        user: userFilter || undefined,
+        search: searchQuery || undefined,
+      });
+    } catch {
+      const headers = [
+        "Timestamp",
+        "User",
+        "Action",
+        "Resource",
+        "Severity",
+        "Details",
+        "IP Address",
+      ];
+      const rows = logs.map((log) => [
+        log.timestamp,
+        log.user,
+        log.action,
+        log.resource,
+        log.severity,
+        `"${log.details.replace(/"/g, '""')}"`,
+        log.ip_address,
+      ]);
+      csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    }
 
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

@@ -33,19 +33,8 @@ import {
   Save,
   Sliders,
   X,
-  Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { type ResultEntry, useChatStore } from "../../store/chatStore";
 import { ApiError, executeStudyReRun, request } from "../../lib/api";
 import { toast } from "../../lib/toast";
@@ -55,13 +44,8 @@ import { Modal } from "../ui/Modal";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs, useTabState } from "../ui/Tabs";
 import { GridEditorViewer } from "./GridEditorViewer";
-import {
-  extractDiagram,
-  extractLoadingProfile,
-  extractTableData,
-  extractVoltageProfile,
-  toRedactedJson,
-} from "./payload";
+import { ResultsCharts, VOLTAGE_HIGH, VOLTAGE_LOW } from "./ResultsCharts";
+import { extractDiagram, extractTableData, toRedactedJson } from "./payload";
 
 // ─── Tab IDs ────────────────────────────────────────────────────────────────
 
@@ -312,166 +296,12 @@ function VirtualTable({
 
 // ─── Charts tab ──────────────────────────────────────────────────────────────
 
-const NOMINAL_VOLTAGE = 1.0;
-const VOLTAGE_LOW = 0.95;
-const VOLTAGE_HIGH = 1.05;
-const LOADING_WARN = 80;
-const LOADING_CRIT = 100;
-
-function getVoltageCellColor(voltage: number): string {
-  if (voltage < VOLTAGE_LOW || voltage > VOLTAGE_HIGH) {
-    return "var(--color-danger, #ef4444)";
-  }
-  if (Math.abs(voltage - NOMINAL_VOLTAGE) < 0.02) {
-    return "var(--color-success, #22c55e)";
-  }
-  return "var(--color-warning, #f59e0b)";
-}
-
-function getLoadingCellColor(loading: number): string {
-  if (loading >= LOADING_CRIT) {
-    return "var(--color-danger, #ef4444)";
-  }
-  if (loading >= LOADING_WARN) {
-    return "var(--color-warning, #f59e0b)";
-  }
-  return "var(--color-success, #22c55e)";
-}
-
 function ChartsTab({ result }: { readonly result: ResultEntry }) {
   if (result.loading) return <LoadingPane />;
   if (result.error) return <ErrorPane message={result.error} />;
   if (!result.summary) return <EmptyPane />;
 
-  const voltageData = extractVoltageProfile(result.summary);
-  const loadingData = extractLoadingProfile(result.summary);
-
-  const hasCharts = voltageData.length > 0 || loadingData.length > 0;
-
-  if (!hasCharts) {
-    return (
-      <p
-        className="text-xs text-[var(--text-tertiary)] py-4"
-        data-testid="result-viewer-charts-empty"
-      >
-        No voltage or loading data found in this result.
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-6" data-testid="result-viewer-charts">
-      {voltageData.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-3 flex items-center gap-1">
-            <Zap className="w-3.5 h-3.5" />
-            Voltage Profile (p.u.)
-          </h4>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={voltageData} margin={{ top: 4, right: 8, bottom: 40, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-              <XAxis
-                dataKey="bus"
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                angle={-35}
-                textAnchor="end"
-                interval={0}
-              />
-              <YAxis
-                domain={[0.8, 1.1]}
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                tickFormatter={(v: number) => v.toFixed(2)}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-primary)",
-                  borderRadius: 8,
-                  fontSize: 11,
-                }}
-                formatter={(v) => [
-                  typeof v === "number" ? `${v.toFixed(4)} p.u.` : String(v ?? ""),
-                  "Voltage",
-                ]}
-              />
-              <Bar dataKey="voltage_pu" name="Voltage (p.u.)" radius={[3, 3, 0, 0]}>
-                {voltageData.map((entry) => (
-                  <Cell key={entry.bus} fill={getVoltageCellColor(entry.voltage_pu)} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-          <div className="flex items-center gap-4 mt-1 text-[10px] text-[var(--text-muted)]">
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-green-500" />
-              <span>Normal (±2%)</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-yellow-500" />
-              <span>Warning (±5%)</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-500" />
-              <span>Violation</span>
-            </span>
-          </div>
-        </div>
-      )}
-
-      {loadingData.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-3 flex items-center gap-1">
-            <Activity className="w-3.5 h-3.5" />
-            Branch Loading (%)
-          </h4>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={loadingData} margin={{ top: 4, right: 8, bottom: 40, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-              <XAxis
-                dataKey="branch"
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                angle={-35}
-                textAnchor="end"
-                interval={0}
-              />
-              <YAxis tick={{ fontSize: 10, fill: "var(--text-tertiary)" }} unit="%" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-primary)",
-                  borderRadius: 8,
-                  fontSize: 11,
-                }}
-                formatter={(v) => [
-                  typeof v === "number" ? `${v.toFixed(1)}%` : String(v ?? ""),
-                  "Loading",
-                ]}
-              />
-              <Bar dataKey="loading_pct" name="Loading (%)" radius={[3, 3, 0, 0]}>
-                {loadingData.map((entry) => (
-                  <Cell key={entry.branch} fill={getLoadingCellColor(entry.loading_pct)} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-          <div className="flex items-center gap-4 mt-1 text-[10px] text-[var(--text-muted)]">
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-green-500" />
-              <span>Normal (&lt;80%)</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-yellow-500" />
-              <span>Warning (80–100%)</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm bg-red-500" />
-              <span>Overloaded (≥100%)</span>
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <ResultsCharts summary={result.summary} />;
 }
 
 // ─── Diagram tab ─────────────────────────────────────────────────────────────

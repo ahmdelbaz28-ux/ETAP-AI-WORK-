@@ -228,4 +228,31 @@ describe("StudyRun re-submit behaviour", () => {
       { timeout: 5000 },
     );
   }, 15000);
+
+  it("A-01 displays non-mutating solver_tuning_suggestion when returned in load_flow results", async () => {
+    const user = userEvent.setup();
+
+    mockRunStudy.mockResolvedValueOnce({
+      study_type: "load_flow",
+      status: "completed",
+      results: {
+        converged: true,
+        solver_tuning_suggestion: {
+          category: "small_distribution",
+          recommended: { max_iterations: 35, tolerance: 1e-6, damping_factor: 1.0 },
+          auto_applied: false,
+          requires_user_approval: true,
+        },
+      },
+      duration_ms: 42,
+    });
+
+    renderStudyRun();
+    const submitBtn = await screen.findByRole("button", { name: /Run Study/i });
+    await user.click(submitBtn);
+
+    const sugg = await screen.findByTestId("solver-tuning-suggestion");
+    expect(sugg.textContent).toContain("small_distribution");
+    expect(sugg.textContent).toContain("Requires User Approval");
+  }, 15000);
 });
