@@ -16,12 +16,19 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ReactMarkdown, { type ExtraProps } from "react-markdown";
 import { useNavigate } from "react-router";
 import remarkGfm from "remark-gfm";
 import { ProviderLogo } from "../components/ProviderLogo";
+import { VoiceEmergencyConfirmDialog } from "../components/chat/VoiceEmergencyConfirmDialog";
 import { useNotify } from "../context/NotificationContext";
-import { useVoiceControl, type ElectricalVoiceCommand } from "../hooks/useVoiceControl";
+import {
+  sanitizeTranscriptWithServer,
+  useVoiceControl,
+  type ElectricalVoiceCommand,
+} from "../hooks/useVoiceControl";
+import { shouldBypassEmergencyConfirm } from "../lib/voicePreferences";
 import { type AgentMeta, fetchAgents } from "../lib/api";
 import {
   getDeobfuscatedSettings,
@@ -165,6 +172,7 @@ function createCodeRenderer(ctx: CodeRendererCtx) {
 }
 
 export default function AIAssistant() {
+  const { t } = useTranslation();
   // setAgents is used but the agents value is never read — we only need the
   // setter to trigger re-renders after fetchAgents() resolves. SonarCloud
   // typescript:S6754 wants both value+setter destructured; we skip the value
@@ -178,25 +186,84 @@ export default function AIAssistant() {
   const { notify } = useNotify();
   const navigate = useNavigate();
 
+  const lastEmergencyVoiceAtRef = useRef<number | null>(null);
+  const [pendingEmergencyVoice, setPendingEmergencyVoice] = useState<{
+    transcript: string;
+  } | null>(null);
+
   const {
     isListening: isVoiceListening,
+    isRecording: isVoiceRecording,
+    isSupported: isVoiceSupported,
+    isMediaRecorderSupported: isVoiceRecorderSupported,
     interimTranscript: voiceInterim,
+    ambiguousSuggestions: voiceAmbiguousSuggestions,
+    lastError: voiceLastError,
+    activeLocale: voiceActiveLocale,
+    asrStatus: voiceAsrStatus,
+    serverAsrEnabled: voiceServerAsrEnabled,
+    isTranscribing: isVoiceTranscribing,
     startListening: startVoiceListening,
     stopListening: stopVoiceListening,
+    startRecording: startVoiceRecording,
+    stopRecording: stopVoiceRecording,
+    checkServerAsrStatus: checkVoiceServerAsrStatus,
+    stopRecordingAndTranscribe: stopVoiceRecordingAndTranscribe,
+    clearTranscript: clearVoiceTranscript,
   } = useVoiceControl({
     onTranscript: (finalText) => {
       setInput((prev) => (prev ? `${prev} ${finalText}` : finalText));
+      void sanitizeTranscriptWithServer(finalText).then((sanitized) => {
+        if (sanitized && sanitized !== finalText) {
+          setInput((prev) => prev.replace(finalText, sanitized));
+        }
+      });
     },
-    onCommand: (cmd: ElectricalVoiceCommand) => {
+    onCommand: (cmd: ElectricalVoiceCommand, transcriptText: string) => {
       if (cmd.type === "EMERGENCY_STOP") {
-        void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
-        notify("warning", "EMERGENCY STOP activated via voice command");
+        const now = Date.now();
+        const bypassConfirm = shouldBypassEmergencyConfirm(
+          lastEmergencyVoiceAtRef.current,
+          now,
+          transcriptText,
+        );
+        lastEmergencyVoiceAtRef.current = now;
+        if (bypassConfirm) {
+          setPendingEmergencyVoice(null);
+          void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+          notify("warning", "EMERGENCY STOP activated via voice command");
+        } else {
+          setPendingEmergencyVoice({ transcript: transcriptText });
+        }
       } else {
-        notify("info", `Voice command: ${cmd.commandText} (${cmd.description})`);
+        notify(
+          "info",
+          `${t("voiceInput.commandRecognized", {
+            cmd: cmd.commandText,
+            defaultValue: `Command detected: ${cmd.commandText}`,
+          })} (${cmd.description})`,
+        );
         setInput(cmd.commandText + " ");
       }
     },
+    onAmbiguousCommand: (suggestions) => {
+      notify("info", suggestions.map((s) => s.commandText).join(" / "));
+    },
   });
+
+  const showVoiceFallback =
+    isVoiceRecording ||
+    (!isVoiceListening &&
+      voiceLastError !== null &&
+      ["not-supported", "network", "audio-capture", "not-allowed", "permission-denied", "service-not-allowed"].includes(
+        voiceLastError,
+      ));
+
+  useEffect(() => {
+    if (showVoiceFallback && voiceAsrStatus === "unknown") {
+      void checkVoiceServerAsrStatus();
+    }
+  }, [showVoiceFallback, voiceAsrStatus, checkVoiceServerAsrStatus]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // AbortController for cancelling in-flight chat/stream requests.
@@ -686,6 +753,36 @@ export default function AIAssistant() {
             }}
             className="relative flex flex-col bg-white dark:bg-[#27272a] border border-gray-300 dark:border-gray-700 rounded-2xl shadow-sm focus-within:border-[#d97706] focus-within:ring-1 focus-within:ring-[#d97706] transition-all overflow-hidden"
           >
+            {voiceAmbiguousSuggestions.length > 0 && (
+              <div
+                className="px-4 py-1.5 bg-blue-500/10 border-b border-blue-500/20 text-xs flex flex-wrap items-center gap-2"
+                data-testid="ai-assistant-voice-ambiguous"
+              >
+                {voiceAmbiguousSuggestions.map((sugg) => (
+                  <button
+                    key={sugg.type}
+                    type="button"
+                    onClick={() => {
+                      setInput(`${sugg.commandText} `);
+                      clearVoiceTranscript();
+                    }}
+                    className="px-2 py-0.5 rounded bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 font-mono text-[11px] cursor-pointer"
+                  >
+                    {sugg.commandText}
+                  </button>
+                ))}
+              </div>
+            )}
+            <VoiceEmergencyConfirmDialog
+              open={pendingEmergencyVoice !== null}
+              transcript={pendingEmergencyVoice?.transcript}
+              onCancel={() => setPendingEmergencyVoice(null)}
+              onConfirm={() => {
+                setPendingEmergencyVoice(null);
+                void useChatStore.getState().activateEmergencyStop("Voice emergency stop");
+                notify("warning", "EMERGENCY STOP activated via voice command");
+              }}
+            />
             {isVoiceListening && (
               <div
                 className="px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 flex items-center justify-between animate-pulse"
@@ -696,16 +793,84 @@ export default function AIAssistant() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
                   </span>
-                  <span className="font-medium shrink-0">Listening:</span>
-                  <span className="italic truncate">{voiceInterim || "Speak now..."}</span>
+                  <span
+                    data-testid="voice-active-dialect"
+                    className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono text-[10px] shrink-0"
+                  >
+                    {voiceActiveLocale}
+                  </span>
+                  <span className="font-medium shrink-0">
+                    {t("voiceInput.listening", "Listening...")}
+                  </span>
+                  <span className="italic truncate">
+                    {voiceInterim || t("voiceInput.speakNow", "Speak now")}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={stopVoiceListening}
                   className="text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-[11px] underline ml-2 shrink-0 cursor-pointer"
                 >
-                  Stop
+                  {t("voiceInput.stop", "Stop voice input")}
                 </button>
+              </div>
+            )}
+            {showVoiceFallback && (
+              <div
+                className="px-4 py-1.5 bg-slate-500/10 border-b border-slate-500/20 text-xs text-gray-600 dark:text-gray-300 flex items-center justify-between gap-2"
+                data-testid="ai-assistant-voice-fallback"
+              >
+                <span className="truncate">
+                  {isVoiceRecording
+                    ? t(
+                        "voiceInput.recordingActive",
+                        "Local microphone check active (audio stays strictly in browser)",
+                      )
+                    : voiceAsrStatus === "disabled"
+                      ? t(
+                          "voiceInput.serverAsrDisabled",
+                          "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                        )
+                      : t(
+                          "voiceInput.fallbackHint",
+                          "Live speech recognition unavailable — you can run a local mic check (audio stays in browser) or type directly.",
+                        )}
+                </span>
+                {isVoiceRecorderSupported && (
+                  <button
+                    type="button"
+                    disabled={isVoiceTranscribing}
+                    title={
+                      voiceAsrStatus === "disabled"
+                        ? t(
+                            "voiceInput.serverAsrDisabled",
+                            "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                          )
+                        : undefined
+                    }
+                    onClick={() => {
+                      if (isVoiceRecording) {
+                        if (voiceServerAsrEnabled) {
+                          void stopVoiceRecordingAndTranscribe();
+                        } else {
+                          void stopVoiceRecording();
+                        }
+                      } else {
+                        void startVoiceRecording();
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                    data-testid="ai-assistant-voice-fallback-btn"
+                  >
+                    {isVoiceRecording
+                      ? voiceServerAsrEnabled
+                        ? t("voiceInput.stopAndTranscribeFallback", "Stop & Transcribe")
+                        : t("voiceInput.stopRecordingFallback", "Stop Local Check")
+                      : voiceServerAsrEnabled
+                        ? t("voiceInput.recordTranscribeFallback", "Record & Transcribe")
+                        : t("voiceInput.recordFallback", "Local Mic Check")}
+                  </button>
+                )}
               </div>
             )}
             <textarea
@@ -729,18 +894,20 @@ export default function AIAssistant() {
                   onClick={() => {
                     if (isVoiceListening) {
                       stopVoiceListening();
+                    } else if (!isVoiceSupported && isVoiceRecorderSupported && isVoiceRecording) {
+                      void stopVoiceRecording();
                     } else {
                       startVoiceListening();
                     }
                   }}
                   className={cn(
                     "p-2 rounded-xl transition-all duration-200 flex items-center justify-center cursor-pointer",
-                    isVoiceListening
+                    isVoiceListening || isVoiceRecording
                       ? "bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400 animate-pulse shadow-md shadow-amber-500/30"
                       : "bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300",
                   )}
-                  aria-label={isVoiceListening ? "Stop voice input" : "Start voice input"}
-                  title={isVoiceListening ? "Stop voice input" : "Start voice input"}
+                  aria-label={isVoiceListening ? t("voiceInput.stop", "Stop voice input") : t("voiceInput.start", "Start voice input")}
+                  title={isVoiceListening ? t("voiceInput.stop", "Stop voice input") : t("voiceInput.start", "Start voice input")}
                   data-testid="ai-assistant-voice-btn"
                 >
                   {isVoiceListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}

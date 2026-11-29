@@ -193,11 +193,11 @@ def _get_agent_model_provider(request: Request) -> tuple[str, str]:
 async def get_agents_list(
     request: Request,
 ):
-    """Return the full list of all 25 agents for frontend administration.
+    """Return the full list of 25 public catalog agents for frontend administration.
 
-    Uses the canonical AGENTS list from api.shared_handlers so that every
-    endpoint (this one, /api/v1/info, the HF Space homepage) reports the
-    same 25 agents with their standards and status fields.
+    Uses the shared AGENTS catalog from ``api.shared_handlers`` (``AGENT_COUNT = 25``
+    public UI entries) while internal specialist execution runs across all 27
+    canonical keys in ``agents.registry`` (reported at ``GET /api/v1/agents/health``).
     """
     trace_id = getattr(request.state, "trace_id", "unknown")
     try:
@@ -376,6 +376,90 @@ async def get_agents_info(
 
         logger = getLogger("engineering_service")
         logger.exception("agents_info_failed error=%s", str(e), extra={"trace_id": trace_id})
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},
+        )
+
+
+@router.get("/health")
+@limiter.limit("30/minute", key_func=get_remote_address_proxy_aware)
+async def get_agents_health(
+    request: Request,
+    current_user: CurrentUser = Depends(require_role("admin", "operator")),
+):
+    """Return per-agent initialization health across all canonical specialist keys.
+
+    Checks all 27 ``CANONICAL_AGENT_KEYS`` in ``agents.registry`` along with
+    backward-compatibility aliases and ``CapabilityRegistry`` metadata.
+    Restricted to ``admin`` and ``operator`` roles.
+    """
+    trace_id = getattr(request.state, "trace_id", "unknown")
+    _ = current_user
+    try:
+        from agents.registry import (
+            AGENT_KEY_ALIASES,
+            CANONICAL_AGENT_KEYS,
+            create_agent_registry,
+        )
+        from engine.capability_registry import get_capability_registry
+
+        registry = create_agent_registry()
+        cap_registry = get_capability_registry()
+
+        aliases_by_target: dict[str, list[str]] = {}
+        for alias, target in sorted(AGENT_KEY_ALIASES.items()):
+            aliases_by_target.setdefault(target, []).append(alias)
+
+        agents_health: list[dict[str, Any]] = []
+        healthy_count = 0
+        for key in sorted(CANONICAL_AGENT_KEYS):
+            agent = registry.get(key)
+            init_ok = agent is not None
+            if init_ok:
+                healthy_count += 1
+            cap = cap_registry.get_by_agent_key(key)
+            lifecycle_val: str | None = None
+            if cap is not None:
+                lifecycle_val = (
+                    cap.lifecycle_status.value
+                    if hasattr(cap.lifecycle_status, "value")
+                    else str(cap.lifecycle_status)
+                )
+            agents_health.append(
+                {
+                    "key": key,
+                    "init_ok": init_ok,
+                    "class_name": type(agent).__name__ if agent is not None else None,
+                    "prompt_handle": getattr(agent, "prompt_handle", None)
+                    if agent is not None
+                    else None,
+                    "prompt_loaded": bool(getattr(agent, "_system_prompt", None))
+                    if agent is not None
+                    else False,
+                    "study_type": cap.study_type if cap is not None else None,
+                    "lifecycle_status": lifecycle_val,
+                    "alias_targets": aliases_by_target.get(key, []),
+                }
+            )
+
+        unhealthy_count = len(CANONICAL_AGENT_KEYS) - healthy_count
+        return JSONResponse(
+            content={
+                "success": True,
+                "status": "healthy" if unhealthy_count == 0 else "degraded",
+                "canonical_count": len(CANONICAL_AGENT_KEYS),
+                "alias_count": len(AGENT_KEY_ALIASES),
+                "registry_count": len(registry),
+                "healthy_count": healthy_count,
+                "unhealthy_count": unhealthy_count,
+                "aliases": dict(sorted(AGENT_KEY_ALIASES.items())),
+                "agents": agents_health,
+                "trace_id": trace_id,
+            }
+        )
+    except Exception as e:
+        logger.exception("agents_health_failed error=%s", str(e), extra={"trace_id": trace_id})
         return JSONResponse(
             status_code=500,
             content={"success": False, "errors": [MSG_INTERNAL_ERROR], "trace_id": trace_id},

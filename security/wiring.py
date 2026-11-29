@@ -87,7 +87,7 @@ if _HAS_STARLETTE:
             self._body_exempt_paths: set[str] = (
                 set(body_exempt_paths)
                 if body_exempt_paths is not None
-                else {"/api/v1/audio/sanitize"}
+                else {"/api/v1/audio/sanitize", "/api/v1/audio/transcribe"}
             )
             if public_paths:
                 self._public_paths = list(public_paths)

@@ -207,7 +207,7 @@ function applySecurityHeaders(response, rayID) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "SAMEORIGIN");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("Permissions-Policy", "geolocation=(), microphone=(), camera=(), payment=()");
+  response.headers.set("Permissions-Policy", "geolocation=(), microphone=(self), camera=(), payment=()");
   response.headers.set("Content-Security-Policy",
     "default-src 'self'; " +
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; " +

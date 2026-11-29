@@ -153,7 +153,9 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
     URL.revokeObjectURL(url);
   };
 
-  const activeJobCount = activity.filter((a) => a.phase !== "completed" && a.phase !== "failed").length;
+  const activeJobs = activity.filter((a) => a.phase !== "completed" && a.phase !== "failed");
+  const activeJobCount = activeJobs.length;
+  const activeJob = activeJobs[0] ?? null;
 
   return (
     <div
@@ -330,6 +332,39 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
           )}
         </div>
       </header>
+
+      {/* U-01 Compact Live Per-Node Execution Progress Strip */}
+      {(activeJob || streamStatus === "streaming") && (
+        <div
+          className="flex items-center gap-3 px-4 py-1.5 bg-brand-500/5 border-b border-brand-500/20 text-xs shrink-0"
+          data-testid="workspace-progress-strip"
+        >
+          <span className="font-mono font-semibold text-brand-400 shrink-0" data-testid="workspace-progress-pct">
+            {activeJob ? `${Math.round(activeJob.pct)}%` : "..."}
+          </span>
+          {(activeJob?.agent_key || activeJob?.tool) && (
+            <span
+              className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] font-mono text-[10px] text-[var(--text-secondary)] shrink-0"
+              data-testid="workspace-progress-agent"
+            >
+              {activeJob.agent_key ?? activeJob.tool}
+            </span>
+          )}
+          <span className="truncate text-[var(--text-secondary)] flex-1" data-testid="workspace-progress-message">
+            {activeJob?.message ??
+              activeJob?.trace?.[activeJob.trace.length - 1] ??
+              t("chat.running", "Executing workflow...")}
+          </span>
+          <div className="w-28 h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-primary)] shrink-0">
+            <div
+              className="h-full bg-brand-500 transition-all duration-300"
+              style={{
+                width: `${activeJob ? Math.min(100, Math.max(4, Math.round(activeJob.pct))) : 15}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Engineering Title Block Signature Strip */}
       <div

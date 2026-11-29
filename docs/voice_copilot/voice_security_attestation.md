@@ -1,8 +1,8 @@
 # Voice Copilot Security Attestation & QA Specification (Gate G.8)
 
-**Status:** `Scaffolded, unverified until QA` *(not advertised in production UI until merge gate authorization)*  
-**Branch:** `feature/voice-copilot`  
-**Audit Authority:** Round 12 Executive Directive (`ETAP_Round12_Review_CAD_Phase3_VoiceCopilot.md`)
+**Status:** `Sealed Locally (Stages 1–4 Automated, Playwright & 9-Probe Verified; Physical Windows Hardware Mic Indicator TC-V1 & Remote Post-Deploy HTTPS Probes Await Owner Staging/Prod Rollout)` *(updated from `Scaffolded, unverified until QA` under Executive Directive Stage 1 `V-08` & Stage 4 `F-03`)*  
+**Branch:** `main` (consolidated from `feature/voice-copilot` at `v2.4.1`)  
+**Audit Authority:** Round 12 Executive Directive (`ETAP_Round12_Review_CAD_Phase3_VoiceCopilot.md`) & Executive Execution Directive v2.4.1 (`Stage 1: V-01..V-08`)
 
 ---
 
@@ -75,3 +75,34 @@
 | `origin/feature/cad-bim-engine` (`840d9ff41`) | `486` | `444` | `+44` leaf keys + `+2` dict nodes (`chat.quickActions.cad`, `cadStudio`) |
 
 The `486` baseline reported in earlier CAD/BIM reviews counted **total JSON nodes (444 leaves + 42 intermediate dictionary objects)** on `feature/cad-bim-engine`, whereas `feature/voice-copilot` branches directly from `origin/main` (`440` nodes / `400` leaves) and adds `2` leaf keys (`442` nodes / `402` leaves). Zero keys were removed.
+
+---
+
+## 7. Stage 1 Automated Verification & Directive Closure Record (`V-01` .. `V-08`)
+
+- **V-01 (`Permissions-Policy`):** Updated `api/security_headers.py` (with `PERMISSIONS_POLICY_OVERRIDE`), `vercel.json`, `ui/vercel.json`, `nginx.conf`, `ui/nginx.conf`, `cloudflare/worker*.js`, `deploy/k8s/ingress.yaml`, and Akamai EdgeWorker to `microphone=(self)` while keeping `camera=()` and `geolocation=()` locked. Verified via `tests/test_security_headers.py` (7 passed) and Playwright Chromium fake-media E2E `ui/tests/voice-permissions-policy.spec.ts` (1 passed).
+- **V-02 / V-03 / V-04 (CUA Kill-Switch RBAC, Session Scope, & Durable Persistence):** Added `GET /api/v1/admin/cua/kill-switch/status` (JWT RBAC `admin`+`operator`), session-scoped isolation via `api/session_ownership.py` + `agents/life_safety.py`, Alembic migration `026_add_kill_switch_state` + `api/kill_switch_store.py` startup rehydration in `core/bootstrap.py` (fail-closed on DB boot failure). Verified via `tests/test_cua_kill_switch_v02_v03_v04.py` (10 passed), `tests/test_life_safety.py`, `tests/test_life_safety_killswitch.py`, and Vitest `emergency-stop.test.tsx` + `chatStore.test.ts`.
+- **V-05 / V-06 / V-07 (Declarative Bilingual Parser, i18n, Fallback & Sanitization):** Extracted `ELECTRICAL_VOICE_COMMANDS` + `normalizeArabicVoiceText` + non-guessing `"ambiguous"` resolution in `ui/src/hooks/useVoiceControl.ts`; wired `useTranslation()` `voiceInput.*` keys in `MessageInput.tsx` and `AIAssistant.tsx`; mapped `POST /api/v1/audio/sanitize` in `security/abac.py`; added localized MediaRecorder fallback banner + JSON-only server transcript sanitization while strictly enforcing Gate G.2 (zero raw audio blob egress).
+- **Remaining Owner / Live Sign-off Items (Stage 4 Handoff):**
+  - **Local Stage 4 Probes Passed:** Ephemeral `TestClient(api.routes:app)` 9-probe harness verified `Permissions-Policy: geolocation=(), microphone=(self), camera=()`, `POST /api/v1/audio/sanitize` (`401` anon / `200` authenticated + `[FILTERED]` prompt-injection defanging + RASP exemption), session-scoped Kill-Switch isolation, and rebuilt `ui-dist/` (`UI_BUILD_FINGERPRINT = 0d198670314b...`). Playwright Chromium (`--workers=1`) passed `voice-permissions-policy.spec.ts` and `voice-v07-fallback.spec.ts` (`2 passed in 11.2s`).
+  - **Remote Post-Deploy Probes (Owner Execution After Staging/Prod Deploy):** Verify `Permissions-Policy: microphone=(self)` on live HTTPS Staging/Production headers (`F-02`).
+  - **Physical Hardware QA (`TC-V1`):** Owner physical Windows Chrome/Edge mic-indicator sign-off above (`[ ]` checkbox).
+
+---
+
+*Sealed under Executive Directive Stage 4 (`F-03`) on 2026-11-29.*
+
+
+---
+
+## 8. Directive v2.0 Reconciliation (`V-08`, `DEP-5`, `VG-01`..`VG-05`, `V-05-2`, `V-07`)
+
+- **Web Speech API Vendor Egress Disclosure (`V-08`):** Browser-native `SpeechRecognition` / `webkitSpeechRecognition` delegates audio recognition to the browser vendor's cloud speech engine (Chrome/Edge). Operators handling strictly air-gapped or sovereign audio MUST NOT rely on browser cloud `SpeechRecognition` and should instead either enter text directly or enable an internal self-hosted ASR node (`ASR_PROVIDER=selfhosted`, `ASR_SELFHOSTED_URL=...`).
+- **Fail-Closed Server ASR Contract (`DEP-5` / `VG-03`):**
+  - `POST /api/v1/audio/transcribe` and `GET /api/v1/audio/transcribe/status` remain **disabled by default (`AUDIO_TRANSCRIBE_ENABLED=false`)** — returning `HTTP 503 AUDIO_TRANSCRIBE_DISABLED` without touching disk or network (`Owner Decision A1`, `Rule G7`).
+  - When explicitly opted in by the platform owner (`AUDIO_TRANSCRIBE_ENABLED=true`), audio payloads are processed **purely in memory** (`<= 10 MB`, `HTTP 413` on overflow, `HTTP 415` on invalid MIME), gated by JWT RBAC (`require_role(*_ALLOWED_AUDIO_ROLES)`), ABAC action `audio_transcribe`, SlowAPI rate-limiting (`30/minute`), and downstream `sanitize_transcribed_text` + `normalize_arabic` + `parse_chat_study_intent`. Binary multipart uploads to `/api/v1/audio/transcribe` exempt only body regex scanning in `RASPMiddleware` while preserving query/header/path inspection.
+- **Gulf Arabic & 11-Dialect Support (`VG-01`, `VG-02`, `VG-04`, `VG-05`):**
+  - Shared normalization parity enforced between `engine/arabic_text.py` and `ui/src/lib/arabicText.ts`.
+  - Shared single-source lexicon (`config/voice_intents_lexicon.json` -> `scripts/generate_voice_lexicon.py` -> `ui/src/lib/voiceLexicon.ts`) eliminates `ar-EG` hardcoding via `etap_voice_dialect` selector (`auto | ar-SA | ar-AE | ar-KW | ar-BH | ar-QA | ar-OM | ar-EG | en-US`) and fallback chain (`selected -> ar-SA -> ar-EG -> ar`).
+  - Negated phrases and everyday distractors (e.g. `"وقف التحميل"`) are filtered explicitly before command matching, keeping `EMERGENCY_STOP` at lowest lexicon priority and gating first-time voice activation behind `VoiceEmergencyConfirmDialog` unless repeated `2x` within `<= 10s` (`V-05-2`).
+- **Remaining Owner Live Sign-Off:** `TC-V1` physical hardware mic indicator check and remote Staging/Production `Permissions-Policy` header verification (`F-02`).

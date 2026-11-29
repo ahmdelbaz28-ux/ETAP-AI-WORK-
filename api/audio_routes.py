@@ -11,14 +11,18 @@ Provides secure endpoints for:
 from __future__ import annotations
 
 import logging
+import os
 import re
-from typing import Final
+from pathlib import Path
+from typing import Any, Final
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
 
 from api.dependencies import CurrentUser, require_role
 from api.rate_limit import get_authenticated_or_ip_key, limiter
+from engine.arabic_text import normalize_arabic
+from engine.unified_chat_core import parse_chat_study_intent
 
 logger = logging.getLogger(__name__)
 
@@ -119,3 +123,275 @@ async def sanitize_audio_transcript(
                 "message": "Voice transcript sanitization failed; raw input rejected.",
             },
         ) from exc
+
+
+_MAX_AUDIO_BYTES: Final[int] = 10 * 1024 * 1024  # 10 MB hard ceiling
+_ALLOWED_AUDIO_MIME_TYPES: Final[frozenset[str]] = frozenset({
+    "audio/webm",
+    "audio/ogg",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/wave",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/flac",
+    "video/webm",
+})
+_ALLOWED_AUDIO_EXTENSIONS: Final[frozenset[str]] = frozenset({
+    ".webm",
+    ".ogg",
+    ".wav",
+    ".mp3",
+    ".mp4",
+    ".m4a",
+    ".flac",
+})
+DEFAULT_ASR_INITIAL_PROMPT: Final[str] = (
+    "ETAP, AhmedETAP, load flow, short circuit, arc flash, protection coordination, "
+    "motor starting, سريان الحمل، تدفق الحمل، تيار القصر، وميض القوس، تنسيق الوقاية، "
+    "بدء المحرك، اللود فلو، شورت سركت، ارك فلاش"
+)
+
+
+class TranscribeStatusResponse(BaseModel):
+    """Availability status of optional server-side ASR (DEP-5)."""
+
+    enabled: bool
+    provider: str
+    max_size_bytes: int = _MAX_AUDIO_BYTES
+    default_language: str = "ar"
+
+
+class TranscribeResponse(BaseModel):
+    """Server-side audio transcription response with sanitization & intent detection."""
+
+    success: bool = True
+    enabled: bool = True
+    provider: str
+    transcript: str
+    sanitized_text: str
+    normalized_text: str
+    language: str
+    dialect: str
+    detected_intent: str | None = None
+    requires_approval: bool = False
+    matched_phrase: str | None = None
+
+
+def is_audio_transcribe_enabled() -> bool:
+    """Return True only when owner explicitly opts into server-side ASR (DEP-5 fail-closed)."""
+    return os.environ.get("AUDIO_TRANSCRIBE_ENABLED", "false").strip().lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+
+
+def _resolve_asr_provider() -> tuple[str, dict[str, str]]:
+    """Determine configured ASR provider from environment variables (never hardcoded secrets)."""
+    forced = os.environ.get("ASR_PROVIDER", "").strip().lower()
+    selfhosted_url = os.environ.get("ASR_SELFHOSTED_URL", "").strip()
+    api_key = os.environ.get("ASR_API_KEY", "").strip() or os.environ.get("OPENAI_API_KEY", "").strip()
+    base_url = os.environ.get("ASR_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
+    model = os.environ.get("ASR_MODEL", "whisper-1").strip() or "whisper-1"
+
+    if forced == "selfhosted" or (not forced and selfhosted_url):
+        if not selfhosted_url:
+            return "unconfigured", {}
+        return "selfhosted", {"url": selfhosted_url, "model": model}
+
+    if forced in ("openai", "openai_compatible") or (not forced and api_key):
+        if not api_key:
+            return "unconfigured", {}
+        return "openai_compatible", {"base_url": base_url, "api_key": api_key, "model": model}
+
+    return "unconfigured", {}
+
+
+def _validate_audio_upload(file: UploadFile) -> str:
+    """Validate uploaded audio MIME type and filename extension cleanly."""
+    raw_ct = (file.content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+    ext = Path(file.filename or "").suffix.lower()
+    if raw_ct in _ALLOWED_AUDIO_MIME_TYPES:
+        return raw_ct
+    if raw_ct in ("application/octet-stream", "") and ext in _ALLOWED_AUDIO_EXTENSIONS:
+        return f"audio/{ext.lstrip('.')}"
+    raise HTTPException(
+        status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        detail={
+            "code": "UNSUPPORTED_AUDIO_FORMAT",
+            "message": "Unsupported audio format. Allowed: webm, ogg, wav, mp3, mp4, m4a, flac.",
+        },
+    )
+
+
+async def _transcribe_audio_bytes(
+    *,
+    provider: str,
+    cfg: dict[str, str],
+    audio_bytes: bytes,
+    filename: str,
+    content_type: str,
+    language: str,
+    initial_prompt: str,
+) -> str:
+    """Execute upstream ASR request purely in memory (zero disk writes)."""
+    import httpx
+
+    iso_lang = (language or "ar").split("-", 1)[0].lower() or "ar"
+    files = {"file": (filename or "recording.webm", audio_bytes, content_type)}
+
+    if provider == "selfhosted":
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                cfg["url"],
+                files=files,
+                data={"language": iso_lang, "initial_prompt": initial_prompt},
+            )
+    elif provider == "openai_compatible":
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"{cfg['base_url']}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {cfg['api_key']}"},
+                files=files,
+                data={
+                    "model": cfg["model"],
+                    "language": iso_lang,
+                    "prompt": initial_prompt,
+                },
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "ASR_NOT_CONFIGURED",
+                "message": "ASR backend provider is not configured.",
+            },
+        )
+
+    if resp.status_code >= 400:
+        logger.warning("ASR upstream returned HTTP %s (provider=%s)", resp.status_code, provider)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={
+                "code": "ASR_UPSTREAM_FAILED",
+                "message": "Speech transcription provider returned an upstream error.",
+            },
+        )
+
+    payload: Any = resp.json()
+    text = payload.get("text") if isinstance(payload, dict) else None
+    if not isinstance(text, str):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={
+                "code": "ASR_INVALID_RESPONSE",
+                "message": "Speech transcription provider returned malformed output.",
+            },
+        )
+    return text
+
+
+@router.get(
+    "/transcribe/status",
+    response_model=TranscribeStatusResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Report whether optional server-side audio transcription (ASR) is enabled",
+)
+@limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)
+async def audio_transcribe_status(
+    request: Request,
+    current_user: CurrentUser = Depends(require_role(*_ALLOWED_AUDIO_ROLES)),  # noqa: B008
+) -> TranscribeStatusResponse:
+    """Report server ASR activation state without making any upstream calls."""
+    _ = request, current_user
+    enabled = is_audio_transcribe_enabled()
+    if not enabled:
+        return TranscribeStatusResponse(enabled=False, provider="disabled")
+    provider, _ = _resolve_asr_provider()
+    return TranscribeStatusResponse(enabled=True, provider=provider)
+
+
+@router.post(
+    "/transcribe",
+    response_model=TranscribeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Optional opt-in server-side audio transcription (DEP-5 fail-closed by default)",
+)
+@limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)
+async def transcribe_audio(
+    request: Request,
+    file: UploadFile = File(...),  # noqa: B008
+    language: str = Form("ar"),
+    dialect: str = Form("auto"),
+    initial_prompt: str = Form(DEFAULT_ASR_INITIAL_PROMPT),
+    current_user: CurrentUser = Depends(require_role(*_ALLOWED_AUDIO_ROLES)),  # noqa: B008
+) -> TranscribeResponse:
+    """Transcribe an in-memory audio upload via configured ASR when explicitly enabled."""
+    _ = request, current_user
+
+    if not is_audio_transcribe_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "AUDIO_TRANSCRIBE_DISABLED",
+                "message": "Audio transcription service is disabled (AUDIO_TRANSCRIBE_ENABLED=false).",
+                "enabled": False,
+            },
+        )
+
+    validated_ct = _validate_audio_upload(file)
+    audio_bytes = await file.read(_MAX_AUDIO_BYTES + 1)
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "EMPTY_AUDIO_FILE", "message": "Uploaded audio payload is empty."},
+        )
+    if len(audio_bytes) > _MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail={
+                "code": "AUDIO_PAYLOAD_TOO_LARGE",
+                "message": f"Audio file exceeds maximum size limit ({_MAX_AUDIO_BYTES} bytes).",
+            },
+        )
+
+    provider, cfg = _resolve_asr_provider()
+    if provider == "unconfigured":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "ASR_NOT_CONFIGURED",
+                "message": "ASR backend is not configured (set ASR_SELFHOSTED_URL or OPENAI_API_KEY).",
+            },
+        )
+
+    raw_text = await _transcribe_audio_bytes(
+        provider=provider,
+        cfg=cfg,
+        audio_bytes=audio_bytes,
+        filename=file.filename or "voice.webm",
+        content_type=validated_ct,
+        language=language,
+        initial_prompt=initial_prompt,
+    )
+    sanitized = sanitize_transcribed_text(raw_text)
+    normalized = normalize_arabic(sanitized)
+    intent = parse_chat_study_intent(sanitized)
+
+    return TranscribeResponse(
+        success=True,
+        enabled=True,
+        provider=provider,
+        transcript=sanitized,
+        sanitized_text=sanitized,
+        normalized_text=normalized,
+        language=language,
+        dialect=dialect,
+        detected_intent=intent.study_type if intent else None,
+        requires_approval=intent.requires_approval if intent else False,
+        matched_phrase=intent.matched_phrase if intent else None,
+    )

@@ -42,11 +42,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import logging
 import os
 import re
 import time
+from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
@@ -56,6 +58,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing_extensions import Annotated
 
 from api.dependencies import CurrentUser, get_current_user_from_header
+from core.retry import get_retry_backoff_delay, is_transient_http_status
 
 logger = logging.getLogger("api.chat_stream")
 
@@ -70,6 +73,49 @@ MAX_MESSAGES = 64
 MAX_MESSAGE_CHARS = 32_000
 MAX_SESSION_ID_CHARS = 128
 MAX_ERROR_ECHO_CHARS = 300
+MAX_STREAM_RETRIES = 2
+_RETRY_BACKOFF_SECONDS: tuple[float, ...] = (0.25, 0.75)
+DEFAULT_STUDY_CACHE_TTL_SECONDS = 86_400
+DEFAULT_SSE_HEARTBEAT_SECONDS = 15.0
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _get_sse_heartbeat_seconds() -> float:
+    """Return SSE heartbeat keepalive interval in seconds (`0` disables heartbeats)."""
+    raw = os.environ.get("SSE_HEARTBEAT_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_SSE_HEARTBEAT_SECONDS
+    try:
+        val = float(raw)
+        return val if val >= 0 else DEFAULT_SSE_HEARTBEAT_SECONDS
+    except ValueError:
+        return DEFAULT_SSE_HEARTBEAT_SECONDS
+
+
+def _get_study_cache_ttl_seconds() -> int:
+    raw = os.environ.get("CHAT_STUDY_CACHE_TTL_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_STUDY_CACHE_TTL_SECONDS
+    try:
+        return int(raw)
+    except ValueError:
+        return DEFAULT_STUDY_CACHE_TTL_SECONDS
+
+
+def _get_engine_version() -> str:
+    try:
+        return (_REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
+def _get_prompts_manifest_version() -> str:
+    try:
+        data = json.loads((_REPO_ROOT / "prompts.json").read_text(encoding="utf-8"))
+        return str(data.get("version") or "unknown").strip()
+    except (OSError, ValueError):
+        return "unknown"
 
 RATE_LIMIT_REQUESTS = 30  # chat streams per...
 RATE_LIMIT_WINDOW_SECONDS = 60.0  # ...60 s sliding window per user
@@ -132,7 +178,7 @@ ANTHROPIC_VERSION_HEADER = "2023-06-01"
 # Secret-shaped strings inside upstream bodies (defence-in-depth on top of
 # exact env-value redaction in sanitize_error_text).
 _SECRET_SHAPE_RE = re.compile(
-    r"(sk-[A-Za-z0-9_-]{6,}|xox[a-zA-Z]-[A-Za-z0-9-]{6,}|AKIA[0-9A-Z]{16})"
+    r"(sk-[A-Za-z0-9_-]{6,}|AIza[0-9A-Za-z_-]{16,}|xox[a-zA-Z]-[A-Za-z0-9-]{6,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._~+/-]{10,}|([?&](?:api_?key|key|token)=)([^&\s]+))"
 )
 
 
@@ -454,11 +500,18 @@ def enforce_chat_rate_limit(user_id: str) -> None:
 
 
 # ─── Secret redaction ──────────────────────────────────────────────────────
+def _redact_secret_match(match: re.Match[str]) -> str:
+    prefix = match.group(2)
+    if prefix:
+        return f"{prefix}[REDACTED]"
+    return "[REDACTED]"
+
+
 def sanitize_error_text(
     text: str, limit: int = MAX_ERROR_ECHO_CHARS, extra_secrets: Optional[List[str]] = None
 ) -> str:
     """Truncate and strip secret-shaped / configured-credential substrings."""
-    out = _SECRET_SHAPE_RE.sub("[REDACTED]", text or "")
+    out = _SECRET_SHAPE_RE.sub(_redact_secret_match, text or "")
     all_secrets: List[str] = list(extra_secrets or [])
     for env_name, env_value in os.environ.items():
         needle = (env_value or "").strip()
@@ -482,6 +535,32 @@ def _build_http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT)
 
 
+# ─── Streaming Token Usage Accumulator (A-04) ────────────────────────────────
+_STREAM_USAGE_CTX: contextvars.ContextVar[Optional[Dict[str, int]]] = contextvars.ContextVar(
+    "_STREAM_USAGE_CTX", default=None
+)
+
+
+def _record_stream_usage(
+    *,
+    prompt_tokens: Optional[int] = None,
+    completion_tokens: Optional[int] = None,
+    total_tokens: Optional[int] = None,
+) -> None:
+    """Capture upstream token usage counts into the active stream's accumulator."""
+    acc = _STREAM_USAGE_CTX.get()
+    if acc is None:
+        return
+    if prompt_tokens is not None:
+        acc["prompt_tokens"] = max(0, int(prompt_tokens))
+    if completion_tokens is not None:
+        acc["completion_tokens"] = max(0, int(completion_tokens))
+    if total_tokens is not None:
+        acc["total_tokens"] = max(0, int(total_tokens))
+    elif "prompt_tokens" in acc or "completion_tokens" in acc:
+        acc["total_tokens"] = acc.get("prompt_tokens", 0) + acc.get("completion_tokens", 0)
+
+
 # ─── Upstream adapters (same wire patterns as ui/api/llm-proxy.js) ─────────
 async def _openai_upstream_tokens(
     client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
@@ -497,6 +576,7 @@ async def _openai_upstream_tokens(
         "max_tokens": cfg.max_tokens or (8192 if use_sys else 4096),
         "temperature": 0.2 if use_sys else 0.7,
         "stream": True,
+        "stream_options": {"include_usage": True},
     }
     if cfg.stop:
         body["stop"] = list(cfg.stop)
@@ -519,6 +599,13 @@ async def _openai_upstream_tokens(
                 continue  # skip keep-alives / partial frames
             if parsed.get("error"):
                 raise UpstreamProviderError(resp.status_code, data)
+            usage = parsed.get("usage")
+            if isinstance(usage, dict) and usage:
+                _record_stream_usage(
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
+                    total_tokens=usage.get("total_tokens"),
+                )
             delta = (parsed.get("choices") or [{}])[0].get("delta", {}).get("content")
             if delta:
                 yield str(delta)
@@ -565,10 +652,18 @@ async def _anthropic_upstream_tokens(
             except ValueError:
                 continue
             event_type = parsed.get("type")
-            if event_type == "content_block_delta":
+            if event_type == "message_start":
+                msg_usage = (parsed.get("message") or {}).get("usage") or {}
+                if isinstance(msg_usage, dict) and msg_usage:
+                    _record_stream_usage(prompt_tokens=msg_usage.get("input_tokens"))
+            elif event_type == "content_block_delta":
                 text = parsed.get("delta", {}).get("text")
                 if text:
                     yield str(text)
+            elif event_type == "message_delta":
+                delta_usage = parsed.get("usage") or {}
+                if isinstance(delta_usage, dict) and delta_usage:
+                    _record_stream_usage(completion_tokens=delta_usage.get("output_tokens"))
             elif event_type == "message_stop":
                 return
             elif event_type == "error":
@@ -630,6 +725,21 @@ def _extract_gemini_deltas(data: str, status_code: int) -> List[str]:
     return deltas
 
 
+def _extract_gemini_usage(data: str) -> None:
+    """Capture usageMetadata token counts from Gemini SSE chunk when present."""
+    try:
+        parsed = json.loads(data)
+    except ValueError:
+        return
+    usage_meta = parsed.get("usageMetadata")
+    if isinstance(usage_meta, dict) and usage_meta:
+        _record_stream_usage(
+            prompt_tokens=usage_meta.get("promptTokenCount"),
+            completion_tokens=usage_meta.get("candidatesTokenCount"),
+            total_tokens=usage_meta.get("totalTokenCount"),
+        )
+
+
 async def _gemini_upstream_tokens(
     client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
 ) -> AsyncIterator[str]:
@@ -653,6 +763,7 @@ async def _gemini_upstream_tokens(
             data = line[len(SSE_DATA_PREFIX) :].strip()
             if not data:
                 continue
+            _extract_gemini_usage(data)
             for delta in _extract_gemini_deltas(data, resp.status_code):
                 yield delta
 
@@ -673,13 +784,53 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\n{SSE_DATA_PREFIX} {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+def _is_chat_failover_enabled() -> bool:
+    """Return True when opt-in CHAT_FAILOVER=1/true is set in environment."""
+    return os.environ.get("CHAT_FAILOVER", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _is_retryable_stream_error(exc: Exception) -> bool:
+    """Only transient upstream failures (429, 5xx, timeout, transport) are retryable."""
+    if isinstance(exc, UpstreamProviderError):
+        return is_transient_http_status(exc.upstream_status)
+    return isinstance(exc, (httpx.TimeoutException, httpx.HTTPError, ConnectionError, TimeoutError))
+
+
+def _resolve_failover_configs(
+    primary_cfg: ProviderConfig,
+    *,
+    is_byok: bool = False,
+) -> List[ProviderConfig]:
+    """Build ordered list of server-configured failover providers when CHAT_FAILOVER=1.
+
+    Security invariant (Rule G7): user-supplied BYOK credentials are NEVER forwarded
+    or re-targeted to another provider. Only server env-configured providers on the
+    chat_stream surface are eligible as failover targets.
+    """
+    configs: List[ProviderConfig] = [primary_cfg]
+    if is_byok or not _is_chat_failover_enabled():
+        return configs
+    for pid in SUPPORTED_PROVIDERS:
+        if pid == primary_cfg.id:
+            continue
+        alt_cfg = _env_provider_config(pid, None)
+        if alt_cfg is not None:
+            configs.append(alt_cfg)
+    return configs
+
+
 async def _chat_event_stream(
     session_id: str,
     messages: List[ChatMessageIn],
     cfg: ProviderConfig,
+    *,
+    fallback_configs: Optional[List[ProviderConfig]] = None,
 ) -> AsyncIterator[str]:
     """Drive the upstream adapter and translate failures into SSE events.
 
+    Applies bounded retry (``MAX_STREAM_RETRIES = 2``) on transient errors
+    (HTTP 429, 5xx, timeout, connectivity) prior to first delta emission, and
+    opt-in failover when ``fallback_configs`` / ``CHAT_FAILOVER=1`` is supplied.
     Errors NEVER echo secrets: every outward message passes through
     :func:`sanitize_error_text`; unsanitized context goes to server logs
     only, and message CONTENT is never logged unless langfuse_output_capture
@@ -687,6 +838,16 @@ async def _chat_event_stream(
     """
     started = time.monotonic()
     deltas = 0
+    candidate_cfgs: List[ProviderConfig] = [cfg]
+    if fallback_configs:
+        for alt in fallback_configs:
+            if alt.id != cfg.id:
+                candidate_cfgs.append(alt)
+    all_secrets = [c.api_key for c in candidate_cfgs if c.api_key]
+    active_cfg = cfg
+    collected_tokens: list[str] = []
+    usage_stats: Dict[str, int] = {}
+
     try:
         from api.feature_flags import is_strict_feature_enabled
 
@@ -695,10 +856,12 @@ async def _chat_event_stream(
         # P-A4: System prompt injection (etap_engineer_agent canonical prompt)
         if is_strict_feature_enabled("chat_system_prompt"):
             from agents.prompt_loader import get_system_prompt_async
+
             try:
                 sys_prompt = await get_system_prompt_async("etap_engineer_agent")
             except Exception:
                 from agents.prompt_loader import get_system_prompt
+
                 sys_prompt = get_system_prompt("etap_engineer_agent")
             # P-B4: When chat_structured is also enabled, append output schema instructions
             if is_strict_feature_enabled("chat_structured") and sys_prompt:
@@ -714,51 +877,163 @@ async def _chat_event_stream(
         # P-A5: Token budget history pruning (8000 token cap for etap_engineer_agent)
         if is_strict_feature_enabled("chat_history_prune"):
             from api.token_budget import budget_manager
+
             body = budget_manager.prune_history(body, max_tokens=8000, keep_system=True)
 
         async with _build_http_client() as client:
-            adapter = _UPSTREAM_ADAPTERS.get(cfg.api_type)
-            if adapter is None:
-                raise UpstreamProviderError(
-                    400,
-                    f"the chat stream cannot drive the '{cfg.api_type}' wire type",
-                )
-            from integrations.langfuse_integration import langfuse_tracker
-            obs_cm = langfuse_tracker.get_context_manager(
-                name=f"chat_stream.{cfg.id}",
-                metadata={"provider": cfg.id, "model": cfg.model, "agent": "etap_engineer_agent"},
-                session_id=session_id,
-            )
-            with obs_cm as obs:
-                collected_tokens: list[str] = []
-                try:
-                    async for delta in adapter(client, cfg, body):
-                        deltas += 1
-                        collected_tokens.append(delta)
-                        if len(delta) > 16_000:  # defensive trim on pathological chunks
-                            delta = delta[:16_000]
-                        yield _sse("token", {"delta": delta})
-                    if hasattr(obs, "update"):
-                        full_output_text = "".join(collected_tokens)
-                        if is_strict_feature_enabled("langfuse_output_capture"):
-                            obs.update(output=full_output_text[:langfuse_tracker.max_capture_chars])
-                        else:
-                            # P-B5: Obfuscated summary — zero response content logged to tracker
-                            obs.update(
-                                output=f"[REDACTED: langfuse_output_capture=disabled, chars={len(full_output_text)}, deltas={deltas}, provider={cfg.id}]"
+            last_exc: Optional[Exception] = None
+            stream_completed = False
+            switch_reason = ""
+            prev_provider_id = cfg.id
+
+            for cfg_idx, candidate in enumerate(candidate_cfgs):
+                adapter = _UPSTREAM_ADAPTERS.get(candidate.api_type)
+                if adapter is None:
+                    last_exc = UpstreamProviderError(
+                        400,
+                        f"the chat stream cannot drive the '{candidate.api_type}' wire type",
+                    )
+                    if cfg_idx == 0 and len(candidate_cfgs) == 1:
+                        raise last_exc
+                    prev_provider_id = candidate.id
+                    switch_reason = "unsupported_wire_type"
+                    continue
+
+                if cfg_idx > 0:
+                    yield _sse(
+                        "provider_switched",
+                        {
+                            "from": prev_provider_id,
+                            "to": candidate.id,
+                            "reason": switch_reason or "upstream_unavailable",
+                            "session_id": session_id,
+                        },
+                    )
+
+                active_cfg = candidate
+                for attempt in range(MAX_STREAM_RETRIES + 1):
+                    provider_deltas = 0
+                    collected_tokens = []
+                    from integrations.langfuse_integration import langfuse_tracker
+
+                    obs_cm = langfuse_tracker.get_context_manager(
+                        name=f"chat_stream.{candidate.id}",
+                        metadata={
+                            "provider": candidate.id,
+                            "model": candidate.model,
+                            "agent": "etap_engineer_agent",
+                            "attempt": attempt + 1,
+                        },
+                        session_id=session_id,
+                    )
+                    try:
+                        usage_stats = {}
+                        usage_ctx_token = _STREAM_USAGE_CTX.set(usage_stats)
+                        try:
+                            with obs_cm as obs:
+                                try:
+                                    async for delta in adapter(client, candidate, body):
+                                        provider_deltas += 1
+                                        deltas += 1
+                                        collected_tokens.append(delta)
+                                        if len(delta) > 16_000:  # defensive trim on pathological chunks
+                                            delta = delta[:16_000]
+                                        yield _sse("token", {"delta": delta})
+                                    if hasattr(obs, "update"):
+                                        full_output_text = "".join(collected_tokens)
+                                        obs_kwargs: dict[str, Any] = {}
+                                        if usage_stats:
+                                            obs_kwargs["usage"] = {
+                                                "input": usage_stats.get("prompt_tokens", 0),
+                                                "output": usage_stats.get("completion_tokens", 0),
+                                                "total": usage_stats.get(
+                                                    "total_tokens",
+                                                    usage_stats.get("prompt_tokens", 0)
+                                                    + usage_stats.get("completion_tokens", 0),
+                                                ),
+                                            }
+                                        if is_strict_feature_enabled("langfuse_output_capture"):
+                                            obs.update(
+                                                output=full_output_text[
+                                                    : langfuse_tracker.max_capture_chars
+                                                ],
+                                                **obs_kwargs,
+                                            )
+                                        else:
+                                            # P-B5: Obfuscated summary — zero response content logged to tracker
+                                            obs.update(
+                                                output=f"[REDACTED: langfuse_output_capture=disabled, chars={len(full_output_text)}, deltas={deltas}, provider={candidate.id}]",
+                                                **obs_kwargs,
+                                            )
+                                except Exception as exc:
+                                    if hasattr(obs, "record_exception"):
+                                        with contextlib.suppress(Exception):
+                                            obs.record_exception(exc)
+                                    raise
+                        finally:
+                            _STREAM_USAGE_CTX.reset(usage_ctx_token)
+                        stream_completed = True
+                        break
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        last_exc = exc
+                        # Fail fast on non-retryable 4xx (400/401/403/404/422) or if partial tokens were already emitted
+                        if provider_deltas > 0 or not _is_retryable_stream_error(exc):
+                            raise
+                        if attempt < MAX_STREAM_RETRIES:
+                            delay = get_retry_backoff_delay(attempt, _RETRY_BACKOFF_SECONDS)
+                            logger.warning(
+                                "chat stream transient failure provider=%s attempt=%d/%d retrying_in=%.2fs (%s)",
+                                candidate.id,
+                                attempt + 1,
+                                MAX_STREAM_RETRIES + 1,
+                                delay,
+                                exc.__class__.__name__,
                             )
-                except Exception as exc:
-                    if hasattr(obs, "record_exception"):
-                        with contextlib.suppress(Exception):
-                            obs.record_exception(exc)
-                    raise
+                            await asyncio.sleep(delay)
+                            continue
+                        prev_provider_id = candidate.id
+                        if isinstance(exc, UpstreamProviderError):
+                            switch_reason = f"http_{exc.upstream_status}"
+                        elif isinstance(exc, httpx.TimeoutException):
+                            switch_reason = "timeout"
+                        else:
+                            switch_reason = "connectivity_error"
+                        break
+
+                if stream_completed:
+                    break
+
+            if not stream_completed and last_exc is not None:
+                raise last_exc
 
         done_payload: dict[str, Any] = {
             "session_id": session_id,
-            "provider": cfg.id,
+            "provider": active_cfg.id,
             "deltas": deltas,
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
+        if usage_stats:
+            p_tok = int(usage_stats.get("prompt_tokens", 0))
+            c_tok = int(usage_stats.get("completion_tokens", 0))
+            t_tok = int(usage_stats.get("total_tokens", p_tok + c_tok))
+            done_payload["usage"] = {
+                "prompt_tokens": p_tok,
+                "completion_tokens": c_tok,
+                "total_tokens": t_tok,
+            }
+            try:
+                from api.token_budget import budget_manager
+
+                budget_manager.record_usage(
+                    session_id=session_id,
+                    agent_handle="etap_engineer_agent",
+                    input_tokens=p_tok,
+                    output_tokens=c_tok,
+                )
+            except Exception as budget_exc:
+                logger.debug("budget_manager.record_usage skipped in chat stream: %s", budget_exc)
 
         # P-B4: Backend validation against EngineerAnswer when chat_structured is enabled
         if is_strict_feature_enabled("chat_structured"):
@@ -779,9 +1054,23 @@ async def _chat_event_stream(
                         is_safe, summary = validate_fallback_output(str(st), p_data, strict_mode=False)
                         done_payload["assertion_passed"] = is_safe
                         done_payload["assertion_summary"] = summary
+                    else:
+                        done_payload["assertion_passed"] = True
+                        done_payload["assertion_summary"] = {
+                            "total_checks": 0,
+                            "passed": 0,
+                            "failed": 0,
+                            "has_critical_failures": False,
+                        }
                 except Exception as val_exc:
                     logger.debug("validate_fallback_output skipped in chat stream: %s", val_exc)
             except Exception as schema_err:
+                try:
+                    from core.metrics import record_validation_failure
+
+                    record_validation_failure("chat_structured_schema")
+                except Exception:
+                    pass
                 done_payload["structured"] = False
                 done_payload["structured_errors"] = [
                     f"{err.get('loc')}: {err.get('msg')}"
@@ -790,13 +1079,13 @@ async def _chat_event_stream(
 
         yield _sse("done", done_payload)
     except UpstreamProviderError as exc:
-        sanitized = sanitize_error_text(exc.body_text, extra_secrets=[cfg.api_key])
+        sanitized = sanitize_error_text(exc.body_text, extra_secrets=all_secrets)
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         safe_detail = re.sub(r"[\r\n]", " ", str(sanitized or ""))[:128]
         logger.warning(
             "chat stream upstream error session=%s provider=%s status=%s detail=%s",
             safe_sid,
-            cfg.id,
+            active_cfg.id,
             exc.upstream_status,
             safe_detail,
         )
@@ -811,7 +1100,7 @@ async def _chat_event_stream(
         )
     except httpx.TimeoutException:
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
-        logger.warning("chat stream timeout session=%s provider=%s", safe_sid, cfg.id)
+        logger.warning("chat stream timeout session=%s provider=%s", safe_sid, active_cfg.id)
         yield _sse(
             "error",
             {
@@ -821,12 +1110,13 @@ async def _chat_event_stream(
             },
         )
     except httpx.HTTPError as exc:
-        # Connectivity/DNS/TLS issues: generic message outward, detail logged.
+        # Connectivity/DNS/TLS issues: generic message outward, detail sanitized.
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
+        sanitized_conn = sanitize_error_text(str(exc), extra_secrets=all_secrets)
         logger.warning(
             "chat stream connectivity error session=%s provider=%s: %s",
             safe_sid,
-            cfg.id,
+            active_cfg.id,
             exc.__class__.__name__,
         )
         yield _sse(
@@ -834,6 +1124,7 @@ async def _chat_event_stream(
             {
                 "code": "CONNECTIVITY_ERROR",
                 "message": "Could not reach the LLM provider.",
+                "detail": sanitized_conn,
                 "session_id": session_id,
             },
         )
@@ -844,7 +1135,7 @@ async def _chat_event_stream(
         logger.exception(
             "chat stream unexpected failure session=%s provider=%s: %s",
             safe_sid,
-            cfg.id,
+            active_cfg.id,
             exc.__class__.__name__,
         )
         yield _sse(
@@ -855,6 +1146,71 @@ async def _chat_event_stream(
                 "session_id": session_id,
             },
         )
+
+
+async def _with_sse_heartbeat(
+    gen: AsyncIterator[str],
+    interval_seconds: Optional[float] = None,
+) -> AsyncIterator[str]:
+    """Wrap an SSE async generator and emit `: ping\\n\\n` comments during upstream idle pauses.
+
+    Runs the inner generator inside a single persistent pump task backed by a
+    bounded ``asyncio.Queue(maxsize=1)`` so that:
+    1. Every yield/resume executes in the exact same ``contextvars.Context``
+       (preserving ``_STREAM_USAGE_CTX`` and observability spans across yields).
+    2. Heartbeat timeouts never cancel the underlying upstream stream.
+    Setting ``SSE_HEARTBEAT_SECONDS=0`` (or ``interval_seconds <= 0``) disables heartbeats.
+    """
+    interval = _get_sse_heartbeat_seconds() if interval_seconds is None else float(interval_seconds)
+    if interval <= 0:
+        try:
+            async for chunk in gen:
+                yield chunk
+        finally:
+            if hasattr(gen, "aclose"):
+                with contextlib.suppress(BaseException):
+                    await gen.aclose()
+        return
+
+    queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=1)
+
+    async def _pump() -> None:
+        try:
+            async for chunk in gen:
+                await queue.put(("item", chunk))
+            await queue.put(("done", None))
+        except Exception as exc:
+            await queue.put(("exc", exc))
+        finally:
+            if hasattr(gen, "aclose"):
+                with contextlib.suppress(BaseException):
+                    await gen.aclose()
+
+    pump_task = asyncio.create_task(_pump())
+    pending_get: Optional[asyncio.Task[tuple[str, Any]]] = asyncio.create_task(queue.get())
+    try:
+        while pending_get is not None:
+            done, _ = await asyncio.wait({pending_get}, timeout=interval)
+            if not done:
+                yield ": ping\n\n"
+                continue
+            kind, payload = pending_get.result()
+            pending_get = None
+            if kind == "done":
+                break
+            if kind == "exc":
+                raise payload
+            yield payload
+            pending_get = asyncio.create_task(queue.get())
+    finally:
+        if pending_get is not None and not pending_get.done():
+            pending_get.cancel()
+            with contextlib.suppress(BaseException):
+                await pending_get
+        if not pump_task.done():
+            pump_task.cancel()
+        with contextlib.suppress(BaseException):
+            await pump_task
 
 
 async def _resolve_project_system_data(
@@ -1005,18 +1361,148 @@ async def _study_intent_event_stream(
     await store.save_run(run_id=run_id, context=context, steps=plan, status=run_status)
 
     summary_parts: list[str] = []
+    cache_ttl = _get_study_cache_ttl_seconds()
+    any_cache_hit = False
+    last_cache_key: Optional[str] = None
+    last_savings_ms = 0
     for entry in plan:
         if entry["status"] == "READY":
+            dispatch_res: Optional[dict[str, Any]] = None
+            cache_eligible = (
+                cache_ttl > 0
+                and not requires_approval
+                and len(plan) == 1
+                and bool(system_data)
+            )
+            cache = None
+            cache_params: Optional[dict[str, Any]] = None
+            engine_ver = ""
+            expected_cache_key: Optional[str] = None
+
+            if cache_eligible:
+                try:
+                    from api.semantic_cache_redis import get_distributed_semantic_cache
+
+                    cache = get_distributed_semantic_cache()
+                    engine_ver = _get_engine_version()
+                    cache_params = {
+                        "prompts_version": _get_prompts_manifest_version(),
+                        "scope": "study_intent_chat",
+                    }
+                    expected_cache_key = cache._make_cache_key(
+                        system_data,
+                        cache_params,
+                        entry["action"],
+                        tenant_id=context.tenant_id,
+                        provider="unified_chat_core",
+                        capability_id=entry["action"],
+                        engine_version=engine_ver,
+                    )
+                    cached = await cache.lookup(
+                        system_data,
+                        cache_params,
+                        entry["action"],
+                        tenant_id=context.tenant_id,
+                        provider="unified_chat_core",
+                        capability_id=entry["action"],
+                        engine_version=engine_ver,
+                    )
+                    if (
+                        cached is not None
+                        and cached.cache_key == expected_cache_key
+                        and float(cached.similarity) == 1.0
+                        and (time.time() - cached.cached_at) <= cache_ttl
+                        and isinstance(cached.result, dict)
+                    ):
+                        cached_payload = cached.result
+                        entry["status"] = "COMPLETED"
+                        entry["cached"] = True
+                        new_rev = next_revision_label(context.active_revision)
+                        context.active_revision = new_rev
+                        any_cache_hit = True
+                        last_cache_key = expected_cache_key
+                        last_savings_ms = int(cached_payload.get("elapsed_ms") or 0)
+                        with contextlib.suppress(Exception):
+                            from core.metrics import CACHE_HITS_TOTAL
+
+                            CACHE_HITS_TOTAL.inc()
+                        yield _sse(
+                            "cache_hit",
+                            {
+                                "type": "cache_hit",
+                                "cache_key": expected_cache_key,
+                                "study_type": entry["action"],
+                                "cached_at": cached.cached_at,
+                                "elapsed_savings_ms": last_savings_ms,
+                                "session_id": context.session_id,
+                            },
+                        )
+                        yield _sse(
+                            "workflow_step",
+                            {
+                                "type": "workflow_step",
+                                "run_id": run_id,
+                                **entry,
+                                "result": cached_payload.get("result"),
+                            },
+                        )
+                        yield _sse(
+                            "revision_update",
+                            {
+                                "type": "revision_update",
+                                "active_revision": new_rev,
+                                "project_id": context.project_id,
+                                "session_id": context.session_id,
+                                "status": "completed",
+                            },
+                        )
+                        if cached_payload.get("formatted_response"):
+                            summary_parts.append(str(cached_payload["formatted_response"]))
+                        else:
+                            summary_parts.append(
+                                f"Completed {entry['action']} (cached, active revision: {new_rev})."
+                            )
+                        continue
+                except Exception as cache_exc:
+                    logger.debug("chat study cache lookup skipped: %s", cache_exc)
+
+            t_study_start = time.monotonic()
             dispatch_res = await dispatch_chat_to_orchestrator(
                 prompt=prompt,
                 context=context,
                 study_type=entry["action"],
                 system_data=system_data,
             )
+            study_elapsed_ms = int((time.monotonic() - t_study_start) * 1000)
             if dispatch_res.get("orchestrated"):
                 entry["status"] = "COMPLETED"
                 new_rev = next_revision_label(context.active_revision)
                 context.active_revision = new_rev
+                if cache_eligible and cache is not None and cache_params is not None:
+                    with contextlib.suppress(Exception):
+                        from core.metrics import CACHE_MISSES_TOTAL
+
+                        CACHE_MISSES_TOTAL.inc()
+                        await cache.store(
+                            system_data,
+                            cache_params,
+                            entry["action"],
+                            {
+                                "result": dispatch_res.get("result"),
+                                "formatted_response": dispatch_res.get("formatted_response"),
+                                "elapsed_ms": study_elapsed_ms,
+                            },
+                            metadata={
+                                "study_type": entry["action"],
+                                "engine_version": engine_ver,
+                                "prompts_version": cache_params["prompts_version"],
+                            },
+                            custom_ttl=cache_ttl,
+                            tenant_id=context.tenant_id,
+                            provider="unified_chat_core",
+                            capability_id=entry["action"],
+                            engine_version=engine_ver,
+                        )
                 yield _sse(
                     "workflow_step",
                     {"type": "workflow_step", "run_id": run_id, **entry, "result": dispatch_res.get("result")},
@@ -1053,17 +1539,20 @@ async def _study_intent_event_stream(
     )
     await store.save_run(run_id=run_id, context=context, steps=plan, status=final_status)
 
+    done_event_data: dict[str, Any] = {
+        "session_id": context.session_id,
+        "provider": "unified_chat_core",
+        "run_id": run_id,
+        "active_revision": context.active_revision,
+        "status": final_status,
+    }
+    if any_cache_hit and last_cache_key:
+        done_event_data["cache_hit"] = True
+        done_event_data["cache_key"] = last_cache_key
+        done_event_data["elapsed_savings_ms"] = last_savings_ms
+
     yield _sse("token", {"delta": " ".join(summary_parts)})
-    yield _sse(
-        "done",
-        {
-            "session_id": context.session_id,
-            "provider": "unified_chat_core",
-            "run_id": run_id,
-            "active_revision": context.active_revision,
-            "status": final_status,
-        },
-    )
+    yield _sse("done", done_event_data)
 
 
 # ─── Endpoint ──────────────────────────────────────────────────────────────
@@ -1149,12 +1638,14 @@ async def chat_stream_endpoint(
             if resolved_pid and not n3_ctx.project_id:
                 n3_ctx.project_id = resolved_pid
         return StreamingResponse(
-            _study_intent_event_stream(
-                prompt=last_user_msg,
-                context=n3_ctx,
-                study_type=intent.study_type,
-                requires_approval=intent.requires_approval,
-                system_data=resolved_system_data,
+            _with_sse_heartbeat(
+                _study_intent_event_stream(
+                    prompt=last_user_msg,
+                    context=n3_ctx,
+                    study_type=intent.study_type,
+                    requires_approval=intent.requires_approval,
+                    system_data=resolved_system_data,
+                )
             ),
             media_type="text/event-stream",
             headers={
@@ -1207,6 +1698,9 @@ async def chat_stream_endpoint(
     safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(payload.session_id or ""))[:32]
     safe_uid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(user.user_id or ""))[:32]
     is_byok = bool(user_api_key and cfg.api_key == user_api_key)
+    uses_user_key = is_byok or (_env_provider_config(cfg.id, payload.model) is None)
+    failover_candidates = _resolve_failover_configs(cfg, is_byok=uses_user_key)
+    fallback_configs = failover_candidates[1:] or None
     logger.info(
         "chat stream opened session=%s provider=%s user=%s byok=%s",
         safe_sid,
@@ -1215,7 +1709,14 @@ async def chat_stream_endpoint(
         is_byok,
     )
     return StreamingResponse(
-        _chat_event_stream(payload.session_id, payload.messages, cfg),
+        _with_sse_heartbeat(
+            _chat_event_stream(
+                payload.session_id,
+                payload.messages,
+                cfg,
+                fallback_configs=fallback_configs,
+            )
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

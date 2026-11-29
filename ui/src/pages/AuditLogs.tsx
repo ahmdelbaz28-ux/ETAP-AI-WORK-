@@ -12,7 +12,7 @@ import {
   Select,
 } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
-import { type AuditEntry, fetchAuditLogs } from "../lib/api";
+import { type AuditEntry, exportAuditLogsCsv, fetchAuditLogs } from "../lib/api";
 import { cn } from "../utils/helpers";
 
 type StatusFilter = "all" | "2xx" | "4xx" | "5xx";
@@ -160,21 +160,30 @@ export default function AuditLogs() {
     [],
   );
 
-  const handleExport = useCallback(() => {
-    const csv = [
-      ["Timestamp", "Method", "Path", "Status", "Action", "User", "Latency"].join(","),
-      ...filtered.map((l) =>
-        [
-          l.timestamp,
-          l.method,
-          `"${l.path}"`,
-          l.statusCode,
-          `"${l.action}"`,
-          l.userId || "system",
-          l.latencyMs ?? "",
-        ].join(","),
-      ),
-    ].join("\n");
+  const handleExport = useCallback(async () => {
+    let csv: string;
+    try {
+      csv = await exportAuditLogsCsv({
+        startDate: dateFrom || undefined,
+        endDate: dateTo || undefined,
+        search: search.trim() || undefined,
+      });
+    } catch {
+      csv = [
+        ["Timestamp", "Method", "Path", "Status", "Action", "User", "Latency"].join(","),
+        ...filtered.map((l) =>
+          [
+            l.timestamp,
+            l.method,
+            `"${l.path}"`,
+            l.statusCode,
+            `"${l.action}"`,
+            l.userId || "system",
+            l.latencyMs ?? "",
+          ].join(","),
+        ),
+      ].join("\n");
+    }
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -183,7 +192,7 @@ export default function AuditLogs() {
     a.click();
     URL.revokeObjectURL(url);
     notify("success", `Exported ${filtered.length} entries`);
-  }, [filtered, notify]);
+  }, [filtered, dateFrom, dateTo, search, notify]);
 
   return (
     <div className="space-y-6">

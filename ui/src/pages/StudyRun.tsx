@@ -18,9 +18,11 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+
+const LazyResultsCharts = lazy(() => import("../components/viewer/ResultsCharts"));
 import ModalBackdrop from "../components/ModalBackdrop";
 import ModalHeader from "../components/ModalHeader";
 import {
@@ -34,7 +36,14 @@ import {
   useTabState,
 } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
-import { getProject, listProjects, runStudy, type Project } from "../lib/api";
+import {
+  fetchStudyTaskStatus,
+  getProject,
+  listProjects,
+  runStudy,
+  runStudyAsync,
+  type Project,
+} from "../lib/api";
 import { API_BASE_URL } from "../lib/api-config";
 import { studyCategories } from "../lib/studyCategories";
 import { cn } from "../utils/helpers";
@@ -46,7 +55,7 @@ import { ContextHelpButton } from "../components/help/ContextHelpButton";
 function getStudyStatusMessage(status: string, t: (key: string) => string): string {
   if (status === "dry_run") return t("studyRun.dryRunCompleted");
   if (status === "completed") return t("studyRun.completed");
-  return `${t("studyRun.failed")}: ${status}`;
+  return `${ t("studyRun.failed") }: ${ status }`;
 }
 
 // Select options for study parameters (extracted from StudyRun to reduce
@@ -320,7 +329,7 @@ function downloadResultJson(result: Record<string, unknown>, studyType?: string)
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `etap-${studyType || "study"}-result-${Date.now()}.json`;
+  a.download = `etap-${ studyType || "study" }-result-${ Date.now() }.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -341,13 +350,13 @@ function downloadResultCsv(result: Record<string, unknown>, studyType?: string) 
     }
   }
   const csvContent = rows
-    .map((r) => r.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(","))
+    .map((r) => r.map((cell) => `"${ cell.replace(/"/g, '""') }"`).join(","))
     .join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `etap-${studyType || "study"}-result-${Date.now()}.csv`;
+  a.download = `etap-${ studyType || "study" }-result-${ Date.now() }.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -381,8 +390,8 @@ function ResultSummary({
   const warnings = Array.isArray(result.warnings)
     ? (result.warnings as string[])
     : Array.isArray(data.warnings)
-    ? (data.warnings as string[])
-    : [];
+      ? (data.warnings as string[])
+      : [];
 
   const rawEvidence = String(result.evidence_category || data.evidence_category || "");
   const rawCompliance = String(result.compliance_status || data.compliance_status || result.compliance || "");
@@ -425,7 +434,7 @@ function ResultSummary({
       { label: "Buses Solved", value: busValue, unit: "nodes", icon: Zap },
       { label: "Solver Method", value: solverName, unit: "Full AC", icon: BarChart3 },
       { label: "System Losses", value: lossesVal, unit: "MW", icon: AlertTriangle },
-      { label: "Execution Time", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "elapsed", icon: Clock },
+      { label: "Execution Time", value: durationMs !== null ? `${ durationMs }ms` : "Not returned", unit: "elapsed", icon: Clock },
     );
   } else if (capabilityId === "short_circuit") {
     const ik = data.fault_current_ka ?? data.ik_ka ?? data.ik_ss_ka ?? data.ik_ss;
@@ -435,7 +444,7 @@ function ResultSummary({
       { label: "Symmetrical Fault Current (Ik'')", value: formatMetricValue(ik), unit: "kA", icon: Zap },
       { label: "Peak Short-Circuit Current (ip)", value: formatMetricValue(ip), unit: "kA", icon: BarChart3 },
       { label: "Standard Method", value: standardName, unit: "Sequence Networks", icon: ShieldCheck },
-      { label: "Duration", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "ms", icon: Clock },
+      { label: "Duration", value: durationMs !== null ? `${ durationMs }ms` : "Not returned", unit: "ms", icon: Clock },
     );
   } else if (capabilityId === "arc_flash") {
     const ie = data.incident_energy_cal_cm2 ?? data.incident_energy;
@@ -482,7 +491,7 @@ function ResultSummary({
       { label: "Calculation Status", value: formatMetricValue(result.status || "completed"), unit: "status", icon: CheckCircle2 },
       { label: "Capability ID", value: capabilityId, unit: "standard engine", icon: BarChart3 },
       { label: "Compliance Scope", value: rawCompliance ? rawCompliance.slice(0, 18) : "Not returned", unit: "governance", icon: ShieldCheck },
-      { label: "Duration", value: durationMs !== null ? `${durationMs}ms` : "Not returned", unit: "elapsed", icon: Clock },
+      { label: "Duration", value: durationMs !== null ? `${ durationMs }ms` : "Not returned", unit: "elapsed", icon: Clock },
     );
   }
 
@@ -581,7 +590,7 @@ function ResultSummary({
               <p className="text-base font-bold text-[var(--text-primary)] font-mono truncate" title={m.value}>
                 {m.value}
               </p>
-              <p className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate" title={`${m.label} (${m.unit})`}>
+              <p className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate" title={`${ m.label } (${ m.unit })`}>
                 {m.label} <span className="text-[9px] text-[var(--text-tertiary)] font-mono">({m.unit})</span>
               </p>
             </div>
@@ -629,6 +638,22 @@ function ResultSummary({
           </ul>
         </div>
       )}
+
+      {/* A-01 Non-mutating Solver Tuning Suggestion (requires explicit user approval) */}
+      {typeof data.solver_tuning_suggestion === "object" &&
+        data.solver_tuning_suggestion !== null && (
+          <div
+            className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs text-sky-200"
+            data-testid="solver-tuning-suggestion"
+          >
+            <p className="font-semibold text-sky-300 mb-1">
+              Solver Tuning Suggestion ({String((data.solver_tuning_suggestion as Record<string, unknown>).category ?? "profile")}) — Requires User Approval
+            </p>
+            <p className="text-[11px] font-mono text-sky-100/90">
+              Recommended: tol={String(((data.solver_tuning_suggestion as Record<string, Record<string, unknown>>).recommended)?.tolerance ?? "")} | max_iter={String(((data.solver_tuning_suggestion as Record<string, Record<string, unknown>>).recommended)?.max_iterations ?? "")} | damping={String(((data.solver_tuning_suggestion as Record<string, Record<string, unknown>>).recommended)?.damping_factor ?? "")}
+            </p>
+          </div>
+        )}
 
       {/* 4. Customer-Facing Real Export Actions */}
       <div className="flex items-center justify-between pt-2 border-t border-[var(--border-primary)]">
@@ -748,7 +773,7 @@ export default function StudyRun() {
       })
       .catch((err) => {
         if (!cancelled) {
-          notify("error", `Failed to load project: ${err instanceof Error ? err.message : "Not found"}`);
+          notify("error", `Failed to load project: ${ err instanceof Error ? err.message : "Not found" }`);
           setSelectedProject(null);
         }
       })
@@ -764,7 +789,7 @@ export default function StudyRun() {
     setShowComponentPicker(true);
     setLoadingLibrary(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/components?verified=true&page_size=50`);
+      const res = await fetch(`${ API_BASE_URL }/api/v1/components?verified=true&page_size=50`);
       if (res.ok) {
         const data = await res.json();
         setLibraryComponents(data.components || []);
@@ -779,7 +804,7 @@ export default function StudyRun() {
   const applyComponent = (comp: { name: string; specs?: Record<string, unknown> }) => {
     setSelectedComponent(comp);
     setShowComponentPicker(false);
-    notify("success", `Applied specs from "${comp.name}" to study!`);
+    notify("success", `Applied specs from "${ comp.name }" to study!`);
   };
 
   const normalizedStudyType = studyType?.replaceAll("-", "_");
@@ -792,14 +817,14 @@ export default function StudyRun() {
 
   const isNetworkDependent = category
     ? [
-        "load_flow",
-        "short_circuit",
-        "fault",
-        "harmonic_analysis",
-        "optimal_power_flow",
-        "transient_stability",
-        "motor_starting",
-      ].includes(category.id)
+      "load_flow",
+      "short_circuit",
+      "fault",
+      "harmonic_analysis",
+      "optimal_power_flow",
+      "transient_stability",
+      "motor_starting",
+    ].includes(category.id)
     : false;
 
   const projectNetworkModel = (selectedProject?.system_config as Record<string, unknown> | null) || null;
@@ -807,8 +832,8 @@ export default function StudyRun() {
   const busCount = Array.isArray(projectBuses)
     ? projectBuses.length
     : projectBuses && typeof projectBuses === "object"
-    ? Object.keys(projectBuses).length
-    : 0;
+      ? Object.keys(projectBuses).length
+      : 0;
   const hasValidProjectModel = Boolean(projectNetworkModel && busCount > 0);
   const canSubmit = !isNetworkDependent || hasValidProjectModel || useBenchmark;
 
@@ -868,7 +893,28 @@ export default function StudyRun() {
       setResult(null);
       notify(
         "error",
-        `${t("studyRun.failed")}: ${err instanceof Error ? err.message : "Unknown error"}`,
+        `${ t("studyRun.failed") }: ${ err instanceof Error ? err.message : "Unknown error" }`,
+      );
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const handleRunAsync = async () => {
+    if (!category || !canSubmit) return;
+    setRunning(true);
+    const params: Record<string, unknown> = { use_benchmark: useBenchmark };
+    if (selectedProjectId) params.project_id = selectedProjectId;
+    if (hasValidProjectModel && !useBenchmark) params.system = projectNetworkModel;
+    try {
+      const accepted = await runStudyAsync(category.id, params, dryRun);
+      notify("info", `Queued async task ${ accepted.task_id }`);
+      const statusPayload = await fetchStudyTaskStatus(accepted.task_id);
+      setResult(statusPayload);
+    } catch (err) {
+      notify(
+        "error",
+        err instanceof Error ? err.message : "Async background worker is unavailable in this profile.",
       );
     } finally {
       setRunning(false);
@@ -951,7 +997,7 @@ export default function StudyRun() {
                 </label>
                 {selectedProject && (
                   <Badge variant={hasValidProjectModel ? "success" : "warning"} size="sm">
-                    {hasValidProjectModel ? `${busCount} Buses Loaded` : "No Model Saved"}
+                    {hasValidProjectModel ? `${ busCount } Buses Loaded` : "No Model Saved"}
                   </Badge>
                 )}
               </div>
@@ -1059,7 +1105,7 @@ export default function StudyRun() {
                     : p.default;
 
                 return (
-                  <div key={`${p.name}-${arcFlashDemoActive}`}>
+                  <div key={`${ p.name }-${ arcFlashDemoActive }`}>
                     <label
                       htmlFor={p.name}
                       className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5 capitalize"
@@ -1091,18 +1137,31 @@ export default function StudyRun() {
             </div>
 
             {/* Submit */}
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              loading={running}
-              disabled={!canSubmit}
-              icon={Play}
-              className="w-full"
-              data-testid="run-study-button"
-            >
-              {dryRun ? t("studyRun.validateStudy") : t("studyRun.runStudy")}
-            </Button>
+            <div className="flex flex-col gap-2">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={running}
+                disabled={!canSubmit}
+                icon={Play}
+                className="w-full"
+                data-testid="run-study-button"
+              >
+                {dryRun ? t("studyRun.validateStudy") : t("studyRun.runStudy")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                loading={running}
+                disabled={!canSubmit}
+                onClick={handleRunAsync}
+                data-testid="run-study-async-button"
+              >
+                Queue Background Task (Async)
+              </Button>
+            </div>
           </form>
         </Card>
 
@@ -1138,26 +1197,26 @@ export default function StudyRun() {
                             className={cn(
                               "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider",
                               (result.data as Record<string, unknown>).risk_score === "low" &&
-                                "bg-green-500/20 text-green-400 border border-green-500/30",
+                              "bg-green-500/20 text-green-400 border border-green-500/30",
                               (result.data as Record<string, unknown>).risk_score === "medium" &&
-                                "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30",
+                              "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30",
                               (result.data as Record<string, unknown>).risk_score === "high" &&
-                                "bg-orange-500/20 text-orange-400 border border-orange-500/30",
+                              "bg-orange-500/20 text-orange-400 border border-orange-500/30",
                               (result.data as Record<string, unknown>).risk_score === "critical" &&
-                                "bg-red-500/20 text-red-400 border border-red-500/30",
+                              "bg-red-500/20 text-red-400 border border-red-500/30",
                             )}
                           >
                             <span
                               className={cn(
                                 "w-1.5 h-1.5 rounded-full",
                                 (result.data as Record<string, unknown>).risk_score === "low" &&
-                                  "bg-green-400",
+                                "bg-green-400",
                                 (result.data as Record<string, unknown>).risk_score === "medium" &&
-                                  "bg-yellow-400",
+                                "bg-yellow-400",
                                 (result.data as Record<string, unknown>).risk_score === "high" &&
-                                  "bg-orange-400",
+                                "bg-orange-400",
                                 (result.data as Record<string, unknown>).risk_score ===
-                                  "critical" && "bg-red-400",
+                                "critical" && "bg-red-400",
                               )}
                             />
                             {(result.data as Record<string, unknown>).risk_score as string}
@@ -1193,37 +1252,37 @@ export default function StudyRun() {
                         <p className="font-semibold">Result Not Persisted</p>
                         <p className="text-amber-200/90 mt-0.5">
                           Calculation output is available, but the durable history record could not be saved
-                          {result.persistence_error ? `: ${String(result.persistence_error)}` : "."}
+                          {result.persistence_error ? `: ${ String(result.persistence_error) }` : "."}
                         </p>
                       </div>
                     </div>
                   )}
                   {Boolean(
                     (result as Record<string, unknown>).compliance_disclaimer ||
-                      ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,
+                    ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,
                   ) && (
-                    <div
-                      className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2"
-                      data-testid="compliance-disclaimer-banner"
-                    >
-                      <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold">
-                          {String(
-                            (result as Record<string, unknown>).compliance_status ||
+                      <div
+                        className="mt-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2"
+                        data-testid="compliance-disclaimer-banner"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-semibold">
+                            {String(
+                              (result as Record<string, unknown>).compliance_status ||
                               ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_status ||
                               "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
-                          )}
-                        </p>
-                        <p className="text-amber-200/90 mt-0.5">
-                          {String(
-                            (result as Record<string, unknown>).compliance_disclaimer ||
+                            )}
+                          </p>
+                          <p className="text-amber-200/90 mt-0.5">
+                            {String(
+                              (result as Record<string, unknown>).compliance_disclaimer ||
                               ((result as Record<string, unknown>).data as Record<string, unknown> | undefined)?.compliance_disclaimer,
-                          )}
-                        </p>
+                            )}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </Card>
 
                 {/* Tabs for different views */}
@@ -1231,6 +1290,7 @@ export default function StudyRun() {
                   <Tabs
                     tabs={[
                       { id: "diagram", label: "One-Line Diagram" },
+                      { id: "charts", label: "Charts & Curves" },
                       { id: "data", label: "Raw Data" },
                     ]}
                     activeTab={activeTab}
@@ -1238,6 +1298,17 @@ export default function StudyRun() {
                   />
                   <TabPanels>
                     {activeTab === "diagram" && <OneLineDiagram />}
+                    {activeTab === "charts" && (
+                      <Suspense
+                        fallback={
+                          <div className="text-xs text-[var(--text-muted)] py-4">
+                            Loading charts...
+                          </div>
+                        }
+                      >
+                        <LazyResultsCharts summary={result as Record<string, unknown>} />
+                      </Suspense>
+                    )}
                     {activeTab === "data" && (
                       <div className="relative">
                         <button

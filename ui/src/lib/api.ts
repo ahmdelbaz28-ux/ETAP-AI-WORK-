@@ -341,11 +341,11 @@ export async function fetchAgents(): Promise<AgentMeta[]> {
   return Array.isArray(data) ? data : (data.agents ?? []);
 }
 
-export async function runStudy(
+function buildStudyRequestPayload(
   studyType: string,
   params: Record<string, unknown>,
   dryRun = false,
-): Promise<StudyResult> {
+): { body: Record<string, unknown>; timeoutMs: number } {
   const isBenchmark = Boolean(params.use_benchmark || params.is_benchmark);
   let system = params.system as Record<string, unknown> | undefined;
 
@@ -433,11 +433,8 @@ export async function runStudy(
     }
   }
 
-  const studyTimeout = CAPABILITY_TIMEOUTS_MS[studyType] ?? DEFAULT_STUDY_TIMEOUT_MS;
-
-  return request<StudyResult>("/api/v1/studies/run", {
-    method: "POST",
-    body: JSON.stringify({
+  return {
+    body: {
       study_type: studyType,
       parameters,
       params: parameters,
@@ -445,9 +442,48 @@ export async function runStudy(
       system,
       project_id: projectId,
       is_benchmark: isBenchmark,
-    }),
-    timeoutMs: studyTimeout,
+    },
+    timeoutMs: CAPABILITY_TIMEOUTS_MS[studyType] ?? DEFAULT_STUDY_TIMEOUT_MS,
+  };
+}
+
+export async function runStudy(
+  studyType: string,
+  params: Record<string, unknown>,
+  dryRun = false,
+): Promise<StudyResult> {
+  const { body, timeoutMs } = buildStudyRequestPayload(studyType, params, dryRun);
+  return request<StudyResult>("/api/v1/studies/run", {
+    method: "POST",
+    body: JSON.stringify(body),
+    timeoutMs,
   });
+}
+
+export interface AsyncStudyTaskAccepted {
+  task_id: string;
+  status: string;
+  study_type: string;
+  submitted_at?: string;
+}
+
+export async function runStudyAsync(
+  studyType: string,
+  params: Record<string, unknown>,
+  dryRun = false,
+): Promise<AsyncStudyTaskAccepted> {
+  const { body, timeoutMs } = buildStudyRequestPayload(studyType, params, dryRun);
+  return request<AsyncStudyTaskAccepted>("/api/v1/studies/run-async", {
+    method: "POST",
+    body: JSON.stringify(body),
+    timeoutMs,
+  });
+}
+
+export async function fetchStudyTaskStatus(taskId: string): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(
+    `/api/v1/studies/task_status/${encodeURIComponent(taskId)}`,
+  );
 }
 
 export async function fetchStudies(): Promise<unknown[]> {
@@ -485,6 +521,53 @@ export async function chatWithAgent(
 
 export async function fetchAuditLogs(): Promise<AuditEntry[]> {
   return request<AuditEntry[]>("/api/v1/audit");
+}
+
+export async function exportAuditLogsCsv(params?: {
+  severity?: string;
+  action?: string;
+  user?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+}): Promise<string> {
+  const qs = new URLSearchParams();
+  if (params?.severity && params.severity !== "all") qs.set("severity", params.severity);
+  if (params?.action) qs.set("action", params.action);
+  if (params?.user) qs.set("user", params.user);
+  if (params?.startDate) qs.set("start_date", params.startDate);
+  if (params?.endDate) qs.set("end_date", params.endDate);
+  if (params?.search) qs.set("search", params.search);
+  const query = qs.toString();
+  const path = `/api/v1/security/audit-logs/export/csv${query ? `?${query}` : ""}`;
+  const token = getAuthToken();
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, `Audit CSV export failed (${res.status})`);
+  }
+  return res.text();
+}
+
+export async function changeMyPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ id: string; username: string }> {
+  return request<{ id: string; username: string }>("/api/v1/auth/me/password", {
+    method: "PUT",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+export async function exportSldDxfDirect(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>("/api/v1/cad-bim/export/sld-dxf", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 // ============ Guard Skills API ============
@@ -1064,6 +1147,12 @@ export async function updateNotificationConfig(
   return request<NotificationConfig>("/api/v1/notifications/digest/config", {
     method: "PUT",
     body: JSON.stringify(config),
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<{ message: string; updated_count: number }> {
+  return request<{ message: string; updated_count: number }>("/api/v1/notifications/read-all", {
+    method: "PUT",
   });
 }
 

@@ -5,6 +5,10 @@
     "description": "Intelligent Electrical Engineering Platform",
     "version": "2.0.0"
   },
+  "engineeringAssertions": {
+    "passed": "Engineering assertions verified",
+    "failed": "Engineering assertion warning"
+  },
   "sidebar": {
     "dashboard": "Dashboard",
     "studies": "Studies",
@@ -66,7 +70,25 @@
     "microphoneDenied": "Microphone access denied. Please allow microphone access to use voice typing.",
     "recognitionFailed": "Voice recognition failed",
     "commandRecognized": "Command detected: {{cmd}}",
-    "networkError": "Speech recognition network error. Please check your connection."
+    "networkError": "Speech recognition network error. Please check your connection.",
+    "fallbackHint": "Live speech recognition unavailable — you can run a local mic check (audio stays in browser) or type directly.",
+    "recordFallback": "Local Mic Check",
+    "stopRecordingFallback": "Stop Local Check",
+    "recordingActive": "Local microphone check active (audio stays strictly in browser)",
+    "settingsTitle": "Voice Input & Gulf Arabic Dialect",
+    "settingsSubtitle": "Choose the preferred speech recognition dialect and automatic fallback order.",
+    "dialectLabel": "Speech Recognition Dialect",
+    "dialectAuto": "Auto (match UI / browser locale)",
+    "activeLocaleLabel": "Active Locale:",
+    "fallbackChainLabel": "Fallback:",
+    "activeDialectBadge": "Dialect: {{dialect}}",
+    "confirmEmergencyTitle": "Activate Emergency Stop?",
+    "confirmEmergencyHint": "Say the emergency phrase twice within 10s or confirm below to activate the CUA kill switch.",
+    "confirmEmergencyAction": "Activate Emergency Stop",
+    "noCommandMatch": "No direct voice command matched — text kept for chat input.",
+    "serverAsrDisabled": "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+    "recordTranscribeFallback": "Record & Transcribe",
+    "stopAndTranscribeFallback": "Stop & Transcribe"
   },
   "dashboard": {
     "title": "Dashboard",

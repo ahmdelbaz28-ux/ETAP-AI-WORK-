@@ -11,12 +11,15 @@ Provides:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -24,6 +27,7 @@ from sqlalchemy import JSON, DateTime, String, desc, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.database import Base
+from engine.arabic_text import contains_phrase, is_negated_utterance, normalize_arabic
 
 logger = logging.getLogger("engine.unified_chat_core")
 
@@ -335,20 +339,82 @@ _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
 )
 
 
+_LEXICON_PATH = Path(__file__).resolve().parent.parent / "config" / "voice_intents_lexicon.json"
+
+
+@lru_cache(maxsize=1)
+def _load_voice_intents_lexicon() -> tuple[
+    tuple[tuple[str, tuple[str, ...], bool, int], ...],
+    frozenset[str],
+]:
+    """Load unified study intent lexicon and negative distractors from JSON (VG-02)."""
+    if not _LEXICON_PATH.exists():
+        fallback_entries = tuple(
+            (st, tuple(phrases), req, 10) for st, phrases, req in _STUDY_INTENT_RULES
+        )
+        return fallback_entries, frozenset()
+
+    raw = json.loads(_LEXICON_PATH.read_text(encoding="utf-8"))
+    entries: list[tuple[str, tuple[str, ...], bool, int]] = []
+    for item in raw.get("study_intents", []):
+        study_type = str(item.get("study_type", "")).strip()
+        if not study_type:
+            continue
+        phrases = tuple(
+            p["text"] if isinstance(p, dict) else str(p)
+            for p in item.get("phrases", [])
+        )
+        requires_approval = bool(item.get("requires_approval", False))
+        priority = int(item.get("priority", 10))
+        entries.append((study_type, phrases, requires_approval, priority))
+
+    distractors = frozenset(
+        norm
+        for d in raw.get("distractors", [])
+        if (norm := normalize_arabic(str(d)))
+    )
+    return tuple(entries), distractors
+
+
+def rank_chat_study_intents(prompt: str) -> list[ChatStudyIntent]:
+    """Rank all matching canonical study intents by longest-match then priority (VG-01/VG-02)."""
+    normalized = normalize_arabic(prompt or "")
+    if not normalized:
+        return []
+
+    entries, distractors = _load_voice_intents_lexicon()
+    if normalized in distractors or is_negated_utterance(normalized):
+        return []
+
+    best_by_type: dict[str, tuple[int, int, int, ChatStudyIntent]] = {}
+    for idx, (study_type, phrases, requires_approval, priority) in enumerate(entries):
+        for phrase in phrases:
+            norm_phrase = normalize_arabic(phrase)
+            if not norm_phrase:
+                continue
+            if contains_phrase(normalized, phrase):
+                candidate = (
+                    len(norm_phrase),
+                    priority,
+                    -idx,
+                    ChatStudyIntent(
+                        study_type=study_type,
+                        requires_approval=requires_approval,
+                        matched_phrase=phrase,
+                    ),
+                )
+                prev = best_by_type.get(study_type)
+                if prev is None or candidate[:3] > prev[:3]:
+                    best_by_type[study_type] = candidate
+
+    ranked = sorted(best_by_type.values(), key=lambda row: row[:3], reverse=True)
+    return [row[3] for row in ranked]
+
+
 def parse_chat_study_intent(prompt: str) -> Optional[ChatStudyIntent]:
     """Deterministically detect an explicit ETAP study/mutation intent from chat text."""
-    normalized = (prompt or "").strip().lower()
-    if not normalized:
-        return None
-    for study_type, phrases, requires_approval in _STUDY_INTENT_RULES:
-        for phrase in phrases:
-            if phrase in normalized:
-                return ChatStudyIntent(
-                    study_type=study_type,
-                    requires_approval=requires_approval,
-                    matched_phrase=phrase,
-                )
-    return None
+    ranked = rank_chat_study_intents(prompt)
+    return ranked[0] if ranked else None
 
 
 class DisambiguationRequest(BaseModel):

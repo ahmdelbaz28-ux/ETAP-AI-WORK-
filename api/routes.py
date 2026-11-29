@@ -16,7 +16,7 @@ import uuid
 from typing import Any
 
 import aiofiles
-from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import JSONResponse
 
 # Import both the `trace` module (for trace.get_current_span() etc.) and the
@@ -46,6 +46,7 @@ from api.copilot_config import router as copilot_config_router
 from api.cors import CORSMiddleware
 from api.csrf import CSRFMiddleware, csrf_router
 from api.data_import import router as data_import_router
+from api.dependencies import CurrentUser, require_role
 from api.digital_twin import router as digital_twin_router
 from api.email_dashboard import router as email_dashboard_router
 from api.email_digest import router as email_digest_router
@@ -1124,6 +1125,117 @@ async def audit_verify(request: Request):
 # corresponding physical safety measures separately.
 
 
+def _read_kill_switch_status_payload(session_id: str | None = None) -> dict[str, Any]:
+    """Read global or session-scoped CUA kill-switch state cleanly (global always overrides)."""
+    from agents.life_safety import (
+        KILL_SWITCH_PATH,
+        get_session_kill_switch_info,
+        is_kill_switch_active,
+        is_session_killed,
+    )
+
+    global_active = is_kill_switch_active()
+    activated_at = None
+    reason = None
+    scope = "global"
+    resolved_session_id = session_id.strip() if isinstance(session_id, str) and session_id.strip() else None
+
+    if global_active:
+        try:
+            import json
+
+            data = json.loads(KILL_SWITCH_PATH.read_text())
+            activated_at = data.get("activated_at")
+            reason = data.get("reason")
+        except (OSError, json.JSONDecodeError):
+            pass
+        return {
+            "active": True,
+            "scope": "global",
+            "session_id": resolved_session_id,
+            "activated_at": activated_at,
+            "reason": reason,
+        }
+
+    if resolved_session_id is not None:
+        session_active = is_session_killed(resolved_session_id)
+        if session_active:
+            info = get_session_kill_switch_info(resolved_session_id) or {}
+            activated_at = info.get("activated_at")
+            reason = info.get("reason")
+        return {
+            "active": session_active,
+            "scope": "session",
+            "session_id": resolved_session_id,
+            "activated_at": activated_at,
+            "reason": reason,
+        }
+
+    return {
+        "active": False,
+        "scope": scope,
+        "session_id": None,
+        "activated_at": activated_at,
+        "reason": reason,
+    }
+
+
+def _authorize_kill_switch_mutation(
+    request: Request,
+    *,
+    scope: str,
+    session_id: str | None,
+) -> tuple[str, str, str]:
+    """Enforce RBAC + session ownership before mutating kill-switch state."""
+    from api.session_ownership import DISALLOWED_ROLES, OwnershipDenied, verify_ownership
+
+    user_id = str(getattr(request.state, "user_id", "") or "").strip()
+    user_role = str(getattr(request.state, "user_role", "") or "").strip()
+    tenant_id = str(getattr(request.state, "tenant_id", "") or "").strip()
+
+    if user_role in DISALLOWED_ROLES or user_role in ("analyst",):
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient role permissions for kill-switch control",
+        )
+
+    if scope == "global":
+        if user_role not in ("admin", "safety_officer", "service_principal"):
+            raise HTTPException(
+                status_code=403,
+                detail="Global kill-switch requires admin or safety_officer role",
+            )
+        return user_id, user_role, tenant_id
+
+    if scope == "session":
+        if not session_id or not session_id.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="session_id is required when scope='session'",
+            )
+        is_admin = user_role in ("admin", "safety_officer", "service_principal")
+        if user_role not in ("admin", "safety_officer", "operator", "engineer", "lead_engineer", "senior_engineer", "service_principal"):
+            raise HTTPException(
+                status_code=403,
+                detail="Insufficient role permissions for session kill-switch",
+            )
+        try:
+            verify_ownership(
+                session_id.strip(),
+                user_id=user_id,
+                is_admin=is_admin,
+                tenant_id=tenant_id,
+            )
+        except OwnershipDenied as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        return user_id, user_role, tenant_id
+
+    raise HTTPException(
+        status_code=400,
+        detail="Invalid scope: expected 'global' or 'session'",
+    )
+
+
 @app.get(
     "/admin/cua/kill-switch",
     tags=["CUA", "Admin"],
@@ -1144,25 +1256,27 @@ async def cua_kill_switch_status(request: Request):
     SECURITY AUDIT S-15: admin endpoints require auth.
     """
     _require_api_key(request)
-    from agents.life_safety import KILL_SWITCH_PATH, is_kill_switch_active
+    session_id = request.query_params.get("session_id")
+    return _read_kill_switch_status_payload(session_id=session_id)
 
-    active = is_kill_switch_active()
-    activated_at = None
-    reason = None
-    if active:
-        try:
-            import json
 
-            data = json.loads(KILL_SWITCH_PATH.read_text())
-            activated_at = data.get("activated_at")
-            reason = data.get("reason")
-        except (OSError, json.JSONDecodeError):
-            pass
-    return {
-        "active": active,
-        "activated_at": activated_at,
-        "reason": reason,
-    }
+@app.get(
+    "/api/v1/admin/cua/kill-switch/status",
+    tags=["CUA", "Admin"],
+    responses={
+        401: {"description": "Unauthorized — missing or invalid JWT"},
+        403: {"description": "Forbidden — requires admin or operator role"},
+    },
+)
+async def cua_kill_switch_jwt_status(
+    session_id: str | None = None,
+    user: CurrentUser = Depends(require_role("admin", "operator")),  # noqa: B008
+):
+    """Return the current CUA kill-switch status for JWT-authenticated UI users."""
+    payload = _read_kill_switch_status_payload(session_id=session_id)
+    payload["auth_mode"] = "jwt"
+    payload["role"] = user.role
+    return payload
 
 
 @app.post(
@@ -1179,29 +1293,82 @@ async def cua_kill_switch_status(request: Request):
     include_in_schema=False,
 )
 async def cua_kill_switch_activate(request: Request):
-    """Activate the CUA kill switch — blocks all CUA agent actions.
+    """Activate the CUA kill switch — blocks global or session-scoped CUA actions.
 
     Once activated, the CUA Loop will abort on the next action check.
     SECURITY AUDIT S-15: admin endpoints require auth.
     """
     _require_api_key(request)
-    from agents.life_safety import activate_kill_switch
+    from agents.life_safety import activate_kill_switch, activate_session_kill_switch
 
     try:
         body = await request.json()
-        reason = body.get("reason", "manual_from_dashboard")
+        if not isinstance(body, dict):
+            body = {}
     except Exception:
-        reason = "manual_from_dashboard"
+        body = {}
 
-    activate_kill_switch(reason=reason)
+    reason = body.get("reason", "manual_from_dashboard")
+    scope = str(body.get("scope") or "global").strip().lower()
+    raw_sid = body.get("session_id")
+    session_id = raw_sid.strip() if isinstance(raw_sid, str) and raw_sid.strip() else None
+
+    user_id, _, tenant_id = _authorize_kill_switch_mutation(
+        request, scope=scope, session_id=session_id
+    )
+
     from datetime import datetime, timezone
+
+    from agents.life_safety import KILL_SWITCH_PATH, _session_kill_switch_path
+    from api.kill_switch_store import persist_kill_switch_state_async
 
     UTC = timezone.utc  # noqa: UP017
 
+    if scope == "session":
+        assert session_id is not None
+        payload = activate_session_kill_switch(
+            session_id=session_id,
+            reason=reason,
+            owner_id=user_id,
+            tenant_id=tenant_id,
+            persist_durable=False,
+        )
+        activated_at = payload.get("activated_at", datetime.now(UTC).isoformat())
+        await persist_kill_switch_state_async(
+            scope="session",
+            active=True,
+            session_id=session_id,
+            reason=reason,
+            owner_id=user_id,
+            tenant_id=tenant_id,
+            target_path=str(_session_kill_switch_path(session_id)),
+            activated_at=activated_at,
+        )
+        return {
+            "active": True,
+            "scope": "session",
+            "session_id": session_id,
+            "reason": reason,
+            "activated_at": activated_at,
+        }
+
+    activated_at = datetime.now(UTC).isoformat()
+    activate_kill_switch(reason=reason, persist_durable=False)
+    await persist_kill_switch_state_async(
+        scope="global",
+        active=True,
+        reason=reason,
+        owner_id=user_id,
+        tenant_id=tenant_id,
+        target_path=str(KILL_SWITCH_PATH),
+        activated_at=activated_at,
+    )
     return {
         "active": True,
+        "scope": "global",
+        "session_id": None,
         "reason": reason,
-        "activated_at": datetime.now(UTC).isoformat(),
+        "activated_at": activated_at,
     }
 
 
@@ -1218,16 +1385,62 @@ async def cua_kill_switch_activate(request: Request):
     include_in_schema=False,
 )
 async def cua_kill_switch_deactivate(request: Request):
-    """Deactivate the CUA kill switch — resumes CUA agent actions.
+    """Deactivate the global or session-scoped CUA kill switch.
     SECURITY AUDIT S-15: admin endpoints require auth.
     """
     _require_api_key(request)
-    from agents.life_safety import deactivate_kill_switch, is_kill_switch_active
+    from agents.life_safety import (
+        KILL_SWITCH_PATH,
+        _session_kill_switch_path,
+        deactivate_kill_switch,
+        deactivate_session_kill_switch,
+        is_kill_switch_active,
+        is_session_killed,
+    )
+    from api.kill_switch_store import persist_kill_switch_state_async
 
-    was_active = deactivate_kill_switch()
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    scope = str(body.get("scope") or "global").strip().lower()
+    raw_sid = body.get("session_id")
+    session_id = raw_sid.strip() if isinstance(raw_sid, str) and raw_sid.strip() else None
+
+    _authorize_kill_switch_mutation(request, scope=scope, session_id=session_id)
+
+    if scope == "session":
+        assert session_id is not None
+        was_active = deactivate_session_kill_switch(session_id, persist_durable=False)
+        await persist_kill_switch_state_async(
+            scope="session",
+            active=False,
+            session_id=session_id,
+            reason=None,
+            target_path=str(_session_kill_switch_path(session_id)),
+        )
+        return {
+            "active": is_session_killed(session_id),
+            "was_active": was_active,
+            "scope": "session",
+            "session_id": session_id,
+        }
+
+    was_active = deactivate_kill_switch(persist_durable=False)
+    await persist_kill_switch_state_async(
+        scope="global",
+        active=False,
+        reason=None,
+        target_path=str(KILL_SWITCH_PATH),
+    )
     return {
         "active": is_kill_switch_active(),
         "was_active": was_active,
+        "scope": "global",
+        "session_id": None,
     }
 
 
