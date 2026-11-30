@@ -54,13 +54,13 @@ In alignment with [ROADMAP.md](../ROADMAP.md#critical-fixes), all core technical
 | **5. ⚡ Performance** | 🟢 Complete | Supabase PostgreSQL HA connection pooler (port 5432), Redis Cluster caching with TTL eviction, distributed rate limiting active. |
 | **6. 🌐 Standards & Compliance** | 🟢 Complete | Strict adherence to IEEE 1584 / 3002.7 / 399 / 519 / 80 / 1547 and IEC 60909 / 60255 / 60364 / 62933 / 61850. Zero guesswork on power parameters (`claims_audit.py --strict` = 16 Verified / 0 Missing). |
 | **7. 🐳 Containerization** | 🟢 Complete | Multi-stage slim Dockerfiles (`Dockerfile`, `Dockerfile.hf`, `Dockerfile.engineering-service`), non-root execution (`hfuser`, `engsvc`), healthy probe checks (`/healthz`, `/readyz`). |
-| **8. 📚 Documentation** | 🟢 Complete | Authoritative status tracking in `docs/status/STATUS_BOARD.md`, 27 canonical agents reference in [`AGENTS.md`](../AGENTS.md), [`README.md`](../README.md), [`ROADMAP.md`](../ROADMAP.md), and [`SECURITY.md`](../SECURITY.md). 100% metadata compliance via `check_metadata.py`. |
+| **8. 📚 Documentation** | 🟢 Complete | Authoritative status tracking in `docs/status/STATUS_BOARD.md`, 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog) reference in [`AGENTS.md`](../AGENTS.md), [`README.md`](../README.md), [`ROADMAP.md`](../ROADMAP.md), and [`SECURITY.md`](../SECURITY.md). 100% metadata compliance via `check_metadata.py`. |
 
 ---
 
 ## 🧭 Official Reference Documentation
 
-- **Agents & Capabilities Reference:** [`AGENTS.md`](../AGENTS.md) (27 Canonical Specialist Agents)
+- **Agents & Capabilities Reference:** [`AGENTS.md`](../AGENTS.md) (27 canonical specialist agents; 30 registered keys; 25 public AGENTS catalog)
 - **Primary Platform Guide:** [`README.md`](../README.md)
 - **Closure Status Board:** [`docs/status/STATUS_BOARD.md`](./status/STATUS_BOARD.md)
 - **Scientific Validation Report:** [`docs/VALIDATION_REPORT.md`](./VALIDATION_REPORT.md)

@@ -12,7 +12,7 @@ This document defines the ubiquitous language for the AhmedETAP platform, ensuri
 > 3. **Persistence & State**: Backed by FastAPI and SQLAlchemy (`api/database.py` with PostgreSQL/Neon in production and SQLite in local test development), with Redis for transient study caching and distributed rate limiting.
 > 
 > **Authoritative Truth Files:**
-> - [`AGENTS.md`](../AGENTS.md): Dual-runtime architecture, 27 canonical specialist agents, and manifest-first prompt loading.
+> - [`AGENTS.md`](../AGENTS.md): Dual-runtime architecture, 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog), and manifest-first prompt loading.
 > - [`engine/dispatch.py`](../engine/dispatch.py): Canonical study dispatch routing table.
 > - [`agents/registry.py`](../agents/registry.py): 27 canonical agent keys and registry namespace.
 > - [`api/database.py`](../api/database.py): Relational database models and connection management.

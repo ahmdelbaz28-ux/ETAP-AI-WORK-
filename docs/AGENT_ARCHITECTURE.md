@@ -62,7 +62,7 @@ Use the Python agent system when you need to:
 ```
 agents/
 ├── __init__.py                  # Package exports & STUDY_TYPE_AGENT_MAP
-├── registry.py                  # Single source of truth for 27 canonical agent keys & aliases
+├── registry.py                  # Single source of truth for 27 canonical agent keys (30 registered keys; 25 public AGENTS catalog)
 ├── orchestrator.py              # ChiefEngineeringOrchestrator
 ├── router.py                    # Intent and LinUCB Bandit Router
 ├── workflow.py                  # Multi-step dependency execution graph

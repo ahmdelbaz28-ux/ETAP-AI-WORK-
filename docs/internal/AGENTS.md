@@ -3,7 +3,7 @@
 > [!CAUTION]
 > **NON-AUTHORITATIVE ARCHIVAL DOCUMENT**
 > This file describes an early Mastra prototype framework design. It is preserved for historical reference only.
-> For the canonical, production-verified agent architecture (27 canonical specialist agents, manifest-first prompt loader, dual-runtime FastAPI + Mastra), consult [`AGENTS.md`](../../AGENTS.md) and [`agents/registry.py`](../../agents/registry.py).
+> For the canonical, production-verified agent architecture (27 canonical specialist agents; 30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog; manifest-first prompt loader; dual-runtime FastAPI + Mastra), consult [`AGENTS.md`](../../AGENTS.md) and [`agents/registry.py`](../../agents/registry.py).
 
 ## Project Overview
 
