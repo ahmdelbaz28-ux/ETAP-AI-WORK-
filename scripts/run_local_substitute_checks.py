@@ -308,6 +308,39 @@ def verify_closure_report_sha_references(repo_root: Path) -> None:
         )
 
 
+PLACEHOLDER_SHA_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        # No active docs require exemption as of v2.4.1-rc1; keep explicit historical allowlist here if needed.
+    }
+)
+
+
+def verify_no_placeholder_sha_in_docs(repo_root: Path) -> None:
+    """Reject dummy placeholder commit SHAs in docs/ (M5-B) outside explicit historical allowlist."""
+    docs_dir = repo_root / "docs"
+    if not docs_dir.is_dir():
+        return
+    placeholder_sha = "1234567890" + "abcdef"
+    violations: list[str] = []
+    for p in docs_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        rel_posix = p.relative_to(repo_root).as_posix()
+        if rel_posix in PLACEHOLDER_SHA_ALLOWLIST:
+            continue
+        try:
+            content = p.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        if placeholder_sha in content.lower():
+            violations.append(rel_posix)
+    if violations:
+        raise RuntimeError(
+            f"Preflight check failed: Placeholder SHA detected in docs: {violations}. "
+            "Use a real git commit SHA or document historical errata in PLACEHOLDER_SHA_ALLOWLIST."
+        )
+
+
 def verify_no_legacy_waiver_residues(repo_root: Path) -> None:
     """Ensure no literal 'OWNER_AUTHORIZED_STAGING_CI_WAIVER' exists in docs/, except historical audit closure reports."""
     docs_dir = repo_root / "docs"
@@ -415,6 +448,9 @@ def run_checks(
 
     # 2b. Recurrence prevention gate: check all commit SHAs in audit closure reports resolve in git (Rule G1/D-1)
     verify_closure_report_sha_references(repo_root)
+
+    # 2b-ii. Recurrence prevention gate: reject dummy placeholder SHA in docs/ (M5-B)
+    verify_no_placeholder_sha_in_docs(repo_root)
 
     # 2c. Recurrence prevention gate: check no active secrets exist in codebase (Gate 10-A / F-R9-1)
     verify_no_active_secrets(repo_root)
