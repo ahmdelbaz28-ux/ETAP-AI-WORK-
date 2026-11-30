@@ -7,12 +7,20 @@ on:
       - '.github/workflows/**'
       - 'scripts/**'
       - 'CI_GATE_EXCEPTIONS.md'
+      - 'docs/**'
+      - 'api/**'
+      - 'README.md'
+      - 'hf-space/README.md'
   push:
     branches: [main]
     paths:
       - '.github/workflows/**'
       - 'scripts/**'
       - 'CI_GATE_EXCEPTIONS.md'
+      - 'docs/**'
+      - 'api/**'
+      - 'README.md'
+      - 'hf-space/README.md'
   workflow_dispatch:
 
 permissions:
@@ -36,3 +44,24 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/ci_anti_greenwash_guard.py
+
+      - name: Enforce Forbidden Certification Claims Grep Gate (M2-C)
+        # Explicit historical audit/policy allowlist per Rule 8 (active docs must remain zero-match)
+        run: |
+          set -euo pipefail
+          if git grep -n -E "(ISO 27001 Certified|SOC 2 Type II|CERTIFIED PASS|متوافق كليًا|متوافق كليا|16/16 Verified|strictly per IEEE)" -- \
+            ':!ui-dist/**' \
+            ':!schemas/**' \
+            ':!.github/workflows/anti-greenwash.yml' \
+            ':!tests/test_arc_flash_honesty_gate.py' \
+            ':!implementation_plan.md' \
+            ':!docs/SECURITY_OPERATIONS_MANUAL.md' \
+            ':!ROADMAP.md' \
+            ':!docs/status/DOCS_SYNC_REPORT.md' \
+            ':!docs/status/STATUS_BOARD.md' \
+            ':!docs/phases/S3.md' \
+            ':!docs/status/FINAL_REPORT.md'; then
+            echo "::error::Forbidden compliance or certification claim detected outside historical allowlist."
+            exit 1
+          fi
+          echo "PASS: 0 un-allowlisted forbidden claims detected."
