@@ -54,6 +54,7 @@ from pathlib import Path
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.datastructures import Headers, MutableHeaders
 
 from api.cors import CORSMiddleware
 
@@ -505,18 +506,36 @@ except Exception as _sec_exc:
 
 
 # -- Request Correlation & Trace ID middleware (P1-2) -----------------------
-@app.middleware("http")
-async def trace_id_middleware(request: Request, call_next):
-    trace_id = (
-        request.headers.get("x-trace-id")
-        or request.headers.get("x-request-id")
-        or f"req_{uuid.uuid4().hex[:16]}"
-    )
-    request.state.trace_id = trace_id
-    response = await call_next(request)
-    response.headers["X-Trace-ID"] = trace_id
-    response.headers["X-Request-ID"] = trace_id
-    return response
+class TraceIDMiddleware:
+    """Pure ASGI middleware attaching X-Trace-ID / X-Request-ID without BaseHTTPMiddleware."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        req_headers = Headers(scope=scope)
+        trace_id = (
+            req_headers.get("x-trace-id")
+            or req_headers.get("x-request-id")
+            or f"req_{uuid.uuid4().hex[:16]}"
+        )
+        scope.setdefault("state", {})["trace_id"] = trace_id
+
+        async def send_with_trace(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                resp_headers = MutableHeaders(scope=message)
+                resp_headers["X-Trace-ID"] = trace_id
+                resp_headers["X-Request-ID"] = trace_id
+            await send(message)
+
+        await self.app(scope, receive, send_with_trace)
+
+
+app.add_middleware(TraceIDMiddleware)
 
 
 # -- Security headers middleware ----------------------------------------------
@@ -538,66 +557,71 @@ async def trace_id_middleware(request: Request, call_next):
 #
 # HSTS is only sent over HTTPS — sending it over HTTP is a no-op (browsers
 # ignore it) but it pollutes dev logs and can confuse local testing.
-@app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    # HSTS only over HTTPS (production). On localhost HTTP dev, skip it so the
-    # browser doesn't pin HSTS for a year on a non-TLS origin.
-    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+class HFSecurityHeadersMiddleware:
+    """Pure ASGI middleware adding strict security headers and CSP without BaseHTTPMiddleware."""
 
-    # Strict CSP: NO 'unsafe-eval' anywhere. 'unsafe-inline' for script-src
-    # ONLY on API doc routes (/docs, /redoc) where Swagger/ReDoc need it.
-    path = request.url.path
-    is_doc_route = path in (_DOCS_PATH, _REDOC_PATH, "/openapi.json") or path.startswith("/docs/")
-    if is_doc_route:
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-            "img-src 'self' data: https:; "
-            "font-src 'self' data: https://cdn.jsdelivr.net; "
-            "connect-src 'self'"
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        req_headers = Headers(scope=scope)
+        scheme = scope.get("scheme", "http")
+        path = scope.get("path", "")
+        is_https = scheme == "https" or req_headers.get("x-forwarded-proto") == "https"
+        is_doc_route = (
+            path in (_DOCS_PATH, _REDOC_PATH, "/openapi.json") or path.startswith("/docs/")
         )
-    else:
-        # Strict policy for all user-facing routes — no inline scripts.
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "script-src 'self' https://cdn.jsdelivr.net; "
-            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-            "img-src 'self' data: https:; "
-            "font-src 'self' data: https://cdn.jsdelivr.net; "
-            "connect-src 'self'; "
-            "frame-ancestors 'self'"
-        )
-    return response
+
+        async def send_with_security_headers(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                resp_headers = MutableHeaders(scope=message)
+                resp_headers["X-Content-Type-Options"] = "nosniff"
+                resp_headers["X-Frame-Options"] = "SAMEORIGIN"
+                resp_headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+                # HSTS only over HTTPS (production). On localhost HTTP dev, skip it so the
+                # browser doesn't pin HSTS for a year on a non-TLS origin.
+                if is_https:
+                    resp_headers["Strict-Transport-Security"] = (
+                        "max-age=31536000; includeSubDomains"
+                    )
+
+                # Strict CSP: NO 'unsafe-eval' anywhere. 'unsafe-inline' for script-src
+                # ONLY on API doc routes (/docs, /redoc) where Swagger/ReDoc need it.
+                if is_doc_route:
+                    resp_headers["Content-Security-Policy"] = (
+                        "default-src 'self'; "
+                        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "img-src 'self' data: https:; "
+                        "font-src 'self' data: https://cdn.jsdelivr.net; "
+                        "connect-src 'self'"
+                    )
+                else:
+                    # Strict policy for all user-facing routes — no inline scripts.
+                    resp_headers["Content-Security-Policy"] = (
+                        "default-src 'self'; "
+                        "script-src 'self' https://cdn.jsdelivr.net; "
+                        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "img-src 'self' data: https:; "
+                        "font-src 'self' data: https://cdn.jsdelivr.net; "
+                        "connect-src 'self'; "
+                        "frame-ancestors 'self'"
+                    )
+            await send(message)
+
+        await self.app(scope, receive, send_with_security_headers)
+
+
+app.add_middleware(HFSecurityHeadersMiddleware)
 
 
 # -- Auth + Rate-limit middleware ---------------------------------------------
-@app.middleware("http")
-async def auth_and_rate_limit(request: Request, call_next):
-    _path = request.url.path
-
-    # UI paths (non-API) are always public — they serve the React app.
-    # Only /api/* paths require authentication.
-    # This prevents the middleware from blocking /login, /register,
-    # /dashboard, /assets/*, etc.
-    if not _path.startswith("/api/"):
-        return await call_next(request)
-
-    # API key check — prefer ENGINEERING_SERVICE_API_KEY (the canonical name
-    # used everywhere else in the platform), fall back to HF_API_KEY for
-    # backward compatibility with older Space secrets. If NEITHER is set,
-    # verify_api_key() returns early and auth is DISABLED — which is
-    # acceptable only in development, NOT in production.
-    #
-    # EXCEPTIONS: These paths are public (no auth required):
-    # - /api/v1/email-dashboard — email dashboard HTML shell (JS API calls still need auth)
-    # - /api/v1/info — platform info endpoint (build metadata, no sensitive data)
-    _public_api_paths = {
+_PUBLIC_API_PATHS = frozenset(
+    {
         "/api/v1/email-dashboard",
         "/api/v1/email-dashboard/",
         "/api/v1/info",
@@ -606,59 +630,142 @@ async def auth_and_rate_limit(request: Request, call_next):
         "/api/v1/openapi.json",
         "/api/v1/agents",
     }
-    _is_catalog_agent_get = request.method == "GET" and (
-        _path == "/api/v1/agents"
-        or (
-            _path.startswith("/api/v1/agents/")
-            and _path.count("/") == 4
-            and _path != "/api/v1/agents/health"
+)
+
+
+class AuthAndRateLimitMiddleware:
+    """Pure ASGI middleware for API key verification and rate limiting."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        _path = scope.get("path", "")
+        # UI paths (non-API) are always public — they serve the React app.
+        # Only /api/* paths require authentication.
+        # This prevents the middleware from blocking /login, /register,
+        # /dashboard, /assets/*, etc.
+        if not _path.startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope, receive=receive)
+        _is_catalog_agent_get = request.method == "GET" and (
+            _path == "/api/v1/agents"
+            or (
+                _path.startswith("/api/v1/agents/")
+                and _path.count("/") == 4
+                and _path != "/api/v1/agents/health"
+            )
         )
-    )
-    _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS) or _is_catalog_agent_get
+        _is_public = (
+            (_path in _PUBLIC_API_PATHS)
+            or (_path in AUTH_PUBLIC_PATHS)
+            or _is_catalog_agent_get
+        )
 
-    _eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
-    _hf_key = os.environ.get("HF_API_KEY", "")
-    # FIX (CI 2026-09-01): previously the copy happened only when HF_API_KEY
-    # was unset (`not _hf_key`), so a stale HF_API_KEY value captured by an
-    # earlier request/test permanently shadowed the canonical
-    # ENGINEERING_SERVICE_API_KEY — valid keys were rejected with 401.
-    # ENGINEERING_SERVICE_API_KEY is the canonical platform secret and always
-    # wins; HF_API_KEY is only honoured for legacy Spaces that set neither.
-    if _eng_key:
-        os.environ["HF_API_KEY"] = _eng_key
-    if not _is_public:
-        # C-02 symmetry: honour ENGINEERING_SERVICE_AUTH_DISABLED only via the
-        # fail-closed gate (dev allow-list), mirroring api/routes.py.
-        try:
-            from api.environment import auth_disabled_allowed
-        except Exception:
+        # ENGINEERING_SERVICE_API_KEY is the canonical platform secret and always
+        # wins; HF_API_KEY is only honoured for legacy Spaces that set neither.
+        _eng_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "")
+        if _eng_key:
+            os.environ["HF_API_KEY"] = _eng_key
 
-            def _auth_disabled_fallback():
-                return False
+        if not _is_public:
+            # C-02 symmetry: honour ENGINEERING_SERVICE_AUTH_DISABLED only via the
+            # fail-closed gate (dev allow-list), mirroring api/routes.py.
+            try:
+                from api.environment import auth_disabled_allowed
+            except Exception:
 
-            auth_disabled_allowed = _auth_disabled_fallback
+                def _auth_disabled_fallback():
+                    return False
 
-        if auth_disabled_allowed():
-            return await call_next(request)
+                auth_disabled_allowed = _auth_disabled_fallback
 
-        try:
-            await verify_api_key_async(request)
-        except HTTPException as exc:
-            return JSONResponse(
-                status_code=exc.status_code,
-                content={"detail": exc.detail},
-                headers=getattr(exc, "headers", None),
-            )
-    # Rate limit (skip health/docs; catalog and auth flows stay rate-limited)
-    if (_path not in PUBLIC_PATHS) or _path == "/api/v1/agents" or _path.startswith("/api/v1/agents/"):
-        client_id = request.client.host if request.client else "unknown"
-        if not rate_limiter.is_allowed(client_id):
-            return JSONResponse(
-                status_code=429,
-                content={"detail": "Rate limit exceeded"},
-                headers={"Retry-After": str(rate_limiter.window)},
-            )
-    return await call_next(request)
+            if auth_disabled_allowed():
+                await self.app(scope, receive, send)
+                return
+
+            try:
+                await verify_api_key_async(request)
+            except HTTPException as exc:
+                err_response = JSONResponse(
+                    status_code=exc.status_code,
+                    content={"detail": exc.detail},
+                    headers=getattr(exc, "headers", None),
+                )
+                await err_response(scope, receive, send)
+                return
+
+        # Rate limit (skip health/docs; catalog and auth flows stay rate-limited)
+        if (
+            (_path not in PUBLIC_PATHS)
+            or _path == "/api/v1/agents"
+            or _path.startswith("/api/v1/agents/")
+        ):
+            client_id = request.client.host if request.client else "unknown"
+            if not rate_limiter.is_allowed(client_id):
+                rate_response = JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded"},
+                    headers={"Retry-After": str(rate_limiter.window)},
+                )
+                await rate_response(scope, receive, send)
+                return
+
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(AuthAndRateLimitMiddleware)
+
+
+class _EdgeHeaderCaptureResponse:
+    """Lightweight sentinel capturing response headers appended after CDN passthrough."""
+
+    def __init__(self) -> None:
+        self.headers: dict[str, str] = {}
+
+
+class EdgeProtectionASGIMiddleware:
+    """Pure ASGI adapter running CDN edge guards without BaseHTTPMiddleware task groups."""
+
+    def __init__(self, app: Any, middleware_fn: Any) -> None:
+        self.app = app
+        self.middleware_fn = middleware_fn
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        passthrough_sentinel = _EdgeHeaderCaptureResponse()
+
+        async def _passthrough(_req: Request) -> _EdgeHeaderCaptureResponse:
+            return passthrough_sentinel
+
+        request = Request(scope, receive=receive)
+        result = await self.middleware_fn(request, _passthrough)
+        if result is not passthrough_sentinel:
+            await result(scope, receive, send)
+            return
+
+        extra_headers = passthrough_sentinel.headers
+        if not extra_headers:
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_edge_headers(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                resp_headers = MutableHeaders(scope=message)
+                for key, value in extra_headers.items():
+                    resp_headers[key] = value
+            await send(message)
+
+        await self.app(scope, receive, send_with_edge_headers)
 
 
 # -- Akamai edge protection middleware ----------------------------------------
@@ -674,7 +781,7 @@ if is_akamai_enabled():
 else:
     logger.info("Akamai origin protection DISABLED (AKAMAI_ORIGIN_SECRET not set) — dev mode")
 
-app.middleware("http")(akamai_protection_middleware)
+app.add_middleware(EdgeProtectionASGIMiddleware, middleware_fn=akamai_protection_middleware)
 
 
 # -- Cloudflare edge protection middleware ------------------------------------
@@ -694,7 +801,7 @@ else:
         "Cloudflare origin protection DISABLED (CLOUDFLARE_ORIGIN_SECRET not set) — dev mode"
     )
 
-app.middleware("http")(cloudflare_protection_middleware)
+app.add_middleware(EdgeProtectionASGIMiddleware, middleware_fn=cloudflare_protection_middleware)
 
 # ─── CORS Middleware (Outermost Layer) ────────────────────────────
 # CORSMiddleware must be registered LAST so it becomes the outermost
