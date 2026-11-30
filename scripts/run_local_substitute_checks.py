@@ -341,6 +341,7 @@ PERMANENT_SECRET_PATTERNS = [
     re.compile(r"sk-lf-[A-Za-z0-9_-]{20,}"),
     re.compile(r"pk-lf-[A-Za-z0-9_-]{20,}"),
     re.compile(r"squ_[A-Za-z0-9_-]{20,}"),
+    re.compile(r"vcp_[A-Za-z0-9]{10,}"),
 ]
 
 PERMANENT_SECRET_IGNORE_DIRS = {
