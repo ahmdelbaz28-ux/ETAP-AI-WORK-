@@ -271,6 +271,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 # Register the auth router so /api/v1/auth/register, /login, /refresh, /me
 # are available on the HF Space. Without this, users cannot register or
 # log in — the endpoints returned 404.
+from api.agents import get_agents_health  # noqa: E402
 from api.agents import router as agents_router  # noqa: E402
 
 # CONDITION A (Phase-2 P0 — see worklog Task ID 5):
@@ -285,11 +286,13 @@ from api.approvals import (
     session_router as approvals_session_router,
 )
 from api.assets import router as assets_router  # noqa: E402
+from api.audio_routes import router as audio_router  # noqa: E402
 from api.auth import router as auth_router  # noqa: E402
 from api.chat_stream import router as chat_stream_router  # noqa: E402
 
 # Email integration routers (Resend integration v2 — added 2026-07-10)
 from api.csrf import CSRFMiddleware, csrf_router  # noqa: E402
+from api.cua_kill_switch import router as cua_kill_switch_router  # noqa: E402
 from api.data_import import router as data_import_router  # noqa: E402
 from api.database import get_db  # noqa: E402
 from api.dependencies import (  # noqa: E402
@@ -310,6 +313,7 @@ from api.export import (
     router as export_router,
 )
 from api.feature_flags import router as feature_flags_router  # noqa: E402
+from api.health import UIBuildDiagnosticsResponse, ui_build_diagnostics  # noqa: E402
 from api.magic_links import router as magic_links_router  # noqa: E402
 from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
@@ -378,6 +382,14 @@ async def get_agents_info_app(
     )
 
 
+app.add_api_route(
+    "/api/v1/agents/health",
+    get_agents_health,
+    methods=["GET"],
+    tags=["Agents"],
+)
+
+
 @app.get("/api/v1/agents/{agent_id}", tags=["Agents"])
 async def get_agent(agent_id: str, request: Request):
     from api.agents import AGENT_CAPABILITY_MAP
@@ -421,6 +433,15 @@ app.include_router(email_webhooks_router)  # /api/v1/email/webhooks/*
 app.include_router(email_dashboard_router)  # /api/v1/email-dashboard/*
 app.include_router(chat_stream_router)  # /api/v1/chat/stream (SSE streaming)
 app.include_router(session_stream_router)  # /api/v1/ws-ticket (session stream tickets)
+app.include_router(audio_router)  # /api/v1/audio/* (VG-03 fail-closed ASR & sanitize)
+app.include_router(cua_kill_switch_router)  # /api/v1/admin/cua/kill-switch/* (V-02/V-03/V-04)
+app.add_api_route(
+    "/api/v1/diagnostics/ui-build",
+    ui_build_diagnostics,
+    methods=["GET"],
+    response_model=UIBuildDiagnosticsResponse,
+    tags=["Health"],
+)
 
 
 # -- Global JSON exception handler --------------------------------------------
@@ -587,7 +608,11 @@ async def auth_and_rate_limit(request: Request, call_next):
     }
     _is_catalog_agent_get = request.method == "GET" and (
         _path == "/api/v1/agents"
-        or (_path.startswith("/api/v1/agents/") and _path.count("/") == 4)
+        or (
+            _path.startswith("/api/v1/agents/")
+            and _path.count("/") == 4
+            and _path != "/api/v1/agents/health"
+        )
     )
     _is_public = (_path in _public_api_paths) or (_path in AUTH_PUBLIC_PATHS) or _is_catalog_agent_get
 
