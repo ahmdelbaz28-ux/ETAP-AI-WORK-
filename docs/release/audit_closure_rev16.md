@@ -59,7 +59,7 @@ In accordance with strict engineering integrity and transparency standards, the 
 
 ### 2.4. Retraction E4: Informal Scratch Probe & Misreported Agent Count
 - **Violation in Rev15**: Post-deploy acceptance suites (`verify_staging_smoke_section8.py`, `verify_production_acceptance.py`, `verify_first_user_ga.py`) were skipped in favor of a minimal scratch script. The scratch probe evaluated `len(response.json())` instead of `len(response.json()["agents"])`, erroneously reporting `4 agents discovered` instead of the 25 canonical agents present.
-- **Correction**: All mandatory acceptance verification suites are executed verbatim against live Staging and Production endpoints. Anonymous catalog queries correctly return **25 canonical specialist agents** (`cloud-standard`/`platform`). The verification suites exit with code `2` on sandbox-restricted email delivery without blocking password-auth GA workflows.
+- **Correction**: All mandatory acceptance verification suites are executed verbatim against live Staging and Production endpoints. Anonymous catalog queries correctly return **25 public catalog entries** (`AGENT_COUNT = 25` in `cloud-standard`/`platform`, out of **27 canonical specialist agents** / 30 registered keys). The verification suites exit with code `2` on sandbox-restricted email delivery without blocking password-auth GA workflows.
 
 ---
 
