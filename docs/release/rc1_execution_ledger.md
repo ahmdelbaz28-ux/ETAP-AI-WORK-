@@ -40,3 +40,54 @@
 | `G5` ترقية الإنتاج | `BLOCKED` ❌ | بروب حي 2026-11-30 على `ahmdelbaz28/AhmedETAP-Platform`: `DEPLOY_SHA = 90dbae137877a58af5d629f40fa26a2568834d59`، `/health = 2.3.6.2` (`agents=25`)، `/readyz = 025_add_cad_bim_artifacts`، وREADME المنشور يحمل الرقم القديم `24` | القاعدة 5 تحظر الترقية قبل نجاح `G4` كاملة |
 | `G6` حماية `main` (`قرار-5` / `EXC-014`) | `BLOCKED` ❌ | `gh api .../branches/main/protection` و`gh api .../rulesets` كلاهما أعاد **`HTTP 403`**: `"Upgrade to GitHub Pro or make this repository public to enable this feature."` | اختيار المالك: الترقية إلى Pro، أو التحويل إلى `public` بعد إتمام `G2` وتطهير التاريخ، أو اعتماد Ruleset/Protection عبر لوحة GitHub |
 | `G7` إشارة `12/12` وخطة المراقبة | `HOLD` ⏸️ | السجل الأولي متاح في [`docs/directives/rc1_execution_ledger.md`](../directives/rc1_execution_ledger.md) وهذا السجل في `docs/release/` | القاعدة 4 تحظر الإعلان قبل اخضرار `G1`→`G6` بالكامل |
+
+---
+
+## 3. إصلاح EXC-015 Control #4 — PR #776 `fix/export-streaming-asyncpg-503` (2026-11-30)
+
+### 3.1 السبب الجذري المثبت
+
+`api/export.py` كان يستدعي `await db.flush()` ثم يعيد `StreamingResponse(io.BytesIO(...))` داخل مكدس `BaseHTTPMiddleware` في `hf-space/app.py`، مما أجهض عملية teardown لـ `get_db()` عبر حدود anyio task-group، فأفسد اتصالاً واحداً محجوزاً في asyncpg pool → `RuntimeWarning: coroutine 'Connection._cancel' was never awaited` → الـ checkout التالي لقاعدة البيانات (`_is_token_blacklisted` في `refresh()`) أعاد `503`.
+
+### 3.2 الإصلاحات المنفذة (على فرع `fix/export-streaming-asyncpg-503`)
+
+| الملف | التغيير |
+|---|---|
+| `api/export.py` | إزالة `import io` و`StreamingResponse`؛ إضافة `_finalize_export_response()` helper يستخدم `db.add()` + `await db.commit()` ويعيد `Response` عادية. كل مسارات التصدير الخمسة (`pdf`, `excel`, `csv`, `json`, `cim-xml`) تستخدم الـ helper الآن. |
+| `hf-space/app.py` | تحويل جميع `@app.middleware("http")` / `BaseHTTPMiddleware` إلى Pure ASGI classes: `TraceIDMiddleware`, `HFSecurityHeadersMiddleware`, `AuthAndRateLimitMiddleware`, `EdgeProtectionASGIMiddleware`. |
+| `api/auth.py` | `refresh()` يمرر `session=db` إلى `_is_token_blacklisted` و`_blacklist_token`. |
+| `migrations/env.py` | `fileConfig(..., disable_existing_loggers=False)`. |
+| `tests/test_export_auth_refresh_regression.py` | 5 اختبارات تراجع جديدة تثبت الإصلاح. |
+
+### 3.3 بوابة EXC-015-CM Control #4 — الأدلة الموثقة
+
+| التحقق | SHA | النتيجة | الطابع الزمني |
+|---|---|---|---|
+| Pre-merge DoD (11 suites) | `5f620eb832ca85893e802bedc56abb1bb849d804` | **129 passed in 329.25s** | 2026-11-30T~12:30 +02:00 |
+| `uv lock --check` | `5f620eb83` | `exit 0` ✅ | 2026-11-30 |
+| `ruff check . --config ruff.toml` | `5f620eb83` | `All checks passed!` ✅ | 2026-11-30 |
+| `ci_anti_greenwash_guard.py` | `5f620eb83` | `0 violations` ✅ | 2026-11-30 |
+| `git grep` forbidden claims | `5f620eb83` | `GREP_EXIT=1` ✅ | 2026-11-30 |
+| `ALL_SUBSTITUTE_GUARDS_OK` | `5f620eb83` | `OK` ✅ | 2026-11-30 |
+| **PR #776 merged** (`[EXC-015-CONDITIONAL-MERGE]`) | `a3b4ea2a20e197b18a7e1dce80c4b3d78ee3a0fe` | fast-forward merge ✅ | 2026-11-30T~12:40 +02:00 |
+| **Post-merge DoD (11 suites)** | `a3b4ea2a2` | **129 passed in 234.04s** ✅ | 2026-11-30T12:45:55Z |
+| `uv lock --check` | `a3b4ea2a2` | `exit 0` ✅ | 2026-11-30 |
+| `ruff check . --config ruff.toml` | `a3b4ea2a2` | `All checks passed!` ✅ | 2026-11-30 |
+| `ci_anti_greenwash_guard.py` | `a3b4ea2a2` | `0 violations` ✅ | 2026-11-30 |
+| `git grep` forbidden claims | `a3b4ea2a2` | `GREP_EXIT=1` ✅ | 2026-11-30 |
+
+> **ملاحظة:** `main@a3b4ea2a2` هو HEAD الحالي. جميع ضوابط EXC-015-CM الخمسة مستوفاة. يبقى `EXC-015-CM` نشطاً حتى يخضر `Meta-Guard` على GitHub (قيد انتهاء حصة الـ runner).
+
+### 3.4 جدول بوابات الإطلاق المُحدَّث (بعد PR #776)
+
+| البوابة | الحالة | الدليل المؤرخ |
+|---|---|---|
+| `G0` Baseline DoD | `PASS` ✅ | 129 passed على `a3b4ea2a2` (2026-11-30T12:45:55Z) |
+| `G1` Meta-Guard | `EXC-015-CM` ⚠️ | `runner_id=0, steps=0` — قيد بنية تحتية؛ الضوابط التعويضية مستوفاة |
+| `G2` تطهير التوكنات | `PENDING_OWNER` ⏸️ | المالك يتولى التدوير من لوحاته؛ لا تُسأل مرة أخرى |
+| `G3` دمج PR #774+#775+#776 | `DONE` ✅ | `main@a3b4ea2a2` — جميع PRs مدموجة بوسم `[EXC-015-CONDITIONAL-MERGE]` |
+| `G4` نشر Staging + الرحلة الذهبية | `IN_PROGRESS` 🔄 | يُنشر من `main@a3b4ea2a2` — الخطوة التالية |
+| `G5` ترقية الإنتاج | `BLOCKED` ❌ | مشروط بـ G4 12/12 |
+| `G6` حماية `main` | `OWNER_DECISION` 📋 | المالك اختار ترقية GitHub Pro — موثق في `EXC-014` |
+| `G7` توثيق نهائي | `IN_PROGRESS` 🔄 | هذا الملحق + `rc1_final_report.md` |
+
