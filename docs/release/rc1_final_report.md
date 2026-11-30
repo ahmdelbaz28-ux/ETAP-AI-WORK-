@@ -11,9 +11,9 @@
 | البوابة | الحالة | الخلاصة المثبتة بالأمر |
 |---|---|---|
 | `G0` التحقق الأساسي على `273231d1d` | ✅ `PASS` | `95 passed in 360.12s (0:06:00)` + `ruff` (`All checks passed!`) + `uv lock --check` (`Resolved 298 packages in 4ms`, `exit 0`) + `ci_anti_greenwash_guard.py` (`0 violations`) + `git grep` (`exit 1`) + حراس `run_local_substitute_checks.py` (`ALL_SUBSTITUTE_GUARDS_OK`) |
-| `G1` بوابة CI / `Meta-Guard` (`EXC-015`) | ⏳ `AWAITING_OWNER` | التشغيلات `46266589370`..`46396226745` فاشلة بـ`runner_id=0, steps_count=0`؛ `wsl-runner-01`/`02` `offline` (إعادة التشغيل بيد المالك جارية؛ تصريح `EXC-015-CM` مشروط بالضوابط الخمسة جاهز عند الاستمرار) |
-| `G2` تدوير التوكنات وتطهير التاريخ (`P0.2`) | ⏳ `STEP0_PENDING` | توكن Vercel مرفوض `403 invalidToken` (**P0 مُغلق وفق قرار-2**)؛ توكنات HF الإنتاج/الستيجم وGitHub القديمة ما زالت `HTTP 200` و`*_NEW` `UNSET`؛ إذن `OWNER_APPROVE_HISTORY_REWRITE=yes` ممنوح ومشروط بتحقق `401`/`200` أولًا (`قرار-4`) |
-| `G3` دمج PR #774 وPR #775 | ❌ `BLOCKED` | محظور بالقاعدة 3 وترتيب `G1 -> G2 -> G3` |
+| `G1` بوابة CI / `Meta-Guard` (`EXC-015-CM`) | ⚠️ `CONDITIONAL_ACTIVE` | محاولتا `46404278890` و`46404360664` فشلتا (`runner_id=0, steps_count=0`) بعد تأكيد المالك؛ فُعِّل الاستثناء المشروط `EXC-015-CM` في `CI_GATE_EXCEPTIONS.md` بضوابطه الخمسة |
+| `G2` فحص الأسرار والتاريخ (`P0.2`) | ⚠️ `OWNER_DEFERRED` | فحصا `main..release/v2.4.1-rc1` و`main..fix/hf-space-stage5-parity` أعادا `[]` (`0` أسرار)، والقمم نظيفة؛ والالتزامات التاريخية الأقدم مثبّتة في `audit_closure_rev*.md`؛ والمالك (`12:57`) وجّه بالإكمال ويتولى التدوير |
+| `G3` دمج PR #774 وPR #775 | ⏳ `EXECUTING` | يجري التحقق على الرأس النهائي ثم الدمج تحت `[EXC-015-CONDITIONAL-MERGE]` |
 | `G4` نشر الستيجم + `--golden-journey` | ❌ `BLOCKED` | `DEPLOY_SHA` على الستيجم عند `3fafdc019` و`engine/capability_registry.py` L435 عند `PRODUCTION` وREADME المنشور `24` و`$ADMIN_EMAIL`/`$ADMIN_PASSWORD` `UNSET` |
 | `G5` ترقية الإنتاج | ❌ `BLOCKED` | الإنتاج عند `DEPLOY_SHA = 90dbae137...` (`/health = 2.3.6.2`، `/readyz = 025_add_cad_bim_artifacts`، `/api/v1/agents = 25`، README المنشور `24`) ومقيد بنجاح `G4` |
 | `G6` حماية `main` (`EXC-014`) | ❌ `BLOCKED` | API الحماية والـrulesets تعيد `HTTP 403` لكون المستودع خاصًا |
