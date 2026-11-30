@@ -2,7 +2,7 @@
 # V140 Phase 10: Standalone OCR service for ETAP
 # Versions pinned for reproducible builds (SonarCloud docker:S8544)
 doctr==0.8.1
-fastapi==0.115.12
+fastapi==0.165.0
 uvicorn[standard]==0.34.3
 python-multipart==0.0.31
 torch==2.13.0
