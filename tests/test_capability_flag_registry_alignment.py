@@ -27,16 +27,23 @@ from __future__ import annotations
 import pytest
 
 # ---------------------------------------------------------------------------
-# Canonical set: capabilities that are PRODUCTION-lifecycle but flag-gated
-# (rollout_percentage=0, status="beta"). This is intentional design.
+# Canonical sets: capabilities promoted to GA Phase 1 vs PRODUCTION-lifecycle
+# capabilities that remain fail-closed beta flag-gated (rollout_percentage=0).
+# Reconciles Track C.2 Round 13 with GA Phase 1 activation (commit 68e6ef77b)
+# enforced by tests/test_release_package_gates.py.
 # ---------------------------------------------------------------------------
-PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset(
+PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
     {
         "harmonic_analysis",
         "motor_starting",
+        "cable_sizing",
+    }
+)
+
+PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset(
+    {
         "transient_stability",
         "optimal_power_flow",
-        "cable_sizing",
         "earth_grid",
         "renewable_integration",
         "battery_storage",
@@ -54,15 +61,15 @@ class TestCapabilityRegistrySchemaLevel:
             pytest.skip("engine.capability_registry not importable in this env")
 
     def test_production_eligible_stable_for_core_caps(self):
-        """Core capabilities (load_flow, short_circuit, arc_flash, protection_coordination)
-        must always be is_production_eligible() == True."""
+        """Core PRODUCTION capabilities (load_flow, short_circuit, protection_coordination)
+        must be is_production_eligible() == True; arc_flash is PILOT (M1-A)."""
         try:
-            from engine.capability_registry import get_capability_registry
+            from engine.capability_registry import LifecycleStatus, get_capability_registry
         except ImportError:
             pytest.skip("engine.capability_registry not importable in this env")
 
         reg = get_capability_registry()
-        core = ["load_flow", "short_circuit", "arc_flash", "protection_coordination"]
+        core = ["load_flow", "short_circuit", "protection_coordination"]
         for cap_id in core:
             cap = reg.get(cap_id)
             if cap is None:
@@ -72,23 +79,28 @@ class TestCapabilityRegistrySchemaLevel:
                 "Schema regression — check lifecycle_status in capability_registry.py."
             )
 
+        arc_flash = reg.get("arc_flash")
+        if arc_flash is not None:
+            assert arc_flash.lifecycle_status == LifecycleStatus.PILOT
+            assert not arc_flash.is_production_eligible()
+
     def test_production_lifecycle_flag_gated_caps_are_production_eligible(self):
-        """The 8 beta-flagged PRODUCTION-lifecycle capabilities must remain
-        is_production_eligible() == True (schema-level, not runtime)."""
+        """The 5 beta-flagged and 3 GA-promoted PRODUCTION-lifecycle capabilities
+        must remain is_production_eligible() == True (schema-level)."""
         try:
             from engine.capability_registry import get_capability_registry
         except ImportError:
             pytest.skip("engine.capability_registry not importable in this env")
 
         reg = get_capability_registry()
-        for cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED:
+        for cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED | PRODUCTION_LIFECYCLE_GA_PROMOTED:
             cap = reg.get(cap_id)
             if cap is None:
                 continue
             assert cap.is_production_eligible(), (
-                f"Capability '{cap_id}' is in the intentional PRODUCTION-lifecycle/flag-gated set "
+                f"Capability '{cap_id}' is in the PRODUCTION-lifecycle set "
                 "but is_production_eligible() returned False. "
-                "If the lifecycle was intentionally downgraded, update PRODUCTION_LIFECYCLE_FLAG_GATED."
+                "If the lifecycle was intentionally downgraded, update these sets."
             )
 
     def test_no_non_production_cap_is_production_eligible(self):
@@ -138,6 +150,22 @@ class TestFeatureFlagRuntimeGate:
         # 403 for these capabilities (Track D stale-test fix).
         assert cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED  # trivially true; living doc
 
+    @pytest.mark.parametrize(
+        "cap_id",
+        sorted(PRODUCTION_LIFECYCLE_GA_PROMOTED),
+    )
+    def test_ga_promoted_caps_enabled_by_default(self, cap_id):
+        """GA Phase 1 promoted capabilities must have enabled=True and status='ga'."""
+        try:
+            from api.feature_flags import DEFAULT_FEATURE_FLAGS
+        except ImportError:
+            pytest.skip("api.feature_flags not importable in this env")
+
+        meta = DEFAULT_FEATURE_FLAGS[cap_id]
+        assert meta["enabled"] is True
+        assert meta["status"] == "ga"
+        assert meta["rollout_percentage"] == 100
+
     def test_feature_flags_importable(self):
         try:
             from api.feature_flags import get_flag_metadata, is_strict_feature_enabled
@@ -145,14 +173,19 @@ class TestFeatureFlagRuntimeGate:
             pytest.skip("api.feature_flags not importable in this env")
 
     def test_flag_gated_caps_are_disabled_by_default(self):
-        """The 8 PRODUCTION-lifecycle/flag-gated capabilities must have
-        enabled=False and rollout_percentage=0 in feature flags by default."""
+        """The 5 remaining beta PRODUCTION-lifecycle/flag-gated capabilities must
+        have enabled=False and rollout_percentage=0 in feature flags by default."""
         try:
             from api.feature_flags import DEFAULT_FEATURE_FLAGS, get_flag_metadata
         except ImportError:
             pytest.skip("api.feature_flags not importable in this env")
 
         for cap_id in PRODUCTION_LIFECYCLE_FLAG_GATED:
+            default_meta = DEFAULT_FEATURE_FLAGS.get(cap_id)
+            if default_meta is not None:
+                assert default_meta.get("enabled") is False, (
+                    f"DEFAULT_FEATURE_FLAGS['{cap_id}']['enabled'] must be False"
+                )
             meta = get_flag_metadata(cap_id)
             if meta is None:
                 # Flag not registered — skip this cap
