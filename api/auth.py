@@ -111,6 +111,7 @@ from api.dependencies import (
     pagination_params,
     require_role,
 )
+from api.rbac import Role, UserRole
 
 # ---------------------------------------------------------------------------
 # JWT configuration
@@ -1509,6 +1510,34 @@ class UserService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Username or email already registered (concurrent request). Please retry.",
             ) from exc
+
+        # M4-B: Bind the explicit role to RBAC user_roles so require_permission()
+        # works immediately for invited engineers and public viewers.
+        from scripts.seed_rbac import ensure_default_role_with_permissions
+
+        role_res = await db.execute(select(Role).where(Role.name == role))
+        role_obj = role_res.scalar_one_or_none()
+        if role_obj is None:
+            role_obj = await ensure_default_role_with_permissions(db, role)
+
+        existing_ur = await db.execute(
+            select(UserRole).where(
+                UserRole.user_id == user.id,
+                UserRole.role_id == role_obj.id,
+            )
+        )
+        if existing_ur.scalar_one_or_none() is None:
+            db.add(
+                UserRole(
+                    id=str(uuid.uuid4()),
+                    tenant_id=user.tenant_id,
+                    user_id=user.id,
+                    role_id=role_obj.id,
+                    assigned_by="system",
+                )
+            )
+            await db.flush()
+
         await db.refresh(user)
         return user
 
