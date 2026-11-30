@@ -432,7 +432,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             production_supported=True,
             risk_class="high",
             version="1.0.0",
-            lifecycle_status=LifecycleStatus.PRODUCTION,
+            lifecycle_status=LifecycleStatus.PILOT,
             description="Simplified educational arc flash hazard screening model based on IEEE 1584-2018 Annex D empirical equations. NOT certified for industrial arc flash labeling or PPE selection (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL).",
         )
     )

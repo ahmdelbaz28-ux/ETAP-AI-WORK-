@@ -373,9 +373,11 @@ def generate_pdf_export(
             )
             elements.append(
                 Paragraph(
-                    "<b>SAFETY WARNING (NFPA 70E &amp; IEEE 1584-2018):</b> Arc flash incident energy values "
-                    "are calculated strictly per IEEE 1584-2018. Field PPE selection and live work require "
-                    "formal review and physical stamp by a licensed Professional Engineer (P.E.) per NFPA 70E.",
+                    "<b>SAFETY WARNING (NFPA 70E &amp; IEEE 1584-2018):</b> "
+                    "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
+                    "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
+                    "live-work permits, or safety certification. Formal review and physical stamp by a "
+                    "licensed Professional Engineer (P.E.) per NFPA 70E are required before field use.",
                     af_warn_style,
                 )
             )

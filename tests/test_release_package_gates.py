@@ -96,7 +96,11 @@ def test_arc_flash_study_response_includes_mandatory_pe_disclaimer():
         )
     assert resp.status_code == 200
     body = resp.json()
-    expected_prefix = "SAFETY WARNING: Arc flash incident energy values are calculated strictly per IEEE 1584-2018."
+    expected_prefix = (
+        "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
+        "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
+        "live-work permits, or safety certification."
+    )
     assert body["disclaimer"].startswith(expected_prefix)
     assert "NFPA 70E" in body["disclaimer"]
 

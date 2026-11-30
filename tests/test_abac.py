@@ -488,6 +488,9 @@ class TestABACSecurityHardening:
         ):
             assert engine.evaluate({"role": "admin"}, act, {}, {}) is True
 
+        # Viewer can read but CANNOT execute studies (M4-A)
+        assert engine.evaluate({"role": "viewer"}, "study_execute", {}, {}) is False
+
     def test_generic_api_key_cannot_bypass_human_only_endpoints(self, monkeypatch):
         """Verify generic API key is rejected / blocked from bypassing human-only endpoints."""
         from starlette.applications import Starlette
@@ -531,5 +534,14 @@ class TestABACSecurityHardening:
 
         res_safety = client.get("/api/v1/agents/etap-gui/safety/status", headers=headers)
         assert res_safety.status_code in (401, 403)
+
+
+def test_viewer_cannot_execute_study():
+    """M4-A: Explicitly assert viewer role is denied study_execute in ABAC."""
+    from security.abac import create_default_etap_abac_engine, resolve_action
+
+    engine = create_default_etap_abac_engine()
+    assert resolve_action("POST", "/api/v1/studies/run") == "study_execute"
+    assert engine.evaluate({"role": "viewer"}, "study_execute", {}, {}) is False
 
 

@@ -28,7 +28,7 @@ This document describes every AI agent in the AhmedETAP, their capabilities, sta
 
 ## Agent Architecture
 
-The platform uses a **dual-runtime architecture** comprising **27 Canonical Specialist Agents**[^1]:
+The platform uses a **dual-runtime architecture** comprising **27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)**[^1]:
 
 1. **Mastra (TypeScript) Agents (11 agents)** — LLM-powered agents running in the Node.js runtime (`src/mastra/agents/`), handling user interaction, tool orchestration, and specialist routing.
 2. **Python Agents (27 canonical keys, 30 registry keys)** — Computation-focused agents in the Python runtime (`agents/registry.py`), executing validated power-system calculations (Newton-Raphson, IEC 60909, IEEE 1584, etc.) conforming to 17 canonical `StudyType` members.

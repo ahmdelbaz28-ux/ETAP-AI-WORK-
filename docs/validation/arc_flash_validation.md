@@ -23,7 +23,8 @@ Tested via full empirical coefficient equations (`fault_analysis/arc_flash_engin
   python -m pytest tests/test_canonical_execution.py -k "arc_flash" -q
   python scripts/run_ieee_benchmarks.py
   ```
-- **Execution Result**: **CERTIFIED PASS** (All Annex D published benchmark points verified within declared tolerances).
+- **Execution Result**: EXECUTION PASS (`tests/test_canonical_execution.py -k arc_flash` + `run_ieee_benchmarks.py`, 2026-11-30, `3fafdc019`) (All Annex D published benchmark points verified within declared tolerances).
+- Certification claims are prohibited; see `standards_claims_audit_result.json` for evidence level.
 
 ## 4. Modeling Scope & Safety Disclaimers
 - **Simplified Empirical Model**: The native engine implements a simplified empirical calculation calibrated against IEEE 1584-2018 Annex D standard test cases.
