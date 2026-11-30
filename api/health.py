@@ -467,10 +467,17 @@ def _compute_ui_dist_diagnostics() -> UIBuildDiagnosticsResponse:
     ui_dist_dir = repo_root / "ui-dist"
     fp_path = repo_root / "UI_BUILD_FINGERPRINT"
     recorded_fp = fp_path.read_text(encoding="utf-8").strip() if fp_path.exists() else None
+    deploy_sha_path = repo_root / "DEPLOY_SHA"
+    file_deploy_sha = (
+        deploy_sha_path.read_text(encoding="utf-8").strip()
+        if deploy_sha_path.exists()
+        else ""
+    )
     deploy_sha = (
         os.environ.get("DEPLOY_SHA")
         or os.environ.get("GIT_SHA")
         or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
+        or file_deploy_sha
         or "local-dev"
     )
 
