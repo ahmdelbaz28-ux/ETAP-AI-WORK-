@@ -36,4 +36,18 @@
 2. **البند المؤجل `M3-A` / `M3-C`:** اعتماد قرار توحيد التوثيق — هل يظل `README.md` يفرق بين `25` وكيلًا بالكتالوج العام و`27` مفتاحًا معياريًا في `agents/registry.py` (مع توثيق هذا الفارق في اختبار `M3-C`)، أم يُسمح بتعديل جميع مراجع `27` في `README.md` و`README.hf.md` و`docs/`؟
 3. **البند المؤجل `M4-B` (ربط RBAC عند الدعوة/التسجيل):** السماح بفتح `api/rbac.py` / `api/auth.py` لربط `export:create` أو تهيئة أدوار `engineer` الافتراضية ثم إعادة تشغيل `verify_first_user_ga.py --golden-journey`.
 4. **متابعة `M1-A`:** تحديث `tests/test_capability_flag_registry_alignment.py` وإقرار سياسة وصول `PilotEntitlementStore` لـ`arc_flash`، وتقييم `fault_analysis/arc_flash_labels.py` إذا رُغب بتقييد وحدة الملصقات بـfeature flag.
-5. **إعدادات GitHub & مراجعة الـPR:** مراجعة ودمج `release/v2.4.1-rc1` عبر PR نحو `main` وتفعيل Branch Protection، ثم فتح PR منفصل لعمل تزامن `hf-space/app.py` المحفوظ في `git stash` ونشره على Staging/Production.
+5. **إعدادات GitHub & مراجعة الـPR:** مراجعة ودمج `release/v2.4.1-rc1` عبر PR نحو `main` وتفعيل Branch Protection (قرار-5)، ثم فتح PR منفصل لمحتوى `git stash` الخاص بتزامن `hf-space/app.py`.
+
+---
+
+## ملحق `rc1.2` — 2026-11-30 — تحديث الحالة حتى البوابات النهائية
+
+| البند / المرحلة | الحالة | الملفات المعدلة / المرجع | أوامر الإثبات والنتيجة | سبب التأجيل/الحجب إن وجد |
+|---|---|---|---|---|
+| `P0.1` رفع `release/v2.4.1-rc1` | `DONE` | `origin/release/v2.4.1-rc1` | `git push` + `git ls-remote origin release/v2.4.1-rc1` (`exit 0`) | — |
+| `P0.2` تدوير التوكنات و`P0-B` | `DEFERRED` | *(لا حفظ لأي توكن)* | `$HF_OLD_REVOKED`/`$HF_NEW_TOKEN` غير مضبوطين؛ `$GH_TOKEN` ما زال يعيد `HTTP 200`؛ `git-filter-repo` غير متوفرة | ينتظر تدوير المالك للتوكنات في اللوحات وتوفر `git-filter-repo` على مرآة معزولة |
+| المرحلة 1: `M4-B` (ربط `UserRole` + الإقلاع) | `DONE` | [`api/auth.py`](../../api/auth.py), [`core/bootstrap.py`](../../core/bootstrap.py), [`scripts/seed_rbac.py`](../../scripts/seed_rbac.py), [`tests/test_user_rbac_binding.py`](../../tests/test_user_rbac_binding.py) (`cdbf252b9`) | `4/4 passed` + `19/19 test_rbac` + `3/3 test_fix24` + `11/11 test_beta` + تشغيل حي `uvicorn api.routes:app` مرّر `12.1`–`12.11` شاملًا `[12.7]` PDF (`200 OK`, `3056 bytes`) | التحقق على خادم Staging البعيد ينتظر دمج `rc1.2` ونشره |
+| المرحلة 2: `M3-A` + `M3-C` (`27/30/25`) | `DONE` | `README.md`, `README.hf.md`, `AGENTS.md`, `hf-space/README.md`, `skills/ahmed-etap/SKILL.md`, active `docs/`, `tests/test_agent_count_consistency.py` (`afdcecec2`) | `45 passed` (`test_agent_count_consistency` + `a08` + `namespace` + `regression_fixes`) + `0` نتائج لعبارة 24 في الأسطح النشطة | — |
+| المرحلة 3: دين اختبار `M1-A` (`TICKET-CAP-01`) | `DONE` | [`tests/test_capability_flag_registry_alignment.py`](../../tests/test_capability_flag_registry_alignment.py) (`31d158e09`) | `23 passed` (`14/14` capability alignment + `3/3` honesty gate + `6/6` release gates) | التذكرة `TICKET-CAP-01`: `68e6ef77b` رقّت `harmonic_analysis`/`motor_starting`/`cable_sizing` إلى GA وتفرضها `test_release_package_gates.py:34-42` |
+| المرحلة 4: `Meta-Guard` على GitHub | `BLOCKED_ON_HOSTED_CI_QUOTA` | [`.github/workflows/anti-greenwash.yml`](../../.github/workflows/anti-greenwash.yml) | YAML + فحص محلي (`0` مخالفات) ✅؛ re-run `46266589370` وdispatch `46384673747` فشلا في 3 ثوانٍ بـ`runner_id=0, steps=[]` (`wsl-runner-01`/`02` `offline`) | **شرط الدمج غير متحقق بسبب حصة/runners GitHub (`EXC-015`) — لم يُدمج `rc1`** |
+| المرحلة 5: الحماية (قرار-5)، PR، Parity، وترقية الإنتاج | `PARTIAL / BLOCKED_ON_PHASE4` | PR `release/v2.4.1-rc1 -> main` (مفتوح دون دمج) | `/readyz`: الإنتاج عند `025_add_cad_bim_artifacts` والستيجم عند `026_add_kill_switch_state` | الترقية والدمج محجوبان بالمرحلة 4 وتدوير التوكنات؛ خيار الحماية (`EXC-014`) بيد المالك |
