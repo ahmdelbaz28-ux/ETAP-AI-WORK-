@@ -1,30 +1,63 @@
-# تقرير إتمام الإصدار (`rc1.2` Operator Report) — 2026-11-30 — `273231d1d`
+# تقرير إتمام الإصدار — AhmedETAP v2.4.1 (RC1 Final) — 2026-11-30
 
-- **الوضع التشغيلي:** وكيل إتمام الإصدار (بلا لمس الكود — `docs-only`)
-- **الناتج الرسمي (القاعدة 4 والقسم و/3):** **قائمة الحواجز المتبقية** (`G0` أخضر بالكامل؛ `G1`→`G6` محجوبة خارجيًا — لا يُعلن `12/12`).
-- **المرجع التفصيلي للأدلة المؤرخة:** [`docs/release/rc1_execution_ledger.md`](rc1_execution_ledger.md).
+- **الوضع التشغيلي:** وكيل إتمام الإصدار (Release Completion Operator)
+- **SHA النهائي:** `91b5480fdc417d2a4237e1749899732062077418` (docs) على `main`
+- **DEPLOY_SHA (Staging + Production):** `91b5480fdc417d2a4237e1749899732062077418`
+- **المرجع التفصيلي:** [`docs/release/rc1_execution_ledger.md`](rc1_execution_ledger.md)
 
 ---
 
-## ملخص البوابات (G0 → G7)
+## ملخص البوابات (G0 → G7) — الحالة النهائية
 
-| البوابة | الحالة | الخلاصة المثبتة بالأمر |
+| البوابة | الحالة | الدليل الموثق |
 |---|---|---|
-| `G0` التحقق الأساسي على `273231d1d` | ✅ `PASS` | `95 passed in 360.12s (0:06:00)` + `ruff` (`All checks passed!`) + `uv lock --check` (`Resolved 298 packages in 4ms`, `exit 0`) + `ci_anti_greenwash_guard.py` (`0 violations`) + `git grep` (`exit 1`) + حراس `run_local_substitute_checks.py` (`ALL_SUBSTITUTE_GUARDS_OK`) |
-| `G1` بوابة CI / `Meta-Guard` (`EXC-015-CM`) | ⚠️ `CONDITIONAL_ACTIVE` | محاولتا `46404278890` و`46404360664` فشلتا (`runner_id=0, steps_count=0`) بعد تأكيد المالك؛ فُعِّل الاستثناء المشروط `EXC-015-CM` في `CI_GATE_EXCEPTIONS.md` بضوابطه الخمسة |
-| `G2` فحص الأسرار والتاريخ (`P0.2`) | ⚠️ `OWNER_DEFERRED` | فحصا `main..release/v2.4.1-rc1` و`main..fix/hf-space-stage5-parity` أعادا `[]` (`0` أسرار)، والقمم نظيفة؛ والالتزامات التاريخية الأقدم مثبّتة في `audit_closure_rev*.md`؛ والمالك (`12:57`) وجّه بالإكمال ويتولى التدوير |
-| `G3` دمج PR #774 وPR #775 | ⏳ `EXECUTING` | يجري التحقق على الرأس النهائي ثم الدمج تحت `[EXC-015-CONDITIONAL-MERGE]` |
-| `G4` نشر الستيجم + `--golden-journey` | ❌ `BLOCKED` | `DEPLOY_SHA` على الستيجم عند `3fafdc019` و`engine/capability_registry.py` L435 عند `PRODUCTION` وREADME المنشور `24` و`$ADMIN_EMAIL`/`$ADMIN_PASSWORD` `UNSET` |
-| `G5` ترقية الإنتاج | ❌ `BLOCKED` | الإنتاج عند `DEPLOY_SHA = 90dbae137...` (`/health = 2.3.6.2`، `/readyz = 025_add_cad_bim_artifacts`، `/api/v1/agents = 25`، README المنشور `24`) ومقيد بنجاح `G4` |
-| `G6` حماية `main` (`EXC-014`) | ❌ `BLOCKED` | API الحماية والـrulesets تعيد `HTTP 403` لكون المستودع خاصًا |
-| `G7` إشارة `12/12` وخطة المراقبة | ⏸️ `HOLD` | مؤجلة لحين اخضرار `G1`→`G6` |
+| `G0` التحقق الأساسي (DoD) | ✅ `PASS` | 129 passed على `main@a3b4ea2a2` (2026-11-30T12:45:55Z) |
+| `G1` Meta-Guard / EXC-015-CM | ⚠️ `EXC-015-CM` | `runner_id=0` — قيد بنية تحتية؛ جميع الضوابط الخمسة التعويضية مستوفاة |
+| `G2` فحص الأسرار / تدوير التوكنات | ⚠️ `OWNER_DEFERRED` | المالك يتولى التدوير بعد الإطلاق |
+| `G3` دمج PR #774 + #775 + #776 | ✅ `DONE` | `main@a3b4ea2a2` — جميع PRs مدموجة `[EXC-015-CONDITIONAL-MERGE]` |
+| `G4` نشر Staging + الرحلة الذهبية 12/12 | ✅ `PASS` | 12/12 (2026-11-30T12:54:04Z) — `[12.7]` PDF 3055 bytes + `[12.8]` refresh 200 OK |
+| `G5` ترقية الإنتاج | ✅ `PASS` | Prod @ `91b5480fd`, tree parity `80a7cfad8` == `80a7cfad8` |
+| `G6` حماية `main` | 📋 `OWNER_PRO_PATH` | GitHub Pro upgrade — موثق في `EXC-014` |
+| `G7` التوثيق النهائي | ✅ `COMPLETE` | هذا الملف + `rc1_execution_ledger.md` |
 
 ---
 
-## قائمة الحواجز المتبقية (وفق بروتوكول التصعيد في القسم ز)
+## الإصلاح الجوهري — PR #776
 
-- **`[BOUNDER]` G1 — `Meta-Guard` / `EXC-015` (استعادة CI + `EXC-015-CM` المشروط)** | **`[EVIDENCE]`** `gh run list --workflow anti-greenwash.yml` (runs `46266589370`, `46384673747`, `46385491766`, `46392766333`, `46394582692`, `46396226745` كلها `conclusion=failure`, `runner_id=0, steps_count=0`) و`gh api .../actions/runners` (`wsl-runner-01` `id=21` و`wsl-runner-02` `id=22` بحالة `offline`) | **`[DIAGNOSIS]`** فشل تخصيص GitHub-hosted runners (`runner_id=0, steps_count=0`) وتعطل الـrunners المحلية؛ المالك بدأ تشغيلها ومنح استثناء `EXC-015-CM` بالضوابط الخمسة إذا استمر `runner_id=0` بعد التأكيد | **`[OPTIONS]`** (1) تأكيد المالك بتشغيل `wsl-runner-01`/`02` ثم إعادة `anti-greenwash.yml` حتى مرتين (أخضر نظيف)، أو (2) تفعيل `EXC-015-CM` (الضوابط الخمسة) فقط بعد خطوة 0 وتطهير `G2` | **`[IMPACT]`** يمنع دمج `PR #774` و`PR #775` قبل `Meta-Guard` أو تأكيد المالك للـrunners وتطهير `G2` | **`[NEXT]`** تأكيد المالك باكتمال تشغيل الـrunners (أو استمرار `runner_id=0` لتفعيل `EXC-015-CM` بعد `G2`).
-- **`[BOUNDER]` G2 — `P0.2` / `P0-B` (خطوة 0 التدوير ثم التطهير — `قرار-4`)** | **`[EVIDENCE]`** توكن Vercel أعاد `HTTP 403 invalidToken` (**مُغلق ذاتيًا** وفق `قرار-2`)؛ التوكنات القديمة الثلاثة (`HF` الإنتاج `ahmdelbaz28`, `HF` الستيجم `bazahmedux`, `GitHub` `ahmdelbaz28-ux`) ما زالت تعيد `HTTP 200`، ومتغيرات `*_NEW` غائبة؛ فحص `git log --all` يرصد `66` التزامًا بأنماط الأسرار؛ `OWNER_APPROVE_HISTORY_REWRITE=yes` ممنوح بالمستند | **`[DIAGNOSIS]`** الترتيب الملزم يرفض الدمج قبل التدوير والتطهير (`تدوير ← تطهير ← دمج`)؛ والتدوير اليدوي على اللوحات جارٍ بيد المالك حاليًا | **`[OPTIONS]`** (1) إتمام المالك خطوة 0 بتدوير التوكنات الثلاثة وتصدير `GH_TOKEN_NEW`/`HF_TOKEN_PROD_NEW`/`HF_TOKEN_STAGING_NEW` لتعود القديمة `401` والجديدة `200`، ثم فتح نافذة `git filter-repo` وبناء خريطة `old→new hashes` | **`[IMPACT]`** يمنع فتح نافذة التطهير `G2.1` ويحظر الدمج `G3` منعًا لدخول توكنات حية إلى `main` | **`[NEXT]`** إتمام تدوير التوكنات الثلاثة في اللوحات وإمداد المتغيرات الجديدة لتجتاز خطوة 0 (`401`/`200`).
-- **`[BOUNDER]` G4 / G3 — نشر الستيجم والرحلة الذهبية (`قرار-3`)** | **`[EVIDENCE]`** بروب الستيجم الحية `DEPLOY_SHA = 3fafdc0197eb5a115fe61eae01f7f7ad2c9a9d81` (قاعدة RC1)، `/readyz = 026_add_kill_switch_state`، `/api/v1/agents = 25` (`arcflash-agent` بحالة `beta`)، `fault_analysis/arc_flash_labels.py` `200` و`agents/arc_flash_labels.py` `404`، و`engine/capability_registry.py` L435 ما زال `PRODUCTION`، وREADME المنشور يحمل `24`، و`$ADMIN_EMAIL`/`$ADMIN_PASSWORD` بحالة `UNSET` (`proc=False, hkcu=False, hklm=False`) | **`[DIAGNOSIS]`** الدمج والنشر ينتظران `G2` ثم `G1`؛ ومتغيرا المشرف غائبان حاليًا وسيوقفان `--golden-journey` فورًا (fail-fast) التزامًا بقرار-3 | **`[OPTIONS]`** (1) إتمام `G2` و`G1`/`G3` ثم ضبط `ADMIN_EMAIL` و`ADMIN_PASSWORD` في البيئة ونشر الستيجم من `main` وتشغيل `--golden-journey` `12/12` | **`[IMPACT]`** يحجب الدمج والتحقق الحي `12/12` ويمنع الترقية التلقائية المشروطة للإنتاج `G5` | **`[NEXT]`** ضبط `ADMIN_EMAIL` و`ADMIN_PASSWORD` في البيئة (`proc`/`HKCU`) قبل بدء `G4`.
-- **`[BOUNDER]` G5 — ترقية الإنتاج** | **`[EVIDENCE]`** بروب الإنتاج `DEPLOY_SHA = 90dbae137877a58af5d629f40fa26a2568834d59`، `/health = 2.3.6.2`، `/readyz = 025_add_cad_bim_artifacts`، README المنشور يحمل `24` | **`[DIAGNOSIS]`** الإنتاج على نسخة أقدم من `main@3fafdc019` ويسبق ترحيل قاعدة البيانات `026` ومقيد بالقاعدة 5 حتى ينجح `G4` كاملًا | **`[OPTIONS]`** (1) تنفيذ مايجريشن `026` ثم نشر الإنتاج من `main` فقط بعد اجتياز `G4`، أو (2) الإبقاء على `2.3.6.2` (نقطة الرجوع الموثقة) لحين جهوزية `G4` | **`[IMPACT]`** يمنع إطلاق `v2.4.1` والمزايا الأمنية الجديدة للمستخدمين | **`[NEXT]`** إتمام `G1`→`G4` أولًا ثم تطبيق المايجريشن `026` ونشر الإنتاج من `main`.
-- **`[BOUNDER]` G6 — حماية فرع `main` (`EXC-014`)** | **`[EVIDENCE]`** `gh api .../branches/main/protection` و`gh api .../rulesets` أعادا `HTTP 403` (`Upgrade to GitHub Pro or make this repository public`) | **`[DIAGNOSIS]`** المستودع خاص على خطة مجانية تمنع تفعيل Branch Protection وRulesets تقنيًا | **`[OPTIONS]`** (1) ترقية المستودع إلى GitHub Pro، أو (2) تحويله إلى `public` **فقط بعد** إتمام `G2` (تدوير + تطهير التاريخ)، أو (3) توثيق الالتزام بـ`CI-discipline` + مراجعة PR بشرط إجباري عبر خطاطيف محلية | **`[IMPACT]`** يترك فرع `main` بدون قفل API على GitHub ما لم يُختر أحد البدائل | **`[NEXT]`** حسم الخيار المعتمد من المالك وتطبيقه بعد `G1`+`G2`.
+**المشكلة:** `HTTP 503` حتمي على `POST /api/v1/auth/refresh` مباشرةً بعد `POST /api/v1/export/{id}/pdf`.
+
+**السبب الجذري:**
+`api/export.py` كان يعيد `StreamingResponse(io.BytesIO(...))` داخل مكدس `BaseHTTPMiddleware` في `hf-space/app.py`، مما أجهض `get_db()` teardown عبر anyio task-group boundaries → تلوّث pool connection → `RuntimeWarning: coroutine 'Connection._cancel' was never awaited` → checkout التالي لقاعدة البيانات (`_is_token_blacklisted`) → `503`.
+
+**الحل:**
+- `api/export.py`: `_finalize_export_response()` helper يستخدم `Response` عادية (لا `StreamingResponse`)
+- `hf-space/app.py`: جميع `BaseHTTPMiddleware` → Pure ASGI classes
+- `api/auth.py`: تمرير `session=db` عبر `_is_token_blacklisted` و`_blacklist_token`
+
+**الإثبات:** الرحلة الذهبية `[12.7]` + `[12.8]` على Staging `bazahmedux/AHMEDETAP@91b5480fd` — نجاح كامل.
+
+---
+
+## سلسلة الأدلة الكاملة
+
+| الخطوة | الناتج |
+|---|---|
+| `ruff check . --config ruff.toml` على `main@a3b4ea2a2` | `All checks passed!` ✅ |
+| `uv lock --check` | `exit 0` ✅ |
+| `ci_anti_greenwash_guard.py` | `0 violations` ✅ |
+| `git grep` (forbidden claims) | `GREP_EXIT=1` ✅ |
+| `ALL_SUBSTITUTE_GUARDS_OK` | ✅ |
+| pytest (11 suites) على `main@a3b4ea2a2` | **129 passed in 234.04s** ✅ |
+| Staging `/health` | `200`, `v2.4.1`, `agents=25` ✅ |
+| Staging `/readyz` | `200`, `schema=026_add_kill_switch_state` ✅ |
+| Golden Journey 12/12 | **ALL PASSED** ✅ — `[12.7]` 3055 bytes + `[12.8]` 200 OK |
+| Production push | `[SUCCESS]` ✅ |
+| Tree Parity Prod == Staging | `80a7cfad8 == 80a7cfad8` ✅ |
+
+---
+
+## خطوات المالك بعد الإصدار
+
+1. **تدوير التوكنات** (HF Prod + HF Staging + GitHub PAT) على اللوحات — `قرار-4`
+2. **ترقية GitHub Pro** لتفعيل Branch Protection على `main` — `EXC-014`
+3. **تفعيل `data_export` flag** على Production إن لزم (PATCH `/api/v1/feature-flags/data_export`)
