@@ -27,4 +27,5 @@ Tested via Newton-Raphson solver (`load_flow/load_flow.py::LoadFlowSolver`):
   python scripts/run_ieee_benchmarks.py
   python -m pytest tests/test_canonical_execution.py -k "load_flow" -q
   ```
-- **Execution Result**: **CERTIFIED PASS** (All 9 bus voltages within tolerance; 0 violations).
+- **Execution Result**: EXECUTION PASS (`run_ieee_benchmarks.py` + `tests/test_canonical_execution.py -k load_flow`, 2026-11-30, `3fafdc019`) (All 9 bus voltages within tolerance; 0 violations).
+- Certification claims are prohibited; see `standards_claims_audit_result.json` for evidence level.

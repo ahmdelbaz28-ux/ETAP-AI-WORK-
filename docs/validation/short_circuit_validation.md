@@ -20,4 +20,5 @@ Tested via symmetrical components solver (`fault_analysis/fault.py` and `engine/
   ```bash
   python -m pytest tests/test_ieee_gold_standard_benchmarks.py -k "iec60909" -q
   ```
-- **Execution Result**: **CERTIFIED PASS** (10/10 gold standard benchmark assertions passed in 0.12s).
+- **Execution Result**: EXECUTION PASS (`tests/test_ieee_gold_standard_benchmarks.py -k iec60909`, 2026-11-30, `3fafdc019`) (10/10 gold standard benchmark assertions passed in 0.12s).
+- Certification claims are prohibited; see `standards_claims_audit_result.json` for evidence level.
