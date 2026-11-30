@@ -184,7 +184,7 @@ correctly, all assets return HTTP 200 with the immutable cache header from
  │  Vercel Edge (CDN)       │         │  Hugging Face Space (Docker SDK)   │
  │  ──────────────────────  │  HTTPS  │  ───────────────────────────────── │
  │  React 19 SPA            │ ──────► │  FastAPI 0.115 + uvicorn           │
- │  Vite 6 build            │  JSON   │  24 AI agents                      │
+ │  Vite 6 build            │  JSON   │  25 specialist agents (public catalog) │
  │  Tailwind 4              │         │  40+ API endpoints (/api/v1/*)     │
  │  React Router 7          │         │  IEEE/IEC computational engines    │
  │  Zustand + React Query 5 │         │  JWT auth + bcrypt password hash   │
