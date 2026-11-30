@@ -35,11 +35,246 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--base-url", default=os.getenv("BASE_URL", "https://ahmdelbaz28-ahmedetap-platform.hf.space"))
     parser.add_argument("--environment", choices=["production", "staging"], default=None)
     parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument(
+        "--golden-journey",
+        action="store_true",
+        help="Run Scenario 12: invite engineer, project creation, load flow, short circuit, export, refresh, logout, and RBAC/cross-tenant negative checks.",
+    )
+    parser.add_argument("--admin-email", default=os.getenv("ADMIN_EMAIL", ""), help="Admin email for issuing invitations in --golden-journey mode")
+    parser.add_argument("--admin-password", default=os.getenv("ADMIN_PASSWORD", ""), help="Admin password for --golden-journey mode")
     return parser.parse_args()
+
+
+def _golden_sample_system() -> dict:
+    """Minimal 3-bus balanced power system fixture matching core_model.specs.SystemSpec."""
+    return {
+        "base_mva": 100.0,
+        "buses": [
+            {"bus_id": 1, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "slack", "base_kv": 20.0},
+            {"bus_id": 2, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pq", "base_kv": 20.0},
+            {"bus_id": 3, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "bus_type": "pv", "base_kv": 20.0},
+        ],
+        "lines": [
+            {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.02, "x1": 0.08, "bshunt1": 0.0},
+            {"line_id": 2, "from_bus_id": 2, "to_bus_id": 3, "r1": 0.02, "x1": 0.08, "bshunt1": 0.0},
+        ],
+        "generators": [
+            {"generator_id": 1, "bus_id": 1, "internal_voltage_mag": 1.0},
+            {"generator_id": 2, "bus_id": 3, "internal_voltage_mag": 1.0},
+        ],
+        "loads": [
+            {"load_id": 1, "bus_id": 2, "p_mw": 0.8, "q_mvar": 0.6},
+        ],
+        "transformers": [],
+    }
+
+
+def _fetch_csrf_headers(client: httpx.Client, base_url: str) -> dict[str, str]:
+    r_csrf = client.get("/api/v1/csrf/token")
+    assert r_csrf.status_code == 200, f"Failed to fetch CSRF token: {r_csrf.status_code}"
+    tok = r_csrf.json().get("csrf_token")
+    assert tok, "Missing csrf_token"
+    return {
+        "x-csrf-token": tok,
+        "Origin": base_url,
+        "Content-Type": "application/json",
+    }
+
+
+def run_golden_journey(args: argparse.Namespace) -> int:
+    """Scenario 12: End-to-end engineering golden journey & negative security checks."""
+    base_url = args.base_url.rstrip("/")
+    if not args.admin_email or not args.admin_password:
+        print(
+            "ERROR: --golden-journey requires --admin-email and --admin-password "
+            "(or ADMIN_EMAIL / ADMIN_PASSWORD env vars) to issue real invitations.",
+            file=sys.stderr,
+        )
+        return 1
+
+    ts = int(time.time())
+    client = httpx.Client(base_url=base_url, timeout=args.timeout, follow_redirects=True)
+    csrf_headers = _fetch_csrf_headers(client, base_url)
+
+    print("=" * 70)
+    print("Scenario 12 — Golden Engineering Journey & Authorization Isolation")
+    print(f"Target URL: {base_url}")
+    print("=" * 70)
+
+    # 12.1 Admin login & issue invitations (engineer, same-tenant viewer, cross-tenant user)
+    r_adm = client.post(
+        "/api/v1/auth/login",
+        json={"email": args.admin_email, "password": args.admin_password},
+        headers=csrf_headers,
+    )
+    assert r_adm.status_code == 200, f"Admin login failed: {r_adm.status_code} {r_adm.text}"
+    adm_tok = r_adm.json().get("access_token")
+    assert adm_tok, "Missing admin access_token"
+    adm_headers = {**csrf_headers, "Authorization": f"Bearer {adm_tok}"}
+
+    eng_email = f"qa_golden_eng_{ts}@example.com"
+    eng_user = f"qa_golden_eng_{ts}"
+    eng_pass = "GoldenEng123!@#"
+    r_inv_eng = client.post(
+        "/api/v1/auth/invites",
+        json={"email": eng_email, "role": "engineer", "company_name": f"GoldenOrg_{ts}"},
+        headers=adm_headers,
+    )
+    assert r_inv_eng.status_code in (200, 201), f"Invite engineer failed: {r_inv_eng.status_code} {r_inv_eng.text}"
+    inv_eng_data = r_inv_eng.json()
+    eng_tenant_id = inv_eng_data["tenant_id"]
+
+    viewer_email = f"qa_golden_view_{ts}@example.com"
+    viewer_user = f"qa_golden_view_{ts}"
+    r_inv_view = client.post(
+        "/api/v1/auth/invites",
+        json={"email": viewer_email, "role": "viewer", "tenant_id": eng_tenant_id},
+        headers=adm_headers,
+    )
+    assert r_inv_view.status_code in (200, 201), f"Invite viewer failed: {r_inv_view.status_code} {r_inv_view.text}"
+
+    other_email = f"qa_golden_other_{ts}@example.com"
+    other_user = f"qa_golden_other_{ts}"
+    r_inv_other = client.post(
+        "/api/v1/auth/invites",
+        json={"email": other_email, "role": "engineer", "company_name": f"OtherOrg_{ts}"},
+        headers=adm_headers,
+    )
+    assert r_inv_other.status_code in (200, 201), f"Invite cross-tenant failed: {r_inv_other.status_code} {r_inv_other.text}"
+    print("[12.1] Issued real invitations for engineer, same-tenant viewer, and second-tenant user.")
+
+    # 12.2 Register & Login Engineer
+    r_reg_eng = client.post(
+        "/api/v1/auth/register",
+        json={"username": eng_user, "email": eng_email, "password": eng_pass, "invite_token": inv_eng_data["token"]},
+        headers=csrf_headers,
+    )
+    assert r_reg_eng.status_code in (200, 201), f"Engineer register failed: {r_reg_eng.status_code} {r_reg_eng.text}"
+
+    r_login_eng = client.post(
+        "/api/v1/auth/login",
+        json={"email": eng_email, "password": eng_pass},
+        headers=csrf_headers,
+    )
+    assert r_login_eng.status_code == 200, f"Engineer login failed: {r_login_eng.status_code} {r_login_eng.text}"
+    eng_tokens = r_login_eng.json()
+    eng_access = eng_tokens["access_token"]
+    eng_refresh = eng_tokens["refresh_token"]
+    eng_headers = {**csrf_headers, "Authorization": f"Bearer {eng_access}"}
+    print("[12.2] Engineer registered via invite and logged in.")
+
+    # 12.3 Create Project
+    system_payload = _golden_sample_system()
+    r_proj = client.post(
+        "/api/v1/projects",
+        json={"name": f"Golden Journey QA {ts}", "description": "Scenario 12 E2E", "system_config": system_payload},
+        headers=eng_headers,
+    )
+    assert r_proj.status_code in (200, 201), f"Project creation failed: {r_proj.status_code} {r_proj.text}"
+    project_id = r_proj.json()["id"]
+    print(f"[12.3] Created project {project_id}.")
+
+    # 12.4 Run Load Flow
+    r_lf = client.post(
+        "/api/v1/studies/run",
+        json={"study_type": "load_flow", "project_id": project_id, "system": system_payload},
+        headers=eng_headers,
+    )
+    assert r_lf.status_code == 200, f"Load flow failed: {r_lf.status_code} {r_lf.text}"
+    lf_body = r_lf.json()
+    assert lf_body.get("success") is True, f"Load flow did not succeed: {lf_body}"
+    lf_result_id = lf_body.get("resultId") or lf_body.get("result_id")
+    assert lf_result_id, f"Expected persisted result_id on load flow response, got: {lf_body.keys()}"
+    print(f"[12.4] Load flow executed cleanly (result_id={lf_result_id}).")
+
+    # 12.5 Fetch Result
+    r_res = client.get(f"/api/v1/results/{lf_result_id}", headers=eng_headers)
+    assert r_res.status_code == 200, f"Fetch result failed: {r_res.status_code} {r_res.text}"
+    print("[12.5] Retrieved persisted Load Flow result.")
+
+    # 12.6 Run Short Circuit
+    r_sc = client.post(
+        "/api/v1/studies/run",
+        json={
+            "study_type": "short_circuit",
+            "project_id": project_id,
+            "system": system_payload,
+            "parameters": {"bus_id": 1, "fault_type": "three_phase"},
+        },
+        headers=eng_headers,
+    )
+    assert r_sc.status_code == 200, f"Short circuit failed: {r_sc.status_code} {r_sc.text}"
+    assert r_sc.json().get("success") is True, f"Short circuit failed: {r_sc.json()}"
+    print("[12.6] Short circuit executed cleanly.")
+
+    # 12.7 Export Report (PDF)
+    r_exp = client.post(f"/api/v1/export/{project_id}/pdf", headers=eng_headers)
+    assert r_exp.status_code == 200, f"Export report failed: {r_exp.status_code} {r_exp.text}"
+    assert r_exp.content.startswith(b"%PDF-"), "Exported report did not start with %PDF-"
+    print(f"[12.7] Exported PDF report ({len(r_exp.content)} bytes).")
+
+    # 12.8 Refresh session and re-fetch stored result
+    r_ref = client.post("/api/v1/auth/refresh", json={"refresh_token": eng_refresh}, headers=csrf_headers)
+    assert r_ref.status_code == 200, f"Token refresh failed: {r_ref.status_code} {r_ref.text}"
+    refreshed_access = r_ref.json().get("access_token")
+    assert refreshed_access, "Missing refreshed access_token"
+    eng_headers_refreshed = {**csrf_headers, "Authorization": f"Bearer {refreshed_access}"}
+    r_res_after = client.get(f"/api/v1/results/{lf_result_id}", headers=eng_headers_refreshed)
+    assert r_res_after.status_code == 200, f"Re-fetch result after refresh failed: {r_res_after.status_code}"
+    print("[12.8] Re-fetched stored result after token refresh.")
+
+    # 12.9 Logout & Verify Session Revocation
+    r_out = client.post(
+        "/api/v1/auth/logout",
+        json={"refresh_token": r_ref.json().get("refresh_token") or eng_refresh},
+        headers=eng_headers_refreshed,
+    )
+    assert r_out.status_code in (200, 204), f"Logout failed: {r_out.status_code} {r_out.text}"
+    r_me_revoked = client.get("/api/v1/auth/me", headers=eng_headers_refreshed)
+    assert r_me_revoked.status_code == 401, f"Revoked session expected 401, got {r_me_revoked.status_code}"
+    print("[12.9] Verified logout revokes session (401 on /auth/me).")
+
+    # 12.10 Negative: Viewer denied study execution (403)
+    r_reg_v = client.post(
+        "/api/v1/auth/register",
+        json={"username": viewer_user, "email": viewer_email, "password": eng_pass, "invite_token": r_inv_view.json()["token"]},
+        headers=csrf_headers,
+    )
+    assert r_reg_v.status_code in (200, 201), f"Viewer register failed: {r_reg_v.status_code}"
+    r_log_v = client.post("/api/v1/auth/login", json={"email": viewer_email, "password": eng_pass}, headers=csrf_headers)
+    assert r_log_v.status_code == 200
+    v_headers = {**csrf_headers, "Authorization": f"Bearer {r_log_v.json()['access_token']}"}
+    r_v_study = client.post(
+        "/api/v1/studies/run",
+        json={"study_type": "load_flow", "project_id": project_id, "system": system_payload},
+        headers=v_headers,
+    )
+    assert r_v_study.status_code == 403, f"Viewer study execution must be 403, got {r_v_study.status_code}"
+    print("[12.10] Negative check passed: Viewer denied study execution (HTTP 403).")
+
+    # 12.11 Negative: Cross-tenant caller denied reading result/project (403/404)
+    r_reg_o = client.post(
+        "/api/v1/auth/register",
+        json={"username": other_user, "email": other_email, "password": eng_pass, "invite_token": r_inv_other.json()["token"]},
+        headers=csrf_headers,
+    )
+    assert r_reg_o.status_code in (200, 201), f"Cross-tenant register failed: {r_reg_o.status_code}"
+    r_log_o = client.post("/api/v1/auth/login", json={"email": other_email, "password": eng_pass}, headers=csrf_headers)
+    assert r_log_o.status_code == 200
+    o_headers = {**csrf_headers, "Authorization": f"Bearer {r_log_o.json()['access_token']}"}
+    r_o_res = client.get(f"/api/v1/results/{lf_result_id}", headers=o_headers)
+    assert r_o_res.status_code in (403, 404), f"Cross-tenant result read must be 403/404, got {r_o_res.status_code}"
+    r_o_proj = client.get(f"/api/v1/projects/{project_id}", headers=o_headers)
+    assert r_o_proj.status_code in (403, 404), f"Cross-tenant project read must be 403/404, got {r_o_proj.status_code}"
+    print("[12.11] Negative check passed: Cross-tenant read denied (HTTP 403/404).")
+    print("\nALL GOLDEN JOURNEY SCENARIO 12 CHECKS PASSED!")
+    return 0
 
 
 def main() -> int:
     args = parse_args()
+    if args.golden_journey:
+        return run_golden_journey(args)
     base_url = args.base_url.rstrip("/")
     ts = int(time.time())
     qa_username = f"qa_ga_{ts}"

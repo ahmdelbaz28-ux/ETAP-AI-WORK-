@@ -30,198 +30,208 @@ import os
 import sys
 import uuid
 from datetime import timezone
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 UTC = timezone.utc  # noqa: UP017
 
 # Add parent directory to path so we can import api modules
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+DEFAULT_RESOURCES: tuple[str, ...] = (
+    "studies",
+    "projects",
+    "users",
+    "roles",
+    "permissions",
+    "equipment",
+    "reports",
+    "settings",
+    "notifications",
+    "dashboard",
+    "templates",
+    "batch",
+    "export",
+    "import",
+    "logs",
+    "audit",
+)
 
-async def seed_rbac() -> None:
-    """Seed the database with default RBAC roles and permissions."""
+DEFAULT_ACTIONS: tuple[str, ...] = ("list", "read", "create", "update", "delete", "manage")
+
+_ENGINEER_RW_RESOURCES: tuple[str, ...] = (
+    "studies",
+    "projects",
+    "equipment",
+    "reports",
+    "templates",
+    "batch",
+    "export",
+    "import",
+    "dashboard",
+    "notifications",
+)
+_ENGINEER_RW_ACTIONS: tuple[str, ...] = ("list", "read", "create", "update")
+_VIEWER_RESOURCES: tuple[str, ...] = ("studies", "projects", "dashboard", "reports")
+
+
+def get_default_role_descriptions() -> dict[str, str]:
+    """Return canonical descriptions for default system roles."""
+    return {
+        "admin": "System administrator with full access",
+        "engineer": "Power systems engineer with study and project access",
+        "viewer": "Read-only access to studies and projects",
+        "guest": "Guest with minimal access",
+    }
+
+
+def get_default_permission_pairs_for_role(role_name: str) -> list[tuple[str, str]]:
+    """Return canonical ``(resource, action)`` pairs for a default system role."""
+    if role_name == "admin":
+        return [(r, a) for r in DEFAULT_RESOURCES for a in DEFAULT_ACTIONS]
+    if role_name == "engineer":
+        pairs = [(r, a) for r in _ENGINEER_RW_RESOURCES for a in _ENGINEER_RW_ACTIONS]
+        pairs.extend([("settings", "list"), ("settings", "read")])
+        return pairs
+    if role_name == "viewer":
+        return [(r, a) for r in _VIEWER_RESOURCES for a in ("list", "read")]
+    if role_name == "guest":
+        return [("dashboard", "list"), ("dashboard", "read")]
+    return []
+
+
+async def ensure_permissions(session: AsyncSession) -> dict[tuple[str, str], object]:
+    """Create any missing default ``Permission`` rows idempotently and return the full map."""
+    from sqlalchemy import select
+
+    from api.rbac import Permission
+
+    existing_res = await session.execute(select(Permission))
+    perm_map: dict[tuple[str, str], Permission] = {
+        (p.resource, p.action): p for p in existing_res.scalars().all()
+    }
+
+    added = False
+    for resource in DEFAULT_RESOURCES:
+        for action in DEFAULT_ACTIONS:
+            key = (resource, action)
+            if key not in perm_map:
+                perm = Permission(
+                    id=str(uuid.uuid4()),
+                    resource=resource,
+                    action=action,
+                    description=f"Can {action} {resource}",
+                )
+                session.add(perm)
+                perm_map[key] = perm
+                added = True
+
+    if added:
+        await session.flush()
+    return perm_map
+
+
+async def ensure_default_role_with_permissions(
+    session: AsyncSession,
+    role_name: str,
+    *,
+    all_permissions: dict[tuple[str, str], object] | None = None,
+) -> object:
+    """Get or create a ``Role`` and idempotently bind its default permissions."""
+    from sqlalchemy import select
+
+    from api.rbac import Permission, Role, role_permissions
+
+    descriptions = get_default_role_descriptions()
+    role_res = await session.execute(select(Role).where(Role.name == role_name))
+    role_obj = role_res.scalar_one_or_none()
+    if role_obj is None:
+        is_system = role_name in descriptions
+        role_obj = Role(
+            id=str(uuid.uuid4()),
+            name=role_name,
+            description=descriptions.get(role_name, f"Role {role_name}"),
+            is_system=is_system,
+        )
+        session.add(role_obj)
+        await session.flush()
+
+    desired_pairs = get_default_permission_pairs_for_role(role_name)
+    if not desired_pairs:
+        return role_obj
+
+    if all_permissions is None:
+        all_permissions = {}
+        existing_res = await session.execute(select(Permission))
+        for existing_perm in existing_res.scalars().all():
+            all_permissions[(existing_perm.resource, existing_perm.action)] = existing_perm
+
+    linked_res = await session.execute(
+        select(role_permissions.c.permission_id).where(role_permissions.c.role_id == role_obj.id)
+    )
+    existing_perm_ids = {row[0] for row in linked_res.fetchall()}
+
+    for resource, action in desired_pairs:
+        key = (resource, action)
+        perm = all_permissions.get(key)
+        if perm is None:
+            perm = Permission(
+                id=str(uuid.uuid4()),
+                resource=resource,
+                action=action,
+                description=f"Can {action} {resource}",
+            )
+            session.add(perm)
+            await session.flush()
+            all_permissions[key] = perm
+
+        if perm.id not in existing_perm_ids:
+            await session.execute(
+                role_permissions.insert().values(
+                    role_id=role_obj.id,
+                    permission_id=perm.id,
+                )
+            )
+            existing_perm_ids.add(perm.id)
+
+    return role_obj
+
+
+async def ensure_default_rbac(session: AsyncSession) -> dict[str, object]:
+    """Idempotently seed all default permissions and system roles within ``session``."""
+    all_permissions = await ensure_permissions(session)
+    roles: dict[str, object] = {}
+    for role_name in ("admin", "engineer", "viewer", "guest"):
+        roles[role_name] = await ensure_default_role_with_permissions(
+            session,
+            role_name,
+            all_permissions=all_permissions,
+        )
+    return roles
+
+
+async def seed_rbac(
+    *,
+    admin_username: str | None = None,
+    admin_email: str | None = None,
+) -> None:
+    """Seed the database with default RBAC roles and permissions (strictly idempotent)."""
     from sqlalchemy import select
 
     from api.auth import User
     from api.database import async_session, init_db
-    from api.rbac import (
-        Permission,
-        Role,
-        UserRole,
-        role_permissions,
-    )
+    from api.rbac import UserRole
 
     # Initialize tables
     await init_db()
 
     async with async_session() as session:
         async with session.begin():
-            # Check if already seeded
-            existing = await session.execute(select(Role).where(Role.name == "admin"))
-            if existing.scalar_one_or_none() is not None:
-                print("[RBAC Seed] Roles already seeded — skipping.")
-                return
-
-            print("[RBAC Seed] Creating default permissions...")
-
-            # ── Define all resources ──────────────────────────────────────
-            resources = [
-                "studies",
-                "projects",
-                "users",
-                "roles",
-                "permissions",
-                "equipment",
-                "reports",
-                "settings",
-                "notifications",
-                "dashboard",
-                "templates",
-                "batch",
-                "export",
-                "import",
-                "logs",
-                "audit",
-            ]
-
-            # ── Define default actions ─────────────────────────────────────
-            actions = ["list", "read", "create", "update", "delete", "manage"]
-
-            # ── Create all permissions ─────────────────────────────────────
-            all_permissions: dict[str, Permission] = {}
-            for resource in resources:
-                for action in actions:
-                    perm_key = f"{resource}:{action}"
-                    perm = Permission(
-                        id=str(uuid.uuid4()),
-                        resource=resource,
-                        action=action,
-                        description=f"Can {action} {resource}",
-                    )
-                    session.add(perm)
-                    all_permissions[perm_key] = perm
-
-            await session.flush()
-            print(f"[RBAC Seed] Created {len(all_permissions)} permissions.")
-
-            # ── Create system roles ────────────────────────────────────────
-            print("[RBAC Seed] Creating system roles...")
-
-            # Admin: all permissions
-            admin_role = Role(
-                id=str(uuid.uuid4()),
-                name="admin",
-                description="System administrator with full access",
-                is_system=True,
-            )
-            session.add(admin_role)
-
-            # Engineer: most permissions except admin-only
-            engineer_role = Role(
-                id=str(uuid.uuid4()),
-                name="engineer",
-                description="Power systems engineer with study and project access",
-                is_system=True,
-            )
-            session.add(engineer_role)
-
-            # Viewer: read-only permissions
-            viewer_role = Role(
-                id=str(uuid.uuid4()),
-                name="viewer",
-                description="Read-only access to studies and projects",
-                is_system=True,
-            )
-            session.add(viewer_role)
-
-            # Guest: minimal access
-            guest_role = Role(
-                id=str(uuid.uuid4()),
-                name="guest",
-                description="Guest with minimal access",
-                is_system=True,
-            )
-            session.add(guest_role)
-
-            await session.flush()
-            print("[RBAC Seed] Created 4 system roles (admin, engineer, viewer, guest).")
-
-            # ── Assign permissions to roles ────────────────────────────────
-
-            # Admin gets ALL permissions
-            admin_perm_ids = [p.id for p in all_permissions.values()]
-            for perm_id in admin_perm_ids:
-                await session.execute(
-                    role_permissions.insert().values(
-                        role_id=admin_role.id,
-                        permission_id=perm_id,
-                    )
-                )
-
-            # Engineer gets read/write on studies, projects, equipment, etc.
-            engineer_resources = [
-                "studies",
-                "projects",
-                "equipment",
-                "reports",
-                "templates",
-                "batch",
-                "export",
-                "import",
-                "dashboard",
-                "notifications",
-            ]
-            engineer_actions = ["list", "read", "create", "update"]
-            for resource in engineer_resources:
-                for action in engineer_actions:
-                    key = f"{resource}:{action}"
-                    perm = all_permissions.get(key)
-                    if perm:
-                        await session.execute(
-                            role_permissions.insert().values(
-                                role_id=engineer_role.id,
-                                permission_id=perm.id,
-                            )
-                        )
-            # Also add engineer read/update for settings
-            for action in ["list", "read"]:
-                key = f"settings:{action}"
-                perm = all_permissions.get(key)
-                if perm:
-                    await session.execute(
-                        role_permissions.insert().values(
-                            role_id=engineer_role.id,
-                            permission_id=perm.id,
-                        )
-                    )
-
-            # Viewer gets read-only on studies, projects, dashboard
-            viewer_resources = ["studies", "projects", "dashboard", "reports"]
-            viewer_actions = ["list", "read"]
-            for resource in viewer_resources:
-                for action in viewer_actions:
-                    key = f"{resource}:{action}"
-                    perm = all_permissions.get(key)
-                    if perm:
-                        await session.execute(
-                            role_permissions.insert().values(
-                                role_id=viewer_role.id,
-                                permission_id=perm.id,
-                            )
-                        )
-
-            # Guest gets only dashboard read
-            for action in ["list", "read"]:
-                key = f"dashboard:{action}"
-                perm = all_permissions.get(key)
-                if perm:
-                    await session.execute(
-                        role_permissions.insert().values(
-                            role_id=guest_role.id,
-                            permission_id=perm.id,
-                        )
-                    )
-
-            print("[RBAC Seed] Permissions assigned to roles.")
+            print("[RBAC Seed] Ensuring default permissions and system roles...")
+            roles = await ensure_default_rbac(session)
+            admin_role = roles["admin"]
 
             # ── Assign admin role to ONE specified user (NOT all users) ──
             # SECURITY (LAUNCH-BLOCKER): Previous version gave admin to
@@ -230,33 +240,38 @@ async def seed_rbac() -> None:
             # 2. --admin-email arg if provided
             # 3. First user in DB (if no arg)
             # 4. No one (if DB is empty)
-            import argparse as _ap
+            if admin_username is None and admin_email is None:
+                import argparse as _ap
 
-            _parser = _ap.ArgumentParser(description="Seed RBAC")
-            _parser.add_argument(
-                "--admin-username", default=None, help="Username to assign admin role"
-            )
-            _parser.add_argument("--admin-email", default=None, help="Email to assign admin role")
-            _args, _ = _parser.parse_known_args()
+                _parser = _ap.ArgumentParser(description="Seed RBAC")
+                _parser.add_argument(
+                    "--admin-username", default=None, help="Username to assign admin role"
+                )
+                _parser.add_argument(
+                    "--admin-email", default=None, help="Email to assign admin role"
+                )
+                _args, _ = _parser.parse_known_args()
+                admin_username = _args.admin_username
+                admin_email = _args.admin_email
 
             target_user = None
-            if _args.admin_username:
+            if admin_username:
                 user_result = await session.execute(
-                    select(User).where(User.username == _args.admin_username)
+                    select(User).where(User.username == admin_username)
                 )
                 target_user = user_result.scalar_one_or_none()
                 if target_user is None:
                     print(
-                        f"[RBAC Seed] ⚠️  User '{_args.admin_username}' not found — no admin assigned."
+                        f"[RBAC Seed] ⚠️  User '{admin_username}' not found — no admin assigned."
                     )
-            elif _args.admin_email:
+            elif admin_email:
                 user_result = await session.execute(
-                    select(User).where(User.email == _args.admin_email)
+                    select(User).where(User.email == admin_email)
                 )
                 target_user = user_result.scalar_one_or_none()
                 if target_user is None:
                     print(
-                        f"[RBAC Seed] ⚠️  User '{_args.admin_email}' not found — no admin assigned."
+                        f"[RBAC Seed] ⚠️  User '{admin_email}' not found — no admin assigned."
                     )
             else:
                 # Default: assign to first user (oldest account)
@@ -280,6 +295,7 @@ async def seed_rbac() -> None:
                 if existing_ur.scalar_one_or_none() is None:
                     user_role = UserRole(
                         id=str(uuid.uuid4()),
+                        tenant_id=target_user.tenant_id,
                         user_id=target_user.id,
                         role_id=admin_role.id,
                         assigned_by="system",
@@ -292,8 +308,6 @@ async def seed_rbac() -> None:
                 print(
                     "[RBAC Seed] ⚠️  No users in database. Create a user first, then re-run with --admin-username."
                 )
-
-            await session.commit()
 
     print("[RBAC Seed] ✅ RBAC seeding complete!")
 
