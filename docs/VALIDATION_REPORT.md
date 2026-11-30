@@ -9,7 +9,7 @@ maintainer: "AhmedETAP Power Systems & Validation Team"
 **AhmedETAP Virtual Power System Engineering Platform**  
 *Document Ref: VAL-REP-2026-V1*  
 *Git Commit Hash: 89bdc36610a6ae39e8117ff5ec54ef17958ec20b | Benchmark Date: 2026-10-19*  
-*Standards Coverage: 16/16 Verified (`claims_audit.py --strict`)*
+Standards evidence: 3 numerical / 8 engineering invariants / 5 textual references — does NOT constitute certification (source: docs/standards_claims_audit_result.json, runtime_sha 0532a83d5d63df99a96f9f8019ff10e6ba03eac9).
 
 ---
 
