@@ -395,6 +395,18 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
 
     await rehydrate_kill_switches_from_durable_store()
 
+    # M4-B: Seed default RBAC roles and permissions idempotently at startup
+    try:
+        from api.database import async_session
+        from scripts.seed_rbac import ensure_default_rbac
+
+        async with async_session() as rbac_session:
+            async with rbac_session.begin():
+                await ensure_default_rbac(rbac_session)
+        logger.info("[RBAC Seed] OK (idempotent)")
+    except Exception as rbac_err:
+        logger.warning("RBAC idempotent seed skipped during startup: %s", rbac_err)
+
     # Initialize cache
     global _study_cache
     _study_cache = await _initialize_cache_with_retry()
