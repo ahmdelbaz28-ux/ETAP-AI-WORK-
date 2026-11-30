@@ -20,7 +20,6 @@ Exposes endpoints under ``/api/v1/export``:
 
 from __future__ import annotations
 
-import io
 import logging
 import re
 import time as _time
@@ -29,7 +28,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional, Sequence
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import (
     DateTime,
@@ -81,6 +80,46 @@ def _sanitize_filename(name: str, max_length: int = 64) -> str:
     if not sanitized:
         sanitized = "untitled"
     return sanitized[:max_length]
+
+
+async def _finalize_export_response(
+    *,
+    db: AsyncSession,
+    project_id: str,
+    export_type: str,
+    file_name: str,
+    user_id: str,
+    content: bytes,
+    media_type: str,
+    event_extra: dict[str, Any] | None = None,
+    result_id: str | None = None,
+) -> Response:
+    """Persist export history, commit transaction before response send, and return Response."""
+    export = ExportHistory(
+        id=str(uuid.uuid4()),
+        project_id=project_id,
+        export_type=export_type,
+        file_name=file_name,
+        file_size_bytes=len(content),
+        created_by=user_id,
+    )
+    db.add(export)
+    await db.commit()
+
+    event_payload: dict[str, Any] = {
+        "project_id": project_id,
+        "export_type": export_type,
+        "file_name": file_name,
+    }
+    if event_extra:
+        event_payload.update(event_extra)
+    record_approval_event("EXPORT_REQUESTED", export.id, user_id, event_payload)
+
+    headers = {"Content-Disposition": f'attachment; filename="{file_name}"'}
+    if result_id:
+        headers["X-Result-ID"] = result_id
+
+    return Response(content=content, media_type=media_type, headers=headers)
 
 
 class ExportHistory(Base):
@@ -422,39 +461,16 @@ async def export_pdf(
     except Exception:
         logger.debug("Failed to store export in ResultStore", exc_info=True)
 
-    export = ExportHistory(
-        id=str(uuid.uuid4()),
+    return await _finalize_export_response(
+        db=db,
         project_id=project_id,
         export_type="pdf",
         file_name=file_name,
-        file_size_bytes=len(pdf_bytes),
-        created_by=user.user_id,
-    )
-    db.add(export)
-    await db.flush()
-
-    record_approval_event(
-        "EXPORT_REQUESTED",
-        export.id,
-        user.user_id,
-        {
-            "project_id": project_id,
-            "export_type": "pdf",
-            "file_name": file_name,
-            "result_id": result_id,
-        },
-    )
-
-    headers = {
-        "Content-Disposition": f'attachment; filename="{file_name}"',
-    }
-    if result_id:
-        headers["X-Result-ID"] = result_id
-
-    return StreamingResponse(
-        io.BytesIO(pdf_bytes),
+        user_id=user.user_id,
+        content=pdf_bytes,
         media_type=MIME_PDF,
-        headers=headers,
+        event_extra={"result_id": result_id},
+        result_id=result_id,
     )
 
 
@@ -528,39 +544,16 @@ async def export_excel(
     except Exception:
         logger.debug("Failed to store excel export in ResultStore", exc_info=True)
 
-    export = ExportHistory(
-        id=str(uuid.uuid4()),
+    return await _finalize_export_response(
+        db=db,
         project_id=project_id,
         export_type="excel",
         file_name=file_name,
-        file_size_bytes=len(excel_bytes),
-        created_by=user.user_id,
-    )
-    db.add(export)
-    await db.flush()
-
-    record_approval_event(
-        "EXPORT_REQUESTED",
-        export.id,
-        user.user_id,
-        {
-            "project_id": project_id,
-            "export_type": "excel",
-            "file_name": file_name,
-            "result_id": result_id,
-        },
-    )
-
-    headers = {
-        "Content-Disposition": f'attachment; filename="{file_name}"',
-    }
-    if result_id:
-        headers["X-Result-ID"] = result_id
-
-    return StreamingResponse(
-        io.BytesIO(excel_bytes),
+        user_id=user.user_id,
+        content=excel_bytes,
         media_type=MIME_EXCEL,
-        headers=headers,
+        event_extra={"result_id": result_id},
+        result_id=result_id,
     )
 
 
@@ -595,28 +588,14 @@ async def export_csv(
     safe_name = _sanitize_filename(project.name)
     file_name = f"{safe_name}_results.csv"
 
-    export = ExportHistory(
-        id=str(uuid.uuid4()),
+    return await _finalize_export_response(
+        db=db,
         project_id=project_id,
         export_type="csv",
         file_name=file_name,
-        file_size_bytes=len(csv_bytes),
-        created_by=user.user_id,
-    )
-    db.add(export)
-    await db.flush()
-
-    record_approval_event(
-        "EXPORT_REQUESTED",
-        export.id,
-        user.user_id,
-        {"project_id": project_id, "export_type": "csv", "file_name": file_name},
-    )
-
-    return StreamingResponse(
-        io.BytesIO(csv_bytes),
+        user_id=user.user_id,
+        content=csv_bytes,
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
     )
 
 
@@ -651,28 +630,14 @@ async def export_json(
     safe_name = _sanitize_filename(project.name)
     file_name = f"{safe_name}_results.json"
 
-    export = ExportHistory(
-        id=str(uuid.uuid4()),
+    return await _finalize_export_response(
+        db=db,
         project_id=project_id,
         export_type="json",
         file_name=file_name,
-        file_size_bytes=len(json_bytes),
-        created_by=user.user_id,
-    )
-    db.add(export)
-    await db.flush()
-
-    record_approval_event(
-        "EXPORT_REQUESTED",
-        export.id,
-        user.user_id,
-        {"project_id": project_id, "export_type": "json", "file_name": file_name},
-    )
-
-    return StreamingResponse(
-        io.BytesIO(json_bytes),
+        user_id=user.user_id,
+        content=json_bytes,
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
     )
 
 
@@ -1105,35 +1070,15 @@ async def export_cim(
     safe_name = _sanitize_filename(project.name)
     file_name = f"{safe_name}_schneider_{norm_profile}.xml"
 
-    export = ExportHistory(
-        id=str(uuid.uuid4()),
+    return await _finalize_export_response(
+        db=db,
         project_id=project_id,
         export_type="cim-xml",
         file_name=file_name,
-        file_size_bytes=len(xml_bytes),
-        created_by=user.user_id,
-    )
-    db.add(export)
-    await db.flush()
-
-    # Record export event in persistent dual-control audit trail via record_approval_event
-    record_approval_event(
-        "EXPORT_REQUESTED",
-        export.id,
-        user.user_id,
-        {
-            "project_id": project_id,
-            "export_type": "cim-xml",
-            "file_name": file_name,
-            "profile": norm_profile,
-            "version": norm_version,
-        },
-    )
-
-    return StreamingResponse(
-        io.BytesIO(xml_bytes),
+        user_id=user.user_id,
+        content=xml_bytes,
         media_type="application/xml",
-        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+        event_extra={"profile": norm_profile, "version": norm_version},
     )
 
 

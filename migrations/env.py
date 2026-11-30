@@ -70,7 +70,7 @@ config = context.config
 # sections in ``alembic.ini``.
 # ---------------------------------------------------------------------------
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # ---------------------------------------------------------------------------
 # Import the shared declarative base so that ``autogenerate`` can detect

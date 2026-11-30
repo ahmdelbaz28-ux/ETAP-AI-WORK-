@@ -2208,7 +2208,7 @@ async def refresh(
 
     # Check if the refresh token has been blacklisted (logged out)
     jti = payload.get("jti")
-    if jti and await _is_token_blacklisted(jti):
+    if jti and await _is_token_blacklisted(jti, session=db):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token has been revoked",
@@ -2263,7 +2263,7 @@ async def refresh(
         old_ttl = None
         if isinstance(old_exp, (int, float)):
             old_ttl = int(old_exp - datetime.now(tz=UTC).timestamp())
-        await _blacklist_token(jti, ttl_seconds=old_ttl)
+        await _blacklist_token(jti, ttl_seconds=old_ttl, session=db)
 
     return TokenResponse(
         access_token=access_token,
