@@ -56,8 +56,11 @@
 
 ---
 
-## خطوات المالك بعد الإصدار
+## خطوات المالك بعد الإصدار وتحديث تدقيق الأعلام (2026-12-01)
 
 1. **تدوير التوكنات** (HF Prod + HF Staging + GitHub PAT) على اللوحات — `قرار-4`
 2. **ترقية GitHub Pro** لتفعيل Branch Protection على `main` — `EXC-014`
-3. **تفعيل `data_export` flag** على Production إن لزم (PATCH `/api/v1/feature-flags/data_export`)
+3. **إكمال بوابة Feature Flags على Production وحسم حواجز التصدير (راجع [`flags_audit_report.md`](flags_audit_report.md) و[`rc1_execution_ledger.md`](rc1_execution_ledger.md)):**
+   - **تم إثباته على Staging (2026-12-01):** جرد الـ`42` علمًا + اختبار التراجع بلا redeploy لـ`data_export` (`403`/`200`) و`earth_grid` (`403`/`200`) وتفعيل `chat_history_prune` (`12 ON / 30 OFF`, `/readyz=200`).
+   - **حاجز Production:** `POST /api/v1/auth/login` على الإنتاج أعاد **`401 Invalid credentials`** مع غياب `ENGINEERING_SERVICE_API_KEY` محليًا — يلزم ضبط بيانات اعتماد Production عبر متغيرات البيئة الآمنة لسحب الحالة الحية وترقية `earth_grid` و`chat_history_prune` وحسم `data_export`.
+   - **حاجز ملف PDF > 10KB لدراسات المستخدمين:** `POST /api/v1/studies/re-run` يعيد `500` على PostgreSQL (`MAX() FOR UPDATE` في `api/services/study_execution_service.py:48`) بينما `/studies/run` لا يكتب إلى `StudyResult`، و`ieee-14bus-feeder` ينتج `6,275 bytes` (`< 10KB`) — يتطلب PR إصلاح كود منفصل قبل فتح `data_export` كـGA كامل إن لزم تصدير مشاريع المستخدمين >10KB.
