@@ -165,4 +165,63 @@ describe("Engineering Integrity: runStudy input validation", () => {
     expect(params.enclosure_height_mm).toBe(600.0);
     expect(params.enclosure_depth_mm).toBe(400.0);
   });
+
+  it("preserves CSRF token and skips retry on business 403 (PILOT_FEATURE_FLAG_DISABLED)", async () => {
+    sessionStorage.setItem("csrfToken", "valid-session-csrf");
+    let studyPostCount = 0;
+    mockFetch.mockImplementation(async (url) => {
+      if (String(url).includes("/csrf/token")) {
+        throw new Error("Should not refetch CSRF token on non-CSRF 403");
+      }
+      studyPostCount += 1;
+      return {
+        ok: false,
+        status: 403,
+        clone: () => ({
+          text: async () => JSON.stringify({ detail: "PILOT_FEATURE_FLAG_DISABLED" }),
+        }),
+        json: async () => ({ detail: "PILOT_FEATURE_FLAG_DISABLED" }),
+      };
+    });
+
+    await expect(
+      runStudy("load_flow", { method: "newton-raphson", use_benchmark: true })
+    ).rejects.toThrow("API 403: PILOT_FEATURE_FLAG_DISABLED");
+
+    expect(studyPostCount).toBe(1);
+    expect(sessionStorage.getItem("csrfToken")).toBe("valid-session-csrf");
+    sessionStorage.removeItem("csrfToken");
+  });
+
+  it("refreshes CSRF token and retries once when 403 explicitly indicates CSRF failure", async () => {
+    sessionStorage.setItem("csrfToken", "stale-csrf");
+    let studyPostCount = 0;
+    mockFetch.mockImplementation(async (url) => {
+      if (String(url).includes("/csrf/token")) {
+        return { ok: true, json: async () => ({ csrf_token: "fresh-csrf" }) };
+      }
+      studyPostCount += 1;
+      if (studyPostCount === 1) {
+        return {
+          ok: false,
+          status: 403,
+          clone: () => ({
+            text: async () => JSON.stringify({ detail: "CSRF token missing or invalid" }),
+          }),
+          json: async () => ({ detail: "CSRF token missing or invalid" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "completed", study_type: "load_flow", data: { converged: true } }),
+      };
+    });
+
+    const result = await runStudy("load_flow", { method: "newton-raphson", use_benchmark: true });
+    expect(result.status).toBe("completed");
+    expect(studyPostCount).toBe(2);
+    expect(sessionStorage.getItem("csrfToken")).toBe("fresh-csrf");
+    sessionStorage.removeItem("csrfToken");
+  });
 });
