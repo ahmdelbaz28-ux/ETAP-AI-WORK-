@@ -22,8 +22,10 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
         <button
           key={tab.id}
           onClick={() => onChange(tab.id)}
+          data-testid={`tab-${tab.id}`}
+          aria-pressed={activeTab === tab.id}
           className={cn(
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
+            "flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-md text-sm font-medium transition-all cursor-pointer",
             activeTab === tab.id
               ? "bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm"
               : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--bg-card)]/50",
@@ -35,7 +37,7 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
           {tab.badge !== undefined && (
             <span
               className={cn(
-                "px-1.5 py-0.5 text-[10px] rounded-full font-medium",
+                "px-1.5 py-0.5 text-xs rounded-full font-medium",
                 activeTab === tab.id
                   ? "bg-brand-500/20 text-brand-400"
                   : "bg-[var(--bg-elevated)] text-[var(--text-muted)]",

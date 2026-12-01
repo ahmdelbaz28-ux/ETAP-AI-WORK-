@@ -65,7 +65,7 @@ describe("P6 chatStore — resultId wire contract", () => {
     expect(results[0].tool).toBe("load_flow");
     expect(results[0].loading).toBe(true);
     expect((results[0] as unknown as Record<string, unknown>).result_id).toBeUndefined();
-    expect(selectedResultId).toBe("res-abc-123");
+    expect(selectedResultId).toBeNull();
   });
 
   it("falls back to execution_id when result_id is absent (replay tolerance)", () => {

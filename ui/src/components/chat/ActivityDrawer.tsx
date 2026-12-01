@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { type ComponentType, type SVGProps, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   type ActivityProgress,
   type DecisionEntry,
@@ -30,14 +31,19 @@ import { Progress } from "../ui/Progress";
 
 const WS_META: Record<
   WsConnectionStatus,
-  { label: string; variant: "success" | "warning" | "danger" | "info" | "neutral"; icon: ComponentType<SVGProps<SVGSVGElement>> }
+  {
+    labelKey: string;
+    fallback: string;
+    variant: "success" | "warning" | "danger" | "info" | "neutral";
+    icon: ComponentType<SVGProps<SVGSVGElement>>;
+  }
 > = {
-  connecting: { label: "Connecting", variant: "info", icon: CircleDot },
-  connected: { label: "Connected", variant: "success", icon: CheckCircle2 },
-  reconnecting: { label: "Reconnecting", variant: "warning", icon: RefreshCw },
-  disconnected: { label: "Disconnected", variant: "neutral", icon: XCircle },
-  completed: { label: "Completed", variant: "success", icon: CheckCircle2 },
-  failed: { label: "Edge Proxy Pending (SSE Active)", variant: "neutral", icon: CircleDot },
+  connecting: { labelKey: "chat.wsStatusConnecting", fallback: "Connecting", variant: "info", icon: CircleDot },
+  connected: { labelKey: "chat.wsStatusConnected", fallback: "Connected", variant: "success", icon: CheckCircle2 },
+  reconnecting: { labelKey: "chat.wsStatusReconnecting", fallback: "Reconnecting", variant: "warning", icon: RefreshCw },
+  disconnected: { labelKey: "chat.wsStatusDisconnected", fallback: "Disconnected", variant: "neutral", icon: XCircle },
+  completed: { labelKey: "chat.wsStatusCompleted", fallback: "Completed", variant: "success", icon: CheckCircle2 },
+  failed: { labelKey: "chat.wsStatusFailed", fallback: "Stream Failed", variant: "danger", icon: XCircle },
 };
 
 function getProgressVariant(phase: string): "danger" | "success" | "default" {
@@ -71,8 +77,8 @@ function ElapsedTimer({ startTime, isRunning }: { readonly startTime?: number; r
   const formatted = mins > 0 ? `${mins}m ${secs.toString().padStart(2, "0")}s` : `${secs}s`;
 
   return (
-    <span className="font-mono text-[10px] text-[var(--text-tertiary)] tabular-nums" data-testid="task-elapsed-timer">
-      ⏱ {formatted}
+    <span className="font-mono text-xs text-[var(--text-tertiary)] tabular-nums" data-testid="task-elapsed-timer">
+      <bdi dir="ltr">{formatted}</bdi>
     </span>
   );
 }
@@ -87,7 +93,7 @@ function TaskRow({ progress: p }: { readonly progress: ActivityProgress }) {
       className="flex flex-col gap-1.5 p-2.5 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)]"
       data-testid={`task-row-${p.execution_id || p.phase}`}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
             {p.tool ? `${p.tool} > ` : ""}{p.phase}
@@ -99,7 +105,7 @@ function TaskRow({ progress: p }: { readonly progress: ActivityProgress }) {
             <button
               type="button"
               onClick={() => useChatStore.getState().abortStream()}
-              className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition-colors cursor-pointer"
+              className="px-2.5 py-1 min-h-[44px] rounded text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition-colors cursor-pointer"
               data-testid="stop-active-job"
               title="Stop this running job"
             >
@@ -116,16 +122,16 @@ function TaskRow({ progress: p }: { readonly progress: ActivityProgress }) {
         showValue
       />
 
-      <div className="flex items-center justify-between text-[10px] text-[var(--text-tertiary)] pt-0.5">
+      <div className="flex items-center justify-between text-xs text-[var(--text-tertiary)] pt-0.5">
         <div className="flex items-center gap-1 font-mono">
           {p.tools_count !== undefined && (
-            <span className="px-1.5 py-0.2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)]">
-              tools: {p.tools_count}
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)]">
+              tools: <bdi dir="ltr">{p.tools_count}</bdi>
             </span>
           )}
           {p.messages_count !== undefined && (
-            <span className="px-1.5 py-0.2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)]">
-              messages: {p.messages_count}
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)]">
+              messages: <bdi dir="ltr">{p.messages_count}</bdi>
             </span>
           )}
         </div>
@@ -134,17 +140,17 @@ function TaskRow({ progress: p }: { readonly progress: ActivityProgress }) {
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-0.5 text-brand-400 hover:text-brand-300 text-[10px] font-medium cursor-pointer"
+            className="flex items-center gap-1 min-h-[44px] px-2 text-brand-400 hover:text-brand-300 text-xs font-medium cursor-pointer"
             data-testid="toggle-trace-btn"
           >
             <span>{expanded ? "Hide trace" : `View trace (${p.trace!.length})`}</span>
-            <ChevronDown className={cn("w-3 h-3 transition-transform duration-200", expanded && "rotate-180")} />
+            <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-200", expanded && "rotate-180")} />
           </button>
         )}
       </div>
 
       {expanded && hasTrace && (
-        <div className="mt-1.5 p-2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] font-mono text-[10px] text-[var(--text-tertiary)] space-y-1 max-h-36 overflow-y-auto">
+        <div className="mt-1.5 p-2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] font-mono text-xs text-[var(--text-tertiary)] space-y-1 max-h-36 overflow-y-auto">
           {p.trace!.map((line, idx) => (
             <div key={idx} className="leading-snug truncate">
               <span className="text-[var(--text-muted)] select-none">› </span>
@@ -162,12 +168,13 @@ function DecisionCard({
 }: {
   readonly decisions: readonly DecisionEntry[];
 }) {
+  const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [resolved, setResolved] = useState<Record<number, string>>({});
 
   if (decisions.length === 0) {
-    return <p className="text-xs text-[var(--text-tertiary)]">No decision requests yet.</p>;
+    return <p className="text-xs text-[var(--text-tertiary)]">{t("chat.noDecisionsYet", "No decision requests yet.")}</p>;
   }
 
   const currentDecision = decisions[Math.min(currentIndex, decisions.length - 1)];
@@ -214,14 +221,14 @@ function DecisionCard({
       className="p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] space-y-2.5 font-sans"
       data-testid="decision-approval-card"
     >
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
           <HelpCircle className="w-3.5 h-3.5 text-brand-400" />
           Approval Gateway Question
         </span>
-        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-tertiary)]">
+        <bdi dir="ltr" className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-tertiary)]">
           {currentStep} / {total}
-        </span>
+        </bdi>
       </div>
 
       <p className="text-xs text-[var(--text-primary)] font-medium leading-relaxed">
@@ -239,7 +246,7 @@ function DecisionCard({
               disabled={isCurrentResolved}
               onClick={() => handleSelect(opt)}
               className={cn(
-                "w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-left transition-all border cursor-pointer",
+                "w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-md text-xs text-start transition-all border cursor-pointer",
                 isChosen
                   ? "bg-brand-600/20 border-brand-500/50 text-[var(--text-primary)] font-medium shadow-xs"
                   : "bg-[var(--bg-card)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]",
@@ -260,7 +267,7 @@ function DecisionCard({
           type="button"
           onClick={handleSkip}
           disabled={currentIndex >= decisions.length - 1}
-          className="text-[11px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="min-h-[44px] px-2.5 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           data-testid="decision-skip-btn"
         >
           Skip
@@ -269,11 +276,11 @@ function DecisionCard({
           type="button"
           onClick={handleContinue}
           disabled={!selectedOption && !isCurrentResolved}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
           data-testid="decision-continue-btn"
         >
           <span>Continue</span>
-          <ArrowRight className="w-3 h-3" />
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
@@ -281,6 +288,7 @@ function DecisionCard({
 }
 
 export function ActivityDrawer() {
+  const { t } = useTranslation();
   const wsStatus = useChatStore((s) => s.wsStatus);
   const wsError = useChatStore((s) => s.wsError);
   const activity = useChatStore((s) => s.activity);
@@ -302,22 +310,28 @@ export function ActivityDrawer() {
           }
           aria-hidden
         />
-        <span className="text-sm font-medium text-[var(--text-secondary)]">Session stream</span>
-        <Badge variant={meta.variant} dot className="ml-auto">
-          {meta.label}
+        <span className="text-sm font-medium text-[var(--text-secondary)]">
+          {t("chat.sessionStream", "Session stream")}
+        </span>
+        <Badge variant={meta.variant} dot className="ms-auto" data-testid="ws-status-badge">
+          {t(meta.labelKey, meta.fallback)}
         </Badge>
       </div>
       {wsError && (
-        <p className="text-xs text-[var(--text-tertiary)] px-1">
-          {wsError} — chat streaming remains fully operational via server SSE.
+        <p className="text-xs text-rose-400 px-1" data-testid="ws-error-notice">
+          <bdi dir="ltr">{wsError}</bdi> —{" "}
+          {t(
+            "chat.wsFailedNotice",
+            "Live stream is offline; real-time updates may pause until reconnected.",
+          )}
         </p>
       )}
 
       <Card>
-        <CardHeader title="Progress" icon={<Activity className="w-4 h-4" />} />
+        <CardHeader title={t("chat.progressTitle", "Progress")} icon={<Activity className="w-4 h-4" />} />
         <CardSection>
           {activity.length === 0 ? (
-            <p className="text-xs text-[var(--text-tertiary)]">No active jobs yet.</p>
+            <p className="text-xs text-[var(--text-tertiary)]">{t("chat.noActiveJobs", "No active jobs yet.")}</p>
           ) : (
             <div className="flex flex-col gap-2.5">
               {activity.map((p) => (
@@ -329,10 +343,12 @@ export function ActivityDrawer() {
       </Card>
 
       <Card>
-        <CardHeader title="Approvals" />
+        <CardHeader title={t("chat.approvalsTitle", "Approvals")} />
         <CardSection>
           {approvals.length === 0 ? (
-            <p className="text-xs text-[var(--text-tertiary)]">No pending approvals.</p>
+            <p className="text-xs text-[var(--text-tertiary)]">
+              {t("chat.noPendingApprovals", "No pending approvals.")}
+            </p>
           ) : (
             <ul className="flex flex-col gap-1.5">
               {approvals.map((a) => (
@@ -349,23 +365,23 @@ export function ActivityDrawer() {
       </Card>
 
       <Card>
-        <CardHeader title="Decisions" />
+        <CardHeader title={t("chat.decisionsTitle", "Decisions")} />
         <CardSection>
           <DecisionCard decisions={decisions} />
         </CardSection>
       </Card>
 
       <Card>
-        <CardHeader title="Results" />
+        <CardHeader title={t("chat.resultsTitle", "Results")} />
         <CardSection>
           {results.length === 0 ? (
-            <p className="text-xs text-[var(--text-tertiary)]">No results yet.</p>
+            <p className="text-xs text-[var(--text-tertiary)]">{t("chat.noResultsYet", "No results yet.")}</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
               {results.map((r) => (
                 <li key={r.resultId} className="text-xs text-[var(--text-secondary)] truncate">
                   {r.tool ? `${r.tool} · ` : ""}
-                  <span className="font-mono">{r.resultId.slice(0, 12)}…</span>
+                  <bdi dir="ltr" className="font-mono">{r.resultId.slice(0, 12)}…</bdi>
                 </li>
               ))}
             </ul>

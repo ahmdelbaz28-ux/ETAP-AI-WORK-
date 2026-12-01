@@ -18,7 +18,6 @@
  *
  * Ref: TASK-3
  */
-import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle, Info, WifiOff, X, XCircle } from "lucide-react";
 import {
   type ReactNode,
@@ -164,6 +163,8 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
   const reconnectDelayRef = useRef(1000);
   // Track whether the component is mounted, to avoid state updates after unmount.
   const isMountedRef = useRef(true);
+  const dismissTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const wsReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Add an ephemeral toast (auto-dismiss after 5s). Used by both the
   // public `notify` API and by backend-sourced notifications.
@@ -176,17 +177,26 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
     (type: ToastNotification["type"], message: string, backendId?: string) => {
       if (!isMountedRef.current) return;
       const id = backendId ?? crypto.randomUUID();
+      let inserted = false;
       setNotifications((prev) => {
         // Deduplicate: if an active notification with the same type+message
         // already exists, skip creating a duplicate.
         const alreadyShown = prev.some((n) => n.type === type && n.message === message);
         if (alreadyShown) return prev;
+        inserted = true;
         return [...prev, { id, type, message }];
       });
-      setTimeout(() => {
+      if (!inserted && dismissTimersRef.current.has(id)) {
+        return;
+      }
+      const existingTimer = dismissTimersRef.current.get(id);
+      if (existingTimer) clearTimeout(existingTimer);
+      const timer = setTimeout(() => {
+        dismissTimersRef.current.delete(id);
         if (!isMountedRef.current) return;
         setNotifications((prev) => prev.filter((n) => n.id !== id)); // NOSONAR — S2004: auto-dismiss
       }, 5000);
+      dismissTimersRef.current.set(id, timer);
     },
     [],
   );
@@ -212,6 +222,11 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
   // to a backend notification (i.e. its id is a backend notification id),
   // also fire PUT /api/v1/notifications/{id}/read to mark it read server-side.
   const dismiss = useCallback((id: string) => {
+    const activeTimer = dismissTimersRef.current.get(id);
+    if (activeTimer) {
+      clearTimeout(activeTimer);
+      dismissTimersRef.current.delete(id);
+    }
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     // Fire-and-forget the read request; surface failures via console
     // (don't re-toast — that would create a notification loop).
@@ -281,7 +296,9 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
       // persistent failures.
       const delay = Math.min(reconnectDelayRef.current, 30000);
       reconnectDelayRef.current = Math.min(reconnectDelayRef.current * 2, 30000);
-      setTimeout(() => {
+      if (wsReconnectTimerRef.current) clearTimeout(wsReconnectTimerRef.current);
+      wsReconnectTimerRef.current = setTimeout(() => {
+        wsReconnectTimerRef.current = null;
         if (isMountedRef.current) connectWs();
       }, delay);
     };
@@ -323,6 +340,14 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
 
     return () => {
       isMountedRef.current = false;
+      for (const timer of dismissTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      dismissTimersRef.current.clear();
+      if (wsReconnectTimerRef.current) {
+        clearTimeout(wsReconnectTimerRef.current);
+        wsReconnectTimerRef.current = null;
+      }
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
@@ -340,10 +365,11 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
     <NotificationContext.Provider value={contextValue}>
       {children}
       <div
+        data-testid="toast-container"
         style={{
           position: "fixed",
-          bottom: "16px",
-          right: "16px",
+          top: "96px",
+          insetInlineEnd: "16px",
           zIndex: 80,
           display: "flex",
           flexDirection: "column",
@@ -359,40 +385,48 @@ export function NotificationProvider({ children }: { readonly children: ReactNod
         {!backendReachable && (
           <button
             type="button"
-            className="pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 cursor-pointer border backdrop-blur-md bg-amber-600/90 border-amber-400/30 text-white"
+            data-testid="notification-degraded-banner"
+            className="pointer-events-auto min-h-[44px] px-4 py-2 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 cursor-pointer border backdrop-blur-md bg-amber-600/90 border-amber-400/30 text-white"
             onClick={() => setBackendReachable(true)}
             title="Click to dismiss — real-time push will retry automatically"
           >
             <WifiOff className="w-4 h-4 shrink-0" />
-            <span className="flex-1 text-left">Real-time notifications offline — retrying</span>
-            <X className="w-3.5 h-3.5 text-white/60 hover:text-white transition-colors shrink-0" />
+            <span className="flex-1 text-start">Real-time notifications offline — retrying</span>
+            <X className="w-4 h-4 text-white/80 hover:text-white transition-colors shrink-0" />
           </button>
         )}
-        <AnimatePresence mode="popLayout">
-          {notifications.map((n) => {
-            const Icon = iconMap[n.type];
-            return (
-              <motion.div
-                key={n.id}
-                layout
-                initial={{ opacity: 0, x: 120, scale: 0.9 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 120, scale: 0.9 }}
-                transition={{ type: "spring", damping: 20, stiffness: 300 }}
-                onClick={() => dismiss(n.id)}
-                role="alert"
-                aria-live="assertive"
-                aria-atomic="true"
-                className={`pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-3 cursor-pointer border backdrop-blur-md ${colorMap[n.type]}`}
-                style={{ minWidth: "280px" }}
+        {notifications.map((n) => {
+          const Icon = iconMap[n.type];
+          return (
+            <div
+              key={n.id}
+              onClick={() => dismiss(n.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") dismiss(n.id);
+              }}
+              role="alert"
+              aria-live="assertive"
+              aria-atomic="true"
+              className={`pointer-events-auto ps-4 pe-1.5 py-2 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 cursor-pointer border backdrop-blur-md transition-all duration-150 ${colorMap[n.type]}`}
+              style={{ minWidth: "280px" }}
+            >
+              <Icon className="w-5 h-5 shrink-0 text-white" />
+              <span className="flex-1 text-white">{n.message}</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismiss(n.id);
+                }}
+                aria-label="Dismiss notification"
+                data-testid="toast-dismiss-btn"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition-colors shrink-0 cursor-pointer"
               >
-                <Icon className="w-5 h-5 shrink-0 text-white" />
-                <span className="flex-1 text-white">{n.message}</span>
-                <X className="w-4 h-4 text-white/60 hover:text-white transition-colors shrink-0" />
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </NotificationContext.Provider>
   );

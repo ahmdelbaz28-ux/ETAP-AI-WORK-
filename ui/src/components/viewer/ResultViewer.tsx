@@ -35,31 +35,32 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { type ResultEntry, useChatStore } from "../../store/chatStore";
 import { ApiError, executeStudyReRun, request } from "../../lib/api";
 import { toast } from "../../lib/toast";
-import { cn } from "../../utils/helpers";
+import { cn, formatTimestamp24 } from "../../utils/helpers";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs, useTabState } from "../ui/Tabs";
 import { GridEditorViewer } from "./GridEditorViewer";
 import { ResultsCharts, VOLTAGE_HIGH, VOLTAGE_LOW } from "./ResultsCharts";
-import { extractDiagram, extractTableData, toRedactedJson } from "./payload";
+import { extractDiagram, extractTableData, resolveStudyStandard, toRedactedJson } from "./payload";
 
 // ─── Tab IDs ────────────────────────────────────────────────────────────────
 
 type TabId = "overview" | "table" | "charts" | "diagram" | "diff" | "versions" | "history" | "raw";
 
-const TAB_DEFS: { id: TabId; label: string; icon: React.ReactNode }[] = [
-  { id: "overview", label: "Overview", icon: <Grid3X3 className="w-3.5 h-3.5" /> },
-  { id: "table", label: "Table", icon: <BarChart3 className="w-3.5 h-3.5" /> },
-  { id: "charts", label: "Charts", icon: <Activity className="w-3.5 h-3.5" /> },
-  { id: "diagram", label: "Diagram", icon: <GitBranch className="w-3.5 h-3.5" /> },
-  { id: "diff", label: "Diff Table", icon: <GitCompare className="w-3.5 h-3.5" /> },
-  { id: "versions", label: "Versions", icon: <History className="w-3.5 h-3.5" /> },
-  { id: "history", label: "History", icon: <FileText className="w-3.5 h-3.5" /> },
-  { id: "raw", label: "Raw JSON", icon: <Code2 className="w-3.5 h-3.5" /> },
+const TAB_DEFS: { id: TabId; labelKey: string; fallback: string; icon: React.ReactNode }[] = [
+  { id: "overview", labelKey: "chat.tabsOverview", fallback: "Overview", icon: <Grid3X3 className="w-3.5 h-3.5" /> },
+  { id: "table", labelKey: "chat.tabsTable", fallback: "Table", icon: <BarChart3 className="w-3.5 h-3.5" /> },
+  { id: "charts", labelKey: "chat.tabsCharts", fallback: "Charts", icon: <Activity className="w-3.5 h-3.5" /> },
+  { id: "diagram", labelKey: "chat.tabsDiagram", fallback: "Diagram", icon: <GitBranch className="w-3.5 h-3.5" /> },
+  { id: "diff", labelKey: "chat.tabsDiff", fallback: "Diff Table", icon: <GitCompare className="w-3.5 h-3.5" /> },
+  { id: "versions", labelKey: "chat.tabsVersions", fallback: "Versions", icon: <History className="w-3.5 h-3.5" /> },
+  { id: "history", labelKey: "chat.tabsHistory", fallback: "History", icon: <FileText className="w-3.5 h-3.5" /> },
+  { id: "raw", labelKey: "chat.tabsRaw", fallback: "Raw JSON", icon: <Code2 className="w-3.5 h-3.5" /> },
 ];
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -99,16 +100,53 @@ function EmptyPane() {
 
 // ─── Overview tab ────────────────────────────────────────────────────────────
 
-function OverviewTab({ result }: { readonly result: ResultEntry }) {
+function formatOverviewScalar(
+  key: string,
+  val: unknown,
+  t: (key: string, fallback: string) => string,
+): { label: string; value: string } {
+  const unitMap: Record<string, { labelKey: string; fallback: string; unit: string }> = {
+    min_voltage_pu: { labelKey: "chat.minVoltage", fallback: "Min Voltage", unit: "p.u." },
+    max_voltage_pu: { labelKey: "chat.maxVoltage", fallback: "Max Voltage", unit: "p.u." },
+    total_load_mw: { labelKey: "chat.totalLoad", fallback: "Total Load", unit: "MW" },
+    total_losses_mw: { labelKey: "chat.totalLosses", fallback: "Total Losses", unit: "MW" },
+    fault_current_ka: { labelKey: "chat.faultCurrent", fallback: "Fault Current", unit: "kA" },
+    incident_energy_cal_cm2: { labelKey: "chat.incidentEnergy", fallback: "Incident Energy", unit: "cal/cm²" },
+  };
+  const meta = unitMap[key];
+  if (meta) {
+    return {
+      label: t(meta.labelKey, meta.fallback),
+      value: typeof val === "number" ? `${ val } ${ meta.unit }` : String(val),
+    };
+  }
+  if (key === "converged") {
+    return {
+      label: t("chat.convergedLabel", "Converged"),
+      value: val ? "✓" : "✕",
+    };
+  }
+  return { label: key, value: String(val) };
+}
+
+function OverviewTab({
+  result,
+  onOpenGrid,
+}: {
+  readonly result: ResultEntry;
+  readonly onOpenGrid?: () => void;
+}) {
+  const { t } = useTranslation();
   if (result.loading) return <LoadingPane />;
   if (result.error) return <ErrorPane message={result.error} />;
   if (!result.summary) return <EmptyPane />;
 
   const summary = result.summary;
-  const scalars: [string, string][] = [];
+  const scalars: Array<{ key: string; label: string; value: string }> = [];
   for (const [k, v] of Object.entries(summary)) {
     if (v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
-      scalars.push([k, String(v)]);
+      const formatted = formatOverviewScalar(k, v, t);
+      scalars.push({ key: k, label: formatted.label, value: formatted.value });
     }
   }
 
@@ -116,22 +154,22 @@ function OverviewTab({ result }: { readonly result: ResultEntry }) {
     <div className="space-y-4" data-testid="result-viewer-overview">
       {/* Meta */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <MetaCard label="Result ID" value={result.resultId} />
-        {result.tool && <MetaCard label="Tool" value={result.tool} />}
-        {result.ts && <MetaCard label="Timestamp" value={new Date(result.ts).toLocaleString()} />}
-        {result.plan_id && <MetaCard label="Plan ID" value={result.plan_id} />}
-        {result.execution_id && <MetaCard label="Execution ID" value={result.execution_id} />}
+        <MetaCard label={t("chat.resultIdLabel", "Result ID")} value={result.resultId} />
+        {result.tool && <MetaCard label={t("chat.toolLabel", "Tool")} value={result.tool} />}
+        {result.ts && <MetaCard label={t("chat.timestampLabel", "Timestamp")} value={formatTimestamp24(result.ts)} />}
+        {result.plan_id && <MetaCard label={t("chat.planIdLabel", "Plan ID")} value={result.plan_id} />}
+        {result.execution_id && <MetaCard label={t("chat.executionIdLabel", "Execution ID")} value={result.execution_id} />}
       </div>
 
       {/* Scalar summary values */}
       {scalars.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-2">
-            Summary Values
+            {t("chat.summaryValuesTitle", "Engineering Summary Values")}
           </h4>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {scalars.map(([k, v]) => (
-              <MetaCard key={k} label={k} value={v} />
+            {scalars.map((item) => (
+              <MetaCard key={item.key} label={item.label} value={item.value} />
             ))}
           </div>
         </div>
@@ -140,10 +178,23 @@ function OverviewTab({ result }: { readonly result: ResultEntry }) {
       {/* Network snapshot section */}
       {Boolean(summary.network_snapshot) && (
         <div>
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-2 flex items-center gap-1">
-            <Network className="w-3.5 h-3.5" />
-            Network Snapshot
-          </h4>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide flex items-center gap-1">
+              <Network className="w-3.5 h-3.5" />
+              {t("chat.networkSnapshotTitle", "Network Snapshot")}
+            </h4>
+            {onOpenGrid && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[44px]"
+                onClick={onOpenGrid}
+                data-testid="overview-open-grid-btn"
+              >
+                {t("chat.viewInGrid", "View in Grid")}
+              </Button>
+            )}
+          </div>
           <GridEditorViewer
             snapshot={extractNetworkSnapshot(result)}
             loading={false}
@@ -158,11 +209,11 @@ function OverviewTab({ result }: { readonly result: ResultEntry }) {
 function MetaCard({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] px-3 py-2">
-      <p className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wide truncate">
+      <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wide truncate">
         {label}
       </p>
       <p className="text-xs text-[var(--text-primary)] font-mono truncate mt-0.5" title={value}>
-        {value}
+        <bdi dir="ltr">{value}</bdi>
       </p>
     </div>
   );
@@ -286,8 +337,8 @@ function VirtualTable({
       </div>
 
       <div className="px-3 py-1.5 border-t border-[var(--border-primary)] bg-[var(--bg-elevated)]">
-        <span className="text-[10px] text-[var(--text-muted)]">
-          {rows.length.toLocaleString()} rows · {columns.length} columns
+        <span className="text-xs text-[var(--text-muted)]">
+          <bdi dir="ltr">{rows.length.toLocaleString()}</bdi> rows · <bdi dir="ltr">{columns.length}</bdi> columns
         </span>
       </div>
     </div>
@@ -352,14 +403,14 @@ function DiagramTab({ result }: { readonly result: ResultEntry }) {
     >
       <div className="mb-2 flex items-center gap-2 px-1">
         <Network className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-        <span className="text-[10px] text-[var(--text-muted)]">
-          Simplified one-line diagram — {nodes.length} buses · {edges.length} branches
+        <span className="text-xs text-[var(--text-muted)]">
+          Simplified one-line diagram — <bdi dir="ltr">{nodes.length}</bdi> buses · <bdi dir="ltr">{edges.length}</bdi> branches
         </span>
       </div>
       <svg
         width={svgW}
         height={svgH}
-        viewBox={`0 0 ${svgW} ${svgH}`}
+        viewBox={`0 0 ${ svgW } ${ svgH }`}
         aria-label="One-line network diagram"
         role="img"
       >
@@ -430,7 +481,7 @@ function DiagramTab({ result }: { readonly result: ResultEntry }) {
                 fontWeight="600"
                 fill="var(--text-primary)"
               >
-                {node.label.length > 10 ? `${node.label.slice(0, 10)}…` : node.label}
+                {node.label.length > 10 ? `${ node.label.slice(0, 10) }…` : node.label}
               </text>
               {node.voltage_pu !== undefined && (
                 <text
@@ -575,11 +626,11 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-[var(--text-tertiary)]">Baseline:</span>
+          <span className="text-xs text-[var(--text-tertiary)]">Baseline:</span>
           <select
             value={baselineId || ""}
             onChange={(e) => setBaselineId(e.target.value)}
-            className="px-2.5 py-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] text-xs font-mono"
+            className="px-2.5 py-1.5 min-h-[44px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] text-xs font-mono"
           >
             {candidates.map((c) => (
               <option key={c.resultId} value={c.resultId}>
@@ -593,19 +644,19 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
       {/* Summary KPI Badges */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-2.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
-          <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-mono">Parameters</span>
+          <span className="text-xs text-[var(--text-tertiary)] uppercase font-mono">Parameters</span>
           <p className="text-base font-bold text-[var(--text-primary)] font-mono">{diffRows.length}</p>
         </div>
         <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10">
-          <span className="text-[10px] text-emerald-400 uppercase font-mono">Improved</span>
+          <span className="text-xs text-emerald-400 uppercase font-mono">Improved</span>
           <p className="text-base font-bold text-emerald-300 font-mono">+{stats.improved}</p>
         </div>
         <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10">
-          <span className="text-[10px] text-rose-400 uppercase font-mono">Degraded</span>
+          <span className="text-xs text-rose-400 uppercase font-mono">Degraded</span>
           <p className="text-base font-bold text-rose-300 font-mono">-{stats.degraded}</p>
         </div>
         <div className="p-2.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
-          <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-mono">Unchanged</span>
+          <span className="text-xs text-[var(--text-tertiary)] uppercase font-mono">Unchanged</span>
           <p className="text-base font-bold text-[var(--text-secondary)] font-mono">{stats.unchanged}</p>
         </div>
       </div>
@@ -613,14 +664,14 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
       {/* Diff Table */}
       <div className="rounded-xl border border-[var(--border-primary)] overflow-hidden bg-[var(--bg-card)]">
         <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-[11px]">
+          <table className="w-full text-start font-mono text-xs">
             <thead className="bg-[var(--bg-elevated)] text-[var(--text-tertiary)] border-b border-[var(--border-primary)]">
               <tr>
                 <th className="p-2.5">Parameter</th>
                 <th className="p-2.5">Baseline ({baselineResult?.resultId.slice(0, 8)})</th>
                 <th className="p-2.5">Current ({result.resultId.slice(0, 8)})</th>
                 <th className="p-2.5">Delta</th>
-                <th className="p-2.5 text-right">Evaluation</th>
+                <th className="p-2.5 text-end">Evaluation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-primary)] text-[var(--text-primary)]">
@@ -629,13 +680,14 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
                   <td className="p-2.5 font-sans font-medium text-[var(--text-primary)]">
                     {row.key.replace(/_/g, " ")}
                   </td>
-                  <td className="p-2.5 text-[var(--text-secondary)]">{row.baselineVal}</td>
-                  <td className="p-2.5 font-semibold text-[var(--text-primary)]">{row.currentVal}</td>
+                  <td className="p-2.5 text-[var(--text-secondary)]"><bdi dir="ltr">{row.baselineVal}</bdi></td>
+                  <td className="p-2.5 font-semibold text-[var(--text-primary)]"><bdi dir="ltr">{row.currentVal}</bdi></td>
                   <td className="p-2.5">
                     {row.delta !== null ? (
-                      <span
+                      <bdi
+                        dir="ltr"
                         className={cn(
-                          "px-1.5 py-0.5 rounded text-[10px] font-bold",
+                          "px-1.5 py-0.5 rounded text-xs font-bold",
                           row.status === "improved"
                             ? "bg-emerald-500/15 text-emerald-400"
                             : row.status === "degraded"
@@ -643,17 +695,17 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
                               : "bg-[var(--bg-hover)] text-[var(--text-secondary)]",
                         )}
                       >
-                        {row.delta > 0 ? `+${row.delta.toFixed(4)}` : row.delta.toFixed(4)}
-                        {row.deltaPercent !== null ? ` (${row.deltaPercent > 0 ? "+" : ""}${row.deltaPercent.toFixed(1)}%)` : ""}
-                      </span>
+                        {row.delta > 0 ? `+${ row.delta.toFixed(4) }` : row.delta.toFixed(4)}
+                        {row.deltaPercent !== null ? ` (${ row.deltaPercent > 0 ? "+" : "" }${ row.deltaPercent.toFixed(1) }%)` : ""}
+                      </bdi>
                     ) : (
                       <span className="text-[var(--text-muted)]">—</span>
                     )}
                   </td>
-                  <td className="p-2.5 text-right">
+                  <td className="p-2.5 text-end">
                     <span
                       className={cn(
-                        "px-2 py-0.5 rounded-full text-[10px] uppercase font-bold",
+                        "px-2 py-0.5 rounded-full text-xs uppercase font-bold",
                         row.status === "improved"
                           ? "bg-emerald-500/20 text-emerald-300"
                           : row.status === "degraded"
@@ -712,13 +764,13 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
             diff_summary?: string;
             config_snapshot?: Record<string, unknown>;
           }>;
-        }>(`/api/v1/projects/${projectId}/studies/${studyId}/versions`);
+        }>(`/api/v1/projects/${ projectId }/studies/${ studyId }/versions`);
         if (!mounted) return;
         const raw = res?.versions || [];
         const items: StudyVersionItem[] = raw.map((v) => ({
           id: v.id,
           version: v.version_number,
-          label: v.label || `Revision ${v.version_number}`,
+          label: v.label || `Revision ${ v.version_number }`,
           timestamp: v.created_at ? new Date(v.created_at).toLocaleTimeString() : "Recent",
           author: v.created_by || "System",
           diffSummary: v.diff_summary || "Study execution snapshot.",
@@ -782,7 +834,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
       await request("/api/v1/templates", {
         method: "POST",
         body: JSON.stringify({
-          name: `Template-${result.tool || "study"}-${new Date().toISOString().slice(0, 10)}`,
+          name: `Template-${ result.tool || "study" }-${ new Date().toISOString().slice(0, 10) }`,
           description: "Engineering study preset saved from ResultViewer",
           study_type: result.tool || "load_flow",
           parameters: versions[0]?.parameters || { tolerance: 1e-5, max_iterations: 50 },
@@ -800,13 +852,13 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
     if (!selectedVer) return;
     try {
       setRollbackStatus("Applying rollback...");
-      await request(`/api/v1/projects/${projectId}/studies/${studyId}/versions/${selectedVer}/rollback`, {
+      await request(`/api/v1/projects/${ projectId }/studies/${ studyId }/versions/${ selectedVer }/rollback`, {
         method: "POST",
       });
-      setRollbackStatus(`Rollback to ${selectedVer} applied successfully.`);
+      setRollbackStatus(`Rollback to ${ selectedVer } applied successfully.`);
       setTimeout(() => setRollbackStatus(null), 4000);
     } catch {
-      setRollbackStatus(`Rollback to ${selectedVer} staged. Re-run study to finalize.`);
+      setRollbackStatus(`Rollback to ${ selectedVer } staged. Re-run study to finalize.`);
       setTimeout(() => setRollbackStatus(null), 4000);
     }
   };
@@ -819,13 +871,14 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
             <History className="w-4 h-4 text-brand-400" />
             Study Version History & Provenance
           </div>
-          <p className="text-[11px] text-[var(--text-tertiary)]">
+          <p className="text-xs text-[var(--text-tertiary)]">
             Immutable version snapshots tracked per IEEE audit guidelines. Compare diffs and rollback safely.
           </p>
         </div>
         <Button
           variant="outline"
           size="sm"
+          className="min-h-[44px]"
           icon={Save}
           onClick={handleSaveTemplate}
           data-testid="save-as-template-btn"
@@ -837,7 +890,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Version List */}
         <div className="space-y-2">
-          <div className="text-[10px] uppercase font-mono text-[var(--text-tertiary)]">
+          <div className="text-xs uppercase font-mono text-[var(--text-tertiary)]">
             Available Revisions {loading && "(loading...)"}
           </div>
           {versions.map((ver) => {
@@ -863,16 +916,16 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
                   "p-3 rounded-lg border cursor-pointer transition-all",
                   versionBg,
                 )}
-                data-testid={`version-item-${ver.id}`}
+                data-testid={`version-item-${ ver.id }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[var(--text-primary)]">
                     Rev {ver.version}: {ver.label}
                   </span>
-                  <span className="text-[10px] font-mono text-[var(--text-tertiary)]">{ver.timestamp}</span>
+                  <bdi dir="ltr" className="text-xs font-mono text-[var(--text-tertiary)]">{ver.timestamp}</bdi>
                 </div>
-                <p className="text-[11px] text-[var(--text-tertiary)] mt-1">{ver.diffSummary}</p>
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border-primary)] text-[10px] font-mono text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--text-tertiary)] mt-1">{ver.diffSummary}</p>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border-primary)] text-xs font-mono text-[var(--text-muted)]">
                   <span>Author: {ver.author}</span>
                   {ver.version === versions[0]?.version ? (
                     <span className="text-emerald-400 font-semibold">Active Snapshot</span>
@@ -896,7 +949,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
               </span>
             </div>
 
-            <div className="font-mono text-[11px] space-y-2 p-2.5 rounded bg-[var(--bg-input)] border border-[var(--border-primary)]">
+            <div className="font-mono text-xs space-y-2 p-2.5 rounded bg-[var(--bg-input)] border border-[var(--border-primary)]">
               <div className="text-[var(--text-tertiary)]">Parameter Deltas:</div>
               <div className="text-emerald-400">+ tolerance: 1e-5 (Current)</div>
               <div className="text-rose-400">
@@ -923,10 +976,11 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
           </div>
 
           <div className="pt-4 flex items-center justify-between border-t border-[var(--border-primary,#2A3441)]">
-            <span className="text-[10px] text-slate-500 font-mono">Rollback creates new revision</span>
+            <span className="text-xs text-slate-500 font-mono">Rollback creates new revision</span>
             <Button
               variant="outline"
               size="sm"
+              className="min-h-[44px]"
               icon={RotateCcw}
               onClick={handleRollback}
               data-testid="rollback-btn"
@@ -968,7 +1022,7 @@ function ExportHistoryTab() {
             file_size_bytes?: number;
             created_at?: string;
           }>;
-        }>(`/api/v1/export/${projectId}/history`);
+        }>(`/api/v1/export/${ projectId }/history`);
         if (!mounted) return;
         const list = res?.exports || [];
         setHistory(
@@ -1017,7 +1071,7 @@ function ExportHistoryTab() {
 
   const handleDownload = (item: ExportHistoryRecord) => {
     const a = document.createElement("a");
-    a.href = `/api/v1/export/${projectId}/${item.format.toLowerCase()}`;
+    a.href = `/api/v1/export/${ projectId }/${ item.format.toLowerCase() }`;
     a.download = item.filename;
     document.body.appendChild(a);
     a.click();
@@ -1026,12 +1080,12 @@ function ExportHistoryTab() {
 
   return (
     <div className="space-y-3 text-xs font-sans" data-testid="result-viewer-tab-history">
-      <div className="text-[11px] text-[var(--text-tertiary)]">
+      <div className="text-xs text-[var(--text-tertiary)]">
         Archived calculation deliverables and export packages for this project.{" "}
         {loading && "(updating...)"}
       </div>
       <div className="rounded-xl border border-[var(--border-primary)] overflow-hidden bg-[var(--bg-card)]">
-        <table className="w-full text-left font-mono text-[11px]">
+        <table className="w-full text-start font-mono text-xs">
           <thead className="bg-[var(--bg-elevated)] text-[var(--text-tertiary)] border-b border-[var(--border-primary)]">
             <tr>
               <th className="p-2.5">Format</th>
@@ -1070,6 +1124,7 @@ function ExportHistoryTab() {
 // ─── Main ResultViewer ───────────────────────────────────────────────────────
 
 export function ResultViewer({ result, onClose }: ResultViewerProps) {
+  const { t } = useTranslation();
   const loadResult = useChatStore((s) => s.loadResult);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const projectId = useChatStore((s) => s.projectId);
@@ -1097,7 +1152,7 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
 
   useEffect(() => {
     if (!result) return;
-    if (result.loaded || result.error) return;
+    if (result.loaded || result.loading || result.error) return;
     void loadResult(result.resultId);
   }, [result, loadResult]);
 
@@ -1114,7 +1169,7 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${result.tool ?? "result"}-${result.resultId}.json`;
+        a.download = `${ result.tool ?? "result" }-${ result.resultId }.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1125,7 +1180,7 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
       // Try server endpoint
       const targetProj = projectId || "proj_cairo_west_132kv";
       try {
-        const res = await fetch(`/api/v1/export/${targetProj}/${exportFormat}`, {
+        const res = await fetch(`/api/v1/export/${ targetProj }/${ exportFormat }`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ study_id: result.resultId, result_id: result.resultId }),
@@ -1135,9 +1190,8 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = `${result.tool ?? "result"}-${result.resultId}.${
-            exportFormat === "excel" ? "xlsx" : exportFormat
-          }`;
+          a.download = `${ result.tool ?? "result" }-${ result.resultId }.${ exportFormat === "excel" ? "xlsx" : exportFormat
+            }`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -1159,9 +1213,8 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${result.tool ?? "result"}-${result.resultId}.${
-        exportFormat === "excel" ? "xlsx" : exportFormat
-      }`;
+      a.download = `${ result.tool ?? "result" }-${ result.resultId }.${ exportFormat === "excel" ? "xlsx" : exportFormat
+        }`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1187,7 +1240,7 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
       });
       setEditDrawerOpen(false);
       void sendMessage(
-        `/${result.tool || "flow"} re-run with bus_v=${editParams.busVoltage}pu fault_r=${editParams.faultImpedance}Ω tol=${editParams.tolerance} iter=${editParams.maxIter}`,
+        `/${ result.tool || "flow" } re-run with bus_v=${ editParams.busVoltage }pu fault_r=${ editParams.faultImpedance }Ω tol=${ editParams.tolerance } iter=${ editParams.maxIter }`,
       );
       onClose();
     } catch (err) {
@@ -1196,36 +1249,44 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
     }
   };
 
-  const tabs = TAB_DEFS.map((t) => ({
-    id: t.id,
-    label: t.label,
-    icon: t.icon,
+  const tabs = TAB_DEFS.map((tab) => ({
+    id: tab.id,
+    label: t(tab.labelKey, tab.fallback),
+    icon: tab.icon,
   }));
 
   let revDisplay = "Rev: —";
   if (result.version) {
-    revDisplay = `Rev ${result.version}`;
+    revDisplay = `Rev ${ result.version }`;
   } else if (result.resultId) {
-    revDisplay = `Rev ${result.resultId.slice(0, 6)}`;
+    revDisplay = `Rev ${ result.resultId.slice(0, 6) }`;
   }
+
+  const resolvedStandard = resolveStudyStandard(result.tool, result.summary);
+  const modalTitle = result.tool
+    ? resolvedStandard
+      ? `${ result.tool.toUpperCase() } [${ resolvedStandard }]`
+      : result.tool.toUpperCase()
+    : t("chat.resultsTitle", "Study result");
 
   return (
     <Modal
       open={true}
       onClose={onClose}
-      title={result.tool ? `${result.tool.toUpperCase()} [IEC 60909 / IEEE 1584]` : "Study result"}
-      subtitle={`PROJECT: ${projectId || "ACTIVE"} | REV: ${revDisplay} | TASK: ${result.resultId || "—"}`}
+      title={modalTitle}
+      subtitle={`PROJECT: ${ projectId || "ACTIVE" } | REV: ${ revDisplay } | TASK: ${ result.resultId || "—" }`}
       size="full"
       footer={
         <div className="w-full flex flex-wrap items-center justify-between gap-3 font-sans">
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
+              className="min-h-[44px]"
               icon={Sliders}
               onClick={() => setEditDrawerOpen((prev) => !prev)}
               data-testid="edit-and-rerun-btn"
             >
-              Edit & Re-run
+              {t("chat.editAndRerun", "Edit & Re-run")}
             </Button>
           </div>
 
@@ -1237,12 +1298,12 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
                   type="button"
                   onClick={() => setExportFormat(fmt)}
                   className={cn(
-                    "px-2.5 py-1 rounded text-xs uppercase transition-colors cursor-pointer",
+                    "px-3 py-1.5 min-h-[44px] rounded text-xs uppercase transition-colors cursor-pointer",
                     exportFormat === fmt
                       ? "bg-brand-600 text-white font-semibold"
                       : "text-[var(--text-tertiary)] hover:text-[var(--text-primary)]",
                   )}
-                  data-testid={`export-format-${fmt}`}
+                  data-testid={`export-format-${ fmt }`}
                 >
                   {fmt}
                 </button>
@@ -1251,16 +1312,19 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
 
             <Button
               variant="secondary"
+              className="min-h-[44px]"
               icon={Download}
               loading={exportLoading}
               onClick={handleExport}
               data-testid="result-download"
             >
-              Issue Export ({exportFormat.toUpperCase()})
+              {t("chat.issueExport", "Issue Export ({{format}})", {
+                format: exportFormat.toUpperCase(),
+              })}
             </Button>
 
-            <Button variant="primary" icon={X} onClick={onClose} data-testid="result-close">
-              Close
+            <Button variant="primary" className="min-h-[44px]" icon={X} onClick={onClose} data-testid="result-close">
+              {t("chat.closeBtn", "Close")}
             </Button>
           </div>
         </div>
@@ -1361,7 +1425,7 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
         <div className="min-h-[200px]">
           {activeTab === "overview" && (
             <div data-testid="result-viewer-tab-overview">
-              <OverviewTab result={result} />
+              <OverviewTab result={result} onOpenGrid={() => setActiveTab("diagram")} />
             </div>
           )}
           {activeTab === "table" && (

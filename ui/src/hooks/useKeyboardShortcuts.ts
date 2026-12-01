@@ -121,11 +121,13 @@ export function useKeyboardShortcuts() {
         case "ctrl+/":
           e.preventDefault();
           setShortcutsPanelOpen((prev) => !prev);
+          globalThis.dispatchEvent(new CustomEvent("toggle-shortcuts-panel"));
           break;
         case "shift+/": // ? on most keyboards
           if (!isTyping) {
             e.preventDefault();
             setShortcutsPanelOpen((prev) => !prev);
+            globalThis.dispatchEvent(new CustomEvent("toggle-shortcuts-panel"));
           }
           break;
 

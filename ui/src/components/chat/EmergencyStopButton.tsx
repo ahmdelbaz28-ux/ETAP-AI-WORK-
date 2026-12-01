@@ -28,12 +28,14 @@
  */
 import { AlertOctagon, CheckCircle2, Loader2, OctagonX, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chatStore";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { cn } from "../../utils/helpers";
 
 export function EmergencyStopButton() {
+  const { t } = useTranslation();
   const { active, activating, scope, lastResult, error } = useChatStore((s) => s.emergencyStop);
   const activate = useChatStore((s) => s.activateEmergencyStop);
   const checkStatus = useChatStore((s) => s.checkEmergencyStop);
@@ -91,14 +93,31 @@ export function EmergencyStopButton() {
           disabled={active}
           icon={active ? OctagonX : AlertOctagon}
           onClick={handleClick}
+          aria-label={
+            active
+              ? t("chat.emergencyStopActiveShort", "Active")
+              : t("chat.emergencyStopTitle", "Emergency Stop — abort stream and halt CUA execution")
+          }
+          title={t(
+            "chat.emergencyStopTitle",
+            "Emergency Stop — abort stream and halt CUA execution",
+          )}
           data-testid="emergency-stop-button"
         >
-          {active ? "Active" : "Emergency Stop"}
+          {active
+            ? t("chat.emergencyStopActiveShort", "Active")
+            : t("chat.emergencyStopLabel", "Emergency Stop")}
         </Button>
-        {active && <Badge variant="danger" dot>Active</Badge>}
+        {active && (
+          <Badge variant="danger" dot>
+            {t("chat.emergencyStopActiveShort", "Active")}
+          </Badge>
+        )}
         {active && (
           <Badge variant="default" data-testid="emergency-stop-scope-badge">
-            {scope === "global" ? "Scope: Global" : "Scope: Session"}
+            {scope === "global"
+              ? t("chat.emergencyStopScopeGlobal", "Scope: Global")
+              : t("chat.emergencyStopScopeSession", "Scope: Session")}
           </Badge>
         )}
       </div>

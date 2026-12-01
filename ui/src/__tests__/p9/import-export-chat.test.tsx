@@ -32,7 +32,7 @@ describe("P9: Import / Export in Chat Components", () => {
       expect(screen.getByText("42")).toBeInTheDocument();
       expect(screen.getByText("24")).toBeInTheDocument();
       expect(screen.getByText("18")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /view result/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /view details/i })).toBeInTheDocument();
     });
 
     it("renders data export results safely", () => {
@@ -50,7 +50,7 @@ describe("P9: Import / Export in Chat Components", () => {
 
       expect(screen.getByText("Data Export Result")).toBeInTheDocument();
       expect(screen.getByText("grid_study_report.pdf")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /view result/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /view details/i })).toBeInTheDocument();
     });
 
     it("escapes malicious filename and prevents XSS", () => {

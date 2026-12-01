@@ -130,4 +130,20 @@ describe("i18n translations", () => {
     expect(enData.dashboard.online).toBe("Online");
     expect(enData.dashboard.offline).toBe("Offline");
   });
+
+  it("UX-12: Chat-First workspace, cards, and viewer keys exist symmetrically in ar & en with Arabic text", () => {
+    const arChat = (arData as Record<string, unknown>).chat as Record<string, string>;
+    const enChat = (enData as Record<string, unknown>).chat as Record<string, string>;
+    expect(arChat).toBeDefined();
+    expect(enChat).toBeDefined();
+    expect(Object.keys(arChat).sort()).toEqual(Object.keys(enChat).sort());
+    for (const [key, val] of Object.entries(arChat)) {
+      expect(typeof val, `chat.${key} must be string`).toBe("string");
+      expect(val.trim().length, `chat.${key} non-empty`).toBeGreaterThan(0);
+    }
+    expect(/[\u0600-\u06FF]/.test(arChat.validated)).toBe(true);
+    expect(/[\u0600-\u06FF]/.test(arChat.exportResults)).toBe(true);
+    expect(/[\u0600-\u06FF]/.test(arChat.tabsOverview)).toBe(true);
+    expect(/[\u0600-\u06FF]/.test(arChat.askPlaceholder)).toBe(true);
+  });
 });

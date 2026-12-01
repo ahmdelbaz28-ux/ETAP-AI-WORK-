@@ -168,7 +168,7 @@ export function QuickActionsBar() {
       )}
 
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-        <span className="text-[11px] font-mono text-[var(--text-tertiary)] uppercase tracking-wider shrink-0 mr-1 hidden sm:inline">
+        <span className="text-xs font-mono text-[var(--text-tertiary)] uppercase tracking-wider shrink-0 me-1 hidden sm:inline">
           {t("chat.quickActions.title", "STUDIES:")}
         </span>
 
@@ -180,10 +180,10 @@ export function QuickActionsBar() {
           const tooltip = isDisabledByFlag
             ? t("chat.quickActions.inDevelopment", "قيد التفعيل (In Development)")
             : isStreaming
-            ? "Busy"
-            : !projectId
-            ? t("chat.selectProjectFirst", "Select a project first")
-            : action.command;
+              ? "Busy"
+              : !projectId
+                ? t("chat.selectProjectFirst", "Select a project first")
+                : action.command;
 
           return (
             <button
@@ -192,21 +192,21 @@ export function QuickActionsBar() {
               disabled={isDisabled}
               onClick={() => handleActionClick(action)}
               title={tooltip}
-              data-testid={`quick-action-${action.id}`}
+              data-testid={`quick-action-${ action.id }`}
               className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium font-sans whitespace-nowrap transition-all",
+                "shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-md border text-xs font-medium font-sans whitespace-nowrap transition-all",
                 "bg-[var(--bg-hover)] border-[var(--border-primary)] text-[var(--text-primary)]",
                 !isDisabled && action.accentClass,
                 !isDisabled && "cursor-pointer active:scale-95",
                 isDisabledByFlag &&
-                  "opacity-45 cursor-not-allowed border-dashed border-[var(--border-primary)] text-[var(--text-muted)] bg-[var(--bg-card)]",
+                "opacity-45 cursor-not-allowed border-dashed border-[var(--border-primary)] text-[var(--text-muted)] bg-[var(--bg-card)]",
                 isStreaming && !isDisabledByFlag && "opacity-60 cursor-not-allowed"
               )}
             >
               <Icon className={cn("w-3.5 h-3.5", isDisabledByFlag ? "text-[var(--text-muted)]" : "shrink-0")} />
               <span>{t(action.labelKey, action.defaultLabel)}</span>
               {isDisabledByFlag && (
-                <span className="text-[9px] px-1 py-0.2 rounded bg-[var(--bg-card)] text-[var(--text-tertiary)] font-mono border border-[var(--border-primary)]">
+                <span className="text-xs px-1 py-0.5 rounded bg-[var(--bg-card)] text-[var(--text-tertiary)] font-mono border border-[var(--border-primary)]">
                   BETA
                 </span>
               )}
