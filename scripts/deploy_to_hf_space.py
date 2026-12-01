@@ -178,7 +178,7 @@ def _create_credential_helper_environment(token: str, username: str | None = Non
             "#!/bin/sh\n"
             'if [ "$1" = "get" ]; then\n'
             f"    echo username={username}\n"
-            '    echo password="$__HF_DEPLOY_TOKEN__"\n'
+            "    printf 'password=%s\\n' \"$__HF_DEPLOY_TOKEN__\"\n"
             "fi\n",
             encoding="utf-8",
         )

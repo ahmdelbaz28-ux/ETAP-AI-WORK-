@@ -940,15 +940,26 @@ class AgentEngineeringExecutor(IEngineeringExecutor):
                 request.capability_id, f"{reason}: {err_msg}"
             )
 
+        params = dict(request.get_parameters())
         agents = self._get_agents()
         agent = agents.get(agent_key)
+        if agent is None and cap and getattr(cap, "handler", "") and str(cap.handler).startswith("cad_bim."):
+            from cad_bim.agents.cad_drafting_agent import CadDraftingAgent
+
+            agent = CadDraftingAgent()
+            if "action" not in params:
+                default_cad_actions = {
+                    "CAD_SLD_DXF_EXPORT": "generate_sld",
+                    "BIM_REVIT_EXPORT": "sync_bim",
+                    "AUTOCAD_DRAWING": "draw_sld_detailed",
+                    "REVIT_SYNC": "sync_revit_model",
+                }
+                params["action"] = default_cad_actions.get(cap.capability_id, "generate_sld")
         if agent is None:
             raise SpecializedExecutionUnavailableError(
                 request.capability_id,
                 f"No agent registered for key '{agent_key}' in canonical agent registry",
             )
-
-        params = request.get_parameters()
         system = request.get_system()
         built_system = None
         if system is not None:
@@ -1640,7 +1651,7 @@ class ExecutionOrchestrator:
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        self._registry = capability_registry or get_capability_registry()
+        self._explicit_registry: Optional[CapabilityRegistry] = capability_registry
         self._executors: dict[str, IEngineeringExecutor] = {}
         self._state_store = state_store or get_execution_state_store()
         self._event_listeners: list[Callable[[str, CanonicalExecutionResult], Any]] = []
@@ -1652,6 +1663,16 @@ class ExecutionOrchestrator:
         self.register_executor(ExecutorKind.ETAP, EtapEngineeringExecutor())
         self.register_executor(ExecutorKind.EXTERNAL_SERVICE, ExternalServiceExecutor())
         self.register_executor(ExecutorKind.COMPOSITE, CompositeEngineeringExecutor())
+
+    @property
+    def _registry(self) -> CapabilityRegistry:
+        if self._explicit_registry is not None:
+            return self._explicit_registry
+        return get_capability_registry()
+
+    @_registry.setter
+    def _registry(self, value: Optional[CapabilityRegistry]) -> None:
+        self._explicit_registry = value
 
     @property
     def _idempotency_cache(self) -> dict:

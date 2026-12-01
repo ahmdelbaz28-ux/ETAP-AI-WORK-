@@ -80,6 +80,8 @@ def client(app: FastAPI, async_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
     import api.feature_flags as ff
 
     monkeypatch.setattr(deps, "API_KEY", "test-api-key")
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
     monkeypatch.setattr(
         ff, "_load_flags", lambda: {"etap_rest_draw": {"enabled": True}}
     )
@@ -251,6 +253,8 @@ def test_provider_rest_missing_config_falls_back(monkeypatch: pytest.MonkeyPatch
 def test_flag_off_blocks_propose(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     import api.feature_flags as ff
 
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
     monkeypatch.setattr(ff, "_load_flags", lambda: {"etap_rest_draw": {"enabled": False}})
     assert is_draw_enabled() is False
     r = client.post("/api/v1/etap/draw/propose", json=_plan())

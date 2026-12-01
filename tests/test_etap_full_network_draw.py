@@ -324,6 +324,8 @@ def draw_test_client(full_draw_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
     import api.feature_flags as ff
 
     monkeypatch.setattr(deps, "API_KEY", "test-api-key")
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
     monkeypatch.setattr(
         ff, "_load_flags", lambda: {
             "etap_rest_draw": {"enabled": True},
@@ -359,6 +361,8 @@ class TestEtapDrawFromProjectEndpoint:
     ):
         import api.feature_flags as ff
 
+        monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+        monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
         monkeypatch.setattr(
             ff, "_load_flags", lambda: {
                 "etap_rest_draw": {"enabled": True},

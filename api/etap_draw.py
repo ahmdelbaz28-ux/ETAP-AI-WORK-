@@ -139,10 +139,9 @@ def is_draw_enabled() -> bool:
     through the proper administrative flag management interface.
     """
     try:
-        from api.feature_flags import _load_flags
+        from api.feature_flags import is_strict_feature_enabled
 
-        stored = _load_flags().get(FLAG_KEY, {})
-        return bool(stored.get("enabled", False))
+        return is_strict_feature_enabled(FLAG_KEY, default=False, allow_env_override=False)
     except Exception:
         return False
 
@@ -709,10 +708,11 @@ def is_full_network_draw_enabled() -> bool:
     through the proper administrative flag management interface.
     """
     try:
-        from api.feature_flags import _load_flags
+        from api.feature_flags import is_strict_feature_enabled
 
-        stored = _load_flags().get(FLAG_FULL_NETWORK, {})
-        return bool(stored.get("enabled", False))
+        return is_strict_feature_enabled(
+            FLAG_FULL_NETWORK, default=False, allow_env_override=False
+        )
     except Exception:
         return False
 

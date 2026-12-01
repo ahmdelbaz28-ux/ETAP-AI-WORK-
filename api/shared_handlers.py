@@ -116,7 +116,7 @@ STUDY_TYPES: list[str] = [st.value for st in StudyType] + [
 # Agents list
 # ---------------------------------------------------------------------------
 
-AGENTS: list[dict[str, str]] = [
+_BASE_AGENTS: list[dict[str, str]] = [
     {
         "id": "load-flow-agent",
         "name": "Load Flow Agent",
@@ -256,10 +256,87 @@ AGENTS: list[dict[str, str]] = [
         "id": "etap-gui-agent",
         "name": "ETAP GUI Agent (Computer Use Agent)",
         "standard": "Safety + Audit",
-        "status": "active",
+        "status": "pilot-gated",
         "description": "Computer Use Agent for desktop apps (ETAP, Revit, AutoCAD, SCADA, QGIS, ArcGIS). 4 modes: Analyze/Monitor/Control/Solve. Falls back gracefully on headless servers.",
     },
 ]
+
+_AGENT_TO_CAPABILITY_KEY: dict[str, str] = {
+    "load-flow-agent": "load_flow",
+    "short-circuit-agent": "short_circuit",
+    "arcflash-agent": "arc_flash",
+    "protection-agent": "protection_coordination",
+    "motorstarting-agent": "motor_starting",
+    "stability-agent": "transient_stability",
+    "harmonic-agent": "harmonic_analysis",
+    "cable-sizing-agent": "cable_sizing",
+    "earth-grid-agent": "earth_grid",
+    "opf-agent": "optimal_power_flow",
+    "renewable-agent": "renewable_integration",
+    "battery-storage-agent": "battery_storage",
+    "scada-agent": "scada",
+    "digital-twin-agent": "digital_twin",
+    "predictive-agent": "predictive",
+    "anomaly-agent": "anomaly",
+    "coordination-agent": "protection_coordination",
+    "report-agent": "report",
+    "validation-agent": "validation",
+    "etap-engineer-agent": "etap_engineer",
+    "goal-planner-agent": "goal_planner",
+    "weather-agent": "weather",
+    "power-system-coordinator": "power_system_coordinator",
+    "etap-expert-agent": "etap_expert",
+    "etap-gui-agent": "etap_gui",
+}
+
+
+def _resolve_agent_catalog_status(base_status: str, cap_key: Optional[str]) -> str:
+    """Resolve truthful agent catalog status from runtime feature flags and gated capability policy."""
+    if not cap_key:
+        return base_status
+    try:
+        from api.feature_flags import (
+            _FLAGS_INITIALIZED_FROM_DB,
+            _RUNTIME_FLAGS_SNAPSHOT,
+            DEFAULT_FEATURE_FLAGS,
+            GATED_CAPABILITY_KEYS,
+        )
+    except Exception:
+        return base_status
+
+    if cap_key in GATED_CAPABILITY_KEYS:
+        return "pilot-gated"
+
+    flag_cfg: Optional[dict[str, Any]] = None
+    if _FLAGS_INITIALIZED_FROM_DB and cap_key in _RUNTIME_FLAGS_SNAPSHOT:
+        flag_cfg = _RUNTIME_FLAGS_SNAPSHOT[cap_key]
+    elif cap_key in DEFAULT_FEATURE_FLAGS:
+        flag_cfg = DEFAULT_FEATURE_FLAGS[cap_key]
+
+    if flag_cfg is None:
+        return base_status
+
+    enabled = bool(flag_cfg.get("enabled", False))
+    stage = str(flag_cfg.get("status") or "").strip().lower()
+    if enabled and stage == "ga":
+        return "active"
+    if stage in ("pilot", "pilot-gated"):
+        return "pilot-gated"
+    return "beta"
+
+
+def get_agents_catalog() -> list[dict[str, str]]:
+    """Return the 25-agent public catalog with live feature-flag & pilot-gate statuses."""
+    resolved: list[dict[str, str]] = []
+    for entry in _BASE_AGENTS:
+        cap_key = _AGENT_TO_CAPABILITY_KEY.get(entry["id"])
+        item = dict(entry)
+        item["status"] = _resolve_agent_catalog_status(entry.get("status", "active"), cap_key)
+        resolved.append(item)
+    return resolved
+
+
+AGENTS: list[dict[str, str]] = get_agents_catalog()
 
 # Single source of truth for the agent count — derived from the list above so
 # adding/removing an agent entry automatically updates /health, /api/v1/info,

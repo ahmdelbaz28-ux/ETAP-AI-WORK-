@@ -24,6 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Stabilization, Governance & Parity Remediation (W-01 .. W-18 — 2026-12-01)
+- **Unified `/docs` Policy (`W-06`)**: Added `resolve_docs_url_policy()` in `api/environment.py` across both `api/routes.py` and `hf-space/app.py` (always `404` in strict production; Staging defaults enabled via `ENABLE_API_DOCS_STAGING`).
+- **Flag Store Consolidation (`W-07`)**: Eliminated `_load_flags()` bypasses in `api/etap_draw.py` and `integrations/zenon_network_export/live_values.py` in favor of `is_strict_feature_enabled(..., allow_env_override=...)`.
+- **PostgreSQL Export & Study Persistence Unification (`W-03`)**: Locked parent `Project` row on PostgreSQL in `get_next_revision_number()` (avoiding `FOR UPDATE` on `MAX()`), added `ResultStore` fallback in `_get_project_studies()`, bridged `StudyResult` persistence on study execution, mapped `voltage_magnitude`/`voltage_angle` in `_normalize_buses()`, added Section 2.1/4, and set `pageCompression=0`.
+- **Durable Data Import Previews (`W-16`)**: Persisted `/api/v1/import/preview` payloads into `ResultRecord` with TTL expiry so previews survive worker restarts/switching.
+- **Public Catalog & Capability Truth Matrix (`W-08`, `W-10`)**: Derived public `AGENTS` statuses dynamically via `get_agents_catalog()` (marking gated capabilities as `pilot-gated`) and generated `docs/CAPABILITY_TRUTH_MATRIX.md` with CI check `tests/test_capability_matrix_sync.py`.
+- **Runtime Dependencies, Prompt & Reliability (`W-17`, `W-18`)**: Added `pint>=0.24.4` and `model2vec==0.9.0` to `pyproject.toml`, `uv.lock`, and `hf-space/requirements.hf.txt`; promoted `breaker_duty` to `PILOT`; added `mark_redis_unavailable` fast-fail cooldown (`REDIS_COOLDOWN_SECONDS`); fixed `LoadFlowSolver` warm-start method (`store_solution`); updated `prompts/etap_engineer_agent_v2.yaml` for chat-first tool scoping.
+- **Security & CI Gates (`W-01`, `W-12`, `W-13`, `W-14`)**: Patched JS security overrides (`cross-spawn`, `react-router`, `@ai-sdk/provider-utils`), resolved UI ESLint + root/UI Vitest compatibility, documented `ENV`/`APP_ENV` & missing env vars, removed hardcoded script passwords, and added `scripts/weekly_direct_push_report.py` with compensating controls in `SECURITY_DECISIONS.md`.
+
 ### Security
 - **aiohttp (Dependabot Alerts #531, #532, #533)**: Upgraded transitive `aiohttp` dependency from `3.14.3` to `3.14.5` in `uv.lock` and manifest constraints in `requirements.hf.txt`, `hf-space/requirements.hf.txt`, and `requirements-optional.txt`, mitigating GHSA-2g87-pp6c-29x5, CVE-2026-111063, and CVE-2026-111064.
 - **Pillow 12.3.0 -> 13.0.0 (PR #728)**: Upgraded `Pillow` across 5 manifests and `uv.lock`, resolving 9 CVEs (CVE-2026-112395, 112397, 112400, 112403, 112404, 112895, 112896, 112897, 112899) and clearing the blocking `pip-audit` CI gate.

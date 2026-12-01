@@ -32,9 +32,19 @@ def _mock_matching_alembic_head():
         yield
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def prod_hf_app():
-    """Load actual hf-space/app.py under production configuration."""
+    """Load actual hf-space/app.py under production configuration and restore env on teardown."""
+    keys = (
+        "ENVIRONMENT",
+        "ENV",
+        "APP_ENV",
+        "ALLOW_SQLITE_IN_PROD",
+        "DATABASE_URL",
+        "AUTH_DISABLED",
+        "ENGINEERING_SERVICE_AUTH_DISABLED",
+    )
+    saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "production"
     os.environ["ENV"] = "production"
     os.environ["APP_ENV"] = "production"
@@ -43,26 +53,55 @@ def prod_hf_app():
     os.environ["AUTH_DISABLED"] = "false"
     os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
 
-    app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
-    spec = importlib.util.spec_from_file_location("hf_space_prod_docs_app", app_path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["hf_space_prod_docs_app"] = mod
-    spec.loader.exec_module(mod)
-    return mod.app
+    try:
+        app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
+        spec = importlib.util.spec_from_file_location("hf_space_prod_docs_app", app_path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["hf_space_prod_docs_app"] = mod
+        spec.loader.exec_module(mod)
+        yield mod.app
+    finally:
+        sys.modules.pop("hf_space_prod_docs_app", None)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def prod_routes_app():
-    """Load actual api/routes.py under production configuration."""
+    """Load actual api/routes.py under production configuration and restore env/app on teardown."""
+    keys = (
+        "ENVIRONMENT",
+        "ENV",
+        "APP_ENV",
+        "ALLOW_SQLITE_IN_PROD",
+        "DATABASE_URL",
+        "AUTH_DISABLED",
+        "ENGINEERING_SERVICE_AUTH_DISABLED",
+    )
+    saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "production"
     os.environ["ENV"] = "production"
     os.environ["APP_ENV"] = "production"
     os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+    os.environ["AUTH_DISABLED"] = "false"
+    os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
 
     import api.routes as routes_mod
-    importlib.reload(routes_mod)
-    return routes_mod.app
+
+    try:
+        importlib.reload(routes_mod)
+        yield routes_mod.app
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        importlib.reload(routes_mod)
 
 
 def test_hf_space_app_production_docs_disabled(prod_hf_app):

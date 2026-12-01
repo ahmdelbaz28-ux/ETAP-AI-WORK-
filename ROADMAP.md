@@ -156,17 +156,13 @@ AhmedETAP v2.4.0 is an enterprise-grade autonomous engineering intelligence plat
 - Kubernetes Helm chart with network policies, secrets, ingress (`helm/etap-ai/`)
 - Terraform modules for AKS, Redis, PostgreSQL, monitoring, networking, security (`terraform/`)
 - Hugging Face Spaces deployment (`hf-space/`)
-- CI/CD with 13 GitHub Actions workflows
+- CI/CD with 53 GitHub Actions workflows (orchestrated through [`Release Gate`](.github/workflows/release-gate.yml))
 - GHCR multi-arch image publishing
 
 #### Testing
 
-- 548+ automated tests across unit, integration, scenario, property-based, stress, and chaos tests
-- Property-based tests (Hypothesis): 22 tests covering skill validation, retry behavior
-- Factory Boy test fixtures
-- Load testing with k6 and Locust
-- Chaos testing framework
-- Benchmark suite with IEEE test systems
+- 439 Python test modules (`tests/`) plus Playwright & Vitest suites (`ui/tests/`), capability matrix parity tests (`tests/test_capability_matrix_sync.py`), and IEEE/IEC numerical benchmarks.
+- Live runtime capability statuses and feature-flag states are tracked authoritatively in [`docs/CAPABILITY_TRUTH_MATRIX.md`](docs/CAPABILITY_TRUTH_MATRIX.md).
 
 ---
 
@@ -407,7 +403,7 @@ The following high-priority debt items identified during pre-release audits have
 | ID | Severity | Description | Priority | Target Completion | Current Tracking |
 | :--- | :---: | :--- | :---: | :---: | :--- |
 | **TD-006** | Medium | Unified `useApi` hook adoption across frontend | Medium | Q4 2026 | Migrating individual fetch calls in `ui/src/` to unified typed API client. |
-| **TD-007** | Medium | Frontend package version alignment | Medium | Q4 2026 | Synchronized with root version `2.1.0` in `ui/package.json`. |
+| **TD-007** | Medium | Frontend package version alignment | Medium | Q4 2026 | Synchronized with root platform version `2.4.1` in `ui/package.json` (`check_ui_build_sync.py`). |
 | **TD-008** | Medium | Archive report reconciliation | Low | Q4 2026 | Reconciled in new documentation suite and `docs/STATUS.md`. |
 | **TD-010** | Medium | Docker audit log rotation daemon | Medium | Q4 2026 | Added logrotate configuration for Docker container logs. |
 | **TD-011** | Low | Dead code removal and cleanup | Low | Q4 2026 | Governed by `anti-koshary` and `ruff` dead-code audits. |

@@ -289,13 +289,13 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
     "generative_design": {
         "enabled": False,
         "status": "experimental",
-        "description": "Generative Substation & Feeder Design Scaffold (topology, equipment sizing, protection scheme)",
+        "description": "Generative Substation Topology & Cross-Agent Validation Design Engine (fail-closed by default)",
         "rollout_percentage": 0,
     },
     "breaker_duty": {
         "enabled": False,
-        "status": "beta",
-        "description": "Breaker Duty evaluation per IEC 62271-100 against catalog switchgear limits",
+        "status": "pilot",
+        "description": "Breaker Duty evaluation per IEC 62271-100 against catalog switchgear limits (PILOT fail-closed)",
         "rollout_percentage": 0,
     },
     "optimization": {
@@ -633,14 +633,19 @@ def is_feature_enabled(key: str, default: bool = True) -> bool:
     return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
 
 
-def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
+def is_strict_feature_enabled(
+    key: str,
+    default: bool = False,
+    *,
+    allow_env_override: bool = True,
+) -> bool:
     """Check if a feature flag is enabled strictly from stored config or env override.
 
     In Staging/Production:
     - Gated capabilities always return False.
     - If PostgreSQL snapshot is uninitialized, fails closed (returns False, env override cannot enable).
     - If key is absent from authoritative snapshot, fails closed (returns False, env override cannot enable).
-    - If env override is present, it can only override an existing, initialized flag.
+    - If env override is present and allow_env_override=True, it can only override an existing, initialized flag.
     - Otherwise returns the stored boolean value.
     """
     if key in GATED_CAPABILITY_KEYS:
@@ -659,14 +664,16 @@ def is_strict_feature_enabled(key: str, default: bool = False) -> bool:
                 key,
             )
             return False
+        if allow_env_override:
+            override = _check_env_override(key)
+            if override is not None:
+                return override
+        return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
+
+    if allow_env_override:
         override = _check_env_override(key)
         if override is not None:
             return override
-        return bool(_RUNTIME_FLAGS_SNAPSHOT[key].get("enabled", False))
-
-    override = _check_env_override(key)
-    if override is not None:
-        return override
 
     flags = _get_effective_flags()
     if key in flags:

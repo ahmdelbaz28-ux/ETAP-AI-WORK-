@@ -77,8 +77,9 @@ def test_opf_rejected_when_empty_parameters(opf_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_opf_rejected_when_system_missing():
+def test_opf_rejected_when_system_missing(monkeypatch):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    monkeypatch.setenv("FEATURE_FLAG_OPTIMAL_POWER_FLOW", "true")
     executor = StudyExecutor(cache=None)
     params = {
         "generator_costs": [

@@ -201,14 +201,14 @@ async def get_agents_list(
     """
     trace_id = getattr(request.state, "trace_id", "unknown")
     try:
-        from api.shared_handlers import AGENTS
+        from api.shared_handlers import get_agents_catalog
 
         # Enrich the shared AGENTS list with capabilities + model + provider
         # metadata so the frontend administration panel can display it.
         capability_map = AGENT_CAPABILITY_MAP
         model_name, provider_name = _get_agent_model_provider(request)
         agents_list = []
-        for a in AGENTS:
+        for a in get_agents_catalog():
             agents_list.append(
                 {
                     "id": a["id"],
@@ -475,11 +475,11 @@ async def get_agent_by_id(
     """Return metadata for a specific agent by ID."""
     trace_id = getattr(request.state, "trace_id", "unknown")
     try:
-        from api.shared_handlers import AGENTS
+        from api.shared_handlers import get_agents_catalog
 
         # Find agent by ID
         agent = None
-        for a in AGENTS:
+        for a in get_agents_catalog():
             if a["id"] == agent_id:
                 agent = a
                 break

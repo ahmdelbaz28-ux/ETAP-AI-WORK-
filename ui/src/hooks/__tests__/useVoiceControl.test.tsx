@@ -557,6 +557,9 @@ describe("useVoiceControl - Unit Tests", () => {
         // Path 2: Voice EMERGENCY_STOP command via useVoiceControl -> same store action
         resetState();
         let recInstance: { onresult: ((e: unknown) => void) | null } = { onresult: null };
+        const captureRecInstance = (instance: { onresult: ((e: unknown) => void) | null }) => {
+          recInstance = instance;
+        };
         class VoiceStopSpeechRec {
           continuous = false;
           interimResults = true;
@@ -569,7 +572,7 @@ describe("useVoiceControl - Unit Tests", () => {
           stop = vi.fn();
           abort = vi.fn();
           constructor() {
-            recInstance = this;
+            captureRecInstance(this);
           }
         }
         (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = VoiceStopSpeechRec;

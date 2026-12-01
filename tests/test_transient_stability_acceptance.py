@@ -79,8 +79,9 @@ def test_transient_stability_rejected_when_empty_parameters(stability_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_transient_stability_rejected_when_system_missing():
+def test_transient_stability_rejected_when_system_missing(monkeypatch):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    monkeypatch.setenv("FEATURE_FLAG_TRANSIENT_STABILITY", "true")
     executor = StudyExecutor(cache=None)
     params = {
         "analysis_type": "critical_clearing_time",
