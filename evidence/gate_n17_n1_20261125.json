@@ -1,0 +1,14 @@
+{
+  "round": 17,
+  "gate": "N1_REMEDIATION",
+  "branch": "feature/security-r15-gate-n1",
+  "date": "2026-11-25",
+  "tasks": ["T-A1", "T-A5.2"],
+  "pytest_command": "C:\\Users\\EWS-01\\Desktop\\etap\\.venv-fix\\Scripts\\python.exe -m pytest tests/test_gate_n1_security.py -v --tb=short",
+  "pytest_result": "17 passed in 69.28s (0:01:09)",
+  "ci_anti_greenwash_guard": "PASS (0 greenwashing violations detected)",
+  "production_caller_grep": "agent_executor.py:563 _PLAN_IDEMPOTENCY_STORE.get_or_record(",
+  "open_operational_items": [
+    "Literal IP pinning in etap_rest.py works directly for internal http; https targets require an SNI-aware SSL context (future operational enhancement)."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "test_suite": "section_5_real_postgresql_persistence",
+  "timestamp": 1793798551.951886,
+  "execution_timestamp_iso": "2026-11-04T13:22:31.951886+00:00",
+  "runtime_candidate_sha": "1acfbf6ee650ec3842d627e4acdc7941f53c3f05",
+  "project_ref": "guunodspzhcxpmdwwyjv",
+  "target_origin": "https://bazahmedux-ahmedetap.hf.space",
+  "database_engine": "postgresql",
+  "migration_head": "019_hash_invitation_tokens",
+  "live_alembic_revision": "019_hash_invitation_tokens",
+  "readyz_checks": {
+    "python": true,
+    "imports": true,
+    "db": "ok (postgresql)",
+    "project_ref": "guunodspzhcxpmdwwyjv",
+    "redis": "not_configured_single_replica",
+    "schema_version": "019_hash_invitation_tokens",
+    "schema_head": "019_hash_invitation_tokens",
+    "db_migration_revision": "019_hash_invitation_tokens",
+    "feature_flags": "initialized"
+  },
+  "invitation_token_secrecy": {
+    "endpoint": "/api/v1/auth/invites",
+    "plaintext_token_disclosed": false,
+    "token_preview_hash_enforced": true,
+    "sample_record_fields": [
+      "created_at",
+      "email",
+      "expires_at",
+      "id",
+      "role",
+      "tenant_id",
+      "token_preview",
+      "used_at"
+    ],
+    "total_invitations_audited": 24
+  },
+  "policy_gated_rejections": {
+    "scada": 403,
+    "digital_twin": 403,
+    "etap_gui": 403,
+    "generative_design": 403,
+    "ahmed_etap_orchestration": 403
+  },
+  "production_isolation": {
+    "production_supabase_ref": "kuqwgxzkscqqftcrcuqe",
+    "production_accessed": false,
+    "staging_only_boundary_enforced": true
+  },
+  "verdict": "PASS"
+}

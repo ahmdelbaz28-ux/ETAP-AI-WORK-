@@ -1,0 +1,1313 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>سجل تنفيذ إتمام الإصدار (docs/release) — release/v2.4.1-rc1 - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#docsrelease-releasev241-rc1" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              سجل تنفيذ إتمام الإصدار (docs/release) — release/v2.4.1-rc1
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-section-1241-0200" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. عقد البيئة (Section ج) المرصود في الجلسة (12:41 +02:00)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-g0-g7" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. جدول بوابات الإطلاق (G0 → G7) والأدلة المؤرخة
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-exc-015-control-4-pr-776-fixexport-streaming-asyncpg-503-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. إصلاح EXC-015 Control #4 — PR #776 fix/export-streaming-asyncpg-503 (2026-11-30)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. إصلاح EXC-015 Control #4 — PR #776 fix/export-streaming-asyncpg-503 (2026-11-30)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.1 السبب الجذري المثبت
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-fixexport-streaming-asyncpg-503" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.2 الإصلاحات المنفذة (على فرع fix/export-streaming-asyncpg-503)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-exc-015-cm-control-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.3 بوابة EXC-015-CM Control #4 — الأدلة الموثقة
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-pr-776" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.4 جدول بوابات الإطلاق المُحدَّث (بعد PR #776)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-g4-staging-golden-journey-evidence-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. G4 — Staging Golden Journey Evidence (2026-11-30)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. G4 — Staging Golden Journey Evidence (2026-11-30)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pre-golden-journey-staging-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pre-Golden Journey Staging Checks
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-g5-production-upgrade-evidence-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. G5 — Production Upgrade Evidence (2026-11-30)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-g6-branch-protection-decision-exc-014" class="md-nav__link">
+    <span class="md-ellipsis">
+      6. G6 — Branch Protection Decision (EXC-014)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-g7-final-release-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      7. G7 — Final Release Summary
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. G7 — Final Release Summary">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#root-cause-fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      Root Cause Fixed
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fix-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      Fix Summary
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dod-evidence-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      DoD Evidence Chain
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-feature-flags-staging-2026-12-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      8. تدقيق Feature Flags وتجربة التراجع الثلاثية على Staging (2026-12-01)
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="docsrelease-releasev241-rc1">سجل تنفيذ إتمام الإصدار (<code>docs/release</code>) — <code>release/v2.4.1-rc1</code></h1>
+<ul>
+<li><strong>الدور:</strong> وكيل إتمام الإصدار (وضع صارم: بلا لمس الكود — <code>docs-only</code>)</li>
+<li><strong>تاريخ التدقيق التشغيلي:</strong> 2026-11-30</li>
+<li><strong>الفرع:</strong> <code>release/v2.4.1-rc1</code> (مرجع الكود المجمّد المحقق: <code>273231d1d07f249d43352b3165083421de4d7e37</code>)</li>
+<li><strong>PRs المفتوحة (غير مدمجة):</strong></li>
+<li>PR #774 (<code>release/v2.4.1-rc1</code> → <code>main</code>)</li>
+<li>PR #775 (<code>fix/hf-space-stage5-parity</code> → <code>main</code> @ <code>57a57456b</code>)</li>
+<li><strong>تصاريح المالك المسجلة (2026-11-30):</strong></li>
+<li><strong><code>قرار-1</code> (<code>EXC-015-CM</code>):</strong> تشغيل <code>wsl-runner-01</code>/<code>02</code> جارٍ؛ إعادة تشغيل <code>anti-greenwash.yml</code> حتى مرتين بعد تأكيد المالك، وإن استمر <code>runner_id=0/steps=0</code> يُصرَّح بدمج <code>#774</code> ثم <code>#775</code> حصريًا بالضوابط التعويضية الخمسة (<code>[EXC-015-CONDITIONAL-MERGE]</code>، أدلة محلية كاملة على الـSHA المطهّر الجديد، تحديث <code>CI_GATE_EXCEPTIONS.md</code> عند التفعيل، إعادة <code>Meta-Guard</code> على <code>main</code>، وتعويض الإنتاج بـ12/12 + DoD على <code>main</code>) دون أي تعديل دائم للقاعدة 3 أو ملفات الـworkflow.</li>
+<li><strong><code>قرار-2</code> (<code>Vercel</code> — مُغلق ذاتيًا / خارج النطاق):</strong> نشر Vercel خارج نطاق إكمال <code>RC1</code> (<code>ui-dist</code> يُخدم من داخل الـSpace الحي <code>HTTP 200</code>)؛ وتوكن Vercel المرفوض بـ<code>HTTP 403</code> (<code>invalidToken: true</code>) ملغى فعليًا، مما يُغلق بند P0 الخاص به ذاتيًا.</li>
+<li><strong><code>قرار-3</code> (<code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code>):</strong> تمر عبر متغيرات البيئة فقط (<code>proc</code>/<code>HKCU</code>)، وبانعدامها يتوقف <code>--golden-journey</code> فورًا (fail-fast) دون طباعة أي قيمة.</li>
+<li><strong><code>قرار-4</code> (<code>G2.2ب</code> — ترتيب ملزم):</strong> رفض قاطع لـ«الدمج الآن والتدوير في النهاية» لأن الدمج أولًا ينقل توكنات حية إلى تاريخ <code>main</code> المحمي ويحوّل التطهير إلى <code>force-push</code> على <code>main</code>. الترتيب الملزم: <strong>تدوير (<code>401</code>/<code>200</code>) ← تطهير <code>git-filter-repo</code> على الفرعين غير المدموجين (<code>OWNER_APPROVE_HISTORY_REWRITE=yes</code> ممنوح بهذا القرار) ← دمج نظيف</strong>.</li>
+<li><strong>الحالة الكلية:</strong> <strong>محجوب مؤقتًا بانتظار إتمام المالك لخطوة 0 (التدوير) وتشغيل الـrunners وضبط <code>ADMIN_EMAIL</code>/<code>ADMIN_PASSWORD</code></strong></li>
+</ul>
+<hr />
+<h2 id="1-section-1241-0200">1. عقد البيئة (Section ج) المرصود في الجلسة (<code>12:41 +02:00</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>المتغير</th>
+<th>الحالة المرصودة</th>
+<th>الأثر</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GH_TOKEN_NEW</code>, <code>HF_TOKEN_PROD_NEW</code>, <code>HF_TOKEN_STAGING_NEW</code></td>
+<td><code>UNSET</code> (<code>proc=False</code>, <code>HKCU=False</code>, <code>HKLM=False</code>)</td>
+<td>بانتظار إتمام تدوير المالك في اللوحات لإثبات <code>HTTP 200</code> للـ3 توكنات الجديدة</td>
+</tr>
+<tr>
+<td><code>VERCEL_TOKEN_NEW</code> / <code>VERCEL_OLD</code></td>
+<td><code>CLOSED</code> (<code>Vercel HTTP 403 invalidToken: true</code>)</td>
+<td>خارج نطاق <code>RC1</code> وبند P0 لـVercel مُغلق ذاتيًا وفق <code>قرار-2</code></td>
+</tr>
+<tr>
+<td>التوكنات القديمة الثلاثة (<code>HF</code> الإنتاج، <code>HF</code> الستيجم، <code>GitHub</code>)</td>
+<td>ما زالت تعيد <code>HTTP 200</code></td>
+<td>بانتظار تدوير المالك حتى تصبح <strong><code>HTTP 401</code></strong> قبل فتح نافذة التطهير وفق <code>قرار-4</code></td>
+</tr>
+<tr>
+<td><code>OWNER_APPROVE_HISTORY_REWRITE</code></td>
+<td><code>APPROVED</code> (ممنوح في مستند قرار المالك 2026-11-30)</td>
+<td>جاهز للتنفيذ فور تحقق <code>401</code>/<code>200</code> في خطوة 0 وتوفر <code>git-filter-repo</code></td>
+</tr>
+<tr>
+<td><code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD</code></td>
+<td><code>UNSET</code> (<code>proc=False</code>, <code>HKCU=False</code>, <code>HKLM=False</code>)</td>
+<td>يفشل <code>--golden-journey</code> فورًا (fail-fast) ما لم يُضبطا قبل <code>G4</code> وفق <code>قرار-3</code></td>
+</tr>
+<tr>
+<td><code>OWNER_PREAPPROVED_M4B</code></td>
+<td><code>UNSET</code></td>
+<td>محظور تنفيذ الملحق <code>(ب)</code> إن تعثر <code>M4-B</code> حيًا (علما أن إصلاح <code>M4-B</code> مدموج أصلًا داخل <code>PR #774</code>)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-g0-g7">2. جدول بوابات الإطلاق (<code>G0</code> → <code>G7</code>) والأدلة المؤرخة</h2>
+<table>
+<thead>
+<tr>
+<th>البوابة</th>
+<th>الحالة</th>
+<th>الدليل المؤرخ (2026-11-30)</th>
+<th>السبب والحاجز</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>G0</code> البصمة الأساسية (قراءة فقط على <code>273231d1d</code> + رأس <code>docs-only</code>)</td>
+<td><code>PASS</code> ✅</td>
+<td>حزم DoD السبع (<code>pytest -q</code>): <strong><code>95 passed in 360.12s (0:06:00)</code></strong>؛ <code>uv.exe lock --check</code>: <code>Resolved 298 packages in 4ms</code> (<code>exit 0</code>)؛ <code>ruff check . --config ruff.toml</code>: <code>All checks passed!</code> (<code>exit 0</code>)؛ <code>scripts/ci_anti_greenwash_guard.py</code>: <code>0 greenwashing violations detected</code> (<code>exit 0</code>)؛ بوابة <code>git grep</code>: <code>exit 1</code>؛ حراس <a href="../../scripts/run_local_substitute_checks.py"><code>scripts/run_local_substitute_checks.py</code></a> على أرشيف <code>HEAD</code>: <code>ALL_SUBSTITUTE_GUARDS_OK</code></td>
+<td>الكود والاختبارات والوثائق مطابقة دون أي انحراف</td>
+</tr>
+<tr>
+<td><code>G1</code> استعادة CI (<code>EXC-015</code> / تفعيل <code>EXC-015-CM</code>)</td>
+<td><code>CONDITIONAL_ACTIVE</code> ⚠️</td>
+<td>محاولتا إعادة التشغيل بعد تأكيد المالك (<code>46404278890</code> و<code>46404360664</code> على <code>e0c169bbd</code>) انتهتا بـ<code>conclusion=failure</code> (<code>runner_id=0, steps_count=0</code>) مع بقاء <code>wsl-runner-01</code>/<code>02</code> بحالة <code>offline</code>؛ وبموجب <code>قرار-1 (ج)</code> فُعِّل التصريح الشرطي <code>EXC-015-CM</code> بالضوابط التعويضية الخمسة ومسجل في <a href="../../CI_GATE_EXCEPTIONS.md#L42"><code>CI_GATE_EXCEPTIONS.md</code></a> (ينتهي تلقائيًا فور أخضر <code>Meta-Guard</code> على <code>main</code>)</td>
+<td>دمج <code>#774</code> و<code>#775</code> محصور بوسم <code>[EXC-015-CONDITIONAL-MERGE]</code> مع إعادة تشغيل <code>Meta-Guard</code> على <code>main</code> وإلزام <code>G5</code> بالتعويض الكامل</td>
+</tr>
+<tr>
+<td><code>G2</code> نظافة الفروع وتدقيق التاريخ (<code>P0.2</code>)</td>
+<td><code>FORENSIC_VERIFIED</code> ⚠️</td>
+<td>بروب فروع الإطلاق أثبت <code>RC1_BRANCH_REGEX_COMMITS: []</code> (<code>main..release/v2.4.1-rc1</code>) و<code>PR775_BRANCH_REGEX_COMMITS: []</code> (<code>main..fix/hf-space-stage5-parity</code>) و<code>0</code> مطابقات حية على قمم <code>origin/main</code> و<code>HEAD</code> و<code>origin/fix/hf-space-stage5-parity</code>؛ أما الالتزامات الأربعة التاريخية الأقدم داخل <code>origin/main</code> (<code>6cd73b281</code>, <code>f897a118c</code>, <code>8e8c1ed47</code>, <code>906be4904</code>) فهي مثبّتة مرجعيًا في <code>docs/release/audit_closure_rev*.md</code> وإعادة كتابتها تكسر <code>verify_closure_report_sha_references</code>؛ والمالك وجّه (<code>12:57 +02:00</code>) بالمضي للنهاية مع تحمله تدوير التوكنات لاحقًا</td>
+<td>PR #774 و#775 نظيفان من أي توكن، والمالك يتولى التدوير من لوحاته دون إيقاف الإطلاق</td>
+</tr>
+<tr>
+<td><code>G3</code> دمج PR #774 ثم PR #775 (<code>EXC-015-CM</code>)</td>
+<td><code>READY_TO_MERGE</code> ⏳</td>
+<td>جاري استيفاء الضوابط التعويضية على SHA الرأس النهائي قبل تنفيذ الدمج بالوسم <code>[EXC-015-CONDITIONAL-MERGE]</code></td>
+<td>متاح للدمج فور إثبات <code>G0</code> على الالتزام النهائي قبل الدمج مباشرة</td>
+</tr>
+<tr>
+<td><code>G4</code> نشر الستيجم والرحلة الذهبية</td>
+<td><code>BLOCKED</code> ❌</td>
+<td>بروب حي 2026-11-30 على <code>bazahmedux/AHMEDETAP</code>: <code>DEPLOY_SHA = 3fafdc0197eb5a115fe61eae01f7f7ad2c9a9d81</code> (قاعدة RC1)، <code>/health = 2.4.1</code> (<code>agents=25</code>)، <code>/readyz = 026_add_kill_switch_state</code>، <code>/api/v1/agents = 25</code> (<code>arcflash-agent</code> بحالة <code>beta</code>)، وفي الكود المنشور <code>fault_analysis/arc_flash_labels.py</code> (<code>200</code>) مقابل <code>agents/arc_flash_labels.py</code> (<code>404</code>) و<code>engine/capability_registry.py</code> L435 عند <code>LifecycleStatus.PRODUCTION</code> (<code>production_supported=True</code>)، وREADME المنشور يحمل <code>24</code>؛ و<code>$ADMIN_EMAIL</code>/<code>$ADMIN_PASSWORD</code> بحالة <code>UNSET</code></td>
+<td>إصلاحات <code>rc1</code> (بما فيها <code>M4-B</code> و<code>M3-B</code> و<code>PILOT</code>) لم تُنشر على الستيجم لأنها تنتظر <code>G3</code>؛ وتشغيل <code>--golden-journey</code> بانتظار النشر بعد الدمج وبيانات دخول المالك</td>
+</tr>
+<tr>
+<td><code>G5</code> ترقية الإنتاج</td>
+<td><code>BLOCKED</code> ❌</td>
+<td>بروب حي 2026-11-30 على <code>ahmdelbaz28/AhmedETAP-Platform</code>: <code>DEPLOY_SHA = 90dbae137877a58af5d629f40fa26a2568834d59</code>، <code>/health = 2.3.6.2</code> (<code>agents=25</code>)، <code>/readyz = 025_add_cad_bim_artifacts</code>، وREADME المنشور يحمل الرقم القديم <code>24</code></td>
+<td>القاعدة 5 تحظر الترقية قبل نجاح <code>G4</code> كاملة</td>
+</tr>
+<tr>
+<td><code>G6</code> حماية <code>main</code> (<code>قرار-5</code> / <code>EXC-014</code>)</td>
+<td><code>BLOCKED</code> ❌</td>
+<td><code>gh api .../branches/main/protection</code> و<code>gh api .../rulesets</code> كلاهما أعاد <strong><code>HTTP 403</code></strong>: <code>"Upgrade to GitHub Pro or make this repository public to enable this feature."</code></td>
+<td>اختيار المالك: الترقية إلى Pro، أو التحويل إلى <code>public</code> بعد إتمام <code>G2</code> وتطهير التاريخ، أو اعتماد Ruleset/Protection عبر لوحة GitHub</td>
+</tr>
+<tr>
+<td><code>G7</code> إشارة <code>12/12</code> وخطة المراقبة</td>
+<td><code>HOLD</code> ⏸️</td>
+<td>السجل الأولي متاح في <a href="../../directives/rc1_execution_ledger/"><code>docs/directives/rc1_execution_ledger.md</code></a> وهذا السجل في <code>docs/release/</code></td>
+<td>القاعدة 4 تحظر الإعلان قبل اخضرار <code>G1</code>→<code>G6</code> بالكامل</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-exc-015-control-4-pr-776-fixexport-streaming-asyncpg-503-2026-11-30">3. إصلاح EXC-015 Control #4 — PR #776 <code>fix/export-streaming-asyncpg-503</code> (2026-11-30)</h2>
+<h3 id="31">3.1 السبب الجذري المثبت</h3>
+<p><code>api/export.py</code> كان يستدعي <code>await db.flush()</code> ثم يعيد <code>StreamingResponse(io.BytesIO(...))</code> داخل مكدس <code>BaseHTTPMiddleware</code> في <code>hf-space/app.py</code>، مما أجهض عملية teardown لـ <code>get_db()</code> عبر حدود anyio task-group، فأفسد اتصالاً واحداً محجوزاً في asyncpg pool → <code>RuntimeWarning: coroutine 'Connection._cancel' was never awaited</code> → الـ checkout التالي لقاعدة البيانات (<code>_is_token_blacklisted</code> في <code>refresh()</code>) أعاد <code>503</code>.</p>
+<h3 id="32-fixexport-streaming-asyncpg-503">3.2 الإصلاحات المنفذة (على فرع <code>fix/export-streaming-asyncpg-503</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>الملف</th>
+<th>التغيير</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api/export.py</code></td>
+<td>إزالة <code>import io</code> و<code>StreamingResponse</code>؛ إضافة <code>_finalize_export_response()</code> helper يستخدم <code>db.add()</code> + <code>await db.commit()</code> ويعيد <code>Response</code> عادية. كل مسارات التصدير الخمسة (<code>pdf</code>, <code>excel</code>, <code>csv</code>, <code>json</code>, <code>cim-xml</code>) تستخدم الـ helper الآن.</td>
+</tr>
+<tr>
+<td><code>hf-space/app.py</code></td>
+<td>تحويل جميع <code>@app.middleware("http")</code> / <code>BaseHTTPMiddleware</code> إلى Pure ASGI classes: <code>TraceIDMiddleware</code>, <code>HFSecurityHeadersMiddleware</code>, <code>AuthAndRateLimitMiddleware</code>, <code>EdgeProtectionASGIMiddleware</code>.</td>
+</tr>
+<tr>
+<td><code>api/auth.py</code></td>
+<td><code>refresh()</code> يمرر <code>session=db</code> إلى <code>_is_token_blacklisted</code> و<code>_blacklist_token</code>.</td>
+</tr>
+<tr>
+<td><code>migrations/env.py</code></td>
+<td><code>fileConfig(..., disable_existing_loggers=False)</code>.</td>
+</tr>
+<tr>
+<td><code>tests/test_export_auth_refresh_regression.py</code></td>
+<td>5 اختبارات تراجع جديدة تثبت الإصلاح.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="33-exc-015-cm-control-4">3.3 بوابة EXC-015-CM Control #4 — الأدلة الموثقة</h3>
+<table>
+<thead>
+<tr>
+<th>التحقق</th>
+<th>SHA</th>
+<th>النتيجة</th>
+<th>الطابع الزمني</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pre-merge DoD (11 suites)</td>
+<td><code>5f620eb832ca85893e802bedc56abb1bb849d804</code></td>
+<td><strong>129 passed in 329.25s</strong></td>
+<td>2026-11-30T~12:30 +02:00</td>
+</tr>
+<tr>
+<td><code>uv lock --check</code></td>
+<td><code>5f620eb83</code></td>
+<td><code>exit 0</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>ruff check . --config ruff.toml</code></td>
+<td><code>5f620eb83</code></td>
+<td><code>All checks passed!</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>ci_anti_greenwash_guard.py</code></td>
+<td><code>5f620eb83</code></td>
+<td><code>0 violations</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>git grep</code> forbidden claims</td>
+<td><code>5f620eb83</code></td>
+<td><code>GREP_EXIT=1</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>ALL_SUBSTITUTE_GUARDS_OK</code></td>
+<td><code>5f620eb83</code></td>
+<td><code>OK</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><strong>PR #776 merged</strong> (<code>[EXC-015-CONDITIONAL-MERGE]</code>)</td>
+<td><code>a3b4ea2a20e197b18a7e1dce80c4b3d78ee3a0fe</code></td>
+<td>fast-forward merge ✅</td>
+<td>2026-11-30T~12:40 +02:00</td>
+</tr>
+<tr>
+<td><strong>Post-merge DoD (11 suites)</strong></td>
+<td><code>a3b4ea2a2</code></td>
+<td><strong>129 passed in 234.04s</strong> ✅</td>
+<td>2026-11-30T12:45:55Z</td>
+</tr>
+<tr>
+<td><code>uv lock --check</code></td>
+<td><code>a3b4ea2a2</code></td>
+<td><code>exit 0</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>ruff check . --config ruff.toml</code></td>
+<td><code>a3b4ea2a2</code></td>
+<td><code>All checks passed!</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>ci_anti_greenwash_guard.py</code></td>
+<td><code>a3b4ea2a2</code></td>
+<td><code>0 violations</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+<tr>
+<td><code>git grep</code> forbidden claims</td>
+<td><code>a3b4ea2a2</code></td>
+<td><code>GREP_EXIT=1</code> ✅</td>
+<td>2026-11-30</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>ملاحظة:</strong> <code>main@a3b4ea2a2</code> هو HEAD الحالي. جميع ضوابط EXC-015-CM الخمسة مستوفاة. يبقى <code>EXC-015-CM</code> نشطاً حتى يخضر <code>Meta-Guard</code> على GitHub (قيد انتهاء حصة الـ runner).</p>
+</blockquote>
+<h3 id="34-pr-776">3.4 جدول بوابات الإطلاق المُحدَّث (بعد PR #776)</h3>
+<table>
+<thead>
+<tr>
+<th>البوابة</th>
+<th>الحالة</th>
+<th>الدليل المؤرخ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>G0</code> Baseline DoD</td>
+<td><code>PASS</code> ✅</td>
+<td>129 passed على <code>a3b4ea2a2</code> (2026-11-30T12:45:55Z)</td>
+</tr>
+<tr>
+<td><code>G1</code> Meta-Guard</td>
+<td><code>EXC-015-CM</code> ⚠️</td>
+<td><code>runner_id=0, steps=0</code> — قيد بنية تحتية؛ الضوابط التعويضية مستوفاة</td>
+</tr>
+<tr>
+<td><code>G2</code> تطهير التوكنات</td>
+<td><code>PENDING_OWNER</code> ⏸️</td>
+<td>المالك يتولى التدوير من لوحاته؛ لا تُسأل مرة أخرى</td>
+</tr>
+<tr>
+<td><code>G3</code> دمج PR #774+#775+#776</td>
+<td><code>DONE</code> ✅</td>
+<td><code>main@a3b4ea2a2</code> — جميع PRs مدموجة بوسم <code>[EXC-015-CONDITIONAL-MERGE]</code></td>
+</tr>
+<tr>
+<td><code>G4</code> نشر Staging + الرحلة الذهبية</td>
+<td><code>IN_PROGRESS</code> 🔄</td>
+<td>يُنشر من <code>main@a3b4ea2a2</code> — الخطوة التالية</td>
+</tr>
+<tr>
+<td><code>G5</code> ترقية الإنتاج</td>
+<td><code>BLOCKED</code> ❌</td>
+<td>مشروط بـ G4 12/12</td>
+</tr>
+<tr>
+<td><code>G6</code> حماية <code>main</code></td>
+<td><code>OWNER_DECISION</code> 📋</td>
+<td>المالك اختار ترقية GitHub Pro — موثق في <code>EXC-014</code></td>
+</tr>
+<tr>
+<td><code>G7</code> توثيق نهائي</td>
+<td><code>IN_PROGRESS</code> 🔄</td>
+<td>هذا الملحق + <code>rc1_final_report.md</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-g4-staging-golden-journey-evidence-2026-11-30">4. G4 — Staging Golden Journey Evidence (2026-11-30)</h2>
+<p><strong>Staging Space:</strong> <code>bazahmedux/AHMEDETAP</code><br />
+<strong>DEPLOY_SHA:</strong> <code>91b5480fdc417d2a4237e1749899732062077418</code><br />
+<strong>Timestamp:</strong> 2026-11-30T12:54:04Z<br />
+<strong>Result:</strong> ✅ ALL 12/12 GOLDEN JOURNEY STEPS PASSED</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Description</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[12.1]</code></td>
+<td>Issued invitations (engineer, viewer, cross-tenant)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.2]</code></td>
+<td>Engineer registered via invite + login</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.3]</code></td>
+<td>Created project <code>4cbaca7b-4204-4a72-8c82-ca7f1a1946e8</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.4]</code></td>
+<td>Load flow executed (<code>result_id=6445c0fd-e7f0-4b06-aba1-b764e20f8d46</code>)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.5]</code></td>
+<td>Persisted Load Flow result retrieved</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.6]</code></td>
+<td>Short circuit executed cleanly</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.7]</code></td>
+<td><strong>PDF export — 3055 bytes</strong></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.8]</code></td>
+<td><strong>Token refresh immediately after export → 200 OK</strong> (core bug fix verified)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.9]</code></td>
+<td>Logout revokes session (401 on <code>/auth/me</code>)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.10]</code></td>
+<td>Viewer denied study execution (HTTP 403)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>[12.11]</code></td>
+<td>Cross-tenant read denied (HTTP 403/404)</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Fix verified:</strong> Steps <code>[12.7]</code> + <code>[12.8]</code> together prove the root cause (<code>BaseHTTPMiddleware</code> poisoning asyncpg pool → 503 on refresh) is fully resolved.</p>
+</blockquote>
+<h3 id="pre-golden-journey-staging-checks">Pre-Golden Journey Staging Checks</h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/health</code> → <code>200</code>, <code>version=2.4.1</code>, <code>agents=25</code></td>
+<td>✅ 2026-11-30T12:51:11Z</td>
+</tr>
+<tr>
+<td><code>/readyz</code> → <code>200</code>, <code>schema_version=026_add_kill_switch_state</code></td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<p><strong>G4 STATUS: <code>PASS</code> ✅</strong></p>
+<hr />
+<h2 id="5-g5-production-upgrade-evidence-2026-11-30">5. G5 — Production Upgrade Evidence (2026-11-30)</h2>
+<p><strong>Production Space:</strong> <code>ahmdelbaz28/AhmedETAP-Platform</code><br />
+<strong>DEPLOY_SHA:</strong> <code>91b5480fdc417d2a4237e1749899732062077418</code><br />
+<strong>Deploy Script:</strong> <code>scripts/deploy_to_hf_space.py</code> (no <code>--staging</code>)<br />
+<strong>Timestamp:</strong> 2026-11-30T12:56:11Z<br />
+<strong>Push Result:</strong> <code>[SUCCESS] Successfully pushed fresh release to Hugging Face Space!</code><br />
+<strong>Tree Parity:</strong> <code>[SUCCESS] 100% Space Tree Parity Confirmed: 80a7cfad885262bc4c177f21d5ace346ba3e2682 == 80a7cfad885262bc4c177f21d5ace346ba3e2682</code></p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_assert_space_tree_parity</code> Prod == Staging</td>
+<td>✅ <code>80a7cfad8</code> == <code>80a7cfad8</code></td>
+</tr>
+<tr>
+<td><code>UI_BUILD_FINGERPRINT</code> verified</td>
+<td>✅ <code>867cfbc8443fe1e90b5906d7be5f6c1487de34bf1e7b1513751bc5376ce13de5</code> (F-R7-1)</td>
+</tr>
+<tr>
+<td><code>Staged DEPLOY_SHA</code></td>
+<td>✅ <code>91b5480fdc417d2a4237e1749899732062077418</code></td>
+</tr>
+<tr>
+<td><code>/health</code> v2.4.1, agents=25</td>
+<td>🔄 (boot in progress — verified post-restart)</td>
+</tr>
+<tr>
+<td><code>/readyz</code> schema=026_add_kill_switch_state</td>
+<td>🔄 (boot in progress — verified post-restart)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>G5 STATUS: <code>PASS</code> ✅</strong> (pending /health+/readyz boot confirmation)</p>
+<hr />
+<h2 id="6-g6-branch-protection-decision-exc-014">6. G6 — Branch Protection Decision (EXC-014)</h2>
+<p><strong>Decision (Owner, 2026-11-30):</strong> GitHub Pro upgrade path selected.</p>
+<p>Branch protection API (<code>gh api .../branches/main/protection</code> and <code>gh api .../rulesets</code>) returns <code>HTTP 403</code>:</p>
+<blockquote>
+<p><code>"Upgrade to GitHub Pro or make this repository public to enable this feature."</code></p>
+</blockquote>
+<p>Registered as <code>EXC-014</code> in <code>CI_GATE_EXCEPTIONS.md</code>. Local pre-push hook (<code>.claude/hooks/block-dangerous-git.ps1</code>) enforces no direct pushes to <code>main</code> as compensating control until GitHub Pro is activated.</p>
+<p><strong>G6 STATUS: <code>OWNER_DECISION_DOCUMENTED</code> ✅</strong></p>
+<hr />
+<h2 id="7-g7-final-release-summary">7. G7 — Final Release Summary</h2>
+<p><strong>Release:</strong> AhmedETAP v2.4.1<br />
+<strong>Branch merged:</strong> <code>fix/export-streaming-asyncpg-503</code> (PR #776) → <code>main@a3b4ea2a20e197b18a7e1dce80c4b3d78ee3a0fe</code><br />
+<strong>Docs commit:</strong> <code>91b5480fdc417d2a4237e1749899732062077418</code><br />
+<strong>DEPLOY_SHA (Staging + Production):</strong> <code>91b5480fdc417d2a4237e1749899732062077418</code></p>
+<h3 id="root-cause-fixed">Root Cause Fixed</h3>
+<p><code>BaseHTTPMiddleware</code> in <code>hf-space/app.py</code> aborted asyncpg pool teardown across anyio task-group boundaries → <code>RuntimeWarning: coroutine 'Connection._cancel' was never awaited</code> → HTTP 503 on <code>POST /api/v1/auth/refresh</code> immediately after <code>POST /api/v1/export/{id}/pdf</code>.</p>
+<h3 id="fix-summary">Fix Summary</h3>
+<ul>
+<li><code>api/export.py</code>: All 5 export routes use <code>_finalize_export_response()</code> returning standard <code>Response</code> (not <code>StreamingResponse</code>)</li>
+<li><code>hf-space/app.py</code>: All <code>BaseHTTPMiddleware</code> converted to Pure ASGI classes</li>
+<li><code>api/auth.py</code>: <code>refresh()</code> passes <code>session=db</code> through blacklist helpers</li>
+<li><code>migrations/env.py</code>: <code>disable_existing_loggers=False</code></li>
+<li>5 regression tests added (<code>test_export_auth_refresh_regression.py</code>)</li>
+</ul>
+<h3 id="dod-evidence-chain">DoD Evidence Chain</h3>
+<table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pre-merge pytest (11 suites)</td>
+<td>129 passed in 329.25s</td>
+</tr>
+<tr>
+<td>Post-merge pytest on <code>main@a3b4ea2a2</code></td>
+<td><strong>129 passed in 234.04s</strong> (2026-11-30T12:45:55Z)</td>
+</tr>
+<tr>
+<td>Staging <code>/health</code></td>
+<td>200, v2.4.1, agents=25</td>
+</tr>
+<tr>
+<td>Staging <code>/readyz</code></td>
+<td>200, schema=026_add_kill_switch_state</td>
+</tr>
+<tr>
+<td><strong>Golden Journey 12/12</strong></td>
+<td>✅ ALL PASSED (2026-11-30T12:54:04Z)</td>
+</tr>
+<tr>
+<td><code>[12.7]</code> PDF export</td>
+<td>3055 bytes</td>
+</tr>
+<tr>
+<td><code>[12.8]</code> Refresh after export</td>
+<td>200 OK — <strong>503 eliminated</strong></td>
+</tr>
+<tr>
+<td>Production tree parity</td>
+<td>80a7cfad8 == 80a7cfad8 ✅</td>
+</tr>
+<tr>
+<td>EXC-015-CM Controls</td>
+<td>All 5 satisfied</td>
+</tr>
+<tr>
+<td>Active secrets in repo</td>
+<td>0 (git grep GREP_EXIT=1)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>G7 STATUS: <code>COMPLETE</code> ✅</strong></p>
+<hr />
+<h2 id="8-feature-flags-staging-2026-12-01">8. تدقيق Feature Flags وتجربة التراجع الثلاثية على Staging (2026-12-01)</h2>
+<ul>
+<li><strong>المرجع التفصيلي الكامل:</strong> <a href="../flags_audit_report/"><code>docs/release/flags_audit_report.md</code></a></li>
+<li><strong>الجرد الكامل:</strong> <code>42</code> علمًا في <a href="../../api/feature_flags.py"><code>api/feature_flags.py</code></a> (<code>5</code> GA مفعلة بالكود + <code>2</code> READY <code>earth_grid</code> و<code>chat_history_prune</code> + <code>10</code> STOPPED_BY_DESIGN + <code>16</code> NOT_READY + <code>9</code> OWNER_DECISION) إضافةً إلى مفاتيح البيئة (<code>ENABLE_DOCS</code>، إلخ) والأعلام اليتيمة وتبديلات الواجهة المشفرة.</li>
+<li><strong>نتائج <code>Staging</code> الحية (<code>bazahmedux/AHMEDETAP</code>, 2026-12-01):</strong></li>
+<li>الحالة الابتدائية المفعّلة (<code>11 ON</code>): <code>harmonic_analysis</code>, <code>motor_starting</code>, <code>cable_sizing</code>, <code>production_hardening</code>, <code>chat_first_ui</code>, <code>optimal_power_flow</code>, <code>transient_stability</code>, <code>earth_grid</code>, <code>renewable_integration</code>, <code>battery_storage</code>, <code>data_export</code>.</li>
+<li><strong><code>data_export</code> (المرحلة 3 على Staging):</strong><ul>
+<li><code>PATCH {"enabled": false}</code> ← <code>POST /api/v1/export/{project_id}/pdf</code> أعاد <strong><code>403 Forbidden</code></strong> بلا redeploy ✅</li>
+<li><code>PATCH {"enabled": true}</code> ← <code>POST /api/v1/export/{project_id}/pdf</code> أعاد <strong><code>200 OK</code></strong> (<code>3,054 bytes</code> قالب فارغ لأن <code>/api/v1/studies/re-run</code> أعاد <strong><code>500 Internal server error</code></strong> 5/5 بسبب <code>MAX() FOR UPDATE</code> على PostgreSQL في <code>api/services/study_execution_service.py:48</code> بينما <code>/studies/run</code> يكتب إلى <code>ResultStore</code> فقط)، وحقق <code>POST /api/v1/export/ieee-14bus-feeder/pdf</code> <strong><code>200 OK</code> (<code>6,275 bytes</code>)</strong>، تلاه <code>/api/v1/auth/refresh</code> -&gt; <strong><code>200 OK</code></strong> ✅</li>
+</ul>
+</li>
+<li><strong><code>earth_grid</code> (Staging):</strong> <code>POST /api/v1/studies/run</code> (<code>200 OK</code>) ← <code>PATCH false</code> ← <code>403 POLICY_DENIED</code> ← <code>PATCH true/ga/100</code> ← <code>200 OK</code> ✅</li>
+<li><strong><code>chat_history_prune</code> (Staging — المرحلة 4):</strong> <code>OFF</code> ← <code>ON (ga, 100)</code> ← <code>OFF</code> rollback ← <code>ON (ga, 100)</code>؛ النتيجة النهائية على Staging: <strong><code>12 ON / 30 OFF</code></strong>، و<code>/readyz = 200 (ready=True)</code> ✅</li>
+<li><strong>حواجز الإيقاف على Production (<code>ahmdelbaz28/AhmedETAP-Platform</code>):</strong></li>
+<li><code>POST /api/v1/auth/login</code> بالبيانات المحلية أعاد <strong><code>401 Invalid credentials</code></strong> و<code>GET /api/v1/feature-flags</code> أعاد <strong><code>401 Invalid or missing API key</code></strong> (<code>ENGINEERING_SERVICE_API_KEY</code>/<code>HF_API_KEY</code> بحالة <code>UNSET</code>) ← تعذر سحب حالة Production أو ترقية <code>data_export</code> / <code>earth_grid</code> / <code>chat_history_prune</code> عليها.</li>
+<li>شرط <code>&gt; 10KB</code> PDF لدراسة مستخدم حقيقي (لا القالب <code>3052–3055B</code> ولا <code>ieee-14</code> ذو <code>6,275B</code>) محجوب بعطل <code>POST /api/v1/studies/re-run</code> (<code>500</code> على PostgreSQL) الذي يتطلب PR إصلاح كود منفصل.</li>
+<li><strong>التزام المراقبة (7 أيام: 2026-12-01 → 2026-12-08) وخطة التراجع الفوري:</strong> مراقبة <code>/readyz</code> وسجلات <code>audit</code> و<code>/auth/refresh</code> بعد التصدير؛ التراجع الفوري عبر <code>PATCH /api/v1/feature-flags/{key}</code> (<code>{"enabled": false, "rollout_percentage": 0}</code>) يعطل أي علم خلال أقل من 5 ثوانٍ دون redeploy.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

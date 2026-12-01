@@ -1,0 +1,699 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Directive v2.0 — Delta Architecture & Execution Spec - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-directive-v20-delta-architecture-execution-spec" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Directive v2.0 — Delta Architecture &amp; Execution Spec
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-scope-non-duplication-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Scope &amp; Non-Duplication Policy
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Scope &amp; Non-Duplication Policy">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#summary-of-approved-deltas" class="md-nav__link">
+    <span class="md-ellipsis">
+      Summary of Approved Deltas
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-directive-v20-delta-architecture-execution-spec">AhmedETAP Directive v2.0 — Delta Architecture &amp; Execution Spec</h1>
+<blockquote>
+<p><strong>Date:</strong> 2026-11-29<br />
+<strong>Source Baseline:</strong> <code>c:\Users\EWS-01\Desktop\etap</code> (<code>VERSION = 2.4.1</code>, <code>HEAD = b012f2c2bd81dbef06e2afaecebd0510b53440aa</code> + completed v1 working tree deltas)<br />
+<strong>Owner Decisions Approved:</strong> <code>A1</code> (DEP-5 fail-closed ASR), <code>A2</code> (Delta-only scope), <code>A3</code> (Staged push/deploy + stop before Production for Maker-Checker approval)</p>
+</blockquote>
+<hr />
+<h2 id="1-scope-non-duplication-policy">1. Scope &amp; Non-Duplication Policy</h2>
+<p>Previous v1 execution (<code>docs/directives/EXECUTION_REPORT.md</code>, Gate G4 local) already implemented and verified <code>V-01</code>, <code>V-02</code> <em>(status endpoint only)</em>, <code>V-03</code>, <code>V-04</code>, <code>V-06</code>, <code>A-01</code>–<code>A-08</code>, <code>C-01</code>, <code>C-02</code> <em>(10/12 functions)</em>, and <code>C-03</code>. Directive v2.0 executes <strong>strictly the unimplemented deltas and corrections</strong>, preserving all prior work and enforcing Rule G3 (zero unrequested deletions).</p>
+<h3 id="summary-of-approved-deltas">Summary of Approved Deltas</h3>
+<ol>
+<li><strong>V-02 Residual Fix (<code>ui/src/store/chatStore.ts:1300</code>)</strong></li>
+<li>
+<p><code>activateEmergencyStop</code> still requests <code>"/admin/cua/kill-switch/activate"</code> instead of <code>"/api/v1/admin/cua/kill-switch/activate"</code>. Audit and prefix any unprefixed <code>/admin/cua/kill-switch*</code> calls in <code>ui/src/</code>.</p>
+</li>
+<li>
+<p><strong>Arabic/Gulf Voice Intelligence (<code>VG-01</code> .. <code>VG-05</code>) &amp; Safety/ASR (<code>V-05</code>, <code>V-07</code>, <code>V-08</code>)</strong></p>
+</li>
+<li><strong><code>VG-01</code> Shared Deterministic Normalization:</strong> Pair <code>engine/arabic_text.py</code> (Python) and <code>ui/src/lib/arabicText.ts</code> (TypeScript) implementing NFKC normalization, diacritic/tatweel removal, alef/taa-marbuta/alef-maksura unification, Arabic-Indic digit folding (<code>٠-٩</code> → <code>0-9</code>), and standalone word-boundary phrase matching (<code>contains_phrase</code> / <code>containsPhrase</code>). Parity tested on <code>&gt;= 15</code> edge cases.</li>
+<li><strong><code>VG-02</code> Single-Source Voice Lexicon:</strong> Canonical <code>config/voice_intents_lexicon.json</code> plus <code>scripts/generate_voice_lexicon.py</code> generating <code>ui/src/lib/voiceLexicon.ts</code>. Preserves 100% of existing <code>_STUDY_INTENT_RULES</code> and <code>ELECTRICAL_VOICE_COMMANDS</code> entries (<code>G3</code>), adds Gulf/MSA/English synonyms across 11 dialect tags plus explicit distractors, ranks by longest-match then lower ambiguity/priority (<code>EMERGENCY_STOP</code> lowest priority), and wires <code>engine/unified_chat_core.py:parse_chat_study_intent</code>.</li>
+<li><strong><code>VG-03</code> Server-Side ASR Contract (<code>DEP-5</code> Fail-Closed Default):</strong> Add <code>POST /api/v1/audio/transcribe</code> in <code>api/audio_routes.py</code> with <code>AUDIO_TRANSCRIBE_ENABLED=false</code> by default (returns HTTP <code>503</code> when disabled, <code>Rule G7</code> + <code>Decision A1</code>). When explicitly enabled by owner config, supports <code>openai_compatible</code> (<code>OPENAI_API_KEY</code> / BYOK) and <code>selfhosted</code> (<code>ASR_SELFHOSTED_URL</code>) backends in memory (zero disk persistence, <code>&lt;= 10 MB</code>, RBAC + <code>30/min</code> rate limit, <code>language="ar"</code> + domain <code>initial_prompt</code>, plus <code>normalize_arabic</code> + <code>parse_chat_study_intent</code> post-processing).</li>
+<li><strong><code>VG-04</code> Dynamic Dialect Selector &amp; Fallback:</strong> Replace hardcoded <code>ar-EG</code> in <code>ui/src/hooks/useVoiceControl.ts:resolveSpeechLocale</code> with <code>localStorage</code> (<code>etap_voice_dialect</code>, default <code>"auto"</code>) selector in <code>ui/src/pages/Settings.tsx</code>, ordered fallback chain (<code>selected -&gt; ar-SA -&gt; ar-EG -&gt; ar</code>), active dialect badge in the listening indicator, and full <code>ar.json</code>/<code>en.json</code> i18n keys.</li>
+<li><strong><code>VG-05</code> Offline Voice Gold Set Gate:</strong> <code>tests/fixtures/voice_gold_set.json</code> (<code>&gt;= 90</code> utterances across all intents &amp; 11 dialects + <code>&gt;= 15</code> negative distractors) enforced in both pytest and Vitest (<code>&gt;= 95%</code> overall accuracy, <code>&gt;= 90%</code> per dialect, <code>0</code> false <code>EMERGENCY_STOP</code> triggers, <code>&lt;= 2%</code> silent misroutes).</li>
+<li><strong><code>V-05</code> Confirmation &amp; Disambiguation:</strong> Wire <code>VG-01</code>/<code>VG-02</code> into <code>useVoiceControl.ts</code>; require explicit confirmation dialog before <code>activateEmergencyStop</code> on voice <code>EMERGENCY_STOP</code> unless the emergency phrase repeats <code>2x</code> within <code>&lt;= 10s</code>; display non-blocking toast when speech finishes without a match.</li>
+<li><strong><code>V-07</code> UI MediaRecorder Upload Integration:</strong> Upgrade <code>startRecording</code>/<code>stopRecording</code> to upload audio to <code>POST /api/v1/audio/transcribe</code> when ASR is enabled and surface an honest disabled state/tooltip when backend returns <code>503</code> (<code>AUDIO_TRANSCRIBE_ENABLED=false</code>), preserving track cleanup and zero unauthenticated egress.</li>
+<li>
+<p><strong><code>V-08</code> Security Attestation Reconciliation:</strong> Document <code>DEP-5</code> (default-off ASR), Web Speech API vendor egress transparency note, and <code>VG-04</code> dialect controls in <code>docs/voice_copilot/voice_security_attestation.md</code>.</p>
+</li>
+<li>
+<p><strong>Stage 2/3 Verification &amp; Tracing Deltas (<code>C-02</code>, <code>C-04</code>, <code>C-05</code>)</strong></p>
+</li>
+<li><strong><code>C-02</code> Tracing Closure:</strong> Wrap <code>services/study_executor.py:execute_native</code> dispatch with <code>core/tracing.py</code> (<code>create_span</code>, <code>record_canonical_execution_attributes</code>), update <code>docs/DEAD_CODE_REGISTER.md</code> (<code>10 -&gt; 12</code> <code>CONNECTED</code>), and expand <code>tests/test_c02_dead_code_wiring.py</code>.</li>
+<li><strong><code>C-04</code> Documentation Mirror Table:</strong> Add <code>"Deploy Snapshot vs Source Repository"</code> section and <code>UI_BUILD_FINGERPRINT</code> verification note to <code>README.md</code> + <code>scripts/verify_readme_paths.py</code>.</li>
+<li>
+<p><strong><code>C-05</code> 6-Area Guard Audit:</strong> Verify/augment regression tests inside <code>tests/</code> covering kill-switch isolation, voice permissions/constraints, chat retry/failover, semantic cache, SSE heartbeat, and zero-guessing.</p>
+</li>
+<li>
+<p><strong>Stage 4 UX &amp; Visualization (<code>U-01</code> .. <code>U-03</code>)</strong></p>
+</li>
+<li><strong><code>U-01</code> Live Per-Node Progress:</strong> Emit node start and completion via <code>_emit_session_progress</code> inside <code>agents/workflow.py:_parallel_batches</code>, and render a compact live workspace progress strip in <code>ui/src/app/ChatWorkspace.tsx</code> showing percentage, active step message, and active <code>agent_key</code>.</li>
+<li><strong><code>U-02</code> UI Build Parity Diagnostics:</strong> Add <code>GET /api/v1/diagnostics/ui-build</code> (<code>viewer+</code> RBAC/ABAC) returning <code>backend_version</code>, <code>deploy_sha</code>, <code>ui_dist_entry_hash</code>, and <code>ui_dist_fingerprint</code>; display comparison panel in <code>ui/src/pages/Diagnostics.tsx</code> and enforce via <code>scripts/check_ui_build_sync.py</code>.</li>
+<li>
+<p><strong><code>U-03</code> Engineering Visualization (<code>recharts</code>):</strong> Extend <code>ResultViewer.tsx</code> / create <code>ui/src/components/viewer/ResultsCharts.tsx</code> with Reference Voltage Bounds (<code>±5%</code>/<code>±10%</code>), logarithmic <strong>TCC Relay Curve (<code>LineChart</code>)</strong> for protection coordination, and <strong>Arc Flash 495mm / PPE visual summary cards</strong> backed by additive <code>data["chart_payload"]</code> in <code>services/study_executor.py</code>.</p>
+</li>
+<li>
+<p><strong>Stage 5 CI, Staging Rollout &amp; Production Maker-Checker Stop (<code>F-01</code> .. <code>F-04</code>)</strong></p>
+</li>
+<li>Rebuild <code>ui/</code>, sync <code>ui-dist/</code> + <code>UI_BUILD_FINGERPRINT</code>, regenerate <code>docs/api/ENDPOINT_MATRIX.md</code>, run all local CI gates (<code>ruff</code>, <code>tsc</code>, <code>vitest</code>, <code>bundlesize</code>, <code>depcruise</code>, Playwright), push to <code>origin/main</code> + deploy to Staging (<code>bazahmedux/AHMEDETAP</code>) via isolated ephemeral auth env (zero secret echoing), execute Staging probes, and <strong>halt cleanly before Production deploy for explicit Owner Maker-Checker sign-off (<code>Decision A3</code>)</strong>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

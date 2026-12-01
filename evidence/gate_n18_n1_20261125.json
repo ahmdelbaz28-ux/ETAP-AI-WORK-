@@ -1,0 +1,11 @@
+{
+  "round": 18,
+  "gate": "N1_REMEDIATION",
+  "branch": "feature/security-r15-gate-n1",
+  "date": "2026-11-25",
+  "tasks": ["T-A1", "T-A3"],
+  "findings_closed": ["F-17.1", "F-17.2"],
+  "pytest_command": "C:\\Users\\EWS-01\\Desktop\\etap\\.venv-fix\\Scripts\\python.exe -m pytest tests/test_gate_n1_security.py -v --tb=short",
+  "pytest_result": "19 passed in 107.78s (0:01:47)",
+  "ci_anti_greenwash_guard": "PASS (0 greenwashing violations detected)"
+}

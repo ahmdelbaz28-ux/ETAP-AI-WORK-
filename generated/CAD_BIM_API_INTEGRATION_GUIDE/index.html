@@ -837,6 +837,30 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#durable-storage-architecture-capacity-planning-gate-a-o-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      💾 Durable Storage Architecture &amp; Capacity Planning (Gate A / O-7)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="💾 Durable Storage Architecture &amp; Capacity Planning (Gate A / O-7)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#database-blob-storage-growth-estimates" class="md-nav__link">
+    <span class="md-ellipsis">
+      Database BLOB Storage Growth Estimates
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1206,6 +1230,20 @@
 <hr />
 <p><strong>Integration Complete:</strong> 2026-06-16T07:45:00Z<br />
 <strong>Next Step:</strong> Register routers in app.py and test endpoints</p>
+<hr />
+<h2 id="durable-storage-architecture-capacity-planning-gate-a-o-7">💾 Durable Storage Architecture &amp; Capacity Planning (Gate A / O-7)</h2>
+<h3 id="database-blob-storage-growth-estimates">Database BLOB Storage Growth Estimates</h3>
+<ul>
+<li><strong>Average Size per Export</strong>: A typical single-line diagram (SLD) export generates:</li>
+<li>DXF drawing file: ~60 KB</li>
+<li>PNG preview image: ~30 KB</li>
+<li>Combined total: ~90 KB per export run.</li>
+<li><strong>Estimated Growth per 1,000 Exports</strong>: ~90 MB of PostgreSQL <code>LargeBinary</code> / <code>BYTEA</code> storage.</li>
+<li><strong>Hard Size Cap</strong>: Enforced at <code>10 MB</code> per file (<code>MAX_CAD_ARTIFACT_BYTES</code>), returning HTTP 413 <code>ARTIFACT_TOO_LARGE</code> if exceeded.</li>
+<li><strong>30-Day Retention Policy</strong>: The background maintenance routine <code>purge_expired_artifacts(days=30)</code> automatically purges binary data older than 30 days while preserving auditable metadata rows, bounding total steady-state table volume.</li>
+<li><strong>Operational Backup (O-7)</strong>: The canonical <code>pg_dump</code> backup/restore drill defined in <code>OPS_RUNBOOK.md</code> (Task 7) fully encompasses the <code>cad_bim_artifacts</code> table, ensuring zero data loss across container rebuilds or cluster migrations.</li>
+<li><strong>Cloudflare R2 Backend</strong>: When <code>R2_ENABLED</code> is true, artifact binaries stream directly to R2 object storage with 24-hour presigned download URLs, reducing database BLOB load to zero.</li>
+</ul>
 
 
 
