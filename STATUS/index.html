@@ -608,11 +608,11 @@
 
 
 <h1 id="ahmedetap-platform-launch-readiness-technical-status">🚀 AhmedETAP Platform — Launch Readiness &amp; Technical Status</h1>
-<p><strong>Last Updated:</strong> 2026-10-19<br />
-<strong>Status:</strong> <strong>Production Verified / Zero-Debt Enterprise Launch Ready</strong> 🟢<br />
-<strong>Platform Version:</strong> 2.1.0 (Latest Tagged Release) | Target Release: 2.2.0 (Milestone in Progress)<br />
+<p><strong>Last Updated:</strong> 2026-12-01<br />
+<strong>Status:</strong> <strong>Stabilized Release Candidate Preparation (2.4.1 -&gt; v2.4.2-rc1)</strong> 🟢<br />
+<strong>Platform Version:</strong> 2.4.1 (Canonical <code>VERSION</code>) | Stabilization Campaign Active<br />
 <strong>Lead Engineer:</strong> Eng. Ahmed Elbaz PE<br />
-<strong>Git Baseline:</strong> <code>89bdc36610a6ae39e8117ff5ec54ef17958ec20b</code> (Main Release Baseline)  </p>
+<strong>Authoritative Capability Matrix:</strong> <a href="../CAPABILITY_TRUTH_MATRIX/"><code>docs/CAPABILITY_TRUTH_MATRIX.md</code></a> (<code>scripts/gen_capability_matrix.py</code>)  </p>
 <hr />
 <h2 id="table-of-contents">📋 Table of Contents</h2>
 <ul>
@@ -765,6 +765,7 @@
 <ul>
 <li><strong>Agents &amp; Capabilities Reference:</strong> <a href="../AGENTS.md"><code>AGENTS.md</code></a> (27 canonical specialist agents; 30 registered keys; 25 public AGENTS catalog)</li>
 <li><strong>Primary Platform Guide:</strong> <a href="../README.md"><code>README.md</code></a></li>
+<li><strong>Capability &amp; Agent Truth Matrix:</strong> <a href="../CAPABILITY_TRUTH_MATRIX/"><code>docs/CAPABILITY_TRUTH_MATRIX.md</code></a> (generated from runtime registries, verified via <code>tests/test_capability_matrix_sync.py</code>)</li>
 <li><strong>Closure Status Board:</strong> <a href="../status/STATUS_BOARD/"><code>docs/status/STATUS_BOARD.md</code></a></li>
 <li><strong>Scientific Validation Report:</strong> <a href="../VALIDATION_REPORT/"><code>docs/VALIDATION_REPORT.md</code></a></li>
 <li><strong>Security Policy &amp; Reporting:</strong> <a href="../SECURITY.md"><code>SECURITY.md</code></a></li>
@@ -773,13 +774,11 @@
 </ul>
 <hr />
 <h2 id="quality-gates-verification-evidence">🛡️ Quality Gates &amp; Verification Evidence</h2>
-<p>All modifications have undergone rigorous automated testing across:
-- <strong>Python Full Test Suite:</strong> 3,774 tests passing sequentially with 0 failures (<code>docs/status/STATUS_BOARD.md:34</code>).
-- <strong>UI Frontend Suite (Vitest):</strong> 26/26 test suites passed, 208/208 tests passed (<code>cd ui &amp;&amp; npx vitest run</code>).
-- <strong>Standards Claims Verification:</strong> 16/16 verified with 0 missing (<code>python scripts/claims_audit.py --strict</code>).
-- <strong>Scientific Benchmark Certification:</strong> 12/12 gold standard benchmarks passed in 4.1068s (<code>python scripts/run_ieee_benchmarks.py</code>).
-- <strong>Code Linter (Ruff):</strong> Clean code metrics with 0 errors (<code>ruff check .</code> exit 0).
-- <strong>TypeScript &amp; Node.js Type Checking:</strong> <code>tsc -b</code> and <code>npm run build</code> passing with 0 errors.</p>
+<p>All modifications are validated against local &amp; CI quality gates:
+- <strong>Test Repository Scope:</strong> 439 Python test files (<code>tests/</code>), UI Vitest (<code>pnpm --prefix ui test</code>: 55 files / 358 tests passed), and Root Vitest (<code>pnpm test</code>: 7 files / 71 tests passed).
+- <strong>Capabilities &amp; Standards Parity:</strong> Automated matrix parity (<code>tests/test_capability_matrix_sync.py</code>), 27 canonical specialist agents / 30 registered keys / 25 public <code>AGENTS</code> catalog (<code>tests/test_agent_count_consistency.py</code>), and runtime honesty (<code>tests/test_agents_catalog_honesty.py</code>).
+- <strong>Security &amp; CI Hygiene Gates:</strong> <code>scripts/ci_anti_greenwash_guard.py</code> (0 violations), <code>scripts/security_scan.py</code> (0 secrets), <code>scripts/check_workflows_meta.py</code> (53 workflows valid), <code>scripts/check_env_docs.py</code>, <code>scripts/check_ui_build_sync.py --require-dist</code>, and <code>node scripts/run_npm_audit_gate.cjs</code> (0 blocking advisories).
+- <strong>UI Build &amp; TypeScript Type Checking:</strong> <code>pnpm --prefix ui exec eslint . --max-warnings=0</code>, <code>tsc -b</code>, and <code>vite build</code> passing cleanly and synchronized to <code>ui-dist/</code> &amp; <code>UI_BUILD_FINGERPRINT</code>.</p>
 
 
 
