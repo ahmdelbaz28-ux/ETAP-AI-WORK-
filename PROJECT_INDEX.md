@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-01T10:08:18.786749+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-01T13:02:27.761154+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -12,14 +12,14 @@
 | Python | Packages | 41 |
 | Python | Files | 427 |
 | Python | Classes | 1027 |
-| Python | Functions | 1039 |
+| Python | Functions | 1042 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 435 |
-| Total | Tests | 5273 |
+| Test | Files | 439 |
+| Total | Tests | 5289 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 553 |
-| Scripts | | 211 |
+| Environment | Variables | 560 |
+| Scripts | | 213 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
 | UI | Search Index Entries | 544 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -121,15 +121,18 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **553** variables
+Total: **560** variables
 
 ### General
 
 - `ABAC_ENABLED`
+- `ABAC_ENABLE_INTERNAL_NETWORK_ALLOW`
 - `ABAC_ENFORCE_BUSINESS_HOURS`
 - `ACP_LOG_LEVEL`
 - `ACP_SOCKET_PATH`
 - `ACP_TRANSPORT`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
 - `ADMIN_TOKEN`
 - `AKAMAI_ACCESS_TOKEN`
 - `AKAMAI_BOT_SCORE_BLOCK`
@@ -146,8 +149,12 @@ Total: **553** variables
 - `ALERT_WEBHOOK_URL`
 - `ALLOWED_APP_URL_DOMAINS`
 - `ALLOW_BIDIRECTIONAL_SYNC`
+- `ALLOW_DEV_ON_HF_SPACE`
+- `ALLOW_DEV_TEST_MIXED`
+- `ALLOW_DIRTY_WORKTREE`
 - `ALLOW_EPHEMERAL_JWT_IN_DEV`
 - `ALLOW_GIS_TO_ETAP_SYNC`
+- `ALLOW_MIXED_DEV_TEST`
 - `ALLOW_SQLITE_IN_PROD`
 - `ALLOW_TEST_TOKENS`
 - `ANOMALY_CURRENT_MAX`
@@ -168,6 +175,12 @@ Total: **553** variables
 - `ARCGIS_TOKEN`
 - `ARCGIS_USERNAME`
 - `ARC_FLASH_SIGNING_KEY`
+- `ASR_API_KEY`
+- `ASR_BASE_URL`
+- `ASR_MODEL`
+- `ASR_PROVIDER`
+- `ASR_SELFHOSTED_URL`
+- `AUDIO_TRANSCRIBE_ENABLED`
 - `AUDIT_BACKUP_ACCESS_KEY`
 - `AUDIT_BACKUP_SECRET_KEY`
 - `AUDIT_BACKUP_URL`
@@ -180,14 +193,20 @@ Total: **553** variables
 - `AUTO_CORRECT_LANGUAGE`
 - `BACKEND_URL`
 - `BASE_URL`
+- `BROWSER_CUA_ALLOW_PRIVATE`
 - `CACHE_TTL`
+- `CANDIDATE_RELEASE_SHA`
+- `CELERY_ALWAYS_EAGER`
 - `CELERY_BROKER_URL`
 - `CELERY_BROKER_USE_SSL`
 - `CELERY_MAX_WORKERS`
 - `CELERY_MIN_WORKERS`
 - `CELERY_RESULT_BACKEND`
+- `CF_API_TOKEN`
 - `CF_BLOCKED_COUNTRIES`
 - `CF_ORIGIN_RATE_LIMIT`
+- `CHAT_FAILOVER`
+- `CHAT_STUDY_CACHE_TTL_SECONDS`
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_KEY`
 - `CLOUDFLARE_API_TOKEN`
@@ -239,6 +258,7 @@ Total: **553** variables
 - `EMBEDDING_API_BASE`
 - `EMBEDDING_API_KEY`
 - `EMBEDDING_MODEL`
+- `ENABLE_API_DOCS_STAGING`
 - `ENABLE_DOCS`
 - `ENCRYPTION_KEY`
 - `ENFORCE_HTTPS`
@@ -284,10 +304,13 @@ Total: **553** variables
 - `FEATURE_FLAGS_DB_PATH`
 - `FEATURE_FLAGS_PATH`
 - `FEATURE_FLAG_ARCGIS_PROVIDER`
+- `FEATURE_FLAG_ZENON_LIVE_VALUES`
 - `FERNET_ENCRYPTION_KEY`
 - `FIREWORKS_API_KEY`
+- `FORGOT_PASSWORD_MAX_ENTRIES`
 - `FORGOT_PASSWORD_RATE_LIMIT_MAX`
 - `FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SEC`
+- `FRONTEND_URL`
 - `GEMINI_API_KEY`
 - `GEMINI_MAX_RETRIES`
 - `GEMINI_MODEL`
@@ -308,6 +331,7 @@ Total: **553** variables
 - `HF_API_KEY`
 - `HF_REPO_URL`
 - `HF_SPACE_NAME`
+- `HF_SPACE_REPLICAS`
 - `HF_SPACE_URL`
 - `HF_TOKEN`
 - `HOST`
@@ -322,7 +346,9 @@ Total: **553** variables
 - `IMAGE_SIZE`
 - `INITIAL_ADMIN_EMAIL`
 - `INITIAL_ADMIN_PASSWORD`
+- `INITIAL_ADMIN_TOKEN`
 - `INITIAL_ADMIN_USERNAME`
+- `INTERNAL_SERVICE_KEY`
 - `JWT_ACCESS_EXPIRE_MINUTES`
 - `JWT_REFRESH_EXPIRE_DAYS`
 - `JWT_SECRET_KEY`
@@ -365,6 +391,8 @@ Total: **553** variables
 - `MASTRA_LOG_LEVEL`
 - `MASTRA_PLATFORM_ACCESS_TOKEN`
 - `MAX_BATCH_SIZE`
+- `MAX_CONCURRENT_PER_TENANT`
+- `MAX_CONCURRENT_STUDIES`
 - `MAX_LLM_CALLS_PER_REQUEST`
 - `MAX_TOKENS_PER_REQUEST`
 - `MCP_CONFIG_PATH`
@@ -420,7 +448,13 @@ Total: **553** variables
 - `OTP_MAX_ATTEMPTS`
 - `OTP_TTL_SECONDS`
 - `OVERLAP_THRESHOLD`
+- `PERMISSIONS_POLICY_OVERRIDE`
 - `PERPLEXITY_API_KEY`
+- `PGDATABASE`
+- `PGHOST`
+- `PGPASSWORD`
+- `PGPORT`
+- `PGUSER`
 - `PORT`
 - `POSTGIS_DSN`
 - `POSTGIS_SCHEMA`
@@ -428,12 +462,15 @@ Total: **553** variables
 - `POSTGRES_PASSWORD`
 - `POSTGRES_USER`
 - `PRIVACY_MODE`
+- `PRODUCTION_DATABASE_URL`
+- `PROD_DATABASE_URL`
 - `PROMETHEUS_ENABLED`
 - `PROMETHEUS_PORT`
 - `PROMPT_CACHE_TTL`
 - `PROMPT_CB_FAILURE_THRESHOLD`
 - `PROMPT_CB_RESET_SECONDS`
 - `PROMPT_LOCAL_TTL_SECONDS`
+- `PROVIDER_PROBE_ALLOWED_PRIVATE_HOSTS`
 - `PROVIDER_PROBE_TIMEOUT_SECONDS`
 - `QDRANT_API_KEY`
 - `QDRANT_HOST`
@@ -456,6 +493,7 @@ Total: **553** variables
 - `RATE_LIMIT_MAX`
 - `RATE_LIMIT_PREFIX`
 - `RATE_LIMIT_WINDOW`
+- `REDIS_COOLDOWN_SECONDS`
 - `REDIS_HOST`
 - `REDIS_MAX_CONNECTIONS`
 - `REDIS_PASSWORD`
@@ -463,6 +501,9 @@ Total: **553** variables
 - `REDIS_SOCKET_CONNECT_TIMEOUT`
 - `REDIS_SOCKET_TIMEOUT`
 - `REDIS_URL`
+- `REGISTRATION_MODE`
+- `REGISTRATION_REQUIRES_APPROVAL`
+- `REPLICAS`
 - `REPLICA_COUNT`
 - `REPORTS_OUTPUT_DIR`
 - `RESEND_API_KEY`
@@ -526,13 +567,33 @@ Total: **553** variables
 - `SMITHERY_SERVER_REPORT_GEN`
 - `SMITHERY_SERVER_STANDARDS_DB`
 - `SONAR_TOKEN`
+- `SPACE_REPLICAS`
+- `SPACE_REPO`
+- `SSE_HEARTBEAT_SECONDS`
+- `SSRF_INTERNAL_ALLOWLIST`
+- `STAGING_ADMIN_PASSWORD`
+- `STAGING_CANDIDATE_SHA`
+- `STAGING_E2E_OUTPUT_JSON`
+- `STAGING_E2E_RESULT_JSON`
+- `STAGING_HF_TOKEN`
 - `STAGING_LLM_PROVIDER`
+- `STAGING_PASSWORD`
+- `STAGING_PASSWORD_FILE`
 - `STAGING_REQUIRE_LOGIN`
+- `STAGING_TEST_PASSWORD_FILE`
+- `STAGING_USER`
+- `STAGING_USER_PASSWORD`
+- `STAGING_VERCEL_TOKEN`
+- `STUDY_EXECUTION_TIMEOUT`
+- `STUDY_QUEUE_TIMEOUT`
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_AUTH_ENABLED`
 - `SUPABASE_PAT`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_URL`
+- `TEST_DATABASE_URL`
+- `TEST_PG_URL`
+- `TEST_RECIPIENT_EMAIL`
 - `TIMESCALE_URL`
 - `TOGETHER_API_KEY`
 - `TOKEN_BLACKLIST_PREFIX`
@@ -555,29 +616,15 @@ Total: **553** variables
 - `WORKER_MEMORY_LIMIT`
 - `X_FRAME_OPTIONS`
 - `ZAI_API_KEY`
+- `ZENON_GATEWAY_URL`
+- `ZENON_OPCUA_BRK1_TAG`
+- `ZENON_OPCUA_BUS1_TAG`
+- `ZENON_OPCUA_BUS2_TAG`
+- `ZENON_OPCUA_LOAD1_TAG`
 
 ### Detected in code
 
-- `ABAC_ENABLE_INTERNAL_NETWORK_ALLOW`
-- `ADMIN_EMAIL`
-- `ADMIN_PASSWORD`
-- `ALLOW_DEV_ON_HF_SPACE`
-- `ALLOW_DEV_TEST_MIXED`
-- `ALLOW_DIRTY_WORKTREE`
-- `ALLOW_MIXED_DEV_TEST`
 - `API_KEY`
-- `ASR_API_KEY`
-- `ASR_BASE_URL`
-- `ASR_MODEL`
-- `ASR_PROVIDER`
-- `ASR_SELFHOSTED_URL`
-- `AUDIO_TRANSCRIBE_ENABLED`
-- `BROWSER_CUA_ALLOW_PRIVATE`
-- `CANDIDATE_RELEASE_SHA`
-- `CELERY_ALWAYS_EAGER`
-- `CF_API_TOKEN`
-- `CHAT_FAILOVER`
-- `CHAT_STUDY_CACHE_TTL_SECONDS`
 - `CI`
 - `COMMIT_SHA`
 - `DAYTONA_API_TOKEN`
@@ -591,8 +638,6 @@ Total: **553** variables
 - `ETAP_REST_ALLOWLIST`
 - `ETAP_REST_TOKEN`
 - `ETAP_REST_URL`
-- `FORGOT_PASSWORD_MAX_ENTRIES`
-- `FRONTEND_URL`
 - `GH_TOKEN`
 - `GITHUB_ACTIONS`
 - `GIT_SHA`
@@ -600,86 +645,48 @@ Total: **553** variables
 - `HF_SPACE_API_KEY`
 - `HF_SPACE_ID`
 - `HF_SPACE_PRODUCTION_TESTS`
-- `HF_SPACE_REPLICAS`
-- `INITIAL_ADMIN_TOKEN`
-- `INTERNAL_SERVICE_KEY`
 - `IS_SPACES`
 - `LLM_KEY`
 - `LLM_PROVIDER`
 - `LOCUST_TEST_PASSWORD`
 - `LOCUST_TEST_USERNAME`
 - `MAX_CAD_ARTIFACT_BYTES`
-- `MAX_CONCURRENT_PER_TENANT`
-- `MAX_CONCURRENT_STUDIES`
 - `MODAL_API_KEY`
 - `OPENMODEL_API_KEY`
-- `PERMISSIONS_POLICY_OVERRIDE`
-- `PGDATABASE`
-- `PGHOST`
-- `PGPASSWORD`
-- `PGPORT`
-- `PGUSER`
 - `PLAYWRIGHT_BROWSERS_PATH`
 - `POSTGRES_TEST_URL`
-- `PRODUCTION_DATABASE_URL`
 - `PRODUCTION_URL`
-- `PROD_DATABASE_URL`
-- `PROVIDER_PROBE_ALLOWED_PRIVATE_HOSTS`
 - `PYTEST_CURRENT_TEST`
 - `PYTEST_XDIST_WORKER`
+- `QA_ADMIN_PASSWORD`
+- `QA_TEST_PASSWORD`
+- `QA_USER1_PASSWORD`
+- `QA_USER2_PASSWORD`
 - `RAILWAY_GIT_COMMIT_SHA`
-- `REGISTRATION_MODE`
-- `REGISTRATION_REQUIRES_APPROVAL`
-- `REPLICAS`
 - `REVIT_PROJECT_PATH`
 - `SMOKE_BASE_URL`
 - `SMOKE_UI_URL`
 - `SONAR_PROJECT_KEY`
 - `SPACE_ID`
-- `SPACE_REPLICAS`
-- `SPACE_REPO`
-- `SSE_HEARTBEAT_SECONDS`
-- `SSRF_INTERNAL_ALLOWLIST`
-- `STAGING_ADMIN_PASSWORD`
 - `STAGING_API`
 - `STAGING_API_KEY`
 - `STAGING_BASE_URL`
-- `STAGING_CANDIDATE_SHA`
 - `STAGING_DATABASE_URL`
 - `STAGING_DIRECT_URL`
-- `STAGING_E2E_OUTPUT_JSON`
-- `STAGING_E2E_RESULT_JSON`
 - `STAGING_ENGINEERING_SERVICE_API_KEY`
-- `STAGING_HF_TOKEN`
 - `STAGING_LLM_KEY`
-- `STAGING_PASSWORD`
-- `STAGING_PASSWORD_FILE`
 - `STAGING_TEST_EMAIL`
 - `STAGING_TEST_PASSWORD`
-- `STAGING_TEST_PASSWORD_FILE`
 - `STAGING_URL`
-- `STAGING_USER`
-- `STAGING_USER_PASSWORD`
 - `STAGING_USER_TOKEN`
-- `STAGING_VERCEL_TOKEN`
 - `STAGING_WORKER_URL`
-- `STUDY_EXECUTION_TIMEOUT`
-- `STUDY_QUEUE_TIMEOUT`
 - `TEST_CI_API_KEY`
-- `TEST_DATABASE_URL`
 - `TEST_FAKE_TOKEN`
-- `TEST_PG_URL`
-- `TEST_RECIPIENT_EMAIL`
 - `UPTIMEROBOT_API_KEY`
 - `USERPROFILE`
 - `WAYLAND_DISPLAY`
 - `WEB_CONCURRENCY`
 - `WORKERS`
-- `ZENON_GATEWAY_URL`
-- `ZENON_OPCUA_BRK1_TAG`
-- `ZENON_OPCUA_BUS1_TAG`
-- `ZENON_OPCUA_BUS2_TAG`
-- `ZENON_OPCUA_LOAD1_TAG`
 - `__STAGING_HF_TOKEN__`
 
 ---
@@ -1219,7 +1226,7 @@ into real work
   - `POST /plan`
   - `POST /execute`
 
-#### 📄 `api/agents.py` _53.5 KB_
+#### 📄 `api/agents.py` _53.6 KB_
 > Agent Information API Router
 ===========================
 Handles all AI agent information endpoints.
@@ -1678,25 +1685,25 @@ Provides single-source global and session-scoped CUA kill
   - `POST /admin/cua/kill-switch/deactivate`
   - `POST /api/v1/admin/cua/kill-switch/deactivate`
 
-#### 📄 `api/data_import.py` _46.4 KB_
+#### 📄 `api/data_import.py` _48.3 KB_
 > api/data_import.py — Power-system data import router (P9).
 
 Provides endpoints for uploading, previewing (dry-run), and executing power-system
 model i
 
-- **Class** `SupportedFormat` (line 171)
-- **Class** `FormatsResponse` (line 182)
-- **Class** `BusRecord` (line 189)
-- **Class** `BranchRecord` (line 198)
-- **Class** `ImportResult` (line 210)
-- **Class** `ImportPreviewResponse` (line 226)
-- **Class** `ImportExecuteRequest` (line 245)
-- **Class** `ImportExecuteResponse` (line 254)
-- **async def** `safe_parse_form()` (line 111)
-- **async def** `list_formats()` (line 928)
-- **async def** `preview_import()` (line 938)
-- **async def** `execute_import()` (line 1163)
-- **async def** `upload_file()` (line 1340)
+- **Class** `SupportedFormat` (line 232)
+- **Class** `FormatsResponse` (line 243)
+- **Class** `BusRecord` (line 250)
+- **Class** `BranchRecord` (line 259)
+- **Class** `ImportResult` (line 271)
+- **Class** `ImportPreviewResponse` (line 287)
+- **Class** `ImportExecuteRequest` (line 306)
+- **Class** `ImportExecuteResponse` (line 315)
+- **async def** `safe_parse_form()` (line 113)
+- **async def** `list_formats()` (line 989)
+- **async def** `preview_import()` (line 999)
+- **async def** `execute_import()` (line 1224)
+- **async def** `upload_file()` (line 1400)
 
 #### 📄 `api/database.py` _26.8 KB_
 > api/database.py — Async SQLAlchemy database configuration.
@@ -1844,7 +1851,7 @@ T
 - **async def** `test_endpoint()` (line 842)
 - **def** `list_events()` (line 890)
 
-#### 📄 `api/environment.py` _15.6 KB_
+#### 📄 `api/environment.py` _16.6 KB_
 > api/environment.py — Centralized Environment Classification & Security Resolver.
 
 C-02 & Forensic Architecture Fix:
@@ -1859,7 +1866,7 @@ C-02 & Forensic Architecture Fix:
 - **def** `is_production_environment()` (line 265)
 - **def** `is_staging_environment()` (line 274)
 - **def** `is_strict_production_environment()` (line 283)
-- **def** `auth_disabled_allowed()` (line 292)
+- **def** `resolve_docs_url_policy()` (line 292)
 
 #### 📄 `api/equipment.py` _32.1 KB_
 > api/equipment.py — Equipment Library Management API.
@@ -1923,18 +1930,18 @@ Provides:
 Safe automatic ETAP drawing via DataHub etapAPI REST (server-side Auto-Build).
 Mirrors the SCADA
 
-- **Class** `EtapDrawProposeRequest` (line 166)
-- **Class** `EtapDrawResolveRequest` (line 170)
+- **Class** `EtapDrawProposeRequest` (line 165)
+- **Class** `EtapDrawResolveRequest` (line 169)
 - **Class** `EtapDrawFromProjectRequest` (line 731)
 - **def** `is_draw_enabled()` (line 134)
-- **async def** `propose_draw()` (line 195)
-- **async def** `list_pending_draws()` (line 289)
-- **async def** `resolve_draw()` (line 336)
-- **async def** `get_draw_status()` (line 667)
-- **def** `is_full_network_draw_enabled()` (line 704)
+- **async def** `propose_draw()` (line 194)
+- **async def** `list_pending_draws()` (line 288)
+- **async def** `resolve_draw()` (line 335)
+- **async def** `get_draw_status()` (line 666)
+- **def** `is_full_network_draw_enabled()` (line 703)
 - **async def** `propose_draw_from_project()` (line 967)
 
-#### 📄 `api/export.py` _48.7 KB_
+#### 📄 `api/export.py` _50.1 KB_
 > api/export.py — Advanced Export Service (P9).
 
 Provides:
@@ -1948,23 +1955,23 @@ Provides:
 - **Class** `ExportFormat` (line 143)
 - **Class** `ExportResponse` (line 153)
 - **Class** `ExportHistoryResponse` (line 166)
-- **async def** `list_export_formats()` (line 400)
-- **async def** `export_pdf()` (line 421)
-- **async def** `export_excel()` (line 505)
-- **async def** `export_csv()` (line 574)
-- **async def** `export_json()` (line 616)
-- **async def** `export_cim()` (line 960)
-- **async def** `export_history()` (line 1086)
-- **async def** `export_format()` (line 1133)
-- **async def** `export_history_by_project()` (line 1159)
-- **async def** `list_reports()` (line 1213)
+- **async def** `list_export_formats()` (line 437)
+- **async def** `export_pdf()` (line 458)
+- **async def** `export_excel()` (line 542)
+- **async def** `export_csv()` (line 611)
+- **async def** `export_json()` (line 653)
+- **async def** `export_cim()` (line 997)
+- **async def** `export_history()` (line 1123)
+- **async def** `export_format()` (line 1170)
+- **async def** `export_history_by_project()` (line 1196)
+- **async def** `list_reports()` (line 1250)
 
   **API Routes:**
   - `GET /formats`
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _39.3 KB_
+#### 📄 `api/feature_flags.py` _39.5 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
@@ -1972,9 +1979,9 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 756)
-- **Class** `FeatureFlagListOut` (line 767)
-- **Class** `FeatureFlagPatch` (line 775)
+- **Class** `FeatureFlagOut` (line 763)
+- **Class** `FeatureFlagListOut` (line 774)
+- **Class** `FeatureFlagPatch` (line 782)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
 - **async def** `seed_feature_flags_if_needed()` (line 448)
 - **async def** `sync_feature_flags_from_db()` (line 511)
@@ -1982,10 +1989,10 @@ for AhmedETAP modules
 - **def** `is_enabled()` (line 584)
 - **def** `is_feature_enabled()` (line 589)
 - **def** `is_strict_feature_enabled()` (line 636)
-- **def** `get_disabled_studies()` (line 677)
-- **def** `get_flag_metadata()` (line 701)
-- **def** `evaluate_flag_with_rollout()` (line 732)
-- **async def** `list_feature_flags()` (line 878)
+- **def** `get_disabled_studies()` (line 684)
+- **def** `get_flag_metadata()` (line 708)
+- **def** `evaluate_flag_with_rollout()` (line 739)
+- **async def** `list_feature_flags()` (line 885)
 
   **API Routes:**
   - `GET /{key}`
@@ -2006,7 +2013,7 @@ Provides:
 - **async def** `resolve_gis_edit()` (line 444)
 - **async def** `get_gis_edit_status()` (line 589)
 
-#### 📄 `api/health.py` _18.5 KB_
+#### 📄 `api/health.py` _18.7 KB_
 > Health and Metrics API Router
 =============================
 Handles all health check endpoints with REAL dependency checks.
@@ -2015,17 +2022,17 @@ Separated from main engine
 - **Class** `HealthResponse` (line 57)
 - **Class** `ReadyResponse` (line 64)
 - **Class** `MetricsResponse` (line 73)
-- **Class** `UIBuildDiagnosticsResponse` (line 448)
+- **Class** `UIBuildDiagnosticsResponse` (line 455)
 - **async def** `root()` (line 83)
 - **async def** `healthz()` (line 90)
 - **async def** `readyz()` (line 112)
 - **async def** `schema_health()` (line 255)
 - **async def** `health_check()` (line 268)
 - **async def** `platform_info()` (line 279)
-- **async def** `knowledge_info()` (line 365)
-- **async def** `readiness_check()` (line 374)
-- **async def** `metrics()` (line 408)
-- **async def** `prometheus_metrics()` (line 425)
+- **async def** `knowledge_info()` (line 372)
+- **async def** `readiness_check()` (line 381)
+- **async def** `metrics()` (line 415)
+- **async def** `prometheus_metrics()` (line 432)
 
   **API Routes:**
   - `GET /`
@@ -2311,17 +2318,18 @@ This Module represents the single canonical rate-limiting Seam for the AhmedETAP
   **API Routes:**
   - `GET /projects`
 
-#### 📄 `api/redis_client.py` _5.3 KB_
+#### 📄 `api/redis_client.py` _6.1 KB_
 > api/redis_client.py — Shared Redis client for distributed singletons.
 
 Supports distributed TokenBudgetManager, SemanticCache, RAGRetriever, and Promp
 
-- **def** `get_redis_url()` (line 26)
-- **async def** `get_redis()` (line 30)
-- **async def** `clamp_connections_to_server_maxclients()` (line 72)
-- **async def** `is_redis_available()` (line 116)
-- **async def** `close_redis()` (line 138)
-- **def** `reset_redis_client()` (line 151)
+- **def** `mark_redis_unavailable()` (line 28)
+- **def** `get_redis_url()` (line 36)
+- **async def** `get_redis()` (line 40)
+- **async def** `clamp_connections_to_server_maxclients()` (line 86)
+- **async def** `is_redis_available()` (line 130)
+- **async def** `close_redis()` (line 157)
+- **def** `reset_redis_client()` (line 170)
 
 #### 📄 `api/request_context.py` _8.5 KB_
 > api/request_context.py — Request-scoped context for multi-tenancy.
@@ -2339,7 +2347,7 @@ ten
 - **def** `set_project_id()` (line 62)
 - **def** `set_user_id()` (line 67)
 
-#### 📄 `api/results_store.py` _31.5 KB_
+#### 📄 `api/results_store.py` _31.7 KB_
 > api/results_store.py — P5 secure ResultStore.
 
 Result *metadata* (summary, TTL, ownership) lives in the ``results`` table;
@@ -2357,7 +2365,7 @@ per-file metadata lives in
 - **async def** `persist_study_result()` (line 602)
 - **async def** `create_result_endpoint()` (line 678)
 - **async def** `list_results_endpoint()` (line 704)
-- **async def** `read_result_endpoint()` (line 762)
+- **async def** `read_result_endpoint()` (line 769)
 
 #### 📄 `api/risk_scoring.py` _5.5 KB_
 > Risk scoring for study results.
@@ -2371,25 +2379,25 @@ a risk level: low | medium | high | critical.
 - **def** `score_protection_coordination()` (line 131)
 - **def** `compute_risk()` (line 154)
 
-#### 📄 `api/routes.py` _55.2 KB_
+#### 📄 `api/routes.py` _54.9 KB_
 > API Routes module for the Engineering Service.
 Handles all API endpoints, request validation, and response formatting.
 
-- **Class** `_BodySizeLimitMiddleware` (line 342)
-- **Class** `_TraceMiddleware` (line 515)
-- **Class** `HealthResponse` (line 552)
-- **Class** `ReadyResponse` (line 557)
-- **Class** `CUARollbackRequest` (line 1237)
-- **def** `get_celery_components()` (line 579)
-- **async def** `websocket_scada_endpoint_handler()` (line 607)
-- **async def** `websocket_cua_confirmation_handler()` (line 624)
-- **async def** `global_exception_handler()` (line 762)
-- **async def** `etap_health_probe()` (line 876)
-- **async def** `gis_status_probe()` (line 888)
-- **async def** `websocket_session_stream_handler()` (line 903)
-- **async def** `websocket_notifications_handler()` (line 988)
-- **async def** `audit_verify()` (line 1061)
-- **async def** `cua_kill_switch_status()` (line 1159)
+- **Class** `_BodySizeLimitMiddleware` (line 341)
+- **Class** `_TraceMiddleware` (line 514)
+- **Class** `HealthResponse` (line 551)
+- **Class** `ReadyResponse` (line 556)
+- **Class** `CUARollbackRequest` (line 1236)
+- **def** `get_celery_components()` (line 578)
+- **async def** `websocket_scada_endpoint_handler()` (line 606)
+- **async def** `websocket_cua_confirmation_handler()` (line 623)
+- **async def** `global_exception_handler()` (line 761)
+- **async def** `etap_health_probe()` (line 875)
+- **async def** `gis_status_probe()` (line 887)
+- **async def** `websocket_session_stream_handler()` (line 902)
+- **async def** `websocket_notifications_handler()` (line 987)
+- **async def** `audit_verify()` (line 1060)
+- **async def** `cua_kill_switch_status()` (line 1158)
 
   **API Routes:**
   - `GET /api/v1/openapi.json`
@@ -2535,27 +2543,27 @@ Endpoints:
   - `POST /keys/{provider}/test`
   - `GET /health`
 
-#### 📄 `api/shared_handlers.py` _54.0 KB_
+#### 📄 `api/shared_handlers.py` _56.7 KB_
 > Shared Handlers & Utilities for AhmedETAP
 ==========================================
 
 Lightweight, dependency-free implementations of common logic use
 
-- **Class** `SharedStudyRequest` (line 274)
-- **Class** `SharedETAPExpertChatRequest` (line 287)
-- **Class** `SharedETAPGUIChatRequest` (line 296)
-- **Class** `SharedContextRetrieveRequest` (line 305)
-- **Class** `SharedImpactAnalysisRequest` (line 313)
-- **def** `get_public_paths()` (line 379)
-- **def** `get_auth_public_paths()` (line 390)
-- **def** `verify_api_key()` (line 407)
-- **async def** `verify_api_key_async()` (line 492)
-- **def** `build_health_response()` (line 547)
-- **def** `build_ready_response()` (line 563)
-- **def** `build_metrics_response()` (line 568)
-- **def** `build_platform_info()` (line 582)
-- **def** `build_study_types_catalog()` (line 615)
-- **def** `build_knowledge_info()` (line 701)
+- **Class** `SharedStudyRequest` (line 351)
+- **Class** `SharedETAPExpertChatRequest` (line 364)
+- **Class** `SharedETAPGUIChatRequest` (line 373)
+- **Class** `SharedContextRetrieveRequest` (line 382)
+- **Class** `SharedImpactAnalysisRequest` (line 390)
+- **def** `get_agents_catalog()` (line 328)
+- **def** `get_public_paths()` (line 456)
+- **def** `get_auth_public_paths()` (line 467)
+- **def** `verify_api_key()` (line 484)
+- **async def** `verify_api_key_async()` (line 569)
+- **def** `build_health_response()` (line 624)
+- **def** `build_ready_response()` (line 640)
+- **def** `build_metrics_response()` (line 645)
+- **def** `build_platform_info()` (line 659)
+- **def** `build_study_types_catalog()` (line 692)
 
 #### 📄 `api/solver_parameters.py` _8.5 KB_
 > api/solver_parameters.py — Solver Parameters Management API.
@@ -2605,21 +2613,21 @@ Provides endpoints for monitoring storage usage, purging temporary/old fi
 - **async def** `update_retention_policy()` (line 558)
 - **async def** `clear_cad_artifacts()` (line 605)
 
-#### 📄 `api/studies.py` _31.0 KB_
+#### 📄 `api/studies.py` _33.0 KB_
 > Study Execution API Router
 ==========================
 Handles all power system study execution endpoints.
 
 Per the C3 refactoring: all execution logic
 
-- **Class** `StudyReRunRequest` (line 777)
+- **Class** `StudyReRunRequest` (line 818)
 - **def** `pre_flight_check()` (line 173)
-- **async def** `run_study()` (line 308)
-- **def** `get_celery_components()` (line 550)
-- **async def** `run_study_async()` (line 600)
-- **async def** `get_task_status()` (line 701)
-- **async def** `get_study_types()` (line 770)
-- **async def** `re_run_study()` (line 784)
+- **async def** `run_study()` (line 349)
+- **def** `get_celery_components()` (line 591)
+- **async def** `run_study_async()` (line 641)
+- **async def** `get_task_status()` (line 742)
+- **async def** `get_study_types()` (line 811)
+- **async def** `re_run_study()` (line 825)
 
   **API Routes:**
   - `POST /run-async`
@@ -2819,7 +2827,7 @@ Triggered by Vercel Cron daily at 08:00
 > API Services package.
 
 
-#### 📄 `api/services/export_generator.py` _30.3 KB_
+#### 📄 `api/services/export_generator.py` _34.6 KB_
 > Export Generator Service.
 
 Provides format generators for study results:
@@ -2827,10 +2835,10 @@ Provides format generators for study results:
 - Excel (openpyxl)
 - CSV (standard library with formula inj
 
-- **def** `generate_pdf_export()` (line 105)
-- **def** `generate_excel_export()` (line 414)
-- **def** `generate_csv_export()` (line 597)
-- **def** `generate_json_export()` (line 619)
+- **def** `generate_pdf_export()` (line 129)
+- **def** `generate_excel_export()` (line 495)
+- **def** `generate_csv_export()` (line 678)
+- **def** `generate_json_export()` (line 700)
 
 #### 📄 `api/services/solver_parameter_service.py` _3.5 KB_
 > Solver parameters service with database persistence.
@@ -2842,7 +2850,7 @@ Supports project
 - **async def** `load_solver_params()` (line 31)
 - **async def** `save_solver_params()` (line 69)
 
-#### 📄 `api/services/study_execution_service.py` _7.1 KB_
+#### 📄 `api/services/study_execution_service.py` _7.3 KB_
 > Study Execution Service for Edit & Re-run workflows.
 
 Orchestrates:
@@ -2850,7 +2858,7 @@ Orchestrates:
 2. Validating the pro
 
 - **async def** `get_next_revision_number()` (line 32)
-- **async def** `execute_study_re_run()` (line 55)
+- **async def** `execute_study_re_run()` (line 57)
 
 ### 📦 `core/`
 
@@ -3109,7 +3117,7 @@ Provides an async Redis-backed caching layer for repeated study
   - Methods: `get()`, `set()`, `invalidate()`, `invalidate_study_type()`, `get_stats()`, `clear()`, `close()`
 - **def** `get_study_cache()` (line 529)
 
-#### 📄 `engine/capability_registry.py` _48.0 KB_
+#### 📄 `engine/capability_registry.py` _48.1 KB_
 > engine/capability_registry.py — Canonical Capability Contract & Unified Registry.
 
 Phase 2 & Phase 3 authoritative implementation.
@@ -3121,9 +3129,9 @@ Single source of tr
   - Methods: `is_production_eligible()`
 - **Class** `CapabilityRegistry` (line 169)
   - Methods: `register()`, `unregister()`, `get_capability_definition()`, `get()`, `get_by_study_type()`, `get_by_agent_key()`, `list_capabilities()`, `all_capabilities()`
-- **def** `get_capability_registry()` (line 1041)
-- **def** `reset_capability_registry()` (line 1051)
-- **def** `get_capability_definition()` (line 1063)
+- **def** `get_capability_registry()` (line 1042)
+- **def** `reset_capability_registry()` (line 1052)
+- **def** `get_capability_definition()` (line 1064)
 
 #### 📄 `engine/data_optimizer.py` _31.2 KB_
 > Memory-efficient data structures and optimization for large power system models.
@@ -3646,7 +3654,7 @@ Layered on top o
 - **async def** `send_study_failed_email()` (line 425)
 - **async def** `send_role_change_email()` (line 463)
 
-#### 📄 `services/execution_orchestrator.py` _120.0 KB_
+#### 📄 `services/execution_orchestrator.py` _121.0 KB_
 > services/execution_orchestrator.py — Canonical Execution Orchestrator (Phase 6).
 
 Promoted to the single production engineering execution gateway.
@@ -3663,17 +3671,17 @@ Coo
   - Methods: `execute()`
 - **Class** `AgentEngineeringExecutor` (line 888)
   - Methods: `execute()`
-- **Class** `EtapEngineeringExecutor` (line 1054)
+- **Class** `EtapEngineeringExecutor` (line 1065)
   - Methods: `execute()`
-- **Class** `ExternalServiceExecutor` (line 1186)
+- **Class** `ExternalServiceExecutor` (line 1197)
   - Methods: `execute()`
-- **Class** `CompositeEngineeringExecutor` (line 1361)
+- **Class** `CompositeEngineeringExecutor` (line 1372)
   - Methods: `execute()`
-- **Class** `ExecutionOrchestrator` (line 1610)
+- **Class** `ExecutionOrchestrator` (line 1621)
   - Methods: `register_executor()`, `get_executor()`, `register_event_listener()`, `verify_server_approval()`, `execute()`
 - **def** `get_execution_state_store()` (line 257)
 - **def** `set_execution_state_store()` (line 276)
-- **def** `get_execution_orchestrator()` (line 2785)
+- **def** `get_execution_orchestrator()` (line 2806)
 
 #### 📄 `services/execution_policy.py` _8.2 KB_
 > services/execution_policy.py — Central Authoritative Execution Policy Engine.
@@ -5525,14 +5533,14 @@ from ABB/COPA-DATA zenon SC
 - **Class** `ZenonSource` (line 194)
 - **Class** `ZenonNetworkExport` (line 204)
 
-#### 📄 `integrations/zenon_network_export/live_values.py` _15.7 KB_
+#### 📄 `integrations/zenon_network_export/live_values.py` _15.6 KB_
 > Zenon Live SCADA Values Integration.
 
 Enriches static Zenon network import models with real-time operational measurements
 (voltage magnitude, current,
 
-- **def** `is_zenon_live_values_enabled()` (line 29)
-- **async def** `enrich_zenon_live_values()` (line 43)
+- **def** `is_zenon_live_values_enabled()` (line 28)
+- **async def** `enrich_zenon_live_values()` (line 38)
 
 #### 📄 `integrations/zenon_network_export/mapping.py` _3.6 KB_
 > zenon field mapping engine.
@@ -6452,9 +6460,9 @@ Pydantic models for the Unifi
 
 | Type | Count |
 |:---|---:|
-| api-route | 117 |
-| ui-component | 323 |
 | python-module | 41 |
+| ui-component | 323 |
+| api-route | 117 |
 | ui-page | 63 |
 | **TOTAL** | **544** |
 
@@ -6484,7 +6492,7 @@ Pydantic models for the Unifi
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6495,7 +6503,7 @@ Pydantic models for the Unifi
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6526,6 +6534,7 @@ Pydantic models for the Unifi
 | `test_agent_registration_regression.py` | 18 | 0 | **18** |
 | `test_agents.py` | 2 | 0 | **2** |
 | `test_agents_basic.py` | 3 | 0 | **3** |
+| `test_agents_catalog_honesty.py` | 3 | 0 | **3** |
 | `test_agents_public_catalog.py` | 6 | 0 | **6** |
 | `test_ahmed_etap_skill.py` | 54 | 0 | **54** |
 | `test_ai_context_engine.py` | 0 | 6 | **17** |
@@ -6594,6 +6603,7 @@ Pydantic models for the Unifi
 | `test_capabilities_matrix_acceptance_gate.py` | 7 | 0 | **7** |
 | `test_capability_flag_registry_alignment.py` | 0 | 2 | **8** |
 | `test_capability_matrix_credentials.py` | 1 | 0 | **1** |
+| `test_capability_matrix_sync.py` | 1 | 0 | **1** |
 | `test_cdn_base.py` | 0 | 6 | **29** |
 | `test_celery_tasks.py` | 0 | 9 | **65** |
 | `test_certified_reports_and_pe_stamp.py` | 16 | 0 | **16** |
@@ -6634,6 +6644,7 @@ Pydantic models for the Unifi
 | `test_digital_twin_rollback.py` | 1 | 0 | **1** |
 | `test_digital_twin_sync.py` | 15 | 0 | **15** |
 | `test_distributed_singletons.py` | 14 | 0 | **14** |
+| `test_docs_policy_unified.py` | 4 | 0 | **4** |
 | `test_dr_resilience_drill.py` | 4 | 0 | **4** |
 | `test_dspy_baseline_gate.py` | 3 | 0 | **3** |
 | `test_dual_control_remediation_p0.py` | 4 | 0 | **4** |
@@ -6758,7 +6769,7 @@ Pydantic models for the Unifi
 | `test_phase_a_rag_and_schema.py` | 0 | 3 | **7** |
 | `test_physical_operating_bounds_and_hashes.py` | 5 | 0 | **5** |
 | `test_pilot_fail_closed_regression.py` | 5 | 0 | **5** |
-| `test_pilot_gate_enforcement.py` | 0 | 1 | **17** |
+| `test_pilot_gate_enforcement.py` | 0 | 1 | **18** |
 | `test_placement_and_filter.py` | 4 | 0 | **4** |
 | `test_predictive_hardening.py` | 7 | 0 | **7** |
 | `test_preflight_config.py` | 2 | 0 | **2** |
@@ -6797,6 +6808,7 @@ Pydantic models for the Unifi
 | `test_regression_fixes.py` | 0 | 9 | **22** |
 | `test_relays.py` | 0 | 5 | **50** |
 | `test_release_package_gates.py` | 4 | 0 | **4** |
+| `test_remediation_regressions.py` | 7 | 0 | **7** |
 | `test_renewable_integration_acceptance.py` | 7 | 0 | **7** |
 | `test_report_consistency.py` | 0 | 1 | **12** |
 | `test_reporting.py` | 0 | 6 | **31** |
@@ -6968,7 +6980,7 @@ Pydantic models for the Unifi
 | `scripts/check_bundle_secrets.py` | py | 1.9 KB | scripts/check_bundle_secrets.py — Scan UI bundle for leaked  |
 | `scripts/check_bundle_size.js` | js | 5.0 KB |  |
 | `scripts/check_docker_drift.py` | py | 2.9 KB | check_docker_drift.py — verifies Dockerfile COPY sources mat |
-| `scripts/check_env_docs.py` | py | 6.2 KB | scripts/check_env_docs.py — Guard checking that all environm |
+| `scripts/check_env_docs.py` | py | 6.5 KB | scripts/check_env_docs.py — Guard checking that all environm |
 | `scripts/check_hf_status.py` | py | 0.3 KB |  |
 | `scripts/check_links.ps1` | ps1 | 3.8 KB |  |
 | `scripts/check_links.py` | py | 3.6 KB | Check Internal Markdown Link Integrity across AhmedETAP Docu |
@@ -7024,6 +7036,7 @@ Pydantic models for the Unifi
 | `scripts/gen_api_ref.ps1` | ps1 | 7.1 KB |  |
 | `scripts/gen_api_ref.py` | py | 7.2 KB | Generate API Quick Reference Cheat-Sheet (docs/API_QUICKREF. |
 | `scripts/gen_api_ref.sh` | sh | 0.3 KB | !/usr/bin/env bash |
+| `scripts/gen_capability_matrix.py` | py | 5.4 KB | W-10 — Generate & validate docs/CAPABILITY_TRUTH_MATRIX.md f |
 | `scripts/generate-certs.sh` | sh | 0.9 KB | !/usr/bin/env bash |
 | `scripts/generate_endpoint_matrix.py` | py | 9.3 KB | Deterministic generator for docs/api/ENDPOINT_MATRIX.md (Sta |
 | `scripts/generate_voice_lexicon.py` | py | 4.6 KB | Generate ``ui/src/lib/voiceLexicon.ts`` from ``config/voice_ |
@@ -7055,7 +7068,7 @@ Pydantic models for the Unifi
 | `scripts/postman_login.py` | py | 1.1 KB |  |
 | `scripts/pre-push-check.sh` | sh | 6.3 KB | !/bin/bash |
 | `scripts/production_cutover_preflight.py` | py | 10.8 KB | scripts/production_cutover_preflight.py — Production Databas |
-| `scripts/qa_user_approval_e2e.py` | py | 13.4 KB | scripts/qa_user_approval_e2e.py — Real-User E2E QA Simulatio |
+| `scripts/qa_user_approval_e2e.py` | py | 13.6 KB | scripts/qa_user_approval_e2e.py — Real-User E2E QA Simulatio |
 | `scripts/quickstart.ps1` | ps1 | 3.6 KB |  |
 | `scripts/quickstart.sh` | sh | 3.5 KB | !/bin/bash |
 | `scripts/record_staging_live_verification.py` | py | 11.0 KB | scripts/record_staging_live_verification.py — Automated Gene |
@@ -7088,7 +7101,7 @@ Pydantic models for the Unifi
 | `scripts/scenarios/run_scenario_2.py` | py | 24.2 KB | Scenario 2: GIS → ETAP (Reverse Sync) |
 | `scripts/scenarios/run_scenario_3.py` | py | 10.4 KB | Scenario 3: SCADA ← ETAP → GIS (Live) |
 | `scripts/scenarios/run_scenario_4.py` | py | 25.6 KB | Scenario 4: Bidirectional Full |
-| `scripts/security_scan.py` | py | 8.1 KB | Security scanner to detect hardcoded secrets before commit. |
+| `scripts/security_scan.py` | py | 8.2 KB | Security scanner to detect hardcoded secrets before commit. |
 | `scripts/seed_components_generator.py` | py | 26.7 KB | scripts/seed_components_generator.py — Generate validated se |
 | `scripts/seed_e2e_user.py` | py | 3.0 KB | scripts/seed_e2e_user.py — Seed idempotent E2E test user and |
 | `scripts/seed_rbac.py` | py | 11.2 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
@@ -7146,7 +7159,7 @@ Pydantic models for the Unifi
 | `scripts/verify_assets.sh` | sh | 0.3 KB | !/usr/bin/env bash |
 | `scripts/verify_etap_2021.py` | py | 11.0 KB | verify_etap_2021.py — Verify ETAP 2021 COM Compatibility |
 | `scripts/verify_etap_rest.py` | py | 2.9 KB | Manual real-host gate for ETAP REST Auto-Build (NOT run in C |
-| `scripts/verify_first_user_ga.py` | py | 21.3 KB | scripts/verify_first_user_ga.py — First-User GA Acceptance V |
+| `scripts/verify_first_user_ga.py` | py | 21.4 KB | scripts/verify_first_user_ga.py — First-User GA Acceptance V |
 | `scripts/verify_pg_schema.py` | py | 7.7 KB | scripts/verify_pg_schema.py |
 | `scripts/verify_production_acceptance.py` | py | 8.9 KB |  |
 | `scripts/verify_readme_paths.py` | py | 2.4 KB | Verify that all documented source repository paths in README |
@@ -7160,6 +7173,7 @@ Pydantic models for the Unifi
 | `scripts/verify_vercel_integration.sh` | sh | 6.7 KB | !/usr/bin/env bash |
 | `scripts/verify_vercel_webhook.sh` | sh | 10.0 KB | !/usr/bin/env bash |
 | `scripts/wait_for_space.py` | py | 1.0 KB |  |
+| `scripts/weekly_direct_push_report.py` | py | 3.8 KB | W-12 — Weekly direct-push compensating governance audit repo |
 
 ---
 
@@ -7176,7 +7190,7 @@ Pydantic models for the Unifi
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
-| `pyproject.toml` | 11.7 KB | `04ce1a958cea` |
+| `pyproject.toml` | 11.8 KB | `62cd8f17fc55` |
 | `requirements.txt` | 11.6 KB | `142b1bf119e1` |
 | `requirements-prod.txt` | 3.2 KB | `b4a7a8419ae1` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
@@ -7192,12 +7206,12 @@ Pydantic models for the Unifi
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
 | `ruff.toml` | 10.4 KB | `9d3108097a05` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
-| `hf-space/app.py` | 101.1 KB | `24b07879afd0` |
-| `ui/package.json` | 4.1 KB | `44d8435c0325` |
+| `hf-space/app.py` | 101.1 KB | `81b305f34a8a` |
+| `ui/package.json` | 4.1 KB | `96d072189d86` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
 | `mastra.config.ts` | 0.4 KB | `d5a9e78941a7` |
-| `pnpm-workspace.yaml` | 8.5 KB | `ffa4a21b7179` |
+| `pnpm-workspace.yaml` | 8.1 KB | `782a64b93117` |
 | `tsconfig.json` | 0.7 KB | `e1bd959f6bc6` |
 
 ---
