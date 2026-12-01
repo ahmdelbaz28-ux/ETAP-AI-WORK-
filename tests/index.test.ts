@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import type { Env, ExecutionContext } from '../src/index';
+import { PLATFORM_VERSION } from '../src/version';
 
 // Minimal KVNamespace type for local testing (Cloudflare Workers global)
 declare global {
@@ -63,7 +64,7 @@ describe('Cloudflare Worker API Gateway', () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
     expect(body.service).toBe('etap-ai-platform');
-    expect(body.version).toBe('1.0.0');
+    expect(body.version).toBe(PLATFORM_VERSION);
     expect(body.traceId).toBeTruthy();
   });
 

@@ -281,31 +281,66 @@ def test_study_type_etap_gui_accepted():
     assert req.study_type == "etap_gui"
 
 
-def test_study_type_etap_gui_dispatches_to_agent():
-    """_run_native_study must route etap_gui to the GUI agent."""
+@pytest.mark.asyncio
+async def test_study_type_etap_gui_dispatches_to_agent():
+    """etap_gui is pilot-gated via _run_native_study (fail-closed) while direct ETAPGUIAgent executes tasks."""
+    from agents.etap_gui_agent import ETAPGUIAgent
+    from agents.models import AgentStatus, EngineeringTask, StudyType
     from api.studies import _run_native_study
+    from core.exceptions import SpecializedExecutionUnavailableError
 
-    data = _run_native_study(
-        study_type="etap_gui",
-        system=None,
-        parameters={"question": "Open ETAP"},
+    # Native dispatcher enforces PILOT gate fail-closed
+    with pytest.raises(SpecializedExecutionUnavailableError, match="PILOT_FEATURE_FLAG_DISABLED"):
+        _run_native_study(
+            study_type="etap_gui",
+            system=None,
+            parameters={"question": "Open ETAP"},
+        )
+
+    # Direct agent invocation produces Format A/B/C/D/U response
+    agent = ETAPGUIAgent()
+    res = await agent.execute(
+        EngineeringTask(
+            task_id="test_gui_direct_1",
+            description="Open ETAP",
+            study_types=[StudyType.ETAP_GUI],
+            parameters={"question": "Open ETAP"},
+        )
     )
+    assert res.status == AgentStatus.COMPLETED
+    data = res.data
     assert "classification" in data
     assert "format" in data
     assert "response" in data
     assert data["format"] in ("A", "B", "C", "D", "U")
 
 
-def test_study_type_etap_gui_requires_question():
-    """Dispatcher must raise if 'question' is missing."""
+@pytest.mark.asyncio
+async def test_study_type_etap_gui_requires_question():
+    """Direct ETAPGUIAgent validates missing 'question'; native dispatcher fails closed on PILOT gate."""
+    from agents.etap_gui_agent import ETAPGUIAgent
+    from agents.models import AgentStatus, EngineeringTask, StudyType
     from api.studies import _run_native_study
+    from core.exceptions import SpecializedExecutionUnavailableError
 
-    with pytest.raises(ValueError, match="question"):
+    with pytest.raises(SpecializedExecutionUnavailableError, match="PILOT_FEATURE_FLAG_DISABLED"):
         _run_native_study(
             study_type="etap_gui",
             system=None,
             parameters={},
         )
+
+    agent = ETAPGUIAgent()
+    res = await agent.execute(
+        EngineeringTask(
+            task_id="test_gui_missing_q",
+            description="Missing question",
+            study_types=[StudyType.ETAP_GUI],
+            parameters={},
+        )
+    )
+    assert res.status == AgentStatus.FAILED
+    assert any("question" in err.lower() for err in res.validation_errors)
 
 
 def test_chat_endpoint_in_api_agents():
@@ -462,41 +497,34 @@ def test_chat_endpoint_returns_response(fastapi_client):
 
 
 def test_study_endpoint_returns_response(fastapi_client):
-    """POST /api/v1/studies/run with study_type=etap_gui must return a valid response."""
-    with patch(
-        "api.feature_flags.is_strict_feature_enabled",
-        side_effect=lambda k, *a, **kw: k == "etap_gui",
-    ):
-        r = fastapi_client.post(
-            "/api/v1/studies/run",
-            headers={"X-API-Key": "test-key", "Content-Type": "application/json"},
-            json={
-                "study_type": "etap_gui",
-                "parameters": {"question": "Monitor the running study"},
-                "metadata": {"pilot_opt_in": True},
-                "use_etap": False,
-            },
-        )
-        assert r.status_code == 200, f"HTTP {r.status_code}: {r.text}"
-        body = r.json()
-        assert body["success"] is True
-        assert body["data"]["format"] in ("A", "B", "C", "D", "U")
+    """POST /api/v1/studies/run with study_type=etap_gui MUST fail closed with 403 POLICY_DENIED."""
+    r = fastapi_client.post(
+        "/api/v1/studies/run",
+        headers={"X-API-Key": "test-key", "Content-Type": "application/json"},
+        json={
+            "study_type": "etap_gui",
+            "parameters": {"question": "Monitor the running study"},
+            "metadata": {"pilot_opt_in": True},
+            "use_etap": False,
+        },
+    )
+    assert r.status_code == 403, f"Expected fail-closed 403 POLICY_DENIED, got {r.status_code}: {r.text}"
+    assert "POLICY_DENIED" in r.text
 
 
 def test_study_endpoint_rejects_missing_question(fastapi_client):
-    """Missing 'question' must return HTTP 400 with validation error."""
-    with patch(
-        "api.feature_flags.is_strict_feature_enabled",
-        side_effect=lambda k, *a, **kw: k == "etap_gui",
-    ):
-        r = fastapi_client.post(
-            "/api/v1/studies/run",
-            headers={"X-API-Key": "test-key", "Content-Type": "application/json"},
-            json={"study_type": "etap_gui", "parameters": {}, "use_etap": False},
-        )
-        assert r.status_code == 400
-        # The API wraps ValueError in a generic "Invalid study request parameters"
-        # detail (see api/studies.py line 675) to avoid leaking internal messages.
-        # The original ValueError ("'question' field is required") is logged but
-        # not returned to the client.
-        assert "invalid" in r.text.lower()
+    """Chat endpoint validates missing question with HTTP 400 while /studies/run enforces 403 POLICY_DENIED."""
+    r_chat = fastapi_client.post(
+        "/api/v1/agents/etap-gui/chat",
+        headers={"X-API-Key": "test-key", "Content-Type": "application/json"},
+        json={"question": ""},
+    )
+    assert r_chat.status_code in (400, 422)
+
+    r_study = fastapi_client.post(
+        "/api/v1/studies/run",
+        headers={"X-API-Key": "test-key", "Content-Type": "application/json"},
+        json={"study_type": "etap_gui", "parameters": {}, "use_etap": False},
+    )
+    assert r_study.status_code == 403
+    assert "POLICY_DENIED" in r_study.text

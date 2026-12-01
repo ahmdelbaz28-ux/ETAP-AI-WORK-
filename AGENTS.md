@@ -282,11 +282,12 @@ All Python agents inherit from `BaseAgent` in `agents/orchestrator.py`.
 - **File**: `agents/design_agent.py`
 - **Prompt**: `design_agent` (manifest → `design_agent.prompt.yaml`)
 - **StudyType**: `GENERATIVE_DESIGN`
-- **Feature Flag**: `generative_design` (DISABLED by default — introduced in commit `7617d30be`)
-- **Tools**: None (pure parametric synthesis — no external Python engine calls)
-- **Standards Referenced**: IEEE 141, IEEE 242, IEC 62271, IEC 60076, IEC 60364, IEC 60909
-- **Purpose**: Generative topology synthesis of substation Single-Line Diagrams (SLD), transformer sizing, switchgear rating, and protection scheme allocation from explicit user parameters.
-- **Honest Limits & Constraints**: Scaffold status only (commit `7617d30be`). Does not modify existing ETAP project files or mutate production topologies directly. Outputs are NOT field-validated against live utility configurations; human expert review and engineering stamp are strictly required prior to physical implementation. Fails closed (`AgentStatus.FAILED` with `reason="flag_disabled"`) whenever the `generative_design` feature flag is inactive.
+- **Feature Flag**: `generative_design` (default `False` in `DEFAULT_FEATURE_FLAGS`, fail-closed)
+- **Lifecycle Status**: `LifecycleStatus.PRODUCTION` (`production_supported=True`, `benchmark_status="VERIFIED_CROSS_AGENT"`, feature-flag gated)
+- **Cross-Agent Validation**: Invokes `ShortCircuitAgent` (IEC 60909), `ArcFlashAgent` (IEEE 1584 / HV screening), `CableSizingAgent` (IEC 60364), and `ProtectionCoordinationAgent` (IEC 60255)
+- **Standards Referenced**: IEEE 141, IEEE 242, IEC 62271, IEC 60076, IEC 60364, IEC 60909, IEC 60255, IEEE 1584
+- **Purpose**: Generative topology synthesis of substation Single-Line Diagrams (SLD), transformer sizing, switchgear rating, and protection scheme allocation from explicit user parameters with automated cross-agent engineering verification.
+- **Honest Limits & Constraints**: Requires `pint>=0.24.4` and an explicit active `generative_design` feature flag; fails closed (`AgentStatus.FAILED` with `reason="flag_disabled"` / `FEATURE_FLAG_DISABLED`) whenever inactive. Does not directly mutate external ETAP desktop project files; outputs require human licensed P.E. review and engineering stamp prior to physical construction. See [`docs/CAPABILITY_TRUTH_MATRIX.md`](docs/CAPABILITY_TRUTH_MATRIX.md).
 
 ### 27. ETAP GUI Agent (`ETAPGUIAgent`)
 - **File**: `agents/etap_gui_agent.py`

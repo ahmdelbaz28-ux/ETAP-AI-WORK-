@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import logging
 import math
-import os
 from typing import Any, Optional
 
 from integrations.zenon_network_export.reader import ZenonImportResult
@@ -27,15 +26,11 @@ ENV_FLAG_KEY = "FEATURE_FLAG_ZENON_LIVE_VALUES"
 
 
 def is_zenon_live_values_enabled() -> bool:
-    """Stored-flag gate with env override. Default deny in every environment."""
-    override = os.getenv(ENV_FLAG_KEY)
-    if override is not None:
-        return override.strip().lower() in ("1", "true", "yes", "on")
+    """Authoritative fail-closed flag check via PostgreSQL runtime snapshot / env override."""
     try:
-        from api.feature_flags import _load_flags
+        from api.feature_flags import is_strict_feature_enabled
 
-        stored = _load_flags().get(FLAG_KEY, {})
-        return bool(stored.get("enabled", False))
+        return is_strict_feature_enabled(FLAG_KEY, default=False)
     except Exception:
         return False
 

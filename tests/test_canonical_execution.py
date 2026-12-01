@@ -82,6 +82,7 @@ async def test_canonical_executor_is_gateway():
         capability_id="load_flow",
         tenant_id="tenant_1",
         user_id="user_1",
+        user_role="engineer",
         input={"system": _MOCK_SYSTEM_SPEC},
     )
     result = await orchestrator.execute(request)
@@ -251,6 +252,7 @@ async def test_canonical_validation_catches_unphysical_results():
         capability_id="load_flow",
         tenant_id="tenant_val",
         user_id="engineer_val",
+        user_role="engineer",
         input={"system": _MOCK_SYSTEM_SPEC},
     )
     res = await orchestrator.execute(req)
@@ -312,6 +314,7 @@ async def test_maker_checker_approval_enforced():
         capability_id="test_approval_cap",
         tenant_id="tenant_sec",
         user_id="operator_1",
+        user_role="lead_engineer",
         input={"system": {"base_mva": 100, "buses": [], "lines": []}},
         approval_context=None,
     )
@@ -347,6 +350,7 @@ async def test_idempotency_tenant_isolation():
         capability_id="load_flow",
         tenant_id="tenant_A",
         user_id="user_A",
+        user_role="engineer",
         idempotency_key="idemp_shared_key_123",
         input={"system": _MOCK_SYSTEM_SPEC},
     )
@@ -364,6 +368,7 @@ async def test_idempotency_tenant_isolation():
         capability_id="load_flow",
         tenant_id="tenant_B",
         user_id="user_B",
+        user_role="engineer",
         idempotency_key="idemp_shared_key_123",
         input={"system": _MOCK_SYSTEM_SPEC},
     )
@@ -595,17 +600,56 @@ _PROD_CAPABILITY_TEST_INPUTS = {
     "goal_planner": {
         "parameters": {"goal": "Analyze power system voltage stability and fault duty"},
     },
+    "generative_design": {
+        "parameters": {
+            "primary_voltage_kv": 132.0,
+            "secondary_voltage_kv": 33.0,
+            "total_load_mva": 40.0,
+            "redundancy": "N-1",
+            "num_feeders": 4,
+            "pcc_fault_mva": 2500.0,
+        },
+    },
     "code_guard": {
         "parameters": {
             "source": "def calculate_power(voltage: float, current: float) -> float:\n    return voltage * current\n",
             "guard_type": "code",
         },
     },
+    "CAD_SLD_DXF_EXPORT": {
+        "parameters": {
+            "action": "generate_sld",
+            "study_run_id": "study_cad_sld_contract",
+            "project_name": "Canonical Contract SLD",
+            "study_data": {
+                "buses": [
+                    {"id": "BUS_1", "name": "Main 11kV Bus", "voltage_kv": 11.0, "base_kv": 11.0},
+                    {"id": "BUS_2", "name": "Feeder Bus", "voltage_kv": 0.4, "base_kv": 0.4},
+                ],
+                "transformers": [
+                    {"id": "TX_1", "from_bus": "BUS_1", "to_bus": "BUS_2", "rating_mva": 1.0, "z_pct": 5.0},
+                ],
+            },
+        },
+    },
+    "BIM_REVIT_EXPORT": {
+        "parameters": {
+            "action": "sync_bim",
+            "study_run_id": "study_bim_revit_contract",
+            "project_name": "Canonical Contract BIM",
+            "study_data": {
+                "buses": [
+                    {"id": "BUS_1", "name": "Main 11kV Bus", "voltage_kv": 11.0, "base_kv": 11.0},
+                    {"id": "BUS_2", "name": "Feeder Bus", "voltage_kv": 0.4, "base_kv": 0.4},
+                ],
+            },
+        },
+    },
 }
 
 
 @pytest.mark.asyncio
-async def test_all_production_agent_capabilities_reach_runtime():
+async def test_all_production_agent_capabilities_reach_runtime(monkeypatch):
     """Test G — Every production agent capability executes through AgentEngineeringExecutor into CanonicalExecutionResult."""
     from agents.registry import create_agent_registry
     from services.execution_orchestrator import AgentEngineeringExecutor
@@ -633,15 +677,27 @@ async def test_all_production_agent_capabilities_reach_runtime():
         }
         canonical_key = alias_map.get(agent_key, agent_key)
         agent = runtime_agent_reg.get(canonical_key) or runtime_agent_reg.get(canonical_key.lower())
+        if agent is None and getattr(cap, "handler", "") and str(cap.handler).startswith("cad_bim."):
+            from cad_bim.agents.cad_drafting_agent import CadDraftingAgent
+
+            agent = CadDraftingAgent()
         assert agent is not None, f"Agent for key '{canonical_key}' not found"
 
         input_data = _PROD_CAPABILITY_TEST_INPUTS.get(cap.capability_id, {"parameters": {}})
+        if cap.feature_flag:
+            monkeypatch.setenv(f"FEATURE_FLAG_{cap.feature_flag.upper()}", "true")
+        req_role = (
+            "admin"
+            if str(getattr(cap, "authorization_policy", "") or "").lower() == "admin"
+            else "engineer"
+        )
         req = ExecutionRequest(
             execution_id=f"exec_test_{cap.capability_id}",
             request_id=f"req_test_{cap.capability_id}",
             capability_id=cap.capability_id,
             tenant_id="tenant_agent_contract",
             user_id="engineer_agent_contract",
+            user_role=req_role,
             input=input_data,
         )
 
@@ -699,6 +755,7 @@ async def test_all_executor_kinds_success_and_failure(kind_name):
         capability_id=f"test_cap_{kind_name}",
         tenant_id="tenant_kind",
         user_id="user_kind",
+        user_role="engineer",
         input={"test": "data"},
     )
     res_succ = await orchestrator.execute(req_succ)
@@ -733,6 +790,7 @@ async def test_all_executor_kinds_success_and_failure(kind_name):
         capability_id=f"test_cap_{kind_name}",
         tenant_id="tenant_kind",
         user_id="user_kind",
+        user_role="engineer",
         input={"test": "data"},
     )
     res_fail = await orchestrator.execute(req_fail)
@@ -803,6 +861,7 @@ async def test_semantic_cache_governed_inside_orchestrator():
         capability_id="load_flow",
         tenant_id="tenant_cache_gov",
         user_id="user_cache_gov",
+        user_role="engineer",
         input={"system": _MOCK_SYSTEM_SPEC},
         metadata={"use_cache": True},
     )
@@ -887,25 +946,25 @@ async def test_authorization_fail_closed_enforces_roles():
     assert res_eng.audit_context["rejection_reason"] == "AUTHORIZATION_DENIED"
     assert "Administrator privileges required" in res_eng.errors[0]
 
-    # 2. scada requires lead_engineer policy; standard engineer role must be denied
-    req_scada_eng = ExecutionRequest(
-        capability_id="scada",
+    # 2. etap_execution requires lead_engineer policy; standard engineer role must be denied
+    req_lead_eng = ExecutionRequest(
+        capability_id="etap_execution",
         tenant_id="tenant_sec",
         user_id="engineer_user",
         user_role="engineer",
-        input={"system": {}},
+        input={"system": _MOCK_SYSTEM_SPEC},
     )
-    res_scada_eng = await orchestrator.execute(req_scada_eng)
-    assert res_scada_eng.success is False
-    assert res_scada_eng.audit_context["rejection_reason"] == "AUTHORIZATION_DENIED"
+    res_lead_eng = await orchestrator.execute(req_lead_eng)
+    assert res_lead_eng.success is False
+    assert res_lead_eng.audit_context["rejection_reason"] == "AUTHORIZATION_DENIED"
 
     # 3. Missing user_role for protected capability must be denied
     req_no_role = ExecutionRequest(
-        capability_id="scada",
+        capability_id="etap_execution",
         tenant_id="tenant_sec",
         user_id="engineer_user",
         user_role="",
-        input={"system": {}},
+        input={"system": _MOCK_SYSTEM_SPEC},
     )
     res_no_role = await orchestrator.execute(req_no_role)
     assert res_no_role.success is False
@@ -1319,6 +1378,21 @@ async def test_real_agent_executor_failure_propagation():
 @pytest.mark.asyncio
 async def test_real_composite_executor_multi_stage_workflow():
     """Section 12: Prove that CompositeEngineeringExecutor genuinely executes a multi-stage workflow."""
+    registry = get_capability_registry()
+    registry.register(
+        CapabilityDefinition(
+            capability_id="test_composite_workflow",
+            study_type="test_composite_workflow",
+            executor_kind=ExecutorKind.COMPOSITE,
+            handler="services.execution_orchestrator.CompositeEngineeringExecutor",
+            requires_system=True,
+            required_system_data=("buses", "lines"),
+            authorization_policy="lead_engineer",
+            approval_policy="maker_checker",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            production_supported=True,
+        )
+    )
     orchestrator = get_execution_orchestrator()
     from tests.test_pilot_gate_enforcement import _seed_pending_action
 
@@ -1328,7 +1402,7 @@ async def test_real_composite_executor_multi_stage_workflow():
         "parameters": {"bus_id": 2, "fault_type": "three_phase"},
     }
     action = await _seed_pending_action(
-        tool="ahmed_etap_orchestration",
+        tool="test_composite_workflow",
         requested_by="lead_alice",
         decided_by="checker_bob",
         decided_by_role="checker",
@@ -1338,7 +1412,7 @@ async def test_real_composite_executor_multi_stage_workflow():
 
     # Execute genuine 2-stage composite workflow: load_flow -> short_circuit
     req_composite = ExecutionRequest(
-        capability_id="ahmed_etap_orchestration",
+        capability_id="test_composite_workflow",
         tenant_id="tenant_comp_real",
         user_id="lead_alice",
         user_role="lead_engineer",
@@ -1364,6 +1438,21 @@ async def test_real_composite_executor_multi_stage_workflow():
 @pytest.mark.asyncio
 async def test_real_composite_executor_halts_and_fails_on_stage_failure():
     """Section 12: Prove that composite workflow halts and fails closed if an inner stage fails."""
+    registry = get_capability_registry()
+    registry.register(
+        CapabilityDefinition(
+            capability_id="test_composite_workflow_fail",
+            study_type="test_composite_workflow_fail",
+            executor_kind=ExecutorKind.COMPOSITE,
+            handler="services.execution_orchestrator.CompositeEngineeringExecutor",
+            requires_system=True,
+            required_system_data=("buses", "lines"),
+            authorization_policy="lead_engineer",
+            approval_policy="maker_checker",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            production_supported=True,
+        )
+    )
     orchestrator = get_execution_orchestrator()
     from tests.test_pilot_gate_enforcement import _seed_pending_action
 
@@ -1375,7 +1464,7 @@ async def test_real_composite_executor_halts_and_fails_on_stage_failure():
         ],
     }
     action = await _seed_pending_action(
-        tool="ahmed_etap_orchestration",
+        tool="test_composite_workflow_fail",
         requested_by="lead_alice",
         decided_by="checker_bob",
         decided_by_role="checker",
@@ -1385,7 +1474,7 @@ async def test_real_composite_executor_halts_and_fails_on_stage_failure():
 
     # Stage 1 succeeds (load_flow), Stage 2 fails (short_circuit missing required bus_id on disconnected bus)
     req_composite = ExecutionRequest(
-        capability_id="ahmed_etap_orchestration",
+        capability_id="test_composite_workflow_fail",
         tenant_id="tenant_comp_fail",
         user_id="lead_alice",
         user_role="lead_engineer",
@@ -1575,11 +1664,25 @@ async def test_orchestrator_rejects_pilot_when_flag_off_pre_agent():
     """PILOT capability with feature flag OFF is rejected pre-agent by orchestrator.execute()."""
     from unittest.mock import patch
 
+    registry = get_capability_registry()
+    registry.register(
+        CapabilityDefinition(
+            capability_id="test_pilot_off_cap",
+            study_type="test_pilot_off_study",
+            executor_kind=ExecutorKind.AGENT,
+            handler="test.PilotAgent",
+            feature_flag="test_pilot_off_flag",
+            lifecycle_status=LifecycleStatus.PILOT,
+            production_supported=False,
+        )
+    )
+
     orchestrator = ExecutionOrchestrator()
     request = ExecutionRequest(
-        capability_id="digital_twin",
+        capability_id="test_pilot_off_cap",
         tenant_id="tenant_p2",
         user_id="user_p2",
+        user_role="lead_engineer",
         input={"system": _MOCK_SYSTEM_SPEC, "telemetry": {"v": 1.0}},
     )
     with patch("api.feature_flags.is_strict_feature_enabled", return_value=False):
@@ -1594,11 +1697,24 @@ async def test_orchestrator_rejects_disabled_even_when_flag_on():
     """DISABLED capability is strictly rejected even if its feature flag is turned ON."""
     from unittest.mock import patch
 
+    reg = get_capability_registry()
+    reg.register(
+        CapabilityDefinition(
+            capability_id="test_disabled_flag_on_cap",
+            study_type="test_disabled_flag_on",
+            executor_kind=ExecutorKind.NATIVE,
+            handler="test.DisabledNative",
+            feature_flag="load_flow",
+            lifecycle_status=LifecycleStatus.DISABLED,
+            production_supported=False,
+        )
+    )
     orchestrator = ExecutionOrchestrator()
     request = ExecutionRequest(
-        capability_id="breaker_duty",
+        capability_id="test_disabled_flag_on_cap",
         tenant_id="tenant_p2",
         user_id="user_p2",
+        user_role="engineer",
         input={"system": _MOCK_SYSTEM_SPEC},
     )
     # Even if feature flag is forced True, DISABLED must fail closed

@@ -41,12 +41,13 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 [![UI](https://img.shields.io/badge/UI-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://etap-ai-work.vercel.app)
 [![API](https://img.shields.io/badge/API-HF%20Space-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://ahmdelbaz28-ahmedetap-platform.hf.space/health)
 [![DB](https://img.shields.io/badge/Postgres-Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com)
-[![CI/CD](https://img.shields.io/github/actions/workflow/status/ahmdelbaz28-ux/ETAP-AI-WORK-/ci.yml?branch=main&style=flat-square&label=CI&logo=github-actions&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions)
-[![E2E Tests](https://img.shields.io/badge/Playwright-Passing-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions)
-[![API Tests](https://img.shields.io/badge/Postman-102%2F105%20Passed-FF6C37?style=flat-square&logo=postman&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-)
-[![Code Quality](https://img.shields.io/badge/SonarCloud-Clean%20Code-4B9CD3?style=flat-square&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/project/overview?id=ahmdelbaz28-ux_ETAP-AI-WORK-)
+[![CI/CD](https://img.shields.io/github/actions/workflow/status/ahmdelbaz28-ux/ETAP-AI-WORK-/ci.yml?branch=main&style=flat-square&label=CI&logo=github-actions&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/workflows/ci.yml)
+[![Release Gate](https://img.shields.io/github/actions/workflow/status/ahmdelbaz28-ux/ETAP-AI-WORK-/release-gate.yml?branch=main&style=flat-square&label=Release%20Gate&logo=github-actions&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/workflows/release-gate.yml)
+[![UI Quality](https://img.shields.io/github/actions/workflow/status/ahmdelbaz28-ux/ETAP-AI-WORK-/ui-quality.yml?branch=main&style=flat-square&label=UI%20Quality&logo=vitest&logoColor=white)](https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/workflows/ui-quality.yml)
+[![Security Scans](https://img.shields.io/github/actions/workflow/status/ahmdelbaz28-ux/ETAP-AI-WORK-/security.yml?branch=main&style=flat-square&label=Security&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/project/overview?id=ahmdelbaz28-ux_ETAP-AI-WORK-)
 [![LLM Obs](https://img.shields.io/badge/LLM%20Obs-Langfuse-7C3AED?style=flat-square&logo=langfuse&logoColor=white)](https://cloud.langfuse.com)
 [![Standards](https://img.shields.io/badge/Standards-IEEE%20%7C%20IEC-0052cc?style=flat-square&logo=ieee&logoColor=white)](#-engineering-standards)
+[![Truth Matrix](https://img.shields.io/badge/Capabilities-Truth%20Matrix-0ea5e9?style=flat-square)](docs/CAPABILITY_TRUTH_MATRIX.md)
 
 > [!NOTE]
 > **Email Delivery Mode**: Transactional email (Resend) is operating in `sandbox_restricted` mode pending custom domain verification (O-1). Password authentication is in General Availability (GA). Acceptance verification suites exit with code `2` on sandbox-restricted email without blocking password-based engineering workflows.
@@ -591,7 +592,7 @@ AhmedETAP maintains two intentionally distinct artifact layouts (`C-04`):
 |---|---|---|
 | **Backend Services & Engines** | `api/`, `agents/`, `engine/`, `core/`, `services/`, `security/` | Identical FastAPI runtime & Python engineering engines copied into Space root |
 | **Frontend UI** | Full React/Vite TypeScript source in `ui/src/` (`pnpm --prefix ui run build`) | Precompiled production bundle in `ui-dist/` anchored by `UI_BUILD_FINGERPRINT` |
-| **Tests & CI Tooling** | `tests/` (425+ test files), `ui/tests/`, `.github/workflows/`, `pyproject.toml` | Omitted from runtime Space container image for minimal deployment footprint (`scripts/deploy_to_hf_space.py`) |
+| **Tests & CI Tooling** | `tests/` (439 test files), `ui/tests/`, `.github/workflows/` (53 workflows), `pyproject.toml`, `docs/CAPABILITY_TRUTH_MATRIX.md` | Omitted from runtime Space container image for minimal deployment footprint (`scripts/deploy_to_hf_space.py`) |
 | **Edge & Hosting Configs** | `vercel.json`, `docker-compose.yml`, `Dockerfile.hf`, `helm/`, `terraform/` | `hf-space/` runtime entrypoint + Space `Dockerfile` |
 | **Build Parity Verification** | Run `python scripts/verify_readme_paths.py` & `python scripts/check_ui_build_sync.py` | Query authenticated `GET /api/v1/diagnostics/ui-build` (`backend_version`, `deploy_sha`, `ui_dist_entry_hash`, `ui_dist_fingerprint`) |
 

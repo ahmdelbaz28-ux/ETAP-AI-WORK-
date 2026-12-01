@@ -52,7 +52,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, func, select
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.database import Base, async_session
@@ -716,6 +716,13 @@ async def list_results_endpoint(
         ]
         if project_id:
             conditions.append(ResultRecord.project_id == project_id)
+        else:
+            conditions.append(
+                or_(
+                    ResultRecord.project_id.is_(None),
+                    ~ResultRecord.project_id.like("imp_prev_%"),
+                )
+            )
 
         count_stmt = select(func.count(ResultRecord.id)).where(*conditions)
         total_res = await session.execute(count_stmt)

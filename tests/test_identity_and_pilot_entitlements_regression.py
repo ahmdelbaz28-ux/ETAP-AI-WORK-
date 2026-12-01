@@ -89,7 +89,7 @@ def test_broad_role_alone_cannot_execute_pilot_without_grant(tmp_path):
     store = PilotEntitlementStore(persistence_path=tmp_path / "grants.json")
 
     with patch("services.execution_policy.get_pilot_store", return_value=store):
-        with patch("services.execution_policy.is_strict_feature_enabled", return_value=True):
+        with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
             allowed, reason, msg, _ = evaluate_canonical_execution_policy(
                 capability_id="scada",  # scada is PILOT
                 user_id="admin_user",
@@ -106,7 +106,7 @@ def test_service_principal_cannot_execute_pilot_even_with_enabled_flag(tmp_path)
     store = PilotEntitlementStore(persistence_path=tmp_path / "grants.json")
 
     with patch("services.execution_policy.get_pilot_store", return_value=store):
-        with patch("services.execution_policy.is_strict_feature_enabled", return_value=True):
+        with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
             allowed, reason, msg, _ = evaluate_canonical_execution_policy(
                 capability_id="digital_twin",  # digital_twin is PILOT
                 user_id="service_principal:test",
@@ -131,7 +131,7 @@ def test_valid_pilot_grant_allows_pilot_capability_when_flag_enabled(tmp_path):
     )
 
     with patch("services.execution_policy.get_pilot_store", return_value=store):
-        with patch("services.execution_policy.is_strict_feature_enabled", return_value=True):
+        with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
             allowed, reason, msg, cap = evaluate_canonical_execution_policy(
                 capability_id="digital_twin",
                 user_id="engineer_bob",
@@ -217,16 +217,40 @@ def test_cross_tenant_pilot_grant_is_rejected(tmp_path):
 # 3. Disabled Lifecycle & Dispatch Protection
 # -----------------------------------------------------------------------------
 
-def test_disabled_lifecycle_breaker_duty_always_rejected():
-    """Verify that breaker_duty (DISABLED) is rejected even if feature flag is simulated enabled."""
-    allowed, reason, msg, cap = evaluate_canonical_execution_policy(
+def test_disabled_lifecycle_always_rejected():
+    """Verify any DISABLED lifecycle capability is rejected even if feature flag is simulated enabled."""
+
+    reg = get_capability_registry()
+    temp_cap = CapabilityDefinition(
+        capability_id="_test_disabled_cap",
+        study_type="_test_disabled_cap",
+        executor_kind=ExecutorKind.NATIVE,
+        lifecycle_status=LifecycleStatus.DISABLED,
+        production_supported=False,
+    )
+    reg.register(temp_cap)
+    try:
+        allowed, reason, _, _ = evaluate_canonical_execution_policy(
+            capability_id="_test_disabled_cap",
+            user_id="admin_1",
+            tenant_id="tenant_1",
+            user_role="admin",
+        )
+        assert allowed is False
+        assert reason == "CAPABILITY_DISABLED"
+    finally:
+        reg.unregister("_test_disabled_cap")
+
+    # Verify breaker_duty is promoted to PILOT and still fails closed without flag + grant
+    bd_allowed, bd_reason, _, bd_cap = evaluate_canonical_execution_policy(
         capability_id="breaker_duty",
         user_id="admin_1",
         tenant_id="tenant_1",
         user_role="admin",
     )
-    assert allowed is False
-    assert reason == "CAPABILITY_DISABLED"
+    assert bd_allowed is False
+    assert bd_reason == "PILOT_FEATURE_FLAG_DISABLED"
+    assert bd_cap is not None and bd_cap.lifecycle_status == LifecycleStatus.PILOT
 
 
 def test_disabled_lifecycle_generative_design_always_rejected(monkeypatch):
@@ -256,10 +280,11 @@ def test_study_executor_dispatch_rejects_disabled_and_unauthorized_pilot():
     """Verify StudyExecutor._dispatch and _dispatch_agent enforce fail-closed checks."""
     executor = StudyExecutor(cache=None)
 
-    # 1. breaker_duty fails closed (DISABLED)
+    # 1. Permanently disabled capability fails closed (CAPABILITY_DISABLED),
+    # and breaker_duty (PILOT) fails closed without flag & grant
     with pytest.raises(SpecializedExecutionUnavailableError) as exc_bd:
         executor._dispatch("breaker_duty", system=None, parameters={})
-    assert "disabled" in str(exc_bd.value).lower()
+    assert "pilot_feature_flag_disabled" in str(exc_bd.value).lower() or "disabled" in str(exc_bd.value).lower()
 
     # 2. optimization fails closed without flag or grant
     with patch("api.feature_flags.is_strict_feature_enabled", return_value=False):

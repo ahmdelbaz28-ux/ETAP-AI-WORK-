@@ -71,7 +71,7 @@ def test_shared_handler_pilot_digital_twin_returns_http_403_structured():
     )
     assert res.get("_status") == 403
     assert res.get("status") == "failed"
-    assert "PILOT_FEATURE_FLAG_DISABLED" in res.get("error", "")
+    assert "POLICY_DENIED" in res.get("error", "")
 
 
 def test_shared_handler_pilot_etap_gui_returns_http_403_structured():
@@ -83,7 +83,7 @@ def test_shared_handler_pilot_etap_gui_returns_http_403_structured():
     )
     assert res.get("_status") == 403
     assert res.get("status") == "failed"
-    assert "PILOT_FEATURE_FLAG_DISABLED" in res.get("error", "")
+    assert "POLICY_DENIED" in res.get("error", "")
 
 
 def test_shared_handler_disabled_generative_design_returns_http_403_structured():
@@ -95,7 +95,7 @@ def test_shared_handler_disabled_generative_design_returns_http_403_structured()
     )
     assert res.get("_status") == 403
     assert res.get("status") == "failed"
-    assert "CAPABILITY_DISABLED" in res.get("error", "")
+    assert "POLICY_DENIED" in res.get("error", "")
 
 
 def test_shared_handler_disabled_breaker_duty_returns_http_403_structured():
@@ -107,7 +107,7 @@ def test_shared_handler_disabled_breaker_duty_returns_http_403_structured():
     )
     assert res.get("_status") == 403
     assert res.get("status") == "failed"
-    assert "CAPABILITY_DISABLED" in res.get("error", "")
+    assert "PILOT_FEATURE_FLAG_DISABLED" in res.get("error", "")
 
 
 def test_shared_handler_optimization_returns_http_403_structured():
@@ -123,7 +123,7 @@ def test_shared_handler_optimization_returns_http_403_structured():
 
 
 def test_shared_handler_role_authorization_denied_returns_http_403():
-    # scada requires lead_engineer; regular engineer should be denied
+    # scada is permanently blocked by GATED_CAPABILITY_KEYS policy
     res = run_study_lightweight(
         study_type="scada",
         system=_MOCK_SYSTEM,
@@ -131,7 +131,7 @@ def test_shared_handler_role_authorization_denied_returns_http_403():
         user=DummyUser(role="engineer"),
     )
     assert res.get("_status") == 403
-    assert "AUTHORIZATION_DENIED" in res.get("error", "")
+    assert "POLICY_DENIED" in res.get("error", "")
 
 
 def test_shared_handler_server_exception_returns_http_500_not_policy_denial():
@@ -143,7 +143,7 @@ def test_shared_handler_server_exception_returns_http_500_not_policy_denial():
             user=DummyUser(),
         )
         assert res.get("_status") == 500
-        assert "encountered an error" in res.get("error", "")
+        assert "Internal execution failure" in res.get("error", "")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -156,24 +156,42 @@ async def test_api_studies_pilot_returns_http_403():
 
     from api.studies import StudyRequest, run_study
 
-    payload = StudyRequest(
-        study_type="digital_twin",
-        system=_MOCK_SYSTEM,
-        parameters={"action": "sync_state"},
-    )
     dummy_req = Request(scope={"type": "http", "method": "POST", "path": "/api/v1/studies/run", "headers": []})
     dummy_req.state.tenant_id = "test_tenant"
 
-    with pytest.raises(HTTPException) as exc_info:
+    # Non-hard-gated PILOT capability returns PILOT_FEATURE_FLAG_DISABLED
+    payload_opt = StudyRequest(
+        study_type="optimization",
+        system=_MOCK_SYSTEM,
+        parameters={"optimization_type": "filter_design"},
+    )
+    with pytest.raises(HTTPException) as exc_opt:
         await run_study(
-            payload=payload,
+            payload=payload_opt,
             req=dummy_req,
             user=DummyUser(),
             user_id="test_eng",
             tenant_id="test_tenant",
         )
-    assert exc_info.value.status_code == 403
-    assert "PILOT_FEATURE_FLAG_DISABLED" in exc_info.value.detail
+    assert exc_opt.value.status_code == 403
+    assert "PILOT_FEATURE_FLAG_DISABLED" in exc_opt.value.detail
+
+    # Hard-gated PILOT capability returns POLICY_DENIED
+    payload_dt = StudyRequest(
+        study_type="digital_twin",
+        system=_MOCK_SYSTEM,
+        parameters={"action": "sync_state"},
+    )
+    with pytest.raises(HTTPException) as exc_dt:
+        await run_study(
+            payload=payload_dt,
+            req=dummy_req,
+            user=DummyUser(),
+            user_id="test_eng",
+            tenant_id="test_tenant",
+        )
+    assert exc_dt.value.status_code == 403
+    assert "POLICY_DENIED" in exc_dt.value.detail
 
 
 @pytest.mark.asyncio
@@ -199,7 +217,7 @@ async def test_api_studies_disabled_returns_http_403():
             tenant_id="test_tenant",
         )
     assert exc_info.value.status_code == 403
-    assert "CAPABILITY_DISABLED" in exc_info.value.detail
+    assert "FEATURE_FLAG_DISABLED" in exc_info.value.detail
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -214,9 +232,9 @@ def test_harness_policy_classification_logic():
     cap_def = get_capability_definition("digital_twin")
     res = test_canonical_local_execution("digital_twin", cap_def)
 
-    # Must be EXPECTED_POLICY_BLOCK because flag is disabled
+    # Must be EXPECTED_POLICY_BLOCK because digital_twin is policy-gated
     assert res["status"] == "EXPECTED_POLICY_BLOCK"
-    assert "PILOT_FEATURE_FLAG_DISABLED" in res["evidence"]
+    assert "POLICY_DENIED" in res["evidence"]
 
 
 def test_harness_policy_classification_fails_on_generic_error():

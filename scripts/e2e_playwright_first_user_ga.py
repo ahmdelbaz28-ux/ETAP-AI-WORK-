@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -38,7 +39,7 @@ def main() -> int:
     ts = int(time.time())
     qa_user = f"qa_ui_{ts}"
     qa_email = f"{qa_user}@example.com"
-    qa_password = "UIUser123!@#Secure"
+    qa_password = os.environ.get("QA_TEST_PASSWORD") or f"{secrets.token_urlsafe(12)}!Aa1"
 
     print("=" * 70)
     print("AhmedETAP Playwright Headless UI E2E Test (Production)")

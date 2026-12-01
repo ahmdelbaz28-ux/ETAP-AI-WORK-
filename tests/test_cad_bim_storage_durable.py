@@ -45,7 +45,7 @@ async def test_rebuild_survival_and_byte_equality():
         assert file_key.endswith("drawing_rebuild_test.dxf")
 
         # Verify it was cached in temp_dir_1
-        cached_file_1 = temp_dir_1 / file_key.replace("/", "\\")
+        cached_file_1 = temp_dir_1.joinpath(*file_key.split("/"))
         assert cached_file_1.exists()
 
         # 3. SIMULATE CONTAINER REBUILD / RESTART
@@ -66,13 +66,14 @@ async def test_rebuild_survival_and_byte_equality():
         assert recovered_data == original_data
 
         # 7. Verify local cache was re-hydrated
-        cached_file_2 = temp_dir_2 / file_key.replace("/", "\\")
+        cached_file_2 = temp_dir_2.joinpath(*file_key.split("/"))
         assert cached_file_2.exists()
         assert cached_file_2.read_bytes() == original_data
 
     finally:
         shutil.rmtree(temp_dir_1, ignore_errors=True)
-        shutil.rmtree(temp_dir_2, ignore_errors=True)
+        if "temp_dir_2" in locals() and temp_dir_2 is not None:
+            shutil.rmtree(temp_dir_2, ignore_errors=True)
 
 
 @pytest.mark.asyncio
