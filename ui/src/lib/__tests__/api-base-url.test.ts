@@ -113,4 +113,40 @@ describe("api-base-url resolution contracts", () => {
     const result = apiUrl(path);
     expect(result).toContain("/api/v1/healthz");
   });
+
+  it("7. always uses same-origin on .hf.space even if VITE_API_URL is baked at build time", async () => {
+    vi.stubEnv("VITE_API_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev");
+    for (const host of [
+      "bazahmedux-ahmedetap.hf.space",
+      "ahmdelbaz28-ahmedetap-platform.hf.space",
+    ]) {
+      setWindowHostname(host);
+      const { resolveApiBaseUrl } = await import("../api-base-url");
+      expect(resolveApiBaseUrl()).toBe("");
+    }
+  });
+
+  it("8. fails closed on Vercel -git- preview hosts without explicit VITE_API_URL", async () => {
+    vi.stubEnv("VITE_API_URL", "");
+    setWindowHostname("etap-ai-work-git-feat-ui-ahmdelbaz28.vercel.app");
+    const { resolveApiBaseUrl } = await import("../api-base-url");
+    expect(resolveApiBaseUrl()).toBe("");
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("[API GUARD] Running on Preview host without explicit VITE_API_URL"),
+    );
+
+    vi.stubEnv("VITE_API_URL", "https://ahmdelbaz28-ahmedetap-platform.hf.space");
+    expect(resolveApiBaseUrl()).toBe("");
+  });
+
+  it("9. recognizes staging workers.dev hostname as Staging and strips trailing slashes", async () => {
+    setWindowHostname("ahmedetap-staging-proxy.ahmedetap.workers.dev");
+    vi.stubEnv("VITE_API_URL", "https://ahmdelbaz28-ahmedetap-platform.hf.space");
+    const { resolveApiBaseUrl } = await import("../api-base-url");
+    expect(resolveApiBaseUrl()).toBe("");
+
+    setWindowHostname("localhost");
+    vi.stubEnv("VITE_API_URL", "https://ahmedetap-staging-proxy.ahmedetap.workers.dev///");
+    expect(resolveApiBaseUrl()).toBe("https://ahmedetap-staging-proxy.ahmedetap.workers.dev");
+  });
 });

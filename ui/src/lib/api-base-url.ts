@@ -16,13 +16,24 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
     MODE: import.meta.env.MODE,
     ...procEnv,
   };
+  const hostname =
+    typeof window !== "undefined" ? (window.location?.hostname || "").toLowerCase() : "";
   const isStaging =
     env.MODE === "staging" ||
-    (typeof window !== "undefined" && window.location?.hostname.includes("staging"));
+    hostname.includes("staging") ||
+    hostname === "bazahmedux-ahmedetap.hf.space" ||
+    hostname === "ahmedetap-staging-proxy.ahmedetap.workers.dev";
+  const isPreviewHost = hostname.endsWith(".vercel.app") && hostname.includes("-git-");
 
-  // 1. Explicit env var wins (set at build time or runtime)
+  // 1. On HF Space, ALWAYS use same-origin ('') so browser respects strict CSP connect-src 'self'
+  //    even if a CI artifact baked VITE_API_URL at build time.
+  if (hostname.endsWith(".hf.space")) {
+    return "";
+  }
+
+  // 2. Explicit env var wins (set at build time or runtime)
   if (env.VITE_API_URL && env.VITE_API_URL.trim() !== "") {
-    const rawUrl = env.VITE_API_URL.trim();
+    const rawUrl = env.VITE_API_URL.trim().replace(/\/+$/, "");
     // Fail-Closed: Guard against accidental production routing from Staging
     if (isStaging && rawUrl.includes("ahmedetap-platform.hf.space")) {
       console.error(
@@ -30,30 +41,36 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
       );
       return "";
     }
+    if (isPreviewHost && rawUrl.includes("ahmedetap-platform.hf.space")) {
+      console.error(
+        "[API GUARD] Rejecting production API fallback in Preview deployment! VITE_API_URL must point to dedicated non-production backend."
+      );
+      return "";
+    }
     return rawUrl;
   }
 
-  // 2. On HF Space or local dev (localhost / 127.0.0.1), UI uses same-origin / Vite proxy.
+  // 3. On local dev (localhost / 127.0.0.1), UI uses same-origin / Vite proxy.
   //    Use typeof window check to avoid ReferenceError during Vite build (Node.js).
-  if (
-    typeof window !== "undefined" &&
-    (window.location?.hostname.endsWith(".hf.space") ||
-      window.location?.hostname === "localhost" ||
-      window.location?.hostname === "127.0.0.1" ||
-      window.location?.hostname === "0.0.0.0")
-  ) {
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0") {
     return ""; // same-origin — empty prefix so fetch('/api/v1/...') works
   }
 
-  // 3. Strict Staging Guard: Never silently fall back to production HF Space on Staging hostnames
+  // 4. Strict Staging & Vercel Preview Guard: Never silently fall back to production HF Space
   if (isStaging) {
     console.error(
       "[API GUARD] Running on Staging host without explicit VITE_API_URL. Refusing to fall back to production API."
     );
     return "";
   }
+  if (isPreviewHost) {
+    console.error(
+      "[API GUARD] Running on Preview host without explicit VITE_API_URL. Refusing to fall back to production API."
+    );
+    return "";
+  }
 
-  // 4. Last-resort default: production HF Space API (for standalone prod preview only).
+  // 5. Last-resort default: production HF Space API (for standalone prod preview only).
   return env.MODE === "staging" ? "" : "https://ahmdelbaz28-ahmedetap-platform.hf.space";
 }
 
