@@ -196,3 +196,22 @@ Registered as `EXC-014` in `CI_GATE_EXCEPTIONS.md`. Local pre-push hook (`.claud
 
 **G7 STATUS: `COMPLETE` ✅**
 
+---
+
+## 8. تدقيق Feature Flags وتجربة التراجع الثلاثية على Staging (2026-12-01)
+
+- **المرجع التفصيلي الكامل:** [`docs/release/flags_audit_report.md`](flags_audit_report.md)
+- **الجرد الكامل:** `42` علمًا في [`api/feature_flags.py`](../../api/feature_flags.py) (`5` GA مفعلة بالكود + `2` READY `earth_grid` و`chat_history_prune` + `10` STOPPED_BY_DESIGN + `16` NOT_READY + `9` OWNER_DECISION) إضافةً إلى مفاتيح البيئة (`ENABLE_DOCS`، إلخ) والأعلام اليتيمة وتبديلات الواجهة المشفرة.
+- **نتائج `Staging` الحية (`bazahmedux/AHMEDETAP`, 2026-12-01):**
+  - الحالة الابتدائية المفعّلة (`11 ON`): `harmonic_analysis`, `motor_starting`, `cable_sizing`, `production_hardening`, `chat_first_ui`, `optimal_power_flow`, `transient_stability`, `earth_grid`, `renewable_integration`, `battery_storage`, `data_export`.
+  - **`data_export` (المرحلة 3 على Staging):**
+    - `PATCH {"enabled": false}` ← `POST /api/v1/export/{project_id}/pdf` أعاد **`403 Forbidden`** بلا redeploy ✅
+    - `PATCH {"enabled": true}` ← `POST /api/v1/export/{project_id}/pdf` أعاد **`200 OK`** (`3,054 bytes` قالب فارغ لأن `/api/v1/studies/re-run` أعاد **`500 Internal server error`** 5/5 بسبب `MAX() FOR UPDATE` على PostgreSQL في `api/services/study_execution_service.py:48` بينما `/studies/run` يكتب إلى `ResultStore` فقط)، وحقق `POST /api/v1/export/ieee-14bus-feeder/pdf` **`200 OK` (`6,275 bytes`)**، تلاه `/api/v1/auth/refresh` -> **`200 OK`** ✅
+  - **`earth_grid` (Staging):** `POST /api/v1/studies/run` (`200 OK`) ← `PATCH false` ← `403 POLICY_DENIED` ← `PATCH true/ga/100` ← `200 OK` ✅
+  - **`chat_history_prune` (Staging — المرحلة 4):** `OFF` ← `ON (ga, 100)` ← `OFF` rollback ← `ON (ga, 100)`؛ النتيجة النهائية على Staging: **`12 ON / 30 OFF`**، و`/readyz = 200 (ready=True)` ✅
+- **حواجز الإيقاف على Production (`ahmdelbaz28/AhmedETAP-Platform`):**
+  1. `POST /api/v1/auth/login` بالبيانات المحلية أعاد **`401 Invalid credentials`** و`GET /api/v1/feature-flags` أعاد **`401 Invalid or missing API key`** (`ENGINEERING_SERVICE_API_KEY`/`HF_API_KEY` بحالة `UNSET`) ← تعذر سحب حالة Production أو ترقية `data_export` / `earth_grid` / `chat_history_prune` عليها.
+  2. شرط `> 10KB` PDF لدراسة مستخدم حقيقي (لا القالب `3052–3055B` ولا `ieee-14` ذو `6,275B`) محجوب بعطل `POST /api/v1/studies/re-run` (`500` على PostgreSQL) الذي يتطلب PR إصلاح كود منفصل.
+- **التزام المراقبة (7 أيام: 2026-12-01 → 2026-12-08) وخطة التراجع الفوري:** مراقبة `/readyz` وسجلات `audit` و`/auth/refresh` بعد التصدير؛ التراجع الفوري عبر `PATCH /api/v1/feature-flags/{key}` (`{"enabled": false, "rollout_percentage": 0}`) يعطل أي علم خلال أقل من 5 ثوانٍ دون redeploy.
+
+
