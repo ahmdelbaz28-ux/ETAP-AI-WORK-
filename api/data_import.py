@@ -39,7 +39,7 @@ import re
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 try:
@@ -87,9 +87,11 @@ from api.dependencies import (
 from api.dual_control import (
     record_approval_event,
 )
-from api.feature_flags import is_feature_enabled
+from api.feature_flags import is_feature_enabled, is_strict_feature_enabled
 from api.results_store import (
     RESULT_FILE_MAX_BYTES,
+    ResultRecord,
+    _as_aware,
     create_result,
     store_result_file,
 )
@@ -161,6 +163,65 @@ def _prune_expired_previews() -> None:
     ]
     for k in expired:
         _pending_previews.pop(k, None)
+
+
+async def _save_preview_record(
+    db: AsyncSession,
+    preview_data: Dict[str, Any],
+    user_id: Optional[str],
+) -> None:
+    """Persist an import preview to both in-process cache and durable ResultRecord storage."""
+    preview_id = preview_data["preview_id"]
+    with _previews_lock:
+        _prune_expired_previews()
+        _pending_previews[preview_id] = preview_data
+
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(seconds=_PREVIEW_TTL_SECONDS)
+    record = ResultRecord(
+        id=str(uuid.uuid4()),
+        tenant_id=preview_data["tenant_id"],
+        project_id=preview_id,
+        created_by=user_id,
+        summary_json=preview_data,
+        created_at=now,
+        expires_at=expires_at,
+    )
+    db.add(record)
+    await db.commit()
+
+
+async def _load_preview_record(db: AsyncSession, preview_id: str) -> Optional[Dict[str, Any]]:
+    """Retrieve a non-expired import preview from RAM cache or fallback ResultRecord DB."""
+    now_time = time.time()
+    with _previews_lock:
+        _prune_expired_previews()
+        cached = _pending_previews.get(preview_id)
+        if cached is not None:
+            if now_time - cached.get("created_at", 0) > _PREVIEW_TTL_SECONDS:
+                _pending_previews.pop(preview_id, None)
+            else:
+                return cached
+
+    stmt = (
+        select(ResultRecord)
+        .where(ResultRecord.project_id == preview_id)
+        .order_by(ResultRecord.created_at.desc())
+        .limit(1)
+    )
+    res = await db.execute(stmt)
+    record = res.scalar_one_or_none()
+    if record is None or record.expires_at is None:
+        return None
+    if _as_aware(record.expires_at) <= datetime.now(UTC):
+        return None
+    if not isinstance(record.summary_json, dict):
+        return None
+
+    preview = dict(record.summary_json)
+    with _previews_lock:
+        _pending_previews[preview_id] = preview
+    return preview
 
 
 # ---------------------------------------------------------------------------
@@ -798,7 +859,7 @@ def _parse_zenon_network(
     content: bytes,
 ) -> tuple[list[BusRecord], list[BranchRecord], dict[str, Any], list[str]]:
     """Parse a Zenon Network Export v1 JSON payload into BusRecord and BranchRecord lists."""
-    if not is_feature_enabled("zenon_import", default=False):
+    if not is_strict_feature_enabled("zenon_import", default=False):
         raise ValueError("Feature 'zenon_import' is disabled")
 
     from integrations.zenon_network_export.reader import parse_zenon_export
@@ -938,6 +999,7 @@ async def list_formats() -> Any:
 async def preview_import(
     file: Annotated[UploadFile, File(description="Power-system data file")],
     session_id: Annotated[Optional[str], Form(description="Chat session ID")] = None,
+    db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(get_current_user_from_header),
 ) -> Any:
     """Parse an uploaded power-system file in-memory and return an impact report.
@@ -948,7 +1010,7 @@ async def preview_import(
     - Dry-run only: no mutations to database or project tables.
     - Audits preview operation and returns a preview_id for approval/execution.
     """
-    if not is_feature_enabled("data_import", default=True):
+    if not is_feature_enabled("data_import", default=False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=ERR_DATA_IMPORT_DISABLED,
@@ -965,7 +1027,7 @@ async def preview_import(
     )
     fmt = _detect_format(safe_filename)
 
-    if fmt.id == "zenon-network" and not is_feature_enabled("zenon_import", default=False):
+    if fmt.id == "zenon-network" and not is_strict_feature_enabled("zenon_import", default=False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -1002,25 +1064,24 @@ async def preview_import(
     preview_id = f"imp_prev_{uuid.uuid4().hex}"
     now_iso = datetime.now(UTC).isoformat()
 
-    with _previews_lock:
-        _prune_expired_previews()
-        _pending_previews[preview_id] = {
-            "preview_id": preview_id,
-            "tenant_id": user.tenant_id or "default",
-            "format": fmt.id,
-            "filename": safe_filename,
-            "file_size_bytes": len(content),
-            "buses": [b.model_dump() for b in buses],
-            "branches": [br.model_dump() for br in branches],
-            "metadata": metadata,
-            "records_count": total_records,
-            "buses_count": len(buses),
-            "branches_count": len(branches),
-            "warnings": warnings,
-            "errors": errors,
-            "requires_approval": True,
-            "created_at": time.time(),
-        }
+    preview_payload = {
+        "preview_id": preview_id,
+        "tenant_id": user.tenant_id or "default",
+        "format": fmt.id,
+        "filename": safe_filename,
+        "file_size_bytes": len(content),
+        "buses": [b.model_dump() for b in buses],
+        "branches": [br.model_dump() for br in branches],
+        "metadata": metadata,
+        "records_count": total_records,
+        "buses_count": len(buses),
+        "branches_count": len(branches),
+        "warnings": warnings,
+        "errors": errors,
+        "requires_approval": True,
+        "created_at": time.time(),
+    }
+    await _save_preview_record(db, preview_payload, user.user_id)
 
     # Record Audit
     record_approval_event(
@@ -1180,8 +1241,7 @@ async def execute_import(
     if replay is not None:
         return replay
 
-    with _previews_lock:
-        preview = _pending_previews.get(body.preview_id)
+    preview = await _load_preview_record(db, body.preview_id)
 
     if not preview:
         raise HTTPException(
@@ -1189,7 +1249,7 @@ async def execute_import(
             detail="Import preview expired or not found",
         )
 
-    if preview.get("format") == "zenon-network" and not is_feature_enabled("zenon_import", default=False):
+    if preview.get("format") == "zenon-network" and not is_strict_feature_enabled("zenon_import", default=False):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={

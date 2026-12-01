@@ -57,6 +57,7 @@ from api.environment import (
     auth_disabled_allowed,
     is_dev_environment,
     is_production_environment,
+    resolve_docs_url_policy,
 )
 from api.equipment import router as equipment_router
 from api.etap_draw import router as etap_draw_router
@@ -116,17 +117,15 @@ def _utc_now_iso() -> str:
 
 
 # Create FastAPI app instance
-_ENV = os.environ.get("ENVIRONMENT", os.environ.get("ENV", "development")).lower()
-_is_prod = is_production_environment()
-# In production or staging, API docs and OpenAPI schema are strictly disabled to prevent information disclosure
-_enable_docs = (not _is_prod) and (os.environ.get("ENABLE_DOCS", "true").lower() in ("true", "1"))
+_docs_url, _redoc_url, _openapi_url = resolve_docs_url_policy()
+_enable_docs = _docs_url is not None
 app = FastAPI(
     title="Engineering Service API",
     description="Production-grade FastAPI service wrapping the Python PowerSystemEngine",
     version=VERSION,
-    docs_url="/docs" if _enable_docs else None,
+    docs_url=_docs_url,
     redoc_url=None,
-    openapi_url="/openapi.json" if _enable_docs else None,
+    openapi_url=_openapi_url,
     lifespan=lifespan,
     debug=is_dev_environment(),  # Strictly false in production/staging
 )

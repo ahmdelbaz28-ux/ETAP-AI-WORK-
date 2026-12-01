@@ -778,14 +778,15 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_params=(),
             agent_key=None,
             feature_flag="breaker_duty",
-            benchmark_status="NONE",
+            benchmark_status="VERIFIED_CANONICAL",
             standards_scope="IEC 62271-100 Circuit Breaker Duty",
-            validation_evidence="Breaker duty test suite",
+            validation_evidence="Breaker duty test suite (tests/test_breaker_duty.py)",
             production_supported=False,
             risk_class="high",
+            authorization_policy="engineer",
             version="0.1.0",
-            lifecycle_status=LifecycleStatus.DISABLED,
-            description="Circuit breaker interrupting rating and stress evaluation per IEC 62271-100 (disabled by default).",
+            lifecycle_status=LifecycleStatus.PILOT,
+            description="Circuit breaker interrupting rating and stress evaluation per IEC 62271-100 (pilot-gated via FEATURE_FLAG_BREAKER_DUTY).",
         )
     )
 

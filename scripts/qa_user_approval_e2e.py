@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import sys
 import time
 import uuid
@@ -82,7 +83,7 @@ def seed_admin_user():
     ts = int(time.time())
     admin_uname = f"qa_admin_{ts}_{uuid.uuid4().hex[:4]}"
     admin_email = f"{admin_uname}@ahmedetap.internal"
-    admin_password = "AdminS3cure!QA2026"
+    admin_password = os.environ.get("QA_ADMIN_PASSWORD") or f"{secrets.token_urlsafe(12)}!Aa1"
 
     # Use synchronous DB session if available or run async helper
     import asyncio
@@ -113,11 +114,11 @@ def run_e2e_simulation(client, admin_creds=None) -> int:
     ts = int(time.time())
     user1_uname = f"qa_approval_user_{ts}"
     user1_email = f"{user1_uname}@example.com"
-    user1_password = "P@ssword123!Approved"
+    user1_password = os.environ.get("QA_USER1_PASSWORD") or f"{secrets.token_urlsafe(12)}!Aa1"
 
     user2_uname = f"qa_rejected_user_{ts}"
     user2_email = f"{user2_uname}@example.com"
-    user2_password = "P@ssword123!Rejected"
+    user2_password = os.environ.get("QA_USER2_PASSWORD") or f"{secrets.token_urlsafe(12)}!Aa1"
 
     print("=" * 75)
     print("AhmedETAP User Approval System — Real-User End-to-End Simulation")

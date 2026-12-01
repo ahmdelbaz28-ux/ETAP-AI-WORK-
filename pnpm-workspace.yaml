@@ -31,13 +31,15 @@ overrides:
   # HIGH: brace-expansion DoS via exponential-time expansion & stack exhaustion (GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p)
   brace-expansion: ^5.0.12
   # HIGH: fast-uri host confusion via failed IDN canonicalization (2 alerts, GHSA-hrr3-gc8f-f4qj)
-  fast-uri: ^3.1.8
+  fast-uri: ^3.1.9
   # HIGH: ip-address CVE-2026-69192, GHSA-j6r3-76f7-8jcv, GHSA-h3mg-xc3c-68pw, GHSA-rpw4-54j3-4h4q
-  ip-address: ^10.7.2
+  ip-address: ^10.7.4
   # MEDIUM: @xmldom/xmldom XML fragment injection (Alert #429)
   '@xmldom/xmldom': ^0.8.15
   # HIGH: hono (Dependabot alert #1565412111)
-  hono: ^4.13.7
+  hono: ^4.13.16
+  glob: ^14.0.2
+  minimatch: ^11.0.1
   # HIGH: js-yaml maxTotalMergeKeys CPU consumption (GHSA-2883-xcg3-v3hh)
   js-yaml: ^4.3.2
   # HIGH: linkify-it quadratic DoS in mailto validator (1 alert)
@@ -68,7 +70,7 @@ overrides:
   # MEDIUM: OpenTelemetry Core unbounded memory in W3C Baggage (2 alerts)
   '@opentelemetry/core': ^2.8.0
   # MEDIUM: @hono/node-server path traversal via encoded backslash on Windows (2 alerts)
-  '@hono/node-server': ^2.0.5
+  '@hono/node-server': ^2.1.6
   # CRITICAL: undici — 12 Dependabot alerts across WebSocket DoS, CRLF injection, etc.
   # Bumping to >=7.30.1 patches GHSA-xjj6-f33q-929c, GHSA-4qv8-2p9j-2685, GHSA-f72v-6w45-q472.
   undici: ^7.30.1
@@ -81,7 +83,7 @@ overrides:
   # below rewrite each alias inside @mastra/core to a patched version
   # (4.0.42 satisfies > 3.0.97 and is API-compatible with the 4.x line).
   # LOW severity — code path only reachable from streaming LLM responses.
-  '@ai-sdk/provider-utils': ^5.0.0
+  '@ai-sdk/provider-utils': ^5.0.83
   # EXCEPTIONS: several @ai-sdk provider packages declare EXACT provider-utils
   # pins and break under the global ^5.0.0 redirect (ESM link errors — 5.0.x
   # removed the tool-factory exports those versions import):
@@ -91,23 +93,17 @@ overrides:
   #     ('createProviderDefinedToolFactoryWithOutputSchema').
   # Pin each to its declared version (4.0.45 > the 4.0.42 used for the
   # @mastra/core aliases above, so the same CVE coverage applies).
-  '@ai-sdk/gateway>@ai-sdk/provider-utils': npm:@ai-sdk/provider-utils@4.0.45
+  '@ai-sdk/gateway@3>@ai-sdk/provider-utils': npm:@ai-sdk/provider-utils@4.0.45
   '@ai-sdk/openai@3>@ai-sdk/provider-utils': npm:@ai-sdk/provider-utils@4.0.45
   '@ai-sdk/openai@2>@ai-sdk/provider-utils': npm:@ai-sdk/provider-utils@4.0.45
   '@mastra/core>@ai-sdk/provider-utils-v5': npm:@ai-sdk/provider-utils@4.0.42
   '@mastra/core>@ai-sdk/provider-utils-v6': npm:@ai-sdk/provider-utils@4.0.42
   '@mastra/core>@ai-sdk/provider-utils-v4': npm:@ai-sdk/provider-utils@4.0.42
-  # react-router / react-router-dom — multiple HIGH/MEDIUM alerts.
-  # Re-verified 2026-08-08 against GitHub Dependabot API: patched version
-  # 7.18.2 IS available on npm (the prior comment about "no fix" was stale).
-  # Alerts closed by this bump:
-  #   - GHSA-qwww-vcr4-c8h2 (HIGH) RSC Mode CSRF Bypass
-  #   - GHSA-chx6-hx7r-mcp5 (HIGH) Unauthenticated DoS via Inefficient Pattern
-  #   - GHSA-wrjc-x8rr-h8h6 (MED)  Open redirect via backslash in <Link>
-  #   - GHSA-h8fp-f39c-q6mh (MED)  RSCErrorHandler Missing Protocol Validation (XSS)
-  #   - GHSA-337j-9hxr-rhxg (MED)  Arbitrary Constructor Injection via deserialization
-  react-router: ^7.18.2
-  react-router-dom: ^7.18.2
+  # CRITICAL: cross-spawn command injection on Windows (GHSA-ghv9-86vm-4v8m)
+  cross-spawn: ^7.1.0
+  # react-router / react-router-dom — multiple HIGH/MEDIUM alerts (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj, etc.)
+  react-router: ^7.18.5
+  react-router-dom: ^7.18.5
   # HIGH: multer DoS via async fileFilter teardown (GHSA-q7qp-rjg7-q26m)
   multer: ^2.5.0
   # HIGH: zod 4.x resource consumption (GHSA-mrhx-c7xc-m3w5)
@@ -120,9 +116,9 @@ overrides:
   markdown-it: ^14.3.3
   # HIGH: follow-redirects credential stripping bypass & regex escaping (GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c)
   follow-redirects: ^1.16.2
-  '@vitest/mocker': ^4.1.11
-  vitest: ^4.1.11
-  '@vitest/coverage-v8': ^4.1.11
+  '@vitest/mocker': ^4.1.12
+  vitest: ^4.1.12
+  '@vitest/coverage-v8': ^4.1.12
   '@mastra/loggers': 1.2.0
   # FOSSA quality: cross-env outdated (7.0.3 → 10.1.0)
   cross-env: ^10.1.0

@@ -137,9 +137,10 @@ class TestStudyReachabilityGate:
                 )
 
         assert executed_count + specialized_unavailable_count == 20
-        # 4 native + 2 expert/gui agents = at least 6 executed
-        assert executed_count >= 6
-        assert specialized_unavailable_count <= 14
+        # 3 production native studies + etap_expert execute with DEFAULT_PARAMS (= at least 4 executed);
+        # remaining specialized / PILOT / flag-gated studies fail closed with SpecializedExecutionUnavailableError
+        assert executed_count >= 4
+        assert specialized_unavailable_count <= 16
 
     @pytest.mark.asyncio
     async def test_full_pipeline_execute_for_all_registered_studies(self, sample_system_spec):
@@ -245,6 +246,7 @@ class TestNativeFourStudiesPreservation:
 
     @pytest.mark.asyncio
     async def test_native_arc_flash(self, built_system):
+        """arc_flash is PILOT (simplified educational screening): canonical dispatch fails closed while direct engine solver remains benchmarkable."""
         params = {
             "voltage_kv": 0.48,
             "bolted_fault_current_ka": 20.0,
@@ -255,8 +257,9 @@ class TestNativeFourStudiesPreservation:
             "enclosure_type": "open",
         }
         executor = StudyExecutor(cache=None)
-        res_executor = executor._dispatch("arc_flash", built_system, params)
-        assert "incident_energy_cal_per_cm2" in res_executor
+        with pytest.raises(SpecializedExecutionUnavailableError) as exc_exec:
+            executor._dispatch("arc_flash", built_system, params)
+        assert "PILOT_FEATURE_FLAG_DISABLED" in str(exc_exec.value)
 
         res_service = _run_native_study("arc_flash", built_system, params)
         assert "incident_energy_cal_per_cm2" in res_service
@@ -264,6 +267,17 @@ class TestNativeFourStudiesPreservation:
         engine = PowerSystemEngine(built_system)
         res_engine = engine.run_study("arc_flash", **params)
         assert "incident_energy_cal_per_cm2" in res_engine
+
+        res_direct = engine.run_arc_flash(
+            voltage_kv=0.48,
+            bolted_fault_current_ka=20.0,
+            arc_duration_sec=0.1,
+            working_distance_mm=457.0,
+            electrode_config="VCB",
+            enclosure_type="open",
+            arc_gap_mm=25.0,
+        )
+        assert "incident_energy_cal_per_cm2" in res_direct
 
     @pytest.mark.asyncio
     async def test_native_protection_coordination(self, built_system):
@@ -322,4 +336,5 @@ class TestUnregisteredAndSpecialStudies:
             executor._dispatch("breaker_duty", built_system, {})
         assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
         assert exc_info.value.study_type == "breaker_duty"
-        assert "disabled by feature flag" in str(exc_info.value)
+        assert "PILOT_FEATURE_FLAG_DISABLED" in str(exc_info.value)
+        assert "is disabled" in str(exc_info.value)

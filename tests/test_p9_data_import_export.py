@@ -685,7 +685,9 @@ class TestFeatureFlagsFailClosed:
     """Tests for fail-closed behavior when feature flags are disabled in production."""
 
     def test_import_disabled_in_prod_returns_403(self, test_api, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("APP_ENV", "production")
         monkeypatch.setenv("FEATURE_FLAG_DATA_IMPORT", "false")
         client = test_api["client"]
         res = client.post(
@@ -696,7 +698,9 @@ class TestFeatureFlagsFailClosed:
         assert "Data import feature is disabled" in res.json()["detail"]
 
     def test_export_disabled_in_prod_returns_403(self, test_api, monkeypatch):
+        monkeypatch.setenv("ENVIRONMENT", "production")
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("APP_ENV", "production")
         monkeypatch.setenv("FEATURE_FLAG_DATA_EXPORT", "false")
         client = test_api["client"]
         test_api["holder"]["user"] = ADMIN_A

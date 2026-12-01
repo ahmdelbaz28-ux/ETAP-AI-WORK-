@@ -1,17 +1,17 @@
 ---
 title: "AhmedETAP Launch Readiness & Technical Status"
-version: "2.1.0"
-last_updated: "2026-10-19"
+version: "2.4.1"
+last_updated: "2026-12-01"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
 
 # 🚀 AhmedETAP Platform — Launch Readiness & Technical Status
 
-**Last Updated:** 2026-10-19  
-**Status:** **Production Verified / Zero-Debt Enterprise Launch Ready** 🟢  
-**Platform Version:** 2.1.0 (Latest Tagged Release) | Target Release: 2.2.0 (Milestone in Progress)  
+**Last Updated:** 2026-12-01  
+**Status:** **Stabilized Release Candidate Preparation (2.4.1 -> v2.4.2-rc1)** 🟢  
+**Platform Version:** 2.4.1 (Canonical `VERSION`) | Stabilization Campaign Active  
 **Lead Engineer:** Eng. Ahmed Elbaz PE  
-**Git Baseline:** `89bdc36610a6ae39e8117ff5ec54ef17958ec20b` (Main Release Baseline)  
+**Authoritative Capability Matrix:** [`docs/CAPABILITY_TRUTH_MATRIX.md`](./CAPABILITY_TRUTH_MATRIX.md) (`scripts/gen_capability_matrix.py`)  
 
 ---
 
@@ -62,6 +62,7 @@ In alignment with [ROADMAP.md](../ROADMAP.md#critical-fixes), all core technical
 
 - **Agents & Capabilities Reference:** [`AGENTS.md`](../AGENTS.md) (27 canonical specialist agents; 30 registered keys; 25 public AGENTS catalog)
 - **Primary Platform Guide:** [`README.md`](../README.md)
+- **Capability & Agent Truth Matrix:** [`docs/CAPABILITY_TRUTH_MATRIX.md`](./CAPABILITY_TRUTH_MATRIX.md) (generated from runtime registries, verified via `tests/test_capability_matrix_sync.py`)
 - **Closure Status Board:** [`docs/status/STATUS_BOARD.md`](./status/STATUS_BOARD.md)
 - **Scientific Validation Report:** [`docs/VALIDATION_REPORT.md`](./VALIDATION_REPORT.md)
 - **Security Policy & Reporting:** [`SECURITY.md`](../SECURITY.md)
@@ -72,10 +73,8 @@ In alignment with [ROADMAP.md](../ROADMAP.md#critical-fixes), all core technical
 
 ## 🛡️ Quality Gates & Verification Evidence
 
-All modifications have undergone rigorous automated testing across:
-- **Python Full Test Suite:** 3,774 tests passing sequentially with 0 failures (`docs/status/STATUS_BOARD.md:34`).
-- **UI Frontend Suite (Vitest):** 26/26 test suites passed, 208/208 tests passed (`cd ui && npx vitest run`).
-- **Standards Claims Verification:** 16/16 verified with 0 missing (`python scripts/claims_audit.py --strict`).
-- **Scientific Benchmark Certification:** 12/12 gold standard benchmarks passed in 4.1068s (`python scripts/run_ieee_benchmarks.py`).
-- **Code Linter (Ruff):** Clean code metrics with 0 errors (`ruff check .` exit 0).
-- **TypeScript & Node.js Type Checking:** `tsc -b` and `npm run build` passing with 0 errors.
+All modifications are validated against local & CI quality gates:
+- **Test Repository Scope:** 439 Python test files (`tests/`), UI Vitest (`pnpm --prefix ui test`: 55 files / 358 tests passed), and Root Vitest (`pnpm test`: 7 files / 71 tests passed).
+- **Capabilities & Standards Parity:** Automated matrix parity (`tests/test_capability_matrix_sync.py`), 27 canonical specialist agents / 30 registered keys / 25 public `AGENTS` catalog (`tests/test_agent_count_consistency.py`), and runtime honesty (`tests/test_agents_catalog_honesty.py`).
+- **Security & CI Hygiene Gates:** `scripts/ci_anti_greenwash_guard.py` (0 violations), `scripts/security_scan.py` (0 secrets), `scripts/check_workflows_meta.py` (53 workflows valid), `scripts/check_env_docs.py`, `scripts/check_ui_build_sync.py --require-dist`, and `node scripts/run_npm_audit_gate.cjs` (0 blocking advisories).
+- **UI Build & TypeScript Type Checking:** `pnpm --prefix ui exec eslint . --max-warnings=0`, `tsc -b`, and `vite build` passing cleanly and synchronized to `ui-dist/` & `UI_BUILD_FINGERPRINT`.

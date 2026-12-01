@@ -23,7 +23,7 @@ aiofiles~=24.1.0
 numpy~=2.5.1
 scipy~=1.18.0
 pandas~=3.0.5
-pint>=0.21.1
+pint>=0.24.4
 
 # ─── Config & Utils ───────────────────────────────────────────────────────────
 pyyaml~=6.0.3
@@ -97,6 +97,9 @@ pytesseract~=0.3.13
 
 # ─── LLM Observability (Langfuse) ──────────────────────────────────────────
 langfuse~=2.54.0
+
+# ─── Lightweight Static Embeddings (W-18c) ─────────────────────────────────
+model2vec==0.9.0
 
 # ─── Graph Database (Neo4j) ────────────────────────────────────────────────
 neo4j>=6.2,<6.4

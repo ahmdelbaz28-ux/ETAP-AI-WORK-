@@ -512,7 +512,7 @@ class LoadFlowSolver:
                     from api.feature_flags import is_strict_feature_enabled
                     if is_strict_feature_enabled("use_warm_start", default=False):
                         from engine.optimizers.warm_start_store import get_warm_start_store
-                        get_warm_start_store().store_warm_start(self.system, self.bus_ids, self.V)
+                        get_warm_start_store().store_solution(self.system, self.bus_ids, self.V)
                 except Exception as e:
                     logger.debug("Warm-start store skipped: %s", e)
                 return True

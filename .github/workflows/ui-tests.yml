@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Run vitest
-        run: pnpm test
+        run: pnpm --prefix ui test
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1 (node24)
@@ -78,7 +78,12 @@ jobs:
             sleep 1
           done
       - name: Run Playwright E2E
-        run: ./node_modules/.bin/playwright test --config=playwright.config.ts
+        run: |
+          if [ -n "${STAGING_TEST_PASSWORD:-}" ]; then
+            ./node_modules/.bin/playwright test --config=playwright.config.ts
+          else
+            ./node_modules/.bin/playwright test --config=playwright.config.ts --grep-invert "Staging Acceptance"
+          fi
         env:
           PLAYWRIGHT_DEV_HOST: '127.0.0.1'
           # Vite was already started by the step above — skip second launch

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,15 @@ except ImportError:  # pragma: no cover
 
 _redis_client: Optional[redis_async.Redis] = None
 _client_loop: Optional[asyncio.AbstractEventLoop] = None
+_redis_unavailable_until: float = 0.0
+
+
+def mark_redis_unavailable(cooldown_sec: Optional[float] = None) -> None:
+    """Activate fast-fail cooldown so repeated callers do not block on dead Redis."""
+    global _redis_unavailable_until
+    if cooldown_sec is None:
+        cooldown_sec = float(os.getenv("REDIS_COOLDOWN_SECONDS", "30.0"))
+    _redis_unavailable_until = time.monotonic() + max(0.0, cooldown_sec)
 
 
 def get_redis_url() -> str:
@@ -29,8 +39,11 @@ def get_redis_url() -> str:
 
 async def get_redis() -> Optional[redis_async.Redis]:
     """Retrieve or create the shared Redis client for the current event loop."""
-    global _redis_client, _client_loop
+    global _redis_client, _client_loop, _redis_unavailable_until
     if redis_async is None:
+        return None
+
+    if time.monotonic() < _redis_unavailable_until:
         return None
 
     try:
@@ -50,8 +63,8 @@ async def get_redis() -> Optional[redis_async.Redis]:
     if _redis_client is None:
         url = get_redis_url()
         max_connections = int(os.getenv("REDIS_MAX_CONNECTIONS", "50"))
-        socket_timeout = float(os.getenv("REDIS_SOCKET_TIMEOUT", "5.0"))
-        socket_connect_timeout = float(os.getenv("REDIS_SOCKET_CONNECT_TIMEOUT", "5.0"))
+        socket_timeout = float(os.getenv("REDIS_SOCKET_TIMEOUT", "0.25"))
+        socket_connect_timeout = float(os.getenv("REDIS_SOCKET_CONNECT_TIMEOUT", "0.25"))
         try:
             _redis_client = redis_async.from_url(
                 url,
@@ -64,6 +77,7 @@ async def get_redis() -> Optional[redis_async.Redis]:
             _client_loop = current_loop
         except Exception as exc:
             logger.warning("Failed to initialize Redis client from %s: %s", url, exc)
+            mark_redis_unavailable()
             return None
 
     return _redis_client
@@ -118,6 +132,7 @@ async def is_redis_available() -> bool:
 
     Also dynamically inspects and clamps the connection pool to the server's maxclients limit.
     """
+    global _redis_client, _client_loop
     try:
         client = await get_redis()
         if client is None:
@@ -129,9 +144,13 @@ async def is_redis_available() -> bool:
             except Exception as exc:
                 logger.debug("Failed to clamp Redis connections during availability check: %s", exc)
             return True
+        mark_redis_unavailable()
         return False
     except Exception as exc:
         logger.debug("Redis availability check failed: %s", exc)
+        mark_redis_unavailable()
+        _redis_client = None
+        _client_loop = None
         return False
 
 
@@ -150,7 +169,7 @@ async def close_redis() -> None:
 
 def reset_redis_client() -> None:
     """Synchronously reset the shared Redis client reference for test isolation."""
-    global _redis_client, _client_loop
+    global _redis_client, _client_loop, _redis_unavailable_until
     if _redis_client is not None:
         try:
             pool = getattr(_redis_client, "connection_pool", None)
@@ -160,3 +179,4 @@ def reset_redis_client() -> None:
             pass
     _redis_client = None
     _client_loop = None
+    _redis_unavailable_until = 0.0

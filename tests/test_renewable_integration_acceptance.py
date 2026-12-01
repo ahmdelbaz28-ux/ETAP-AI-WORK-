@@ -69,8 +69,9 @@ def test_renewable_integration_rejected_when_empty_parameters(renewable_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_renewable_integration_rejected_when_system_missing():
+def test_renewable_integration_rejected_when_system_missing(monkeypatch):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    monkeypatch.setenv("FEATURE_FLAG_RENEWABLE_INTEGRATION", "true")
     executor = StudyExecutor(cache=None)
     params = {
         "analysis_type": "solar_pv",

@@ -286,7 +286,12 @@ async def platform_info(request: Request) -> Dict[str, object]:
     - Unauthenticated: {name, version, status} only
     - Authenticated (Bearer token or API key present): full payload
     """
-    from api.shared_handlers import AGENT_COUNT, AGENTS, SUPPORTED_STANDARDS, rate_limiter
+    from api.shared_handlers import (
+        AGENT_COUNT,
+        SUPPORTED_STANDARDS,
+        get_agents_catalog,
+        rate_limiter,
+    )
 
     client_ip = request.client.host if request.client else "unknown"
     if not rate_limiter.is_allowed(f"info:{client_ip}"):
@@ -331,11 +336,13 @@ async def platform_info(request: Request) -> Dict[str, object]:
     except Exception:
         pass
 
+    catalog = get_agents_catalog()
     return {
         **public_payload,
         "agent_count": AGENT_COUNT,
-        "active_agents": sum(1 for a in AGENTS if a.get("status") == "active"),
-        "beta_agents": sum(1 for a in AGENTS if a.get("status") == "beta"),
+        "active_agents": sum(1 for a in catalog if a.get("status") == "active"),
+        "beta_agents": sum(1 for a in catalog if a.get("status") == "beta"),
+        "pilot_gated_agents": sum(1 for a in catalog if a.get("status") == "pilot-gated"),
         "integrations_status": _integrations_status,
         "untraced_llm_calls": _untraced_llm_calls,
         "supported_standards": list(SUPPORTED_STANDARDS)

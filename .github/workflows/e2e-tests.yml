@@ -125,6 +125,8 @@ jobs:
 
     env:
       ENVIRONMENT: testing
+      ENV: testing
+      APP_ENV: testing
       DATABASE_URL: sqlite+aiosqlite:///./test_e2e.db
       REDIS_URL: redis://localhost:6379/0
       JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min

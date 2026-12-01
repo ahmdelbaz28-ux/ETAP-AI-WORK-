@@ -98,8 +98,7 @@ def test_study_executor_rejects_parameter_identity_spoofing():
         "tenant_id": "tenant_alice",  # Attacker supplies Alice's tenant_id in params
     }
 
-    with patch("services.execution_policy.is_strict_feature_enabled", return_value=True), \
-         patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
+    with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
         # Must fail-closed because Bob does not hold a grant for tenant_bob
         with pytest.raises(SpecializedExecutionUnavailableError) as exc_info:
             executor._dispatch_agent("etap_gui", spoofed_params, execution_context=bob_request)
@@ -620,16 +619,31 @@ def test_pilot_grant_capability_eligibility():
                 expires_at=future,
             )
 
-    # Disabled capabilities must be rejected
-    for dis_cap in ("breaker_duty",):
+    # Disabled capabilities must be rejected for Pilot grants
+    from engine.capability_registry import (
+        ExecutorKind,
+    )
+
+    cap_reg = get_capability_registry()
+    disabled_cap = CapabilityDefinition(
+        capability_id="_test_disabled_grant_cap",
+        study_type="_test_disabled_grant_cap",
+        executor_kind=ExecutorKind.NATIVE,
+        lifecycle_status=LifecycleStatus.DISABLED,
+        production_supported=False,
+    )
+    cap_reg.register(disabled_cap)
+    try:
         with pytest.raises(ValueError, match="not eligible for Pilot grants"):
             store.issue_grant(
                 admin_user=admin_user,
                 user_id="user_1",
                 tenant_id="tenant_1",
-                capability_id=dis_cap,
+                capability_id="_test_disabled_grant_cap",
                 expires_at=future,
             )
+    finally:
+        cap_reg.unregister("_test_disabled_grant_cap")
 
     # Internal capabilities must be rejected
     for int_cap in ("anomaly", "predictive"):

@@ -702,10 +702,11 @@ class StudyExecutor:
         flag_key = canonical_type if canonical_type in FEATURE_FLAGS else payload.study_type
         if flag_key in FEATURE_FLAGS and not is_feature_enabled(flag_key):
             flag_info = FEATURE_FLAGS.get(flag_key, {})
-            raise ValueError(
+            raise SpecializedExecutionUnavailableError(
+                canonical_type,
                 f"This study type is currently disabled in production. "
                 f"Status: {flag_info.get('status', 'unknown')}. "
-                f"Description: {flag_info.get('description', 'No description')}"
+                f"Description: {flag_info.get('description', 'No description')}",
             )
 
         # 3. System model requirement

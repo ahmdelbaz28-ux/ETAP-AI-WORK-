@@ -342,14 +342,51 @@ async def _get_project_studies(project_id: str, db: AsyncSession) -> Sequence[An
         _IEEE_STUDY_CACHE[project_id] = (now + _IEEE_CACHE_TTL_SEC, studies)
         return studies
 
+    from types import SimpleNamespace
+
     from api.projects import StudyResult
+    from api.results_store import ResultRecord
 
     result = await db.execute(
         select(StudyResult)
         .where(StudyResult.project_id == project_id)
         .order_by(desc(StudyResult.created_at))
     )
-    return list(result.scalars().all())
+    studies: list[Any] = list(result.scalars().all())
+    if studies:
+        return studies
+
+    # Fallback: include completed study summaries stored in P5 ResultStore for this project
+    now_dt = datetime.now(UTC)
+    rs_stmt = (
+        select(ResultRecord)
+        .where(ResultRecord.project_id == project_id)
+        .where(ResultRecord.expires_at >= now_dt)
+        .order_by(desc(ResultRecord.created_at))
+    )
+    rs_res = await db.execute(rs_stmt)
+    for rec in rs_res.scalars().all():
+        summary = getattr(rec, "summary_json", None)
+        if not isinstance(summary, dict):
+            continue
+        if "export_type" in summary or not summary.get("study_type"):
+            continue
+        raw_status = str(summary.get("status") or "completed").lower()
+        norm_status = "completed" if raw_status in ("success", "completed") else raw_status
+        data_payload = summary.get("data")
+        if not isinstance(data_payload, dict):
+            data_payload = {}
+        studies.append(
+            SimpleNamespace(
+                id=rec.id,
+                project_id=rec.project_id,
+                study_type=summary.get("study_type", "load_flow"),
+                status=norm_status,
+                created_at=rec.created_at,
+                results=data_payload,
+            )
+        )
+    return studies
 
 
 async def _load_owned_project(project_id: str, user: CurrentUser, db: AsyncSession):

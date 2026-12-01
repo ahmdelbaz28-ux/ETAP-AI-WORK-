@@ -69,6 +69,8 @@ EXCLUDED_FILES = {
     "worklog.md",
     ".gitleaks.toml",
     "session_secret.py",
+    # Auto-generated symbol/test index quoting test_* names verbatim
+    "PROJECT_INDEX.json",
 }
 
 # Files where weak passwords / test secrets are intentional and audited.

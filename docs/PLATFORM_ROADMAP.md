@@ -1,5 +1,8 @@
 # PLATFORM ROADMAP - ETAP DIGITAL TWIN
 
+> [!NOTE]
+> **[SUPERSEDED / HISTORICAL ARCHIVE]:** This early conceptual roadmap is retained strictly for historical reference. The authoritative product & stabilization roadmap is [`ROADMAP.md`](../ROADMAP.md), operational launch status is [`docs/STATUS.md`](STATUS.md), and live runtime capability states are in [`docs/CAPABILITY_TRUTH_MATRIX.md`](CAPABILITY_TRUTH_MATRIX.md).
+
 ## VISION STATEMENT
 
 To establish the ETAP Digital Twin as the world's premier AI-powered fire safety engineering platform, enabling rapid, accurate, and compliant fire detection and alarm system design for critical infrastructure projects globally.

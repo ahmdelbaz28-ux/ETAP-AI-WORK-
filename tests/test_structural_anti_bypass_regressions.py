@@ -57,11 +57,21 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
             "user_role": "lead_engineer",
         }
 
+        from services.task_ownership import record_task_ownership
+
         # Track that ExecutionOrchestrator.execute is called
         with patch("services.execution_orchestrator.ExecutionOrchestrator.execute") as mock_orch_exec, \
              patch("services.study_service._run_native_study") as mock_legacy_native, \
              patch("services.study_service._run_etap_study") as mock_legacy_etap, \
-             patch("worker.tasks.current_task"):
+             patch("worker.tasks.current_task") as mock_current_task:
+            mock_current_task.request.id = "celery_test_task_001"
+            record_task_ownership(
+                task_id="celery_test_task_001",
+                user_id="authenticated_engineer_42",
+                tenant_id="utility_tenant_alpha",
+                user_role="lead_engineer",
+                study_type="load_flow",
+            )
 
             fake_canonical_res = CanonicalExecutionResult(
                 execution_id="exec_test_celery",
@@ -105,10 +115,18 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
 
     def test_hf_space_runner_cannot_bypass_execution_orchestrator(self):
         """HuggingFace Space runner MUST route through ExecutionOrchestrator and fail closed on error."""
+        from api.dependencies import CurrentUser
         from api.shared_handlers import run_study_lightweight
 
         system_dict = self.sample_system.model_dump()
         params = {"tol": 1e-4}
+        hf_user = CurrentUser(
+            user_id="service_principal:hf_space",
+            username="hf_space",
+            email="hf_space@ahmedetap.internal",
+            role="engineer",
+            tenant_id="hf_space_tenant",
+        )
 
         with patch("services.execution_orchestrator.ExecutionOrchestrator.execute") as mock_orch_exec:
             fake_res = CanonicalExecutionResult(
@@ -131,7 +149,7 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
             mock_orch_exec.return_value = fake_res
 
             # 1. Normal execution passes through orchestrator
-            response = run_study_lightweight("load_flow", system_dict, params)
+            response = run_study_lightweight("load_flow", system_dict, params, user=hf_user)
             assert mock_orch_exec.called
             called_req = mock_orch_exec.call_args[0][0]
             assert called_req.capability_id == "load_flow"
@@ -141,10 +159,11 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
 
         # 2. Failure case: Orchestrator raises an error -> HF runner MUST fail closed
         with patch("services.execution_orchestrator.ExecutionOrchestrator.execute", side_effect=RuntimeError("Engine crash")):
-            failed_response = run_study_lightweight("load_flow", system_dict, params)
+            failed_response = run_study_lightweight("load_flow", system_dict, params, user=hf_user)
             assert failed_response.get("status") == "failed"
             assert failed_response.get("_status") == 500
-            assert "Engine crash" in failed_response.get("error", "")
+            assert "Internal execution failure" in failed_response.get("error", "")
+            assert failed_response.get("error_id")
 
     # ─── 3. External Service Executor Cannot Use Local Executor & Fails Closed ──
 
@@ -341,26 +360,50 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
 
     def test_production_maturity_gate_refuses_unvalidated_capability(self):
         """ExecutionOrchestrator MUST reject capabilities lacking production certification when requested."""
+        from engine.capability_registry import (
+            CapabilityDefinition,
+            ExecutorKind,
+            LifecycleStatus,
+            get_capability_registry,
+            reset_capability_registry,
+        )
         from services.execution_orchestrator import ExecutionOrchestrator
 
-        orchestrator = ExecutionOrchestrator()
-
-        # Request digital_twin (pilot/unvalidated capability) with strict production certification demand
-        req = ExecutionRequest(
-            capability_id="digital_twin",
-            tenant_id="cert_tenant",
-            user_id="lead_engineer_1",
-            user_role="lead_engineer",
-            input={"test": 123},
-            metadata={"demand_production_certification": True},
+        reg = get_capability_registry()
+        cap_id = "test_unvalidated_pilot_cap"
+        reg.register(
+            CapabilityDefinition(
+                capability_id=cap_id,
+                study_type="test_unvalidated_pilot",
+                executor_kind=ExecutorKind.AGENT,
+                handler="test.PilotAgent",
+                feature_flag="test_unvalidated_pilot_flag",
+                benchmark_status="NONE",
+                production_supported=False,
+                lifecycle_status=LifecycleStatus.PILOT,
+            )
         )
+        orchestrator = ExecutionOrchestrator(capability_registry=reg)
 
-        result = asyncio.run(orchestrator.execute(req))
+        try:
+            # Request pilot/unvalidated capability with strict production certification demand
+            req = ExecutionRequest(
+                capability_id=cap_id,
+                tenant_id="cert_tenant",
+                user_id="lead_engineer_1",
+                user_role="lead_engineer",
+                input={"test": 123},
+                metadata={"demand_production_certification": True},
+            )
 
-        assert result.status == "rejected"
-        assert result.success is False
-        assert any("PRODUCTION_MATURITY_GATE_REJECTED" in err for err in result.errors)
-        assert result.provenance.get("rejection_reason") == "PRODUCTION_MATURITY_GATE_REJECTED"
+            result = asyncio.run(orchestrator.execute(req))
+
+            assert result.status == "rejected"
+            assert result.success is False
+            assert any("PRODUCTION_MATURITY_GATE_REJECTED" in err for err in result.errors)
+            assert result.provenance.get("rejection_reason") == "PRODUCTION_MATURITY_GATE_REJECTED"
+        finally:
+            reset_capability_registry()
 
     # ─── 8. Standards Numerical Drift Protection ──────────────────────────
 

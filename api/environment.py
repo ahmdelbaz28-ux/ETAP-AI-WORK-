@@ -289,6 +289,28 @@ def is_strict_production_environment() -> bool:
         return True
 
 
+def resolve_docs_url_policy() -> tuple[str | None, str | None, str | None]:
+    """Return unified ``(docs_url, redoc_url, openapi_url)`` policy across all entrypoints.
+
+    - Strict production (production/prod/prd): always disabled ``(None, None, None)``.
+    - Staging (staging/stage/stg): controlled by ``ENABLE_API_DOCS_STAGING`` (default ``true``,
+      falls back to ``ENABLE_DOCS`` if unset).
+    - Development / Testing: controlled by ``ENABLE_DOCS`` (default ``true``).
+    """
+    if is_strict_production_environment():
+        return None, None, None
+    if is_staging_environment():
+        raw = os.environ.get("ENABLE_API_DOCS_STAGING")
+        if raw is None:
+            raw = os.environ.get("ENABLE_DOCS", "true")
+        enabled = raw.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        enabled = os.environ.get("ENABLE_DOCS", "true").strip().lower() in ("1", "true", "yes", "on")
+    if not enabled:
+        return None, None, None
+    return "/docs", "/redoc", "/openapi.json"
+
+
 def auth_disabled_allowed() -> bool:
     """Whether the ``ENGINEERING_SERVICE_AUTH_DISABLED`` or ``AUTH_DISABLED`` bypass may be honoured.
 

@@ -38,14 +38,16 @@ async def get_next_revision_number(
     bind = db.get_bind()
     dialect_name = getattr(bind, "name", "")
 
+    if dialect_name == "postgresql":
+        # Lock the parent Project row rather than using FOR UPDATE on an
+        # aggregate MAX() query (PostgreSQL rejects FOR UPDATE with aggregates).
+        await db.execute(select(Project.id).where(Project.id == project_id).with_for_update())
+
     stmt = select(func.coalesce(func.max(StudyVersion.version_number), 0) + 1)
     if study_id:
         stmt = stmt.where(StudyVersion.study_id == study_id)
     else:
         stmt = stmt.where(StudyVersion.project_id == project_id)
-
-    if dialect_name == "postgresql":
-        stmt = stmt.with_for_update()
 
     res = await db.execute(stmt)
     val = res.scalar()

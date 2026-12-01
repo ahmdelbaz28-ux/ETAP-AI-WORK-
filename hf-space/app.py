@@ -61,7 +61,6 @@ from api.cors import CORSMiddleware
 # -- Shared handlers (single source of truth) ---------------------------------
 from api.shared_handlers import (
     AGENT_COUNT,
-    AGENTS,
     AUTH_PUBLIC_PATHS,
     ETAP_MANUAL_COUNT,
     PUBLIC_PATHS,
@@ -243,9 +242,10 @@ async def _startup_auth_fail_closed_check() -> None:
 # -- App Init -----------------------------------------------------------------
 from api.environment import (  # noqa: E402
     is_production_environment,
-    is_strict_production_environment,
+    resolve_docs_url_policy,
 )
 
+_app_docs_url, _app_redoc_url, _app_openapi_url = resolve_docs_url_policy()
 app = FastAPI(
     title="AhmedETAP - Enterprise Engineering Intelligence",
     description=(
@@ -258,9 +258,9 @@ app = FastAPI(
     version=VERSION,
     contact={"name": "Eng. Ahmed Elbaz", "email": "ahmdelbaz28@gmail.com"},
     license_info={"name": "MIT"},
-    docs_url=None if is_strict_production_environment() else _DOCS_PATH,  # NOSONAR
-    redoc_url=None if is_strict_production_environment() else _REDOC_PATH,  # NOSONAR
-    openapi_url=None if is_strict_production_environment() else "/openapi.json",
+    docs_url=_app_docs_url,  # NOSONAR
+    redoc_url=_app_redoc_url,  # NOSONAR
+    openapi_url=_app_openapi_url,
     lifespan=lifespan,
 )
 
@@ -346,6 +346,7 @@ def _get_agent_model_provider(request: Request) -> tuple[str, str]:
 @app.get("/api/v1/agents/", include_in_schema=False)
 async def list_agents(request: Request):
     from api.agents import AGENT_CAPABILITY_MAP
+    from api.shared_handlers import get_agents_catalog
 
     model_name, provider_name = _get_agent_model_provider(request)
     agents_list = [
@@ -355,7 +356,7 @@ async def list_agents(request: Request):
             "model": model_name,
             "provider": provider_name,
         }
-        for a in AGENTS
+        for a in get_agents_catalog()
     ]
     return {"success": True, "count": len(agents_list), "total": len(agents_list), "agents": agents_list}
 
@@ -394,8 +395,9 @@ app.add_api_route(
 @app.get("/api/v1/agents/{agent_id}", tags=["Agents"])
 async def get_agent(agent_id: str, request: Request):
     from api.agents import AGENT_CAPABILITY_MAP
+    from api.shared_handlers import get_agents_catalog
 
-    agent = next((a for a in AGENTS if a["id"] == agent_id), None)
+    agent = next((a for a in get_agents_catalog() if a["id"] == agent_id), None)
     if not agent:
         return JSONResponse(status_code=404, content={"success": False, "error": f"Agent '{agent_id}' not found"})
     model_name, provider_name = _get_agent_model_provider(request)

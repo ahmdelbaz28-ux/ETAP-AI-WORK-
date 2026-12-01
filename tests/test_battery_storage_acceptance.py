@@ -67,8 +67,9 @@ def test_battery_storage_rejected_when_empty_parameters(bess_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_battery_storage_rejected_when_system_missing():
+def test_battery_storage_rejected_when_system_missing(monkeypatch):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    monkeypatch.setenv("FEATURE_FLAG_BATTERY_STORAGE", "true")
     executor = StudyExecutor(cache=None)
     params = {
         "analysis_type": "sizing",

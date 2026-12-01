@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import secrets
 import sys
 import time
 
@@ -279,7 +280,7 @@ def main() -> int:
     ts = int(time.time())
     qa_username = f"qa_ga_{ts}"
     qa_email = f"{qa_username}@example.com"
-    qa_password = "FirstUserGA123!@#"
+    qa_password = os.environ.get("QA_TEST_PASSWORD") or f"{secrets.token_urlsafe(12)}!Aa1"
 
     print("=" * 70)
     print("AhmedETAP First-User GA Acceptance Suite")

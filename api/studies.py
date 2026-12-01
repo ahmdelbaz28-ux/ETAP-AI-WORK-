@@ -233,6 +233,47 @@ async def _persist_study_result(
             payload.study_type,
             extra={"trace_id": trace_id},
         )
+
+    # Also bridge into SQL StudyResult when linked to an existing project row so
+    # project-level export (/api/v1/export/{project_id}/pdf) finds full data immediately.
+    project_id = getattr(payload, "project_id", None)
+    if project_id:
+        try:
+            from datetime import datetime, timezone
+
+            from sqlalchemy import or_, select
+
+            from api.database import async_session
+            from api.projects import Project, StudyResult, StudyStatus
+
+            async with async_session() as db:
+                proj_stmt = select(Project).where(Project.id == project_id)
+                if tenant_id:
+                    proj_stmt = proj_stmt.where(
+                        or_(Project.tenant_id == tenant_id, Project.tenant_id.is_(None))
+                    )
+                proj_row = (await db.execute(proj_stmt)).scalar_one_or_none()
+                if proj_row is not None:
+                    now_utc = datetime.now(timezone.utc)
+                    study_row = StudyResult(
+                        project_id=project_id,
+                        tenant_id=tenant_id or getattr(proj_row, "tenant_id", None),
+                        study_type=payload.study_type,
+                        status=StudyStatus.COMPLETED.value if result.success else StudyStatus.FAILED.value,
+                        config=payload.parameters if isinstance(payload.parameters, dict) else {},
+                        results=result.data if isinstance(result.data, dict) else {},
+                        created_by=created_by or getattr(proj_row, "created_by", "system"),
+                        created_at=now_utc,
+                        completed_at=now_utc,
+                    )
+                    db.add(study_row)
+                    await db.commit()
+        except Exception:  # pragma: no cover - resilience guard
+            logger.debug(
+                "study_result_sql_bridge_skipped project_id=%s",
+                project_id,
+                exc_info=True,
+            )
         if result.warnings is None:
             result.warnings = []
         result.warnings.append(

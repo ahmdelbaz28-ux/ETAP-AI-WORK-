@@ -43,6 +43,7 @@ def _read_file(relative: str) -> str:
 def _isolate_auth(monkeypatch):
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", _TEST_API_KEY)
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
     import api.dependencies as deps
 
     monkeypatch.setattr(deps, "API_KEY", _TEST_API_KEY)
@@ -157,6 +158,7 @@ class TestAuthPreserved:
         token = pyjwt.encode(
             {
                 "sub": "test-user-id",
+                "role": "engineer",
                 "type": "access",
                 "iat": int(now),
                 "exp": int(now + 600),

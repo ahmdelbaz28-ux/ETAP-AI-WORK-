@@ -80,7 +80,12 @@ class TestBreakerDutyGolden:
         assert reg.requires_system is False
         assert reg.handler == "breaker_duty.evaluator.BreakerDutyEvaluator"
 
-    def test_dispatch_via_study_executor_gated(self, monkeypatch):
+    def test_dispatch_via_study_executor_gated(self, monkeypatch, tmp_path):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        from core.exceptions import SpecializedExecutionUnavailableError
+        from services.pilot_entitlements import PilotEntitlementStore
         from services.study_executor import StudyExecutor
 
         svc = StudyExecutor()
@@ -92,14 +97,31 @@ class TestBreakerDutyGolden:
             "voltage_kv": 11.0,
         }
 
-        # 1) When feature flag is disabled (default), dispatch must raise ValueError
+        # 1) When feature flag is disabled (default), dispatch must raise SpecializedExecutionUnavailableError
         monkeypatch.delenv("FEATURE_FLAG_BREAKER_DUTY", raising=False)
-        with pytest.raises(ValueError, match="disabled by feature flag"):
+        with pytest.raises(SpecializedExecutionUnavailableError, match="PILOT_FEATURE_FLAG_DISABLED"):
             svc._dispatch("breaker_duty", system=None, parameters=params)
 
-        # 2) When feature flag is enabled via env, dispatch executes study
+        # 2) When feature flag is enabled + authorized pilot grant is issued, dispatch executes study
+        store = PilotEntitlementStore(persistence_path=tmp_path / "breaker_grants.json")
+        admin_actor = SimpleNamespace(role="admin", user_id="admin_bd")
+        store.issue_grant(
+            admin_user=admin_actor,
+            user_id="pilot_bd_eng",
+            tenant_id="tenant_bd",
+            capability_id="breaker_duty",
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        )
+        pilot_ctx = SimpleNamespace(
+            user_id="pilot_bd_eng",
+            tenant_id="tenant_bd",
+            user_role="lead_engineer",
+            is_public_ingress=False,
+            approval_verified=True,
+        )
         monkeypatch.setenv("FEATURE_FLAG_BREAKER_DUTY", "true")
-        res = svc._dispatch("breaker_duty", system=None, parameters=params)
+        monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+        res = svc._dispatch("breaker_duty", system=None, parameters=params, execution_context=pilot_ctx)
         assert res["is_compliant"] is True
         assert res["status"] == "COMPLIANT_PASS"
         assert "duty_table" in res
