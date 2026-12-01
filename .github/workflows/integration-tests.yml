@@ -97,6 +97,8 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
+      ENV: testing
+      APP_ENV: testing
       # HIGH #11: 32+ byte test key (RFC 7518 §3.2)
       JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
       ENCRYPTION_KEY: integration-test-encryption-key-not-for-production-32b
@@ -111,11 +113,14 @@ jobs:
           cache: 'pip'
           cache-dependency-path: requirements.txt
 
+      - name: Free disk space on runner
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android 2>/dev/null || true
+
       - name: Install dependencies
         run: |
-          pip install --upgrade pip==25.0.1 --only-binary :all:
-          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
-          pip install --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
+          pip install --no-cache-dir --upgrade pip==25.0.1 --only-binary :all:
+          pip install --no-cache-dir --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
+          pip install --no-cache-dir --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
 
       - name: Wait for PostgreSQL to be ready
         run: |
@@ -189,6 +194,8 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
+      ENV: testing
+      APP_ENV: testing
       # HIGH #11 (AhmedETAP_Error_Report_AR.pdf): use a 32+ byte test key
       # (RFC 7518 §3.2) instead of the short 'integration-test-jwt-secret'.
       JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
@@ -207,11 +214,14 @@ jobs:
           cache: 'pip'
           cache-dependency-path: requirements.txt
 
+      - name: Free disk space on runner
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android 2>/dev/null || true
+
       - name: Install dependencies
         run: |
-          pip install --upgrade pip==25.0.1 --only-binary :all:
-          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
-          pip install --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
+          pip install --no-cache-dir --upgrade pip==25.0.1 --only-binary :all:
+          pip install --no-cache-dir --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
+          pip install --no-cache-dir --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
 
       - name: Apply migrations
         run: alembic upgrade head || echo "Migrations skipped (may not be configured for SQLite)"
@@ -287,6 +297,8 @@ jobs:
 
     env:
       ENVIRONMENT: testing
+      ENV: testing
+      APP_ENV: testing
       DATABASE_URL: sqlite+aiosqlite:///./test_agents.db
       REDIS_URL: redis://localhost:6379/0
       JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
@@ -313,11 +325,14 @@ jobs:
           cache: 'pip'
           cache-dependency-path: requirements.txt
 
+      - name: Free disk space on runner
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android 2>/dev/null || true
+
       - name: Install dependencies
         run: |
-          pip install --upgrade pip==25.0.1 --only-binary :all:
-          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
-          pip install --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
+          pip install --no-cache-dir --upgrade pip==25.0.1 --only-binary :all:
+          pip install --no-cache-dir --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
+          pip install --no-cache-dir --only-binary :all: pytest==8.3.5 pytest-asyncio==0.25.3 pytest-timeout==2.3.1 httpx==0.28.1 aiosqlite>=0.19.0 asyncpg>=0.29.0 "sqlalchemy[asyncio]>=2.0.0" alembic>=1.13.0
 
       - name: Run agent integration tests
         run: |

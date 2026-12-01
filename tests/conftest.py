@@ -61,10 +61,16 @@ if sys.version_info >= (3, 13):
     except Exception:
         pass
 
-# Set test environment variables
-os.environ.setdefault("APP_ENV", "development")
-os.environ.setdefault("ENVIRONMENT", "development")
-os.environ.setdefault("ENV", "development")
+# Set test environment variables (inherit consistent ENVIRONMENT/ENV/APP_ENV if caller set one)
+_default_env = (
+    os.environ.get("ENVIRONMENT")
+    or os.environ.get("ENV")
+    or os.environ.get("APP_ENV")
+    or "development"
+)
+os.environ.setdefault("APP_ENV", _default_env)
+os.environ.setdefault("ENVIRONMENT", _default_env)
+os.environ.setdefault("ENV", _default_env)
 os.environ.setdefault("ENGINEERING_SERVICE_AUTH_DISABLED", "true")
 os.environ.setdefault("ENGINEERING_SERVICE_API_KEY", "test-key")
 os.environ.setdefault("ENGINEERING_SERVICE_RATE_LIMIT_DISABLED", "true")

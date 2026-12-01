@@ -85,6 +85,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
 
+      - name: Free disk space on runner
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android 2>/dev/null || true
+
       # ------------------------------------------------------------------
       # 2. Docker Buildx (multi-arch builder)
       # ------------------------------------------------------------------

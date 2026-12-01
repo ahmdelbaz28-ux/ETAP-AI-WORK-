@@ -69,9 +69,17 @@ def _eager_mode():
     ``.apply_async()`` (the production API) and still get deterministic,
     synchronous execution without a running worker.
 
+    When tests patch ``worker.tasks.current_task`` with a MagicMock, we also
+    register an authoritative task ownership record matching the generated
+    ``task_id`` and bind ``current_task.request.id`` to that ``task_id`` so
+    fail-closed P0-3 ownership enforcement is exercised honestly.
+
     The fixture auto-resets the original configuration after each test so
     that tests cannot leak state into one another.
     """
+    import worker.tasks as worker_tasks_mod
+    from services.task_ownership import record_task_ownership
+
     overrides = {
         "task_always_eager": True,
         "task_eager_propagates": True,  # exceptions propagate immediately
@@ -79,8 +87,35 @@ def _eager_mode():
     }
     prev = {k: celery_app.conf.get(k) for k in overrides}
     celery_app.conf.update(overrides)
-    yield
-    celery_app.conf.update(prev)
+
+    orig_apply = execute_engineering_study_task.apply
+
+    def _apply_with_ownership(args=None, kwargs=None, task_id=None, **options):
+        tid = str(task_id).strip() if task_id else str(uuid.uuid4())
+        payload = args[0] if args and isinstance(args[0], dict) else {}
+        study_type = str(
+            payload.get("study_type")
+            or (payload.get("data") or {}).get("study_type")
+            or "load_flow"
+        )
+        record_task_ownership(
+            task_id=tid,
+            user_id="celery-test-user",
+            tenant_id="celery-test-tenant",
+            user_role="engineer",
+            study_type=study_type,
+        )
+        ct = getattr(worker_tasks_mod, "current_task", None)
+        if ct is not None and isinstance(getattr(ct, "request", None), MagicMock):
+            ct.request.id = tid
+        return orig_apply(args=args, kwargs=kwargs, task_id=tid, **options)
+
+    execute_engineering_study_task.apply = _apply_with_ownership
+    try:
+        yield
+    finally:
+        execute_engineering_study_task.apply = orig_apply
+        celery_app.conf.update(prev)
 
 
 def _fake_study_result(**overrides) -> StudyResult:
