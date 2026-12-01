@@ -132,7 +132,7 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
     (stage_dir / "DEPLOY_SHA").write_text(candidate_sha.strip() + "\n", encoding="utf-8")
 
     # 3) Root files
-    for f in ["Dockerfile", ".dockerignore", "VERSION", "prompts.json", "compat.py", "alembic.ini"]:
+    for f in ["Dockerfile", ".dockerignore", "VERSION", "UI_BUILD_FINGERPRINT", "prompts.json", "compat.py", "alembic.ini"]:
         shutil.copy2(repo_root / f, stage_dir / f)
 
     # 4) Directories to copy
@@ -332,13 +332,14 @@ def main(argv: list[str] | None = None) -> int:
     verify_staging_branch_context(repo_root)
     candidate_sha = verify_candidate_sha_matches_head(repo_root, args.sha)
 
-    try:
-        from dotenv import load_dotenv
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        try:
+            from dotenv import load_dotenv
 
-        load_dotenv(repo_root / ".env")
-        load_dotenv(repo_root / ".env.staging")
-    except ImportError:
-        pass
+            load_dotenv(repo_root / ".env")
+            load_dotenv(repo_root / ".env.staging")
+        except ImportError:
+            pass
 
     token = os.environ.get("STAGING_HF_TOKEN", "").strip() or os.environ.get("HF_TOKEN", "").strip()
     if not token and not args.dry_run:

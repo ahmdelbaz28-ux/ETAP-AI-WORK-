@@ -52,6 +52,13 @@ def jwt_secret():
     return "test-jwt-secret-key-minimum-32-characters-long"
 
 
+def _set_env(monkeypatch: pytest.MonkeyPatch, env_name: str) -> None:
+    """Set ENVIRONMENT, ENV, and APP_ENV consistently so ambient CI env vars never contradict."""
+    monkeypatch.setenv("ENVIRONMENT", env_name)
+    monkeypatch.setenv("ENV", env_name)
+    monkeypatch.setenv("APP_ENV", env_name)
+
+
 def create_token(secret: str, user_id: str = "test-user-123", jti: str | None = None, role: str = "engineer", tenant_id: str = "test-tenant"):
     jti_val = jti or f"jti-{uuid.uuid4().hex[:16]}"
     payload = {
@@ -109,8 +116,7 @@ class TestP0RevokedJWTAndAuthentication:
     @pytest.mark.asyncio
     async def test_study_execution_rejects_missing_credentials_without_synthetic_fallback(self, monkeypatch):
         monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
 
         res = await run_study_lightweight_async(
             study_type="load_flow",
@@ -325,7 +331,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
     async def test_update_feature_flag_persists_to_postgresql_and_affects_engine_decision(self, tmp_path, monkeypatch):
         db_file = tmp_path / "test-flags.json"
         monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
-        monkeypatch.setenv("ENV", "staging")
+        _set_env(monkeypatch, "staging")
 
         req = MagicMock()
         req.state.trace_id = "trace-456"
@@ -367,7 +373,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
     async def test_update_feature_flag_in_dev_updates_disk(self, tmp_path, monkeypatch):
         db_file = tmp_path / "test-flags.json"
         monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
-        monkeypatch.setenv("ENV", "development")
+        _set_env(monkeypatch, "development")
 
         req = MagicMock()
         req.state.trace_id = "trace-dev-123"
@@ -405,8 +411,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
     async def test_update_feature_flag_db_failure_fails_closed(self, tmp_path, monkeypatch):
         db_file = tmp_path / "test-flags.json"
         monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
 
         req = MagicMock()
         req.state.trace_id = "trace-789"
@@ -464,8 +469,7 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
 
     @pytest.mark.asyncio
     async def test_staging_load_flags_db_failure_fails_closed(self, monkeypatch):
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
 
         db_mock = AsyncMock()
         db_mock.execute = AsyncMock(side_effect=RuntimeError("Database connection refused"))
@@ -502,8 +506,14 @@ class TestP1FeatureFlagPersistenceAndPolicyGates:
         monkeypatch.setattr(deploy_script, "verify_staging_branch_context", lambda root: None)
         monkeypatch.setattr(deploy_script, "verify_candidate_sha_matches_head", lambda root, sha: "1234567890abcdef1234567890abcdef12345678")
 
-        # Returns 1 if STAGING_HF_TOKEN is not in environment
+        # Returns 1 if STAGING_HF_TOKEN and HF_TOKEN are not in environment (never push live in unit tests)
         monkeypatch.delenv("STAGING_HF_TOKEN", raising=False)
+        monkeypatch.delenv("HF_TOKEN", raising=False)
+        monkeypatch.setattr(
+            deploy_script,
+            "push_to_staging_space",
+            MagicMock(side_effect=AssertionError("push_to_staging_space must not run without tokens")),
+        )
         rc = deploy_script.main(["--sha", "1234567890abcdef1234567890abcdef12345678"])
         assert rc == 1
 
@@ -526,8 +536,7 @@ class TestP0P1FailClosedFeatureFlags:
     def test_staging_uninitialized_db_fails_closed_even_with_default_true(self, monkeypatch):
         import api.feature_flags as ff
 
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
         monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
 
@@ -539,8 +548,7 @@ class TestP0P1FailClosedFeatureFlags:
     def test_staging_missing_key_in_initialized_snapshot_fails_closed(self, monkeypatch):
         import api.feature_flags as ff
 
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", True)
         monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {"load_flow": {"enabled": True}})
 
@@ -551,8 +559,7 @@ class TestP0P1FailClosedFeatureFlags:
     def test_staging_uninitialized_db_disabled_studies_includes_all_flags(self, monkeypatch):
         import api.feature_flags as ff
 
-        monkeypatch.setenv("ENV", "staging")
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
 
         disabled = ff.get_disabled_studies()
@@ -604,7 +611,7 @@ class TestP1DatabaseMigrationReadiness:
         app = FastAPI()
         app.include_router(health_mod.router)
 
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr("api.database.get_raw_canonical_database_url", lambda validate_staging=False: "postgresql://postgres:secret@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres")
         monkeypatch.setattr("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"}))
         monkeypatch.setattr("api.database_migrations.get_current_db_revision_async", AsyncMock(return_value=None))
@@ -628,7 +635,7 @@ class TestP1DatabaseMigrationReadiness:
         app = FastAPI()
         app.include_router(health_mod.router)
 
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr("api.database.get_raw_canonical_database_url", lambda validate_staging=False: "postgresql://postgres:secret@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres")
         monkeypatch.setattr("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"}))
         monkeypatch.setattr("api.database_migrations.get_current_db_revision_async", AsyncMock(return_value="016_snapshot_components"))
@@ -652,7 +659,7 @@ class TestP1DatabaseMigrationReadiness:
         app = FastAPI()
         app.include_router(health_mod.router)
 
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr("api.database.get_raw_canonical_database_url", lambda validate_staging=False: "postgresql://postgres:secret@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres")
         monkeypatch.setattr("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"}))
         monkeypatch.setattr("api.database_migrations.get_current_db_revision_async", AsyncMock(return_value="017_feature_flags"))
@@ -676,7 +683,7 @@ class TestP1DatabaseMigrationReadiness:
         app = FastAPI()
         app.include_router(health_mod.router)
 
-        monkeypatch.setenv("ENVIRONMENT", "staging")
+        _set_env(monkeypatch, "staging")
         monkeypatch.setattr("api.database.get_raw_canonical_database_url", lambda validate_staging=False: "postgresql://postgres:secret@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres")
         monkeypatch.setattr("api.database.check_db_health", AsyncMock(return_value={"status": "healthy", "backend": "postgresql"}))
         monkeypatch.setattr("api.database_migrations.get_current_db_revision_async", AsyncMock(return_value="017_feature_flags"))
