@@ -50,6 +50,7 @@ def _load_hf_space_module():
 @pytest.fixture
 def hf_export_client(monkeypatch: pytest.MonkeyPatch):
     """Build a TestClient backed by hf-space/app.py with auth, CSRF, and data_export enabled."""
+    import api.auth as auth_mod
     import api.dependencies as deps
     import api.export as export_mod
 
@@ -57,6 +58,7 @@ def hf_export_client(monkeypatch: pytest.MonkeyPatch):
     hf_app = mod.app
 
     monkeypatch.setattr(deps, "JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
+    monkeypatch.setattr(auth_mod, "JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
     monkeypatch.setenv("JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("AUTH_DISABLED", "false")
