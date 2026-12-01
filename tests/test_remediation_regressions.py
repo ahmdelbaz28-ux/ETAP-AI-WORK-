@@ -260,3 +260,20 @@ def test_bandit_router_and_pso_coordination_respect_feature_flags(monkeypatch) -
     monkeypatch.setenv("FEATURE_FLAG_USE_BANDIT_ROUTER", "true")
     orch_on = ChiefEngineeringOrchestrator(enable_bandit_router=None)
     assert isinstance(orch_on.router, ContextualBanditRouter)
+
+
+def test_abac_resolve_action_maps_import_providers_and_aux_health() -> None:
+    """W-16 / Staging telemetry: /api/v1/import/*, providers/catalog, etap-gui/health, gis/status must not fall into unmapped."""
+    from security.abac import resolve_action
+
+    assert resolve_action("GET", "/api/v1/import/formats") == "read"
+    assert resolve_action("POST", "/api/v1/import/preview") == "execute"
+    assert resolve_action("POST", "/api/v1/import/execute") == "execute"
+    assert resolve_action("POST", "/api/v1/import/upload") == "execute"
+    assert resolve_action("GET", "/api/v1/providers/catalog") == "read"
+    assert resolve_action("GET", "/api/v1/etap-gui/health") == "read"
+    assert resolve_action("GET", "/api/v1/gis/status") == "read"
+    # Fail-closed guard: unmapped write/unknown paths remain unmapped
+    assert resolve_action("POST", "/api/v1/providers/catalog") == "unmapped"
+    assert resolve_action("POST", "/api/v1/gis/status") == "unmapped"
+    assert resolve_action("GET", "/api/v1/definitely-unknown-route") == "unmapped"

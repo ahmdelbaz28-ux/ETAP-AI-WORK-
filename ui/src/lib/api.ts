@@ -89,9 +89,15 @@ export async function ensureCsrfToken(): Promise<string | null> {
     const csrfRes = await fetch(`${API_BASE_URL}/api/v1/csrf/token`);
     if (csrfRes?.ok) {
       const csrfData = await csrfRes.json().catch(() => null);
-      if (typeof csrfData?.token === "string" && csrfData.token.length > 0) {
-        csrf = csrfData.token;
-        setCsrfToken(csrfData.token);
+      const tokenValue =
+        typeof csrfData?.token === "string" && csrfData.token.length > 0
+          ? csrfData.token
+          : typeof csrfData?.csrf_token === "string" && csrfData.csrf_token.length > 0
+            ? csrfData.csrf_token
+            : null;
+      if (tokenValue) {
+        csrf = tokenValue;
+        setCsrfToken(tokenValue);
         return csrf;
       }
     }
@@ -260,8 +266,17 @@ export async function request<T>(path: string, options?: RequestOptions): Promis
       }
     }
     if (response.status === 403 && method !== "GET" && method !== "HEAD") {
-      const retried = await handleCsrfRetry<T>(url, options, headers);
-      if (retried !== null) return retried;
+      // Only wipe/refresh CSRF token and retry when the 403 actually reports a CSRF failure.
+      // Business 403s (PILOT_FEATURE_FLAG_DISABLED, RBAC missing permission, Maker-Checker)
+      // must not delete the valid sessionStorage CSRF token or duplicate mutating requests.
+      const errBody =
+        typeof response.clone === "function"
+          ? await response.clone().text().catch(() => "")
+          : "";
+      if (errBody.toLowerCase().includes("csrf")) {
+        const retried = await handleCsrfRetry<T>(url, options, headers);
+        if (retried !== null) return retried;
+      }
     }
     const detail = await extractErrorDetail(response);
     throw new ApiError(response.status, `API ${response.status}: ${detail}`);

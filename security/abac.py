@@ -241,8 +241,19 @@ def resolve_action(method: str, path: str = "") -> str:
         return "read" if method_upper in ("GET", "HEAD") else "update"
 
     # 10. Templates & Data Import
-    if path_lower.startswith("/api/v1/templates") or path_lower.startswith("/api/v1/data-import") or path_lower.startswith("/api/v1/data/import"):
+    if (
+        path_lower.startswith("/api/v1/templates")
+        or path_lower.startswith("/api/v1/import")
+        or path_lower.startswith("/api/v1/data-import")
+        or path_lower.startswith("/api/v1/data/import")
+    ):
         return "read" if method_upper in ("GET", "HEAD") else "execute"
+
+    # 10.5 Read-only provider catalog & auxiliary status probes
+    if path_lower.startswith("/api/v1/providers") and method_upper in ("GET", "HEAD"):
+        return "read"
+    if path_lower in ("/api/v1/etap-gui/health", "/api/v1/gis/status") and method_upper in ("GET", "HEAD"):
+        return "read"
 
     # 11. Feature Flags & Results
     if path_lower.startswith("/api/v1/feature-flags") or path_lower.startswith("/api/v1/results"):
