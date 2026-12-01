@@ -145,11 +145,27 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
         "scripts", "scada_model", "scada_protocols", "copilot", "config", "data", "ui-dist"
     ]
 
+    _copy_ignore = shutil.ignore_patterns(
+        "bin",
+        "obj",
+        "cad_bim_storage",
+        "etap_exports",
+        "skills",
+        "dspy_copilot",
+        "results",
+        "*.db*",
+        ".env*",
+        "*.py[co]",
+        "*.log",
+        "__pycache__",
+        ".pytest_cache",
+        "DEPLOY_SHA",
+    )
     for d in dirs_to_copy:
         src = repo_root / d
         dst = stage_dir / d
         if src.exists():
-            shutil.copytree(src, dst, dirs_exist_ok=True)
+            shutil.copytree(src, dst, dirs_exist_ok=True, ignore=_copy_ignore)
 
     # Clean data databases
     data_dir = stage_dir / "data"
