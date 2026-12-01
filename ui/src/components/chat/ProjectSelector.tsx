@@ -99,7 +99,7 @@ export function ProjectSelector() {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs transition-all",
+          "flex items-center gap-2 px-2.5 py-1.5 min-h-[44px] rounded-lg border text-xs transition-all",
           "bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-primary)]",
           "hover:border-slate-500 hover:bg-[var(--bg-muted)] active:scale-[0.98]",
           open && "ring-1 ring-brand-500 border-brand-500",
@@ -111,11 +111,11 @@ export function ProjectSelector() {
         <div className="w-5 h-5 rounded bg-brand-500/10 border border-brand-500/20 text-brand-400 flex items-center justify-center shrink-0">
           <FolderKanban className="w-3.5 h-3.5" />
         </div>
-        <div className="text-left max-w-[160px] truncate">
+        <div className="text-start max-w-[160px] truncate">
           <div className={cn("font-medium truncate leading-tight", error && "text-rose-400")}>
             {error ? "تعذر تحميل المشاريع" : selectedProject ? selectedProject.name : "Select Project"}
           </div>
-          <div className="text-[10px] text-[var(--text-tertiary)] font-mono truncate leading-none mt-0.5">
+          <div className="text-xs text-[var(--text-tertiary)] font-mono truncate leading-tight">
             {error ? "Failed to load" : selectedProject ? selectedProject.id : "No project active"}
           </div>
         </div>
@@ -163,13 +163,13 @@ export function ProjectSelector() {
                 <p className="text-xs text-rose-300 font-medium leading-relaxed">
                   تعذر تحميل المشاريع — أعد المحاولة
                 </p>
-                <p className="text-[10px] text-[var(--text-tertiary)]">
+                <p className="text-xs text-[var(--text-tertiary)]">
                   Failed to load projects from server.
                 </p>
                 <button
                   type="button"
                   onClick={() => void loadProjects()}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 min-h-[44px] rounded-lg bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   data-testid="retry-load-projects"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -186,7 +186,7 @@ export function ProjectSelector() {
                     type="button"
                     onClick={() => void handleCreateQuickProject()}
                     disabled={creating}
-                    className="px-3 py-1.5 rounded-lg bg-brand-600/30 hover:bg-brand-600/50 border border-brand-500/40 text-brand-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 min-h-[44px] rounded-lg bg-brand-600/30 hover:bg-brand-600/50 border border-brand-500/40 text-brand-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                     data-testid="create-quick-project-btn"
                   >
                     {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -208,7 +208,7 @@ export function ProjectSelector() {
                     role="option"
                     aria-selected={isSelected}
                     className={cn(
-                      "w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors text-xs cursor-pointer",
+                      "w-full min-h-[44px] flex items-start gap-2.5 p-2 rounded-lg text-start transition-colors text-xs cursor-pointer",
                       isSelected
                         ? "bg-brand-600/20 border border-brand-500/40 text-[var(--text-primary)]"
                         : "hover:bg-[var(--bg-hover)] text-[var(--text-primary)]",
@@ -225,9 +225,9 @@ export function ProjectSelector() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold text-[var(--text-primary)] truncate">{proj.name}</div>
-                      <div className="font-mono text-[10px] text-[var(--text-tertiary)] truncate">{proj.id}</div>
+                      <div className="font-mono text-xs text-[var(--text-tertiary)] truncate">{proj.id}</div>
                       {proj.description && (
-                        <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                        <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                           {proj.description}
                         </p>
                       )}
@@ -241,9 +241,9 @@ export function ProjectSelector() {
             )}
           </div>
 
-          <div className="px-3 py-2 bg-[var(--bg-elevated)] border-t border-[var(--border-primary)] flex items-center justify-between text-[11px] text-[var(--text-tertiary)]">
+          <div className="px-3 py-2 bg-[var(--bg-elevated)] border-t border-[var(--border-primary)] flex items-center justify-between text-xs text-[var(--text-tertiary)]">
             <span>Total Projects: {projects.length}</span>
-            <span className="font-mono text-[10px] text-emerald-400 flex items-center gap-1">
+            <span className="font-mono text-xs text-emerald-400 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>Active Project Context</span>
             </span>

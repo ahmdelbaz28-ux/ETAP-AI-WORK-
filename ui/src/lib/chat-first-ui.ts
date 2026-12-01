@@ -75,9 +75,30 @@ function getInitialOptedOut(): boolean {
   return false;
 }
 
+function isLegacyOnlyPath(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/advanced") ||
+    pathname.startsWith("/admin")
+  );
+}
+
+function getInitialResolved(optedOut: boolean): boolean | null {
+  if (optedOut) return false;
+  if (isEnvOverride()) return true;
+  if (typeof window === "undefined") return null;
+  if (isLegacyOnlyPath(window.location.pathname)) return false;
+  if (!isTestEnvironment() && !getAuthToken()) return false;
+  return null;
+}
+
 export function useChatFirstUi(): ChatFirstUiState {
-  const [resolved, setResolved] = useState<boolean | null>(null);
   const [optedOut, setOptedOut] = useState<boolean>(getInitialOptedOut);
+  const [resolved, setResolved] = useState<boolean | null>(() =>
+    getInitialResolved(getInitialOptedOut()),
+  );
 
   useEffect(() => {
     let alive = true;
@@ -85,10 +106,7 @@ export function useChatFirstUi(): ChatFirstUiState {
     const evaluate = () => {
       if (
         typeof window !== "undefined" &&
-        (window.location.pathname === "/login" ||
-          window.location.pathname === "/register" ||
-          window.location.pathname.startsWith("/advanced") ||
-          window.location.pathname.startsWith("/admin"))
+        isLegacyOnlyPath(window.location.pathname)
       ) {
         if (alive) setResolved(false);
         return;

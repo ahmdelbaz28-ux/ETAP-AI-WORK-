@@ -1,4 +1,5 @@
 import { Activity, AlertTriangle, ShieldAlert, Zap } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   Bar,
   BarChart,
@@ -86,6 +87,7 @@ export interface ResultsChartsProps {
  * - Arc Flash 495mm / Boundary / PPE Visual Severity Card
  */
 export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) {
+  const { t } = useTranslation();
   const voltageData = extractVoltageProfile(summary);
   const loadingData = extractLoadingProfile(summary);
   const tccCurves = extractTccCurves(summary);
@@ -103,7 +105,7 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
         className="text-xs text-[var(--text-tertiary)] py-4"
         data-testid="result-viewer-charts-empty"
       >
-        No chartable voltage, loading, TCC, or arc-flash series found in this result.
+        {t("chat.chartEmpty", "No chartable voltage, loading, TCC, or arc-flash series found in this result.")}
       </p>
     );
   }
@@ -131,142 +133,212 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
 
   return (
     <div className="space-y-6" data-testid="result-viewer-charts">
-      {voltageData.length > 0 && (
-        <div data-testid="voltage-profile-chart">
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-3 flex items-center gap-1">
-            <Zap className="w-3.5 h-3.5" />
-            Voltage Profile (p.u.)
-          </h4>
-          <ResponsiveContainer width="100%" height={height} minWidth={240} minHeight={160}>
-            <BarChart data={voltageData} margin={{ top: 8, right: 8, bottom: 36, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-              <XAxis
-                dataKey="bus"
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                angle={-35}
-                textAnchor="end"
-                interval={0}
-              />
-              <YAxis
-                domain={[0.85, 1.12]}
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                tickFormatter={(v: number) => v.toFixed(2)}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-primary)",
-                  borderRadius: 8,
-                  fontSize: 11,
-                }}
-                formatter={(v) => [
-                  typeof v === "number" ? `${v.toFixed(4)} p.u.` : String(v ?? ""),
-                  "Voltage",
-                ]}
-              />
-              <ReferenceLine y={1.05} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: "+5%", fontSize: 9, fill: "#f59e0b" }} />
-              <ReferenceLine y={0.95} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: "-5%", fontSize: 9, fill: "#f59e0b" }} />
-              <ReferenceLine y={1.1} stroke="#ef4444" strokeDasharray="2 2" />
-              <ReferenceLine y={0.9} stroke="#ef4444" strokeDasharray="2 2" />
-              <Bar dataKey="voltage_pu" name="Voltage (p.u.)" radius={[3, 3, 0, 0]}>
-                {voltageData.map((entry) => (
-                  <Cell key={entry.bus} fill={getVoltageCellColor(entry.voltage_pu)} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+      {(voltageData.length > 0 || loadingData.length > 0) && (
+        <div
+          className="flex flex-wrap items-center gap-3 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)]"
+          data-testid="charts-status-legend"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shrink-0" />
+            <span>{t("chat.chartsLegendOk", "Nominal (±2% / <80%)")}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shrink-0" />
+            <span>{t("chat.chartsLegendWarn", "Warning (±5% / 80–99%)")}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-red-500 shrink-0" />
+            <span>{t("chat.chartsLegendCrit", "Violation (>±5% / ≥100%)")}</span>
+          </span>
+          <span className="ms-auto font-mono text-xs text-[var(--text-tertiary)]">
+            <bdi dir="ltr">p.u. / %</bdi>
+          </span>
         </div>
       )}
 
-      {loadingData.length > 0 && (
-        <div data-testid="branch-loading-chart">
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-3 flex items-center gap-1">
-            <Activity className="w-3.5 h-3.5" />
-            Branch Loading (%)
-          </h4>
-          <ResponsiveContainer width="100%" height={height} minWidth={240} minHeight={160}>
-            <BarChart data={loadingData} margin={{ top: 8, right: 8, bottom: 36, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-              <XAxis
-                dataKey="branch"
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                angle={-35}
-                textAnchor="end"
-                interval={0}
-              />
-              <YAxis tick={{ fontSize: 10, fill: "var(--text-tertiary)" }} unit="%" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-primary)",
-                  borderRadius: 8,
-                  fontSize: 11,
-                }}
-                formatter={(v) => [
-                  typeof v === "number" ? `${v.toFixed(1)}%` : String(v ?? ""),
-                  "Loading",
-                ]}
-              />
-              <ReferenceLine y={80} stroke="#f59e0b" strokeDasharray="4 4" />
-              <ReferenceLine y={100} stroke="#ef4444" strokeDasharray="2 2" />
-              <Bar dataKey="loading_pct" name="Loading (%)" radius={[3, 3, 0, 0]}>
-                {loadingData.map((entry) => (
-                  <Cell key={entry.branch} fill={getLoadingCellColor(entry.loading_pct)} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {tccCurves.length > 0 && tccMergedRows.length > 0 && (
-        <div data-testid="tcc-log-chart">
-          <h4 className="text-xs font-semibold text-[var(--text-tertiary)] uppercase tracking-wide mb-3 flex items-center gap-1">
-            <Activity className="w-3.5 h-3.5" />
-            Protection Coordination TCC Curve (Logarithmic Current vs Time)
-          </h4>
-          <ResponsiveContainer width="100%" height={height + 20} minWidth={240} minHeight={180}>
-            <LineChart data={tccMergedRows} margin={{ top: 8, right: 16, bottom: 20, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
-              <XAxis
-                dataKey="current_a"
-                type="number"
-                scale="log"
-                domain={["auto", "auto"]}
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                unit=" A"
-              />
-              <YAxis
-                scale="log"
-                domain={[0.01, "auto"]}
-                tick={{ fontSize: 10, fill: "var(--text-tertiary)" }}
-                unit=" s"
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-primary)",
-                  borderRadius: 8,
-                  fontSize: 11,
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              {tccCurves.map((curve, idx) => (
-                <Line
-                  key={curve.device}
-                  type="monotone"
-                  dataKey={curve.device}
-                  name={`${curve.device} (${curve.curve_type})`}
-                  stroke={TCC_PALETTE[idx % TCC_PALETTE.length]}
-                  strokeWidth={2}
-                  dot={{ r: 2.5 }}
-                  connectNulls
+      <div dir="ltr" className="space-y-6" data-testid="charts-ltr-canvas">
+        {voltageData.length > 0 && (
+          <div data-testid="voltage-profile-chart">
+            <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3 flex items-center gap-1">
+              <Zap className="w-3.5 h-3.5" />
+              <span>{t("chat.chartVoltageTitle", "Voltage Profile (p.u.)")}</span>
+            </h4>
+            <ResponsiveContainer width="100%" height={height} minWidth={240} minHeight={160}>
+              <BarChart data={voltageData} margin={{ top: 8, right: 16, bottom: 36, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
+                <XAxis
+                  dataKey="bus"
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                  angle={-35}
+                  textAnchor="end"
+                  interval={0}
                 />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+                <YAxis
+                  domain={[0.85, 1.12]}
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                  tickFormatter={(v: number) => `${v.toFixed(2)}`}
+                  unit=" p.u."
+                  width={68}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(148,163,184,0.12)" }}
+                  contentStyle={{
+                    backgroundColor: "var(--bg-elevated)",
+                    border: "1px solid var(--border-primary)",
+                    borderRadius: 8,
+                    fontSize: 12,
+                  }}
+                  formatter={(v) => [
+                    typeof v === "number" ? `${v.toFixed(4)} p.u.` : String(v ?? ""),
+                    t("chat.chartVoltageLabel", "Voltage (p.u.)"),
+                  ]}
+                />
+                <ReferenceLine
+                  y={1.05}
+                  stroke="#f59e0b"
+                  strokeDasharray="4 4"
+                  label={{ value: "+5% (1.05 p.u.)", position: "insideTopRight", fontSize: 11, fill: "#fbbf24" }}
+                />
+                <ReferenceLine
+                  y={0.95}
+                  stroke="#f59e0b"
+                  strokeDasharray="4 4"
+                  label={{ value: "-5% (0.95 p.u.)", position: "insideBottomRight", fontSize: 11, fill: "#fbbf24" }}
+                />
+                <ReferenceLine
+                  y={1.1}
+                  stroke="#ef4444"
+                  strokeDasharray="2 2"
+                  label={{ value: "+10%", position: "insideTopLeft", fontSize: 11, fill: "#f87171" }}
+                />
+                <ReferenceLine
+                  y={0.9}
+                  stroke="#ef4444"
+                  strokeDasharray="2 2"
+                  label={{ value: "-10%", position: "insideBottomLeft", fontSize: 11, fill: "#f87171" }}
+                />
+                <Bar
+                  dataKey="voltage_pu"
+                  name={t("chat.chartVoltageLabel", "Voltage (p.u.)")}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                >
+                  {voltageData.map((entry) => (
+                    <Cell key={entry.bus} fill={getVoltageCellColor(entry.voltage_pu)} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {loadingData.length > 0 && (
+          <div data-testid="branch-loading-chart">
+            <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5" />
+              <span>{t("chat.chartLoadingTitle", "Branch Loading (%)")}</span>
+            </h4>
+            <ResponsiveContainer width="100%" height={height} minWidth={240} minHeight={160}>
+              <BarChart data={loadingData} margin={{ top: 8, right: 16, bottom: 36, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
+                <XAxis
+                  dataKey="branch"
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                  angle={-35}
+                  textAnchor="end"
+                  interval={0}
+                />
+                <YAxis tick={{ fontSize: 12, fill: "var(--text-secondary)" }} unit="%" />
+                <Tooltip
+                  cursor={{ fill: "rgba(148,163,184,0.12)" }}
+                  contentStyle={{
+                    backgroundColor: "var(--bg-elevated)",
+                    border: "1px solid var(--border-primary)",
+                    borderRadius: 8,
+                    fontSize: 12,
+                  }}
+                  formatter={(v) => [
+                    typeof v === "number" ? `${v.toFixed(1)}%` : String(v ?? ""),
+                    t("chat.chartLoadingLabel", "Loading (%)"),
+                  ]}
+                />
+                <ReferenceLine
+                  y={80}
+                  stroke="#f59e0b"
+                  strokeDasharray="4 4"
+                  label={{ value: "80%", position: "insideTopRight", fontSize: 11, fill: "#fbbf24" }}
+                />
+                <ReferenceLine
+                  y={100}
+                  stroke="#ef4444"
+                  strokeDasharray="2 2"
+                  label={{ value: "100%", position: "insideTopRight", fontSize: 11, fill: "#f87171" }}
+                />
+                <Bar
+                  dataKey="loading_pct"
+                  name={t("chat.chartLoadingLabel", "Loading (%)")}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                >
+                  {loadingData.map((entry) => (
+                    <Cell key={entry.branch} fill={getLoadingCellColor(entry.loading_pct)} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {tccCurves.length > 0 && tccMergedRows.length > 0 && (
+          <div data-testid="tcc-log-chart">
+            <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5" />
+              <span>{t("chat.chartTccTitle", "Protection Coordination TCC Curve")}</span>
+            </h4>
+            <ResponsiveContainer width="100%" height={height + 20} minWidth={240} minHeight={180}>
+              <LineChart data={tccMergedRows} margin={{ top: 8, right: 16, bottom: 20, left: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
+                <XAxis
+                  dataKey="current_a"
+                  type="number"
+                  scale="log"
+                  domain={["auto", "auto"]}
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                  unit=" A"
+                />
+                <YAxis
+                  scale="log"
+                  domain={[0.01, "auto"]}
+                  tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                  unit=" s"
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--bg-elevated)",
+                    border: "1px solid var(--border-primary)",
+                    borderRadius: 8,
+                    fontSize: 12,
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {tccCurves.map((curve, idx) => (
+                  <Line
+                    key={curve.device}
+                    type="monotone"
+                    dataKey={curve.device}
+                    name={`${curve.device} (${curve.curve_type})`}
+                    stroke={TCC_PALETTE[idx % TCC_PALETTE.length]}
+                    strokeWidth={2}
+                    dot={{ r: 2.5 }}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
 
       {arcFlash && arcHazard && (
         <div
@@ -276,53 +348,64 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4" />
-              Arc Flash Distance &amp; PPE Envelope
+              <span>{t("chat.chartArcTitle", "Arc Flash Distance & PPE Envelope")}</span>
             </h4>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)]">
+            <bdi dir="ltr" className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)]">
               {arcFlash.ppe_category ? `PPE Cat ${arcFlash.ppe_category}` : arcHazard.label}
-            </span>
+            </bdi>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-xs">
             <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-              <div className="text-[var(--text-muted)] text-[10px]">Incident Energy</div>
+              <div className="text-[var(--text-secondary)] text-xs">{t("chat.chartArcEnergy", "Incident Energy")}</div>
               <div className="font-mono font-bold text-[var(--text-primary)]">
-                {arcFlash.incident_energy_cal_cm2 !== null
-                  ? `${arcFlash.incident_energy_cal_cm2.toFixed(2)} cal/cm²`
-                  : "N/A"}
+                <bdi dir="ltr">
+                  {arcFlash.incident_energy_cal_cm2 !== null
+                    ? `${arcFlash.incident_energy_cal_cm2.toFixed(2)} cal/cm²`
+                    : "N/A"}
+                </bdi>
               </div>
             </div>
             <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-              <div className="text-[var(--text-muted)] text-[10px]">Working Distance</div>
+              <div className="text-[var(--text-secondary)] text-xs">{t("chat.chartArcDistance", "Working Distance")}</div>
               <div className="font-mono font-bold text-[var(--text-primary)]">
-                {arcFlash.working_distance_mm !== null
-                  ? `${Math.round(arcFlash.working_distance_mm)} mm`
-                  : "495 mm ref"}
+                <bdi dir="ltr">
+                  {arcFlash.working_distance_mm !== null
+                    ? `${Math.round(arcFlash.working_distance_mm)} mm`
+                    : "495 mm ref"}
+                </bdi>
               </div>
             </div>
             <div className="p-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-              <div className="text-[var(--text-muted)] text-[10px]">Arc Flash Boundary</div>
+              <div className="text-[var(--text-secondary)] text-xs">{t("chat.chartArcBoundary", "Arc Flash Boundary")}</div>
               <div className="font-mono font-bold text-[var(--text-primary)]">
-                {arcFlash.arc_flash_boundary_mm !== null
-                  ? `${Math.round(arcFlash.arc_flash_boundary_mm)} mm`
-                  : "N/A"}
+                <bdi dir="ltr">
+                  {arcFlash.arc_flash_boundary_mm !== null
+                    ? `${Math.round(arcFlash.arc_flash_boundary_mm)} mm`
+                    : "N/A"}
+                </bdi>
               </div>
             </div>
           </div>
 
           <div className="space-y-1">
-            <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
-              <span>{arcHazard.label}</span>
-              <span className="font-mono">{arcHazard.pct}% scale</span>
+            <div className="flex justify-between text-xs text-[var(--text-secondary)]">
+              <bdi dir="ltr">{arcHazard.label}</bdi>
+              <bdi dir="ltr" className="font-mono">{arcHazard.pct}% scale</bdi>
             </div>
             <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-primary)]">
               <div className={`h-full ${arcHazard.barClass}`} style={{ width: `${arcHazard.pct}%` }} />
             </div>
           </div>
 
-          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+          <p className="text-xs text-amber-300/90 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span>Working-distance visual reference only — formal field labeling requires PE-stamped IEEE 1584 review.</span>
+            <span>
+              {t(
+                "chat.chartArcDisclaimer",
+                "Working-distance visual reference only — formal field labeling requires PE-stamped IEEE 1584 review.",
+              )}
+            </span>
           </p>
         </div>
       )}

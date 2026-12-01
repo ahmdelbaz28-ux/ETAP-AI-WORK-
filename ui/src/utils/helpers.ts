@@ -27,3 +27,15 @@ export function formatDuration(seconds: number): string {
 export function generateId(): string {
   return Math.random().toString(36).substring(2, 9) + Date.now().toString(36); // NOSONAR — S2245: PRNG used for non-crypto purposes (UI)
 }
+
+/**
+ * Format an ISO timestamp or epoch into stable LTR 24-hour `YYYY-MM-DD HH:MM:SS`
+ * so RTL views never reverse AM/PM segments.
+ */
+export function formatTimestamp24(value?: string | number | null): string {
+  if (value === undefined || value === null || value === "") return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Zap, AlertTriangle, ShieldCheck, Database, Info, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Zap, AlertTriangle, ShieldCheck, Info, X } from "lucide-react";
 import { useChatStore } from "../../store/chatStore";
 import { cn } from "../../utils/helpers";
-import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
 interface TokenBudgetIndicatorProps {
@@ -10,6 +10,7 @@ interface TokenBudgetIndicatorProps {
 }
 
 export function TokenBudgetIndicator({ className }: TokenBudgetIndicatorProps) {
+  const { t } = useTranslation();
   const tokenBudget = useChatStore((state) => state.tokenBudget);
   const messages = useChatStore((state) => state.messages);
   const [isOpen, setIsOpen] = useState(false);
@@ -23,24 +24,38 @@ export function TokenBudgetIndicator({ className }: TokenBudgetIndicatorProps) {
     isWarning,
   } = tokenBudget;
 
-  const formattedTokens = tokensUsed > 1000 ? `${(tokensUsed / 1000).toFixed(1)}k` : `${tokensUsed}`;
-  const formattedLimit = totalBudget > 1000 ? `${(totalBudget / 1000).toFixed(0)}k` : `${totalBudget}`;
+  const formattedTokens = tokensUsed > 1000 ? `${ (tokensUsed / 1000).toFixed(1) }k` : `${ tokensUsed }`;
+  const formattedLimit = totalBudget > 1000 ? `${ (totalBudget / 1000).toFixed(0) }k` : `${ totalBudget }`;
+
+  const isCritical = !isExceeded && percentUsed >= 95;
+  const budgetTier = isExceeded
+    ? "exceeded"
+    : isCritical
+      ? "critical"
+      : isWarning
+        ? "warning"
+        : "optimal";
 
   let statusColor = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
   let progressBarColor = "bg-emerald-500";
   let statusTextColor = "text-emerald-500";
-  let statusLabel = "Optimal";
+  let statusLabel = t("chat.tokenOptimal", "Optimal");
 
   if (isExceeded) {
     statusColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30";
     progressBarColor = "bg-rose-500";
     statusTextColor = "text-rose-500";
-    statusLabel = "Exceeded";
+    statusLabel = t("chat.tokenExceeded", "Exceeded");
+  } else if (isCritical) {
+    statusColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30";
+    progressBarColor = "bg-rose-500";
+    statusTextColor = "text-rose-500";
+    statusLabel = t("chat.tokenCritical", "Critical (95%+)");
   } else if (isWarning) {
     statusColor = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30";
     progressBarColor = "bg-amber-500";
     statusTextColor = "text-amber-500";
-    statusLabel = "Warning";
+    statusLabel = t("chat.tokenWarning", "Warning");
   }
 
   return (
@@ -48,46 +63,53 @@ export function TokenBudgetIndicator({ className }: TokenBudgetIndicatorProps) {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
+        data-testid="token-budget-pill"
+        data-budget-tier={budgetTier}
         className={cn(
-          "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-all duration-150 hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500",
+          "flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] min-w-[44px] text-xs font-medium rounded-full border transition-all duration-150 hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary-500 whitespace-nowrap cursor-pointer",
           statusColor,
         )}
-        title="Token Governance & Efficiency Monitor"
+        title={t("chat.tokenGovernance", "Token Governance")}
       >
-        {isExceeded ? (
-          <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+        {isExceeded || isCritical ? (
+          <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-pulse shrink-0" />
         ) : (
-          <Zap className="w-3.5 h-3.5 text-amber-400" />
+          <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
         )}
-        <span>
+        <bdi dir="ltr">
           {formattedTokens} / {formattedLimit}
-        </span>
-        <span className="text-[10px] opacity-75 font-semibold">({percentUsed}%)</span>
+        </bdi>
+        <bdi dir="ltr" className="opacity-80 font-semibold">
+          ({percentUsed}%)
+        </bdi>
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-3 z-50 text-slate-800 dark:text-slate-200">
+        <div className="absolute end-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-3 z-[var(--z-dropdown)] text-slate-800 dark:text-slate-200">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800 mb-2.5">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-brand-500" />
-              <span className="text-xs font-semibold">Token Governance</span>
+              <span className="text-xs font-semibold">{t("chat.tokenGovernance", "Token Governance")}</span>
             </div>
             <Button
               variant="ghost"
               size="sm"
-              className="h-5 w-5 p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="min-h-[44px] min-w-[44px] p-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              aria-label={t("common.cancel", "Close")}
               onClick={() => setIsOpen(false)}
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </Button>
           </div>
 
           <div className="space-y-2 text-xs">
             {/* Progress bar */}
             <div>
-              <div className="flex justify-between text-[11px] mb-1 text-slate-500 dark:text-slate-400">
-                <span>Session Budget Usage</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-300">{percentUsed}%</span>
+              <div className="flex justify-between text-xs mb-1 text-slate-500 dark:text-slate-400">
+                <span>{t("chat.tokenBudgetUsage", "Session Budget Usage")}</span>
+                <bdi dir="ltr" className="font-semibold text-slate-700 dark:text-slate-300">
+                  {percentUsed}%
+                </bdi>
               </div>
               <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div
@@ -95,55 +117,53 @@ export function TokenBudgetIndicator({ className }: TokenBudgetIndicatorProps) {
                     "h-full transition-all duration-300",
                     progressBarColor,
                   )}
-                  style={{ width: `${Math.min(100, percentUsed)}%` }}
+                  style={{ width: `${ Math.min(100, percentUsed) }%` }}
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
               <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Tokens Used</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-slate-500 dark:text-slate-400 block">
+                  {t("chat.tokensUsed", "Tokens Used")}
+                </span>
+                <bdi dir="ltr" className="font-medium text-slate-800 dark:text-slate-200">
                   {tokensUsed.toLocaleString()}
-                </span>
+                </bdi>
               </div>
               <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Session Limit</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-slate-500 dark:text-slate-400 block">
+                  {t("chat.sessionLimit", "Session Limit")}
+                </span>
+                <bdi dir="ltr" className="font-medium text-slate-800 dark:text-slate-200">
                   {totalBudget.toLocaleString()}
-                </span>
+                </bdi>
               </div>
               <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Tokens Remaining</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-slate-500 dark:text-slate-400 block">
+                  {t("chat.tokensRemaining", "Tokens Remaining")}
+                </span>
+                <bdi dir="ltr" className="font-medium text-slate-800 dark:text-slate-200">
                   {tokensRemaining.toLocaleString()}
-                </span>
+                </bdi>
               </div>
               <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Status</span>
+                <span className="text-slate-500 dark:text-slate-400 block">
+                  {t("chat.tokenStatus", "Status")}
+                </span>
                 <span className={cn("font-medium", statusTextColor)}>
                   {statusLabel}
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-              <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                <Database className="w-3.5 h-3.5 text-brand-500" />
-                <span>Semantic Cache</span>
-              </div>
-              <Badge variant="success" size="sm" className="text-[10px] py-0 px-1.5">
-                Active
-              </Badge>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
               <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
                 <Info className="w-3.5 h-3.5 text-brand-500" />
-                <span>Active Messages</span>
+                <span>{t("chat.activeMessages", "Active Messages")}</span>
               </div>
               <span className="font-medium text-slate-700 dark:text-slate-300">
-                {messages.length} in context
+                {t("chat.messagesInContext", "{{count}} in context", { count: messages.length })}
               </span>
             </div>
           </div>

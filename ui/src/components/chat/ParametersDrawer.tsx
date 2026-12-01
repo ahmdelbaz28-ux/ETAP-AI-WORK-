@@ -1,5 +1,8 @@
-import { CheckCircle2, Lock, RotateCcw, Save, Sliders, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Lock, RotateCcw, Save, Sliders, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { request } from "../../lib/api";
 import { useChatStore } from "../../store/chatStore";
 import { cn } from "../../utils/helpers";
@@ -9,6 +12,7 @@ import { Button } from "../ui/Button";
 export interface SolverParams {
   convergence_tolerance: number;
   max_iterations: number;
+  [key: string]: unknown;
 }
 
 const DEFAULTS: SolverParams = {
@@ -23,6 +27,7 @@ interface ParametersDrawerProps {
 }
 
 export function ParametersDrawer({ open, onClose, projectId: propProjectId }: ParametersDrawerProps) {
+  const { t } = useTranslation();
   const storeProjectId = useChatStore((s) => s.projectId);
   const streamStatus = useChatStore((s) => s.streamStatus);
   const isExecuting = streamStatus === "streaming" || streamStatus === "connecting";
@@ -32,39 +37,43 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [usingDefaults, setUsingDefaults] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({ open, onClose, dialogRef });
+
+  const fetchParams = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const url = targetProject
+        ? `/api/v1/studies/parameters/${ encodeURIComponent(targetProject) }`
+        : "/api/v1/studies/parameters";
+      const res = await request<SolverParams>(url);
+      if (res) {
+        setParams({
+          ...res,
+          convergence_tolerance: res.convergence_tolerance ?? DEFAULTS.convergence_tolerance,
+          max_iterations: res.max_iterations ?? DEFAULTS.max_iterations,
+        });
+        setUsingDefaults(false);
+      }
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : String(err);
+      setParams(DEFAULTS);
+      setUsingDefaults(true);
+      setFetchError(msg || "Failed to load saved project parameters");
+    } finally {
+      setLoading(false);
+    }
+  }, [targetProject]);
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
-    async function fetchParams() {
-      setLoading(true);
-      setError(null);
-      try {
-        const url = targetProject
-          ? `/api/v1/studies/parameters/${encodeURIComponent(targetProject)}`
-          : "/api/v1/studies/parameters";
-        const res = await request<SolverParams>(url);
-        if (active && res) {
-          setParams({
-            convergence_tolerance: res.convergence_tolerance ?? DEFAULTS.convergence_tolerance,
-            max_iterations: res.max_iterations ?? DEFAULTS.max_iterations,
-          });
-        }
-      } catch (_err) {
-        // Fallback to default parameters when project-scoped parameters cannot be fetched
-        if (active) {
-          setParams(DEFAULTS);
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
     void fetchParams();
-    return () => {
-      active = false;
-    };
-  }, [open, targetProject]);
+  }, [open, fetchParams]);
 
   const handleSave = async () => {
     if (isExecuting) return;
@@ -73,7 +82,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
     setSavedSuccess(false);
     try {
       const url = targetProject
-        ? `/api/v1/studies/parameters/${encodeURIComponent(targetProject)}`
+        ? `/api/v1/studies/parameters/${ encodeURIComponent(targetProject) }`
         : "/api/v1/studies/parameters";
       await request<SolverParams>(url, {
         method: "PUT",
@@ -100,30 +109,23 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
 
   if (!open) return null;
 
-  return (
+  const drawerContent = (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
       data-testid="parameters-drawer-overlay"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
-          onClose();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label="Close parameters drawer"
+      role="presentation"
     >
-      <dialog
-        open
-        className={cn(
-          "w-full max-w-md h-full bg-[var(--bg-card)] border-0 border-l border-[var(--border-primary)] shadow-2xl flex flex-col m-0 p-0 text-[var(--text-primary)]",
-          "animate-in slide-in-from-right duration-300",
-        )}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+      <div
+        ref={dialogRef}
+        role="dialog"
         aria-modal="true"
         aria-labelledby="parameters-drawer-title"
+        tabIndex={-1}
+        className={cn(
+          "w-full max-w-md h-full bg-[var(--bg-card)] border-0 border-s border-[var(--border-primary)] shadow-2xl flex flex-col m-0 p-0 text-[var(--text-primary)] focus:outline-none",
+        )}
+        onClick={(e) => e.stopPropagation()}
         data-testid="parameters-drawer"
       >
         {/* Header */}
@@ -134,7 +136,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
             </div>
             <div>
               <h2 id="parameters-drawer-title" className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                Solver Parameters
+                {t("chat.solverParamsTitle", "Solver Parameters")}
                 <Badge variant="info" size="sm">
                   Newton-Raphson
                 </Badge>
@@ -144,16 +146,17 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
                   </Badge>
                 )}
               </h2>
-              <p className="text-[11px] text-[var(--text-tertiary)]">
-                Project: <span className="font-mono text-[var(--text-primary)]">{targetProject || "UNASSIGNED"}</span> • Power-Flow Convergence Settings
+              <p className="text-xs text-[var(--text-tertiary)]">
+                Project: <bdi dir="ltr" className="font-mono text-[var(--text-primary)]">{targetProject || "UNASSIGNED"}</bdi> • Power-Flow Convergence Settings
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
             data-testid="parameters-drawer-close"
+            aria-label={t("chat.closePanel", "Close panel")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -161,6 +164,32 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
+          {fetchError && (
+            <div
+              className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs flex items-start justify-between gap-2"
+              data-testid="parameters-fetch-error"
+              role="alert"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-semibold">{t("chat.paramsLoadError", "Failed to load saved project parameters")}</div>
+                  <div className="text-rose-300 font-mono break-words"><bdi dir="ltr">{fetchError}</bdi></div>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[44px] shrink-0"
+                onClick={() => void fetchParams()}
+                disabled={loading}
+                data-testid="parameters-retry-btn"
+              >
+                {t("chat.paramsRetry", "Retry")}
+              </Button>
+            </div>
+          )}
+
           {isExecuting && (
             <div
               className="p-3 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-2"
@@ -172,7 +201,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
           )}
           {savedSuccess && (
             <div
-              className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-in fade-in"
+              className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2"
               data-testid="parameters-saved-alert"
             >
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
@@ -188,13 +217,20 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
 
           {/* Convergence Tolerance */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor="convergence-tolerance" className="font-medium text-[var(--text-primary)]">
-                Convergence Tolerance (ε)
-              </label>
-              <span className="font-mono text-brand-400 bg-brand-950/50 px-2 py-0.5 rounded border border-brand-500/30 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="convergence-tolerance" className="font-medium text-[var(--text-primary)]">
+                  Convergence Tolerance (ε)
+                </label>
+                {usingDefaults && (
+                  <Badge variant="warning" size="sm" data-testid="parameters-default-badge">
+                    {t("chat.paramsDefaultBadge", "Default")}
+                  </Badge>
+                )}
+              </div>
+              <bdi dir="ltr" className="font-mono text-brand-400 bg-brand-950/50 px-2 py-0.5 rounded border border-brand-500/30 text-xs">
                 {params.convergence_tolerance.toExponential(1)}
-              </span>
+              </bdi>
             </div>
             <input
               id="convergence-tolerance"
@@ -204,34 +240,42 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
               step="0.000001"
               value={params.convergence_tolerance}
               disabled={isExecuting}
-              onChange={(e) =>
+              onChange={(e) => {
+                setUsingDefaults(false);
                 setParams((prev) => ({
                   ...prev,
                   convergence_tolerance: Number.parseFloat(e.target.value),
-                }))
-              }
+                }));
+              }}
               className="w-full accent-brand-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="input-tolerance"
             />
-            <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-mono">
+            <div className="flex justify-between text-xs text-[var(--text-muted)] font-mono">
               <span>1e-6 (Precision)</span>
               <span>1e-4</span>
               <span>1e-3 (Fast)</span>
             </div>
-            <p className="text-[11px] text-[var(--text-tertiary)] leading-relaxed">
+            <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">
               Mismatches in MW and Mvar must be less than this tolerance for convergence.
             </p>
           </div>
 
           {/* Max Iterations */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor="max-iterations" className="font-medium text-[var(--text-primary)]">
-                Maximum Iterations
-              </label>
-              <span className="font-mono text-brand-400 bg-brand-950/50 px-2 py-0.5 rounded border border-brand-500/30 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="max-iterations" className="font-medium text-[var(--text-primary)]">
+                  Maximum Iterations
+                </label>
+                {usingDefaults && (
+                  <Badge variant="warning" size="sm" data-testid="parameters-default-badge">
+                    {t("chat.paramsDefaultBadge", "Default")}
+                  </Badge>
+                )}
+              </div>
+              <bdi dir="ltr" className="font-mono text-brand-400 bg-brand-950/50 px-2 py-0.5 rounded border border-brand-500/30 text-xs">
                 {params.max_iterations}
-              </span>
+              </bdi>
             </div>
             <input
               id="max-iterations"
@@ -241,27 +285,44 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
               step="5"
               value={params.max_iterations}
               disabled={isExecuting}
-              onChange={(e) =>
+              onChange={(e) => {
+                setUsingDefaults(false);
                 setParams((prev) => ({
                   ...prev,
                   max_iterations: Number.parseInt(e.target.value, 10),
-                }))
-              }
+                }));
+              }}
               className="w-full accent-brand-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="input-iterations"
             />
-            <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-mono">
+            <div className="flex justify-between text-xs text-[var(--text-muted)] font-mono">
               <span>10 iters</span>
               <span>100</span>
               <span>200 iters</span>
             </div>
-            <p className="text-[11px] text-[var(--text-tertiary)] leading-relaxed">
+            <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">
               Cutoff limit before declaring non-convergence or voltage collapse.
             </p>
           </div>
 
+          {/* Additional API parameters if returned */}
+          {Object.entries(params)
+            .filter(([k]) => k !== "convergence_tolerance" && k !== "max_iterations")
+            .length > 0 && (
+              <div className="p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-xs space-y-1 font-mono">
+                {Object.entries(params)
+                  .filter(([k]) => k !== "convergence_tolerance" && k !== "max_iterations")
+                  .map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-2">
+                      <span className="text-[var(--text-tertiary)]">{k}:</span>
+                      <bdi dir="ltr" className="text-[var(--text-primary)]">{String(v)}</bdi>
+                    </div>
+                  ))}
+              </div>
+            )}
+
           {/* Title Block Reference Note */}
-          <div className="p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-[11px] text-[var(--text-primary)] font-mono">
+          <div className="p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] font-mono">
             <div className="text-[var(--text-tertiary)] font-semibold mb-1">COMPLIANCE SPECIFICATION:</div>
             <div>STANDARD: IEEE 3002.7 (Industrial Power Systems Load Flow)</div>
             <div>FORMULATION: Full Newton-Raphson with Polar Coordinates</div>
@@ -273,33 +334,37 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
           <Button
             variant="ghost"
             size="sm"
+            className="min-h-[44px]"
             icon={RotateCcw}
             onClick={handleReset}
             disabled={loading || saving || isExecuting}
             data-testid="parameters-reset-btn"
           >
-            Defaults
+            {t("chat.defaultsBtn", "Defaults")}
           </Button>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
-              Cancel
+            <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={onClose} disabled={saving}>
+              {t("common.cancel", "Cancel")}
             </Button>
             <Button
               variant="primary"
               size="sm"
+              className="min-h-[44px]"
               icon={saving ? undefined : Save}
               loading={saving}
               disabled={saving || isExecuting}
               onClick={() => void handleSave()}
               data-testid="parameters-save-btn"
             >
-              Save Parameters
+              {t("chat.saveParamsBtn", "Save Parameters")}
             </Button>
           </div>
         </div>
-      </dialog>
+      </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(drawerContent, document.body) : drawerContent;
 }
 
 export default ParametersDrawer;
