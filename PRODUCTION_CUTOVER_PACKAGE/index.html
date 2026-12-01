@@ -1,0 +1,920 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>حزمة الانتقال لقاعدة بيانات الإنتاج والجاهزية التشغيلية (Production Database Cutover Package) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#production-database-cutover-package" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              حزمة الانتقال لقاعدة بيانات الإنتاج والجاهزية التشغيلية (Production Database Cutover Package)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-non-negotiable-isolation-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. الحدود الأمنية ومبدأ الفصل التام (Non-Negotiable Isolation Boundary)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-alembic-migration-chain-001-016" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. سلسلة هجرات قاعدة البيانات وتسلسل الاعتماديات (Alembic Migration Chain 001 → 016)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-preflight-guard-rehearsal-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. حارس ما قبل التنفيذ (Preflight Guard &amp; Rehearsal Evidence)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. حارس ما قبل التنفيذ (Preflight Guard &amp; Rehearsal Evidence)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rehearsal-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      نتيجة تجربة التحقق (Rehearsal Output):
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-backup-restore-rollback-criteria" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. خطة النسخ الاحتياطي والاستعادة والرجوع (Backup, Restore &amp; Rollback Criteria)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. خطة النسخ الاحتياطي والاستعادة والرجوع (Backup, Restore &amp; Rollback Criteria)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-pre-cutover-backup" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. النسخ الاحتياطي قبل البدء (Pre-Cutover Backup)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-rollback-triggers" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. معايير فشل الانتقال والرجوع الفوري (Rollback Triggers)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-rollback-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. إجراءات الرجوع الفوري (Rollback Steps)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-authorized-execution-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. خطوات التنفيذ المعتمدة عند صدور أمر الانتقال (Authorized Execution Protocol)
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="production-database-cutover-package">حزمة الانتقال لقاعدة بيانات الإنتاج والجاهزية التشغيلية (Production Database Cutover Package)</h1>
+<ul>
+<li><strong>وثيقة المشروع:</strong> منصة AhmedETAP للذكاء الهندسي وتحليل شبكات القوى الكهربائية</li>
+<li><strong>البيئة المستهدفة للإنتاج (Production Target):</strong> Supabase PostgreSQL (<code>kuqwgxzkscqqftcrcuqe</code>)</li>
+<li><strong>بيئة الاختبار المعزولة (Staging Target):</strong> Supabase PostgreSQL (<code>guunodspzhcxpmdwwyjv</code>)</li>
+<li><strong>حالة التنفيذ الحالية (Execution Authorization Status):</strong> <strong>REHEARSAL &amp; PREFLIGHT ONLY — MIGRATION TO PRODUCTION IS STRICTLY UNAUTHORIZED WITHOUT EXPLICIT OWNER SIGN-OFF</strong></li>
+<li><strong>آخر مراجعة معتمدة (Target Schema Head):</strong> <code>016_snapshot_components</code> (Alembic Chain 001 → 016)</li>
+</ul>
+<hr />
+<h2 id="1-non-negotiable-isolation-boundary">1. الحدود الأمنية ومبدأ الفصل التام (Non-Negotiable Isolation Boundary)</h2>
+<ol>
+<li><strong>حظر التنفيذ التلقائي على الإنتاج:</strong> يمنع منعاً باتاً تنفيذ أي هجرة برمجية (Migration) أو كتابة أي بيانات على مشروع الإنتاج <code>kuqwgxzkscqqftcrcuqe</code> خلال هذه المرحلة.</li>
+<li><strong>العزل التام عن بيئة Staging:</strong> يمنع استخدام بيانات الاعتماد أو مفاتيح Staging في بيئة الإنتاج، ويمنع خلط المراجع البرمجية بين البيئتين.</li>
+<li><strong>حظر SQLite التام في الإنتاج:</strong> تفشل المنصة وتتوقف فوراً (<code>Fail-Closed</code>) إذا تم ضبط خيار SQLite أو تم تفعيل <code>ALLOW_SQLITE_IN_PROD</code>.</li>
+<li><strong>فاحص ما قبل التنفيذ (Preflight Guard):</strong> تم تضمين سكريبت الحماية <code>scripts/production_cutover_preflight.py</code> والذي يرفض قطعياً تشغيل أوامر الإنتاج إذا كان الهدف هو بيئة Staging أو قاعدة بيانات غير معروفة الهوية.</li>
+</ol>
+<hr />
+<h2 id="2-alembic-migration-chain-001-016">2. سلسلة هجرات قاعدة البيانات وتسلسل الاعتماديات (Alembic Migration Chain 001 → 016)</h2>
+<p>تم فحص ومطابقة سلسلة الهجرات الـ 16 بالكامل والتأكد من ترتيب الاعتماديات الهندسية:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>اسم الملف (File Stem)</th>
+<th>معرف المراجعة (Revision ID)</th>
+<th>المراجعة السابقة (Down Revision)</th>
+<th>الوظيفة الهندسية وجداول الأمان</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>001_initial_schema.py</code></td>
+<td><code>001</code></td>
+<td><code>None</code></td>
+<td>الجداول الأساسية: المستخدمين، الدراسات، المشاريع، ونتائج التحليل</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>002_add_indexes_and_constraints.py</code></td>
+<td><code>002</code></td>
+<td><code>001</code></td>
+<td>فهارس الأداء على مفاتيح المشاريع ومحددات وقت التشغيل</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>003_add_mfa_credentials.py</code></td>
+<td><code>003</code></td>
+<td><code>002</code></td>
+<td>بيانات التوثيق الثنائي (MFA/TOTP) وتأمين الجلسات الحساسة</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>004_add_study_results_composite_index.py</code></td>
+<td><code>004</code></td>
+<td><code>003</code></td>
+<td>فهرس مركب للاستعلام السريع عن نتائج الدراسات حسب المشروع والمستخدم</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>005_add_study_jobs.py</code></td>
+<td><code>005</code></td>
+<td><code>004</code></td>
+<td>جدول مهام التشغيل غير المتزامن (Async Jobs) وسجلات الحالة</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>006_add_scada_gis_email.py</code></td>
+<td><code>006_scada_gis_email</code></td>
+<td><code>005</code></td>
+<td>تكاملات نظم التحكم SCADA، الطبقات الجغرافية GIS، وإشعارات البريد</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>007_fix_study_results_and_orm_tables.py</code></td>
+<td><code>007_fix_study_results_orm</code></td>
+<td><code>006_scada_gis_email</code></td>
+<td>ضبط تكامل ORM وحقول التخزين لنتائج الدراسات الهندسية</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>008_add_tenant_id_and_rls.py</code></td>
+<td><code>008_add_tenant_id_and_rls</code></td>
+<td><code>007_fix_study_results_orm</code></td>
+<td>عزل المستأجرين (Tenant Isolation) وسياسات أمان مستوى الصف (RLS)</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>009_add_pending_actions_and_idempotency_keys.py</code></td>
+<td><code>009_pending_actions_idem</code></td>
+<td><code>008_add_tenant_id_and_rls</code></td>
+<td>الحركات المعلقة (Maker-Checker Dual Control) ومفاتيح منع التكرار (Idempotency)</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>010_add_results_store.py</code></td>
+<td><code>010_add_results_store</code></td>
+<td><code>009_pending_actions_idem</code></td>
+<td>مستودع النتائج طويل الأمد المشفر للتقارير والبيانات الهندسية</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>011_add_hardening_tables.py</code></td>
+<td><code>011_add_hardening_tables</code></td>
+<td><code>010_add_results_store</code></td>
+<td>جداول تحصين الأمان، حظر العناوين IP، وسجلات التدقيق المالي والهندسي</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>012_add_study_version_unique_constraint.py</code></td>
+<td><code>012_study_version_unique</code></td>
+<td><code>011_add_hardening_tables</code></td>
+<td>قيود التفرد لإصدارات الدراسات لمنع التعديل المتوازي غير المتسق</td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>013_add_totp_secret_to_users.py</code></td>
+<td><code>013_add_totp_secret_to_users</code></td>
+<td><code>012_study_version_unique</code></td>
+<td>تشفير وتخزين أسرار TOTP لمهندسي النظام</td>
+</tr>
+<tr>
+<td>14</td>
+<td><code>014_fix_notifications_schema.py</code></td>
+<td><code>014_fix_notifications_schema</code></td>
+<td><code>013_add_totp_secret_to_users</code></td>
+<td>ضبط بنية نظام الإشعارات والتنبيهات التشغيلية الحية</td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>015_add_hashes_to_study_versions.py</code></td>
+<td><code>e8b91a2c3d4e</code></td>
+<td><code>014_fix_notifications_schema</code></td>
+<td>بصمات الإدخال والإخراج (input_hash &amp; output_hash) لضمان عدم التلاعب</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>016_add_validation_snapshot_and_components.py</code></td>
+<td><code>016_snapshot_components</code></td>
+<td><code>e8b91a2c3d4e</code></td>
+<td>لقطة التحقق الهندسي (validation_snapshot) وجدول مكونات الشبكة</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-preflight-guard-rehearsal-evidence">3. حارس ما قبل التنفيذ (Preflight Guard &amp; Rehearsal Evidence)</h2>
+<p>تم تطوير واختبار <code>scripts/production_cutover_preflight.py</code> والذي يوفر الحماية التالية:</p>
+<ol>
+<li><strong>التحقق من الرابط المستهدف:</strong> يرفض أي رابط يشير لـ <code>guunodspzhcxpmdwwyjv</code> (Staging) أو SQLite أو خوادم غير معروفة.</li>
+<li><strong>التحقق من عدم تلوث البيئة:</strong> يرفض العمل في حال وجود أي متغيرات بيئية تحتوي على بريد أو مراجع بيئة Staging.</li>
+<li><strong>فحص سلسلة الهجرات:</strong> يتأكد من سلامة ملفات الهجرة الـ 16 وتسلسل الاعتماديات.</li>
+<li><strong>حظر التنفيذ الفعلي:</strong> تم برمجته ليفشل فوراً بكود <code>UNAUTHORIZED_PRODUCTION_CHANGE</code> (exit code 1) في حال استدعاء <code>--execute</code> دون تصريح رسمي، مما يمنع الحوادث العرضية.</li>
+</ol>
+<h3 id="rehearsal-output">نتيجة تجربة التحقق (Rehearsal Output):</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>================================================================================
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>🛡️  AHMEDETAP PRODUCTION DATABASE CUTOVER PREFLIGHT GUARD
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>================================================================================
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Status: PASS
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Verdict: PRODUCTION_CUTOVER_PREFLIGHT_VERIFIED
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>Target Host: pooler.supabase.com, Ref: kuqw...cuqe, Staging-Isolated: True
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>Verified Migrations: 16 files (001 -&gt; 016)
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>✅ PREFLIGHT REHEARSAL SUCCESSFUL.
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>Production schema dependency chain (001_initial_schema -&gt; 016_snapshot_components) is validated.
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>Production Supabase target is strictly isolated from Staging (guunodspzhcxpmdwwyjv).
+</code></pre></div>
+<hr />
+<h2 id="4-backup-restore-rollback-criteria">4. خطة النسخ الاحتياطي والاستعادة والرجوع (Backup, Restore &amp; Rollback Criteria)</h2>
+<h3 id="1-pre-cutover-backup">1. النسخ الاحتياطي قبل البدء (Pre-Cutover Backup)</h3>
+<ul>
+<li>إنشاء نقطة استعادة يدوية في Supabase Dashboard لمشروع الإنتاج <code>kuqwgxzkscqqftcrcuqe</code>.</li>
+<li>تفعيل خاصية Point-In-Time Recovery (PITR) والتحقق من صلاحية سجلات WAL.</li>
+</ul>
+<h3 id="2-rollback-triggers">2. معايير فشل الانتقال والرجوع الفوري (Rollback Triggers)</h3>
+<p>يتم التراجع فوراً في الحالات التالية:
+1. فشل أي هجرة من هجرات Alembic (Non-zero exit code).
+2. عدم تطابق بصمات التحقق في نقطة <code>/readyz</code> بعد الترقية (<code>schema_version != 016_snapshot_components</code>).
+3. ارتفاع نسبة أخطاء HTTP 5xx عن 0.5% في الدقائق العشر الأولى بعد الهجرة.
+4. انهيار سياسات RLS أو خرق عزل المستأجرين.</p>
+<h3 id="3-rollback-steps">3. إجراءات الرجوع الفوري (Rollback Steps)</h3>
+<ul>
+<li>في حال كان الخطأ في جدول جديد: التراجع عبر <code>alembic downgrade -1</code> إلى المراجعة المستقرة السابقة.</li>
+<li>في حال تلف بنية البيانات: تفعيل الاستعادة عبر Supabase PITR إلى الدقيقة التي تسبق بدء الصيانة.</li>
+</ul>
+<hr />
+<h2 id="5-authorized-execution-protocol">5. خطوات التنفيذ المعتمدة عند صدور أمر الانتقال (Authorized Execution Protocol)</h2>
+<p>عند صدور إشعار رسمي معتمد من Platform Core Team / المهندس أحمد الباز، يتم تطبيق البروتوكول التالي نصاً:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># 1. إعلان نافذة صيانة بيئة الإنتاج وإيقاف استقبال الطلبات الخارجية</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># 2. أخذ نسخة احتياطية فورية من قاعدة الإنتاج kuqwgxzkscqqftcrcuqe</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># 3. تشغيل الفحص التأهيلي النهائي</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>python<span class="w"> </span>scripts/production_cutover_preflight.py<span class="w"> </span>--db-url<span class="w"> </span><span class="s2">"</span><span class="nv">$PROD_DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>--rehearse
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># 4. تطبيق الهجرات بالترتيب المعتمد</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="nv">DATABASE_URL</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PROD_DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>alembic<span class="w"> </span>upgrade<span class="w"> </span>head
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># 5. التحقق من سلامة البنية وجاهزية الخدمات</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>curl<span class="w"> </span>-sS<span class="w"> </span>https://&lt;production-domain&gt;/readyz<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>.checks.schema_version
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># الناتج المتوقع: "016_snapshot_components"</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="c1"># 6. فتح الحركة تدريجياً لمهندسي التحقق ثم للمستخدمين</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,905 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>سجل تنفيذ حزمة الإصلاح release/v2.4.1-rc1 - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#releasev241-rc1" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              سجل تنفيذ حزمة الإصلاح release/v2.4.1-rc1
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      ملخص الحالات
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-m4-b-staging" class="md-nav__link">
+    <span class="md-ellipsis">
+      أمر التشغيل الجاهز للسيناريو 12 (M4-B على Staging بعد الدمج والنشر)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rc12-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      ملحق تنفيذ المرحلة rc1.2 — 2026-11-30
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ملحق تنفيذ المرحلة rc1.2 — 2026-11-30">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rc12" class="md-nav__link">
+    <span class="md-ellipsis">
+      حالة مراحل rc1.2 والأدلة
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rc12_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      إغلاق بنود "ما يحتاج قرار المالك" السابقة (محدث بعد rc1.2)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="releasev241-rc1">سجل تنفيذ حزمة الإصلاح <code>release/v2.4.1-rc1</code></h1>
+<ul>
+<li><strong>الفرع:</strong> <code>release/v2.4.1-rc1</code></li>
+<li><strong>مرجع الأساس:</strong> <code>3fafdc0197eb5a115fe61eae01f7f7ad2c9a9d81</code> (<code>3fafdc019</code>, <code>v2.4.1</code>)</li>
+<li><strong>التاريخ:</strong> 2026-11-30</li>
+<li><strong>البروتوكول المتبع:</strong> اقرأ → تحقق من الدليل الفعلي → احكم (<code>DONE</code> / <code>REJECTED</code> / <code>DEFERRED</code>) → أقل تعديل ضمن المسارات المسموحة → مراجعة <code>git diff</code> → تشغيل أوامر الإثبات → commit مستقل لكل مهمة.</li>
+</ul>
+<hr />
+<h2 id="_1">ملخص الحالات</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>الحالة</th>
+<th>Commit SHA</th>
+<th>المسارات المعدلة</th>
+<th>أوامر الإثبات ونتائجها</th>
+<th>ملاحظات السلوك / الرفض / التأجيل</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>M0-A</code></td>
+<td><code>DONE</code></td>
+<td><code>e87b0a5c4</code></td>
+<td><code>scripts/run_local_substitute_checks.py</code></td>
+<td><code>ast.parse</code> -&gt; <code>ast_ok</code>; اختبار sandbox محلي ب prefix <code>vcp_</code> وهمي رفع <code>RuntimeError</code> والنص النظيف مرّ -&gt; <code>sandbox_vcp_check_ok</code></td>
+<td>أضيف نمط <code>vcp_[A-Za-z0-9]{10,}</code> في <code>PERMANENT_SECRET_PATTERNS</code> المستخدمة في <code>verify_no_active_secrets</code> (السطر ~361).</td>
+</tr>
+<tr>
+<td><code>M1-A</code></td>
+<td><code>DONE</code></td>
+<td><code>e8c6449ca</code></td>
+<td><code>engine/capability_registry.py</code></td>
+<td><code>rg -n 'arc_flash' -A 24 engine/capability_registry.py</code> أظهر <code>LifecycleStatus.PILOT</code>; <code>pytest -q tests/test_regression_fixes.py</code> -&gt; <code>30 passed</code>; <code>pytest -q tests/test_arc_flash_honesty_gate.py</code> -&gt; <code>3 passed</code>; <code>rg -n 'lifecycle_status=LifecycleStatus.PRODUCTION' engine/capability_registry.py</code> استبعد <code>arc_flash</code> بالكامل</td>
+<td>طابق النص الأصلي (<code>LifecycleStatus.PRODUCTION</code> عند ~435). حقل <code>sales_status</code> غير موجود في نموذج <code>CapabilityDefinition</code> فلم يُضف لتجنب تعديل schema خارج الطلب. <strong>الأثر السلوكي المعلن:</strong> في <code>engine/capability_registry.py:150</code> تصبح <code>is_production_eligible() == False</code>، وفي <code>services/execution_orchestrator.py:1954-1996</code> تخضع طلبات <code>arc_flash</code> لبوابة <code>PILOT</code> (يتطلب دورًا ضمن <code>admin</code>/<code>lead_engineer</code>/<code>pilot_tester</code> وتصريح <code>PilotEntitlementStore</code> نشط). لاحقًا، اختبار <code>tests/test_capability_flag_registry_alignment.py</code> (<code>test_production_eligible_stable_for_core_caps</code>) (خارج القائمة المسموحة) يفشل صراحةً لأنه ما زال يدرج <code>arc_flash</code> ضمن <code>core</code>.</td>
+</tr>
+<tr>
+<td><code>M1-B</code></td>
+<td><code>DONE</code></td>
+<td><code>c5d890957</code></td>
+<td><code>api/studies.py</code>, <code>api/services/export_generator.py</code>, <code>tests/test_release_package_gates.py</code></td>
+<td><code>rg</code> للعبارة القديمة عبر <code>api/ docs/ ui/ *.md</code> -&gt; 0 نتائج؛ <code>pytest -q tests/test_release_package_gates.py</code> -&gt; <code>6 passed</code></td>
+<td>استُبدلت عبارة الدقة القياسية الصارمة بالتحذير التعليمي الموحّد القائم على IEEE 1584-2018 Annex D (<code>NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL</code>) مع الإبقاء على جملة المراجعة الهندسية والختم وفق NFPA 70E بدون حذف أي assertion قائم.</td>
+</tr>
+<tr>
+<td><code>M1-C</code></td>
+<td><code>REJECTED</code></td>
+<td>—</td>
+<td><em>(لا تعديل)</em></td>
+<td>التحقق على القرص (<code>read_file agents/arc_flash_labels.py</code> -&gt; file does not exist; <code>rg</code> على <code>ArcFlashLabel</code> عبر <code>api/ reporting/ agents/ services/ engine/</code> -&gt; 0 استدعاءات تجارية)</td>
+<td><strong>سبب الرفض الحرفي:</strong> الملف المحدد <code>agents/arc_flash_labels.py</code> غير موجود على القرص؛ الوحدة الفعلية تقع في <code>fault_analysis/arc_flash_labels.py</code> وهي <strong>خارج قائمة المسارات المسموحة</strong> (القسم 3 / القاعدة 3)، ولم يُعثر على أي استدعاء لها داخل مسارات API أو التقارير التجارية الفاعلة.</td>
+</tr>
+<tr>
+<td><code>M1-D</code></td>
+<td><code>DONE</code></td>
+<td><code>2c624bab8</code></td>
+<td><code>tests/test_arc_flash_honesty_gate.py</code></td>
+<td><code>pytest -q tests/test_arc_flash_honesty_gate.py</code> -&gt; <code>3 passed</code>; <code>pytest -q tests/test_arc_flash_honesty_gate.py tests/test_release_package_gates.py tests/test_abac.py -k "arc or flash"</code> -&gt; <code>5 passed, 38 deselected</code></td>
+<td>يتحقق <code>test_no_ppe_fields_in_arc_flash_results</code> أن مخرج <code>PowerSystemEngine.run_arc_flash</code> يفرض <code>ppe_level == 'REJECTED'</code> ولا يعرض أي مفتاح توصية PPE أو ملصق معتمد.</td>
+</tr>
+<tr>
+<td><code>M2-A</code></td>
+<td><code>DONE</code></td>
+<td><code>ee9d000fb</code></td>
+<td><code>docs/validation/load_flow_validation.md</code>, <code>docs/validation/short_circuit_validation.md</code>, <code>docs/validation/arc_flash_validation.md</code></td>
+<td><code>rg</code> لعبارة الادعاء السابقة في <code>docs/validation/</code> -&gt; 0 نتائج؛ الأرقام المقاسة محفوظة حرفيًا</td>
+<td>أُضيفت صيغة <code>EXECUTION PASS</code> + التاريخ <code>2026-11-30</code> + SHA <code>3fafdc019</code> وسطـر حظر ادعاءات الاعتماد. لوحظ وجود العبارة القديمة داخل 5 ملفات تاريخية/تخطيطية خارج القائمة المسموحة (<code>implementation_plan.md</code>, <code>docs/phases/S3.md</code>, <code>docs/status/*.md</code>) فتُركت بدون تعديل التزامًا بالقاعدة 3 والقاعدة 8.</td>
+</tr>
+<tr>
+<td><code>M2-B</code></td>
+<td><code>DONE</code></td>
+<td><code>281b9c8ae</code></td>
+<td><code>docs/VALIDATION_REPORT.md</code></td>
+<td>فحص <code>docs/VALIDATION_REPORT.md</code>: الصيغة القديمة غير موجودة و<code>3 numerical</code> موجودة مرة واحدة</td>
+<td>تحديث السطر ~12 بتفصيل الأدلة (<code>3 numerical / 8 engineering invariants / 5 textual references</code>) ومرجع <code>runtime_sha 0532a83d5d63df99a96f9f8019ff10e6ba03eac9</code>.</td>
+</tr>
+<tr>
+<td><code>M2-C</code></td>
+<td><code>DONE</code></td>
+<td><code>9cd81d0d2</code></td>
+<td><code>.github/workflows/anti-greenwash.yml</code></td>
+<td><code>yaml.safe_load</code> -&gt; <code>yaml_ok</code>; <code>scripts/ci_anti_greenwash_guard.py</code> -&gt; <code>[PASS] 0 greenwashing violations</code>; تشغيل أمر <code>git grep -n -E</code> محليًا -&gt; exit <code>1</code> (0 مخالفات خارج الاستثناءات الموثقة)</td>
+<td><strong>سبب الفشل السابق على GitHub (run <code>46266589370</code>, <code>3fafdc019</code>):</strong> فشل الـjob خلال 4 ثوانٍ بـ<code>steps: []</code> قبل بدء خطوة التنفيذ نفسه (حظر/فشل تهيئة الـrunner أو الحصص على GitHub Actions)، بينما <code>scripts/ci_anti_greenwash_guard.py</code> سليم محليًا. أُضيفت خطوة فحص <code>git grep</code> فاشلة قسريًا (<code>set -euo pipefail</code> دون <code>|| true</code>) مع استثناء صريح للملفات التاريخية والاختبارات الموثقة.</td>
+</tr>
+<tr>
+<td><code>M3-A</code></td>
+<td><code>REJECTED</code></td>
+<td>—</td>
+<td><em>(لا تعديل)</em></td>
+<td><code>rg</code> كشف نفس الصياغة في 4 مواضع داخل <code>README.md</code> (<code>25, 91, 115, 174</code>) مع حاشية <code>184</code>، وأكثر من 10 ملفات في <code>docs/</code> و<code>AGENTS.md</code></td>
+<td><strong>سبب الرفض الحرفي:</strong> التنفيذ يتطلب تعديل سطور أخرى داخل <code>README.md</code> (عكس شرط «دون تغيير أي جملة أخرى») ولمس ملفات عديدة في <code>docs/</code> خارج المسارات المسموحة؛ كما أن البنية الفعلية (<code>agents/registry.py</code> و<code>AGENTS.md</code> و<code>api/agents.py:198-200</code>) تميز فعليًا بين 27 مفتاحًا معياريًا داخليًا و25 مدخلًا في الكتالوج العام (<code>AGENT_COUNT = 25</code>).</td>
+</tr>
+<tr>
+<td><code>M3-B</code></td>
+<td><code>DONE</code></td>
+<td><code>5832851d5</code></td>
+<td><code>hf-space/README.md</code></td>
+<td>التحقق النصي على <code>hf-space/README.md</code>: إزالة رقم 24 القديم وتثبيت <code>25 specialist agents (public catalog)</code> المتوافق مع <code>AGENT_COUNT == 25</code></td>
+<td>الملف الوحيد المسموح هنا هو <code>hf-space/README.md</code> وتم تصحيحه. (يبقى رقم 24 في <code>README.hf.md:206</code> خارج المسارات المسموحة ومرفوعًا للمالك).</td>
+</tr>
+<tr>
+<td><code>M3-C</code></td>
+<td><code>DEFERRED</code></td>
+<td>—</td>
+<td><em>(لم يُنشأ)</em></td>
+<td>—</td>
+<td>إنشاء اختبار صريح يلزم <code>README.md</code> بعدم ذكر رقم غير 25 سيفشل حتميًا طالما <code>M3-A</code> مرفوضًا (<code>README.md</code> ما زال يحوي 27)، وتخفيف الاختبار ممنوع بالقاعدة 1. <strong>سؤال للمالك:</strong> هل تعتمد توحيد صياغة <code>25 (public catalog) / 27 (internal canonical keys)</code> أم توسيع القائمة المسموحة لتغيير <code>README.md</code> و<code>docs/</code> كلها إلى 25؟</td>
+</tr>
+<tr>
+<td><code>M4-A</code></td>
+<td><code>DONE</code></td>
+<td><code>14e1bf63e</code></td>
+<td><code>tests/test_abac.py</code></td>
+<td><code>pytest -q tests/test_abac.py</code> -&gt; <code>35 passed</code> وتنفيذ الاختبار الجديد <code>test_viewer_cannot_execute_study</code> بنجاح</td>
+<td>يتأكد صراحةً أن <code>resolve_action("POST", "/api/v1/studies/run") == "study_execute"</code> وأن <code>viewer</code> يُرفض (<code>False</code>).</td>
+</tr>
+<tr>
+<td><code>M4-B</code></td>
+<td><code>DEFERRED</code></td>
+<td><code>e0078828e</code></td>
+<td><code>scripts/verify_first_user_ga.py</code></td>
+<td><code>--help</code> يعرض <code>--golden-journey</code>; <code>py_compile</code> ناجح؛ <code>ruff check</code> ناجح؛ التشغيل الفعلي على خادم <code>uvicorn</code> محلي معزول نجح في الخطوات <code>12.1</code>–<code>12.6</code> وتوقف فاشلًا عند <code>[12.7]</code></td>
+<td><strong>فشل حقيقي مكتشف أثناء التشغيل الحي:</strong> الخطوات من دعوة <code>engineer</code> ← التسجيل ← الدخول ← إنشاء مشروع ← <code>Load Flow</code> (<code>200</code>) ← <code>ResultStore</code> (<code>200</code>) ← <code>Short Circuit</code> (<code>200</code>) نجحت كلها، ثم رفضت <code>POST /api/v1/export/{project_id}/pdf</code> بـ<code>HTTP 403 Missing required permission: export:create</code> لأن التسجيل بالدعوة ينشئ <code>User(role="engineer")</code> دون إنشاء صفوف <code>UserRole</code>/<code>role_permissions</code> في <code>api/rbac.py:322</code>. ولأن إصلاح <code>api/rbac.py</code>/<code>api/auth.py</code> خارج قائمة المسارات المسموحة، مُنعت أي ترقيعة صامتة ورُفعت الحالة <code>DEFERRED</code> للمالك مع الجاهزية التامة لأمر التشغيل.</td>
+</tr>
+<tr>
+<td><code>M5-A</code></td>
+<td><code>DONE</code></td>
+<td><code>538a95ff5</code></td>
+<td><code>uv.lock</code></td>
+<td><code>C:\Users\EWS-01\.local\bin\uv.exe lock</code> -&gt; <code>Updated etap-ai-platform v2.3.6.2 -&gt; v2.4.1</code>; <code>git diff --stat uv.lock</code> -&gt; <code>1 file changed, 1 insertion(+), 1 deletion(-)</code> دون أي ترقية حزم</td>
+<td>أُعيد توليد <code>uv.lock</code> بدون <code>--upgrade</code> وبقي التغيير محصورًا في سطر الإصدار فقط.</td>
+</tr>
+<tr>
+<td><code>M5-B</code></td>
+<td><code>DONE</code></td>
+<td><code>fa1ac66ca</code></td>
+<td><code>scripts/run_local_substitute_checks.py</code></td>
+<td><code>py_compile</code> ناجح؛ <code>ruff check</code> ناجح؛ <code>verify_no_placeholder_sha_in_docs</code> مرّ على <code>docs/</code> ورفض ملف sandbox يحوي SHA الوهمي ذو 16 محرفًا</td>
+<td>أُضيف <code>verify_no_placeholder_sha_in_docs</code> مع <code>PLACEHOLDER_SHA_ALLOWLIST</code> وربطه داخل <code>run_checks</code>.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="12-m4-b-staging">أمر التشغيل الجاهز للسيناريو 12 (<code>M4-B</code> على Staging بعد الدمج والنشر)</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">.\.</span><span class="n">venv-fix</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">python</span><span class="p">.</span><span class="n">exe</span> <span class="n">scripts</span><span class="p">/</span><span class="n">verify_first_user_ga</span><span class="p">.</span><span class="n">py</span> <span class="p">-</span><span class="n">-base-url</span> <span class="n">https</span><span class="p">://</span><span class="n">bazahmedux-ahmedetap</span><span class="p">.</span><span class="n">hf</span><span class="p">.</span><span class="n">space</span> <span class="p">-</span><span class="n">-golden-journey</span> <span class="p">-</span><span class="n">-admin-email</span> <span class="s2">"$env:ADMIN_EMAIL"</span> <span class="p">-</span><span class="n">-admin-password</span> <span class="s2">"$env:ADMIN_PASSWORD"</span>
+</code></pre></div>
+<hr />
+<h2 id="rc12-2026-11-30">ملحق تنفيذ المرحلة <code>rc1.2</code> — 2026-11-30</h2>
+<h3 id="rc12">حالة مراحل <code>rc1.2</code> والأدلة</h3>
+<table>
+<thead>
+<tr>
+<th>المرحلة / البند</th>
+<th>الحالة</th>
+<th>Commit SHA</th>
+<th>المسارات المعدلة</th>
+<th>أوامر الإثبات ونتائجها</th>
+<th>التفاصيل والقرار</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>P0.1</code> رفع الفرع</td>
+<td><code>DONE</code></td>
+<td><em>(push)</em></td>
+<td><code>origin/release/v2.4.1-rc1</code></td>
+<td><code>git push -u origin release/v2.4.1-rc1</code> (<code>exit 0</code>)؛ <code>git ls-remote origin release/v2.4.1-rc1</code> طابق <code>1df2d6f216da6820af1609ef6117db101ab16217</code> ولاحقًا <code>31d158e09</code>؛ <code>git rev-list --count 3fafdc019..HEAD</code> قبل الإضافات = <code>13</code></td>
+<td>تم حفظ فرع <code>rc1</code> على GitHub ومنع أي فقد محلي (قرار-1). سيُحدَّث الدفع مرة أخيرة بعد تثبيت سجل <code>rc1.2</code>.</td>
+</tr>
+<tr>
+<td><code>P0.2</code> تدوير التوكنات وتطهير التاريخ (<code>P0-B</code>)</td>
+<td><code>DEFERRED</code> (معلّق على المالك)</td>
+<td>—</td>
+<td><em>(لا كتابة لأي توكن أو ملف أسرار)</em></td>
+<td>فحص متغيرات البيئة دون طباعة أي قيمة: <code>$HF_OLD_REVOKED</code> = غير مضبوط، <code>$HF_NEW_TOKEN</code> = غير مضبوط، <code>$GH_TOKEN</code> في البيئة ما زال يعيد <code>HTTP 200</code> على <code>/user</code>؛ فحص <code>git-filter-repo</code> = غير متوفر محليًا (<code>False</code>)</td>
+<td>تدوير التوكنات الثلاثة يُنفذ من المالك في اللوحات؛ وتطهير تاريخ git عبر <code>git filter-repo --replace-text</code> معلّق بقرار المالك بعد تدوير التوكنات وتثبيت أداة <code>git-filter-repo</code> على نسخة مرآة معزولة.</td>
+</tr>
+<tr>
+<td>المرحلة 1: إصلاح <code>M4-B</code> (ربط <code>UserRole</code> + بذور RBAC)</td>
+<td><code>DONE</code></td>
+<td><code>cdbf252b9</code></td>
+<td><code>api/auth.py</code>, <code>core/bootstrap.py</code>, <code>scripts/seed_rbac.py</code>, <code>tests/test_user_rbac_binding.py</code></td>
+<td><code>ruff check</code> ✅؛ <code>pytest -q tests/test_user_rbac_binding.py</code> -&gt; <code>4 passed</code> (<code>invited_engineer_gets_user_role_row</code>, <code>invited_engineer_passes_export_create_gate</code>, <code>public_viewer_gets_user_role_row_viewer_perms</code>, <code>seed_rbac_idempotent_no_duplicates</code>)؛ <code>test_rbac</code> (<code>19 passed</code>) + <code>test_fix24_admin_bootstrap</code> (<code>3 passed</code>) + <code>test_beta_customer_onboarding_and_isolation</code> (<code>11 passed</code>) + <code>test_tenant_initialization</code> (<code>4 passed, 1 pre-existing SQLite non-Alembic check</code>)؛ تشغيل <code>scripts/seed_rbac.py</code> مرتين متتاليتين نجح دون تكرار؛ تشغيل حي لـ<code>uvicorn api.routes:app</code> مع <code>--golden-journey</code> نجح <code>12.1</code>–<code>12.11</code> شاملًا <code>[12.7]</code> PDF (<code>200 OK</code>, <code>3056 bytes</code>)</td>
+<td><code>UserService.create</code> يربط الآن صف <code>UserRole</code> بالدور وتستدعي <code>core/bootstrap.py</code> دالة <code>ensure_default_rbac</code> عند الإقلاع مع <code>[RBAC Seed] OK (idempotent)</code>. اختبار السيناريو 12 على خادم Staging البعيد بانتظار دمج ونشر <code>rc1.2</code>.</td>
+</tr>
+<tr>
+<td>المرحلة 2: حسم <code>M3-A</code> / <code>M3-C</code> (توحيد تعداد الوكلاء <code>27/30/25</code>)</td>
+<td><code>DONE</code></td>
+<td><code>afdcecec2</code></td>
+<td><code>README.md</code>, <code>README.hf.md</code>, <code>AGENTS.md</code>, <code>hf-space/README.md</code>, <code>skills/ahmed-etap/SKILL.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/AGENT_ARCHITECTURE.md</code>, <code>docs/CONTEXT.md</code>, <code>docs/STATUS.md</code>, <code>docs/internal/AGENTS.md</code>, <code>docs/release/audit_closure_rev16.md</code>, <code>tests/test_agent_count_consistency.py</code></td>
+<td><code>ruff check</code> ✅؛ <code>pytest -q tests/test_agent_count_consistency.py tests/test_a08_etap21_terminology_alignment.py tests/test_agent_key_namespace.py tests/test_regression_fixes.py</code> -&gt; <strong><code>45 passed</code></strong>؛ مسح العبارة القديمة للوكلاء الـ24 على <code>README.md</code>, <code>README.hf.md</code>, <code>AGENTS.md</code>, <code>skills/</code>, <code>hf-space/</code> = <code>exit 1</code> (صفر نتائج)</td>
+<td>فُرضت الصيغة الموحّدة: <code>27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)</code> وأُلغي تأجيل <code>M3-C</code>. (بقي المرجع التاريخي الوحيد في <code>docs/directives/EXECUTION_REPORT.md:325</code> محميًا بالقاعدة 8).</td>
+</tr>
+<tr>
+<td>المرحلة 3: سداد الدين الاختباري (<code>M1-A</code> + <code>TICKET-CAP-01</code>)</td>
+<td><code>DONE</code></td>
+<td><code>31d158e09</code></td>
+<td><code>tests/test_capability_flag_registry_alignment.py</code></td>
+<td><code>ruff check</code> ✅؛ <code>pytest -v tests/test_capability_flag_registry_alignment.py tests/test_arc_flash_honesty_gate.py tests/test_release_package_gates.py</code> -&gt; <strong><code>23 passed</code></strong> (<code>14/14</code> + <code>3/3</code> + <code>6/6</code>)</td>
+<td>استُبعد <code>arc_flash</code> من <code>core</code> (<code>is_production_eligible() == False</code> لأنه <code>PILOT</code> بعد <code>M1-A</code>). وبخصوص <strong>تذكرة <code>TICKET-CAP-01</code></strong>: أثبتت المراجعة أن commit <code>68e6ef77b</code> رقّى <code>harmonic_analysis</code> و<code>motor_starting</code> و<code>cable_sizing</code> إلى <code>GA Phase 1</code> (<code>enabled=True, status="ga", rollout_percentage=100</code>) وتفرض ذلك <code>tests/test_release_package_gates.py:34-42</code>، لذلك فُصلت <code>PRODUCTION_LIFECYCLE_GA_PROMOTED</code> (3 قدرات GA مفعّلة إجباريًا) عن <code>PRODUCTION_LIFECYCLE_FLAG_GATED</code> (5 قدرات beta معطّلة إجباريًا) دون أي إضعاف للـassertions.</td>
+</tr>
+<tr>
+<td>المرحلة 4: تشخيص وإحياء بوابة <code>Meta-Guard</code> على GitHub</td>
+<td><code>BLOCKED_ON_HOSTED_CI_QUOTA</code></td>
+<td>—</td>
+<td><em>(لا تعديل — البنية صحيحة والتعطل من حصة الحساب)</em></td>
+<td>فحص بنية YAML عبر <code>yaml.safe_load</code> (<code>ubuntu-latest</code>, <code>permissions: {contents: read}</code>, 4 خطوات) ✅؛ الفحص المحلي (<code>ci_anti_greenwash_guard.py</code> + <code>git grep</code> الخاص بـCI) ✅؛ إعادة تشغيل <code>gh run rerun 46266589370</code> (<code>main</code>) + تشغيل مباشر <code>gh workflow run anti-greenwash.yml --ref release/v2.4.1-rc1</code> (run <code>46384673747</code>) كلاهما انتهى خلال 3 ثوانٍ بـ<code>conclusion=failure, runner_id=0, steps=[]</code>؛ كما أن <code>wsl-runner-01</code>/<code>02</code> في حالة <code>offline</code></td>
+<td>السبب الجذري مطابق للبند الموثق <code>EXC-015</code> في <code>CI_GATE_EXCEPTIONS.md</code>: نفاد حصة GitHub Actions hosted runners على المستودع الخاص (الموثق أيضًا في <code>scripts/run_local_substitute_checks.py:546</code>). <strong>التزامًا ببوابة المرحلة 4: لم يُدمج فرع <code>release/v2.4.1-rc1</code> في <code>main</code> حتى تشغيل البوابة بنجاح فعلي على GitHub.</strong></td>
+</tr>
+<tr>
+<td>المرحلة 5: الحماية (قرار-5)، PR، Stash parity، وترقية Staging→Prod</td>
+<td><code>PARTIAL / BLOCKED_ON_PHASE4</code></td>
+<td>—</td>
+<td><em>(PRs مفتوحة دون دمج)</em></td>
+<td><code>curl -s --max-time 15 .../readyz</code>: الإنتاج عند <code>025_add_cad_bim_artifacts</code>، والستيجم عند <code>026_add_kill_switch_state</code></td>
+<td>خيار حماية الفرع (قرار-5 + <code>EXC-014</code>): حماية <code>main</code> عبر API تعيد <code>403</code> للمستودع الخاص؛ المطلوب اختيار المالك بين GitHub Pro، أو التحويل إلى Public بعد إتمام P0.2 وتطهير التاريخ، أو الاستمرار بانضباط PR + حراس CI فور استعادة runners. الترقية <code>staging→prod</code> محجوبة حتميًا على دمج <code>rc1</code> (المرحلة 4) وتدوير التوكنات.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rc12_1">إغلاق بنود "ما يحتاج قرار المالك" السابقة (محدث بعد <code>rc1.2</code>)</h3>
+<ol>
+<li><strong>المفاتيح والتوكنات (P0.2 / <code>P0-B</code>):</strong> <strong>ما زال مفتوحًا على المالك</strong> — <code>$GH_TOKEN</code> في البيئة ما زال فعالاً (<code>HTTP 200</code>)، و<code>$HF_OLD_REVOKED</code>/<code>$HF_NEW_TOKEN</code> غير مضبوطين، وأداة <code>git-filter-repo</code> غير مثبتة بعد.</li>
+<li><strong>توحيد عدّاد الوكلاء (<code>M3-A</code> / <code>M3-C</code>):</strong> <strong>مُغلق ومُنفذ (قرار-3)</strong> في commit <code>afdcecec2</code>.</li>
+<li><strong>ربط RBAC عند الدعوة والتسجيل (<code>M4-B</code>):</strong> <strong>مُغلق ومُنفذ (قرار-2)</strong> في commit <code>cdbf252b9</code>؛ بقي التحقق النهائي على خادم Staging بعد الدمج والنشر.</li>
+<li><strong>دين اختبار القدرات (<code>M1-A</code> / <code>TICKET-CAP-01</code>):</strong> <strong>مُغلق ومُنفذ</strong> في commit <code>31d158e09</code> (<code>23 passed</code>).</li>
+<li><strong>بوابة CI (<code>EXC-015</code>) والدمج وحماية الفرع (قرار-5 / <code>EXC-014</code>):</strong> <strong>مفتوح على المالك</strong> — استعادة حصة GitHub Actions (أو تفعيل <code>wsl-runner-01</code>/<code>02</code>) لإخضار <code>Meta-Guard</code> run على رأس <code>rc1</code>، ثم دمج PRs بالترتيب واختيار آلية حماية <code>main</code>، وبعدها الترقية <code>staging→prod</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

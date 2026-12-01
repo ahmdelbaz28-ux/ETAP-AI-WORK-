@@ -1,0 +1,27 @@
+{
+  "gate": "N4",
+  "branch": "feature/ui-quality-r15-gate-n4",
+  "date": "2026-11-25",
+  "items": {
+    "bundle_size_guard": {
+      "script": "scripts/check_bundle_size.js",
+      "total_gzip_mb": 0.72,
+      "total_budget_mb": 5.0,
+      "entry_js_gzip_kb": 90.59,
+      "entry_js_budget_kb": 512.0,
+      "global_css_gzip_kb": 25.82,
+      "global_css_budget_kb": 153.6,
+      "modulepreload_heavy_leak_check": "PASS"
+    },
+    "negative_test": {
+      "file": "tests/bundle-size-negative.test.ts",
+      "result": "1 passed (plotly modulepreload injection fails closed)"
+    },
+    "dependency_boundaries": {
+      "config": ".dependency-cruiser.mjs",
+      "devDependency": "dependency-cruiser ^18.9.0",
+      "script": "lint:boundaries",
+      "result": "no dependency violations found (88 modules, 238 dependencies cruised)"
+    }
+  }
+}

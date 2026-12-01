@@ -1,0 +1,548 @@
+{
+  "execution_timestamp": "2026-11-09T14:22:19.593227+00:00",
+  "candidate_release_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "tested_source_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "verification_harness_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "report_generation_source_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "report_artifact_commit_sha": null,
+  "endpoints": {
+    "direct_origin": {
+      "target_url": "https://bazahmedux-ahmedetap.hf.space",
+      "timestamp": "2026-11-09T14:22:20.319272+00:00",
+      "stages": {
+        "1_infrastructure": {
+          "name": "infrastructure_discovery",
+          "status": "PASS",
+          "checks": {
+            "health": {
+              "status_code": 200,
+              "data": {
+                "success": true,
+                "status": "healthy",
+                "uptime_seconds": 336.07,
+                "build_time": "2026-11-09T14:16:45.380838+00:00",
+                "version": "2.1.0",
+                "platform": "huggingface-spaces",
+                "agents": 25,
+                "etap_manuals": 35,
+                "zenon_guides": 4
+              }
+            },
+            "readyz": {
+              "status_code": 200,
+              "data": {
+                "ready": true,
+                "checks": {
+                  "python": true,
+                  "imports": true,
+                  "db": "ok (postgresql)",
+                  "project_ref": "guunodspzhcxpmdwwyjv",
+                  "redis": "not_configured_single_replica",
+                  "schema_version": "019_hash_invitation_tokens",
+                  "schema_head": "019_hash_invitation_tokens",
+                  "db_migration_revision": "019_hash_invitation_tokens",
+                  "feature_flags": "initialized"
+                }
+              }
+            },
+            "version": {
+              "status_code": 200,
+              "data": {
+                "version": "2.1.0",
+                "commit_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+                "environment": "staging",
+                "status": "ok"
+              }
+            },
+            "info": {
+              "status_code": 200,
+              "data": {
+                "name": "AhmedETAP",
+                "version": "2.1.0",
+                "description": "Enterprise Engineering Intelligence Platform",
+                "author": "Eng. Ahmed Elbaz",
+                "standards": [
+                  "IEEE 3002.7",
+                  "IEC 60909",
+                  "IEEE 1584",
+                  "IEC 60255",
+                  "IEEE 519",
+                  "IEC 61850",
+                  "IEEE 80",
+                  "IEC 60364",
+                  "IEEE 399",
+                  "IEC 62933"
+                ],
+                "agents": 25,
+                "knowledge_base": {
+                  "etap_manuals": 35,
+                  "zenon_guides": 4,
+                  "total_chunks": "5000+"
+                },
+                "endpoints": {
+                  "docs": "/docs",
+                  "health": "/healthz",
+                  "studies": "/api/v1/studies/run",
+                  "agents": "/api/v1/agents"
+                },
+                "concurrency_limits": {
+                  "max_concurrent_studies": 8,
+                  "topology": "single_replica_bounded",
+                  "capacity_description": "Single-replica container bounded to configured concurrent engineering worker slots (default 8); no unverified distributed capacity claims."
+                }
+              }
+            }
+          },
+          "deployed_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+          "sha_valid_40_hex": true,
+          "candidate_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+          "candidate_matches_runtime": true
+        },
+        "2_authentication": {
+          "name": "authentication",
+          "status": "PASS",
+          "user": {
+            "email": "staging_tester@ahmedetap.internal",
+            "role": "engineer",
+            "tenant_id": "00000000-0000-0000-0000-000000000000"
+          },
+          "csrf_acquired": true,
+          "login_status": "AUTHENTICATED"
+        },
+        "3_engineering_studies": {
+          "name": "engineering_studies",
+          "status": "PASS",
+          "studies": {
+            "load_flow": {
+              "status": "PASS",
+              "duration_sec": 4.525,
+              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 1.363
+            },
+            "short_circuit": {
+              "status": "PASS",
+              "duration_sec": 4.965,
+              "compliance": "IEC 60909-0:2016",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.01,
+              "ik_ka": 1.767
+            },
+            "arc_flash": {
+              "status": "PASS",
+              "duration_sec": 4.153,
+              "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
+            },
+            "protection_coordination": {
+              "status": "PASS",
+              "duration_sec": 4.144,
+              "compliance": "IEC 60255-151",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "relay_points_verified": 4
+            },
+            "harmonic_analysis": {
+              "status": "PASS",
+              "duration_sec": 4.47,
+              "compliance": "IEEE 519-2022",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "max_thd_pct": 2.02
+            },
+            "optimal_power_flow": {
+              "status": "PASS",
+              "duration_sec": 4.33,
+              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.0,
+              "objective_value": 12.0
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 4.108,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "voltage_dip_pct": 0.01
+            },
+            "transient_stability": {
+              "status": "PASS",
+              "duration_sec": 3.835,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "cct_s": 0.1976,
+              "cc_angle_deg": 96.1
+            },
+            "cable_sizing": {
+              "status": "PASS",
+              "duration_sec": 3.806,
+              "compliance": "IEC 60364-5-52:2009",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "derated_ampacity_a": 278.0
+            },
+            "earth_grid": {
+              "status": "PASS",
+              "duration_sec": 4.129,
+              "compliance": "SAFETY_LIMITS_CHECK_PASSED",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "e_mesh_v": 283.56
+            },
+            "renewable_integration": {
+              "status": "PASS",
+              "duration_sec": 4.116,
+              "compliance": "IEEE 1547-2018",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "ac_capacity_kw": 8500.0
+            },
+            "battery_storage": {
+              "status": "PASS",
+              "duration_sec": 5.79,
+              "compliance": "IEC 62933-2-1:2017",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "power_capacity_kw": 409.3,
+              "energy_capacity_kwh": 2273.8
+            },
+            "etap_expert": {
+              "status": "PASS",
+              "duration_sec": 3.848,
+              "compliance": "IEEE / IEC ETAP KB",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS"
+            }
+          }
+        },
+        "4_chat_streaming": {
+          "name": "chat_streaming",
+          "status": "PASS",
+          "http_status": 200,
+          "content_type": "text/event-stream; charset=utf-8",
+          "delta_events": 128,
+          "total_packets": 129,
+          "event_span_sec": 1.906,
+          "first_chunk_sec": 16.121,
+          "terminal_event_verified": true,
+          "provider_requested": "nvidia",
+          "provider_configured": "nvidia",
+          "configuration_path": "server_environment (NVIDIA_*)"
+        },
+        "5_security_guards": {
+          "name": "security_guards",
+          "status": "PASS",
+          "guards": {
+            "unauth_study": {
+              "status_code": 401
+            },
+            "unauth_chat": {
+              "status_code": 401
+            },
+            "policy_gated_scada": {
+              "status_code": 403
+            },
+            "policy_gated_digital_twin": {
+              "status_code": 403
+            },
+            "policy_gated_etap_gui": {
+              "status_code": 403
+            },
+            "policy_gated_generative_design": {
+              "status_code": 403
+            },
+            "policy_gated_ahmed_etap_orchestration": {
+              "status_code": 403
+            }
+          }
+        }
+      },
+      "defects_encountered": [],
+      "overall_status": "PASS"
+    },
+    "worker_proxy": {
+      "target_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+      "timestamp": "2026-11-09T14:24:07.758927+00:00",
+      "stages": {
+        "1_infrastructure": {
+          "name": "infrastructure_discovery",
+          "status": "PASS",
+          "checks": {
+            "health": {
+              "status_code": 200,
+              "data": {
+                "success": true,
+                "status": "healthy",
+                "uptime_seconds": 443.51,
+                "build_time": "2026-11-09T14:16:45.380838+00:00",
+                "version": "2.1.0",
+                "platform": "huggingface-spaces",
+                "agents": 25,
+                "etap_manuals": 35,
+                "zenon_guides": 4
+              }
+            },
+            "readyz": {
+              "status_code": 200,
+              "data": {
+                "ready": true,
+                "checks": {
+                  "python": true,
+                  "imports": true,
+                  "db": "ok (postgresql)",
+                  "project_ref": "guunodspzhcxpmdwwyjv",
+                  "redis": "not_configured_single_replica",
+                  "schema_version": "019_hash_invitation_tokens",
+                  "schema_head": "019_hash_invitation_tokens",
+                  "db_migration_revision": "019_hash_invitation_tokens",
+                  "feature_flags": "initialized"
+                }
+              }
+            },
+            "version": {
+              "status_code": 200,
+              "data": {
+                "version": "2.1.0",
+                "commit_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+                "environment": "staging",
+                "status": "ok"
+              }
+            },
+            "info": {
+              "status_code": 200,
+              "data": {
+                "name": "AhmedETAP",
+                "version": "2.1.0",
+                "description": "Enterprise Engineering Intelligence Platform",
+                "author": "Eng. Ahmed Elbaz",
+                "standards": [
+                  "IEEE 3002.7",
+                  "IEC 60909",
+                  "IEEE 1584",
+                  "IEC 60255",
+                  "IEEE 519",
+                  "IEC 61850",
+                  "IEEE 80",
+                  "IEC 60364",
+                  "IEEE 399",
+                  "IEC 62933"
+                ],
+                "agents": 25,
+                "knowledge_base": {
+                  "etap_manuals": 35,
+                  "zenon_guides": 4,
+                  "total_chunks": "5000+"
+                },
+                "endpoints": {
+                  "docs": "/docs",
+                  "health": "/healthz",
+                  "studies": "/api/v1/studies/run",
+                  "agents": "/api/v1/agents"
+                },
+                "concurrency_limits": {
+                  "max_concurrent_studies": 8,
+                  "topology": "single_replica_bounded",
+                  "capacity_description": "Single-replica container bounded to configured concurrent engineering worker slots (default 8); no unverified distributed capacity claims."
+                }
+              }
+            }
+          },
+          "deployed_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+          "sha_valid_40_hex": true,
+          "candidate_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+          "candidate_matches_runtime": true
+        },
+        "2_authentication": {
+          "name": "authentication",
+          "status": "PASS",
+          "user": {
+            "email": "staging_tester@ahmedetap.internal",
+            "role": "engineer",
+            "tenant_id": "00000000-0000-0000-0000-000000000000"
+          },
+          "csrf_acquired": true,
+          "login_status": "AUTHENTICATED"
+        },
+        "3_engineering_studies": {
+          "name": "engineering_studies",
+          "status": "PASS",
+          "studies": {
+            "load_flow": {
+              "status": "PASS",
+              "duration_sec": 4.121,
+              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 1.363
+            },
+            "short_circuit": {
+              "status": "PASS",
+              "duration_sec": 4.242,
+              "compliance": "IEC 60909-0:2016",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.01,
+              "ik_ka": 1.767
+            },
+            "arc_flash": {
+              "status": "PASS",
+              "duration_sec": 4.378,
+              "compliance": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "model_classification": "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL",
+              "note": "Simplified empirical educational model. Gap distance and K4 interaction terms omitted; linear duration multiplier. NOT compliant with IEEE 1584-2018. Strictly prohibited for certified industrial PPE selection or arc-flash safety labeling."
+            },
+            "protection_coordination": {
+              "status": "PASS",
+              "duration_sec": 4.304,
+              "compliance": "IEC 60255-151",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "relay_points_verified": 4
+            },
+            "harmonic_analysis": {
+              "status": "PASS",
+              "duration_sec": 4.153,
+              "compliance": "IEEE 519-2022",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "max_thd_pct": 2.02
+            },
+            "optimal_power_flow": {
+              "status": "PASS",
+              "duration_sec": 4.282,
+              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "evidence_category": "REFERENCE_BENCHMARK_MATCH",
+              "benchmark_error_pct": 0.0,
+              "objective_value": 12.0
+            },
+            "motor_starting": {
+              "status": "PASS",
+              "duration_sec": 4.284,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "voltage_dip_pct": 0.01
+            },
+            "transient_stability": {
+              "status": "PASS",
+              "duration_sec": 4.323,
+              "compliance": "IEEE 399-1997",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "cct_s": 0.1976,
+              "cc_angle_deg": 96.1
+            },
+            "cable_sizing": {
+              "status": "PASS",
+              "duration_sec": 4.043,
+              "compliance": "IEC 60364-5-52:2009",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "derated_ampacity_a": 278.0
+            },
+            "earth_grid": {
+              "status": "PASS",
+              "duration_sec": 4.411,
+              "compliance": "SAFETY_LIMITS_CHECK_PASSED",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "e_mesh_v": 283.56
+            },
+            "renewable_integration": {
+              "status": "PASS",
+              "duration_sec": 4.314,
+              "compliance": "IEEE 1547-2018",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "ac_capacity_kw": 8500.0
+            },
+            "battery_storage": {
+              "status": "PASS",
+              "duration_sec": 5.192,
+              "compliance": "IEC 62933-2-1:2017",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS",
+              "power_capacity_kw": 409.3,
+              "energy_capacity_kwh": 2273.8
+            },
+            "etap_expert": {
+              "status": "PASS",
+              "duration_sec": 4.404,
+              "compliance": "IEEE / IEC ETAP KB",
+              "evidence_category": "ENGINEERING_INVARIANTS_PASS"
+            }
+          }
+        },
+        "4_chat_streaming": {
+          "name": "chat_streaming",
+          "status": "PASS",
+          "http_status": 200,
+          "content_type": "text/event-stream; charset=utf-8",
+          "delta_events": 135,
+          "total_packets": 136,
+          "event_span_sec": 2.038,
+          "first_chunk_sec": 25.714,
+          "terminal_event_verified": true,
+          "provider_requested": "nvidia",
+          "provider_configured": "nvidia",
+          "configuration_path": "server_environment (NVIDIA_*)"
+        },
+        "5_security_guards": {
+          "name": "security_guards",
+          "status": "PASS",
+          "guards": {
+            "unauth_study": {
+              "status_code": 401
+            },
+            "unauth_chat": {
+              "status_code": 401
+            },
+            "policy_gated_scada": {
+              "status_code": 403
+            },
+            "policy_gated_digital_twin": {
+              "status_code": 403
+            },
+            "policy_gated_etap_gui": {
+              "status_code": 403
+            },
+            "policy_gated_generative_design": {
+              "status_code": 403
+            },
+            "policy_gated_ahmed_etap_orchestration": {
+              "status_code": 403
+            }
+          }
+        }
+      },
+      "defects_encountered": [],
+      "overall_status": "PASS"
+    }
+  },
+  "direct_deployed_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "worker_deployed_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "tested_runtime_sha": "0532a83d5d63df99a96f9f8019ff10e6ba03eac9",
+  "deployment_identity_verdict": "VERIFIED_CANDIDATE_DEPLOYED",
+  "playwright_ui_evidence": {
+    "passed_gate": true,
+    "status": "PASS",
+    "verdict": "VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS",
+    "target_url": "https://etap-ai-work-staging.vercel.app",
+    "target_url_resolution": "playwright_config_metadata",
+    "deployment_environment": "staging",
+    "local_webserver_detected": false,
+    "start_time": "2026-11-09T14:20:46.966Z",
+    "end_time": "2026-11-09T14:21:59.405779+00:00",
+    "duration_seconds": 72.44,
+    "test_counts": {
+      "expected": 1,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "total": 1
+    },
+    "json_artifact": "ui\\playwright-results.json",
+    "junit_artifact": "ui\\playwright-results.xml",
+    "failure_reasons": [],
+    "deployed_build_identity_verified": true,
+    "deployed_build_identity_details": "Deployed bundle /assets/studyCategories-BLniKqFK.js verified with Arc Flash disclaimer",
+    "deployed_bundle_url": "https://etap-ai-work-staging.vercel.app/assets/studyCategories-BLniKqFK.js",
+    "test_scope": "FOCUSED_CUSTOMER_JOURNEY",
+    "scope_description": "Focused end-to-end customer journey acceptance (1 comprehensive test); verifies authentic user journey without claiming full 38-test baseline suite coverage."
+  },
+  "ui_gate_passed": true,
+  "ui_gate_verdict": "VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS",
+  "execution_end_timestamp": "2026-11-09T14:26:02.227097+00:00",
+  "duration_seconds": 222.63,
+  "all_endpoints_passed": true,
+  "deployment_identity_passed": true,
+  "all_mandatory_gates_passed": true,
+  "release_readiness": "GO",
+  "exit_code": 0
+}

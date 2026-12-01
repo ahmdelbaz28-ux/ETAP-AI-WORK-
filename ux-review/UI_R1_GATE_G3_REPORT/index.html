@@ -1,0 +1,936 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Chat-First UX/UI Remediation (UI-R1) — Gate G3 Final Verification Report - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-chat-first-uxui-remediation-ui-r1-gate-g3-final-verification-report" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Chat-First UX/UI Remediation (UI-R1) — Gate G3 Final Verification Report
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-executive-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Executive Summary
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-wave-0-baseline-vs-post-fix-empirical-comparison-chat-first-rtlspects" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Wave 0 Baseline vs. Post-Fix Empirical Comparison (chat-first-rtl.spec.ts)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Wave 0 Baseline vs. Post-Fix Empirical Comparison (chat-first-rtl.spec.ts)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-rtl-langar-dirrtl-viewport-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.1 RTL (lang=ar, dir=rtl) Viewport Matrix
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-ltr-langen-dirltr-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.2 LTR (lang=en, dir=ltr) Matrix
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-ui-r1-requirement-coverage-ux-01-ux-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. UI-R1 Requirement Coverage (UX-01 .. UX-24)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-cross-environment-wiring-customer-journey-remediation-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Cross-Environment Wiring &amp; Customer Journey Remediation Summary
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-chat-first-uxui-remediation-ui-r1-gate-g3-final-verification-report">AhmedETAP Chat-First UX/UI Remediation (UI-R1) — Gate G3 Final Verification Report</h1>
+<ul>
+<li><strong>Date:</strong> 2026-12-01</li>
+<li><strong>Campaign:</strong> <code>UI-R1</code> (<code>UX-01</code> .. <code>UX-24</code>) + Cross-Environment Staging/Production Wiring &amp; Customer Journey Hardening</li>
+<li><strong>Base Baseline Reference:</strong> <a href="../chat-first-baseline/"><code>chat-first-baseline.md</code></a></li>
+<li><strong>Verdict:</strong> <strong>PASS — Gate G3 Approved</strong></li>
+</ul>
+<hr />
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p>All planned UI-R1 remediation waves (<code>Wave 1</code> P0 fixes, <code>Wave 2</code> P1 fixes, <code>Wave 3</code> P2 polish &amp; a11y), cross-environment Vercel/HF Space/API routing fixes, and <code>customer-journey.spec.ts</code> Staging acceptance gates are verified passing after final edits:</p>
+<ul>
+<li><strong>Vitest (<code>pnpm --prefix ui test</code>):</strong> <strong>55/55 test files passed (358/358 tests passed, 0 failed, 0 skipped)</strong> in <code>124.84s</code>, including all 15 suites in <code>ui/src/__tests__/chat-first-ux/</code>, expanded <code>ui/src/lib/__tests__/api-base-url.test.ts</code> (9 tests), and <code>ui/src/hooks/__tests__/useAuth.test.tsx</code> (12 tests).</li>
+<li><strong>Playwright UI-R1 Matrix (<code>tests/chat-first-rtl.spec.ts --workers=1</code>):</strong> <strong>13/13 passed</strong> in <code>2.3m</code> covering <code>UX-01</code> through <code>UX-24</code> in RTL (<code>ar</code>) and LTR (<code>en</code>) across <code>1920x1080</code>, <code>1600x900</code>, <code>1440x900</code>, <code>1366x768</code>, <code>1280x800</code>, and <code>390x844</code>.</li>
+<li><strong>Playwright Staging Customer Journey (<code>tests/customer-journey.spec.ts --workers=1</code>):</strong></li>
+<li>Against live Staging HF Space (<code>https://bazahmedux-ahmedetap.hf.space</code>): <strong>1/1 passed</strong> (<code>59.7s</code>).</li>
+<li>Against live Staging Vercel (<code>https://etap-ai-work-staging.vercel.app</code>): <strong>1/1 passed</strong> (<code>1.2m</code>).</li>
+<li>Locally with <code>:8000</code> stopped: deterministic fast-fail in <code>9.9s</code> pointing to <code>127.0.0.1:8000</code> HTTP 502 instead of timing out with <code>"Invalid credentials (HTTP 502)"</code>.</li>
+<li><strong>TypeScript / DepCruiser / Bundle Budget / Build Sync / Lint:</strong></li>
+<li><code>pnpm --prefix ui run build</code> (<code>tsc -b &amp;&amp; vite build</code>): <strong>PASS</strong> (<code>3.34s</code>, <code>0</code> errors).</li>
+<li><code>pnpm run lint</code> (<code>tsc --noEmit</code>) &amp; <code>pnpm --prefix ui run typecheck</code> (<code>tsc -b</code>): <strong>PASS</strong> (<code>0</code> errors).</li>
+<li><code>pnpm run lint:boundaries</code> (<code>depcruise</code>): <strong>PASS</strong> (<code>no dependency violations found (108 modules, 310 dependencies cruised)</code>).</li>
+<li><code>pnpm run bundlesize</code>: <strong>PASS</strong> (<code>70</code> JS/CSS files, <code>2.77 MB</code> raw, <code>0.77 MB</code> gzip <code>&lt;= 5 MB</code>; Entry JS <code>94.72 KB</code> gzip <code>&lt;= 512 KB</code>; Global CSS <code>27 KB</code> gzip <code>&lt;= 153.6 KB</code>).</li>
+<li><code>py -3.12 scripts/check_ui_build_sync.py --require-dist</code>: <strong>PASS</strong> (<code>in_sync: True</code>, <code>UI_BUILD_FINGERPRINT = 552426addc52314a40cbd94d57de16b92ad509f6cb9b3419f7bfa058972ca7fd</code>, <code>fingerprint_matches: True</code>, <code>source_dist_matches: True</code>).</li>
+<li><code>pnpm --prefix ui exec eslint . --max-warnings=0</code>: <strong>0 new errors, 0 warnings</strong> (<code>1</code> pre-existing error at <code>src/hooks/__tests__/useVoiceControl.test.tsx:572:13</code> vs baseline <code>87</code>).</li>
+<li><code>pnpm --prefix ui exec biome lint --diagnostic-level=error .</code>: <strong>0 new errors</strong> (<code>6</code> pre-existing errors exclusively in <code>src/pages/CadStudio.tsx</code>, down from <code>9</code> at Wave 0 baseline; <code>ChatWorkspace.tsx</code> and <code>ApprovalCard.tsx</code> now clean at <code>0</code> errors).</li>
+<li><strong>Backend Verification (<code>py -3.12 -m pytest</code>):</strong> <strong>48/48 passed</strong> across <code>test_vercel_and_journey_hardening.py</code> (2), <code>test_security_headers.py</code> (7), <code>test_cors_strict_allowlist.py</code> (6), <code>test_stage4_u01_u02_u03.py</code> (3), and <code>test_staging_db_guards.py</code> (30). <code>ci_anti_greenwash_guard.py</code> reported <code>0 greenwashing violations detected</code>.</li>
+</ul>
+<hr />
+<h2 id="2-wave-0-baseline-vs-post-fix-empirical-comparison-chat-first-rtlspects">2. Wave 0 Baseline vs. Post-Fix Empirical Comparison (<code>chat-first-rtl.spec.ts</code>)</h2>
+<h3 id="21-rtl-langar-dirrtl-viewport-matrix">2.1 RTL (<code>lang=ar</code>, <code>dir=rtl</code>) Viewport Matrix</h3>
+<table>
+<thead>
+<tr>
+<th>Viewport</th>
+<th>Wave 0 Composer (<code>390x844</code>)</th>
+<th>Post-Fix Composer</th>
+<th>Wave 0 Header Overflow</th>
+<th>Post-Fix Header Overflow</th>
+<th>Wave 0 Buttons <code>&lt;44x44</code></th>
+<th>Post-Fix Buttons <code>&lt;44x44</code></th>
+<th>Wave 0 <code>scrollables</code></th>
+<th>Post-Fix <code>scrollables</code></th>
+<th>Post-Fix <code>scrollWidth / vw</code></th>
+<th>Post-Fix <code>h1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1920x1080</code></td>
+<td><code>998..1080</code></td>
+<td><code>998..1080</code></td>
+<td><code>0</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>22 / 32</code></td>
+<td><strong><code>0 / 36</code></strong></td>
+<td><code>0</code></td>
+<td><code>0</code> (fits desktop)</td>
+<td><code>1920 / 1920</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+<tr>
+<td><code>1600x900</code></td>
+<td><code>818..900</code></td>
+<td><code>818..900</code></td>
+<td><code>12</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>22 / 32</code></td>
+<td><strong><code>0 / 36</code></strong></td>
+<td><code>0</code></td>
+<td><strong><code>1</code></strong></td>
+<td><code>1600 / 1600</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+<tr>
+<td><code>1440x900</code></td>
+<td><code>818..900</code></td>
+<td><code>818..900</code></td>
+<td><code>16</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>24 / 34</code></td>
+<td><strong><code>0 / 33</code></strong></td>
+<td><code>0</code></td>
+<td><strong><code>1</code></strong></td>
+<td><code>1440 / 1440</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+<tr>
+<td><code>1366x768</code></td>
+<td><code>686..768</code></td>
+<td><code>686..768</code></td>
+<td><code>24</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>24 / 34</code></td>
+<td><strong><code>0 / 33</code></strong></td>
+<td><code>0</code></td>
+<td><strong><code>1</code></strong></td>
+<td><code>1366 / 1366</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+<tr>
+<td><code>1280x800</code></td>
+<td><code>718..800</code></td>
+<td><code>718..800</code></td>
+<td><code>28</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>24 / 34</code></td>
+<td><strong><code>0 / 33</code></strong></td>
+<td><code>0</code></td>
+<td><strong><code>1</code></strong></td>
+<td><code>1280 / 1280</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+<tr>
+<td><code>390x844</code></td>
+<td><code>884..966</code> (<strong>off-screen</strong>)</td>
+<td><strong><code>766..844</code> (on-screen)</strong></td>
+<td><code>31</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>23 / 30</code></td>
+<td><strong><code>0 / 28</code></strong></td>
+<td><code>0</code></td>
+<td><strong><code>1</code></strong></td>
+<td><code>390 / 390</code></td>
+<td><code>"مساحة المحادثة الهندسية"</code></td>
+</tr>
+</tbody>
+</table>
+<p>Note: Main <code>ChatWorkspace</code> renders <code>0</code> text nodes <code>&lt;12px</code> and <code>0</code> interactive buttons <code>&lt;44x44</code> in dedicated assertion test #8 (<code>UX-10 &amp; UX-08</code>). In Test #1's full mocked-drawer matrix fixture, <code>&lt;12px</code> count dropped from <code>26..35</code> to <code>1..4</code> (only internal <code>critical</code> priority pills / error status badge in the mocked preview fixture).</p>
+<h3 id="22-ltr-langen-dirltr-matrix">2.2 LTR (<code>lang=en</code>, <code>dir=ltr</code>) Matrix</h3>
+<table>
+<thead>
+<tr>
+<th>Viewport</th>
+<th>Wave 0 Composer</th>
+<th>Post-Fix Composer</th>
+<th>Wave 0 Header Overflow</th>
+<th>Post-Fix Header Overflow</th>
+<th>Wave 0 Buttons <code>&lt;44x44</code></th>
+<th>Post-Fix Buttons <code>&lt;44x44</code></th>
+<th>Post-Fix <code>h1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1440x900</code></td>
+<td><code>818..900</code></td>
+<td><code>818..900</code></td>
+<td><code>16</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>24 / 34</code></td>
+<td><strong><code>0 / 33</code></strong></td>
+<td><code>"Engineering Chat Workspace"</code></td>
+</tr>
+<tr>
+<td><code>390x844</code></td>
+<td><code>884..966</code> (off-screen)</td>
+<td><strong><code>766..844</code> (on-screen)</strong></td>
+<td><code>31</code></td>
+<td><strong><code>0</code></strong></td>
+<td><code>23 / 30</code></td>
+<td><strong><code>0 / 28</code></strong></td>
+<td><code>"Engineering Chat Workspace"</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-ui-r1-requirement-coverage-ux-01-ux-24">3. UI-R1 Requirement Coverage (<code>UX-01</code> .. <code>UX-24</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Ticket IDs</th>
+<th>Verification Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mobile composer reachability &amp; single scroll column (<code>390x844</code>)</td>
+<td><code>UX-01</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #3 + <code>mobile-composer.test.tsx</code></td>
+</tr>
+<tr>
+<td>Two-tier responsive header, logical CSS, localized <code>h1</code>, &gt;=44x44 controls</td>
+<td><code>UX-02</code>, <code>UX-24</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #5, #8, #13 + <code>drawers-charts-a11y.test.tsx</code></td>
+</tr>
+<tr>
+<td>Inline pending approvals discoverability <code>&lt;1536px</code> &amp; idempotent resolve</td>
+<td><code>UX-03</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #7 + <code>approval-discoverability.test.tsx</code></td>
+</tr>
+<tr>
+<td>Portal-rendered accessible modals (<code>Modal</code>, <code>SlideOverDrawer</code>, <code>useDialogA11y</code>)</td>
+<td><code>UX-04</code>, <code>UX-22</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #4, #13 + <code>modal-portal.test.tsx</code> + <code>drawers-charts-a11y.test.tsx</code></td>
+</tr>
+<tr>
+<td>Non-intrusive inline <code>ResultCard</code> (no auto-opening modal; auto-expanded mini charts)</td>
+<td><code>UX-05</code>, <code>UX-23</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #6, #13 + <code>result-no-auto-open.test.tsx</code> + <code>drawers-charts-a11y.test.tsx</code></td>
+</tr>
+<tr>
+<td>Localized unambiguous copy, honest status indicators, 30s TTL staleness</td>
+<td><code>UX-06</code>, <code>UX-07</code>, <code>UX-17</code></td>
+<td><code>auto-approve-copy.test.tsx</code> + <code>status-truthfulness.test.tsx</code> + <code>inline-timeline-and-grid.test.tsx</code></td>
+</tr>
+<tr>
+<td>RTL charts in <code>dir="ltr"</code> container with Arabic legend &amp; unified standard labels</td>
+<td><code>UX-08</code>, <code>UX-09</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #9 + <code>charts-legend.test.tsx</code> + <code>standard-consistency.test.tsx</code></td>
+</tr>
+<tr>
+<td>Typography <code>&gt;=12px</code>, touch targets <code>&gt;=44x44</code>, inline <code>AgentTimeline</code></td>
+<td><code>UX-10</code>, <code>UX-11</code>, <code>UX-12</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #8, #12 + <code>inline-timeline-and-grid.test.tsx</code></td>
+</tr>
+<tr>
+<td>System shortcuts (<code>Ctrl+K</code> without breaking <code>/</code>), cold-load <code>/</code> routing guard</td>
+<td><code>UX-13</code>, <code>UX-14</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #10, #12 + <code>system-tools.test.tsx</code></td>
+</tr>
+<tr>
+<td><code>AutoViewPanel</code> responsive overlay <code>&lt;1536px</code>, <code>ParametersDrawer</code> error/retry, <code>GridEditorViewer</code></td>
+<td><code>UX-15</code>, <code>UX-16</code>, <code>UX-18</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #11, #12 + <code>panels-and-routing.test.tsx</code> + <code>inline-timeline-and-grid.test.tsx</code></td>
+</tr>
+<tr>
+<td>Voice 45s timer/dialect/draft, live <code>TokenBudget</code>, non-occluding top-end toasts</td>
+<td><code>UX-19</code>, <code>UX-20</code>, <code>UX-21</code></td>
+<td><code>tests/chat-first-rtl.spec.ts</code> #13 + <code>voice-draft-and-timer.test.tsx</code> + <code>token-budget-live.test.tsx</code> + <code>toast-non-occlusion.test.tsx</code></td>
+</tr>
+<tr>
+<td>Biome/ESLint cleanup in <code>ChatWorkspace.tsx</code> &amp; <code>ApprovalCard.tsx</code></td>
+<td>Hygiene</td>
+<td><code>ChatWorkspace.tsx</code> native backdrop button (<code>L135-153</code>); <code>ApprovalCard.tsx</code> module-level <code>getRemainingSeconds</code> helper</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="4-cross-environment-wiring-customer-journey-remediation-summary">4. Cross-Environment Wiring &amp; Customer Journey Remediation Summary</h2>
+<ul>
+<li><strong>Vercel Project Link (<code>.vercel/project.json</code>):</strong> Restored Production link <code>prj_WucHqc3lQDwYe0i3ykgWz7UR5E3I</code> (isolated from Staging <code>prj_XHvIpATc0SF11QBeCNPatRe5t8Af</code>).</li>
+<li><strong>Root Production <code>vercel.json</code>:</strong> Added <code>/api/(.*)</code>, <code>/health</code>, <code>/healthz</code>, <code>/readyz</code> rewrites to <code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code>, added <code>wss://*.hf.space</code> to CSP <code>connect-src</code>, and removed <code>'unsafe-eval'</code>.</li>
+<li><strong>UI Staging <code>ui/vercel.json</code>:</strong> Aligned build/install/dev scripts with <code>pnpm</code> and removed <code>'unsafe-eval'</code>.</li>
+<li><strong>Staging Workflow (<code>.github/workflows/cd-staging.yml</code>):</strong> Separated <code>staging-hf-ui-dist</code> (empty <code>VITE_API_URL</code>, same-origin) from <code>staging-ui-dist</code> (Vercel Staging Worker), removed <code>'unsafe-eval'</code> and <code>*.trycloudflare.com</code> / <code>*.workers.dev</code> wildcards from Vercel Staging CSP.</li>
+<li><strong>Runtime API URL Guard (<code>ui/src/lib/api-base-url.ts</code>):</strong> Enforced same-origin (<code>""</code>) on <code>*.hf.space</code> regardless of baked <code>VITE_API_URL</code>, recognized <code>bazahmedux-ahmedetap.hf.space</code> and <code>ahmedetap-staging-proxy.ahmedetap.workers.dev</code> as Staging, fail-closed on Vercel <code>-git-</code> preview hosts without <code>VITE_API_URL</code>, and stripped trailing slashes.</li>
+<li><strong>HF Space CSP (<code>hf-space/app.py</code>):</strong> Enabled <code>connect-src 'self' ws: wss:</code> for same-origin WebSocket sessions and notifications.</li>
+<li><strong>Auth Error Honesty (<code>ui/src/hooks/useAuth.tsx</code>):</strong> Surface <code>"Backend service unavailable (HTTP &lt;status&gt;)"</code> for HTTP <code>&gt;= 500</code> instead of misleading <code>"Invalid credentials (HTTP 502)"</code>.</li>
+<li><strong>Playwright Customer Journey (<code>ui/tests/customer-journey.spec.ts</code>):</strong> Added <code>&lt;5s</code> fast-fail health precheck when running against local Vite without backend <code>:8000</code>, switched chat SSE test prompt to non-study engineering question so Staging streams incremental tokens (<code>text/event-stream</code>), derived direct API origin cleanly for <code>.hf.space</code> vs Vercel Staging Worker, and aligned Arc Flash assertions faithfully with <code>M1-A</code> (<code>PILOT</code> <code>403 PILOT_FEATURE_FLAG_DISABLED</code> or <code>200</code> with <code>NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL</code> banner/result card).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

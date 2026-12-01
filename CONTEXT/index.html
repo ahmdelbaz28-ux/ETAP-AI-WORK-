@@ -684,7 +684,7 @@ The platform operates on a hardened <strong>Dual-Runtime Architecture</strong>:
 2. <strong>Engineering Service (Python/FastAPI)</strong>: Deterministic, validated power-system physics calculations (Newton-Raphson, IEC 60909, IEEE 1584, IEC 60255, IEEE 399).
 3. <strong>Persistence &amp; State</strong>: Backed by FastAPI and SQLAlchemy (<code>api/database.py</code> with PostgreSQL/Neon in production and SQLite in local test development), with Redis for transient study caching and distributed rate limiting.</p>
 <p><strong>Authoritative Truth Files:</strong>
-- <a href="../AGENTS.md"><code>AGENTS.md</code></a>: Dual-runtime architecture, 27 canonical specialist agents, and manifest-first prompt loading.
+- <a href="../AGENTS.md"><code>AGENTS.md</code></a>: Dual-runtime architecture, 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog), and manifest-first prompt loading.
 - <a href="../engine/dispatch.py"><code>engine/dispatch.py</code></a>: Canonical study dispatch routing table.
 - <a href="../agents/registry.py"><code>agents/registry.py</code></a>: 27 canonical agent keys and registry namespace.
 - <a href="../api/database.py"><code>api/database.py</code></a>: Relational database models and connection management.

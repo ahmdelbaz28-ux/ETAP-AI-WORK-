@@ -1,0 +1,800 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Platform Audit Closure Report (Rev 19) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-platform-audit-closure-report-rev-19" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Platform Audit Closure Report (Rev 19)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#release-v236-p0-credential-hotfix-attestation-discipline" class="md-nav__link">
+    <span class="md-ellipsis">
+      Release v2.3.6 — "P0 Credential Hotfix &amp; Attestation Discipline"
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-executive-summary-security-hotfix-context-gate-10-a-f-r9-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Executive Summary &amp; Security Hotfix Context (Gate 10-A / F-R9-1)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-documentation-errata-lineage-rectification-gate-10-b-phase-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Documentation Errata &amp; Lineage Rectification (Gate 10-B / Phase B)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Documentation Errata &amp; Lineage Rectification (Gate 10-B / Phase B)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-commit-lineage-rectification-f-r8-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.1 Commit Lineage Rectification (F-R8-5)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-canonical-v233-commit-sha-specification" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.2 Canonical v2.3.3 Commit SHA Specification
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-dependabot-branch-archival-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.3 Dependabot Branch Archival Provenance
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-four-way-sha-parity-space-tree-parity-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Four-Way SHA Parity &amp; Space Tree Parity Architecture
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-post-deployment-acceptance-verification-suites" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Post-Deployment Acceptance Verification Suites
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-canonical-owner-action-items-ledger-reproduced-verbatim" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Canonical Owner Action Items Ledger (Reproduced Verbatim)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-definitive-release-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      6. Definitive Release Verdict
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-platform-audit-closure-report-rev-19">AhmedETAP Platform Audit Closure Report (Rev 19)</h1>
+<h2 id="release-v236-p0-credential-hotfix-attestation-discipline">Release v2.3.6 — "P0 Credential Hotfix &amp; Attestation Discipline"</h2>
+<p><strong>Document Authority:</strong> Platform Core Engineering &amp; Release Operations<br />
+<strong>Date:</strong> 2026-11-24<br />
+<strong>Release Tag:</strong> <code>v2.3.6</code><br />
+<strong>Target Environments:</strong>
+- GitHub Canonical Remote: <code>origin = github.com/ahmdelbaz28-ux/ETAP-AI-WORK-</code> (<code>main</code>)
+- Staging Space: <code>bazahmedux/AHMEDETAP</code> (<code>https://bazahmedux-ahmedetap.hf.space</code>)
+- Production Space: <code>ahmdelbaz28/AhmedETAP-Platform</code> (<code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code>)</p>
+<hr />
+<h2 id="1-executive-summary-security-hotfix-context-gate-10-a-f-r9-1">1. Executive Summary &amp; Security Hotfix Context (Gate 10-A / F-R9-1)</h2>
+<p>During the independent consultant review of Round 9, a critical finding was identified:
+- <strong>Finding F-R9-1:</strong> A live fine-grained GitHub Personal Access Token (PAT) belonging to the owner account (<code>ahmdelbaz28-ux</code>) was committed inside test and diagnostic fixtures since v2.2.2:
+  - <code>scripts/capture_g1_outputs.py:36</code> (<code>LEAKED_TOKEN_DEFAULT = "..."</code>)
+  - <code>tests/test_ci_check_evaluator.py:260</code> (<code>raw_gh = "GitHub PAT: ..."</code>)
+- <strong>Remediation &amp; Revocation:</strong>
+  1. <strong>Phase 0 Revocation:</strong> The live token ending in <code>8eSX</code> (93 chars, prefix <code>github_pat_</code>) was revoked directly at GitHub. Active probe against <code>https://api.github.com/user</code> confirms HTTP 401 Unauthorized (dead string).
+  2. <strong>Inert Dummy Replacement (A-1):</strong> Programmatically replaced the token in both files with an inert 93-char dummy string matching the canonical fixture format: <code>github_pat_DUMMYTOKENFORSANITIZATIONTEST0000000000000000000000000000000000000000000000000DUMY</code> (prefix <code>github_pat_DUMM</code>, suffix <code>DUMY</code>, length exactly 93).
+  3. <strong>Test Assertion Alignment (A-2):</strong> Updated sanitizer assertions in <code>tests/test_ci_check_evaluator.py</code> to match the new prefix and suffix (<code>github_pat_DUMM...DUMY</code>). All 15 tests in <code>tests/test_ci_check_evaluator.py</code> pass cleanly (15 passed in 54.60s).
+  4. <strong>Permanent Secret Pattern Gate (A-3):</strong> Integrated <code>verify_no_active_secrets</code> into <code>scripts/run_local_substitute_checks.py</code> scanning for <code>github_pat_[A-Za-z0-9_]{50,}</code>, <code>ghp_[A-Za-z0-9]{36,}</code>, <code>nvapi-</code>, <code>sk-lf-</code>, <code>pk-lf-</code>, and <code>squ_</code>, allowlisting only fixtures explicitly marked with <code>DUMMY</code> or template placeholders. Zero un-sanitized secrets exist across the entire repository.</p>
+<hr />
+<h2 id="2-documentation-errata-lineage-rectification-gate-10-b-phase-b">2. Documentation Errata &amp; Lineage Rectification (Gate 10-B / Phase B)</h2>
+<p>In compliance with Phase B requirements, the historical audit record is formally corrected as follows:</p>
+<h3 id="21-commit-lineage-rectification-f-r8-5">2.1 Commit Lineage Rectification (F-R8-5)</h3>
+<p>The commit lineage between <code>v2.3.3</code> (<code>fc261442e84de6a660dd899fa6c2f01350892b86</code>) and <code>v2.3.4</code> (<code>6cd73b2816d0e25bbe3f197a7e7230edab55f232</code>) consists of exactly <strong>four</strong> pre-release commits plus the release commit, with subjects quoted verbatim via <code>git log --format=%s</code>:
+1. <code>d028f097d</code>: <code>docs(audit): synchronize documentation baseline with git reality and 12-capability benchmark evidence</code>
+2. <code>09d007d9b</code>: <code>docs: integrate capabilities audit verification baseline</code>
+3. <code>e5353f2a6</code>: <code>security(deps): consolidate aiohttp (3.14.5), pillow (13.0.0), and certifi supply-chain fixes</code>
+4. <code>9ebed45be</code>: <code>build(deps): update ai dependency to 7.0.61 and consolidate UI vite remediation</code>
+- <strong>Release Commit:</strong> <code>6cd73b281</code>: <code>release: v2.3.4 — UI rebuild, provenance completion, launch hardening</code></p>
+<p><strong>Reclassification of <code>43a36ba44</code>:</strong> Commit <code>43a36ba44</code> (<code>fix(ui): resolve UTF-8 encoding in UserApprovals &amp; complete real-user E2E verification</code>) is a <strong>v2.3.3 ancestor</strong> (the direct parent of <code>fc261442e</code>), NOT a commit between v2.3.3 and v2.3.4.</p>
+<h3 id="22-canonical-v233-commit-sha-specification">2.2 Canonical v2.3.3 Commit SHA Specification</h3>
+<p><code>v2.3.3</code> is permanently and exclusively pinned to commit SHA:
+$$\texttt{v2.3.3} \equiv \texttt{fc261442e84de6a660dd899fa6c2f01350892b86}$$
+The phantom reference <code>31a7f6f1c</code> was a transcription typo in earlier notes and does not exist in any git database.</p>
+<h3 id="23-dependabot-branch-archival-provenance">2.3 Dependabot Branch Archival Provenance</h3>
+<p>Dependabot branch <code>dependabot/npm_and_yarn/npm_and_yarn-2548c40aa2</code> (Zod upgrade PR #749) had two distinct states:
+1. <code>backup/archive/2026-11-24/dependabot/npm_and_yarn/npm_and_yarn-2548c40aa2</code>: points to commit <code>9da6196ca0c9d74b02c1258bb0fe618de9b0249e</code> (the 2026-11-22 original bump).
+2. <code>backup/archive/2026-11-24/dependabot/npm_and_yarn/npm_and_yarn-2548c40aa2-rebase-b86211aa7</code>: points to commit <code>b86211aa7ce4b919e1025a677ee6bb6ec041ef6c</code> (the 2026-11-24 rebased bump).
+Both tags are pushed to <code>origin</code>, permanently safeguarding both git commit objects against garbage collection.</p>
+<hr />
+<h2 id="3-four-way-sha-parity-space-tree-parity-architecture">3. Four-Way SHA Parity &amp; Space Tree Parity Architecture</h2>
+<p>$$\text{Release Tag } (v2.3.6^{\wedge{\text{commit}}}) \equiv \text{Staging Space Commit } \equiv \text{Production Space Commit } \equiv \text{DEPLOY_SHA}$$</p>
+<p>$$\text{Staging Space Tree SHA } (HEAD^{\wedge{\text{tree}}}) \equiv \text{Production Space Tree SHA } (HEAD^{\wedge{\text{tree}}})$$</p>
+<p>$$\text{UI Build Fingerprint } \equiv \texttt{865fbd537436962b8e91888a139c571a66263f472954e0d04384be4122888350}$$</p>
+<ul>
+<li>The UI build fingerprint guard passes unchanged because zero UI bundle files were modified in this surgical security release.</li>
+</ul>
+<hr />
+<h2 id="4-post-deployment-acceptance-verification-suites">4. Post-Deployment Acceptance Verification Suites</h2>
+<p>The following five acceptance suites are executed post-deployment against both live Spaces:
+1. <code>scripts/verify_staging_smoke_section8.py</code> (Staging smoke)
+2. <code>scripts/verify_production_acceptance.py</code> (Production acceptance)
+3. <code>scripts/verify_first_user_ga.py --base-url https://bazahmedux-ahmedetap.hf.space --environment staging</code> (Staging GA)
+4. <code>scripts/verify_first_user_ga.py --base-url https://ahmdelbaz28-ahmedetap-platform.hf.space --environment production</code> (Production GA)
+5. <code>scripts/verify_ui_acceptance.py</code> (Live UI acceptance on both Spaces)</p>
+<hr />
+<h2 id="5-canonical-owner-action-items-ledger-reproduced-verbatim">5. Canonical Owner Action Items Ledger (Reproduced Verbatim)</h2>
+<ul>
+<li><strong>O-1 (P0 — THE FULL-GO unlock):</strong> Verify the real custom sending domain in Resend (SPF/DKIM/DMARC/MX) — name the actual domain, never a placeholder. Update Space secret <code>RESEND_FROM_EMAIL</code> on both Spaces. After verification, rerun <code>verify_first_user_ga.py</code> on Production — must exit <strong>0</strong> with arbitrary-recipient OTP 200.</li>
+<li><strong>O-2 (P0):</strong> CI unblock per the rev16 4-option matrix (spending limit / public repo / self-hosted runner / consolidation). Paste the first green run URL.</li>
+<li><strong>O-3 (P0):</strong> Rotate EVERY credential ever pasted in any chat: HF tokens ×2, GitHub PAT, Resend API key, NVIDIA, LangFuse, LangWatch, Cloudflare API/R2/tunnel, Neo4j, SonarCloud, UptimeRobot, Daytona/CodeSandbox. Update Space secrets after rotation. Confirm the retired sanitizer fixture strings have no live token match. (NEW sub-item after F-R9-1: one-time full-history secret audit — run gitleaks over the complete git history and review the ~800 blanket-ignored <code>.gitleaksignore</code> entries; P1, may run post-launch.)</li>
+<li><strong>O-4 (P0):</strong> Bootstrap the real production admin (<code>INITIAL_ADMIN_EMAIL/TOKEN/PASSWORD</code> → <code>scripts/bootstrap_initial_admin.py</code> → verify <code>/admin/approvals</code> reachable as admin in the live UI) → then <strong>retire the bootstrap secrets</strong>.</li>
+<li><strong>O-5 (P0):</strong> Enable branch protection on <code>main</code>: require PR + required checks once CI unblocked; forbid force-push and tag deletion.</li>
+<li><strong>O-6 (P0):</strong> Decide and document the production custom domain fronting the HF Space (DNS/cname + TLS) before public announcement.</li>
+<li><strong>O-7 (P1):</strong> Execute the Task-7 backup/restore drill once on staging (<code>pg_dump</code> → off-site → test restore); schedule nightly backups.</li>
+<li><strong>O-8 (P1):</strong> Configure UptimeRobot HTTP monitors on <code>/healthz</code> for both Spaces (60s interval, per OPS_RUNBOOK Task 8).</li>
+<li><strong>O-9 (P1):</strong> Admin staff walkthrough on the approvals dashboard (addition, not replacement).</li>
+<li><strong>O-10 (P0 — NEW from F-R9-1):</strong> Confirm GitHub PAT revocation (PHASE 0 evidence) + audit-log review verdict + the v2.3.6 fixture replacement deployed on both Spaces (dummy present, live token gone).</li>
+</ul>
+<hr />
+<h2 id="6-definitive-release-verdict">6. Definitive Release Verdict</h2>
+<p>$$\mathbf{FINAL\ VERDICT:}\quad \textbf{GO — password-auth GA (API+UI); email sandbox_restricted pending owner domain verification (O-1)}$$</p>
+<ul>
+<li><strong>Password Authentication:</strong> Fully General Availability (GA) across both REST API and Web SPA. First users can self-register, be reviewed on the approvals dashboard, log in, manage projects, and run engineering studies.</li>
+<li><strong>Transactional Email:</strong> Honest and operational in <code>sandbox_restricted</code> mode (truthful classification, non-blocking warning code <code>2</code>), delivering to verified account owner addresses and awaiting owner custom domain DNS records (O-1) for arbitrary recipient delivery.</li>
+<li><strong>Security Hotfix:</strong> Live GitHub PAT revoked at GitHub (HTTP 401 verified); inert 93-char dummy deployed; permanent automated secret scanning gate enforced in <code>run_local_substitute_checks.py</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

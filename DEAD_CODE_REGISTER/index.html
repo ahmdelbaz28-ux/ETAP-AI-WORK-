@@ -1,0 +1,1857 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Dead Code & Retained Helper Register (DEAD_CODE_REGISTER.md) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-dead-code-retained-helper-register-dead_code_registermd" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Dead Code &amp; Retained Helper Register (DEAD_CODE_REGISTER.md)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Summary Statistics
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-newly-connected-functions-connected-12-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Newly Connected Functions (CONNECTED — 12 Items)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-full-classification-register-all-137-baseline-ast-candidates" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Full Classification Register (All 137 Baseline AST Candidates)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Full Classification Register (All 137 Baseline AST Candidates)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-api-runtime-security-endpoint-support-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      A. api/ Runtime, Security &amp; Endpoint Support Modules
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-agents-engine-fault_analysis-cad_bim" class="md-nav__link">
+    <span class="md-ellipsis">
+      B. agents/, engine/, fault_analysis/ &amp; cad_bim/
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#c-core-cross-cutting-utilities" class="md-nav__link">
+    <span class="md-ellipsis">
+      C. core/ Cross-Cutting Utilities
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d-services-security-integrations" class="md-nav__link">
+    <span class="md-ellipsis">
+      D. services/, security/ &amp; integrations/
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-dead-code-retained-helper-register-dead_code_registermd">AhmedETAP Dead Code &amp; Retained Helper Register (<code>DEAD_CODE_REGISTER.md</code>)</h1>
+<blockquote>
+<p><strong>Stage 3 Deliverable (<code>C-02</code> — AST Inventory &amp; Zero-Deletion Governance)</strong>
+<strong>Compliance Rule (<code>G3</code>):</strong> <strong>Zero deletions</strong> were performed. Every candidate from the post-Stage-2 AST scan (<code>137</code> public top-level undecorated functions with <code>0</code> non-test AST references) is classified into:
+- <strong><code>CONNECTED</code></strong> (<strong>12 items</strong>): Wired directly into active production code paths in Stage 3 (<code>C-02</code>) and Directive v2.0 tracing closure, verified by <a href="file:///c:/Users/EWS-01/Desktop/etap/tests/test_c02_dead_code_wiring.py"><code>tests/test_c02_dead_code_wiring.py</code></a>.
+- <strong><code>REGISTERED-KEEP</code></strong> (<strong>109 items</strong>): Intentionally retained public SDK/middleware/security/lifecycle/test-reset APIs and library primitives (key modules annotated inline with <code># REGISTERED-IDLE:</code>).
+- <strong><code>OWNER-REVIEW</code></strong> (<strong>16 items</strong>): Legacy/secondary or potentially superseded entrypoints preserved intact under <code>G3</code> for explicit owner decision in future milestones.</p>
+</blockquote>
+<hr />
+<h2 id="summary-statistics">Summary Statistics</h2>
+<table>
+<thead>
+<tr>
+<th>Classification</th>
+<th style="text-align: right;">Count</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>CONNECTED</code> (Wired in C-02)</strong></td>
+<td style="text-align: right;"><strong>12</strong></td>
+<td>Exceeds <code>&gt;= 6</code> directive requirement; includes OTel tracing wiring (<code>create_span</code>, <code>record_canonical_execution_attributes</code>)</td>
+</tr>
+<tr>
+<td><strong><code>REGISTERED-KEEP</code></strong></td>
+<td style="text-align: right;"><strong>109</strong></td>
+<td>Public security, compliance, Redis, OTel, email, unit, and test-reset APIs</td>
+</tr>
+<tr>
+<td><strong><code>OWNER-REVIEW</code></strong></td>
+<td style="text-align: right;"><strong>16</strong></td>
+<td>Legacy compatibility &amp; shared serverless handlers preserved without deletion</td>
+</tr>
+<tr>
+<td><strong>Deleted (<code>Rule G3</code>)</strong></td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td>Strict non-deletion compliance</td>
+</tr>
+<tr>
+<td><strong>Total Audited AST Candidates</strong></td>
+<td style="text-align: right;"><strong>137</strong></td>
+<td>Matches 100% of post-C-01 non-test AST scan (<code>candidates = 137</code>)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="1-newly-connected-functions-connected-12-items">1. Newly Connected Functions (<code>CONNECTED</code> — 12 Items)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>Source (<code>file:line</code>)</th>
+<th>Symbol</th>
+<th>Production Caller Wired</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td><code>api/environment.py:233</code></td>
+<td><code>precheck_deployment_environment</code></td>
+<td><code>core/bootstrap.py:_validate_environment()</code></td>
+<td><code>test_bootstrap_wires_precheck_deployment_environment</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><code>core/metrics.py:157</code></td>
+<td><code>set_app_info</code></td>
+<td><code>core/bootstrap.py:lifespan()</code> startup</td>
+<td><code>test_bootstrap_lifespan_wires_app_info_and_aclose_all</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><code>integrations/__init__.py:362</code></td>
+<td><code>aclose_all</code></td>
+<td><code>core/bootstrap.py:lifespan()</code> shutdown</td>
+<td><code>test_bootstrap_lifespan_wires_app_info_and_aclose_all</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><code>integrations/__init__.py:285</code></td>
+<td><code>health_check_all</code></td>
+<td><code>api/health.py:platform_info()</code> (auth only)</td>
+<td><code>test_health_platform_info_wires_integration_diagnostics</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><code>integrations/langfuse_llm.py:716</code></td>
+<td><code>get_untraced_llm_call_count</code></td>
+<td><code>api/health.py:platform_info()</code> (auth only)</td>
+<td><code>test_health_platform_info_wires_integration_diagnostics</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><code>core/metrics.py:384</code></td>
+<td><code>set_cache_entries</code></td>
+<td><code>api/semantic_cache.py:_sync_cache_metric()</code> (<code>store</code>, <code>clear</code>)</td>
+<td><code>test_semantic_cache_wires_set_cache_entries</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>core/metrics.py:389</code></td>
+<td><code>record_validation_failure</code></td>
+<td><code>api/chat_stream.py:_chat_event_stream()</code> (<code>EngineerAnswer</code> failure)</td>
+<td><code>test_chat_stream_wires_record_validation_failure</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><code>engine/benchmarks/ieee_cases.py:309</code></td>
+<td><code>build_iec60909_benchmark_system</code></td>
+<td><code>api/export.py:_get_project_studies()</code> (<code>iec-60909</code> / <code>*60909*</code>)</td>
+<td><code>test_export_wires_build_iec60909_benchmark_system</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><code>core/units.py:422</code></td>
+<td><code>awg_to_mm2</code></td>
+<td><code>agents/cable_sizing_agent.py:CableSizingAgent.execute()</code></td>
+<td><code>test_cable_sizing_wires_awg_unit_converters</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><code>core/units.py:428</code></td>
+<td><code>mm2_to_nearest_awg</code></td>
+<td><code>agents/cable_sizing_agent.py:CableSizingAgent.recommend_cable()</code></td>
+<td><code>test_cable_sizing_wires_awg_unit_converters</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td><code>core/tracing.py:263</code></td>
+<td><code>create_span</code></td>
+<td><code>services/study_executor.py:StudyExecutor.execute_native()</code></td>
+<td><code>test_study_executor_wires_create_span_and_canonical_attributes</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td><code>core/tracing.py:417</code></td>
+<td><code>record_canonical_execution_attributes</code></td>
+<td><code>services/study_executor.py:StudyExecutor.execute_native()</code></td>
+<td><code>test_study_executor_wires_create_span_and_canonical_attributes</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-full-classification-register-all-137-baseline-ast-candidates">2. Full Classification Register (All 137 Baseline AST Candidates)</h2>
+<h3 id="a-api-runtime-security-endpoint-support-modules">A. <code>api/</code> Runtime, Security &amp; Endpoint Support Modules</h3>
+<table>
+<thead>
+<tr>
+<th>Source (<code>file:line</code>)</th>
+<th>Symbol</th>
+<th>Classification</th>
+<th>Owner</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api/_rate_limit.py:233</code></td>
+<td><code>create_rate_limit_response</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Reusable 429 JSONResponse builder for custom route limiters &amp; tests</td>
+</tr>
+<tr>
+<td><code>api/_rate_limit.py:261</code></td>
+<td><code>check_rate_limit</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Core rate-limit predicate exported for endpoints &amp; security tests</td>
+</tr>
+<tr>
+<td><code>api/_rate_limit.py:293</code></td>
+<td><code>check_scada_rate_limit</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>SCADA / Security</td>
+<td>Dedicated SCADA control rate-limit helper for fail-closed gating</td>
+</tr>
+<tr>
+<td><code>api/agent_executor.py:321</code></td>
+<td><code>get_state_store</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator Team</td>
+<td>Runtime DI accessor for agent execution state store</td>
+</tr>
+<tr>
+<td><code>api/agent_executor.py:326</code></td>
+<td><code>set_state_store</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator Team</td>
+<td>Runtime DI mutator for isolated state stores &amp; tests</td>
+</tr>
+<tr>
+<td><code>api/agent_executor.py:350</code></td>
+<td><code>reset_agent_exec_state</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Platform Core</td>
+<td>Test fixture teardown reset helper</td>
+</tr>
+<tr>
+<td><code>api/akamai_protection.py:113</code></td>
+<td><code>is_akamai_enabled</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Deployment flag probe for Akamai edge WAF mode</td>
+</tr>
+<tr>
+<td><code>api/akamai_protection.py:156</code></td>
+<td><code>akamai_protection_middleware</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Opt-in FastAPI middleware when fronted by Akamai EdgeWorkers</td>
+</tr>
+<tr>
+<td><code>api/approvals.py:703</code></td>
+<td><code>set_session_auto_approve</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Governance</td>
+<td>Session approval mode setter exercised by governance tests</td>
+</tr>
+<tr>
+<td><code>api/approvals.py:824</code></td>
+<td><code>transition_status</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Governance</td>
+<td>State machine validator for approval workflow transitions</td>
+</tr>
+<tr>
+<td><code>api/cad_bim_routes.py:554</code></td>
+<td><code>consume_desktop_approval</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>CAD/BIM Integration</td>
+<td>Single-use approval ticket consumer for desktop CAD actuation</td>
+</tr>
+<tr>
+<td><code>api/chat_stream.py:460</code></td>
+<td><code>reset_chat_rate_limiter</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Chat Core</td>
+<td>Test isolation reset for SSE chat rate limiter</td>
+</tr>
+<tr>
+<td><code>api/cloudflare_protection.py:103</code></td>
+<td><code>is_cloudflare_enabled</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Deployment probe for Cloudflare edge tunnel mode</td>
+</tr>
+<tr>
+<td><code>api/cloudflare_protection.py:153</code></td>
+<td><code>cloudflare_protection_middleware</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Opt-in Cloudflare origin verification middleware</td>
+</tr>
+<tr>
+<td><code>api/data_import.py:111</code></td>
+<td><code>safe_parse_form</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>API Core</td>
+<td>Bounded multipart form parser utility for upload routes</td>
+</tr>
+<tr>
+<td><code>api/database_migrations.py:84</code></td>
+<td><code>run_alembic_startup_gate</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Infra</td>
+<td>Alembic migration head verification helper &amp; DB migration tests</td>
+</tr>
+<tr>
+<td><code>api/dependencies.py:563</code></td>
+<td><code>set_session_tenant_context</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / DB</td>
+<td>PostgreSQL RLS tenant GUC binder helper</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:566</code></td>
+<td><code>get_approval_request_qr</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Dual-control approval QR metadata helper</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:596</code></td>
+<td><code>rehydrate_pending_approvals_from_db</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Restart recovery helper for pending dual-control approvals</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:657</code></td>
+<td><code>create_approval_request</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Programmatic approval creation helper used in security tests</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:738</code></td>
+<td><code>approve_request</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Programmatic checker approval primitive (<code>Rule G7</code>)</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:807</code></td>
+<td><code>reject_request</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Programmatic checker rejection primitive (<code>Rule G7</code>)</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:876</code></td>
+<td><code>get_pending_approvals</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Pending approval query API helper</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:931</code></td>
+<td><code>get_audit_trail</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>Approval audit trail query API helper</td>
+</tr>
+<tr>
+<td><code>api/dual_control.py:940</code></td>
+<td><code>register_websocket</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Maker-Checker Owners</td>
+<td>WebSocket subscriber registration for dual-control updates</td>
+</tr>
+<tr>
+<td><code>api/environment.py:67</code></td>
+<td><code>normalize_environment</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>Platform Infra</td>
+<td>Check overlap with <code>resolve_environment</code>; retain for backwards API compat</td>
+</tr>
+<tr>
+<td><code>api/environment.py:233</code></td>
+<td><code>precheck_deployment_environment</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Platform Infra</td>
+<td>Wired into <code>core/bootstrap.py:_validate_environment()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>api/environment.py:274</code></td>
+<td><code>is_staging_environment</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Infra</td>
+<td>Explicit staging-environment predicate for guards &amp; Stage 4 probes</td>
+</tr>
+<tr>
+<td><code>api/error_debugger.py:321</code></td>
+<td><code>lookup_error_code</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>Observability Team</td>
+<td>Error-code taxonomy lookup utility; candidate for admin diagnostics</td>
+</tr>
+<tr>
+<td><code>api/error_debugger.py:1109</code></td>
+<td><code>setup_structured_logging</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>Observability Team</td>
+<td>Alternative structured logger configurator; kept pending consolidation</td>
+</tr>
+<tr>
+<td><code>api/feature_flags.py:677</code></td>
+<td><code>get_disabled_studies</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Feature Flag Owners</td>
+<td>Programmatic disabled-study list helper &amp; flag suite tests</td>
+</tr>
+<tr>
+<td><code>api/feature_flags.py:732</code></td>
+<td><code>evaluate_flag_with_rollout</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Feature Flag Owners</td>
+<td>Deterministic tenant/user rollout evaluator tested in rollout suite</td>
+</tr>
+<tr>
+<td><code>api/pe_stamp.py:136</code></td>
+<td><code>generate_pe_stamp</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Compliance / Reporting</td>
+<td><code># REGISTERED-IDLE:</code> PE seal dictionary generator (<code>api/pe_stamp.py</code>)</td>
+</tr>
+<tr>
+<td><code>api/pe_stamp.py:163</code></td>
+<td><code>verify_pe_stamp</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Compliance / Reporting</td>
+<td><code># REGISTERED-IDLE:</code> PE cryptographic integrity verifier</td>
+</tr>
+<tr>
+<td><code>api/pe_stamp.py:192</code></td>
+<td><code>create_pe_stamp</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Compliance / Reporting</td>
+<td><code># REGISTERED-IDLE:</code> Typed <code>PEStampRecord</code> factory</td>
+</tr>
+<tr>
+<td><code>api/pe_stamp.py:224</code></td>
+<td><code>requires_stamp</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Compliance / Reporting</td>
+<td><code># REGISTERED-IDLE:</code> Study regulatory stamp policy predicate</td>
+</tr>
+<tr>
+<td><code>api/prompt_registry_redis.py:426</code></td>
+<td><code>get_distributed_prompt_registry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Prompt Ops</td>
+<td>Multi-replica Redis prompt registry factory</td>
+</tr>
+<tr>
+<td><code>api/prompt_registry_redis.py:434</code></td>
+<td><code>reset_distributed_prompt_registry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Prompt Ops</td>
+<td>Test isolation reset for distributed prompt registry</td>
+</tr>
+<tr>
+<td><code>api/r2_storage.py:551</code></td>
+<td><code>ensure_bucket_exists</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Storage / Infra</td>
+<td>Cloudflare R2 bucket initialization utility for deployments</td>
+</tr>
+<tr>
+<td><code>api/rag_retriever.py:236</code></td>
+<td><code>reset_rag_retriever</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / RAG</td>
+<td>Test isolation reset for in-memory RAG retriever</td>
+</tr>
+<tr>
+<td><code>api/rag_retriever_redis.py:259</code></td>
+<td><code>reset_distributed_rag_retriever</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / RAG</td>
+<td>Test isolation reset for Redis RAG retriever</td>
+</tr>
+<tr>
+<td><code>api/redis_client.py:116</code></td>
+<td><code>is_redis_available</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Cache / Infra</td>
+<td>Lightweight Redis reachability predicate</td>
+</tr>
+<tr>
+<td><code>api/redis_client.py:138</code></td>
+<td><code>close_redis</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Cache / Infra</td>
+<td>Graceful Redis client shutdown helper</td>
+</tr>
+<tr>
+<td><code>api/request_context.py:37</code></td>
+<td><code>get_correlation_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>ContextVar correlation ID reader for structured logs</td>
+</tr>
+<tr>
+<td><code>api/request_context.py:47</code></td>
+<td><code>get_project_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>ContextVar project ID reader</td>
+</tr>
+<tr>
+<td><code>api/request_context.py:52</code></td>
+<td><code>get_user_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>ContextVar user ID reader</td>
+</tr>
+<tr>
+<td><code>api/request_context.py:62</code></td>
+<td><code>set_project_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>ContextVar project ID setter</td>
+</tr>
+<tr>
+<td><code>api/request_context.py:67</code></td>
+<td><code>set_user_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>ContextVar user ID setter</td>
+</tr>
+<tr>
+<td><code>api/semantic_cache.py:458</code></td>
+<td><code>reset_semantic_cache</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Cache</td>
+<td>Test isolation reset for semantic cache singleton</td>
+</tr>
+<tr>
+<td><code>api/semantic_cache_redis.py:427</code></td>
+<td><code>reset_distributed_semantic_cache</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Cache</td>
+<td>Test isolation reset for Redis semantic cache singleton</td>
+</tr>
+<tr>
+<td><code>api/session_ownership.py:131</code></td>
+<td><code>admin_set</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Chat</td>
+<td>Admin override setter for session ownership debugging/tests</td>
+</tr>
+<tr>
+<td><code>api/session_ownership.py:225</code></td>
+<td><code>reset_session_ownership</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Security</td>
+<td>Test isolation reset for session ownership registry</td>
+</tr>
+<tr>
+<td><code>api/session_stream.py:297</code></td>
+<td><code>reset_hub</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Realtime</td>
+<td>Test isolation reset for session WebSocket hub</td>
+</tr>
+<tr>
+<td><code>api/session_stream.py:458</code></td>
+<td><code>consume_dual_control_ticket</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Realtime</td>
+<td>Single-use WS ticket consumer helper &amp; security tests</td>
+</tr>
+<tr>
+<td><code>api/session_stream.py:501</code></td>
+<td><code>reset_ws_tickets</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Security</td>
+<td>Test isolation reset for WS dual-control tickets</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:407</code></td>
+<td><code>verify_api_key</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Legacy sync API-key checker preserved for <code>hf-space</code>/compat imports</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:492</code></td>
+<td><code>verify_api_key_async</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Legacy async API-key checker preserved without deletion (<code>G3</code>)</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:547</code></td>
+<td><code>build_health_response</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Lightweight handler helper used by compact HF snapshot</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:563</code></td>
+<td><code>build_ready_response</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Lightweight readiness helper preserved for HF entrypoint parity</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:568</code></td>
+<td><code>build_metrics_response</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Lightweight metrics helper preserved for HF entrypoint parity</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:582</code></td>
+<td><code>build_platform_info</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Lightweight platform info builder preserved for compat callers</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1175</code></td>
+<td><code>run_study_lightweight</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Serverless fallback study runner preserved per <code>G3</code></td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1203</code></td>
+<td><code>handle_etap_expert_chat</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Shared ETAP Expert handler kept pending full router consolidation</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1222</code></td>
+<td><code>handle_etap_gui_chat</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Shared ETAP GUI handler kept pending full router consolidation</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1246</code></td>
+<td><code>handle_ml_capabilities</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Shared ML capability handler kept for HF compat</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1283</code></td>
+<td><code>handle_predict_load</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Shared predictive load handler kept for HF compat</td>
+</tr>
+<tr>
+<td><code>api/shared_handlers.py:1350</code></td>
+<td><code>handle_detect_anomalies</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>API Architecture</td>
+<td>Shared anomaly detection handler kept for HF compat</td>
+</tr>
+<tr>
+<td><code>api/token_budget_redis.py:228</code></td>
+<td><code>get_distributed_budget_manager</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>FinOps / AI Core</td>
+<td>Multi-replica Redis token budget singleton accessor</td>
+</tr>
+<tr>
+<td><code>api/token_budget_redis.py:235</code></td>
+<td><code>reset_distributed_budget_manager</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / FinOps</td>
+<td>Test isolation reset for Redis token budget manager</td>
+</tr>
+<tr>
+<td><code>api/tool_policy.py:342</code></td>
+<td><code>estimate_tool_tokens</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>AI Core</td>
+<td>Deterministic tool-definition token counter utility</td>
+</tr>
+</tbody>
+</table>
+<h3 id="b-agents-engine-fault_analysis-cad_bim">B. <code>agents/</code>, <code>engine/</code>, <code>fault_analysis/</code> &amp; <code>cad_bim/</code></h3>
+<table>
+<thead>
+<tr>
+<th>Source (<code>file:line</code>)</th>
+<th>Symbol</th>
+<th>Classification</th>
+<th>Owner</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agents/ahmed_etap_orchestrator.py:1955</code></td>
+<td><code>load_reference_text</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator Team</td>
+<td>Reference documentation loader for skill/QA tests</td>
+</tr>
+<tr>
+<td><code>agents/browser_cua_executor.py:503</code></td>
+<td><code>execute_browser_cua_loop_async</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>CUA / Automation</td>
+<td>Async browser CUA execution loop public entrypoint</td>
+</tr>
+<tr>
+<td><code>agents/cua_executor.py:335</code></td>
+<td><code>ocr_screenshot</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>CUA / Automation</td>
+<td>Screenshot OCR helper exported for desktop UI verification</td>
+</tr>
+<tr>
+<td><code>agents/life_safety.py:634</code></td>
+<td><code>default_production_rollback_handler</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Safety / CUA</td>
+<td>Fail-closed emergency rollback callback registered for CUA actuation</td>
+</tr>
+<tr>
+<td><code>agents/prompt_loader.py:680</code></td>
+<td><code>clear_prompt_cache</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Prompt Ops</td>
+<td>Prompt cache invalidation helper for hot reload &amp; tests</td>
+</tr>
+<tr>
+<td><code>agents/prompt_loader.py:686</code></td>
+<td><code>get_prompt_cache_info</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Prompt Ops</td>
+<td>Prompt cache telemetry inspection helper</td>
+</tr>
+<tr>
+<td><code>agents/router.py:246</code></td>
+<td><code>route_user_goal</code></td>
+<td><code>OWNER-REVIEW</code></td>
+<td>Orchestrator Team</td>
+<td>Functional wrapper around router; evaluate merge with <code>api/chat_stream.py</code></td>
+</tr>
+<tr>
+<td><code>engine/benchmarks/ieee_cases.py:309</code></td>
+<td><code>build_iec60909_benchmark_system</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Fault Engine Team</td>
+<td>Wired into <code>api/export.py:_get_project_studies()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>engine/capability_registry.py:1051</code></td>
+<td><code>reset_capability_registry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>QA / Engine</td>
+<td>Test isolation reset for capability registry</td>
+</tr>
+<tr>
+<td><code>fault_analysis/ieee1584_database.py:365</code></td>
+<td><code>calculate_enclosure_correction_factor</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Arc Flash Engine</td>
+<td><code># REGISTERED-IDLE:</code> IEEE 1584-2018 §5.5 CF formula for library &amp; tests</td>
+</tr>
+<tr>
+<td><code>cad_bim/contracts/command_registry.py:108</code></td>
+<td><code>get_planner_exposed_commands</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>CAD/BIM Integration</td>
+<td>Public command-registry filter exposing planner-safe CAD commands</td>
+</tr>
+</tbody>
+</table>
+<h3 id="c-core-cross-cutting-utilities">C. <code>core/</code> Cross-Cutting Utilities</h3>
+<table>
+<thead>
+<tr>
+<th>Source (<code>file:line</code>)</th>
+<th>Symbol</th>
+<th>Classification</th>
+<th>Owner</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core/error_tracking.py:310</code></td>
+<td><code>set_user_context</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>Sentry user context binder for production error tracking</td>
+</tr>
+<tr>
+<td><code>core/error_tracking.py:383</code></td>
+<td><code>setup_fastapi_error_tracking</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>Opt-in Sentry middleware initializer when <code>SENTRY_DSN</code> configured</td>
+</tr>
+<tr>
+<td><code>core/metrics.py:157</code></td>
+<td><code>set_app_info</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability Team</td>
+<td>Wired into <code>core/bootstrap.py:lifespan()</code> startup in C-02</td>
+</tr>
+<tr>
+<td><code>core/metrics.py:311</code></td>
+<td><code>track_execution_duration</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>Reusable Prometheus execution-timer decorator</td>
+</tr>
+<tr>
+<td><code>core/metrics.py:379</code></td>
+<td><code>observe_memory</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td>Reusable RSS memory gauge reporter</td>
+</tr>
+<tr>
+<td><code>core/metrics.py:384</code></td>
+<td><code>set_cache_entries</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability / Cache</td>
+<td>Wired into <code>api/semantic_cache.py:_sync_cache_metric()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>core/metrics.py:389</code></td>
+<td><code>record_validation_failure</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability / AI</td>
+<td>Wired into <code>api/chat_stream.py:_chat_event_stream()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>core/redis_state.py:101</code></td>
+<td><code>close_redis_state_client</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Cache / Infra</td>
+<td>Graceful Redis state client teardown</td>
+</tr>
+<tr>
+<td><code>core/redis_state.py:325</code></td>
+<td><code>save_workflow_state</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator / Infra</td>
+<td>Distributed workflow state checkpoint writer</td>
+</tr>
+<tr>
+<td><code>core/redis_state.py:359</code></td>
+<td><code>load_workflow_state</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator / Infra</td>
+<td>Distributed workflow state checkpoint reader</td>
+</tr>
+<tr>
+<td><code>core/redis_state.py:384</code></td>
+<td><code>delete_workflow_state</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator / Infra</td>
+<td>Distributed workflow state checkpoint cleaner</td>
+</tr>
+<tr>
+<td><code>core/retry.py:38</code></td>
+<td><code>network_retry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Core</td>
+<td><code># REGISTERED-IDLE:</code> Tenacity sync network retry decorator library</td>
+</tr>
+<tr>
+<td><code>core/retry.py:65</code></td>
+<td><code>async_network_retry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Core</td>
+<td><code># REGISTERED-IDLE:</code> Tenacity async network retry decorator library</td>
+</tr>
+<tr>
+<td><code>core/retry.py:91</code></td>
+<td><code>conditional_retry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Core</td>
+<td><code># REGISTERED-IDLE:</code> Tenacity result-predicate retry decorator</td>
+</tr>
+<tr>
+<td><code>core/retry.py:110</code></td>
+<td><code>skill_retry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Core</td>
+<td><code># REGISTERED-IDLE:</code> Fixed-delay skill-loading retry decorator</td>
+</tr>
+<tr>
+<td><code>core/retry.py:132</code></td>
+<td><code>bounded_retry</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Core</td>
+<td><code># REGISTERED-IDLE:</code> Delay-capped retry decorator</td>
+</tr>
+<tr>
+<td><code>core/security_logging.py:254</code></td>
+<td><code>configure_log_rotation</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Ops</td>
+<td>Size-based rotating file logger configurator for on-prem deployments</td>
+</tr>
+<tr>
+<td><code>core/security_logging.py:271</code></td>
+<td><code>configure_timed_rotation</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Ops</td>
+<td>Time-based rotating file logger configurator</td>
+</tr>
+<tr>
+<td><code>core/tracing.py:263</code></td>
+<td><code>create_span</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability Team</td>
+<td>Wired into <code>services/study_executor.py:execute_native()</code> under Directive v2.0 <code>C-02</code></td>
+</tr>
+<tr>
+<td><code>core/tracing.py:354</code></td>
+<td><code>extract_context</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td><code># REGISTERED-IDLE:</code> W3C traceparent context extractor</td>
+</tr>
+<tr>
+<td><code>core/tracing.py:359</code></td>
+<td><code>inject_traceparent</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td><code># REGISTERED-IDLE:</code> W3C traceparent context injector</td>
+</tr>
+<tr>
+<td><code>core/tracing.py:409</code></td>
+<td><code>get_current_trace_id</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td><code># REGISTERED-IDLE:</code> Active OTel trace ID accessor</td>
+</tr>
+<tr>
+<td><code>core/tracing.py:417</code></td>
+<td><code>record_canonical_execution_attributes</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability Team</td>
+<td>Wired into <code>services/study_executor.py:execute_native()</code> under Directive v2.0 <code>C-02</code></td>
+</tr>
+<tr>
+<td><code>core/tracing.py:541</code></td>
+<td><code>log_canonical_execution</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Observability Team</td>
+<td><code># REGISTERED-IDLE:</code> Structured canonical execution logger</td>
+</tr>
+<tr>
+<td><code>core/units.py:404</code></td>
+<td><code>normalize_angle</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Physics / Engine</td>
+<td>Pint-backed degree/radian normalizer utility</td>
+</tr>
+<tr>
+<td><code>core/units.py:422</code></td>
+<td><code>awg_to_mm2</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Cable Sizing / Units</td>
+<td>Wired into <code>agents/cable_sizing_agent.py:execute()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>core/units.py:428</code></td>
+<td><code>mm2_to_nearest_awg</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Cable Sizing / Units</td>
+<td>Wired into <code>agents/cable_sizing_agent.py:recommend_cable()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>core/units.py:437</code></td>
+<td><code>ft_to_m</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Physics / Units</td>
+<td>Imperial-to-SI cable/line length converter utility</td>
+</tr>
+<tr>
+<td><code>core/units.py:442</code></td>
+<td><code>m_to_ft</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Physics / Units</td>
+<td>SI-to-Imperial length converter utility</td>
+</tr>
+</tbody>
+</table>
+<h3 id="d-services-security-integrations">D. <code>services/</code>, <code>security/</code> &amp; <code>integrations/</code></h3>
+<table>
+<thead>
+<tr>
+<th>Source (<code>file:line</code>)</th>
+<th>Symbol</th>
+<th>Classification</th>
+<th>Owner</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>services/agent_safety.py:33</code></td>
+<td><code>verify_audit_chain</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / Safety</td>
+<td>Audit hash-chain integrity verifier re-exported for Ops</td>
+</tr>
+<tr>
+<td><code>services/agent_safety.py:38</code></td>
+<td><code>get_siem_health</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Security / SIEM</td>
+<td>SIEM forwarder health inspection wrapper</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:240</code></td>
+<td><code>send_email_verification</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Verification link dispatcher via Resend</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:266</code></td>
+<td><code>send_login_alert</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Security login alert email template dispatcher</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:307</code></td>
+<td><code>send_account_lockout</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Brute-force lockout alert email dispatcher</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:381</code></td>
+<td><code>send_study_complete_email</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Long-running study completion notification</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:421</code></td>
+<td><code>send_study_failed_email</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Long-running study failure notification</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:459</code></td>
+<td><code>send_role_change_email</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> RBAC privilege change audit notification</td>
+</tr>
+<tr>
+<td><code>services/email_service.py:530</code></td>
+<td><code>send_critical_alert</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Identity / Comms</td>
+<td><code># REGISTERED-IDLE:</code> Critical incident email escalation</td>
+</tr>
+<tr>
+<td><code>services/execution_orchestrator.py:276</code></td>
+<td><code>set_execution_state_store</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Orchestrator Team</td>
+<td>DI state-store setter for execution orchestrator tests/deployments</td>
+</tr>
+<tr>
+<td><code>services/execution_request.py:395</code></td>
+<td><code>is_authoritative_production_result</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Engine Governance</td>
+<td>Truthfulness gate predicate validating authoritative vs scaffold output</td>
+</tr>
+<tr>
+<td><code>services/provider_probe.py:286</code></td>
+<td><code>invalidate_probe_cache</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>LLM Infra</td>
+<td>Probe cache invalidator when provider config changes</td>
+</tr>
+<tr>
+<td><code>services/provider_probe.py:1044</code></td>
+<td><code>probe_message_is_honest</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>LLM Infra / QA</td>
+<td>Sanity guard ensuring provider errors are non-misleading</td>
+</tr>
+<tr>
+<td><code>security/abac.py:74</code></td>
+<td><code>method_to_canonical_action</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>HTTP method -&gt; ABAC action canonicalizer tested in <code>test_abac.py</code></td>
+</tr>
+<tr>
+<td><code>security/secrets_manager.py:807</code></td>
+<td><code>get_secrets_manager</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Encrypted secrets manager singleton accessor</td>
+</tr>
+<tr>
+<td><code>security/security_framework.py:888</code></td>
+<td><code>get_rate_limiter</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Security framework rate-limiter singleton accessor</td>
+</tr>
+<tr>
+<td><code>security/ssrf_guard.py:283</code></td>
+<td><code>get_ssrf_guard</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Platform Security</td>
+<td>Outbound SSRF validator singleton accessor</td>
+</tr>
+<tr>
+<td><code>integrations/__init__.py:285</code></td>
+<td><code>health_check_all</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability / API</td>
+<td>Wired into <code>api/health.py:platform_info()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>integrations/__init__.py:362</code></td>
+<td><code>aclose_all</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Platform Infra</td>
+<td>Wired into <code>core/bootstrap.py:lifespan()</code> shutdown in C-02</td>
+</tr>
+<tr>
+<td><code>integrations/gemini_vision.py:250</code></td>
+<td><code>encode_screenshot_base64</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>CUA / Vision</td>
+<td>Pure utility converting screenshot bytes for Gemini Vision API</td>
+</tr>
+<tr>
+<td><code>integrations/langfuse_llm.py:716</code></td>
+<td><code>get_untraced_llm_call_count</code></td>
+<td><strong><code>CONNECTED</code></strong></td>
+<td>Observability / AI</td>
+<td>Wired into <code>api/health.py:platform_info()</code> in C-02</td>
+</tr>
+<tr>
+<td><code>integrations/neo4j_integration.py:171</code></td>
+<td><code>get_neo4j_db</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Knowledge Graph</td>
+<td>Lazy Neo4j driver accessor when graph DB is enabled</td>
+</tr>
+<tr>
+<td><code>integrations/neo4j_integration.py:270</code></td>
+<td><code>get_neo4j_db_helper</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Knowledge Graph</td>
+<td>Async/sync Neo4j helper factory</td>
+</tr>
+<tr>
+<td><code>integrations/notion_client.py:345</code></td>
+<td><code>is_configured</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>Integrations</td>
+<td>Notion token configuration check predicate</td>
+</tr>
+<tr>
+<td><code>integrations/provider_policy.py:371</code></td>
+<td><code>iter_policy_providers</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>LLM Policy</td>
+<td>Ordered provider-policy iterator helper</td>
+</tr>
+<tr>
+<td><code>integrations/provider_policy.py:406</code></td>
+<td><code>provider_probe</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>LLM Policy</td>
+<td>Policy-level provider probe wrapper</td>
+</tr>
+<tr>
+<td><code>integrations/provider_policy.py:450</code></td>
+<td><code>provider_user_supplied</code></td>
+<td><code>REGISTERED-KEEP</code></td>
+<td>LLM Policy / BYOK</td>
+<td>BYOK vs hosted provider origin classifier</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

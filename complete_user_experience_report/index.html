@@ -1,0 +1,865 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>تقرير تجربة المستخدم الكاملة والتحقق من الجاهزية التشغيلية (End-to-End User Experience & Readiness Report) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#end-to-end-user-experience-readiness-report" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              تقرير تجربة المستخدم الكاملة والتحقق من الجاهزية التشغيلية (End-to-End User Experience &amp; Readiness Report)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-executive-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. ملخص تنفيذي (Executive Summary)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-e2e-verification-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. جدول نتائج مراحل تجربة المستخدم (E2E Verification Matrix)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-strict-gates-evaluation" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. بوابات القبول والقرارات الصارمة (Strict Gates Evaluation)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-public-beta-scope-engineering-limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. نطاق النسخة التجريبية والقيود الهندسية (Public Beta Scope &amp; Engineering Limitations)
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="end-to-end-user-experience-readiness-report">تقرير تجربة المستخدم الكاملة والتحقق من الجاهزية التشغيلية (End-to-End User Experience &amp; Readiness Report)</h1>
+<ul>
+<li><strong>البيئة المستهدفة (Target Environments):</strong></li>
+<li>Staging Direct Origin: <code>https://bazahmedux-ahmedetap.hf.space</code> (Hugging Face Space: <code>bazahmedux/AHMEDETAP</code>)</li>
+<li>Cloudflare Edge Proxy: <code>https://ahmedetap-staging-proxy.ahmedetap.workers.dev</code></li>
+<li>Staging Database: Supabase PostgreSQL (<code>guunodspzhcxpmdwwyjv</code>)</li>
+<li>Deployed Staging UI: <code>https://etap-ai-work-staging.vercel.app</code> (Vercel Production/Staging Alias)</li>
+<li><strong>حساب الفحص التشغيلي (Test Engineer Identity):</strong> <code>staging_tester@ahmedetap.internal</code> (Role: <code>engineer</code>)</li>
+<li><strong>كود التشغيل المنتشر (Deployed Runtime SHA):</strong> <code>0532a83d5d63df99a96f9f8019ff10e6ba03eac9</code></li>
+<li><strong>كود النسخة المرشحة (Candidate Release SHA):</strong> <code>0532a83d5d63df99a96f9f8019ff10e6ba03eac9</code> (المطابقة محققة: <code>VERIFIED_CANDIDATE_DEPLOYED</code>)</li>
+<li><strong>كود بيئة الفحص (Verification Harness SHA):</strong> <code>0532a83d5d63df99a96f9f8019ff10e6ba03eac9</code></li>
+<li><strong>كود توليد التقرير (Report Generation Source SHA):</strong> <code>0532a83d5d63df99a96f9f8019ff10e6ba03eac9</code></li>
+<li><strong>معرف إيداع التقرير (Report Artifact Commit SHA):</strong> <code>null (N/A — containing commit recorded upon commit)</code></li>
+<li><strong>بوابة فحص واجهة المستخدم (Mandatory UI Acceptance Gate):</strong> <code>VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS</code> (1/1 passed, 0 failed, 0 skipped)</li>
+<li><strong>حالة القرار النهائي (Launch Readiness Determination):</strong> <strong>GO</strong> (مقبول لبيئة Staging / مشروط بعدم الدمج بدون أمر المالك)</li>
+</ul>
+<hr />
+<h2 id="1-executive-summary">1. ملخص تنفيذي (Executive Summary)</h2>
+<p>تم تنفيذ تدقيق شامل وتجربة مستخدم واقعية ومتكاملة (End-to-End User Journey) على منصة <strong>AhmedETAP</strong> في بيئة الاختبار والتأهيل (Staging). شمل الفحص جميع المراحل التي يمر بها مهندس القوى والشبكات الكهربائية، بدءاً من استكشاف الخوادم والجاهزية، ثم التوثيق والأمان (CSRF / JWT / RBAC)، وإجراء الحسابات الهندسية التخصصية وفق المعايير العالمية (IEEE / IEC)، واختبار المساعد الذكي الحواري عبر البث الحي الحقيقي (SSE) بواسطة NVIDIA NIM، والتأكد من صرامة بوابات الحماية (Fail-Closed Guards)، واختبار واجهة المستخدم الرسومية عبر أطر الاختبارات الآلية (Playwright E2E) كبوابة قبول إلزامية حقيقية غير قابلة للتجاوز.</p>
+<hr />
+<h2 id="2-e2e-verification-matrix">2. جدول نتائج مراحل تجربة المستخدم (E2E Verification Matrix)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">المرحلة (Stage)</th>
+<th style="text-align: left;">المسار المختبر (Endpoint / Route)</th>
+<th style="text-align: left;">المتوقع هندسياً</th>
+<th style="text-align: left;">النتيجة على المباشر (Origin)</th>
+<th style="text-align: left;">النتيجة عبر البروكسي (Worker Proxy)</th>
+<th style="text-align: left;">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>1. الفحص الاستكشافي والجاهزية</strong></td>
+<td style="text-align: left;"><code>GET /health</code>, <code>GET /readyz</code>, <code>GET /version</code>, <code>GET /api/v1/info</code></td>
+<td style="text-align: left;">HTTP 200, DB: PostgreSQL, SHA: 40-hex</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>2. رحلة التوثيق وهوية المهندس</strong></td>
+<td style="text-align: left;"><code>GET /api/v1/csrf/token</code>, <code>POST /api/v1/auth/login</code>, <code>GET /api/v1/auth/me</code></td>
+<td style="text-align: left;">HTTP 200, JWT صالحة, Role: <code>engineer</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>3. دراسات القوى والشبكات</strong></td>
+<td style="text-align: left;"><code>POST /api/v1/studies/run</code></td>
+<td style="text-align: left;">HTTP 200, <code>success: true</code> لجميع الدراسات</td>
+<td style="text-align: left;">PASS (جميع الدراسات الـ 13)</td>
+<td style="text-align: left;">PASS (جميع الدراسات الـ 13)</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- سريان الحمل (Load Flow)</td>
+<td style="text-align: left;">IEEE 3002.7 (Newton-Raphson)</td>
+<td style="text-align: left;">تقارب الجهد والفقد<br><code>Benchmark match (err: 1.363%)</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- القصر المتماثل (Short Circuit)</td>
+<td style="text-align: left;">IEC 60909 (Ik'' &amp; Ip)</td>
+<td style="text-align: left;">حساب تيارات العطل بدقة<br><code>Ik'' = 1.767 kA (err: 0.01%)</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- الوميض القوسي (Arc Flash)</td>
+<td style="text-align: left;">IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)</td>
+<td style="text-align: left;">نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية<br><code>NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- تنسيق الوقاية (Protection)</td>
+<td style="text-align: left;">IEC 60255 (Inverse Relay)</td>
+<td style="text-align: left;">زمن الفصل والانتقائية</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- التحليل التوافقي (Harmonics)</td>
+<td style="text-align: left;">IEEE 519 (THD &amp; Orders)</td>
+<td style="text-align: left;">تشوه الجهد التوافقي<br><code>Max THD = 2.02% (limit: 5.0%)</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- السريان الأمثل (OPF)</td>
+<td style="text-align: left;">IEEE 3002.7 (Loss Minimization)</td>
+<td style="text-align: left;">التحسين الاقتصادي<br><code>Benchmark match (err: 0.0%)</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- بدء تشغيل المحركات (Motor Start)</td>
+<td style="text-align: left;">IEEE 399 (Voltage Dip)</td>
+<td style="text-align: left;">هبوط الجهد وتيار البدء<br><code>Voltage Dip = 0.01%</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- الاستقرار العابر (Transient Stability)</td>
+<td style="text-align: left;">IEEE 399 (Dynamic Simulation)</td>
+<td style="text-align: left;">محاكاة الاستقرار الديناميكي<br><code>CCT = 0.1976s</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- تحديد مقاطع الكابلات (Cable Sizing)</td>
+<td style="text-align: left;">IEC 60364 (Ampacity &amp; Drop)</td>
+<td style="text-align: left;">التحقق من سعة التيار وهبوط الجهد<br><code>Derated Ampacity = 278.0 A</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- شبكة التأريض (Earth Grid)</td>
+<td style="text-align: left;">IEEE 80 (Mesh &amp; Touch Voltage)</td>
+<td style="text-align: left;">حساب جهود الخطوة واللمس<br><code>Mesh Voltage = 283.56 V</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- الطاقة المتجددة (Renewables)</td>
+<td style="text-align: left;">IEEE 1547 (PV &amp; Wind Integration)</td>
+<td style="text-align: left;">دمج الطاقة المتجددة<br><code>AC Capacity = 8500.0 kW</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- تخزين الطاقة (BESS)</td>
+<td style="text-align: left;">IEC 62933 (BESS Sizing &amp; Dispatch)</td>
+<td style="text-align: left;">تحسين حجم وتفريغ البطاريات<br><code>Capacity = 409.3 kW / 2273.8 kWh</code></td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;">- خبير ETAP الذكي (ETAP Expert)</td>
+<td style="text-align: left;">ETAP Knowledge Base (Rule-based)</td>
+<td style="text-align: left;">إرشادات المطابقة والضبط</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;">PASS</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>4. المساعد الحواري والتدفق اللحظي</strong></td>
+<td style="text-align: left;"><code>POST /api/v1/chat/stream</code></td>
+<td style="text-align: left;">HTTP 200 <code>text/event-stream</code>, NVIDIA NIM Tokens</td>
+<td style="text-align: left;">PASS (128 tokens / 1.906s, TTFT: 16.121s)</td>
+<td style="text-align: left;">PASS (135 tokens / 2.038s, TTFT: 25.714s)</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>5. بوابات الحماية والسياسات</strong></td>
+<td style="text-align: left;"><code>POST /api/v1/studies/run</code>, <code>/api/v1/chat/stream</code></td>
+<td style="text-align: left;">حظر غير الموثقين (HTTP 401), حظر الميزات غير المفعلة (HTTP 403)</td>
+<td style="text-align: left;">PASS (401 &amp; 403 محققة بدقة)</td>
+<td style="text-align: left;">PASS (401 &amp; 403 محققة بدقة)</td>
+<td style="text-align: left;"><strong>PASS</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>6. واجهة المستخدم والمسارات (UI E2E)</strong></td>
+<td style="text-align: left;">Playwright (<code>smoke</code>, <code>navigation</code>, <code>login</code>, <code>interactive</code>)</td>
+<td style="text-align: left;">قبول إلزامي لواجهة المستخدم (https://etap-ai-work-staging.vercel.app)</td>
+<td style="text-align: left;">VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS (1/1 passed, 0 failed, 0 skipped over 72.44s)</td>
+<td style="text-align: left;">N/A (Client Browser)</td>
+<td style="text-align: left;"><strong>VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-strict-gates-evaluation">3. بوابات القبول والقرارات الصارمة (Strict Gates Evaluation)</h2>
+<ul>
+<li><strong>بوابة هوية النشر (Deployment Identity Gate):</strong> <code>VERIFIED_CANDIDATE_DEPLOYED</code></li>
+<li><strong>بوابة استجابة واجهة المستخدم (Mandatory UI Acceptance Gate):</strong> <code>VERIFIED_FOCUSED_CUSTOMER_JOURNEY_PASS</code> (الهدف: <code>https://etap-ai-work-staging.vercel.app</code>, المحلي المحظور: <code>NONE</code>)</li>
+<li><strong>بوابة التدفق اللحظي الخالي من التسريبات (Sanitized SSE Streaming Gate):</strong> <code>PASS</code> (NVIDIA NIM tokens validated; raw error bodies sanitized)</li>
+<li><strong>بوابة عزل قاعدة البيانات (Database Isolation Gate):</strong> <code>VERIFIED_POSTGRESQL</code> (<code>guunodspzhcxpmdwwyjv</code>)</li>
+<li><strong>قرار الجاهزية التشغيلية النهائي (Release Readiness Verdict):</strong> <strong>GO</strong></li>
+</ul>
+<hr />
+<h2 id="4-public-beta-scope-engineering-limitations">4. نطاق النسخة التجريبية والقيود الهندسية (Public Beta Scope &amp; Engineering Limitations)</h2>
+<ol>
+<li><strong>دراسة الوميض القوسي (Arc Flash):</strong> مصنفة رسمياً كـ <code>NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL</code>. تعتمد معادلات الملحق D التقديرية للأغراض التعليمية ولا تعد بديلاً عن دراسات السلامة المعتمدة أو ملصقات التحذير الصناعية وفق IEEE 1584-2018 الكامل.</li>
+<li><strong>الميزات المقيدة بالسياسات (Policy-Gated Capabilities):</strong> ميزات SCADA و Digital Twin و ETAP GUI و Generative Design معطلة ومحمية خلف بوابات الحظر التلقائي (HTTP 403) ولا تُتاح إلا بتصريح معتمد.</li>
+<li><strong>عزل بيئة الإنتاج:</strong> بيئة الإنتاج <code>kuqwgxzkscqqftcrcuqe</code> معزولة تماماً ولن يتم تطبيق أي ترقيات أو بيانات عليها إلا بعد موافقة رسمية.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,3334 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>ENDPOINT_MATRIX — Final (Directive v2.0 Stage 5) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#endpoint_matrix-final-directive-v20-stage-5" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ENDPOINT_MATRIX — Final (Directive v2.0 Stage 5)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#summary-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      Summary Metrics
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#route-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      Route Matrix
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="endpoint_matrix-final-directive-v20-stage-5">ENDPOINT_MATRIX — Final (Directive v2.0 Stage 5)</h1>
+<blockquote>
+<p>Generated deterministically by <code>scripts/generate_endpoint_matrix.py</code>.</p>
+</blockquote>
+<h2 id="summary-metrics">Summary Metrics</h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw route decorators in <code>api/**</code></td>
+<td style="text-align: right;">329</td>
+</tr>
+<tr>
+<td>Mounted unique FastAPI <code>(path, methods)</code> routes</td>
+<td style="text-align: right;">328</td>
+</tr>
+<tr>
+<td>Matched in <code>ui-dist/assets/*.js</code></td>
+<td style="text-align: right;">233</td>
+</tr>
+<tr>
+<td>Matched in <code>ui/src/**</code></td>
+<td style="text-align: right;">243</td>
+</tr>
+<tr>
+<td>Wired in either <code>ui-dist</code> or <code>ui/src</code> (<code>UI-WIRED</code>)</td>
+<td style="text-align: right;">243</td>
+</tr>
+<tr>
+<td>Not matched in UI</td>
+<td style="text-align: right;">85</td>
+</tr>
+<tr>
+<td><code>UI-MISSING-CONNECT</code></td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>OPS-INTERNAL</code></td>
+<td style="text-align: right;">17</td>
+</tr>
+<tr>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+<td style="text-align: right;">68</td>
+</tr>
+</tbody>
+</table>
+<h2 id="route-matrix">Route Matrix</h2>
+<table>
+<thead>
+<tr>
+<th>Methods</th>
+<th>Path</th>
+<th>Handler</th>
+<th style="text-align: center;"><code>ui-dist</code></th>
+<th style="text-align: center;"><code>ui/src</code></th>
+<th>Classification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/</code></td>
+<td><code>root</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/cua/audit-log</code></td>
+<td><code>cua_audit_log</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/cua/kill-switch</code></td>
+<td><code>cua_kill_switch_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/admin/cua/kill-switch/activate</code></td>
+<td><code>cua_kill_switch_activate</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/admin/cua/kill-switch/deactivate</code></td>
+<td><code>cua_kill_switch_deactivate</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/admin/cua/rollback</code></td>
+<td><code>cua_rollback</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/health</code></td>
+<td><code>health_check</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/admin/cua/kill-switch</code></td>
+<td><code>cua_kill_switch_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/admin/cua/kill-switch/activate</code></td>
+<td><code>cua_kill_switch_activate</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/admin/cua/kill-switch/deactivate</code></td>
+<td><code>cua_kill_switch_deactivate</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/admin/cua/kill-switch/status</code></td>
+<td><code>cua_kill_switch_jwt_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agent-exec/execute</code></td>
+<td><code>execute_plan</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agent-exec/plan</code></td>
+<td><code>submit_plan</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents</code></td>
+<td><code>get_agents_list</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/</code></td>
+<td><code>get_agents_list</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/ahmed-etap/info</code></td>
+<td><code>ahmed_etap_info</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/ahmed-etap/orchestrate</code></td>
+<td><code>ahmed_etap_orchestrate</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/etap-expert/chat</code></td>
+<td><code>etap_expert_chat</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/etap-gui/chat</code></td>
+<td><code>etap_gui_chat</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/etap-gui/execute</code></td>
+<td><code>etap_gui_execute</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/etap-gui/health</code></td>
+<td><code>etap_gui_health</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/etap-gui/kill-switch/activate</code></td>
+<td><code>etap_gui_activate_kill_switch</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/etap-gui/kill-switch/deactivate</code></td>
+<td><code>etap_gui_deactivate_kill_switch</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/etap-gui/safety/audit/verify</code></td>
+<td><code>etap_gui_safety_audit_verify</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/etap-gui/safety/health</code></td>
+<td><code>etap_gui_safety_health</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/etap-gui/siem/events</code></td>
+<td><code>etap_gui_siem_events</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/etap-gui/siem/health</code></td>
+<td><code>etap_gui_siem_health</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/health</code></td>
+<td><code>get_agents_health</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/info</code></td>
+<td><code>get_agents_info</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/mcp-servers</code></td>
+<td><code>list_mcp_servers</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/agents/mcp-servers/{server_id}/health</code></td>
+<td><code>check_mcp_server_health</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/agents/{agent_id}</code></td>
+<td><code>get_agent_by_id</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/approvals</code></td>
+<td><code>create_approval</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/approvals/pending</code></td>
+<td><code>list_pending</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/approvals/verify</code></td>
+<td><code>verify_approval</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/approvals/{action_id}/resolve</code></td>
+<td><code>resolve_action</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/assets</code></td>
+<td><code>list_assets</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/assets</code></td>
+<td><code>create_asset</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/assets/{asset_id}</code></td>
+<td><code>delete_asset</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/assets/{asset_id}</code></td>
+<td><code>get_asset</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/assets/{asset_id}</code></td>
+<td><code>update_asset</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/audio/sanitize</code></td>
+<td><code>sanitize_audio_transcript</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/audio/transcribe</code></td>
+<td><code>transcribe_audio</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/audio/transcribe/status</code></td>
+<td><code>audio_transcribe_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/audit/verify</code></td>
+<td><code>audit_verify</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/admin/users/pending</code></td>
+<td><code>list_pending_users</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/api/v1/auth/admin/users/{user_id}/review</code></td>
+<td><code>review_user_registration</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/email-otp/invalidate</code></td>
+<td><code>invalidate_otp_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/email-otp/send</code></td>
+<td><code>send_otp_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/email-otp/verify</code></td>
+<td><code>verify_otp_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/forgot-password</code></td>
+<td><code>forgot_password</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/invites</code></td>
+<td><code>list_invites</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/invites</code></td>
+<td><code>create_invite</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/login</code></td>
+<td><code>login</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/logout</code></td>
+<td><code>logout</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/magic-link/invalidate</code></td>
+<td><code>invalidate_magic_links</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/magic-link/request</code></td>
+<td><code>request_magic_link</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/magic-link/verify</code></td>
+<td><code>verify_magic_link</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/me</code></td>
+<td><code>get_me</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/auth/me</code></td>
+<td><code>update_me</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/auth/me/password</code></td>
+<td><code>change_password</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/mfa/backup/verify</code></td>
+<td><code>verify_backup_code</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/mfa/totp/setup</code></td>
+<td><code>setup_totp</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/mfa/totp/verify</code></td>
+<td><code>verify_totp</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/permissions</code></td>
+<td><code>list_permissions</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/permissions</code></td>
+<td><code>create_permission</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/provision-customer</code></td>
+<td><code>provision_customer</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/refresh</code></td>
+<td><code>refresh</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/register</code></td>
+<td><code>register</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/reset-password</code></td>
+<td><code>reset_password</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/roles</code></td>
+<td><code>list_roles</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/roles</code></td>
+<td><code>create_role</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/auth/roles/{role_id}</code></td>
+<td><code>delete_role</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/auth/roles/{role_id}</code></td>
+<td><code>update_role</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/token</code></td>
+<td><code>login</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/users</code></td>
+<td><code>list_users</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/auth/users/{user_id}</code></td>
+<td><code>delete_user</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/auth/users/{user_id}/roles</code></td>
+<td><code>get_user_roles</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/auth/users/{user_id}/roles</code></td>
+<td><code>assign_user_roles</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/auth/users/{user_id}/roles/{role_id}</code></td>
+<td><code>remove_user_role</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/benchmark</code></td>
+<td><code>benchmark</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-bim/artifacts</code></td>
+<td><code>list_artifacts</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-bim/artifacts/file/{file_path:path}</code></td>
+<td><code>get_local_artifact_file</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/artifacts/purge-expired</code></td>
+<td><code>purge_expired_artifacts_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/bim/sync-payload/{study_run_id}</code></td>
+<td><code>generate_bim_payload</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/desktop/approvals</code></td>
+<td><code>create_desktop_approval</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-bim/desktop/connected-agents</code></td>
+<td><code>list_connected_desktop_agents</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/desktop/dispatch-command</code></td>
+<td><code>dispatch_desktop_command</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/export/from-study/{study_run_id}</code></td>
+<td><code>export_from_study</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/export/sld-dxf</code></td>
+<td><code>export_sld_dxf</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/pairing/generate</code></td>
+<td><code>generate_pairing_token</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/pairing/revoke</code></td>
+<td><code>revoke_pairing_token</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-bim/pairing/status</code></td>
+<td><code>get_pairing_tokens</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-bim/sizing/conduit</code></td>
+<td><code>size_conduit</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/cad-simready/convert</code></td>
+<td><code>convert_cad_to_simready</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-simready/presets</code></td>
+<td><code>get_material_presets</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/cad-simready/status</code></td>
+<td><code>get_simready_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/chat/runs/current</code></td>
+<td><code>get_current_workflow_run</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/chat/stream</code></td>
+<td><code>chat_stream_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components</code></td>
+<td><code>list_components</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components/</code></td>
+<td><code>list_components</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/components/contribute</code></td>
+<td><code>contribute_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/components/import/etap</code></td>
+<td><code>import_etap_components</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/components/import/json</code></td>
+<td><code>import_json_components</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components/pending</code></td>
+<td><code>list_pending_components</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components/standards</code></td>
+<td><code>get_component_standards</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components/types</code></td>
+<td><code>get_component_types</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/components/{id}</code></td>
+<td><code>get_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/components/{id}/reject</code></td>
+<td><code>reject_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/components/{id}/reject</code></td>
+<td><code>reject_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/components/{id}/verify</code></td>
+<td><code>verify_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/components/{id}/verify</code></td>
+<td><code>verify_component</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/connectors/autodesk/status</code></td>
+<td><code>get_connector_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/connectors/autodesk/status/autocad</code></td>
+<td><code>get_autocad_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/connectors/autodesk/status/revit</code></td>
+<td><code>get_revit_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/connectors/autodesk/test-connection</code></td>
+<td><code>test_connection</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/connectors/autodesk/timeouts</code></td>
+<td><code>get_timeouts</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/connectors/autodesk/timeouts</code></td>
+<td><code>update_timeouts</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/context/fabric/query</code></td>
+<td><code>query_context_fabric</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/context/impact</code></td>
+<td><code>analyze_impact</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/context/retrieve</code></td>
+<td><code>retrieve_context</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/copilot/config</code></td>
+<td><code>get_copilot_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/copilot/config</code></td>
+<td><code>update_copilot_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/copilot/config/</code></td>
+<td><code>get_copilot_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/copilot/config/</code></td>
+<td><code>update_copilot_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/copilot/config/models</code></td>
+<td><code>list_models</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/copilot/config/models/reorder</code></td>
+<td><code>reorder_models</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/csrf/token</code></td>
+<td><code>get_csrf_token</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/diagnostics/ui-build</code></td>
+<td><code>ui_build_diagnostics</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/digital-twin/status</code></td>
+<td><code>digital_twin_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/docs</code></td>
+<td><code>swagger_ui</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/dual-control/ws-ticket</code></td>
+<td><code>create_dual_control_ws_ticket</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/</code></td>
+<td><code>dashboard_page</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/api/by-day</code></td>
+<td><code>get_by_day</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email-dashboard/api/clear</code></td>
+<td><code>clear_old</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/api/config</code></td>
+<td><code>get_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/api/recent</code></td>
+<td><code>get_recent</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/api/record/{record_id}</code></td>
+<td><code>get_record</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-dashboard/api/stats</code></td>
+<td><code>get_stats</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-digest/config</code></td>
+<td><code>get_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email-digest/generate</code></td>
+<td><code>generate_digest</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email-digest/preview/{email}</code></td>
+<td><code>preview_digest</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email-digest/schedule/run</code></td>
+<td><code>run_scheduled_digests</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email/webhooks/endpoints</code></td>
+<td><code>list_endpoints</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email/webhooks/endpoints</code></td>
+<td><code>register_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/email/webhooks/endpoints/{endpoint_id}</code></td>
+<td><code>delete_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email/webhooks/endpoints/{endpoint_id}/test</code></td>
+<td><code>test_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/email/webhooks/events</code></td>
+<td><code>list_events</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/email/webhooks/resend</code></td>
+<td><code>resend_webhook</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment</code></td>
+<td><code>list_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/</code></td>
+<td><code>list_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/</code></td>
+<td><code>create_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/categories</code></td>
+<td><code>list_categories</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/categories</code></td>
+<td><code>create_category</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/equipment/categories/{category_id}</code></td>
+<td><code>delete_category</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/equipment/categories/{category_id}</code></td>
+<td><code>update_category</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/export</code></td>
+<td><code>export_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/import</code></td>
+<td><code>import_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/search</code></td>
+<td><code>search_equipment</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/zip-generators/generators</code></td>
+<td><code>list_generators</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/zip-generators/generators</code></td>
+<td><code>create_generator</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/equipment/zip-generators/generators/{gen_id}</code></td>
+<td><code>delete_generator</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/equipment/zip-generators/generators/{gen_id}</code></td>
+<td><code>update_generator</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-loads</code></td>
+<td><code>list_zip_loads</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-loads</code></td>
+<td><code>create_zip_load</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-loads/{load_id}</code></td>
+<td><code>delete_zip_load</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-loads/{load_id}</code></td>
+<td><code>update_zip_load</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-loads/{load_id}/preview</code></td>
+<td><code>preview_zip_load</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/zip-generators/zip-presets</code></td>
+<td><code>list_zip_presets</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/equipment/{equipment_id}</code></td>
+<td><code>delete_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/equipment/{equipment_id}</code></td>
+<td><code>get_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/equipment/{equipment_id}</code></td>
+<td><code>update_equipment</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/etap-gui/health</code></td>
+<td><code>etap_health_probe</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/etap/draw/from-project</code></td>
+<td><code>propose_draw_from_project</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/etap/draw/pending</code></td>
+<td><code>list_pending_draws</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/etap/draw/propose</code></td>
+<td><code>propose_draw</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/etap/draw/{action_id}/resolve</code></td>
+<td><code>resolve_draw</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/etap/draw/{action_id}/status</code></td>
+<td><code>get_draw_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/etap/health</code></td>
+<td><code>etap_health_probe</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/formats</code></td>
+<td><code>list_export_formats</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/history</code></td>
+<td><code>export_history</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/cim</code></td>
+<td><code>export_cim</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/csv</code></td>
+<td><code>export_csv</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/csv</code></td>
+<td><code>export_csv</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/excel</code></td>
+<td><code>export_excel</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/excel</code></td>
+<td><code>export_excel</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/history</code></td>
+<td><code>export_history_by_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/json</code></td>
+<td><code>export_json</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/json</code></td>
+<td><code>export_json</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/pdf</code></td>
+<td><code>export_pdf</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/pdf</code></td>
+<td><code>export_pdf</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/export/{project_id}/xlsx</code></td>
+<td><code>export_excel</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/xlsx</code></td>
+<td><code>export_excel</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/export/{project_id}/{format}</code></td>
+<td><code>export_format</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/exports</code></td>
+<td><code>list_recent_exports</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/feature-flags</code></td>
+<td><code>list_feature_flags</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/feature-flags/</code></td>
+<td><code>list_feature_flags</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/feature-flags/{key}</code></td>
+<td><code>get_feature_flag</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/api/v1/feature-flags/{key}</code></td>
+<td><code>update_feature_flag</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/feature-flags/{key}</code></td>
+<td><code>update_feature_flag</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/gis/edits/pending</code></td>
+<td><code>list_pending_gis_edits</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/gis/edits/propose</code></td>
+<td><code>propose_gis_edit</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/gis/edits/{action_id}/resolve</code></td>
+<td><code>resolve_gis_edit</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/gis/edits/{action_id}/status</code></td>
+<td><code>get_gis_edit_status</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/gis/status</code></td>
+<td><code>gis_status_probe</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/gnn/predict</code></td>
+<td><code>gnn_predict</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/health</code></td>
+<td><code>health_check</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/health/schema</code></td>
+<td><code>schema_health</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/import/execute</code></td>
+<td><code>execute_import</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/import/formats</code></td>
+<td><code>list_formats</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/import/preview</code></td>
+<td><code>preview_import</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/import/upload</code></td>
+<td><code>upload_file</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/info</code></td>
+<td><code>platform_info</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/knowledge</code></td>
+<td><code>knowledge_info</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/ml/capabilities</code></td>
+<td><code>ml_capabilities</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications</code></td>
+<td><code>list_notifications</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/</code></td>
+<td><code>list_notifications</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/digest/config/</code></td>
+<td><code>get_notification_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/notifications/digest/config/</code></td>
+<td><code>update_notification_config</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/digest/config/alerts</code></td>
+<td><code>list_alert_configs</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/notifications/digest/config/alerts/{alert_type}</code></td>
+<td><code>update_alert_config</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/digest/config/digest</code></td>
+<td><code>get_digest_config</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/notifications/digest/config/digest</code></td>
+<td><code>update_digest_config</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/digest/config/webhooks</code></td>
+<td><code>list_webhooks</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/notifications/digest/config/webhooks</code></td>
+<td><code>create_webhook</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/notifications/digest/config/webhooks/{webhook_id}</code></td>
+<td><code>delete_webhook</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/notifications/read-all</code></td>
+<td><code>mark_all_as_read</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/notifications/test</code></td>
+<td><code>send_test_notification</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/notifications/unread</code></td>
+<td><code>get_unread_count</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/notifications/{notification_id}/read</code></td>
+<td><code>mark_as_read</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/openapi.json</code></td>
+<td><code>openapi_schema</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/pilot-grants</code></td>
+<td><code>list_pilot_grants</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/pilot-grants</code></td>
+<td><code>issue_pilot_grant</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/pilot-grants/{grant_id}</code></td>
+<td><code>revoke_pilot_grant</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/predict/anomaly</code></td>
+<td><code>detect_anomalies</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/predict/fault</code></td>
+<td><code>predict_fault</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/predict/fault/train</code></td>
+<td><code>train_fault_predictor</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/predict/load</code></td>
+<td><code>predict_load</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects</code></td>
+<td><code>list_projects</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/projects</code></td>
+<td><code>create_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/</code></td>
+<td><code>list_projects</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/projects/</code></td>
+<td><code>create_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/projects/{project_id}</code></td>
+<td><code>delete_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/{project_id}</code></td>
+<td><code>get_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/projects/{project_id}</code></td>
+<td><code>update_project</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/{project_id}/studies</code></td>
+<td><code>list_project_studies</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/projects/{project_id}/studies</code></td>
+<td><code>run_project_study</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/{project_id}/studies/{study_id}/versions</code></td>
+<td><code>list_versions</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/projects/{project_id}/studies/{study_id}/versions</code></td>
+<td><code>create_version</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/{project_id}/studies/{study_id}/versions/{v1}/compare/{v2}</code></td>
+<td><code>compare_versions</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/projects/{project_id}/studies/{study_id}/versions/{version_id}</code></td>
+<td><code>get_version</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/projects/{project_id}/studies/{study_id}/versions/{version_id}/rollback</code></td>
+<td><code>rollback_version</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/providers/catalog</code></td>
+<td><code>get_provider_catalog</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/rag/query</code></td>
+<td><code>rag_query</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/redoc</code></td>
+<td><code>redoc_ui</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/reports</code></td>
+<td><code>list_reports</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/results</code></td>
+<td><code>list_results_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/results</code></td>
+<td><code>create_result_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/results/cleanup/expired</code></td>
+<td><code>run_cleanup_expired_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/results/{result_id}</code></td>
+<td><code>delete_result_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/results/{result_id}</code></td>
+<td><code>read_result_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/results/{result_id}/files</code></td>
+<td><code>upload_result_file_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/results/{result_id}/files/{file_path:path}</code></td>
+<td><code>stream_result_file_endpoint</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/scada/control/pending</code></td>
+<td><code>list_pending_control_actions</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/scada/control/propose</code></td>
+<td><code>propose_control_action</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/scada/control/{action_id}/resolve</code></td>
+<td><code>resolve_control_action</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/scada/control/{action_id}/status</code></td>
+<td><code>get_control_action_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/scada/devices</code></td>
+<td><code>scada_devices</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/scada/live</code></td>
+<td><code>scada_live</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/security/audit-logs</code></td>
+<td><code>list_audit_logs</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/security/audit-logs/</code></td>
+<td><code>list_audit_logs</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/security/audit-logs/export/csv</code></td>
+<td><code>export_audit_logs_csv</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/security/audit-logs/stats</code></td>
+<td><code>get_audit_log_stats</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/security/audit-logs/{log_id}</code></td>
+<td><code>get_audit_log</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/session/auto-approve</code></td>
+<td><code>set_auto_approve</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/settings/health</code></td>
+<td><code>settings_health</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/settings/keys</code></td>
+<td><code>list_keys</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/settings/keys/{provider}</code></td>
+<td><code>delete_key</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/settings/keys/{provider}</code></td>
+<td><code>get_key</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/settings/keys/{provider}</code></td>
+<td><code>save_key</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/settings/keys/{provider}/activate</code></td>
+<td><code>activate_key</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/settings/keys/{provider}/test</code></td>
+<td><code>test_key</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/settings/rotate</code></td>
+<td><code>rotate_secret</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/storage/artifacts/cad</code></td>
+<td><code>clear_cad_artifacts</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/storage/metrics</code></td>
+<td><code>get_storage_metrics</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/storage/purge</code></td>
+<td><code>purge_storage</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/storage/retention</code></td>
+<td><code>get_retention_policy</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/storage/retention</code></td>
+<td><code>update_retention_policy</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/studies/parameters</code></td>
+<td><code>fetch_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/parameters</code></td>
+<td><code>create_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/studies/parameters</code></td>
+<td><code>update_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/studies/parameters/</code></td>
+<td><code>fetch_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/parameters/</code></td>
+<td><code>create_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/studies/parameters/</code></td>
+<td><code>update_global_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/studies/parameters/{project_id}</code></td>
+<td><code>fetch_project_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/studies/parameters/{project_id}</code></td>
+<td><code>update_project_parameters</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/re-run</code></td>
+<td><code>re_run_study</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/run</code></td>
+<td><code>run_study</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/run-async</code></td>
+<td><code>run_study_async</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/studies/run_async</code></td>
+<td><code>run_study_async</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/studies/task_status/{task_id}</code></td>
+<td><code>get_task_status</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/studies/types</code></td>
+<td><code>get_study_types</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/system/validate</code></td>
+<td><code>validate_system</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/templates</code></td>
+<td><code>list_templates</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/templates/</code></td>
+<td><code>list_templates</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/templates/</code></td>
+<td><code>create_template</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/templates/{template_id}</code></td>
+<td><code>delete_template</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/templates/{template_id}</code></td>
+<td><code>get_template</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/templates/{template_id}</code></td>
+<td><code>update_template</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/templates/{template_id}/apply</code></td>
+<td><code>apply_template</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/tenants</code></td>
+<td><code>create_tenant</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/tenants/{tenant_id}</code></td>
+<td><code>get_tenant</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/tool-policy/evaluate</code></td>
+<td><code>evaluate_endpoint</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/ws-ticket</code></td>
+<td><code>create_ws_ticket</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/docs</code></td>
+<td><code>swagger_ui_html</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/docs/oauth2-redirect</code></td>
+<td><code>swagger_ui_redirect</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/health</code></td>
+<td><code>health_check</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/healthz</code></td>
+<td><code>healthz</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/info</code></td>
+<td><code>platform_info</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/metrics</code></td>
+<td><code>metrics</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/openapi.json</code></td>
+<td><code>openapi</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/prometheus/metrics</code></td>
+<td><code>prometheus_metrics</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/ready</code></td>
+<td><code>readiness_check</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/readyz</code></td>
+<td><code>readyz</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>OPS-INTERNAL</code></td>
+</tr>
+<tr>
+<td><code>WS</code></td>
+<td><code>/ws/cua/confirmation</code></td>
+<td><code>websocket_cua_confirmation_handler</code></td>
+<td style="text-align: center;">no</td>
+<td style="text-align: center;">no</td>
+<td><code>AMBIGUOUS-DOCUMENTED</code></td>
+</tr>
+<tr>
+<td><code>WS</code></td>
+<td><code>/ws/notifications</code></td>
+<td><code>websocket_notifications_handler</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>WS</code></td>
+<td><code>/ws/scada/live</code></td>
+<td><code>websocket_scada_endpoint_handler</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+<tr>
+<td><code>WS</code></td>
+<td><code>/ws/sessions/{session_id}</code></td>
+<td><code>websocket_session_stream_handler</code></td>
+<td style="text-align: center;">yes</td>
+<td style="text-align: center;">yes</td>
+<td><code>UI-WIRED</code></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

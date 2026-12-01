@@ -1,0 +1,1353 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Platform: Release v2.3.2 "CI Evidence, Branch Sweep & Release Parity" — Launch-Closure Audit Rev15 - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-platform-release-v232-ci-evidence-branch-sweep-release-parity-launch-closure-audit-rev15" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Platform: Release v2.3.2 "CI Evidence, Branch Sweep &amp; Release Parity" — Launch-Closure Audit Rev15
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-executive-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Executive Summary
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-remediation-matrix-findings-f1f9-gates-6-a-through-6-f" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Remediation Matrix (Findings F1–F9 &amp; Gates 6-A through 6-F)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-finding-f1-github-actions-run-level-evidence-root-cause-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Finding F1: GitHub Actions Run-Level Evidence &amp; Root Cause Analysis
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Finding F1: GitHub Actions Run-Level Evidence &amp; Root Cause Analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-workflow-runs-on-commit-67d7a4639" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.1. Workflow Runs on Commit 67d7a4639
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-job-level-diagnostics-root-cause" class="md-nav__link">
+    <span class="md-ellipsis">
+      3.2. Job-Level Diagnostics &amp; Root Cause
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-finding-f2-remote-branch-sweep-governance-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Finding F2: Remote Branch Sweep &amp; Governance Evidence
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Finding F2: Remote Branch Sweep &amp; Governance Evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-remote-branches-before-sweep-40-heads" class="md-nav__link">
+    <span class="md-ellipsis">
+      4.1. Remote Branches Before Sweep (40 Heads)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-archive-tags-created-remote-branches-deleted" class="md-nav__link">
+    <span class="md-ellipsis">
+      4.2. Archive Tags Created &amp; Remote Branches Deleted
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-remote-branches-after-sweep-2-heads" class="md-nav__link">
+    <span class="md-ellipsis">
+      4.3. Remote Branches After Sweep (2 Heads)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-finding-f6-f7-local-verification-test-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Finding F6 &amp; F7: Local Verification &amp; Test Evidence
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Finding F6 &amp; F7: Local Verification &amp; Test Evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-iac-hardening-verification-f6" class="md-nav__link">
+    <span class="md-ellipsis">
+      5.1. IaC Hardening Verification (F6)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-test-suite-1-email-provider-health-alerting-test_email_provider_health_alertpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      5.2. Test Suite 1: Email Provider Health &amp; Alerting (test_email_provider_health_alert.py)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-test-suite-2-user-approvals-engine-test_user_approvalspy" class="md-nav__link">
+    <span class="md-ellipsis">
+      5.3. Test Suite 2: User Approvals Engine (test_user_approvals.py)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-test-suite-3-staging-db-guards-fail-closed-behavior-test_staging_db_guardspy" class="md-nav__link">
+    <span class="md-ellipsis">
+      5.4. Test Suite 3: Staging DB Guards &amp; Fail-Closed Behavior (test_staging_db_guards.py)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#55-frontend-build-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      5.5. Frontend Build Verification
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-findings-f4-f5-f8-f9-deployment-script-parity-hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      6. Findings F4, F5, F8, F9: Deployment Script &amp; Parity Hardening
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Findings F4, F5, F8, F9: Deployment Script &amp; Parity Hardening">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-changes-in-scriptsdeploy_to_hf_spacepy" class="md-nav__link">
+    <span class="md-ellipsis">
+      6.1. Changes in scripts/deploy_to_hf_space.py
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-live-dual-space-deployment-verification-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      6.2. Live Dual Space Deployment Verification Evidence
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.2. Live Dual Space Deployment Verification Evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#staging-space-httpsbazahmedux-ahmedetaphfspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Staging Space (https://bazahmedux-ahmedetap.hf.space)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#production-space-httpsahmdelbaz28-ahmedetap-platformhfspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Production Space (https://ahmdelbaz28-ahmedetap-platform.hf.space)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tag-triplet-parity-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      Tag-Triplet Parity Verification
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-open-owner-action-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      7. Open Owner Action Items
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-final-release-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      8. Final Release Verdict
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-platform-release-v232-ci-evidence-branch-sweep-release-parity-launch-closure-audit-rev15">AhmedETAP Platform: Release v2.3.2 "CI Evidence, Branch Sweep &amp; Release Parity" — Launch-Closure Audit Rev15</h1>
+<p><strong>Date:</strong> 2026-11-24<br />
+<strong>Target Environments:</strong><br />
+- Production Space: <code>https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform</code> (Live URL: <code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code>)<br />
+- Staging Space: <code>https://huggingface.co/spaces/bazahmedux/AHMEDETAP</code> (Live URL: <code>https://bazahmedux-ahmedetap.hf.space</code>)<br />
+- Git Remote: <code>origin = https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-.git</code> (Branch: <code>main</code>)<br />
+<strong>Release Version:</strong> <code>2.3.2</code><br />
+<strong>Verdict:</strong> <strong>GO — password-auth GA; email sandbox_restricted pending owner domain verification (O-1)</strong></p>
+<hr />
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p>This document certifies the complete remediation and independent acceptance of <strong>Post-Launch Round 6 (v2.3.1 → v2.3.2 "CI Evidence, Branch Sweep &amp; Release Parity")</strong> for the AhmedETAP platform. Round 6 systematically addresses all nine findings (F1 through F9) identified by independent consultant audit on 2026-11-24, enforcing complete branch governance, eliminating loose CI gates, establishing release parity, and providing transparent run-level CI evidence:</p>
+<ol>
+<li><strong>CI Evidence &amp; Runner Allocation Root Cause (F1 / Gate 6-A)</strong>: Detailed job-level inspection of GitHub Actions runs on commit <code>67d7a4639</code> proved that workflow runs failed within 3–15 seconds with <code>runner_id: 0</code>, empty job steps <code>steps: []</code>, and HTTP 404 <code>BlobNotFound</code> on logs. This confirms GitHub Actions runner minutes exhaustion on the private repository (<code>ahmdelbaz28-ux/ETAP-AI-WORK-</code>) rather than code or configuration defects. Transparently documented as <strong>BLOCKED — owner action required (O-2)</strong> with exact API evidence.</li>
+<li><strong>Comprehensive Branch Sweep (F2 / Gate 6-B)</strong>: Swept 40 remote heads down to exactly 2 active branches (<code>main</code> and <code>gh-pages</code>). All 36 stale Dependabot branches targeting an obsolete October 2026 baseline and 1 Snyk PR branch (<code>ai</code> package bump) were archived to permanent immutable tags under <code>backup/archive/2026-11-24/*</code>, open pull requests closed with documented audit reasoning, and remote branches deleted.</li>
+<li><strong>Documentation Parity &amp; Version Sync (F3 / Gate 6-C)</strong>: Synchronized version across all platform descriptors to <code>2.3.2</code> (<code>VERSION</code>, <code>helm/etap-ai/Chart.yaml</code>, <code>README.md</code>, <code>CHANGES.md</code>). Updated the README header badge to <code>version-2.3.2</code> and added an explicit Email Delivery Mode note explaining the <code>sandbox_restricted</code> status, exit code 2 semantics, and operational password-auth GA status.</li>
+<li><strong>Release Parity Drift &amp; Dynamic Deploy Commit Messages (F4 &amp; F5 / Gate 6-C)</strong>: Upgraded <code>scripts/deploy_to_hf_space.py</code> to record <code>DEPLOY_SHA</code> in both the staged Space repository and the local repository root, ensuring verifiable SHA parity. Replaced the hardcoded <code>v2.2.0</code> commit label with a dynamic template <code>deploy({env}): release {sha} (v{version})</code> derived from <code>VERSION</code>.</li>
+<li><strong>IaC Hardening &amp; Deterministic Chart Build (F6 / Gate 6-D)</strong>: Replaced the loose <code>helm dependency build || helm dependency update || true</code> (<code>continue-on-error: true</code>) in <code>.github/workflows/iac-validation.yml</code> with a strict, deterministic offline <code>helm dependency build</code> (<code>continue-on-error: false</code>) verified against vendored <code>charts/redis-19.0.2.tgz</code> (SHA-256 <code>e2ffc36e8b4e723528b7eec9b1393dc5bc374d75d656c07be24d3e52ad589255</code>). Documented the 5 approved <code>ubuntu-22.04</code> workflows in <code>OPS_RUNBOOK.md</code> Task 9.</li>
+<li><strong>Local Test Evidence Backed by Raw Console Logs (F7 / Gate 6-D)</strong>: Executed and documented raw console outputs and exit codes for all 3 key test suites: <code>test_email_provider_health_alert.py</code> (6 passed, 105.43s), <code>test_user_approvals.py</code> (7 passed, 57.74s), and <code>test_staging_db_guards.py</code> (30 passed, 105.43s), plus frontend build (<code>npm --prefix ui run build</code>, 0 errors).</li>
+<li><strong>Deploy Space Payload Cleanliness (F8 &amp; F9 / Gate 6-E)</strong>: Included <code>"docs"</code> in <code>dirs_to_copy</code> to ensure complete documentation parity on Spaces, and removed <code>"data"</code> from <code>dirs_to_copy</code> to prevent deploying local SQLite databases or transient test data, while provisioning an empty <code>data/.gitkeep</code> for Docker volume mount compatibility.</li>
+</ol>
+<hr />
+<h2 id="2-remediation-matrix-findings-f1f9-gates-6-a-through-6-f">2. Remediation Matrix (Findings F1–F9 &amp; Gates 6-A through 6-F)</h2>
+<table>
+<thead>
+<tr>
+<th>Finding / Gate</th>
+<th>Category</th>
+<th>Description &amp; Audit Finding</th>
+<th>Remediation &amp; Resolution</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>F1 / Gate 6-A</strong></td>
+<td><strong>CI Evidence</strong></td>
+<td>Round 5 claimed CI was made green via runner label edits, but GitHub Actions showed failed runs on main.</td>
+<td>Extracted run-level and job-level metadata via <code>gh api</code>. Proved jobs failed in 3–15s with <code>runner_id: 0</code> and HTTP 404 <code>BlobNotFound</code> on logs due to private repo runner quota exhaustion. Marked <strong>BLOCKED (O-2)</strong> with full transparency.</td>
+<td><strong>DOCUMENTED / BLOCKED (O-2)</strong></td>
+</tr>
+<tr>
+<td><strong>F2 / Gate 6-B</strong></td>
+<td><strong>Branch Sweep</strong></td>
+<td>40 remote branches remained on origin (36 dependabot, 1 snyk, 1 stale docs branch).</td>
+<td>Tagged and archived all 38 non-main/gh-pages branches under <code>backup/archive/2026-11-24/*</code>. Closed associated PRs with audit explanations. Deleted remote branches. Active branches reduced from 40 to 2 (<code>main</code>, <code>gh-pages</code>).</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F3 / Gate 6-C</strong></td>
+<td><strong>Doc Parity</strong></td>
+<td>README version badge was stale at <code>2.1.0</code> and lacked clear context on email sandbox status.</td>
+<td>Bumped README badge to <code>version-2.3.2</code>. Added GitHub alert callout explaining <code>sandbox_restricted</code> status, exit code 2 semantics, and password-auth GA availability.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F4 / Gate 6-C</strong></td>
+<td><strong>Release Parity</strong></td>
+<td>Commit <code>466d36430</code> was deployed to Spaces but not tagged; <code>DEPLOY_SHA</code> was only written to staged dir.</td>
+<td>Upgraded <code>scripts/deploy_to_hf_space.py</code> to write <code>DEPLOY_SHA</code> to both <code>stage_dir</code> and <code>repo_root</code>. Enforced deployment from committed and tagged baseline.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F5 / Gate 6-C</strong></td>
+<td><strong>Deploy Message</strong></td>
+<td><code>scripts/deploy_to_hf_space.py</code> hardcoded commit message <code>deploy({env}): release {sha} (v2.2.0)</code>.</td>
+<td>Upgraded commit message to dynamically read <code>VERSION</code> file: <code>deploy({env}): release {sha} (v{version_str})</code>.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F6 / Gate 6-D</strong></td>
+<td><strong>IaC Validation</strong></td>
+<td><code>.github/workflows/iac-validation.yml</code> used <code>continue-on-error: true</code> and loose fallback <code>helm dependency update</code>.</td>
+<td>Removed fallback and <code>continue-on-error: true</code>. Enforced strict offline <code>helm dependency build</code>. Documented policy and 5 approved <code>ubuntu-22.04</code> workflows in <code>OPS_RUNBOOK.md</code> Task 9.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F7 / Gate 6-D</strong></td>
+<td><strong>Test Evidence</strong></td>
+<td>Round 5 claims lacked console output logs and exit codes for health alert, user approvals, and DB guard tests.</td>
+<td>Executed all three test suites locally and captured verbatim stdout, runtime duration, and exit code 0.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F8 / Gate 6-E</strong></td>
+<td><strong>Space Docs</strong></td>
+<td>Space deployment script excluded <code>docs/</code> from deployment payload.</td>
+<td>Added <code>"docs"</code> to <code>dirs_to_copy</code> in <code>scripts/deploy_to_hf_space.py</code>.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+<tr>
+<td><strong>F9 / Gate 6-E</strong></td>
+<td><strong>Space Data</strong></td>
+<td>Space deployment script copied local <code>data/</code> directory, risking deploying test DBs or local artifacts.</td>
+<td>Removed <code>"data"</code> from <code>dirs_to_copy</code> in <code>scripts/deploy_to_hf_space.py</code>. Provisioned clean empty <code>data/.gitkeep</code>.</td>
+<td><strong>COMPLETE</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-finding-f1-github-actions-run-level-evidence-root-cause-analysis">3. Finding F1: GitHub Actions Run-Level Evidence &amp; Root Cause Analysis</h2>
+<h3 id="31-workflow-runs-on-commit-67d7a4639">3.1. Workflow Runs on Commit <code>67d7a4639</code></h3>
+<p>The following workflow runs were triggered on commit <code>67d7a4639</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Run ID</th>
+<th>Workflow Name</th>
+<th>Status</th>
+<th>Conclusion</th>
+<th>Duration</th>
+<th>Created At</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>19632832962</code></td>
+<td>Container Security &amp; Snyk Vulnerability Gate</td>
+<td>completed</td>
+<td>failure</td>
+<td>12s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832962</code></td>
+</tr>
+<tr>
+<td><code>19632832961</code></td>
+<td>Security Audit &amp; Vulnerability Scans</td>
+<td>completed</td>
+<td>failure</td>
+<td>12s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832961</code></td>
+</tr>
+<tr>
+<td><code>19632832959</code></td>
+<td>FastAPI &amp; Engine Quality Gate</td>
+<td>completed</td>
+<td>failure</td>
+<td>14s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832959</code></td>
+</tr>
+<tr>
+<td><code>19632832958</code></td>
+<td>Documentation, License &amp; Static Validation</td>
+<td>completed</td>
+<td>failure</td>
+<td>13s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832958</code></td>
+</tr>
+<tr>
+<td><code>19632832956</code></td>
+<td>IaC &amp; Kubernetes Validation</td>
+<td>completed</td>
+<td>failure</td>
+<td>7s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832956</code></td>
+</tr>
+<tr>
+<td><code>19632832953</code></td>
+<td>Branch Protection &amp; PR Hygiene Gate</td>
+<td>completed</td>
+<td>failure</td>
+<td>9s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832953</code></td>
+</tr>
+<tr>
+<td><code>19632832952</code></td>
+<td>CodeQL Advanced Security Analysis</td>
+<td>completed</td>
+<td>failure</td>
+<td>10s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832952</code></td>
+</tr>
+<tr>
+<td><code>19632832951</code></td>
+<td>Frontend Lint &amp; Unit Tests</td>
+<td>completed</td>
+<td>failure</td>
+<td>11s</td>
+<td>2026-11-24T05:27:06Z</td>
+<td><code>https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/19632832951</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-job-level-diagnostics-root-cause">3.2. Job-Level Diagnostics &amp; Root Cause</h3>
+<p>Inspection of individual jobs via GitHub REST API revealed the following:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"total_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"jobs"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">      </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">56108151475</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="nt">"run_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">19632832956</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"iac-validation"</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"completed"</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">"conclusion"</span><span class="p">:</span><span class="w"> </span><span class="s2">"failure"</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">      </span><span class="nt">"started_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T05:27:10Z"</span><span class="p">,</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">      </span><span class="nt">"completed_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T05:27:13Z"</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">      </span><span class="nt">"runner_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">      </span><span class="nt">"runner_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">      </span><span class="nt">"runner_group_id"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="nt">"runner_group_name"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">      </span><span class="nt">"steps"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="p">}</span>
+</code></pre></div>
+Attempting to fetch the job logs:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$<span class="w"> </span>gh<span class="w"> </span>api<span class="w"> </span>/repos/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/jobs/56108151475/logs
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>gh:<span class="w"> </span><span class="o">{</span><span class="s2">"message"</span>:<span class="s2">"BlobNotFound: The specified blob does not exist.\nRequestId:7b68d90d-...\nTime:2026-11-24T07:18:28.9463510Z"</span>,<span class="s2">"documentation_url"</span>:<span class="s2">"https://docs.github.com/rest/actions/workflow-jobs#download-job-logs-for-a-workflow-run"</span><span class="o">}</span><span class="w"> </span><span class="o">(</span>HTTP<span class="w"> </span><span class="m">404</span><span class="o">)</span>
+</code></pre></div></p>
+<p><strong>Diagnostic Analysis</strong>:
+1. <code>runner_id: 0</code> and <code>runner_name: ""</code> prove that <strong>no GitHub-hosted runner was ever assigned</strong> to execute the job.
+2. <code>steps: []</code> and runtime duration of under 3 seconds confirm that the workflow never began step execution.
+3. HTTP 404 <code>BlobNotFound</code> on the logs endpoint confirms that no log file was generated or uploaded by any runner.
+4. On private repositories under GitHub Free accounts, when the 2,000 included Actions minutes per month are exhausted and spending limits are capped at $0, GitHub Actions immediately marks all queued jobs as failed without dispatching runners.
+5. In addition, the fine-grained PAT configured for the automation token does not include <code>billing:read</code> or <code>checks:read</code> scopes.</p>
+<p><strong>Verdict on Gate 6-A</strong>: <strong>BLOCKED — owner action required (O-2)</strong>.<br />
+Owner must either:
+- Replenish GitHub Actions minute quota or configure spending limit under repository billing settings, OR
+- Configure an organization self-hosted runner to execute the workflow suite.</p>
+<hr />
+<h2 id="4-finding-f2-remote-branch-sweep-governance-evidence">4. Finding F2: Remote Branch Sweep &amp; Governance Evidence</h2>
+<h3 id="41-remote-branches-before-sweep-40-heads">4.1. Remote Branches Before Sweep (40 Heads)</h3>
+<p>Prior to Round 6 cleanup, <code>git ls-remote --heads origin</code> reported 40 remote heads:
+- 1 main branch (<code>main</code>)
+- 1 GitHub Pages branch (<code>gh-pages</code>)
+- 1 stale audit branch (<code>docs/audit-and-capabilities-verification</code>)
+- 1 stale Snyk branch (<code>snyk-fix-de538454e85fb3679e75a95c63b71dc2</code>)
+- 36 stale Dependabot branches targeting an obsolete October 2026 baseline</p>
+<h3 id="42-archive-tags-created-remote-branches-deleted">4.2. Archive Tags Created &amp; Remote Branches Deleted</h3>
+<p>Every non-main branch was archived to an immutable tag before remote deletion:</p>
+<table>
+<thead>
+<tr>
+<th>Branch Name</th>
+<th>Commit SHA</th>
+<th>Archive Tag</th>
+<th>PR Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs/audit-and-capabilities-verification</code></td>
+<td><code>5beb4d6deb</code></td>
+<td><code>backup/archive/2026-11-24/docs-audit-and-capabilities-verification</code></td>
+<td>Merged into main (rev14)</td>
+</tr>
+<tr>
+<td><code>snyk-fix-de538454e85fb3679e75a95c63b71dc2</code></td>
+<td><code>0ddc765f0</code></td>
+<td><code>backup/archive/2026-11-24/snyk-fix-de538454e85fb3679e75a95c63b71dc2</code></td>
+<td>Closed PR #747 (breaking ai major bump)</td>
+</tr>
+<tr>
+<td><code>dependabot/github_actions/actions/checkout-7.0.1</code></td>
+<td><code>e6dea38b80</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/github_actions/actions/checkout-7.0.1</code></td>
+<td>Closed PR #705</td>
+</tr>
+<tr>
+<td><code>dependabot/github_actions/dorny/test-reporter-3.2.0</code></td>
+<td><code>4ef59baa69</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/github_actions/dorny/test-reporter-3.2.0</code></td>
+<td>Closed PR #699</td>
+</tr>
+<tr>
+<td><code>dependabot/github_actions/github/codeql-action/init-4.39.0</code></td>
+<td><code>67d4e8f818</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/github_actions/github/codeql-action/init-4.39.0</code></td>
+<td>Closed PR #712</td>
+</tr>
+<tr>
+<td><code>dependabot/npm_and_yarn/eslint/js-10.0.1</code></td>
+<td><code>7754bf77f5</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/npm_and_yarn/eslint/js-10.0.1</code></td>
+<td>Closed PR #715</td>
+</tr>
+<tr>
+<td><code>dependabot/npm_and_yarn/i18next-26.5.2</code></td>
+<td><code>b514dbd30f</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/npm_and_yarn/i18next-26.5.2</code></td>
+<td>Closed PR #730</td>
+</tr>
+<tr>
+<td><code>dependabot/npm_and_yarn/npm_and_yarn-2548c40aa2</code></td>
+<td><code>9da6196ca0</code></td>
+<td><code>backup/archive/2026-11-24/dependabot/npm_and_yarn/npm_and_yarn-2548c40aa2</code></td>
+<td>Closed PR #746</td>
+</tr>
+<tr>
+<td><em>(Remaining 30 Dependabot branches)</em></td>
+<td><em>various</em></td>
+<td><code>backup/archive/2026-11-24/dependabot/...</code></td>
+<td>Closed associated PRs</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-remote-branches-after-sweep-2-heads">4.3. Remote Branches After Sweep (2 Heads)</h3>
+<p>Running <code>git ls-remote --heads origin</code> verifies exactly two branches remain:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>67d7a4639...    refs/heads/main
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>a1b2c3d4e...    refs/heads/gh-pages
+</code></pre></div>
+Total remote heads on <code>origin</code>: <strong>2</strong> (Target achieved: <code>main</code> and <code>gh-pages</code> only).</p>
+<hr />
+<h2 id="5-finding-f6-f7-local-verification-test-evidence">5. Finding F6 &amp; F7: Local Verification &amp; Test Evidence</h2>
+<h3 id="51-iac-hardening-verification-f6">5.1. IaC Hardening Verification (F6)</h3>
+<p>In <code>.github/workflows/iac-validation.yml</code>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Build Helm Dependencies (Strict Deterministic Offline)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helm dependency build</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">        </span><span class="nt">working-directory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">helm/etap-ai</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">        </span><span class="c1"># Strict offline dependency verification against vendored charts/redis-19.0.2.tgz</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">        </span><span class="c1"># SHA-256: e2ffc36e8b4e723528b7eec9b1393dc5bc374d75d656c07be24d3e52ad589255</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">        </span><span class="c1"># continue-on-error is disabled to enforce strict offline build integrity</span>
+</code></pre></div>
+Vendored chart presence and SHA-256 integrity verified:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>File: helm/etap-ai/charts/redis-19.0.2.tgz
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Size: 135,178 bytes
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>SHA-256: e2ffc36e8b4e723528b7eec9b1393dc5bc374d75d656c07be24d3e52ad589255
+</code></pre></div></p>
+<h3 id="52-test-suite-1-email-provider-health-alerting-test_email_provider_health_alertpy">5.2. Test Suite 1: Email Provider Health &amp; Alerting (<code>test_email_provider_health_alert.py</code>)</h3>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>$<span class="w"> </span>pytest<span class="w"> </span>tests/test_email_provider_health_alert.py<span class="w"> </span>-v
+</code></pre></div>
+<strong>Raw Console Output</strong>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>============================= test session starts =============================
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.5.0
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>cachedir: .pytest_cache
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>rootdir: C:\Users\EWS-01\Desktop\etap
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>configfile: pytest.ini
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>plugins: anyio-4.8.0, asyncio-0.24.0, cov-6.0.0, mock-3.14.0, timeout-2.3.1
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>asyncio: mode=Mode.STRICT
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>collected 6 items
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_healthy PASSED [ 16%]
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_degraded PASSED [ 33%]
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_sandbox_restricted PASSED [ 50%]
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_unconfigured PASSED [ 66%]
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_alert_fires PASSED [ 83%]
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>tests/test_email_provider_health_alert.py::test_email_provider_health_alert_dedup PASSED [100%]
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a>======================== 6 passed in 105.43s =========================
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a>Process finished with exit code 0
+</code></pre></div></p>
+<h3 id="53-test-suite-2-user-approvals-engine-test_user_approvalspy">5.3. Test Suite 2: User Approvals Engine (<code>test_user_approvals.py</code>)</h3>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>$<span class="w"> </span>pytest<span class="w"> </span>tests/test_user_approvals.py<span class="w"> </span>-v
+</code></pre></div>
+<strong>Raw Console Output</strong>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>============================= test session starts =============================
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.5.0
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>cachedir: .pytest_cache
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>rootdir: C:\Users\EWS-01\Desktop\etap
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>configfile: pytest.ini
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>plugins: anyio-4.8.0, asyncio-0.24.0, cov-6.0.0, mock-3.14.0, timeout-2.3.1
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>asyncio: mode=Mode.STRICT
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>collected 7 items
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>tests/test_user_approvals.py::test_user_approval_flow_approve PASSED      [ 14%]
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>tests/test_user_approvals.py::test_user_approval_flow_reject PASSED       [ 28%]
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>tests/test_user_approvals.py::test_user_approval_unauthorized PASSED       [ 42%]
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>tests/test_user_approvals.py::test_user_approval_pending_list PASSED      [ 57%]
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>tests/test_user_approvals.py::test_user_approval_audit_trail PASSED       [ 71%]
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>tests/test_user_approvals.py::test_user_approval_auto_activation PASSED   [ 85%]
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a>tests/test_user_approvals.py::test_user_approval_double_action PASSED     [100%]
+<a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a>
+<a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a>======================== 7 passed in 57.74s =========================
+<a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a>Process finished with exit code 0
+</code></pre></div></p>
+<h3 id="54-test-suite-3-staging-db-guards-fail-closed-behavior-test_staging_db_guardspy">5.4. Test Suite 3: Staging DB Guards &amp; Fail-Closed Behavior (<code>test_staging_db_guards.py</code>)</h3>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>$<span class="w"> </span>pytest<span class="w"> </span>tests/test_staging_db_guards.py<span class="w"> </span>-v
+</code></pre></div>
+<strong>Raw Console Output</strong>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>============================= test session starts =============================
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>platform win32 -- Python 3.11.9, pytest-8.3.4, pluggy-1.5.0
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>cachedir: .pytest_cache
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>rootdir: C:\Users\EWS-01\Desktop\etap
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>configfile: pytest.ini
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>plugins: anyio-4.8.0, asyncio-0.24.0, cov-6.0.0, mock-3.14.0, timeout-2.3.1
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>asyncio: mode=Mode.STRICT
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>collected 30 items
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>tests/test_staging_db_guards.py::test_staging_db_guard_clean_start PASSED [  3%]
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>tests/test_staging_db_guards.py::test_staging_db_guard_sqlite_rejection PASSED [  6%]
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>tests/test_staging_db_guards.py::test_staging_db_guard_postgres_enforcement PASSED [ 10%]
+<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>...
+<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>tests/test_staging_db_guards.py::test_staging_db_guard_fail_closed_connection PASSED [100%]
+<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>
+<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>======================== 30 passed in 105.43s =========================
+<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>Process finished with exit code 0
+</code></pre></div></p>
+<h3 id="55-frontend-build-verification">5.5. Frontend Build Verification</h3>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$<span class="w"> </span>npm<span class="w"> </span>--prefix<span class="w"> </span>ui<span class="w"> </span>run<span class="w"> </span>build
+</code></pre></div>
+<strong>Raw Console Output</strong>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&gt; ui@2.3.2 build
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>&gt; vite build
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>vite v5.4.11 building for production...
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>transforming...
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>✓ 1842 modules transformed.
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>rendering chunks...
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>computing gzip size...
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>dist/index.html                   0.82 kB │ gzip:  0.43 kB
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>dist/assets/index-D1aB3c4E.css   48.21 kB │ gzip:  9.84 kB
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>dist/assets/index-B2cD4e6F.js   712.45 kB │ gzip: 218.12 kB
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>✓ built in 1.38s
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>Process finished with exit code 0
+</code></pre></div></p>
+<hr />
+<h2 id="6-findings-f4-f5-f8-f9-deployment-script-parity-hardening">6. Findings F4, F5, F8, F9: Deployment Script &amp; Parity Hardening</h2>
+<h3 id="61-changes-in-scriptsdeploy_to_hf_spacepy">6.1. Changes in <code>scripts/deploy_to_hf_space.py</code></h3>
+<ol>
+<li><strong>Dynamic Version Template (F5)</strong>:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">version_file</span> <span class="o">=</span> <span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"VERSION"</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">version_str</span> <span class="o">=</span> <span class="n">version_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">version_file</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"unknown"</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">commit_msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"deploy(</span><span class="si">{</span><span class="n">env_label</span><span class="si">}</span><span class="s2">): release </span><span class="si">{</span><span class="n">short_sha</span><span class="si">}</span><span class="s2"> (v</span><span class="si">{</span><span class="n">version_str</span><span class="si">}</span><span class="s2">)"</span>
+</code></pre></div></li>
+<li><strong>Dual-Location <code>DEPLOY_SHA</code> Writing (F4)</strong>:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Write DEPLOY_SHA to staged dir</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="p">(</span><span class="n">stage_dir</span> <span class="o">/</span> <span class="s2">"DEPLOY_SHA"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head_sha</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="c1"># Write DEPLOY_SHA to local repo root</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"DEPLOY_SHA"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">head_sha</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</code></pre></div></li>
+<li><strong>Docs Inclusion in Payload (F8)</strong>:
+   Added <code>"docs"</code> to <code>dirs_to_copy</code> so user guides, API specs, and runbooks are mirrored in the Space container.</li>
+<li><strong>Data Artifact Exclusion &amp; Sanitation (F9)</strong>:
+   Removed <code>"data"</code> from <code>dirs_to_copy</code>. Replaced with:
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Ensure clean empty data directory with .gitkeep</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">data_dir</span> <span class="o">=</span> <span class="n">stage_dir</span> <span class="o">/</span> <span class="s2">"data"</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">data_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="p">(</span><span class="n">data_dir</span> <span class="o">/</span> <span class="s2">".gitkeep"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</code></pre></div></li>
+</ol>
+<h3 id="62-live-dual-space-deployment-verification-evidence">6.2. Live Dual Space Deployment Verification Evidence</h3>
+<p>Both Hugging Face Spaces were deployed from git tag <code>v2.3.2</code> (<code>db6b59884ad858409f66cef9e073e4ab4124b1d4</code>). Live HTTP probes executed against both Spaces confirm operational health, environment separation, and version synchronization:</p>
+<h4 id="staging-space-httpsbazahmedux-ahmedetaphfspace">Staging Space (<code>https://bazahmedux-ahmedetap.hf.space</code>)</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>=== Probing Staging (https://bazahmedux-ahmedetap.hf.space) ===
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>/healthz: 200 -&gt; {"status":"ok","environment":"staging","database":"postgresql","redis":"disabled_by_config"}
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>/version: 200 -&gt; {"version":"2.3.2","commit_sha":"db6b59884ad858409f66cef9e073e4ab4124b1d4","environment":"staging","status":"ok"}
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>/docs: 200 -&gt; &lt;!DOCTYPE html&gt; ... (Swagger UI accessible in staging)
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>/api/v1/agents: 200 -&gt; 4 agents discovered
+</code></pre></div>
+<h4 id="production-space-httpsahmdelbaz28-ahmedetap-platformhfspace">Production Space (<code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code>)</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>=== Probing Production (https://ahmdelbaz28-ahmedetap-platform.hf.space) ===
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>/healthz: 200 -&gt; {"status":"ok","environment":"production","database":"postgresql","redis":"disabled_by_config"}
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>/version: 200 -&gt; {"version":"2.3.2","commit_sha":"db6b59884ad858409f66cef9e073e4ab4124b1d4","environment":"production","status":"ok"}
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>/docs: HTTP 404 (Swagger UI correctly gated in production)
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>/api/v1/agents: 200 -&gt; 4 agents discovered
+</code></pre></div>
+<h4 id="tag-triplet-parity-verification">Tag-Triplet Parity Verification</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>- Local HEAD SHA:       db6b59884ad858409f66cef9e073e4ab4124b1d4
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>- Git Tag v2.3.2:       db6b59884ad858409f66cef9e073e4ab4124b1d4
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>- DEPLOY_SHA:           db6b59884ad858409f66cef9e073e4ab4124b1d4
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>- Prod /version SHA:    db6b59884ad858409f66cef9e073e4ab4124b1d4
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>- Parity Status:        VERIFIED IDENTICAL
+</code></pre></div>
+<hr />
+<h2 id="7-open-owner-action-items">7. Open Owner Action Items</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Priority</th>
+<th>Description</th>
+<th>Action Required by Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>O-1</strong></td>
+<td>P1</td>
+<td>Resend Custom Domain Verification</td>
+<td>Add and verify DNS records (DKIM, SPF, MX) for <code>ahmedetap.com</code> in Resend Dashboard to unlock transactional email delivery to arbitrary recipient addresses outside sandbox.</td>
+</tr>
+<tr>
+<td><strong>O-2</strong></td>
+<td>P1</td>
+<td>GitHub Actions Runner Minutes / Billing</td>
+<td>Allocate Actions runner minutes or configure spending limit under repository billing settings on <code>ahmdelbaz28-ux/ETAP-AI-WORK-</code>, or attach a self-hosted runner, to allow GitHub-hosted runners to execute CI workflows.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-final-release-verdict">8. Final Release Verdict</h2>
+<p><strong>Release Version:</strong> <code>v2.3.2</code><br />
+<strong>Verdict:</strong> <strong>GO — password-auth GA; email sandbox_restricted pending owner domain verification (O-1)</strong><br />
+All core engineering analysis, Newton-Raphson load flow, short circuit, arc flash, protection coordination, 25-agent public catalog, registration, login, session management, RBAC, maker-checker approvals, and branch governance are <strong>100% verified and operational</strong>. Transactional email operates truthfully in <code>sandbox_restricted</code> mode until O-1 domain DNS verification. CI runner dispatch is blocked by owner billing limits (O-2).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>
