@@ -20,6 +20,7 @@ import { getAuthToken } from "../../lib/tokenStorage";
 import {
   sanitizeTranscriptWithServer,
   useVoiceControl,
+  VOICE_MAX_DURATION_SECONDS,
   type ElectricalVoiceCommand,
 } from "../../hooks/useVoiceControl";
 import { shouldBypassEmergencyConfirm } from "../../lib/voicePreferences";
@@ -51,6 +52,7 @@ interface MessageInputProps {
   readonly placeholder?: string;
   readonly className?: string;
   readonly attachmentsEnabled?: boolean;
+  readonly onOpenApprovalsDrawer?: () => void;
 }
 
 export function MessageInput({
@@ -59,6 +61,7 @@ export function MessageInput({
   placeholder,
   className,
   attachmentsEnabled = false,
+  onOpenApprovalsDrawer,
 }: MessageInputProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -101,6 +104,7 @@ export function MessageInput({
     isRecording,
     isSupported,
     isMediaRecorderSupported,
+    transcript,
     interimTranscript,
     ambiguousSuggestions,
     lastError,
@@ -108,6 +112,7 @@ export function MessageInput({
     asrStatus,
     serverAsrEnabled,
     isTranscribing,
+    remainingSeconds,
     startListening,
     stopListening,
     startRecording,
@@ -117,7 +122,7 @@ export function MessageInput({
     clearTranscript,
   } = useVoiceControl({
     onTranscript: (finalText) => {
-      setDraft((prev) => (prev ? `${prev} ${finalText}` : finalText));
+      setDraft((prev) => (prev ? `${ prev } ${ finalText }` : finalText));
       void sanitizeTranscriptWithServer(finalText).then((sanitized) => {
         if (sanitized && sanitized !== finalText) {
           setDraft((prev) => prev.replace(finalText, sanitized));
@@ -142,10 +147,10 @@ export function MessageInput({
         }
       } else {
         toast.info(
-          `${t("voiceInput.commandRecognized", {
+          `${ t("voiceInput.commandRecognized", {
             cmd: cmd.commandText,
-            defaultValue: `Command detected: ${cmd.commandText}`,
-          })} (${cmd.description})`,
+            defaultValue: `Command detected: ${ cmd.commandText }`,
+          }) } (${ cmd.description })`,
         );
         setDraft(cmd.commandText + " ");
       }
@@ -159,9 +164,21 @@ export function MessageInput({
     isRecording ||
     (!isListening &&
       lastError !== null &&
-      ["not-supported", "network", "audio-capture", "not-allowed", "permission-denied", "service-not-allowed"].includes(
-        lastError,
-      ));
+      [
+        "not-supported",
+        "network",
+        "audio-capture",
+        "not-allowed",
+        "permission-denied",
+        "service-not-allowed",
+        "timeout",
+        "no-speech",
+      ].includes(lastError));
+
+  const formatVoiceCountdown = (sec: number | null) => {
+    const val = Math.max(0, sec ?? VOICE_MAX_DURATION_SECONDS);
+    return `00:${String(val).padStart(2, "0")}`;
+  };
 
   useEffect(() => {
     if (showVoiceFallback && asrStatus === "unknown") {
@@ -179,15 +196,15 @@ export function MessageInput({
       if (sid) formData.append("session_id", sid);
 
       const token = getAuthToken();
-      const res = await fetch(`${API_BASE_URL}/api/v1/import/preview`, {
+      const res = await fetch(`${ API_BASE_URL }/api/v1/import/preview`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token ? { Authorization: `Bearer ${ token }` } : {},
         body: formData,
       });
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => null);
-        setPreviewError(errJson?.detail || `Preview failed: ${res.statusText}`);
+        setPreviewError(errJson?.detail || `Preview failed: ${ res.statusText }`);
         return;
       }
 
@@ -281,19 +298,20 @@ export function MessageInput({
       try {
         let payloadText = trimmed;
         if (selectedFile) {
-          const prefix = trimmed ? `${trimmed} ` : "";
-          payloadText = `${prefix}[Attached: ${selectedFile.name}]`;
+          const prefix = trimmed ? `${ trimmed } ` : "";
+          payloadText = `${ prefix }[Attached: ${ selectedFile.name }]`;
         }
         const ok = await sendFn(payloadText);
         if (ok) {
           setDraft("");
+          clearTranscript();
           removeFile();
         }
       } finally {
         setSending(false);
       }
     },
-    [busy, trimmed, selectedFile, onSend, storeSend, removeFile],
+    [busy, trimmed, selectedFile, onSend, storeSend, clearTranscript, removeFile],
   );
 
   return (
@@ -305,11 +323,11 @@ export function MessageInput({
           <div className="flex items-center gap-2 truncate">
             <FileText className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span className="font-medium truncate">{selectedFile.name}</span>
-            <span className="text-[10px] text-[var(--text-tertiary)] shrink-0">
+            <span className="text-xs text-[var(--text-tertiary)] shrink-0">
               ({(selectedFile.size / 1024).toFixed(1)} KB)
             </span>
             {previewLoading && (
-              <span className="text-[10px] text-brand-400 animate-pulse ml-2 font-medium">
+              <span className="text-xs text-brand-400 animate-pulse ms-2 font-medium">
                 Generating dry-run preview…
               </span>
             )}
@@ -317,10 +335,10 @@ export function MessageInput({
           <button
             type="button"
             onClick={removeFile}
-            className="p-1 hover:text-[var(--text-primary)] rounded"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:text-[var(--text-primary)] rounded cursor-pointer"
             aria-label="Remove attached file"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -331,10 +349,10 @@ export function MessageInput({
           className="p-3 border-b border-[var(--border-primary)] bg-[var(--bg-elevated)]"
           data-testid="import-preview-action-card"
         >
-          <Card padding="sm" data-testid={`action-card-${preview.preview_id}`}>
+          <Card padding="sm" data-testid={`action-card-${ preview.preview_id }`}>
             <CardHeader
               title="Action proposed · data_import"
-              subtitle={`File: ${preview.filename} (${preview.format.toUpperCase()})`}
+              subtitle={`File: ${ preview.filename } (${ preview.format.toUpperCase() })`}
               icon={<Wrench className="w-4 h-4 text-indigo-400" />}
               action={
                 <Badge variant={riskVariant(preview.risk_level)}>
@@ -444,31 +462,60 @@ export function MessageInput({
 
       {approvals.length > 0 && !isEmergencyStopped && (
         <div
-          className="flex items-center justify-between px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-300"
+          className="flex items-center justify-between gap-2 px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-300"
           data-testid="pending-approvals-bar"
+          aria-live="polite"
         >
-          <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const firstId = approvals[0]?.id;
+              const target = firstId ? document.getElementById(`inline-approval-${ firstId }`) : null;
+              if (target) {
+                target.scrollIntoView({ behavior: "smooth", block: "center" });
+              } else {
+                onOpenApprovalsDrawer?.();
+              }
+            }}
+            className="flex items-center gap-1.5 min-h-[44px] text-start hover:underline cursor-pointer"
+            data-testid="focus-inline-approval-btn"
+          >
             <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span>
-              Pending Approvals: <strong>{approvals.length}</strong> action(s) awaiting review
+              {t("chat.pendingApprovalsCount", "{{count}} approval(s) awaiting review", {
+                count: approvals.length,
+              })}
             </span>
+          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {autoApprove.enabled && (
+              <Badge variant="success" size="sm" data-testid="auto-approve-badge">
+                {t("chat.autoApproveBadgeActive", "Auto-Approve (Read Only)")}
+              </Badge>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenApprovalsDrawer?.()}
+              className="px-2.5 py-1 min-h-[44px] rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-200 font-medium cursor-pointer"
+              data-testid="view-all-approvals-btn"
+            >
+              {t("chat.viewAll", "View All")}
+            </button>
           </div>
-          {autoApprove.enabled && (
-            <Badge variant="success" size="sm" data-testid="auto-approve-badge">
-              Auto-Approve Active
-            </Badge>
-          )}
         </div>
       )}
 
       {autoApprove.enabled && approvals.length === 0 && !isEmergencyStopped && (
         <div
-          className="flex items-center justify-end px-3 py-0.5 bg-[var(--bg-muted)] border-b border-[var(--border-primary)] text-[10px] text-emerald-400"
+          className="flex items-center justify-end px-3 py-1 bg-[var(--bg-muted)] border-b border-[var(--border-primary)] text-xs text-emerald-400"
           data-testid="auto-approve-status"
         >
           <span className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-            {" "}Auto-Approve Enabled (Low-Risk)
+            {t(
+              "chat.autoApproveStatusLine",
+              "Auto-Approve enabled (Read/Advisory only — Control requires confirmation)",
+            )}
           </span>
         </div>
       )}
@@ -487,7 +534,7 @@ export function MessageInput({
               className="px-3 pt-2 pb-1 border-b border-[var(--border-primary)] bg-[var(--bg-elevated)]"
               data-testid="command-suggestions"
             >
-              <div className="text-[10px] font-mono text-[var(--text-tertiary)] mb-1.5 flex justify-between items-center">
+              <div className="text-xs font-mono text-[var(--text-tertiary)] mb-1.5 flex justify-between items-center">
                 <span className="text-brand-400 font-semibold uppercase">⚡ Engineering Commands</span>
                 <span>Click or Press <kbd className="px-1 py-0.5 bg-[var(--bg-hover)] rounded border border-[var(--border-primary)] text-[var(--text-primary)]">Tab ⇥</kbd></span>
               </div>
@@ -500,11 +547,11 @@ export function MessageInput({
                       setDraft(item.cmd + " ");
                       textareaRef.current?.focus();
                     }}
-                    className="px-2 py-1 rounded bg-[var(--bg-hover)] hover:bg-brand-600/30 hover:border-brand-500/50 border border-[var(--border-primary)] text-left text-xs transition-colors flex items-center gap-1.5 group cursor-pointer"
-                    data-testid={`cmd-suggestion-${idx}`}
+                    className="px-2.5 py-1.5 min-h-[44px] rounded bg-[var(--bg-hover)] hover:bg-brand-600/30 hover:border-brand-500/50 border border-[var(--border-primary)] text-start text-xs transition-colors flex items-center gap-1.5 group cursor-pointer"
+                    data-testid={`cmd-suggestion-${ idx }`}
                   >
                     <span className="font-mono text-brand-400 font-semibold">{item.label}</span>
-                    <span className="text-[10px] text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]">({item.desc.split("(")[0].trim()})</span>
+                    <span className="text-xs text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]">({item.desc.split("(")[0].trim()})</span>
                   </button>
                 ))}
               </div>
@@ -518,25 +565,25 @@ export function MessageInput({
         data-testid="prompt-bar-chips"
       >
         <div className="flex items-center gap-2 overflow-x-auto py-0.5">
-          <span className="text-[10px] text-[var(--text-muted)] font-mono uppercase tracking-wider shrink-0">
-            Scope:
+          <span className="text-xs text-[var(--text-muted)] font-mono uppercase tracking-wider shrink-0">
+            {t("chat.scopeLabel", "Scope")}:
           </span>
           <button
             type="button"
             onClick={() => {
-              const scopeTag = projectId ? `@project:${projectId}` : "@project";
+              const scopeTag = projectId ? `@project:${ projectId }` : "@project";
               if (!draft.includes(scopeTag)) {
-                setDraft((prev) => (prev ? `${scopeTag} ${prev}` : `${scopeTag} `));
+                setDraft((prev) => (prev ? `${ scopeTag } ${ prev }` : `${ scopeTag } `));
               }
               textareaRef.current?.focus();
             }}
             title={
               projectId
-                ? `تضمين معرّف المشروع (${projectId}) في سياق الاستفسار`
+                ? `تضمين معرّف المشروع (${ projectId }) في سياق الاستفسار`
                 : "تضمين سياق المشروع في الرسالة (@project)"
             }
             className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono transition-all border cursor-pointer select-none",
+              "inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-full text-xs font-mono transition-all border cursor-pointer select-none",
               draft.includes("@project")
                 ? "bg-brand-500/20 text-brand-400 border-brand-500/40 shadow-sm"
                 : projectId
@@ -545,12 +592,12 @@ export function MessageInput({
             )}
             data-testid="prompt-chip-project"
           >
-            <FolderKanban className="w-3 h-3 shrink-0" />
-            <span>@project{projectId ? ` (${projectId})` : ""}</span>
+            <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+            <span>@project{projectId ? ` (${ projectId })` : ""}</span>
           </button>
         </div>
 
-        <div className="text-[10px] text-[var(--text-muted)] font-mono hidden sm:inline-block">
+        <div className="text-xs text-[var(--text-muted)] font-mono hidden sm:inline-block">
           AhmedETAP Chat-First v3.0
         </div>
       </div>
@@ -561,17 +608,17 @@ export function MessageInput({
           className="px-3 py-1.5 border-b border-[var(--border-primary)] bg-[var(--bg-elevated)] flex items-center gap-2"
           data-testid="mention-suggestions"
         >
-          <span className="text-[10px] font-mono text-[var(--text-tertiary)]">Mention context:</span>
+          <span className="text-xs font-mono text-[var(--text-tertiary)]">{t("chat.mentionContext", "Mention context")}:</span>
           <button
             type="button"
             onClick={() => {
-              const scopeTag = projectId ? `@project:${projectId}` : "@project";
-              setDraft((prev) => prev.replace(/@\w*$/, `${scopeTag} `));
+              const scopeTag = projectId ? `@project:${ projectId }` : "@project";
+              setDraft((prev) => prev.replace(/@\w*$/, `${ scopeTag } `));
               textareaRef.current?.focus();
             }}
-            className="px-2 py-0.5 rounded bg-[var(--bg-hover)] hover:bg-brand-600/30 hover:border-brand-500/50 border border-[var(--border-primary)] text-xs font-mono text-brand-400 transition-colors cursor-pointer"
+            className="px-3 py-1 min-h-[44px] rounded bg-[var(--bg-hover)] hover:bg-brand-600/30 hover:border-brand-500/50 border border-[var(--border-primary)] text-xs font-mono text-brand-400 transition-colors cursor-pointer"
           >
-            @{projectId ? `project:${projectId}` : "project"}
+            @{projectId ? `project:${ projectId }` : "project"}
           </button>
         </div>
       )}
@@ -587,10 +634,10 @@ export function MessageInput({
               key={sugg.type}
               type="button"
               onClick={() => {
-                setDraft(`${sugg.commandText} `);
+                setDraft(`${ sugg.commandText } `);
                 clearTranscript();
               }}
-              className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:border-brand-500 font-mono text-[11px] cursor-pointer"
+              className="px-2.5 py-1 min-h-[44px] rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:border-brand-500 font-mono text-xs cursor-pointer"
             >
               {sugg.commandText}
             </button>
@@ -609,6 +656,53 @@ export function MessageInput({
         }}
       />
 
+      {/* UX-19: Voice Draft Confirmation Preview */}
+      {transcript.trim().length > 0 && (
+        <div
+          className="mx-3 mb-1 px-3 py-2 rounded-md bg-brand-500/10 border border-brand-500/30 text-xs flex flex-wrap items-center justify-between gap-2"
+          data-testid="voice-draft-preview"
+        >
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <bdi
+              dir="ltr"
+              className="px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-300 font-mono text-xs shrink-0"
+            >
+              {activeLocale}
+            </bdi>
+            <span className="font-semibold text-[var(--text-primary)] shrink-0">
+              {t("voiceInput.draftPreviewTitle", "Voice Draft Preview")}:
+            </span>
+            <span className="truncate text-[var(--text-secondary)]">{transcript}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (isListening) stopListening();
+                clearTranscript();
+                textareaRef.current?.focus();
+              }}
+              className="min-h-[44px] px-3 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              data-testid="voice-draft-edit-btn"
+            >
+              {t("voiceInput.typeInstead", "Type instead")}
+            </button>
+            <button
+              type="button"
+              disabled={busy || !trimmed}
+              onClick={() => {
+                if (isListening) stopListening();
+                void submit();
+              }}
+              className="min-h-[44px] px-3 py-1 rounded bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              data-testid="voice-draft-send-btn"
+            >
+              {t("voiceInput.sendDraft", "Send")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Voice Recognition Interim Banner */}
       {isListening && (
         <div
@@ -622,10 +716,17 @@ export function MessageInput({
             </span>
             <span
               data-testid="voice-active-dialect"
-              className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono text-[10px] shrink-0"
+              className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono text-xs shrink-0"
             >
-              {activeLocale}
+              <bdi dir="ltr">{activeLocale}</bdi>
             </span>
+            <bdi
+              dir="ltr"
+              data-testid="voice-countdown-timer"
+              className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono text-xs font-semibold shrink-0"
+            >
+              {formatVoiceCountdown(remainingSeconds)}
+            </bdi>
             <span className="font-medium shrink-0">
               {t("voiceInput.listening", "Listening...")}
             </span>
@@ -636,7 +737,7 @@ export function MessageInput({
           <button
             type="button"
             onClick={stopListening}
-            className="text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-[11px] underline ml-2 shrink-0 cursor-pointer"
+            className="min-h-[44px] px-2 text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold text-xs underline ms-2 shrink-0 cursor-pointer"
           >
             {t("voiceInput.stop", "Stop voice input")}
           </button>
@@ -646,64 +747,86 @@ export function MessageInput({
       {/* V-07 MediaRecorder Fallback Banner (DEP-5 fail-closed by default; zero egress unless server ASR enabled) */}
       {showVoiceFallback && (
         <div
-          className="mx-3 mb-1 px-3 py-1.5 rounded-md bg-slate-500/10 border border-slate-500/30 text-xs text-[var(--text-secondary)] flex items-center justify-between gap-2"
+          className="mx-3 mb-1 px-3 py-1.5 rounded-md bg-slate-500/10 border border-slate-500/30 text-xs text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2"
           data-testid="voice-fallback-banner"
         >
-          <span className="truncate">
+          <span className="truncate min-w-0 flex-1">
             {isRecording
               ? t(
                   "voiceInput.recordingActive",
                   "Local microphone check active (audio stays strictly in browser)",
                 )
-              : asrStatus === "disabled"
+              : lastError === "timeout"
                 ? t(
-                    "voiceInput.serverAsrDisabled",
-                    "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                    "voiceInput.timeoutFallback",
+                    "Listening timed out (45s) — you can continue typing directly.",
                   )
-                : t(
-                    "voiceInput.fallbackHint",
-                    "Live speech recognition unavailable — you can run a local mic check (audio stays in browser) or type directly.",
-                  )}
-          </span>
-          {isMediaRecorderSupported && (
-            <button
-              type="button"
-              disabled={isTranscribing}
-              title={
-                asrStatus === "disabled"
+                : asrStatus === "disabled"
                   ? t(
                       "voiceInput.serverAsrDisabled",
                       "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
                     )
-                  : undefined
-              }
+                  : t(
+                      "voiceInput.fallbackHint",
+                      "Live speech recognition unavailable — you can run a local mic check (audio stays in browser) or type directly.",
+                    )}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
               onClick={() => {
-                if (isRecording) {
-                  if (serverAsrEnabled) {
-                    void stopRecordingAndTranscribe();
-                  } else {
-                    void stopRecording();
-                  }
-                } else {
-                  void startRecording();
-                }
+                clearTranscript();
+                textareaRef.current?.focus();
               }}
-              className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
-              data-testid="voice-fallback-record-btn"
+              className="px-2.5 py-1 min-h-[44px] rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              data-testid="voice-type-instead-btn"
             >
-              {isRecording
-                ? serverAsrEnabled
-                  ? t("voiceInput.stopAndTranscribeFallback", "Stop & Transcribe")
-                  : t("voiceInput.stopRecordingFallback", "Stop Local Check")
-                : serverAsrEnabled
-                  ? t("voiceInput.recordTranscribeFallback", "Record & Transcribe")
-                  : t("voiceInput.recordFallback", "Local Mic Check")}
+              {t("voiceInput.typeInstead", "Type instead")}
             </button>
-          )}
+            {isMediaRecorderSupported && (
+              <button
+                type="button"
+                disabled={isTranscribing}
+                title={
+                  asrStatus === "disabled"
+                    ? t(
+                        "voiceInput.serverAsrDisabled",
+                        "Server voice transcription disabled (AUDIO_TRANSCRIBE_ENABLED=false)",
+                      )
+                    : undefined
+                }
+                onClick={() => {
+                  if (isRecording) {
+                    if (serverAsrEnabled) {
+                      void stopRecordingAndTranscribe();
+                    } else {
+                      void stopRecording();
+                    }
+                  } else {
+                    void startRecording();
+                  }
+                }}
+                className="px-2.5 py-1 min-h-[44px] rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                data-testid="voice-fallback-record-btn"
+              >
+                {isRecording
+                  ? serverAsrEnabled
+                    ? t("voiceInput.stopAndTranscribeFallback", "Stop & Transcribe")
+                    : t("voiceInput.stopRecordingFallback", "Stop Local Check")
+                  : serverAsrEnabled
+                    ? t("voiceInput.recordTranscribeFallback", "Record & Transcribe")
+                    : t("voiceInput.recordFallback", "Local Mic Check")}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      <form onSubmit={submit} className="flex items-end gap-2 p-3" data-testid="message-input-form">
+      <form
+        onSubmit={submit}
+        className="flex items-end gap-2 p-2 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        data-testid="message-input-form"
+      >
         {attachmentsEnabled && (
           <>
             <input
@@ -722,7 +845,9 @@ export function MessageInput({
               icon={Upload}
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach power-system file"
+              className="min-w-[44px] min-h-[44px]"
+              aria-label={t("chat.attachFile", "Attach power-system file")}
+              title={t("chat.attachFile", "Attach power-system file")}
               data-testid="attach-file-btn"
             />
           </>
@@ -753,9 +878,9 @@ export function MessageInput({
           placeholder={
             isEmergencyStopped
               ? "Emergency stop active — all chat actions disabled"
-              : (placeholder ?? "Ask a power-system question or import a network model…")
+              : (placeholder ?? t("chat.askPlaceholder", "Ask a power-system question or import a network model…"))
           }
-          aria-label="Chat message"
+          aria-label={t("chat.chatMessageInput", "Chat message")}
           disabled={busy}
           className={cn(
             "flex-1 resize-none rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]",
@@ -783,7 +908,7 @@ export function MessageInput({
             }
           }}
           className={cn(
-            "shrink-0 transition-all",
+            "shrink-0 min-w-[44px] min-h-[44px] transition-all",
             isListening && "bg-amber-600 hover:bg-amber-700 text-white ring-2 ring-amber-400 ring-offset-1 animate-pulse border-amber-600"
           )}
           aria-label={isListening ? t("voiceInput.stop", "Stop voice input") : t("voiceInput.start", "Start voice input")}
@@ -796,9 +921,14 @@ export function MessageInput({
           loading={sending || storeStreaming}
           disabled={busy || (!trimmed && !selectedFile)}
           icon={Send}
-          aria-label="Send message"
+          className="min-w-[44px] min-h-[44px]"
+          aria-label={t("chat.sendMessage", "Send message")}
+          title={t("chat.sendMessage", "Send message")}
+          data-testid="send-message-btn"
         >
-          <span className="sr-only md:not-sr-only">{storeStreaming ? "Sending" : "Send"}</span>
+          <span className="sr-only md:not-sr-only">
+            {storeStreaming ? t("chat.sending", "Sending") : t("chat.send", "Send")}
+          </span>
         </Button>
       </form>
     </div>

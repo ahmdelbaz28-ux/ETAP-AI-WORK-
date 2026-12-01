@@ -9,9 +9,11 @@ import {
   Upload,
 } from "lucide-react";
 import { Suspense, lazy, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { API_BASE_URL } from "../../lib/api-config";
 import { getAuthToken } from "../../lib/tokenStorage";
 import { type ResultEntry, useChatStore } from "../../store/chatStore";
+import { formatTimestamp24 } from "../../utils/helpers";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card, CardHeader, CardSection } from "../ui/Card";
@@ -20,30 +22,15 @@ import {
   extractLoadingProfile,
   extractTccCurves,
   extractVoltageProfile,
+  resolveStudyStandard,
 } from "../viewer/payload";
 
 const LazyResultsCharts = lazy(() => import("../viewer/ResultsCharts"));
 
 export interface ResultCardProps {
   readonly result: ResultEntry;
+  readonly testIdPrefix?: string;
 }
-
-const VERIFIED_STANDARDS_MAP: Record<string, string> = {
-  load_flow: "IEEE 3002.7",
-  loadflow: "IEEE 3002.7",
-  short_circuit: "IEC 60909",
-  shortcircuit: "IEC 60909",
-  arc_flash: "Educational (Non-Compliant)",
-  arcflash: "Educational (Non-Compliant)",
-  protection: "IEC 60255",
-  protection_coordination: "IEC 60255",
-  coordination: "IEC 60255",
-  motor_starting: "IEEE 399",
-  harmonic: "IEEE 519",
-  harmonic_analysis: "IEEE 519",
-  stability: "IEEE 399",
-  data_import: "IEC 61850",
-};
 
 const EXPORT_FORMATS = ["pdf", "excel", "csv", "json"] as const;
 type ExportFormat = (typeof EXPORT_FORMATS)[number];
@@ -58,7 +45,8 @@ type ExportFormat = (typeof EXPORT_FORMATS)[number];
  * - Sanitizes displayed filenames and metadata
  * - Provides verified exports via `POST /api/v1/export/{project_id}/{format}` with X-Result-ID tracking
  */
-export function ResultCard({ result }: ResultCardProps) {
+export function ResultCard({ result, testIdPrefix = "" }: ResultCardProps) {
+  const { t } = useTranslation();
   const selectResult = useChatStore((s) => s.selectResult);
   const loadResult = useChatStore((s) => s.loadResult);
   const addResult = useChatStore((s) => s.addResult);
@@ -66,7 +54,7 @@ export function ResultCard({ result }: ResultCardProps) {
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [exportedResultId, setExportedResultId] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [showCharts, setShowCharts] = useState(false);
+  const [showCharts, setShowCharts] = useState(true);
 
   const open = () => {
     selectResult(result.resultId);
@@ -76,11 +64,11 @@ export function ResultCard({ result }: ResultCardProps) {
   const isImport = result.tool === "data_import" || result.tool === "import";
   const isExport = result.tool === "data_export" || result.tool === "export";
 
-  let cardTitle = result.tool ?? "Study result";
+  let cardTitle = result.tool ?? t("chat.studyResultFallback", "Study result");
   if (isImport) {
-    cardTitle = "Data Import Result";
+    cardTitle = t("chat.dataImportResult", "Data Import Result");
   } else if (isExport) {
-    cardTitle = "Data Export Result";
+    cardTitle = t("chat.dataExportResult", "Data Export Result");
   }
 
   let icon = <FileBarChart className="w-4 h-4 text-indigo-400" />;
@@ -186,18 +174,53 @@ export function ResultCard({ result }: ResultCardProps) {
     }
   };
 
-  const standard = result.tool ? VERIFIED_STANDARDS_MAP[result.tool.toLowerCase()] : null;
+  const standard = resolveStudyStandard(result.tool, result.summary);
   const isValidated = Boolean(standard);
 
+  const summaryMetrics: Array<{ label: string; value: string }> = [];
+  if (typeof summary.total_load_mw === "number") {
+    summaryMetrics.push({ label: t("chat.totalLoad", "Total Load"), value: `${ summary.total_load_mw } MW` });
+  }
+  if (typeof summary.total_losses_mw === "number") {
+    summaryMetrics.push({ label: t("chat.totalLosses", "Total Losses"), value: `${ summary.total_losses_mw } MW` });
+  }
+  if (typeof summary.min_voltage_pu === "number") {
+    summaryMetrics.push({ label: t("chat.minVoltage", "Min Voltage"), value: `${ summary.min_voltage_pu } p.u.` });
+  }
+  if (typeof summary.max_voltage_pu === "number") {
+    summaryMetrics.push({ label: t("chat.maxVoltage", "Max Voltage"), value: `${ summary.max_voltage_pu } p.u.` });
+  }
+  if (typeof summary.fault_current_ka === "number") {
+    summaryMetrics.push({ label: t("chat.faultCurrent", "Fault Current"), value: `${ summary.fault_current_ka } kA` });
+  }
+  if (typeof summary.incident_energy_cal_cm2 === "number") {
+    summaryMetrics.push({ label: t("chat.incidentEnergy", "Incident Energy"), value: `${ summary.incident_energy_cal_cm2 } cal/cm²` });
+  }
+  if (typeof summary.converged === "boolean") {
+    summaryMetrics.push({
+      label: t("chat.convergedLabel", "Converged"),
+      value: summary.converged ? "✓" : "✕",
+    });
+  }
+
   return (
-    <Card padding="sm" data-testid={`result-card-${ result.resultId }`}>
+    <Card padding="sm" data-testid={`${ testIdPrefix }result-card-${ result.resultId }`}>
       <CardHeader
         title={cardTitle}
-        subtitle={<span className="font-mono">{result.resultId.slice(0, 16)}…</span>}
+        subtitle={
+          <span className="inline-flex items-center gap-2 font-mono">
+            <bdi dir="ltr">{result.resultId.slice(0, 16)}…</bdi>
+            {result.ts && (
+              <bdi dir="ltr" className="text-[var(--text-tertiary)]">
+                {formatTimestamp24(result.ts).slice(11)}
+              </bdi>
+            )}
+          </span>
+        }
         icon={icon}
         action={
           <Badge variant={isValidated ? "success" : "warning"} dot>
-            {isValidated ? "Validated" : "Unverified"}
+            {isValidated ? t("chat.validated", "Validated") : t("chat.unverified", "Unverified")}
           </Badge>
         }
       />
@@ -208,7 +231,7 @@ export function ResultCard({ result }: ResultCardProps) {
             ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300"
             : "bg-amber-950/20 border-amber-800/40 text-amber-300"
             }`}
-          data-testid={`validation-banner-${ result.resultId }`}
+          data-testid={`${ testIdPrefix }validation-banner-${ result.resultId }`}
         >
           <div className="flex items-center gap-1.5 truncate">
             {isValidated ? (
@@ -218,29 +241,48 @@ export function ResultCard({ result }: ResultCardProps) {
             )}
             <span className="font-medium truncate">
               {isValidated
-                ? `${ standard } • Verifiable via claims_audit`
-                : "Unverified Engine Calculation"}
+                ? `${ standard } • ${ t("chat.verifiableVia", "Verifiable via claims_audit") }`
+                : t("chat.unverifiedCalc", "Unverified Engine Calculation")}
             </span>
           </div>
           <a
             href="/docs/VALIDATION_REPORT.md"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-0.5 text-[11px] underline opacity-80 hover:opacity-100 shrink-0 ml-2"
+            className="flex items-center gap-0.5 text-xs underline opacity-80 hover:opacity-100 shrink-0 ms-2 min-h-[44px]"
             title="View Scientific Validation Report"
           >
-            <span>Report</span>
+            <span>{t("chat.report", "Report")}</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>
 
+        {summaryMetrics.length > 0 && (
+          <div
+            className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs"
+            data-testid={`${ testIdPrefix }result-card-summary-${ result.resultId }`}
+          >
+            {summaryMetrics.slice(0, 6).map((m) => (
+              <div
+                key={m.label}
+                className="p-2 rounded bg-[var(--bg-muted)] border border-[var(--border-primary)]"
+              >
+                <div className="text-[var(--text-tertiary)] truncate">{m.label}</div>
+                <div className="font-mono font-semibold text-[var(--text-primary)] mt-0.5">
+                  <bdi dir="ltr">{m.value}</bdi>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {fileName && (
           <div className="mb-2 text-xs text-[var(--text-secondary)] truncate flex items-center gap-1">
             <Database className="w-3.5 h-3.5 opacity-70" />
-            <span className="font-medium truncate">{fileName}</span>
+            <span className="font-medium truncate"><bdi dir="ltr">{fileName}</bdi></span>
             {format && (
-              <span className="uppercase text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-muted)]">
-                {format}
+              <span className="uppercase text-xs px-1.5 py-0.5 rounded bg-[var(--bg-muted)]">
+                <bdi dir="ltr">{format}</bdi>
               </span>
             )}
           </div>
@@ -250,20 +292,20 @@ export function ResultCard({ result }: ResultCardProps) {
           <div className="grid grid-cols-2 gap-2 my-2 text-xs bg-[var(--bg-muted)] p-2 rounded">
             {recordsImported !== null && (
               <div>
-                <span className="text-[var(--text-tertiary)]">Records: </span>
-                <span className="font-semibold text-[var(--text-primary)]">{recordsImported}</span>
+                <span className="text-[var(--text-tertiary)]">{t("chat.recordsLabel", "Records")}: </span>
+                <span className="font-semibold text-[var(--text-primary)]"><bdi dir="ltr">{recordsImported}</bdi></span>
               </div>
             )}
             {busesCount !== null && (
               <div>
-                <span className="text-[var(--text-tertiary)]">Buses: </span>
-                <span className="font-semibold text-[var(--text-primary)]">{busesCount}</span>
+                <span className="text-[var(--text-tertiary)]">{t("chat.busesLabel", "Buses")}: </span>
+                <span className="font-semibold text-[var(--text-primary)]"><bdi dir="ltr">{busesCount}</bdi></span>
               </div>
             )}
             {branchesCount !== null && (
               <div>
-                <span className="text-[var(--text-tertiary)]">Branches: </span>
-                <span className="font-semibold text-[var(--text-primary)]">{branchesCount}</span>
+                <span className="text-[var(--text-tertiary)]">{t("chat.branchesLabel", "Branches")}: </span>
+                <span className="font-semibold text-[var(--text-primary)]"><bdi dir="ltr">{branchesCount}</bdi></span>
               </div>
             )}
           </div>
@@ -278,26 +320,29 @@ export function ResultCard({ result }: ResultCardProps) {
               variant="ghost"
               icon={BarChart3}
               onClick={() => setShowCharts((prev) => !prev)}
-              data-testid={`result-card-charts-toggle-${ result.resultId }`}
+              className="min-h-[44px]"
+              data-testid={`${ testIdPrefix }result-card-charts-toggle-${ result.resultId }`}
             >
-              {showCharts ? "Hide Charts" : "Charts"}
+              {showCharts ? t("chat.hideCharts", "Hide Charts") : t("chat.showCharts", "Charts")}
             </Button>
           )}
           <Button
             size="sm"
             variant="outline"
-            loading={result.loading}
-            disabled={result.loading}
             onClick={open}
-            data-testid={`open-result-${ result.resultId }`}
+            className="min-h-[44px]"
+            data-testid={`${ testIdPrefix }open-result-${ result.resultId }`}
           >
-            View Result
+            {t("chat.viewDetails", "View Details")}
           </Button>
         </div>
 
         {showCharts && hasChartData && (
-          <div className="mb-3 pt-2 border-t border-[var(--border-primary)]">
-            <Suspense fallback={<div className="text-xs text-[var(--text-muted)] py-2">Loading charts...</div>}>
+          <div
+            className="mb-3 pt-2 border-t border-[var(--border-primary)] max-h-[220px] overflow-hidden"
+            data-testid={`${ testIdPrefix }result-card-inline-charts`}
+          >
+            <Suspense fallback={<div className="text-xs text-[var(--text-muted)] py-2">...</div>}>
               <LazyResultsCharts summary={summary} compact />
             </Suspense>
           </div>
@@ -306,17 +351,17 @@ export function ResultCard({ result }: ResultCardProps) {
         {/* Export Formats with X-Result-ID tracking */}
         <div
           className="pt-2 border-t border-[var(--border-primary)]"
-          data-testid={`export-section-${ result.resultId }`}
+          data-testid={`${ testIdPrefix }export-section-${ result.resultId }`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium text-[var(--text-tertiary)] flex items-center gap-1">
+            <span className="text-xs font-medium text-[var(--text-tertiary)] flex items-center gap-1">
               <Download className="w-3.5 h-3.5" />
-              <span>Export results</span>
+              <span>{t("chat.exportResults", "Export results")}</span>
             </span>
           </div>
           <div
             className="flex flex-wrap items-center gap-1.5"
-            data-testid={`export-buttons-${ result.resultId }`}
+            data-testid={`${ testIdPrefix }export-buttons-${ result.resultId }`}
           >
             {EXPORT_FORMATS.map((fmt) => (
               <Button
@@ -326,7 +371,8 @@ export function ResultCard({ result }: ResultCardProps) {
                 loading={exportingFormat === fmt}
                 disabled={exportingFormat !== null}
                 onClick={() => void handleExport(fmt)}
-                data-testid={`export-${ fmt }-btn`}
+                className="min-h-[44px]"
+                data-testid={`${ testIdPrefix }export-${ fmt }-btn`}
               >
                 {fmt === "excel" ? "Excel" : fmt.toUpperCase()}
               </Button>
@@ -336,12 +382,12 @@ export function ResultCard({ result }: ResultCardProps) {
           {exportedResultId && (
             <div
               className="mt-2 text-xs flex items-center justify-between p-2 rounded bg-[var(--bg-muted)] border border-[var(--border-primary)]"
-              data-testid="x-result-id-display"
+              data-testid={`${ testIdPrefix }x-result-id-display`}
             >
               <span className="text-[var(--text-tertiary)] font-mono">X-Result-ID:</span>
               <span
                 className="font-mono text-xs font-semibold text-brand-400"
-                data-testid="exported-result-id"
+                data-testid={`${ testIdPrefix }exported-result-id`}
               >
                 {exportedResultId}
               </span>
@@ -349,7 +395,7 @@ export function ResultCard({ result }: ResultCardProps) {
           )}
 
           {exportError && (
-            <div className="mt-1.5 text-xs text-rose-500" data-testid="export-error">
+            <div className="mt-1.5 text-xs text-rose-500" data-testid={`${ testIdPrefix }export-error`}>
               {exportError}
             </div>
           )}

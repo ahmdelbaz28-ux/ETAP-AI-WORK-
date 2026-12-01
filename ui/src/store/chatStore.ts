@@ -23,6 +23,7 @@ import {
 import {
   type TokenBudgetState,
   calculateTokenBudgetState,
+  estimateMessagesTokens,
   loadSessionTokenUsage,
   saveSessionTokenUsage,
   pruneMessagesForBudget,
@@ -144,6 +145,7 @@ let wsClosedByUser = false;
 let reconnectAttempt = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let activeChatAbort: AbortController | null = null;
+const resolvingApprovalIds = new Set<string>();
 
 function wsBaseUrl(): string {
   if (!API_BASE_URL) {
@@ -388,8 +390,8 @@ function handleResultReadyEvent(
   };
   set({
     results: [entry, ...current].slice(0, MAX_LIST_ITEMS),
-    selectedResultId: get().selectedResultId ?? resultId,
   });
+  void get().loadResult(resultId);
 }
 
 function sanitizeTrace(line: string): string {
@@ -522,11 +524,14 @@ function appendStreamDelta(acc: string, get: StoreGet, set: StoreSet): void {
   const { messages } = get();
   const last = messages.at(-1);
   if (last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER)) {
+    const nextMessages = messages.map((m) =>
+      m.id === last.id ? { ...m, content: acc, status: "streaming" as const } : m,
+    );
+    const liveTokens = Math.max(get().tokenBudget.tokensUsed, estimateMessagesTokens(nextMessages));
     set({
-      messages: messages.map((m) =>
-        m.id === last.id ? { ...m, content: acc, status: "streaming" } : m,
-      ),
+      messages: nextMessages,
       streamStatus: "streaming",
+      tokenBudget: calculateTokenBudgetState(liveTokens, get().tokenBudget.totalBudget),
     });
   } else {
     const assistantMessage: ChatMessage = {
@@ -536,10 +541,13 @@ function appendStreamDelta(acc: string, get: StoreGet, set: StoreSet): void {
       status: "streaming",
       createdAt: Date.now(),
     };
+    const nextMessages = [...messages, assistantMessage];
+    const liveTokens = Math.max(get().tokenBudget.tokensUsed, estimateMessagesTokens(nextMessages));
     set({
-      messages: [...messages, assistantMessage],
+      messages: nextMessages,
       streamStatus: "streaming",
       lastAssistantId: assistantMessage.id,
+      tokenBudget: calculateTokenBudgetState(liveTokens, get().tokenBudget.totalBudget),
     });
   }
 }
@@ -547,6 +555,7 @@ function appendStreamDelta(acc: string, get: StoreGet, set: StoreSet): void {
 interface StreamDoneMeta {
   assertionPassed?: boolean;
   assertionSummary?: Record<string, unknown> | string;
+  tokensUsed?: number;
 }
 
 function finalizeStreamCompletion(
@@ -557,28 +566,34 @@ function finalizeStreamCompletion(
 ): void {
   const { messages: afterStream } = get();
   const last = afterStream.at(-1);
-  if (last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER)) {
-    set({
-      messages: afterStream.map((m) =>
-        m.id === last.id
-          ? {
-            ...m,
-            status: "complete",
-            content: acc || m.content,
-            ...(typeof doneMeta?.assertionPassed === "boolean"
-              ? {
-                assertionPassed: doneMeta.assertionPassed,
-                assertionSummary: doneMeta.assertionSummary,
+  const nextMessages =
+    last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER)
+      ? afterStream.map((m) =>
+          m.id === last.id
+            ? {
+                ...m,
+                status: "complete" as const,
+                content: acc || m.content,
+                ...(typeof doneMeta?.assertionPassed === "boolean"
+                  ? {
+                      assertionPassed: doneMeta.assertionPassed,
+                      assertionSummary: doneMeta.assertionSummary,
+                    }
+                  : {}),
               }
-              : {}),
-          }
-          : m,
-      ),
-      streamStatus: "completed",
-    });
-  } else {
-    set({ streamStatus: "completed" });
-  }
+            : m,
+        )
+      : afterStream;
+  const authoritativeTokens =
+    typeof doneMeta?.tokensUsed === "number" && Number.isFinite(doneMeta.tokensUsed)
+      ? Math.max(get().tokenBudget.tokensUsed, doneMeta.tokensUsed)
+      : Math.max(get().tokenBudget.tokensUsed, estimateMessagesTokens(nextMessages));
+  saveSessionTokenUsage(get().sessionId, authoritativeTokens);
+  set({
+    messages: nextMessages,
+    streamStatus: "completed",
+    tokenBudget: calculateTokenBudgetState(authoritativeTokens, get().tokenBudget.totalBudget),
+  });
 }
 
 function handleStreamError(
@@ -850,6 +865,18 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
               | Record<string, unknown>
               | string;
           }
+          const nestedUsage = donePayload.token_usage as { total_used?: unknown } | undefined;
+          const serverTotal =
+            typeof donePayload.tokens_used === "number"
+              ? donePayload.tokens_used
+              : typeof donePayload.total_used === "number"
+                ? donePayload.total_used
+                : typeof nestedUsage?.total_used === "number"
+                  ? nestedUsage.total_used
+                  : undefined;
+          if (serverTotal !== undefined) {
+            doneMeta.tokensUsed = serverTotal;
+          }
         },
         onWorkflowStep: (step) => {
           const stepId = String(step.step_id ?? "");
@@ -931,12 +958,10 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     if (exists) {
       set({
         results: current.map((r) => (r.resultId === entry.resultId ? { ...r, ...entry } : r)),
-        selectedResultId: get().selectedResultId ?? entry.resultId,
       });
     } else {
       set({
         results: [entry, ...current].slice(0, MAX_LIST_ITEMS),
-        selectedResultId: get().selectedResultId ?? entry.resultId,
       });
     }
   },
@@ -1063,7 +1088,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     const results = get().results.map((r) =>
       r.resultId === resultId ? { ...r, loading: true, error: null } : r,
     );
-    set({ results, selectedResultId: resultId });
+    set({ results });
     try {
       const data = await request<Record<string, unknown>>(
         `/api/v1/results/${ encodeURIComponent(resultId) }`,
@@ -1137,6 +1162,10 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
   resolveApproval: async (approvalId, decision, extra) => {
     if (!approvalId) return false;
     const targetApproval = get().approvals.find((a) => a.id === approvalId);
+    if (targetApproval?.resolving !== undefined || resolvingApprovalIds.has(approvalId)) {
+      return false;
+    }
+    resolvingApprovalIds.add(approvalId);
     const next = get().approvals.map((a) =>
       a.id === approvalId ? { ...a, resolving: decision, error: null } : a,
     );
@@ -1174,6 +1203,8 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
         ),
       });
       return false;
+    } finally {
+      resolvingApprovalIds.delete(approvalId);
     }
   },
 
@@ -1283,6 +1314,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
       activity: [],
       results: [],
       streamStatus: "idle",
+      tokenBudget: calculateTokenBudgetState(0),
     });
     get().connectSession();
   },

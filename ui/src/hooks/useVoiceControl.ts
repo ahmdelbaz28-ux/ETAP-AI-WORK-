@@ -107,6 +107,8 @@ export interface ServerTranscriptionResult {
   readonly matched_phrase?: string | null;
 }
 
+export const VOICE_MAX_DURATION_SECONDS = 45;
+
 export interface VoiceControlReturn {
   readonly isListening: boolean;
   readonly isRecording: boolean;
@@ -122,6 +124,7 @@ export interface VoiceControlReturn {
   readonly serverAsrEnabled: boolean;
   readonly asrStatus: "unknown" | "enabled" | "disabled";
   readonly isTranscribing: boolean;
+  readonly remainingSeconds: number | null;
   readonly startListening: () => void;
   readonly stopListening: () => void;
   readonly startRecording: () => Promise<void>;
@@ -138,8 +141,11 @@ export interface VoiceControlReturn {
  */
 export function sanitizeVoiceInput(raw: string): string {
   if (!raw) return "";
-  return raw
-    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ") // strip control characters with whitespace boundary
+  const noControls = Array.from(raw, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? " " : ch;
+  }).join("");
+  return noControls
     .replace(/[`${}\\]/g, " ") // neutralize escape/interpolation chars
     .replace(/\s+/g, " ") // normalize whitespace
     .trim();
@@ -418,6 +424,7 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
   const [fallbackChain, setFallbackChain] = useState<readonly string[]>(initialLocaleInfo.fallbackChain);
   const [asrStatus, setAsrStatus] = useState<"unknown" | "enabled" | "disabled">("unknown");
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -916,6 +923,40 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     setLastError(null);
   }, []);
 
+  // UX-19: 45-second maximum voice session countdown & clean timeout fallback
+  useEffect(() => {
+    if (!isListening && !isRecording) {
+      setRemainingSeconds(null);
+      return undefined;
+    }
+    setRemainingSeconds(VOICE_MAX_DURATION_SECONDS);
+    const interval = setInterval(() => {
+      setRemainingSeconds((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isListening, isRecording]);
+
+  useEffect(() => {
+    if ((!isListening && !isRecording) || remainingSeconds !== 0) return;
+    if (recognitionRef.current && isListening) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors on timeout
+      }
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore recorder stop errors on timeout
+      }
+    }
+    setIsListening(false);
+    setLastError("timeout");
+    setRemainingSeconds(null);
+  }, [remainingSeconds, isListening, isRecording]);
+
   return {
     isListening,
     isRecording,
@@ -931,6 +972,7 @@ export function useVoiceControl(options?: VoiceControlOptions): VoiceControlRetu
     serverAsrEnabled: asrStatus === "enabled",
     asrStatus,
     isTranscribing,
+    remainingSeconds,
     startListening,
     stopListening,
     startRecording,

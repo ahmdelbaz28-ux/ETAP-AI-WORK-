@@ -17,10 +17,13 @@ import {
   User,
   Zap,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useChatStore, type ChatMessage } from "../../store/chatStore";
 import { cn } from "../../utils/helpers";
+import { ApprovalCard } from "../cards/ApprovalCard";
+import { ResultCard } from "../cards/ResultCard";
+import { AgentTimeline } from "./AgentTimeline";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -228,7 +231,7 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
           <span className="font-semibold text-[var(--text-primary)]">{answer.title || "Engineering Analysis"}</span>
         </div>
         {answer.study_type && (
-          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20">
+          <span className="text-xs font-mono uppercase px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20">
             {answer.study_type}
           </span>
         )}
@@ -241,7 +244,7 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
       {/* Duty Table with real standard clauses */}
       {answer.duty_table && answer.duty_table.length > 0 && (
         <div className="overflow-x-auto my-1">
-          <table className="w-full text-xs text-left border-collapse">
+          <table className="w-full text-xs text-start border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-secondary)] text-[var(--text-muted)]">
                 <th className="py-1 px-2">Parameter</th>
@@ -256,20 +259,20 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
               {answer.duty_table.map((row, idx) => (
                 <tr key={idx} className="border-b border-[var(--border-secondary)]/50 hover:bg-white/5">
                   <td className="py-1 px-2 font-medium">{row.parameter}</td>
-                  <td className="py-1 px-2">{row.calculated_value} {row.unit}</td>
-                  <td className="py-1 px-2">{row.rated_limit} {row.unit}</td>
-                  <td className="py-1 px-2 font-mono font-semibold">{row.duty_percent}%</td>
+                  <td className="py-1 px-2"><bdi dir="ltr">{row.calculated_value} {row.unit}</bdi></td>
+                  <td className="py-1 px-2"><bdi dir="ltr">{row.rated_limit} {row.unit}</bdi></td>
+                  <td className="py-1 px-2 font-mono font-semibold"><bdi dir="ltr">{row.duty_percent}%</bdi></td>
                   <td className="py-1 px-2">
                     <span className={cn(
-                      "px-1.5 py-0.5 rounded text-[10px] font-semibold",
+                      "px-1.5 py-0.5 rounded text-xs font-semibold",
                       row.status === "PASS" ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
                     )}>
                       {row.status}
                     </span>
                   </td>
                   {hasClause && (
-                    <td className="py-1 px-2 font-mono text-[10px] text-cyan-400">
-                      {row.standard_clause || "—"}
+                    <td className="py-1 px-2 font-mono text-xs text-cyan-400">
+                      <bdi dir="ltr">{row.standard_clause || "—"}</bdi>
                     </td>
                   )}
                 </tr>
@@ -286,7 +289,7 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
           {answer.findings.map((f, i) => (
             <div key={i} className="flex items-start gap-2 text-xs bg-[var(--bg-elevated)] p-2 rounded border border-[var(--border-secondary)]">
               <span className={cn(
-                "px-1.5 py-0.5 rounded text-[10px] uppercase font-bold shrink-0",
+                "px-1.5 py-0.5 rounded text-xs uppercase font-bold shrink-0",
                 f.severity === "pass" ? "bg-emerald-500/20 text-emerald-400" :
                 f.severity === "warning" ? "bg-amber-500/20 text-amber-400" : "bg-rose-500/20 text-rose-400"
               )}>
@@ -294,9 +297,9 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
               </span>
               <span className="text-[var(--text-primary)]">{f.message}</span>
               {f.standard_reference && (
-                <span className="text-[10px] text-cyan-400 ml-auto shrink-0 font-mono bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
+                <bdi dir="ltr" className="text-xs text-cyan-400 ms-auto shrink-0 font-mono bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
                   [{f.standard_reference}]
-                </span>
+                </bdi>
               )}
             </div>
           ))}
@@ -314,10 +317,10 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
             {realSources.map((source, idx) => (
               <span
                 key={idx}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/25"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/25"
               >
-                <span className="text-[9px] text-cyan-500/70 font-sans">§</span>
-                {source}
+                <span className="text-xs text-cyan-500/70 font-sans">§</span>
+                <bdi dir="ltr">{source}</bdi>
               </span>
             ))}
           </div>
@@ -336,15 +339,15 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
             </div>
             <div className="flex items-center gap-2">
               {typeof answer.confidence === "number" && (
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20 text-[11px] font-mono">
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20 text-xs font-mono">
                   <span>التقارب / الدقة:</span>
-                  <span className="font-bold">
+                  <bdi dir="ltr" className="font-bold">
                     {answer.confidence <= 1 ? `${(answer.confidence * 100).toFixed(2)}%` : `${answer.confidence}%`}
-                  </span>
+                  </bdi>
                 </div>
               )}
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-medium">
-                <AlertTriangle className="w-3 h-3 text-amber-400" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-medium">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                 Requires human PE review
               </span>
             </div>
@@ -363,7 +366,7 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
       {/* Deterministic Follow-Up Action Chips */}
       {followUps.length > 0 && (
         <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--border-secondary)]" data-testid="deterministic-followups">
-          <span className="text-[11px] font-semibold text-[var(--text-tertiary)]">
+          <span className="text-xs font-semibold text-[var(--text-tertiary)]">
             الخطوات الهندسية التالية المقترحة:
           </span>
           <div className="flex flex-wrap gap-2">
@@ -373,12 +376,12 @@ function EngineerAnswerCard({ answer }: { readonly answer: StructuredAnswer }) {
                 type="button"
                 disabled={isStreaming}
                 onClick={() => void sendMessage(action.prompt)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-brand-500/40 text-[var(--text-primary)] transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg text-xs bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-brand-500/40 text-[var(--text-primary)] transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group"
               >
                 <span className="text-brand-400 group-hover:text-brand-300">↳</span>
                 <span>{action.label}</span>
                 {action.tag && (
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-cyan-500/10 text-cyan-400 font-mono">
+                  <span className="text-xs px-1 py-0.5 rounded bg-cyan-500/10 text-cyan-400 font-mono">
                     {action.tag}
                   </span>
                 )}
@@ -453,16 +456,16 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
             <span
               data-testid="engineering-assertion-badge"
               className={cn(
-                "text-[10px] inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium",
+                "text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium",
                 message.assertionPassed
                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                   : "bg-amber-500/10 border-amber-500/30 text-amber-300",
               )}
             >
               {message.assertionPassed ? (
-                <CheckCircle2 className="w-3 h-3" />
+                <CheckCircle2 className="w-3.5 h-3.5" />
               ) : (
-                <ShieldAlert className="w-3 h-3" />
+                <ShieldAlert className="w-3.5 h-3.5" />
               )}
               {message.assertionPassed
                 ? t("engineeringAssertions.passed", "Engineering assertions verified")
@@ -472,13 +475,13 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
             </span>
           )}
           {message.status === "streaming" && (
-            <span className="text-[10px] text-[var(--text-muted)] inline-flex items-center gap-1">
-              <Loader2 className="w-3 h-3 animate-spin" />
+            <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
               generating…
             </span>
           )}
           {message.error && (
-            <span className="text-[10px] text-red-400">
+            <span className="text-xs text-red-400">
               ⚠ {message.error}
             </span>
           )}
@@ -491,14 +494,56 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
 export function MessageList({ messages, className }: MessageListProps) {
   const { t } = useTranslation();
   const storeMessages = useChatStore((s) => s.messages);
+  const approvals = useChatStore((s) => s.approvals);
+  const results = useChatStore((s) => s.results);
+  const activity = useChatStore((s) => s.activity);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const streamStatus = useChatStore((s) => s.streamStatus);
   const isStreaming = streamStatus === "streaming" || streamStatus === "connecting";
+  const listRef = useRef<HTMLDivElement>(null);
 
   const list = useMemo(() => {
     const source = Array.isArray(messages) ? messages : storeMessages;
     return [...source].sort((a, b) => a.createdAt - b.createdAt);
   }, [messages, storeMessages]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if ((approvals.length > 0 || results.length > 0) && list.length === 0) {
+      el.scrollTop = 0;
+    } else if (approvals.length > 0 || results.length > 0) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [list.length, approvals.length, results.length]);
+
+  const inlineApprovalsBlock = approvals.length > 0 ? (
+    <div
+      role="region"
+      className="w-full space-y-3"
+      data-testid="inline-approvals-list"
+      aria-label={t("chat.approvalsBellLabel", "Pending approvals ({{count}})", {
+        count: approvals.length,
+      })}
+    >
+      {approvals.map((approval) => (
+        <ApprovalCard key={approval.id} approval={approval} />
+      ))}
+    </div>
+  ) : null;
+
+  const inlineResultsBlock = results.length > 0 ? (
+    <div
+      role="region"
+      className="w-full space-y-3"
+      data-testid="inline-results-list"
+      aria-label={t("chat.inlineResultsLabel", "Study results")}
+    >
+      {results.map((result) => (
+        <ResultCard key={result.resultId} result={result} />
+      ))}
+    </div>
+  ) : null;
 
   if (list.length === 0) {
     const suggestions = [
@@ -558,8 +603,26 @@ export function MessageList({ messages, className }: MessageListProps) {
       },
     ];
 
+    const hasInlineCards =
+      approvals.length > 0 || results.length > 0 || activity.length > 0 || isStreaming;
+
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 max-w-4xl mx-auto w-full select-none" data-testid="chat-empty-state">
+      <div
+        ref={listRef}
+        className={cn(
+          "flex-1 min-h-0 overflow-y-auto flex flex-col items-center p-4 sm:p-6 max-w-4xl mx-auto w-full select-none",
+          hasInlineCards ? "justify-start" : "justify-start sm:justify-center",
+          className,
+        )}
+        data-testid="chat-empty-state"
+      >
+        {(activity.length > 0 || isStreaming) && (
+          <div className="w-full mb-4">
+            <AgentTimeline />
+          </div>
+        )}
+        {inlineApprovalsBlock && <div className="w-full mb-4">{inlineApprovalsBlock}</div>}
+        {inlineResultsBlock && <div className="w-full mb-4">{inlineResultsBlock}</div>}
         <div className="text-center mb-6 space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/30 text-brand-400 flex items-center justify-center mx-auto shadow-lg shadow-brand-500/5">
             <Sparkles className="w-6 h-6 animate-pulse" />
@@ -597,11 +660,11 @@ export function MessageList({ messages, className }: MessageListProps) {
                     <span className="text-xs font-semibold text-[var(--text-primary)] group-hover:text-brand-500 truncate">
                       {card.title}
                     </span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--bg-hover)] border border-[var(--border-primary)] font-mono text-[var(--text-tertiary)] shrink-0">
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--bg-hover)] border border-[var(--border-primary)] font-mono text-[var(--text-tertiary)] shrink-0">
                       {card.tag}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] leading-relaxed line-clamp-2">
                     {card.subtitle}
                   </p>
                 </div>
@@ -615,13 +678,17 @@ export function MessageList({ messages, className }: MessageListProps) {
 
   return (
     <div
-      className={cn("flex flex-col gap-4 overflow-y-auto p-4", className)}
+      ref={listRef}
+      className={cn("flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto p-4", className)}
       data-testid="message-list"
       aria-live="polite"
     >
       {list.map((message) => (
         <MessageBubble key={message.id} message={message} />
       ))}
+      <AgentTimeline />
+      {inlineResultsBlock}
+      {inlineApprovalsBlock}
     </div>
   );
 }

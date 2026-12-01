@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { cn } from "../../utils/helpers";
 
 interface ModalProps {
@@ -31,44 +33,24 @@ export function Modal({
   footer,
   closeOnOverlay = true,
 }: ModalProps) {
-  // NOSONAR — S6759: React props read-only; requires `readonly` refactor across component tree
-  const previouslyOpen = useRef(open);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    previouslyOpen.current = open;
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) onClose();
-    };
-    globalThis.addEventListener("keydown", handleEsc);
-    return () => globalThis.removeEventListener("keydown", handleEsc);
-  }, [open, onClose]);
+  useDialogA11y({ open, onClose, dialogRef });
 
   if (!open) return null;
 
-  return (
+  const modalNode = (
     <div
-      className={cn(
-        "fixed inset-0 z-[var(--z-modal-backdrop)] flex items-center justify-center p-4",
-        "transition-all duration-200",
-        open ? "opacity-100" : "opacity-0 pointer-events-none",
-      )}
+      role="presentation"
+      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-[var(--z-modal-backdrop)] flex items-center justify-center p-4"
     >
       {/* Backdrop */}
       <div // NOSONAR — S6848: non-interactive DOM role; intentional
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         role="button"
-        tabIndex={closeOnOverlay ? 0 : undefined}
+        tabIndex={closeOnOverlay ? 0 : -1}
         aria-label="Close modal"
         onClick={closeOnOverlay ? onClose : undefined}
         onKeyDown={(e) => {
@@ -81,27 +63,32 @@ export function Modal({
 
       {/* Content */}
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
         className={cn(
-          "relative z-[var(--z-modal)] w-full rounded-xl",
+          "relative z-[var(--z-modal)] w-full rounded-xl max-h-[90dvh] flex flex-col",
           "bg-[var(--bg-secondary)] border border-[var(--border-primary)]",
-          "shadow-[var(--shadow-modal)]",
-          "transition-all duration-200",
+          "shadow-[var(--shadow-modal)] focus:outline-none",
           sizeStyles[size],
-          open ? "scale-100 translate-y-0" : "scale-95 translate-y-4",
         )}
       >
         {/* Header */}
         {(title || subtitle) && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-primary)]">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-primary)] shrink-0">
             <div>
               {title && (
-                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
+                <h2 id={titleId} className="text-lg font-semibold text-[var(--text-primary)]">
+                  {title}
+                </h2>
               )}
               {subtitle && <p className="text-sm text-[var(--text-tertiary)] mt-0.5">{subtitle}</p>}
             </div>
             <button
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)] cursor-pointer"
               aria-label="Close"
               type="button"
             >
@@ -111,15 +98,17 @@ export function Modal({
         )}
 
         {/* Body */}
-        <div className="px-6 py-4 max-h-[70vh] overflow-y-auto">{children}</div>
+        <div className="px-6 py-4 flex-1 min-h-0 overflow-y-auto">{children}</div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--border-primary)]">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[var(--border-primary)] shrink-0">
             {footer}
           </div>
         )}
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }

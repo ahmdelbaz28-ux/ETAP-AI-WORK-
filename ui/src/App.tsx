@@ -1,6 +1,6 @@
 import { type ComponentType, Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { CommandPalette } from "./components/command/CommandPalette";
@@ -88,6 +88,18 @@ const ResetPasswordPage = lazyLoad(() => import("./pages/ResetPassword"));
 
 function KeyboardShortcutsHandler() {
   useKeyboardShortcuts();
+  return null;
+}
+
+function ChatFirstRouterBridge() {
+  const location = useLocation();
+  useEffect(() => {
+    const p = location.pathname;
+    if (p && p !== "/" && p !== "/assistant" && p !== "/chat") {
+      const target = `${ p }${ location.search }${ location.hash }`;
+      window.history.pushState({}, "", target);
+    }
+  }, [location.pathname, location.search, location.hash]);
   return null;
 }
 
@@ -179,15 +191,65 @@ export default function App() {
     return () => globalThis.removeEventListener("toggle-smart-help", handler);
   }, []);
 
-  // P6 feature flag gate: when `chat_first_ui` is enabled, render ChatWorkspace
-  // as the primary UI. Legacy tree (and all existing routes) is preserved
-  // below so that toggling the flag off restores the previous experience.
+  const sharedOverlays = (
+    <>
+      <KeyboardShortcutsHandler />
+      <CommandPalette />
+      <OnboardingTour />
+      <SmartHelpDrawer
+        open={helpOpen}
+        onClose={() => {
+          setHelpOpen(false);
+          setHelpContext(undefined);
+        }}
+        initialContextId={helpContext}
+      />
+      <ShortcutsPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <MagicHelpInspector />
+    </>
+  );
+
+  // P6/UX-14 feature flag gate: avoid mounting Legacy <BrowserRouter> redirects
+  // (`/` -> `/dashboard` -> `/advanced/dashboard`) while `chat_first_ui` is still
+  // resolving asynchronously on authenticated non-legacy routes.
+  const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+  const isExplicitLegacyRoute =
+    currentPath === "/login" ||
+    currentPath === "/register" ||
+    currentPath === "/reset-password" ||
+    currentPath.startsWith("/advanced") ||
+    currentPath.startsWith("/admin");
+
+  if (!chatFirstUi.ready && !isExplicitLegacyRoute) {
+    return (
+      <ThemeProvider>
+        <div
+          className="h-dvh w-full flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-secondary)] text-sm"
+          data-testid="chat-first-resolving"
+        >
+          <span>...</span>
+        </div>
+      </ThemeProvider>
+    );
+  }
+
   if (chatFirstUi.enabled) {
+    const initialPath =
+      currentPath === "/assistant" || currentPath === "/chat" ? currentPath : "/";
     return (
       <ThemeProvider>
         <NotificationProvider>
           <AuthProvider>
-            <ChatWorkspace onExitToLegacy={chatFirstUi.exitToLegacy} />
+            <MemoryRouter initialEntries={[initialPath]}>
+              <ChatFirstRouterBridge />
+              <ChatWorkspace onExitToLegacy={chatFirstUi.exitToLegacy} />
+              {sharedOverlays}
+            </MemoryRouter>
+            <ErrorRecovery
+              error={lastError}
+              onDismiss={() => setLastError(null)}
+              onRetry={() => globalThis.location.reload()}
+            />
           </AuthProvider>
         </NotificationProvider>
       </ThemeProvider>
@@ -294,19 +356,7 @@ export default function App() {
               </Route>
             </Routes>
 
-            <KeyboardShortcutsHandler />
-            <CommandPalette />
-            <OnboardingTour />
-            <SmartHelpDrawer
-              open={helpOpen}
-              onClose={() => {
-                setHelpOpen(false);
-                setHelpContext(undefined);
-              }}
-              initialContextId={helpContext}
-            />
-            <ShortcutsPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-            <MagicHelpInspector />
+            {sharedOverlays}
           </BrowserRouter>
 
           <ErrorRecovery

@@ -17,7 +17,7 @@
  *   3. No P6 file references `result_id` as a wire-facing property.
  */
 import { describe, expect, it } from "vitest";
-import type { ResultEntry } from "../../store/chatStore";
+import { type ResultEntry, useChatStore } from "../../store/chatStore";
 
 describe("P6 resultId wire contract", () => {
   it("ResultEntry type uses resultId (camelCase) — P5 public contract", () => {
@@ -38,5 +38,26 @@ describe("P6 resultId wire contract", () => {
       tool: "short_circuit",
     } satisfies ResultEntry;
     expect(Object.keys(wire)).toEqual(["resultId", "tool"]);
+  });
+
+  it("UX-05 contract: result_ready stores resultId without auto-opening selectedResultId until selectResult is explicitly called", () => {
+    useChatStore.setState({
+      sessionId: "contract-session",
+      results: [],
+      selectedResultId: null,
+      lastSeq: 0,
+    });
+    useChatStore.getState().handleSessionEvent({
+      seq: 1,
+      type: "result_ready",
+      session_id: "contract-session",
+      ts: "2026-11-30T14:00:00Z",
+      payload: { result_id: "res-contract-1", tool: "load_flow" },
+    });
+    expect(useChatStore.getState().results[0]?.resultId).toBe("res-contract-1");
+    expect(useChatStore.getState().selectedResultId).toBeNull();
+
+    useChatStore.getState().selectResult("res-contract-1");
+    expect(useChatStore.getState().selectedResultId).toBe("res-contract-1");
   });
 });

@@ -9,6 +9,54 @@
 import { isSecretKey, redactSecrets } from "../../lib/llm-utils";
 export { isSecretKey, redactSecrets };
 
+export const STUDY_STANDARDS_MAP: Record<string, string> = {
+  load_flow: "IEEE 3002.7",
+  loadflow: "IEEE 3002.7",
+  short_circuit: "IEC 60909",
+  shortcircuit: "IEC 60909",
+  fault: "IEC 60909",
+  arc_flash: "Educational (Non-Compliant)",
+  arcflash: "Educational (Non-Compliant)",
+  protection: "IEC 60255",
+  protection_coordination: "IEC 60255",
+  coordination: "IEC 60255",
+  motor_starting: "IEEE 399",
+  harmonic: "IEEE 519",
+  harmonic_analysis: "IEEE 519",
+  stability: "IEEE 399",
+  transient_stability: "IEEE 399",
+  cable_sizing: "IEC 60364",
+  earth_grid: "IEEE 80",
+  renewable: "IEEE 1547",
+  bess: "IEC 62933",
+  battery_storage: "IEC 62933",
+  scada: "IEC 61850",
+  digital_twin: "ISO 23247 / IEC 63278",
+  data_import: "IEC 61850",
+};
+
+/** Resolve single authoritative standard from tool / summary.study_type cleanly. */
+export function resolveStudyStandard(
+  tool?: string | null,
+  summary?: Record<string, unknown> | null,
+): string | null {
+  const rawTool = tool ? tool.trim().toLowerCase() : null;
+  if (rawTool && STUDY_STANDARDS_MAP[rawTool]) {
+    return STUDY_STANDARDS_MAP[rawTool];
+  }
+  const rawStudyType =
+    summary && typeof summary.study_type === "string"
+      ? summary.study_type.trim().toLowerCase()
+      : null;
+  if (rawStudyType && STUDY_STANDARDS_MAP[rawStudyType]) {
+    return STUDY_STANDARDS_MAP[rawStudyType];
+  }
+  if (summary && typeof summary.standard === "string" && summary.standard.trim() !== "") {
+    return summary.standard.trim();
+  }
+  return null;
+}
+
 export function toRedactedJson(value: unknown): string {
   try {
     return JSON.stringify(redactSecrets(value), null, 2);
