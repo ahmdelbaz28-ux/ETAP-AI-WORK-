@@ -95,7 +95,7 @@ pytesseract~=0.3.13
 # Uses stdlib HTTP client — no resend SDK needed
 
 # ─── LLM Observability (Langfuse) ──────────────────────────────────────────
-langfuse~=2.54.0
+langfuse>=2.54,<5.3
 
 # ─── Graph Database (Neo4j) ────────────────────────────────────────────────
 neo4j>=6.2,<6.4
