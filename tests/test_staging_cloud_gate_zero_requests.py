@@ -202,15 +202,15 @@ def test_production_target_prohibited_zero_requests():
     assert transport.call_count == 0
 
 
-def test_all_28_capabilities_issue_zero_requests_when_identity_blocked():
-    """Verify across ALL 28 canonical capabilities that exactly 0 requests are issued when identity is blocked."""
+def test_all_capabilities_issue_zero_requests_when_identity_blocked():
+    """Verify across ALL 32 canonical capabilities that exactly 0 requests are issued when identity is blocked."""
     transport = RequestCountingTransport()
     client = httpx.Client(transport=transport)
 
     # Reset registry to canonical state in case prior test suites registered transient test caps
     registry = reset_capability_registry()
     all_caps = registry.all_capabilities()
-    assert len(all_caps) == 28
+    assert len(all_caps) == 32
 
     for cap_id, cap_def in all_caps.items():
         res = run_cloud_execution(
@@ -225,5 +225,5 @@ def test_all_28_capabilities_issue_zero_requests_when_identity_blocked():
         assert res["status"] == "BLOCKED_DEPLOYMENT_IDENTITY"
 
     assert transport.call_count == 0, (
-        f"Expected exactly 0 HTTP requests across all 28 capabilities, but issued {transport.call_count}!"
+        f"Expected exactly 0 HTTP requests across all 32 capabilities, but issued {transport.call_count}!"
     )
