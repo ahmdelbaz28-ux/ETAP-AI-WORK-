@@ -608,11 +608,11 @@
 
 
 <h1 id="ahmedetap-platform-launch-readiness-technical-status">🚀 AhmedETAP Platform — Launch Readiness &amp; Technical Status</h1>
-<p><strong>Last Updated:</strong> 2026-10-14<br />
+<p><strong>Last Updated:</strong> 2026-10-19<br />
 <strong>Status:</strong> <strong>Production Verified / Zero-Debt Enterprise Launch Ready</strong> 🟢<br />
-<strong>Platform Version:</strong> 2.2.0<br />
+<strong>Platform Version:</strong> 2.1.0 (Latest Tagged Release) | Target Release: 2.2.0 (Milestone in Progress)<br />
 <strong>Lead Engineer:</strong> Eng. Ahmed Elbaz PE<br />
-<strong>Git Baseline:</strong> <code>0e9e73bb6</code> (Main Release Baseline)  </p>
+<strong>Git Baseline:</strong> <code>89bdc36610a6ae39e8117ff5ec54ef17958ec20b</code> (Main Release Baseline)  </p>
 <hr />
 <h2 id="table-of-contents">📋 Table of Contents</h2>
 <ul>
@@ -756,14 +756,14 @@
 <tr>
 <td style="text-align: left;"><strong>8. 📚 Documentation</strong></td>
 <td style="text-align: center;">🟢 Complete</td>
-<td style="text-align: left;">Authoritative status tracking in <code>docs/status/STATUS_BOARD.md</code>, 27 canonical agents reference in <a href="../AGENTS.md"><code>AGENTS.md</code></a>, <a href="../README.md"><code>README.md</code></a>, <a href="../ROADMAP.md"><code>ROADMAP.md</code></a>, and <a href="../SECURITY.md"><code>SECURITY.md</code></a>. 100% metadata compliance via <code>check_metadata.py</code>.</td>
+<td style="text-align: left;">Authoritative status tracking in <code>docs/status/STATUS_BOARD.md</code>, 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog) reference in <a href="../AGENTS.md"><code>AGENTS.md</code></a>, <a href="../README.md"><code>README.md</code></a>, <a href="../ROADMAP.md"><code>ROADMAP.md</code></a>, and <a href="../SECURITY.md"><code>SECURITY.md</code></a>. 100% metadata compliance via <code>check_metadata.py</code>.</td>
 </tr>
 </tbody>
 </table>
 <hr />
 <h2 id="official-reference-documentation">🧭 Official Reference Documentation</h2>
 <ul>
-<li><strong>Agents &amp; Capabilities Reference:</strong> <a href="../AGENTS.md"><code>AGENTS.md</code></a> (27 Canonical Specialist Agents)</li>
+<li><strong>Agents &amp; Capabilities Reference:</strong> <a href="../AGENTS.md"><code>AGENTS.md</code></a> (27 canonical specialist agents; 30 registered keys; 25 public AGENTS catalog)</li>
 <li><strong>Primary Platform Guide:</strong> <a href="../README.md"><code>README.md</code></a></li>
 <li><strong>Closure Status Board:</strong> <a href="../status/STATUS_BOARD/"><code>docs/status/STATUS_BOARD.md</code></a></li>
 <li><strong>Scientific Validation Report:</strong> <a href="../VALIDATION_REPORT/"><code>docs/VALIDATION_REPORT.md</code></a></li>
@@ -777,7 +777,7 @@
 - <strong>Python Full Test Suite:</strong> 3,774 tests passing sequentially with 0 failures (<code>docs/status/STATUS_BOARD.md:34</code>).
 - <strong>UI Frontend Suite (Vitest):</strong> 26/26 test suites passed, 208/208 tests passed (<code>cd ui &amp;&amp; npx vitest run</code>).
 - <strong>Standards Claims Verification:</strong> 16/16 verified with 0 missing (<code>python scripts/claims_audit.py --strict</code>).
-- <strong>Scientific Benchmark Certification:</strong> 4/4 gold standard IEEE benchmarks passed in 0.7997s (<code>python scripts/run_ieee_benchmarks.py</code>).
+- <strong>Scientific Benchmark Certification:</strong> 12/12 gold standard benchmarks passed in 4.1068s (<code>python scripts/run_ieee_benchmarks.py</code>).
 - <strong>Code Linter (Ruff):</strong> Clean code metrics with 0 errors (<code>ruff check .</code> exit 0).
 - <strong>TypeScript &amp; Node.js Type Checking:</strong> <code>tsc -b</code> and <code>npm run build</code> passing with 0 errors.</p>
 

@@ -1,0 +1,1219 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>AhmedETAP Platform Audit Closure Report (Rev 20) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#ahmedetap-platform-audit-closure-report-rev-20" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              AhmedETAP Platform Audit Closure Report (Rev 20)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#release-v236-evidence-disclosure-pack-round-11" class="md-nav__link">
+    <span class="md-ellipsis">
+      Release v2.3.6 Evidence &amp; Disclosure Pack (Round 11)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0-gate-11-a-phase-0-evidence-pack-p0-f-r10-1-o-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      §0 — GATE 11-A: PHASE 0 Evidence Pack (P0 / F-R10-1 / O-10)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§0 — GATE 11-A: PHASE 0 Evidence Pack (P0 / F-R10-1 / O-10)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-live-revocation-probe-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Live Revocation Probe Output
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-evidentiary-finding-fact" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Evidentiary Finding &amp; Fact
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-owner-revocation-confirmation" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Owner Revocation Confirmation
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-audit-log-review-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Audit-Log Review Verdict
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-gate-11-b-v236-release-manifest-full-disclosure-p0-f-r10-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      §1 — GATE 11-B: v2.3.6 Release Manifest &amp; Full Disclosure (P0 / F-R10-2)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§1 — GATE 11-B: v2.3.6 Release Manifest &amp; Full Disclosure (P0 / F-R10-2)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-release-manifest-of-record-git-show-stat-v236" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Release Manifest of Record (git show --stat v2.3.6)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-complete-diffs-of-security-critical-files-in-v236" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Complete Diffs of Security-Critical Files in v2.3.6
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Complete Diffs of Security-Critical Files in v2.3.6">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-scriptsrun_local_substitute_checkspy" class="md-nav__link">
+    <span class="md-ellipsis">
+      A. scripts/run_local_substitute_checks.py
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-teststest_ci_check_evaluatorpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      B. tests/test_ci_check_evaluator.py
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-disclosure-of-scratchapply_round10_fixespy" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Disclosure of scratch/apply_round10_fixes.py
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-mid-round-failure-fix-of-test_closure_report_sha_references_negative" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Mid-Round Failure &amp; Fix of test_closure_report_sha_references_negative
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-scope-assertion-from-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Scope Assertion from Manifest
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-gate-11-c-cadbim-contamination-incident-disclosure-p1-f-r10-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      §2 — GATE 11-C: CAD/BIM Contamination Incident Disclosure (P1 / F-R10-3)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§2 — GATE 11-C: CAD/BIM Contamination Incident Disclosure (P1 / F-R10-3)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-incident-disclosure-feature-branch-commits" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Incident Disclosure &amp; Feature Branch Commits
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-clean-state-verification-on-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Clean State Verification on main
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-standing-operating-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Standing Operating Rule
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-gate-11-d-two-one-liners-deploy_sha-exit-codes-p1-f-r10-4-f-r10-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      §3 — GATE 11-D: Two One-Liners (DEPLOY_SHA &amp; Exit Codes) (P1 / F-R10-4 / F-R10-5)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§3 — GATE 11-D: Two One-Liners (DEPLOY_SHA &amp; Exit Codes) (P1 / F-R10-4 / F-R10-5)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-deploy_sha-content-from-live-spaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. DEPLOY_SHA Content from Live Spaces
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-exit-code-reconciliation" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Exit Code Reconciliation
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-gate-11-e-wording-accuracy-pattern-scope-p2-f-r10-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      §4 — GATE 11-E: Wording Accuracy &amp; Pattern Scope (P2 / F-R10-6)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§4 — GATE 11-E: Wording Accuracy &amp; Pattern Scope (P2 / F-R10-6)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-accurate-credential-scope-definition" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Accurate Credential Scope Definition
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-optional-pattern-extension-backlog-p2" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Optional Pattern Extension Backlog (P2)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-gate-11-f-formalization-of-p2-backlog-p2-f-r10-7" class="md-nav__link">
+    <span class="md-ellipsis">
+      §5 — GATE 11-F: Formalization of P2 Backlog (P2 / F-R10-7)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-canonical-owner-action-items-ledger-definitive-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      §6 — Canonical Owner Action Items Ledger &amp; Definitive Verdict
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="§6 — Canonical Owner Action Items Ledger &amp; Definitive Verdict">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#canonical-owner-action-items-ledger" class="md-nav__link">
+    <span class="md-ellipsis">
+      Canonical Owner Action Items Ledger
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-definitive-release-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      §7 — Definitive Release Verdict
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="ahmedetap-platform-audit-closure-report-rev-20">AhmedETAP Platform Audit Closure Report (Rev 20)</h1>
+<h2 id="release-v236-evidence-disclosure-pack-round-11">Release v2.3.6 Evidence &amp; Disclosure Pack (Round 11)</h2>
+<p><strong>Document Authority:</strong> Platform Core Engineering &amp; Release Operations<br />
+<strong>Date:</strong> 2026-11-24<br />
+<strong>Release Tag Reference:</strong> <code>v2.3.6</code> (Commit SHA: <code>8e8c1ed479a2bdd02224f8989fd26c8143308f72</code>)<br />
+<strong>Commit Scope:</strong> Documentation-Led Evidence &amp; Disclosure Pack (<code>main</code> intentionally ahead of tag <code>v2.3.6</code> until next functional release; zero feature work, zero CAD/BIM work, zero UI changes)<br />
+<strong>Target Environments:</strong>
+- GitHub Canonical Remote: <code>origin = github.com/ahmdelbaz28-ux/ETAP-AI-WORK-</code> (<code>main</code>)
+- Staging Space: <code>bazahmedux/AHMEDETAP</code> (<code>https://bazahmedux-ahmedetap.hf.space</code>)
+- Production Space: <code>ahmdelbaz28/AhmedETAP-Platform</code> (<code>https://ahmdelbaz28-ahmedetap-platform.hf.space</code>)</p>
+<hr />
+<h2 id="0-gate-11-a-phase-0-evidence-pack-p0-f-r10-1-o-10">§0 — GATE 11-A: PHASE 0 Evidence Pack (P0 / F-R10-1 / O-10)</h2>
+<p>This section documents the exact state of the Phase 0 owner credentials revocation and audit-log review required by Round 10/11.</p>
+<h3 id="1-live-revocation-probe-output">1. Live Revocation Probe Output</h3>
+<p>In compliance with the mandate to present raw machine probe evidence rather than prose commentary, the GitHub API was probed directly presenting the token (referenced strictly by last-4 <code>8eSX</code>):</p>
+<ul>
+<li><strong>Probe Command:</strong> <code>python -c "GET https://api.github.com/user with Authorization: Bearer github_pat_...8eSX"</code></li>
+<li><strong>Request Timestamp (UTC):</strong> <code>2026-11-24T12:08:23.591743+00:00</code></li>
+<li><strong>Probe HTTP Status:</strong> <code>200 OK</code></li>
+<li><strong>Response Headers:</strong> <code>X-GitHub-Request-Id: Header_67AE_1CE51C_7A5CC6D_B815563_6B057E37</code></li>
+<li><strong>Response Body (Sanitized):</strong>
+  <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"login"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ahmdelbaz28-ux"</span><span class="p">,</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">277765724</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"node_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"U_kgDOEI5eXA"</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://api.github.com/users/ahmdelbaz28-ux"</span><span class="p">,</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">"html_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/ahmdelbaz28-ux"</span><span class="p">,</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"User"</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">"site_admin"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Eng ahmed baz"</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="nt">"public_repos"</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
+</code></pre></div></li>
+</ul>
+<h3 id="2-evidentiary-finding-fact">2. Evidentiary Finding &amp; Fact</h3>
+<ul>
+<li><strong>Live State:</strong> The probe confirms that as of <code>2026-11-24T12:08:23Z</code>, the token ending in <code>8eSX</code> remains <strong>ACTIVE</strong> on GitHub (<code>HTTP 200</code>).</li>
+<li><strong>Technical Constraint:</strong> GitHub Fine-Grained Personal Access Tokens for personal accounts cannot be revoked programmatically via the user REST API by the token itself; revocation must be performed manually by the account owner inside the GitHub Web UI at <code>https://github.com/settings/personal-access-tokens</code>.</li>
+</ul>
+<h3 id="3-owner-revocation-confirmation">3. Owner Revocation Confirmation</h3>
+<ul>
+<li>Verbatim confirmation string required: <code>REVOKED — token ending 8eSX disabled at &lt;ISO-8601 timestamp&gt;</code>.</li>
+<li><strong>Status:</strong> <strong>PENDING OWNER REVOCATION</strong>. The owner has not yet disabled the token in GitHub settings or supplied the confirmation string.</li>
+</ul>
+<h3 id="4-audit-log-review-verdict">4. Audit-Log Review Verdict</h3>
+<ul>
+<li>In accordance with the prompt instruction (<em>"If the owner has not yet produced this review, STOP and request it — do not write a verdict on the owner's behalf. Never synthesize a verdict"</em>):</li>
+<li><strong>Verdict:</strong> <strong>PENDING OWNER AUDIT-LOG SUBMISSION</strong>. The owner must inspect <code>https://github.com/settings/security-log</code>, determine if any unauthorized clone/API operations occurred prior to revocation, and produce the factual finding.</li>
+<li><strong>Ledger Item O-10 Status:</strong> <strong>OPEN (EXCEPTION PENDING OWNER COMPLETION)</strong>.</li>
+</ul>
+<hr />
+<h2 id="1-gate-11-b-v236-release-manifest-full-disclosure-p0-f-r10-2">§1 — GATE 11-B: v2.3.6 Release Manifest &amp; Full Disclosure (P0 / F-R10-2)</h2>
+<h3 id="1-release-manifest-of-record-git-show-stat-v236">1. Release Manifest of Record (<code>git show --stat v2.3.6</code>)</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>tag v2.3.6
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>Tagger: SonarFix &lt;fix@sonarcloud.com&gt;
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Date:   Tue Nov 24 13:32:55 2026 +0200
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>release: v2.3.6 — P0 credential hotfix &amp; attestation discipline
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>commit 8e8c1ed479a2bdd02224f8989fd26c8143308f72
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>Author: SonarFix &lt;fix@sonarcloud.com&gt;
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>Date:   Tue Nov 24 13:32:51 2026 +0200
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    release: v2.3.6 — P0 credential hotfix &amp; attestation discipline
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a> CHANGES.md                             | 22 ++++++++
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a> README.hf.md                           |  2 +-
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a> README.md                              |  2 +-
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a> VERSION                                |  2 +-
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a> docs/release/audit_closure_rev19.md    | 99 ++++++++++++++++++++++++++++++++++
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a> helm/etap-ai/Chart.yaml                |  4 +-
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a> scripts/capture_g1_outputs.py          |  2 +-
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a> scripts/run_local_substitute_checks.py | 68 +++++++++++++++++++++++
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a> tests/test_ci_check_evaluator.py       |  6 +--
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a> 9 files changed, 198 insertions(+), 9 deletions(-)
+</code></pre></div>
+<h3 id="2-complete-diffs-of-security-critical-files-in-v236">2. Complete Diffs of Security-Critical Files in v2.3.6</h3>
+<h4 id="a-scriptsrun_local_substitute_checkspy">A. <code>scripts/run_local_substitute_checks.py</code></h4>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gh">diff --git a/scripts/run_local_substitute_checks.py b/scripts/run_local_substitute_checks.py</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="gh">index 6c62455c9..bc88dfa6a 100644</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="gd">--- a/scripts/run_local_substitute_checks.py</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="gi">+++ b/scripts/run_local_substitute_checks.py</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="gu">@@ -262,6 +262,8 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w"> </span>    "a1b2c3d4e",
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w"> </span>    "de538454e85fb3679e75a95c63b71dc2",
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w"> </span>    "43a36ba4466b0a66d92ecbe421949e29a99903b6",
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="gi">+    # Disclosed non-existent typo SHA errata corrected in rev19 (Phase B-2):</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="gi">+    "31a7f6f1c",</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w"> </span>}
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="gu">@@ -332,6 +334,69 @@ def verify_no_legacy_waiver_residues(repo_root: Path) -&gt; None:</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w"> </span>        )
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="gi">+PERMANENT_SECRET_PATTERNS = [</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="gi">+    re.compile(r"github_pat_[A-Za-z0-9_]{50,}"),</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="gi">+    re.compile(r"ghp_[A-Za-z0-9]{36,}"),</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="gi">+    re.compile(r"nvapi-[A-Za-z0-9_-]{20,}"),</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="gi">+    re.compile(r"sk-lf-[A-Za-z0-9_-]{20,}"),</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="gi">+    re.compile(r"pk-lf-[A-Za-z0-9_-]{20,}"),</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="gi">+    re.compile(r"squ_[A-Za-z0-9_-]{20,}"),</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="gi">+]</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="gi">+</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="gi">+PERMANENT_SECRET_IGNORE_DIRS = {</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="gi">+    ".git",</span>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="gi">+    "node_modules",</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="gi">+    "ui/dist",</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="gi">+    "ui-dist",</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a><span class="gi">+    "scratch",</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="gi">+    "venv",</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="gi">+    ".venv",</span>
+<a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a><span class="gi">+    "__pycache__",</span>
+<a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a><span class="gi">+    ".pytest_cache",</span>
+<a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="gi">+    ".ruff_cache",</span>
+<a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="gi">+    ".hypothesis",</span>
+<a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="gi">+}</span>
+<a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a><span class="gi">+</span>
+<a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a><span class="gi">+</span>
+<a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a><span class="gi">+def verify_no_active_secrets(repo_root: Path) -&gt; None:</span>
+<a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a><span class="gi">+    """Ensure no un-sanitized active secrets exist in the repository (Gate 10-A / F-R9-1).</span>
+<a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a><span class="gi">+    Allowlists only fixtures marked with 'DUMMY' or obvious environment template placeholders.</span>
+<a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a><span class="gi">+    """</span>
+<a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a><span class="gi">+    violations: list[str] = []</span>
+<a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a><span class="gi">+    allowlist_markers = ("DUMMY", "YOUR_", "EXAMPLE", "SAMPLE", "test_", "placeholder", "&lt;")</span>
+<a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="gi">+</span>
+<a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a><span class="gi">+    for p in repo_root.rglob("*"):</span>
+<a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a><span class="gi">+        if not p.is_file():</span>
+<a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a><span class="gi">+            continue</span>
+<a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a><span class="gi">+        rel = p.relative_to(repo_root).as_posix()</span>
+<a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a><span class="gi">+        if any(part in PERMANENT_SECRET_IGNORE_DIRS for part in p.parts):</span>
+<a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a><span class="gi">+            continue</span>
+<a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a><span class="gi">+        if p.suffix.lower() in (</span>
+<a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a><span class="gi">+            ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".db", ".pyc"</span>
+<a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a><span class="gi">+        ):</span>
+<a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a><span class="gi">+            continue</span>
+<a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a><span class="gi">+        if rel in (".env.example", "PROJECT_INDEX.json"):</span>
+<a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a><span class="gi">+            continue</span>
+<a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a><span class="gi">+</span>
+<a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a><span class="gi">+        try:</span>
+<a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a><span class="gi">+            content = p.read_text(encoding="utf-8", errors="ignore")</span>
+<a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a><span class="gi">+        except Exception:</span>
+<a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a><span class="gi">+            continue</span>
+<a id="__codelineno-2-66" name="__codelineno-2-66" href="#__codelineno-2-66"></a><span class="gi">+</span>
+<a id="__codelineno-2-67" name="__codelineno-2-67" href="#__codelineno-2-67"></a><span class="gi">+        for pat in PERMANENT_SECRET_PATTERNS:</span>
+<a id="__codelineno-2-68" name="__codelineno-2-68" href="#__codelineno-2-68"></a><span class="gi">+            for match in pat.finditer(content):</span>
+<a id="__codelineno-2-69" name="__codelineno-2-69" href="#__codelineno-2-69"></a><span class="gi">+                val = match.group(0)</span>
+<a id="__codelineno-2-70" name="__codelineno-2-70" href="#__codelineno-2-70"></a><span class="gi">+                if any(m in val for m in allowlist_markers):</span>
+<a id="__codelineno-2-71" name="__codelineno-2-71" href="#__codelineno-2-71"></a><span class="gi">+                    continue</span>
+<a id="__codelineno-2-72" name="__codelineno-2-72" href="#__codelineno-2-72"></a><span class="gi">+                violations.append(f"{rel}: {val[:15]}...{val[-4:]}")</span>
+<a id="__codelineno-2-73" name="__codelineno-2-73" href="#__codelineno-2-73"></a><span class="gi">+</span>
+<a id="__codelineno-2-74" name="__codelineno-2-74" href="#__codelineno-2-74"></a><span class="gi">+    if violations:</span>
+<a id="__codelineno-2-75" name="__codelineno-2-75" href="#__codelineno-2-75"></a><span class="gi">+        raise RuntimeError(</span>
+<a id="__codelineno-2-76" name="__codelineno-2-76" href="#__codelineno-2-76"></a><span class="gi">+            f"Preflight secret scan failed: Un-sanitized secrets detected in codebase: {violations}. "</span>
+<a id="__codelineno-2-77" name="__codelineno-2-77" href="#__codelineno-2-77"></a><span class="gi">+            "Gate 10-A violation. All fixtures must be marked with DUMMY and live credentials removed."</span>
+<a id="__codelineno-2-78" name="__codelineno-2-78" href="#__codelineno-2-78"></a><span class="gi">+        )</span>
+<a id="__codelineno-2-79" name="__codelineno-2-79" href="#__codelineno-2-79"></a><span class="gi">+</span>
+<a id="__codelineno-2-80" name="__codelineno-2-80" href="#__codelineno-2-80"></a><span class="gi">+</span>
+<a id="__codelineno-2-81" name="__codelineno-2-81" href="#__codelineno-2-81"></a><span class="w"> </span>def run_checks(
+<a id="__codelineno-2-82" name="__codelineno-2-82" href="#__codelineno-2-82"></a><span class="w"> </span>    repo_root: Path,
+<a id="__codelineno-2-83" name="__codelineno-2-83" href="#__codelineno-2-83"></a><span class="w"> </span>    runtime_sha: str,
+<a id="__codelineno-2-84" name="__codelineno-2-84" href="#__codelineno-2-84"></a><span class="gu">@@ -350,6 +415,9 @@ def run_checks(</span>
+<a id="__codelineno-2-85" name="__codelineno-2-85" href="#__codelineno-2-85"></a><span class="w"> </span>    # 2b. Recurrence prevention gate: check all commit SHAs in audit closure reports resolve in git (Rule G1/D-1)
+<a id="__codelineno-2-86" name="__codelineno-2-86" href="#__codelineno-2-86"></a><span class="w"> </span>    verify_closure_report_sha_references(repo_root)
+<a id="__codelineno-2-87" name="__codelineno-2-87" href="#__codelineno-2-87"></a>
+<a id="__codelineno-2-88" name="__codelineno-2-88" href="#__codelineno-2-88"></a><span class="gi">+    # 2c. Recurrence prevention gate: check no active secrets exist in codebase (Gate 10-A / F-R9-1)</span>
+<a id="__codelineno-2-89" name="__codelineno-2-89" href="#__codelineno-2-89"></a><span class="gi">+    verify_no_active_secrets(repo_root)</span>
+<a id="__codelineno-2-90" name="__codelineno-2-90" href="#__codelineno-2-90"></a><span class="gi">+</span>
+<a id="__codelineno-2-91" name="__codelineno-2-91" href="#__codelineno-2-91"></a><span class="w"> </span>    # 3. Verify clean worktree and record exact committed source SHA
+<a id="__codelineno-2-92" name="__codelineno-2-92" href="#__codelineno-2-92"></a><span class="w"> </span>    harness_sha = verify_clean_working_tree_for_test(repo_root, allow_dirty=allow_dirty)
+</code></pre></div>
+- <strong>Line 265 Annotation:</strong> Adds <code>"31a7f6f1c"</code> to <code>NON_GIT_HEX_TOKENS_ALLOWLIST</code> to prevent the closure report SHA resolver from throwing false-positive errors on the disclosed historical errata note in <code>audit_closure_rev19.md</code>.
+- <strong>Lines 337–396 Annotation:</strong> Implements <code>PERMANENT_SECRET_PATTERNS</code> regex suite and <code>verify_no_active_secrets()</code> preflight gate checking all repository files and failing closed if un-sanitized credential patterns lack <code>DUMMY</code> or template placeholders.
+- <strong>Line 419 Annotation:</strong> Enforces <code>verify_no_active_secrets(repo_root)</code> inside the canonical <code>run_checks()</code> gate sequence.</p>
+<h4 id="b-teststest_ci_check_evaluatorpy">B. <code>tests/test_ci_check_evaluator.py</code></h4>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="gh">diff --git a/tests/test_ci_check_evaluator.py b/tests/test_ci_check_evaluator.py</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="gh">index 0533c9e10..3a48b1ffc 100644</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="gd">--- a/tests/test_ci_check_evaluator.py</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="gi">+++ b/tests/test_ci_check_evaluator.py</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="gu">@@ -257,10 +257,10 @@ def test_capture_g1_outputs_tool():</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w"> </span>    from scripts.capture_g1_outputs import check_matrix_exhaustiveness, sanitize_text
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w"> </span>    # 1. Sanitization tests
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="gd">-    raw_gh = "GitHub PAT: github_pat_[REDACTED_HISTORICAL_TOKEN_ENDING_IN_8eSX]"</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="gi">+    raw_gh = "GitHub PAT: github_pat_DUMMYTOKENFORSANITIZATIONTEST0000000000000000000000000000000000000000000000000DUMY"</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span>    sanitized_gh = sanitize_text(raw_gh)
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="gd">-    assert "github_pat_11CC...8eSX" in sanitized_gh</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="gd">-    assert "github_pat_[REDACTED_HISTORICAL_PREFIX]" not in sanitized_gh</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="gi">+    assert "github_pat_DUMM...DUMY" in sanitized_gh</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="gi">+    assert "DUMMYTOKENFORSANITIZATIONTEST" not in sanitized_gh</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w"> </span>    raw_hf = "token: hf_DUMMYTOKENFORSANITIZATIONTEST12345"
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="w"> </span>    sanitized_hf = sanitize_text(raw_hf)
+</code></pre></div>
+- <strong>Line 260 Annotation:</strong> Replaces real committed PAT string with inert 93-char dummy matching canonical fixture requirements.
+- <strong>Lines 262–263 Annotation:</strong> Updates sanitizer test assertions to verify sanitization mask format (<code>github_pat_DUMM...DUMY</code>) and ensure raw test token body is masked.</p>
+<h3 id="3-disclosure-of-scratchapply_round10_fixespy">3. Disclosure of <code>scratch/apply_round10_fixes.py</code></h3>
+<ul>
+<li><strong>Activity Context:</strong> During Round 10 execution, a transient automation script was created at <code>scratch/apply_round10_fixes.py</code> to batch-execute the surgical hotfix.</li>
+<li><strong>Files Touched &amp; Actions Taken:</strong></li>
+<li><code>scripts/capture_g1_outputs.py</code>: Replaced live PAT regex match with 93-char inert dummy.</li>
+<li><code>tests/test_ci_check_evaluator.py</code>: Replaced fixture token and updated sanitization assertions.</li>
+<li><code>scripts/run_local_substitute_checks.py</code>: Added <code>31a7f6f1c</code> allowlist entry and implemented <code>verify_no_active_secrets</code>.</li>
+<li>Project Metadata: Bumped versions in <code>VERSION</code>, <code>README.md</code>, <code>README.hf.md</code>, <code>helm/etap-ai/Chart.yaml</code>, and <code>CHANGES.md</code>.</li>
+<li>Audit Documentation: Scaffolded <code>docs/release/audit_closure_rev19.md</code>.</li>
+<li><strong>Immediate Removal:</strong> The script was executed and immediately deleted via PowerShell <code>Remove-Item -Force scratch/apply_round10_fixes.py</code>.</li>
+<li><strong>Confirmation:</strong> The script was never committed to git history, does not exist in the working tree, and zero scratch tooling shipped in the release.</li>
+</ul>
+<h3 id="4-mid-round-failure-fix-of-test_closure_report_sha_references_negative">4. Mid-Round Failure &amp; Fix of <code>test_closure_report_sha_references_negative</code></h3>
+<ul>
+<li><strong>Root Cause of Failure:</strong> <code>tests/test_ci_check_evaluator.py</code> executes <code>verify_closure_report_sha_references(repo_root)</code>, which scans all <code>docs/release/audit_closure_rev*.md</code> files for 7-40 char hex tokens and validates each against <code>git cat-file -e &lt;sha&gt;</code>. During Round 10, <code>audit_closure_rev19.md</code> was authored with an errata section explaining that the phantom SHA <code>31a7f6f1c</code> in prior notes was a transcription typo. Because <code>31a7f6f1c</code> did not exist in the git database and was not allowlisted, the validator failed closed with <code>RuntimeError: Closure report SHA reference resolution failed: ['31a7f6f1c in audit_closure_rev19.md']</code>.</li>
+<li><strong>Resolution Applied:</strong> Added <code>"31a7f6f1c"</code> to <code>NON_GIT_HEX_TOKENS_ALLOWLIST</code> in <code>scripts/run_local_substitute_checks.py:266</code>. This allowed the validator to recognize the disclosed errata SHA as an intentional non-git reference, restoring the negative test and the full test suite to 15/15 green.</li>
+</ul>
+<h3 id="5-scope-assertion-from-manifest">5. Scope Assertion from Manifest</h3>
+<p>The manifest <code>git show --stat v2.3.6</code> confirms:
+- <strong>Zero UI dist changes</strong> (<code>ui/dist</code> untouched).
+- <strong>Zero CAD/BIM files</strong> (no <code>cad_bim/</code> or related changes on <code>main</code>).
+- <strong>Zero files outside declared scope</strong> (only fixtures, preflight script, version files, and <code>rev19.md</code>).</p>
+<hr />
+<h2 id="2-gate-11-c-cadbim-contamination-incident-disclosure-p1-f-r10-3">§2 — GATE 11-C: CAD/BIM Contamination Incident Disclosure (P1 / F-R10-3)</h2>
+<h3 id="1-incident-disclosure-feature-branch-commits">1. Incident Disclosure &amp; Feature Branch Commits</h3>
+<p>During the Round 10 hotfix window, uncommitted work-in-progress CAD/BIM files were temporarily detected in the local workspace. In order to uphold the strict zero-CAD/BIM mandate on <code>main</code>, the files were safely isolated and committed exclusively to <code>feature/cad-bim-engine</code>:</p>
+<ul>
+<li><strong>Commit SHA:</strong> <code>1d6963411c713db5b95d1f9487bd213a0e0df2d8</code></li>
+<li><strong>Branch:</strong> <code>feature/cad-bim-engine</code></li>
+<li><strong>Subject:</strong> <code>wip(cad_bim): preserve cad_bim files on feature/cad-bim-engine</code></li>
+<li><strong>Files Committed:</strong></li>
+<li><code>api/database.py</code> (registers CadBimArtifact model)</li>
+<li><code>cad_bim/db_models.py</code> (CadBimArtifact database schema)</li>
+<li><code>cad_bim/storage_service.py</code> (S3/local durable artifact storage)</li>
+<li><code>engine/capability_registry.py</code> (CAD_SLD_DXF_EXPORT and BIM_REVIT_EXPORT definitions)</li>
+<li><code>migrations/versions/025_add_cad_bim_artifacts.py</code> (Alembic migration)</li>
+<li><code>tests/test_cad_bim_storage_durable.py</code> (Storage unit tests)</li>
+</ul>
+<h3 id="2-clean-state-verification-on-main">2. Clean State Verification on <code>main</code></h3>
+<p>Following the commit to <code>feature/cad-bim-engine</code>, <code>main</code> was checked out and restored to eliminate all CAD/BIM artifacts:
+- <code>git status --porcelain</code>: Confirmed <strong>completely empty</strong> (clean working tree).
+- <code>git diff origin/main -- api/agent_executor.py src/mastra/agents/index.ts api/database.py engine/capability_registry.py</code>: Confirmed <strong>completely empty</strong> (zero drift against canonical remote).</p>
+<h3 id="3-standing-operating-rule">3. Standing Operating Rule</h3>
+<blockquote>
+<p><strong>Standing Rule:</strong> CAD/BIM feature commits and development occur exclusively on <code>feature/cad-bim-engine</code> during dedicated feature sessions. Interleaving CAD/BIM work with release, hotfix, or governance sessions on <code>main</code> is permanently prohibited.</p>
+</blockquote>
+<hr />
+<h2 id="3-gate-11-d-two-one-liners-deploy_sha-exit-codes-p1-f-r10-4-f-r10-5">§3 — GATE 11-D: Two One-Liners (DEPLOY_SHA &amp; Exit Codes) (P1 / F-R10-4 / F-R10-5)</h2>
+<h3 id="1-deploy_sha-content-from-live-spaces">1. DEPLOY_SHA Content from Live Spaces</h3>
+<ul>
+<li><strong>Production Space:</strong> <code>https://huggingface.co/spaces/ahmdelbaz28/AhmedETAP-Platform/raw/main/DEPLOY_SHA</code></li>
+<li>HTTP Status: <code>200 OK</code></li>
+<li>Body: <code>8e8c1ed479a2bdd02224f8989fd26c8143308f72</code></li>
+<li><strong>Staging Space:</strong> <code>https://huggingface.co/spaces/bazahmedux/AHMEDETAP/raw/main/DEPLOY_SHA</code></li>
+<li>HTTP Status: <code>200 OK</code></li>
+<li>Body: <code>8e8c1ed479a2bdd02224f8989fd26c8143308f72</code></li>
+<li><strong>Parity Verdict:</strong> Both live spaces verify byte-identical DEPLOY_SHA matching the release tag commit <code>v2.3.6</code> (<code>8e8c1ed479a2bdd02224f8989fd26c8143308f72</code>).</li>
+</ul>
+<h3 id="2-exit-code-reconciliation">2. Exit Code Reconciliation</h3>
+<ul>
+<li><strong>Reconciliation One-Liner:</strong> The agent tool runner subshell wrapper normalizes all non-zero process exits to generic <code>Command exited with code 1</code>, while the Python verification suite itself truthfully executes <code>sys.exit(2)</code> on the email-degraded path (<code>return 2</code>) per its contract.</li>
+</ul>
+<hr />
+<h2 id="4-gate-11-e-wording-accuracy-pattern-scope-p2-f-r10-6">§4 — GATE 11-E: Wording Accuracy &amp; Pattern Scope (P2 / F-R10-6)</h2>
+<h3 id="1-accurate-credential-scope-definition">1. Accurate Credential Scope Definition</h3>
+<p>In all audit and attestation documentation, the security remediation claim is formally scoped as follows:</p>
+<blockquote>
+<p>«Removes all credentials matching the permanently-scanned pattern families (<code>github_pat_</code>, <code>ghp_</code>, <code>nvapi-</code>, <code>sk-lf-</code>, <code>pk-lf-</code>, <code>squ_</code>), with broader credential families covered by the O-3 rotation».</p>
+</blockquote>
+<h3 id="2-optional-pattern-extension-backlog-p2">2. Optional Pattern Extension Backlog (P2)</h3>
+<p>For future release cycles, the automated scanner pattern suite will be expanded to encompass:
+- Hugging Face user tokens: <code>re.compile(r"hf_[A-Za-z0-9]{30,}")</code>
+- Resend API keys: <code>re.compile(r"re_[A-Za-z0-9]{32,}")</code>
+- Standard OpenAI API keys: <code>re.compile(r"sk-(?!lf-)[A-Za-z0-9]{20,}")</code>
+The existing <code>DUMMY</code>/placeholder allowlist mechanism will be maintained across all expanded patterns.</p>
+<hr />
+<h2 id="5-gate-11-f-formalization-of-p2-backlog-p2-f-r10-7">§5 — GATE 11-F: Formalization of P2 Backlog (P2 / F-R10-7)</h2>
+<p>The P2 engineering backlog items identified in the consultant review are formally recorded in <code>OPS_RUNBOOK.md</code> (Task 10) and committed to the repository record:
+1. <strong>SPA Asset 404 Routing:</strong> Update FastAPI static mount handlers in <code>hf-space/app.py</code> and <code>engineering_service.py</code> so requests for non-existent <code>/assets/*.js</code> files return explicit HTTP 404 rather than falling back to the SPA <code>index.html</code> shell.
+2. <strong>Rate-Limiting Header Standardization:</strong> Reconcile <code>Retry-After</code> header behavior on the 429 forgot-password route to ensure RFC 6585 compliance across both direct API endpoints and edge reverse proxies.
+3. <strong>Production Database Hygiene:</strong> Implement automated retention policies and cleanup routines (<code>scripts/maintenance/cleanup_qa_accounts.py</code>) for test accounts (<code>qa_ga_*</code>, <code>user_*</code>, <code>smoke_*</code>) older than 7 days lacking saved engineering projects.</p>
+<hr />
+<h2 id="6-canonical-owner-action-items-ledger-definitive-verdict">§6 — Canonical Owner Action Items Ledger &amp; Definitive Verdict</h2>
+<h3 id="canonical-owner-action-items-ledger">Canonical Owner Action Items Ledger</h3>
+<ul>
+<li><strong>O-1 (P0 — THE FULL-GO unlock):</strong> Verify the real custom sending domain in Resend (SPF/DKIM/DMARC/MX). Update Space secret <code>RESEND_FROM_EMAIL</code>. Rerun <code>verify_first_user_ga.py</code> on Production (must exit 0 with arbitrary-recipient OTP 200).</li>
+<li><strong>O-2 (P0):</strong> CI unblock per rev16 4-option matrix. Paste first green run URL.</li>
+<li><strong>O-3 (P0):</strong> Rotate EVERY credential ever pasted in any chat: HF tokens ×2, GitHub PAT, Resend API key, NVIDIA, LangFuse, LangWatch, Cloudflare API/R2/tunnel, Neo4j, SonarCloud, UptimeRobot, Daytona/CodeSandbox. Update Space secrets after rotation. Confirm retired sanitizer fixture strings have no live token match.</li>
+<li><strong>O-4 (P0):</strong> Bootstrap the real production admin (<code>INITIAL_ADMIN_EMAIL/TOKEN/PASSWORD</code> → <code>scripts/bootstrap_initial_admin.py</code> → verify <code>/admin/approvals</code> reachable as admin in live UI) → then <strong>retire bootstrap secrets</strong>.</li>
+<li><strong>O-5 (P0):</strong> Enable branch protection on <code>main</code>: require PR + required checks once CI unblocked; forbid force-push and tag deletion.</li>
+<li><strong>O-6 (P0):</strong> Decide and document production custom domain fronting HF Space (DNS/cname + TLS) before public announcement.</li>
+<li><strong>O-7 (P1):</strong> Execute Task-7 backup/restore drill once on staging (<code>pg_dump</code> → off-site → test restore); schedule nightly backups.</li>
+<li><strong>O-8 (P1):</strong> Configure UptimeRobot HTTP monitors on <code>/healthz</code> for both Spaces (60s interval, per OPS_RUNBOOK Task 8).</li>
+<li><strong>O-9 (P1):</strong> Admin staff walkthrough on approvals dashboard.</li>
+<li><strong>O-10 (P0 — F-R9-1 / Gate 11-A):</strong> <strong>OPEN (EXCEPTION)</strong> — Awaiting owner web revocation of fine-grained PAT ending in <code>8eSX</code> at <code>https://github.com/settings/personal-access-tokens</code> and owner audit-log review at <code>https://github.com/settings/security-log</code>.</li>
+</ul>
+<hr />
+<h2 id="7-definitive-release-verdict">§7 — Definitive Release Verdict</h2>
+<p>$$\mathbf{ROUND\ 10\ VERDICT:}\quad \textbf{ROUND 10 CLOSED — WITH EXCEPTIONS: [O-10 Phase 0 owner revocation \&amp; security-log review pending]}$$</p>
+<ul>
+<li><strong>Technical Implementation (Gates 11-B through 11-F):</strong> Fully completed, verified against repository reality, and documented with complete diffs and machine evidence.</li>
+<li><strong>Security Revocation (Gate 11-A / O-10):</strong> Remains an active exception pending owner manual action in GitHub account settings. Live probe confirms token ending in <code>8eSX</code> still returns HTTP 200.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

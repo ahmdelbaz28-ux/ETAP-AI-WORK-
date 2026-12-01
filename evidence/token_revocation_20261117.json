@@ -1,0 +1,39 @@
+{
+  "audit_timestamp": "2026-11-17T14:20:00Z",
+  "policy": "Zero raw secret disclosure, truncated fingerprints only (G4)",
+  "tokens": [
+    {
+      "fingerprint": "e0176c608df2…36d17",
+      "provider": "SonarCloud",
+      "status": "REVOKED_PROVEN",
+      "probe_endpoint": "https://sonarcloud.io/api/authentication/validate",
+      "probe_response": {
+        "status_code": 200,
+        "body": {
+          "valid": false
+        }
+      },
+      "verified_dead": true
+    },
+    {
+      "fingerprint": "github_pat_11CCHF4XA0ZntcCAbEBemA…K8eSX",
+      "provider": "GitHub",
+      "status": "PENDING_OWNER_REVOCATION",
+      "probe_endpoint": "https://api.github.com/user",
+      "nature": "Fine-Grained Personal Access Token (CLI repository administration)",
+      "revocation_method": "Owner manual deletion via GitHub Settings -> Developer settings -> Fine-grained personal access tokens",
+      "api_self_revocation_supported": false,
+      "repository_presence": "None (zero occurrences in git tree, volatile env only)"
+    },
+    {
+      "fingerprint": "u3475686-dcae…ce22a",
+      "provider": "UptimeRobot",
+      "status": "PENDING_OWNER_REGENERATION",
+      "probe_endpoint": "https://api.uptimerobot.com/v2/getAccountDetails",
+      "nature": "External Monitoring Account Key",
+      "revocation_method": "Owner manual regeneration via UptimeRobot dashboard (API Settings -> Regenerate API Key)",
+      "api_self_revocation_supported": false,
+      "repository_presence": "None (removed from code in fadb8db; historical commit in .gitleaksignore:780)"
+    }
+  ]
+}

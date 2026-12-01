@@ -1,0 +1,85 @@
+{
+  "generator_script": "scripts/record_staging_live_verification.py --candidate-sha f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+  "verification_timestamp": "2026-11-19T14:23:48.506699+00:00",
+  "candidate_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+  "space_target": "bazahmedux/AHMEDETAP",
+  "space_url": "https://bazahmedux-ahmedetap.hf.space",
+  "worker_proxy_url": "https://ahmedetap-staging-proxy.ahmedetap.workers.dev",
+  "endpoints": {
+    "direct_origin": {
+      "version": {
+        "status_code": 200,
+        "commit_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+        "environment": "staging",
+        "version": "2.1.0"
+      },
+      "readyz": {
+        "status_code": 200,
+        "ready": true,
+        "db": "ok (postgresql)",
+        "project_ref": "guunodspzhcxpmdwwyjv",
+        "schema_version": "023_add_dual_control_audit_events_table",
+        "schema_head": "023_add_dual_control_audit_events_table",
+        "db_migration_revision": "023_add_dual_control_audit_events_table"
+      },
+      "healthz": {
+        "status_code": 200,
+        "status": "ok",
+        "database": "postgresql"
+      },
+      "docs_and_openapi": {
+        "docs_status": 404,
+        "openapi_status": 404,
+        "public_docs_exposed": false
+      },
+      "sse_stream": {
+        "status": "PASS",
+        "chunks": 93,
+        "duration_sec": 0.969,
+        "content_type": "text/event-stream; charset=utf-8",
+        "incremental": true
+      }
+    },
+    "worker_proxy": {
+      "version": {
+        "status_code": 200,
+        "commit_sha": "f13c47ceecf43f410d7da76ca3bfbff479b09ce2",
+        "environment": "staging",
+        "worker_name": "ahmedetap-staging-proxy",
+        "worker_build_sha": "d09319e99ae64d2562d819b1fb3b1012010f7800"
+      },
+      "readyz": {
+        "status_code": 200,
+        "ready": true,
+        "db": "ok (postgresql)",
+        "project_ref": "guunodspzhcxpmdwwyjv",
+        "schema_version": "023_add_dual_control_audit_events_table"
+      },
+      "docs_and_openapi": {
+        "docs_status": 404,
+        "public_docs_exposed": false
+      },
+      "sse_stream": {
+        "status": "PASS",
+        "chunks": 156,
+        "duration_sec": 1.469,
+        "content_type": "text/event-stream; charset=utf-8",
+        "incremental": true
+      }
+    }
+  },
+  "database_migrations": {
+    "alembic_startup_gate": "PASSED",
+    "applied_revision": "023_add_dual_control_audit_events_table",
+    "postgres_backend_verified": true,
+    "supabase_staging_project_ref": "guunodspzhcxpmdwwyjv"
+  },
+  "capabilities_matrix": {
+    "total_tested": 28,
+    "required_18_status": "18_CAPABILITIES_VERIFIED",
+    "production_studies_passed": "13/13",
+    "policy_gated_blocked": "5/5",
+    "cloud_blocked_configuration_count": 2,
+    "cloud_fail_count": 0
+  }
+}

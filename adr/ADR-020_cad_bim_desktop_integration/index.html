@@ -1,0 +1,794 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>ADR-020: AutoCAD & Revit Desktop Integration Architecture - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-020-autocad-revit-desktop-integration-architecture" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR-020: AutoCAD &amp; Revit Desktop Integration Architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-context" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Context
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Decision
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Decision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-named-pipe-transport-cad_bimtransport" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.1 Named Pipe Transport (cad_bim/transport/)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-desktop-runtimes-threading-invariants" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.2 Desktop Runtimes &amp; Threading Invariants
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-truthfulness-no-guessing-and-feature-flag-governance" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.3 Truthfulness, No-Guessing, and Feature Flag Governance
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-unified-chat-canonical-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.4 Unified Chat &amp; Canonical Execution
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-visual-verification-screencapture" class="md-nav__link">
+    <span class="md-ellipsis">
+      2.5 Visual Verification (ScreenCapture)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Consequences
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Consequences">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#positive" class="md-nav__link">
+    <span class="md-ellipsis">
+      Positive
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#negative-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      Negative / Constraints
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-020-autocad-revit-desktop-integration-architecture">ADR-020: AutoCAD &amp; Revit Desktop Integration Architecture</h1>
+<ul>
+<li><strong>Status:</strong> Accepted</li>
+<li><strong>Date:</strong> 2026-11-26</li>
+<li><strong>Decision Makers:</strong> Eng. Ahmed Elbaz / AhmedETAP Core Architecture Team</li>
+<li><strong>Version:</strong> <code>2.4.0</code></li>
+</ul>
+<hr />
+<h2 id="1-context">1. Context</h2>
+<p>Electrical power-system studies executed in <strong>AhmedETAP</strong> (Load Flow, Short Circuit, Arc Flash, Protection Coordination, Cable Sizing) must flow cleanly into deliverables used by consulting and utility engineers:</p>
+<ol>
+<li><strong>2D Engineering Drawings (AutoCAD):</strong> Single-Line Diagrams (SLDs), Protection Schematics, Panel &amp; Cable Schedules, DXF/DWG &amp; PDF exports.</li>
+<li><strong>3D Spatial BIM Coordination (Autodesk Revit):</strong> Bi-directional sync across <strong>69 Revit categories</strong>, metric parameter normalization, IEC 60364-5-52 conduit sizing, and idempotent ETAP-to-Revit identity tracking.</li>
+<li><strong>Cloud + Desktop Portability:</strong> Server deployments (Linux/Docker/Cloud) must generate authoritative DXF, server PNG previews, and BIM payloads without desktop CAD installed, while Windows workstations can drive live AutoCAD COM and Revit Add-in instances.</li>
+</ol>
+<h2 id="2-decision">2. Decision</h2>
+<p>We adopt a <strong>fail-closed, contract-validated Windows Named Pipe Bridge + Cloud DXF/BIM Dual-Path Architecture</strong>:</p>
+<h3 id="21-named-pipe-transport-cad_bimtransport">2.1 Named Pipe Transport (<code>cad_bim/transport/</code>)</h3>
+<ul>
+<li>Local JSON-line framing (1 MiB max frame ceiling, <code>MAX_PARAM_DEPTH = 8</code>) over:</li>
+<li>AutoCAD: <code>\\.\pipe\ahmedetap_autocad</code></li>
+<li>Revit: <code>\\.\pipe\ahmedetap_revit</code></li>
+<li><strong>Zero-Leak Branding (<code>Gate C-1</code>):</strong> Production modules use strictly <code>ahmedetap_*</code> identifiers.</li>
+<li><strong>Security Controls (<code>cad_bim/transport/security.py</code>):</strong></li>
+<li>Windows SID / Administrator ACL validation (<code>BUILTIN_ADMINISTRATORS_SID</code>, <code>LOCAL_SYSTEM_SID</code>).</li>
+<li>Input control-character / null-byte rejection and allowlisted <code>project_root</code> path containment.</li>
+<li>Per-caller sliding-window rate limiting and <code>structlog</code> audit logs (zero <code>print</code>).</li>
+<li>Mandatory Dual-Control (<code>approved=True</code>) enforced by <code>validate_command_dispatch()</code> for high-impact operations (<code>save_as</code>, <code>capture_screen</code>, <code>send_command</code>, Revit model mutations).</li>
+</ul>
+<h3 id="22-desktop-runtimes-threading-invariants">2.2 Desktop Runtimes &amp; Threading Invariants</h3>
+<ul>
+<li><strong>AutoCAD (<code>cad_bim/autocad/</code> &amp; <code>desktop_bridges/AhmedEtapAutoCADBridge/</code>):</strong></li>
+<li>Thread-safe COM attachment with retry on transient <code>RPC_E_CALL_REJECTED (-2147418111)</code> / <code>RPC_E_SERVERCALL_RETRYLATER (-2147417846)</code>.</li>
+<li>Async command serialization via <code>asyncio.Lock</code> inside <code>AutoCADCommandDispatcher</code>.</li>
+<li><strong>Revit (<code>cad_bim/revit/</code> &amp; <code>cad_bim/addin/revit/</code>):</strong></li>
+<li>Strict main-thread affinity via <code>IExternalEventHandler</code> (<code>RevitExternalEventHandler</code>), preventing background-thread Revit API access exceptions.</li>
+<li>Atomic transaction wrapping (<code>TransactionGroup</code> / <code>Transaction</code> rollback on failure).</li>
+</ul>
+<h3 id="23-truthfulness-no-guessing-and-feature-flag-governance">2.3 Truthfulness, No-Guessing, and Feature Flag Governance</h3>
+<ul>
+<li>Every translation (<code>SldTranslator</code>, <code>RevitElectricalExtractor</code>, <code>RevitSyncService</code>, <code>CadDraftingAgent</code>) enforces <strong>Zero-Guessing</strong>:</li>
+<li>Empty studies emit zero fabricated buses/transformers (<code>EMPTY_STUDY_NO_ELEMENTS</code>, stamp <code>INCOMPLETE</code>).</li>
+<li>Missing fields record explicit <code>INSUFFICIENT_DATA:&lt;field&gt;</code> markers in <code>data_gaps</code>.</li>
+<li>Defaulted secondary attributes record <code>ASSUMPTION:*</code> markers and downgrade verification stamps (<code>PRELIMINARY</code>).</li>
+<li><strong>Feature Flags (<code>cad_bim/feature_flags.py</code>):</strong> <code>cad_desktop_bridge</code>, <code>autocad_drawing</code>, <code>revit_bim</code>, and <code>revit_sync</code> are fail-closed when inactive (<code>is_strict_feature_enabled(..., default=False)</code>).</li>
+</ul>
+<h3 id="24-unified-chat-canonical-execution">2.4 Unified Chat &amp; Canonical Execution</h3>
+<ul>
+<li><code>CadDraftingAgent</code> exposes <code>generate_sld</code>, <code>dxf_export</code>, <code>draw_sld_detailed</code>, <code>draw_schematic</code>, <code>draw_protection_schematic</code>, <code>create_panel_schedule</code>, <code>create_cable_schedule</code>, <code>export_dwg</code>, <code>sync_bim</code>, <code>bim_payload</code>, <code>sync_revit_model</code>, <code>size_conduit</code>, and <code>create_conduit_layout</code>.</li>
+<li>Mastra (<code>src/mastra/agents/index.ts</code>) registers <code>cadDraftingAgent</code> (<code>cad_drafting_agent</code>) under <code>powerSystemCoordinatorAgent</code>, routing canonical calls (<code>CAD_SLD_DXF_EXPORT</code>, <code>BIM_REVIT_EXPORT</code>, <code>AUTOCAD_DRAWING</code>, <code>REVIT_SYNC</code>) through <code>api/agent_executor.py</code> with RBAC floor enforcement (<code>viewer</code> -&gt; HTTP 403) and provenance validation.</li>
+</ul>
+<h3 id="25-visual-verification-screencapture">2.5 Visual Verification (<code>ScreenCapture</code>)</h3>
+<ul>
+<li>Win32 <code>PrintWindow</code> (<code>PW_CLIENTONLY | PW_RENDERFULLCONTENT</code>) captures target AutoCAD/Revit HWNDs without stealing focus, with <code>mss</code> -&gt; <code>PIL.ImageGrab</code> -&gt; <code>PrintWindow(GetDesktopWindow())</code> fallback for headless/locked Windows sessions (&lt; 500 ms).</li>
+</ul>
+<h2 id="3-consequences">3. Consequences</h2>
+<h3 id="positive">Positive</h3>
+<ul>
+<li>Safe fail-closed isolation across tenants, roles, and disabled feature flags.</li>
+<li>Deterministic cloud DXF/PNG/BIM synthesis plus verified live AutoCAD 2021 COM execution.</li>
+<li>Complete audit trail and reconciliation (<code>source_without_drawing</code>, <code>drawing_without_source</code>, <code>matched</code>).</li>
+</ul>
+<h3 id="negative-constraints">Negative / Constraints</h3>
+<ul>
+<li>Live Windows Named Pipe + COM automation requires a Windows host with Autodesk AutoCAD (verified on AutoCAD 2021) or Autodesk Revit installed; Linux containers rely exclusively on cloud DXF (<code>ezdxf</code>) and BIM payload synthesis.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

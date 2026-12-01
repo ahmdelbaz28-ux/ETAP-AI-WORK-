@@ -1,0 +1,48 @@
+{
+  "gate": "N2",
+  "branch": "feature/cad-bim-engine",
+  "date": "2026-11-25",
+  "items": {
+    "N2.1_wss_header_auth": {
+      "clients": [
+        "desktop_bridges/AhmedEtapAutoCADBridge/DesktopWssClient.cs",
+        "desktop_bridges/AhmedEtapRevitBridge/DesktopWssClient.cs"
+      ],
+      "header": "X-Pairing-Token",
+      "gateway": "cad_bim/transport/wss_gateway.py",
+      "route": "api/cad_bim_routes.py",
+      "pre_accept_auth": true,
+      "constant_time_compare": "secrets.compare_digest",
+      "query_string_token_rejected": true
+    },
+    "N2.2_headless_bridge_build": {
+      "autocad_csproj": "desktop_bridges/AhmedEtapAutoCADBridge/AhmedEtapAutoCADBridge.csproj",
+      "revit_csproj": "desktop_bridges/AhmedEtapRevitBridge/AhmedEtapRevitBridge.csproj",
+      "exclude_assets": "runtime",
+      "dotnet_build_autocad": "Build succeeded (0 Error(s))",
+      "dotnet_build_revit": "Build succeeded (0 Error(s))",
+      "runtime_status": "unverified until Windows QA"
+    },
+    "N2.3_command_registry_contract": {
+      "registry": "cad_bim/contracts/command_registry.json",
+      "validator": "cad_bim/contracts/command_registry.py",
+      "bidirectional_test": "tests/test_command_registry_contract.py",
+      "forbidden_commands": ["execute_ai_command"],
+      "critical_passthrough": ["send_command", "post_command"]
+    },
+    "N2.4_truth_package": {
+      "modules": [
+        "cad_bim/truth/parser_confidence.py",
+        "cad_bim/truth/integrity_gate.py",
+        "cad_bim/truth/truth_maintenance.py",
+        "cad_bim/truth/export_fidelity.py"
+      ]
+    }
+  },
+  "verification": {
+    "pytest_gate_n2": "24 passed in 128.80s"
+  },
+  "unverified_until_windows_qa": [
+    "TC-01..TC-06 live AutoCAD/Revit host runtime execution"
+  ]
+}

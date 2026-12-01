@@ -3137,7 +3137,7 @@ Also added 8 new mandatory rules (9-16) to agent.md per user's explicit instruct
 <p><strong>File:</strong> <code>etap/core/release_gates.py</code> — Gate 7, lines 358-378
 <strong>Discovery:</strong> <code>float('inf') &gt; rset_s * safety_factor</code> is always True. Gate PASSES with corrupted ASET data. Also, <code>safety_factor=0</code> negates entire check (ASET &gt; RSET*0 = ASET &gt; 0).
 <strong>Impact:</strong> Building where occupants need 600s to evacuate but ASET is unknown/corrupted certified as safe.
-<strong>Fix:</strong> Added <code>math.isfinite()</code> validation for aset, rset, safety<strong>actor. En</strong>rced minimum safety_factor=1.0 per SFPE Engineering Guide.
+<strong>Fix:</strong> Added <code>math.isfinite()</code> validation for aset, rset, safety_factor. Enforced minimum safety_factor=1.0 per SFPE Engineering Guide.
 <strong>Standard:</strong> SFPE Engineering Guide, NFPA 101 §9.3</p>
 <h3 id="bug-v52-3-empty-device-list-passes-fault-isolation-gate-high-false-pass">Bug V52-3 — Empty Device List Passes Fault Isolation Gate (HIGH — False PASS)</h3>
 <p><strong>File:</strong> <code>etap/core/release_gates.py</code> — Gate 6, lines 332-337
@@ -9228,7 +9228,7 @@ No probabilistic decisions. Pure deterministic logic.</p>
 </tbody>
 </table>
 <ul>
-<li>*<em>A</em> Cost Function**: bend penalty (0.5m), elevation (2.0m),
+<li><em><em>A</em> Cost Function</em>*: bend penalty (0.5m), elevation (2.0m),
   electrical proximity (1.0m)</li>
 <li><strong>Manhattan Heuristic</strong>: admissible for 6-directional orthogonal</li>
 <li><strong>ConstraintSource enum</strong>: every constraint has a traceable origin</li>
