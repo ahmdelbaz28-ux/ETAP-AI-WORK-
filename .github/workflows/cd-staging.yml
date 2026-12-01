@@ -265,7 +265,7 @@ jobs:
           cp README.staging.hf.md stage/README.md
 
           # 2) Root files matching Dockerfile COPY statements
-          cp -r Dockerfile .dockerignore VERSION prompts.json compat.py alembic.ini migrations stage/
+          cp -r Dockerfile .dockerignore VERSION UI_BUILD_FINGERPRINT prompts.json compat.py alembic.ini migrations stage/
           echo "${{ needs.guard.outputs.sha }}" > stage/DEPLOY_SHA
 
           # 3) Hugging Face runtime directory

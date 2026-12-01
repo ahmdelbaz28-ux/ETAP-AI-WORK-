@@ -2,7 +2,7 @@
 
 Verifies:
 - Clean working tree enforcement
-- Staging branch context enforcement (rejects 'main')
+- Staging branch context enforcement (allows authorized branches, rejects unauthorized)
 - Candidate SHA hex format and HEAD match validation
 - Strict target space validation (enforces Staging Space, rejects Production Space)
 """
@@ -59,7 +59,8 @@ def test_verify_staging_branch_context_passes_on_staging_branch():
         assert branch == "infra/staging-environment-bootstrap"
 
 
-def test_verify_staging_branch_context_rejects_main():
+def test_verify_staging_branch_context_passes_on_main_branch():
+    """Post-rev14 release governance retired infra/staging-environment-bootstrap and authorized main."""
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = subprocess.CompletedProcess(
             args=["git", "rev-parse", "--abbrev-ref", "HEAD"],
@@ -67,8 +68,8 @@ def test_verify_staging_branch_context_rejects_main():
             stdout="main\n",
             stderr="",
         )
-        with pytest.raises(RuntimeError, match="CRITICAL: Staging deployment directly from 'main' branch is prohibited"):
-            verify_staging_branch_context(Path("."))
+        branch = verify_staging_branch_context(Path("."))
+        assert branch == "main"
 
 
 def test_verify_staging_branch_context_rejects_unauthorized_non_main():
