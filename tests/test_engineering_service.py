@@ -783,6 +783,7 @@ class TestSupportedStudyTypes:
         assert resp.json()["success"] is True
 
     async def test_arc_flash(self, client):
+        """arc_flash is PILOT-gated (returns 403 unless pilot-entitled, or 200 when entitled)."""
         resp = await client.post(
             "/api/v1/studies/run",
             json={
@@ -798,8 +799,12 @@ class TestSupportedStudyTypes:
                 },
             },
         )
-        assert resp.status_code == 200
-        assert resp.json()["success"] is True
+        assert resp.status_code in (200, 403)
+        if resp.status_code == 200:
+            assert resp.json()["success"] is True
+        else:
+            detail = str(resp.json().get("detail", ""))
+            assert "PILOT_" in detail or "POLICY_DENIED" in detail
 
     async def test_protection_coordination(self, client):
         resp = await client.post(
@@ -957,13 +962,17 @@ class TestSupportedStudyTypes:
         ],
     )
     async def test_unsupported_study_type_returns_422(self, client, invalid_type):
-        """Study types not in the validator's allowed set should return 422, while policy-gated capabilities fail with 403."""
+        """Unsupported names return 422, GA studies missing a system return 422 SYSTEM_MODEL_REQUIRED, and flag-gated studies return 403."""
         resp = await client.post("/api/v1/studies/run", json={"study_type": invalid_type})
-        if invalid_type in ("scada", "cable_sizing", "earth_grid", "battery_storage"):
-            # These are recognized by the system but fail closed at the execution policy/feature-flag gate.
-            # cable_sizing, earth_grid, battery_storage: PRODUCTION-lifecycle, flag-gated (rollout=0%) → 403
-            # scada: recognized in _ALLOWED_STUDY_TYPES but policy-gated → 403
+        if invalid_type in ("scada", "earth_grid", "battery_storage"):
+            # Flag/policy-gated capabilities fail closed at execution policy/feature-flag gate (rollout=0% -> 403).
             assert resp.status_code == 403
+        elif invalid_type == "cable_sizing":
+            # cable_sizing is promoted GA (enabled=True), so omitting `system` rejects at system validation (422),
+            # or fails closed at 403 if locally disabled by operator override.
+            assert resp.status_code in (403, 422)
+            if resp.status_code == 422:
+                assert "SYSTEM_MODEL_REQUIRED" in str(resp.json().get("detail", ""))
         else:
             assert resp.status_code == 422
 

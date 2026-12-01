@@ -599,6 +599,19 @@ class StudyRequest(_BaseSpecModel):
 # ─── StudyResult / CanonicalExecutionResult ─────────────────────────────────
 
 
+def _normalize_compliance_status(value: Any) -> str | None:
+    """Normalize compliance_status scalars or per-bus boolean maps to a summary string."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        if not value:
+            return None
+        return "COMPLIANT" if all(bool(v) for v in value.values()) else "NON_COMPLIANT"
+    return str(value)
+
+
 class StudyResult(_BaseSpecModel):
     """Canonical unified execution result for all engineering studies (Phase 12).
 
@@ -671,6 +684,11 @@ class StudyResult(_BaseSpecModel):
     compliance_disclaimer: str | None = None
     disclaimer: str | None = None
 
+    @field_validator("compliance_status", mode="before")
+    @classmethod
+    def _coerce_compliance_status(cls, v: Any) -> str | None:
+        return _normalize_compliance_status(v)
+
     @model_validator(mode="before")
     @classmethod
     def sync_data_and_results(cls, data: Any) -> Any:
@@ -689,7 +707,7 @@ class StudyResult(_BaseSpecModel):
             if isinstance(payload, dict):
                 comp_status = payload.get("compliance_status") or payload.get("compliance")
                 if comp_status and not data.get("compliance_status"):
-                    data["compliance_status"] = comp_status
+                    data["compliance_status"] = _normalize_compliance_status(comp_status)
                 comp_disc = payload.get("compliance_disclaimer") or payload.get("safety_warning")
                 if comp_disc and not data.get("compliance_disclaimer"):
                     data["compliance_disclaimer"] = comp_disc
