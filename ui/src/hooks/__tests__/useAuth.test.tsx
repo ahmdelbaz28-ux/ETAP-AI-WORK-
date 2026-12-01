@@ -156,6 +156,28 @@ describe("useAuth", () => {
     expect(result.current.isAuthenticated).toBe(false);
   });
 
+  it("throws service-unavailable message instead of Invalid credentials on HTTP 502 with empty body", async () => {
+    mockFetch.mockResolvedValueOnce(
+      mockResponse({
+        ok: false,
+        status: 502,
+        data: "",
+      }),
+    );
+
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await expect(
+      act(async () => {
+        await result.current.login("engineer@etap.com", "test-password-123"); // NOSONAR — test credentials
+      }),
+    ).rejects.toThrow("Backend service unavailable (HTTP 502)");
+  });
+
   it("throws error and clears tokens when /me fails after login", async () => {
     // First call: POST /login succeeds and returns tokens
     mockFetch.mockResolvedValueOnce(

@@ -65,8 +65,27 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       "Protected staging test password must be supplied in environment or ~/.staging_test_pw"
     ).toBeTruthy();
 
-    // 1. Authenticate successfully using dedicated staging test account
+    // Fail fast with an actionable error if local proxy is running without FastAPI on :8000
     await page.goto("/login", { waitUntil: "domcontentloaded" });
+    const currentOrigin = new URL(page.url()).origin;
+    const currentHost = new URL(currentOrigin).hostname.toLowerCase();
+    if (["localhost", "127.0.0.1", "0.0.0.0"].includes(currentHost)) {
+      let healthStatus = 0;
+      let healthErr = "";
+      try {
+        const healthResp = await page.request.get("/health", { timeout: 5_000 });
+        healthStatus = healthResp.status();
+      } catch (err: any) {
+        healthErr = String(err?.message || err);
+      }
+      if (healthStatus === 0 || healthStatus >= 500) {
+        throw new Error(
+          `Local backend unreachable via ${currentOrigin}/health (status=${healthStatus}${healthErr ? `, error=${healthErr}` : ""}). Start backend on 127.0.0.1:8000 or run with PLAYWRIGHT_NO_WEBSERVER=1 BASE_URL=https://bazahmedux-ahmedetap.hf.space`
+        );
+      }
+    }
+
+    // 1. Authenticate successfully using dedicated staging test account
     const emailInput = page.locator('input[type="email"], input[name="username"], input[name="email"]').first();
     const passwordInput = page.locator('input[type="password"]').first();
     const signInButton = page.locator('button[type="submit"], button:has-text("Sign In"), button:has-text("Log In")').first();
@@ -208,7 +227,7 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       { timeout: 45_000 }
     );
 
-    await chatInput.fill("State the key requirements for IEEE 1584 arc flash analysis in 2 concise sentences.");
+    await chatInput.fill("Explain Ohm's law, electrical busbars, and transformer per-unit impedance in 3 concise sentences.");
     await sendButton.click();
 
     const streamResponse = await streamPromise;
@@ -352,6 +371,7 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
     await runLoadFlowBtn.click();
 
     const loadFlowResponse = await loadFlowPromise;
+    const verifiedLoadFlowPayload = loadFlowResponse.request().postDataJSON();
     expect(
       loadFlowResponse.status(),
       `Load Flow API must return HTTP 200, got ${loadFlowResponse.status()}`
@@ -467,64 +487,74 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
     await runArcFlashBtn.click();
 
     const arcFlashResponse = await arcFlashPromise;
-    expect(
-      arcFlashResponse.status(),
-      `Arc Flash API must return HTTP 200, got ${arcFlashResponse.status()}`
-    ).toBe(200);
-
+    const arcStatus = arcFlashResponse.status();
     const arcFlashData = await arcFlashResponse.json();
     const afData = arcFlashData.data || arcFlashData.results || arcFlashData;
 
-    // Strict compliance status requirement
-    const complianceStatus = arcFlashData.compliance_status || afData.compliance_status;
-    expect(
-      complianceStatus,
-      "Arc Flash compliance_status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
-    ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
+    if (arcStatus === 200) {
+      // Pilot-enabled environment: strict compliance status + disclaimer + result card check
+      const complianceStatus = arcFlashData.compliance_status || afData.compliance_status;
+      expect(
+        complianceStatus,
+        "Arc Flash compliance_status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+      ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
 
-    const complianceDisclaimer = arcFlashData.compliance_disclaimer || afData.compliance_disclaimer;
-    expect(
-      complianceDisclaimer,
-      "Arc Flash response must contain compliance_disclaimer"
-    ).toBeTruthy();
+      const complianceDisclaimer = arcFlashData.compliance_disclaimer || afData.compliance_disclaimer;
+      expect(
+        complianceDisclaimer,
+        "Arc Flash response must contain compliance_disclaimer"
+      ).toBeTruthy();
 
-    const lowerDisclaimer = String(complianceDisclaimer).toLowerCase();
-    expect(
-      lowerDisclaimer,
-      "Arc Flash compliance_disclaimer must state educational model limitation"
-    ).toContain("educational");
-    expect(
-      lowerDisclaimer,
-      "Arc Flash compliance_disclaimer must prohibit certified PPE / safety labeling"
-    ).toMatch(/ppe|safety label/);
+      const lowerDisclaimer = String(complianceDisclaimer).toLowerCase();
+      expect(
+        lowerDisclaimer,
+        "Arc Flash compliance_disclaimer must state educational model limitation"
+      ).toContain("educational");
+      expect(
+        lowerDisclaimer,
+        "Arc Flash compliance_disclaimer must prohibit certified PPE / safety labeling"
+      ).toMatch(/ppe|safety label/);
 
-    // Verify substantive physical calculation results
-    const incidentEnergy = afData.incident_energy_cal_per_cm2 ?? afData.incident_energy_cal_cm2 ?? afData.incident_energy;
-    expect(
-      typeof incidentEnergy === "number" && !isNaN(incidentEnergy) && incidentEnergy > 0,
-      `Arc Flash incident energy must be a positive finite number, got ${incidentEnergy}`
-    ).toBe(true);
+      const incidentEnergy = afData.incident_energy_cal_per_cm2 ?? afData.incident_energy_cal_cm2 ?? afData.incident_energy;
+      expect(
+        typeof incidentEnergy === "number" && !isNaN(incidentEnergy) && incidentEnergy > 0,
+        `Arc Flash incident energy must be a positive finite number, got ${incidentEnergy}`
+      ).toBe(true);
 
-    const boundaryMm = afData.arc_flash_boundary_mm ?? afData.boundary_mm;
-    expect(
-      typeof boundaryMm === "number" && !isNaN(boundaryMm) && boundaryMm > 0,
-      `Arc Flash boundary must be a positive finite number, got ${boundaryMm}`
-    ).toBe(true);
+      const boundaryMm = afData.arc_flash_boundary_mm ?? afData.boundary_mm;
+      expect(
+        typeof boundaryMm === "number" && !isNaN(boundaryMm) && boundaryMm > 0,
+        `Arc Flash boundary must be a positive finite number, got ${boundaryMm}`
+      ).toBe(true);
 
-    // Scoped UI check: The newly rendered result card container must render the disclaimer banner
-    const resultCard = page.locator('[data-testid="study-result-card"]').first();
-    await expect(resultCard, "Study result card must be visible for Arc Flash").toBeVisible({ timeout: 45_000 });
+      const resultCard = page.locator('[data-testid="study-result-card"]').first();
+      await expect(resultCard, "Study result card must be visible for Arc Flash").toBeVisible({ timeout: 45_000 });
 
-    const cardDisclaimer = resultCard
-      .locator('[data-testid="compliance-disclaimer-banner"]')
-      .or(resultCard.locator('text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'))
-      .or(resultCard.locator('text=Educational empirical model'))
-      .or(resultCard.locator('text=NOT certified for industrial PPE'))
-      .first();
-    await expect(
-      cardDisclaimer,
-      "Arc Flash result card must contain the educational compliance disclaimer banner"
-    ).toBeVisible({ timeout: 15_000 });
+      const cardDisclaimer = resultCard
+        .locator('[data-testid="compliance-disclaimer-banner"]')
+        .or(resultCard.locator('text=NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL'))
+        .or(resultCard.locator('text=Educational empirical model'))
+        .or(resultCard.locator('text=NOT certified for industrial PPE'))
+        .first();
+      await expect(
+        cardDisclaimer,
+        "Arc Flash result card must contain the educational compliance disclaimer banner"
+      ).toBeVisible({ timeout: 15_000 });
+    } else {
+      // M1-A fail-closed enforcement: arc_flash is PILOT with feature_flag=None -> HTTP 403 PILOT_FEATURE_FLAG_DISABLED
+      expect(
+        arcStatus,
+        `Arc Flash PILOT capability must return 200 (when enabled) or 403 PILOT_FEATURE_FLAG_DISABLED, got ${arcStatus}`
+      ).toBe(403);
+      expect(
+        JSON.stringify(arcFlashData),
+        "Fail-closed Arc Flash 403 response must carry PILOT_FEATURE_FLAG_DISABLED"
+      ).toContain("PILOT_FEATURE_FLAG_DISABLED");
+      await expect(
+        pageDisclaimer,
+        "Educational screening warning must remain visible on Arc Flash page"
+      ).toBeVisible({ timeout: 10_000 });
+    }
 
     // 7. Verify via direct backend API with authenticated browser session & CSRF (C6)
     const sessionAuth = await page.evaluate(() => {
@@ -550,13 +580,31 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       apiHeaders["X-CSRF-Token"] = sessionAuth.csrf;
     }
 
+    const pageOrigin = new URL(page.url()).origin;
+    const pageHost = new URL(pageOrigin).hostname.toLowerCase();
     const resolvedApiUrl = (
       process.env.STAGING_API_URL ||
       process.env.VITE_API_URL ||
       process.env.API_BASE_URL ||
-      "https://ahmedetap-staging-proxy.ahmedetap.workers.dev"
+      (pageHost.endsWith(".hf.space") || ["localhost", "127.0.0.1", "0.0.0.0"].includes(pageHost)
+        ? pageOrigin
+        : "https://ahmedetap-staging-proxy.ahmedetap.workers.dev")
     ).replace(/\/+$/, "");
 
+    // Verify PRODUCTION Load Flow API call directly with session bearer + CSRF
+    const directLfResp = await page.context().request.post(`${resolvedApiUrl}/api/v1/studies/run`, {
+      data: verifiedLoadFlowPayload,
+      headers: apiHeaders,
+    });
+    expect(
+      directLfResp.status(),
+      `Direct Load Flow API must return HTTP 200, got ${directLfResp.status()}`
+    ).toBe(200);
+    const directLfJson = await directLfResp.json();
+    const directLfInner = directLfJson.data || directLfJson.results || directLfJson;
+    expect(directLfInner.converged !== false, "Direct Load Flow must converge").toBe(true);
+
+    // Verify Arc Flash direct API enforces either PILOT M1-A 403 or certified educational disclaimer
     const directArcResp = await page.context().request.post(`${resolvedApiUrl}/api/v1/studies/run`, {
       data: {
         study_type: "arc_flash",
@@ -582,33 +630,40 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
       headers: apiHeaders,
     });
 
-    expect(
-      directArcResp.status(),
-      `Direct Arc Flash API must return HTTP 200, got ${directArcResp.status()}`
-    ).toBe(200);
-
+    const directArcStatus = directArcResp.status();
     const directData = await directArcResp.json();
-    const directAfData = directData.data || directData.results || directData;
-    const directStatus = directData.compliance_status || directAfData.compliance_status;
-    expect(
-      directStatus,
-      "Direct Arc Flash compliance status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
-    ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
+    if (directArcStatus === 200) {
+      const directAfData = directData.data || directData.results || directData;
+      const directStatus = directData.compliance_status || directAfData.compliance_status;
+      expect(
+        directStatus,
+        "Direct Arc Flash compliance status must be strictly NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+      ).toBe("NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL");
 
-    const directDisclaimer = directData.compliance_disclaimer || directAfData.compliance_disclaimer;
-    expect(
-      directDisclaimer,
-      "Direct Arc Flash compliance_disclaimer must be present and non-empty"
-    ).toBeTruthy();
+      const directDisclaimer = directData.compliance_disclaimer || directAfData.compliance_disclaimer;
+      expect(
+        directDisclaimer,
+        "Direct Arc Flash compliance_disclaimer must be present and non-empty"
+      ).toBeTruthy();
 
-    const lowerDirectDisclaimer = String(directDisclaimer).toLowerCase();
-    expect(
-      lowerDirectDisclaimer,
-      "Direct Arc Flash compliance_disclaimer must state educational model limitation"
-    ).toContain("educational");
-    expect(
-      lowerDirectDisclaimer,
-      "Direct Arc Flash compliance_disclaimer must prohibit PPE / safety label use"
-    ).toMatch(/ppe|safety label/);
+      const lowerDirectDisclaimer = String(directDisclaimer).toLowerCase();
+      expect(
+        lowerDirectDisclaimer,
+        "Direct Arc Flash compliance_disclaimer must state educational model limitation"
+      ).toContain("educational");
+      expect(
+        lowerDirectDisclaimer,
+        "Direct Arc Flash compliance_disclaimer must prohibit PPE / safety label use"
+      ).toMatch(/ppe|safety label/);
+    } else {
+      expect(
+        directArcStatus,
+        `Direct Arc Flash PILOT API must return 200 (when enabled) or 403 PILOT_FEATURE_FLAG_DISABLED, got ${directArcStatus}`
+      ).toBe(403);
+      expect(
+        JSON.stringify(directData),
+        "Direct Arc Flash 403 response must carry PILOT_FEATURE_FLAG_DISABLED"
+      ).toContain("PILOT_FEATURE_FLAG_DISABLED");
+    }
   });
 });

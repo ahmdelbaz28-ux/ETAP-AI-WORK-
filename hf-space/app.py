@@ -608,7 +608,7 @@ class HFSecurityHeadersMiddleware:
                         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                         "img-src 'self' data: https:; "
                         "font-src 'self' data: https://cdn.jsdelivr.net; "
-                        "connect-src 'self'; "
+                        "connect-src 'self' ws: wss:; "
                         "frame-ancestors 'self'"
                     )
             await send(message)

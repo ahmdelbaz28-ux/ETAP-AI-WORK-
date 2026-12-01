@@ -234,7 +234,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     if (!response.ok) {
-      throw new Error(await extractErrorMessage(response, "Invalid credentials"));
+      const fallback =
+        response.status >= 500 ? "Backend service unavailable" : "Invalid credentials";
+      throw new Error(await extractErrorMessage(response, fallback));
     }
 
     const data = await response.json();
