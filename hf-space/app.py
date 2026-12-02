@@ -2067,6 +2067,18 @@ async def run_study(
         if not api_key or not expected_key or not hmac.compare_digest(str(api_key), expected_key):
             raise bearer_err
 
+    from api.services.study_result_persistence import (
+        persist_canonical_study_result,
+        validate_study_project_access,
+    )
+
+    # Enforce strict project ownership & tenant isolation before calculation runs
+    await validate_study_project_access(
+        getattr(request, "project_id", None),
+        user=user,
+        api_key=api_key or "",
+    )
+
     result = await run_study_lightweight_async(
         request.study_type,
         request.system,
@@ -2079,45 +2091,40 @@ async def run_study(
     if status:
         return JSONResponse(status_code=status, content=result, headers=headers)
 
-    # Persist completed study summary into P5 ResultStore
+    # Persist completed study summary via shared canonical helper (ResultStore + SQL StudyResult)
     if result.get("success") is True or (result.get("status") == "completed" and result.get("data")):
         from api.shared_handlers import resolve_trusted_identity
 
         eff_user, eff_tenant, _ = resolve_trusted_identity(user=user, api_key=api_key)
-
-        try:
-            from api.results_store import persist_study_result
-
-            res_id = await persist_study_result(
-                tenant_id=eff_tenant,
-                project_id=getattr(request, "project_id", None),
-                created_by=eff_user,
-                summary_json={
-                    "study_type": request.study_type,
-                    "status": result.get("status", "completed"),
-                    "provider": "native",
-                    "data": result.get("data", {}),
-                    "warnings": result.get("warnings", []),
-                    "errors": result.get("errors", []),
-                    "reference": result.get("reference", ""),
-                },
-            )
-            if res_id:
-                result["result_id"] = res_id
-                result["resultId"] = res_id
-                result["persisted"] = True
-                result["persistence_status"] = "persisted"
-            else:
-                result["persisted"] = False
-                result["persistence_status"] = "failed"
-                result["persistence_error"] = "ResultStore returned no result_id"
-                result.pop("result_id", None)
-                result.pop("resultId", None)
-        except Exception as exc:
-            logger.warning("hf_space_study_result_persist_failed err=%s", exc)
+        outcome = await persist_canonical_study_result(
+            tenant_id=eff_tenant,
+            project_id=getattr(request, "project_id", None),
+            created_by=eff_user,
+            study_type=request.study_type,
+            parameters=request.parameters if isinstance(request.parameters, dict) else {},
+            data=result.get("data", {}),
+            success=bool(result.get("success", True)),
+            status_label=str(result.get("status", "completed")),
+            provider="native",
+            warnings=list(result.get("warnings", []) or []),
+            errors=list(result.get("errors", []) or []),
+            reference=str(result.get("reference", "")),
+            user=user,
+            api_key=api_key or "",
+        )
+        if outcome["persisted"] and outcome.get("result_id"):
+            result["result_id"] = outcome["result_id"]
+            result["resultId"] = outcome["result_id"]
+            result["persisted"] = True
+            result["persistence_status"] = "persisted"
+            if outcome.get("study_result_id"):
+                result["study_result_id"] = outcome["study_result_id"]
+        else:
             result["persisted"] = False
             result["persistence_status"] = "failed"
-            result["persistence_error"] = f"Result persistence failed: {exc}"
+            result["persistence_error"] = outcome.get("persistence_error") or "Result persistence failed"
+            if outcome.get("persistence_warning"):
+                result.setdefault("warnings", []).append(outcome["persistence_warning"])
             result.pop("result_id", None)
             result.pop("resultId", None)
 
@@ -2126,36 +2133,26 @@ async def run_study(
 
 @app.post("/api/v1/studies/re-run", tags=["Studies"])
 async def re_run_study(
+    request: Request,
     body: StudyReRunRequest,
-    _: Annotated[str, Depends(get_api_key)],
+    api_key: Annotated[str, Depends(get_api_key)],
     idempotency_key: Annotated[Optional[str], Header(alias="Idempotency-Key")] = None,
     db: AsyncSession = Depends(get_db),
     user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
 ):
     """Execute study re-run with updated solver parameters, idempotency, and revision tracking."""
-    from api.approvals import _replay_idempotent, _store_idempotent
-    from api.services.study_execution_service import execute_study_re_run
+    from api.services.study_execution_service import handle_re_run_http_request
 
-    tenant_id = (user.tenant_id if user and getattr(user, "tenant_id", None) else None) or "default"
-    endpoint = f"POST /api/v1/studies/re-run/{body.project_id}"
-
-    if idempotency_key:
-        cached = await _replay_idempotent(db, idempotency_key, endpoint, tenant_id)
-        if cached is not None:
-            return cached
-
-    result = await execute_study_re_run(
+    return await handle_re_run_http_request(
+        request=request,
         project_id=body.project_id,
         tool=body.tool,
         params=body.parameters,
-        user=user,
         db=db,
+        idempotency_key=idempotency_key,
+        user=user,
+        api_key=api_key,
     )
-
-    if idempotency_key:
-        await _store_idempotent(db, idempotency_key, endpoint, tenant_id, result)
-
-    return result
 
 
 # -- Context Engine -----------------------------------------------------------

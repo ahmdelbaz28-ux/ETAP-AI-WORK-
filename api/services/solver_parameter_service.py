@@ -70,6 +70,8 @@ async def save_solver_params(
     project_id: Optional[str],
     params: Dict[str, Any],
     db: AsyncSession,
+    *,
+    commit: bool = True,
 ) -> Dict[str, Any]:
     """Persist solver parameters to the database for a given project or global scope."""
     key = project_id.strip() if project_id and project_id.strip() else GLOBAL_SCOPE_KEY
@@ -99,7 +101,9 @@ async def save_solver_params(
         record.max_iterations = max_iter
         db.add(record)
 
-    await db.commit()
+    await db.flush()
+    if commit:
+        await db.commit()
     await db.refresh(record)
 
     return {
