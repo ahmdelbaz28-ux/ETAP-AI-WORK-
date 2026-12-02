@@ -90,6 +90,67 @@ class IEC104ClientAdapter(ProtocolAdapter):
 
     # -- lifecycle ----------------------------------------------------------
 
+    def _resolve_asdu_type(self, c104: Any, pt: Any) -> Any:
+        type_enum = getattr(c104.Type, pt.type_id, None)
+        if type_enum is None:
+            from scada_protocols.iec104.asdu_mapper import suggested_asdu_type
+
+            type_enum = getattr(c104.Type, suggested_asdu_type(pt.measurement_type), None)
+        if type_enum is None:
+            self._mark_error(f"unknown ASDU type {pt.type_id!r} for ioa={pt.ioa}")
+        return type_enum
+
+    def _register_station_point(
+        self, c104: Any, station: Any, name: str, ca_val: int, pt: Any
+    ) -> None:
+        if pt.ca != ca_val:
+            return
+        type_enum = self._resolve_asdu_type(c104, pt)
+        if type_enum is None:
+            return
+        try:
+            point = station.add_point(io_address=pt.ioa, type=type_enum)
+        except Exception as exc:
+            self._mark_error(f"add_point failed (ca={ca_val}, ioa={pt.ioa}): {exc}")
+            return
+        self._points[name][pt.ioa] = point
+
+        # Register receive callback with actual c104 type objects in annotations.
+        _cb = _build_receive_callback(c104, pt, name, self)
+        try:
+            point.on_receive(callable=_cb)
+        except Exception as exc:
+            self._mark_error(f"on_receive register (ca={ca_val}, ioa={pt.ioa}): {exc}")
+
+    def _setup_connection(self, c104: Any, cli: Dict[str, Any]) -> None:
+        name = str(cli.get("name", "rtu"))
+        host = str(cli.get("host", "127.0.0.1"))
+        port = int(cli.get("port", 2404))
+        ca = int(cli.get("common_address", self._cfg.common_address))
+
+        try:
+            conn = self._client.add_connection(ip=host, port=port, init=c104.Init.ALL)
+            if conn is None:
+                self._mark_error(f"add_connection returned None for {name}")
+                return
+            self._connections[name] = conn
+            self._stations[name] = {}
+            self._points[name] = {}
+
+            cas_to_add = {ca}
+            if cli.get("common_address") is None:
+                cas_to_add.update(pt.ca for pt in self._point_map.all_points())
+
+            for ca_val in cas_to_add:
+                station = conn.add_station(common_address=ca_val)
+                if station is None:
+                    continue
+                self._stations[name][ca_val] = station
+                for pt in self._point_map.all_points():
+                    self._register_station_point(c104, station, name, ca_val, pt)
+        except Exception as exc:
+            self._mark_error(f"setup connection {name}: {exc}")
+
     def start_client(self) -> None:
         if self._thread is not None:
             return
@@ -101,75 +162,8 @@ class IEC104ClientAdapter(ProtocolAdapter):
         self._c104 = c104
         self._client = c104.Client(tick_rate_ms=100)
 
-        # Add a connection for each configured client entry.
         for cli in self._cfg.clients:
-            name = str(cli.get("name", "rtu"))
-            host = str(cli.get("host", "127.0.0.1"))
-            port = int(cli.get("port", 2404))
-            ca = int(cli.get("common_address", self._cfg.common_address))
-
-            try:
-                init = c104.Init.ALL
-                conn = self._client.add_connection(ip=host, port=port, init=init)
-                if conn is None:
-                    self._mark_error(f"add_connection returned None for {name}")
-                    continue
-                self._connections[name] = conn
-                self._stations[name] = {}
-                self._points[name] = {}
-
-                # Add station(s) for this connection based on point_map entries
-                # that share this common address (or all entries if no per-
-                # connection ca specified).
-                cas_to_add = {ca}
-                for pt in self._point_map.all_points():
-                    if cli.get("common_address") is None:
-                        cas_to_add.add(pt.ca)
-
-                for ca_val in cas_to_add:
-                    station = conn.add_station(common_address=ca_val)
-                    if station is None:
-                        continue
-                    self._stations[name][ca_val] = station
-                    for pt in self._point_map.all_points():
-                        if pt.ca != ca_val:
-                            continue
-                        type_enum = getattr(c104.Type, pt.type_id, None)
-                        if type_enum is None:
-                            from scada_protocols.iec104.asdu_mapper import (
-                                suggested_asdu_type,
-                            )
-
-                            type_enum = getattr(
-                                c104.Type,
-                                suggested_asdu_type(pt.measurement_type),
-                                None,
-                            )
-                        if type_enum is None:
-                            self._mark_error(f"unknown ASDU type {pt.type_id!r} for ioa={pt.ioa}")
-                            continue
-                        try:
-                            point = station.add_point(io_address=pt.ioa, type=type_enum)
-                        except Exception as exc:
-                            self._mark_error(f"add_point failed (ca={ca_val}, ioa={pt.ioa}): {exc}")
-                            continue
-                        self._points[name][pt.ioa] = point
-
-                        # Register receive callback. c104 validates the
-                        # callback's type hints at registration time by
-                        # stringifying them, so we cannot use `Any` (which
-                        # stringifies to 'Any'). We must use the actual c104
-                        # type objects in the annotations, not strings.
-                        # `from __future__ import annotations` would make all
-                        _cb = _build_receive_callback(c104, pt, name, self)
-                        try:
-                            point.on_receive(callable=_cb)
-                        except Exception as exc:
-                            self._mark_error(
-                                f"on_receive register (ca={ca_val}, ioa={pt.ioa}): {exc}"
-                            )
-            except Exception as exc:
-                self._mark_error(f"setup connection {name}: {exc}")
+            self._setup_connection(c104, cli)
 
         # Start the c104 client thread.
         self._stop_event = threading.Event()
@@ -188,47 +182,44 @@ class IEC104ClientAdapter(ProtocolAdapter):
         except Exception as exc:
             self._mark_error(f"client thread: {exc}")
 
+    def _interrogate_connection(self, name: str, conn: Any) -> None:
+        try:
+            # c104's Connection.is_connected is a property (bool), NOT a method.
+            is_connected = getattr(conn, "is_connected", False)
+            if callable(is_connected):
+                is_connected = is_connected()
+            if not is_connected:
+                return
+            try:
+                conn.interrogation(common_address=self._cfg.common_address)
+            except TypeError:
+                # Older API: positional only.
+                conn.interrogation(self._cfg.common_address)
+        except Exception as exc:
+            self._mark_error(f"interrogation {name}: {exc}")
+
+    def _sleep_interruptible(self, interval: float) -> bool:
+        slept = 0.0
+        while slept < interval:
+            if self._stop_event is not None and self._stop_event.is_set():
+                return False
+            time.sleep(0.1)
+            slept += 0.1
+        return True
+
     def _interrogation_loop(self) -> None:
         """Periodically issue interrogation commands on each connection."""
-        interval = 1.0
-        slept = 0.0
-        # Allow the client a moment to establish connections.
         time.sleep(0.5)
         while self._stop_event is not None and not self._stop_event.is_set():
             try:
                 for name, conn in self._connections.items():
                     if self._stop_event is not None and self._stop_event.is_set():
                         break
-                    try:
-                        # c104's Connection.is_connected is a property (bool),
-                        # NOT a method. Use getattr to be safe across versions.
-                        is_connected = getattr(conn, "is_connected", False)
-                        if callable(is_connected):
-                            is_connected = is_connected()
-                        if not is_connected:
-                            continue
-                        # Issue a station interrogation. c104's Connection.interrogation
-                        # signature is:
-                        #   interrogation(common_address, cause=Cot.ACTIVATION,
-                        #                  qualifier=Qoi.STATION, wait_for_response=True)
-                        try:
-                            conn.interrogation(common_address=self._cfg.common_address)
-                        except TypeError:
-                            # Older API: positional only.
-                            try:
-                                conn.interrogation(self._cfg.common_address)
-                            except Exception as exc:
-                                self._mark_error(f"interrogation {name}: {exc}")
-                    except Exception as exc:
-                        self._mark_error(f"interrogation {name}: {exc}")
+                    self._interrogate_connection(name, conn)
             except Exception as exc:
                 self._mark_error(f"interrogation loop: {exc}")
-            slept = 0.0
-            while slept < interval:
-                if self._stop_event is not None and self._stop_event.is_set():
-                    return
-                time.sleep(0.1)
-                slept += 0.1
+            if not self._sleep_interruptible(1.0):
+                return
 
     def stop_client(self) -> None:
         if self._stop_event is not None:
