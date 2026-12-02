@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-01T13:54:04.203345+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-02T14:10:06.503728+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 427 |
-| Python | Classes | 1027 |
-| Python | Functions | 1042 |
+| Python | Files | 429 |
+| Python | Classes | 1028 |
+| Python | Functions | 1051 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 439 |
-| Total | Tests | 5289 |
+| Test | Files | 440 |
+| Total | Tests | 5303 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 560 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -1941,7 +1941,7 @@ Mirrors the SCADA
 - **def** `is_full_network_draw_enabled()` (line 703)
 - **async def** `propose_draw_from_project()` (line 967)
 
-#### 📄 `api/export.py` _50.1 KB_
+#### 📄 `api/export.py` _54.1 KB_
 > api/export.py — Advanced Export Service (P9).
 
 Provides:
@@ -1951,20 +1951,20 @@ Provides:
 - JSON export
 - Custom 
 
-- **Class** `ExportHistory` (line 125)
-- **Class** `ExportFormat` (line 143)
-- **Class** `ExportResponse` (line 153)
-- **Class** `ExportHistoryResponse` (line 166)
-- **async def** `list_export_formats()` (line 437)
-- **async def** `export_pdf()` (line 458)
-- **async def** `export_excel()` (line 542)
-- **async def** `export_csv()` (line 611)
-- **async def** `export_json()` (line 653)
-- **async def** `export_cim()` (line 997)
-- **async def** `export_history()` (line 1123)
-- **async def** `export_format()` (line 1170)
-- **async def** `export_history_by_project()` (line 1196)
-- **async def** `list_reports()` (line 1250)
+- **Class** `ExportHistory` (line 128)
+- **Class** `ExportFormat` (line 146)
+- **Class** `ExportResponse` (line 156)
+- **Class** `ExportHistoryResponse` (line 169)
+- **async def** `list_export_formats()` (line 483)
+- **async def** `export_pdf()` (line 504)
+- **async def** `export_excel()` (line 592)
+- **async def** `export_csv()` (line 663)
+- **async def** `export_json()` (line 704)
+- **async def** `export_cim()` (line 1047)
+- **async def** `export_history()` (line 1175)
+- **async def** `export_format()` (line 1222)
+- **async def** `export_cim_xml_certified()` (line 1273)
+- **async def** `export_history_by_project()` (line 1293)
 
   **API Routes:**
   - `GET /formats`
@@ -2167,7 +2167,7 @@ Strictly restricted to verified administrators:
 - **async def** `list_pilot_grants()` (line 100)
 - **async def** `revoke_pilot_grant()` (line 147)
 
-#### 📄 `api/projects.py` _18.5 KB_
+#### 📄 `api/projects.py` _18.7 KB_
 > api/projects.py — Power-system project CRUD router.
 
 Exposes the following endpoints under the ``/api/v1/projects`` prefix:
@@ -2179,21 +2179,21 @@ Exposes the following endpoints under the ``/api/v1/projects`` prefix:
 - **Class** `StudyStatus` (line 63)
 - **Class** `Project` (line 77)
 - **Class** `StudyResult` (line 105)
-- **Class** `ProjectCreateRequest` (line 136)
-- **Class** `ProjectUpdateRequest` (line 146)
+- **Class** `ProjectCreateRequest` (line 137)
+- **Class** `ProjectUpdateRequest` (line 147)
   - Methods: `reject_deleted_status()`
-- **Class** `ProjectResponse` (line 165)
-- **Class** `ProjectListResponse` (line 181)
-- **Class** `StudyRunRequest` (line 197)
-- **Class** `StudyResultResponse` (line 206)
-- **Class** `StudyListResponse` (line 224)
-- **async def** `list_projects()` (line 296)
-- **async def** `create_project()` (line 370)
-- **async def** `get_project()` (line 422)
-- **async def** `update_project()` (line 443)
-- **async def** `delete_project()` (line 475)
-- **async def** `run_project_study()` (line 506)
-- **async def** `list_project_studies()` (line 545)
+- **Class** `ProjectResponse` (line 166)
+- **Class** `ProjectListResponse` (line 182)
+- **Class** `StudyRunRequest` (line 198)
+- **Class** `StudyResultResponse` (line 207)
+- **Class** `StudyListResponse` (line 226)
+- **async def** `list_projects()` (line 298)
+- **async def** `create_project()` (line 372)
+- **async def** `get_project()` (line 424)
+- **async def** `update_project()` (line 445)
+- **async def** `delete_project()` (line 477)
+- **async def** `run_project_study()` (line 508)
+- **async def** `list_project_studies()` (line 547)
 
 #### 📄 `api/prompt_registry.py` _11.9 KB_
 > api/prompt_registry.py — Prompt Versioning and A/B Measurement (Phase 4).
@@ -2613,28 +2613,28 @@ Provides endpoints for monitoring storage usage, purging temporary/old fi
 - **async def** `update_retention_policy()` (line 558)
 - **async def** `clear_cad_artifacts()` (line 605)
 
-#### 📄 `api/studies.py` _33.0 KB_
+#### 📄 `api/studies.py` _30.5 KB_
 > Study Execution API Router
 ==========================
 Handles all power system study execution endpoints.
 
 Per the C3 refactoring: all execution logic
 
-- **Class** `StudyReRunRequest` (line 818)
+- **Class** `StudyReRunRequest` (line 775)
 - **def** `pre_flight_check()` (line 173)
-- **async def** `run_study()` (line 349)
-- **def** `get_celery_components()` (line 591)
-- **async def** `run_study_async()` (line 641)
-- **async def** `get_task_status()` (line 742)
-- **async def** `get_study_types()` (line 811)
-- **async def** `re_run_study()` (line 825)
+- **async def** `run_study()` (line 298)
+- **def** `get_celery_components()` (line 548)
+- **async def** `run_study_async()` (line 598)
+- **async def** `get_task_status()` (line 699)
+- **async def** `get_study_types()` (line 768)
+- **async def** `re_run_study()` (line 782)
 
   **API Routes:**
   - `POST /run-async`
   - `GET /types`
   - `POST /re-run`
 
-#### 📄 `api/study_versions.py` _16.5 KB_
+#### 📄 `api/study_versions.py` _16.9 KB_
 > api/study_versions.py — Version Control for Studies.
 
 Provides:
@@ -2642,16 +2642,16 @@ Provides:
 - Rollback capabilities
 - Side-by-side compari
 
-- **Class** `StudyVersion` (line 55)
-- **Class** `VersionCreateRequest` (line 86)
-- **Class** `VersionResponse` (line 91)
-- **Class** `VersionListResponse` (line 107)
-- **Class** `CompareResponse` (line 113)
-- **async def** `list_versions()` (line 173)
-- **async def** `create_version()` (line 224)
-- **async def** `get_version()` (line 295)
-- **async def** `rollback_version()` (line 339)
-- **async def** `compare_versions()` (line 424)
+- **Class** `StudyVersion` (line 54)
+- **Class** `VersionCreateRequest` (line 85)
+- **Class** `VersionResponse` (line 90)
+- **Class** `VersionListResponse` (line 106)
+- **Class** `CompareResponse` (line 112)
+- **async def** `list_versions()` (line 172)
+- **async def** `create_version()` (line 223)
+- **async def** `get_version()` (line 294)
+- **async def** `rollback_version()` (line 338)
+- **async def** `compare_versions()` (line 432)
 
 #### 📄 `api/task_queue.py` _5.9 KB_
 > api/task_queue.py — Distributed Task Queue backed by Redis (FIX-22).
@@ -2827,20 +2827,21 @@ Triggered by Vercel Cron daily at 08:00
 > API Services package.
 
 
-#### 📄 `api/services/export_generator.py` _34.6 KB_
+#### 📄 `api/services/export_generator.py` _40.2 KB_
 > Export Generator Service.
 
-Provides format generators for study results:
+Provides certified format generators for completed study results:
 - PDF (ReportLab)
 - Excel (openpyxl)
-- CSV (standard library with formula inj
+- CSV (standard libr
 
-- **def** `generate_pdf_export()` (line 129)
-- **def** `generate_excel_export()` (line 495)
-- **def** `generate_csv_export()` (line 678)
-- **def** `generate_json_export()` (line 700)
+- **Class** `ExportGenerationError` (line 26)
+- **def** `generate_pdf_export()` (line 253)
+- **def** `generate_excel_export()` (line 670)
+- **def** `generate_csv_export()` (line 873)
+- **def** `generate_json_export()` (line 896)
 
-#### 📄 `api/services/solver_parameter_service.py` _3.5 KB_
+#### 📄 `api/services/solver_parameter_service.py` _3.6 KB_
 > Solver parameters service with database persistence.
 
 Replaces in-memory dictionaries with real database storage (PostgreSQL/SQLite).
@@ -2850,15 +2851,27 @@ Supports project
 - **async def** `load_solver_params()` (line 31)
 - **async def** `save_solver_params()` (line 69)
 
-#### 📄 `api/services/study_execution_service.py` _7.3 KB_
+#### 📄 `api/services/study_execution_service.py` _13.2 KB_
 > Study Execution Service for Edit & Re-run workflows.
 
 Orchestrates:
-1. Updating and persisting solver parameters in the database
-2. Validating the pro
+1. Authorizing caller tenant and project ownership (fail-closed 404/403)
+2. Valida
 
-- **async def** `get_next_revision_number()` (line 32)
-- **async def** `execute_study_re_run()` (line 57)
+- **async def** `begin_nested_savepoint()` (line 37)
+- **def** `resolve_verified_tenant_id()` (line 62)
+- **async def** `lock_project_for_revision()` (line 69)
+- **async def** `get_next_revision_number()` (line 82)
+- **async def** `execute_study_re_run()` (line 166)
+- **async def** `handle_re_run_http_request()` (line 324)
+
+#### 📄 `api/services/study_result_persistence.py` _10.2 KB_
+> Canonical StudyResult + ResultStore persistence and authorization helper.
+
+Single source of truth used by BOTH ``api/studies.py`` (``/api/v1/studies/r
+
+- **async def** `validate_study_project_access()` (line 100)
+- **async def** `persist_canonical_study_result()` (line 119)
 
 ### 📦 `core/`
 
@@ -3861,28 +3874,28 @@ Called by etap.integration.docu
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _45.6 KB_
+#### 📄 `security/abac.py` _46.0 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
 
-- **Class** `RuleType` (line 272)
-- **Class** `ABACRule` (line 283)
-- **Class** `ABACPolicy` (line 309)
-- **Class** `ABACPolicyEngine` (line 361)
+- **Class** `RuleType` (line 283)
+- **Class** `ABACRule` (line 294)
+- **Class** `ABACPolicy` (line 320)
+- **Class** `ABACPolicyEngine` (line 372)
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
-- **Class** `ABACMiddleware` (line 643)
+- **Class** `ABACMiddleware` (line 654)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 957)
+- **Class** `ABACMiddleware` (line 968)
 - **def** `method_to_canonical_action()` (line 74)
 - **def** `is_api_key_allowed()` (line 114)
 - **def** `resolve_action()` (line 132)
-- **def** `ip_in_ranges()` (line 601)
-- **def** `make_role_policy()` (line 969)
-- **def** `make_business_hours_policy()` (line 1015)
-- **def** `make_ip_allowlist_policy()` (line 1073)
-- **def** `make_clearance_policy()` (line 1110)
-- **def** `create_default_etap_abac_engine()` (line 1149)
+- **def** `ip_in_ranges()` (line 612)
+- **def** `make_role_policy()` (line 980)
+- **def** `make_business_hours_policy()` (line 1026)
+- **def** `make_ip_allowlist_policy()` (line 1084)
+- **def** `make_clearance_policy()` (line 1121)
+- **def** `create_default_etap_abac_engine()` (line 1160)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -4864,6 +4877,16 @@ Revises: 025_add_cad_bim_artifacts
 
 - **def** `upgrade()` (line 19)
 - **def** `downgrade()` (line 45)
+
+#### 📄 `migrations/versions/027_add_result_id_to_study_results.py` _1.6 KB_
+> Add nullable indexed result_id column to study_results.
+
+Revision ID: 027_study_result_result_id
+Revises: 026_add_kill_switch_state
+Create Date: 2026-
+
+- **def** `upgrade()` (line 19)
+- **def** `downgrade()` (line 36)
 
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
@@ -6460,10 +6483,10 @@ Pydantic models for the Unifi
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
 | python-module | 41 |
-| ui-component | 323 |
 | api-route | 117 |
+| ui-page | 63 |
+| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
@@ -6475,7 +6498,7 @@ Pydantic models for the Unifi
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6495,7 +6518,7 @@ Pydantic models for the Unifi
 | `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6762,7 +6785,7 @@ Pydantic models for the Unifi
 | `test_p7c_mcp_export.py` | 1 | 9 | **28** |
 | `test_p7c_mcp_route_precedence.py` | 0 | 2 | **6** |
 | `test_p8_advanced_routes.py` | 0 | 4 | **17** |
-| `test_p9_data_import_export.py` | 1 | 8 | **27** |
+| `test_p9_data_import_export.py` | 1 | 9 | **28** |
 | `test_persistence_layer.py` | 0 | 8 | **30** |
 | `test_phase3_remediation_security.py` | 5 | 0 | **5** |
 | `test_phase_a_chat_enhancements.py` | 8 | 0 | **8** |
@@ -6808,7 +6831,7 @@ Pydantic models for the Unifi
 | `test_regression_fixes.py` | 0 | 9 | **22** |
 | `test_relays.py` | 0 | 5 | **50** |
 | `test_release_package_gates.py` | 4 | 0 | **4** |
-| `test_remediation_regressions.py` | 7 | 0 | **7** |
+| `test_remediation_regressions.py` | 12 | 0 | **12** |
 | `test_renewable_integration_acceptance.py` | 7 | 0 | **7** |
 | `test_report_consistency.py` | 0 | 1 | **12** |
 | `test_reporting.py` | 0 | 6 | **31** |
@@ -6862,7 +6885,8 @@ Pydantic models for the Unifi
 | `test_study_persistence_identity.py` | 8 | 0 | **8** |
 | `test_study_reachability_gate.py` | 0 | 4 | **12** |
 | `test_study_request_contract.py` | 7 | 0 | **7** |
-| `test_study_rerun_phase_b.py` | 7 | 0 | **7** |
+| `test_study_rerun_phase_b.py` | 10 | 0 | **10** |
+| `test_study_rerun_postgresql.py` | 5 | 0 | **5** |
 | `test_study_service.py` | 5 | 0 | **5** |
 | `test_study_service_topology_rejection.py` | 0 | 2 | **17** |
 | `test_study_versions.py` | 2 | 0 | **2** |
@@ -7120,7 +7144,7 @@ Pydantic models for the Unifi
 | `scripts/showcase.sh` | sh | 3.7 KB | !/usr/bin/env bash |
 | `scripts/smoke_test.py` | py | 6.8 KB | scripts/smoke_test.py — Full Production Smoke Test Script. |
 | `scripts/spa_server.py` | py | 3.1 KB | Simple SPA server for the ETAP frontend dist. |
-| `scripts/stage_and_push_to_staging_hf.py` | py | 13.9 KB | scripts/stage_and_push_to_staging_hf.py — Tracked deployment |
+| `scripts/stage_and_push_to_staging_hf.py` | py | 14.4 KB | scripts/stage_and_push_to_staging_hf.py — Tracked deployment |
 | `scripts/start-engineering-tunnel.sh` | sh | 2.7 KB | !/usr/bin/env bash |
 | `scripts/start_worker.py` | py | 0.7 KB | Script to start the Celery worker for the Engineering Servic |
 | `scripts/sync.ps1` | ps1 | 0.6 KB |  |
@@ -7206,7 +7230,7 @@ Pydantic models for the Unifi
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
 | `ruff.toml` | 10.4 KB | `9d3108097a05` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
-| `hf-space/app.py` | 101.1 KB | `81b305f34a8a` |
+| `hf-space/app.py` | 101.1 KB | `f85c6f1a79c2` |
 | `ui/package.json` | 4.1 KB | `96d072189d86` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
