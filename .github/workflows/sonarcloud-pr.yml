@@ -53,20 +53,27 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
+          # Probe SonarCloud analysis engine and Automatic Analysis mode so missing/invalid
+          # tokens never silently greenwash when autoscanEnabled is false.
+          AUTOSCAN=$(curl -s "https://sonarcloud.io/api/navigation/component?component=ahmdelbaz28-ux_ETAP-AI-WORK-" | python3 -c "import json,sys; print(str(json.load(sys.stdin).get('autoscanEnabled', False)).lower())" 2>/dev/null || echo "false")
+
           if [ -z "$SONAR_TOKEN" ] || [[ "$SONAR_TOKEN" == vault:* ]]; then
-            echo "::notice::SONAR_TOKEN is not an active direct API token. SonarCloud Automatic Analysis mode is active via .sonarcloud.properties."
-            echo "ci_mode=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            if [ "$AUTOSCAN" = "true" ]; then
+              echo "::notice::SONAR_TOKEN is unset; SonarCloud Automatic Analysis mode is active via .sonarcloud.properties."
+              echo "ci_mode=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::SONAR_TOKEN is unset/invalid and SonarCloud autoscanEnabled=$AUTOSCAN. Cannot leave repository unscanned."
+            exit 1
           fi
 
-          # Probe SonarCloud analysis engine to check if CI-based scanner submissions are enabled
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "${SONAR_TOKEN}:" "https://api.sonarcloud.io/analysis/engine" || echo "000")
-          if [ "$HTTP_CODE" = "403" ]; then
-            echo "::notice::SonarCloud analysis/engine returned HTTP 403. Automatic Analysis mode is active on SonarCloud dashboard (see .sonarcloud.properties). Native SonarCloud Automatic Analysis handles scanning."
+          if [ "$HTTP_CODE" = "403" ] && [ "$AUTOSCAN" = "true" ]; then
+            echo "::notice::SonarCloud analysis/engine returned HTTP 403 while autoscanEnabled=true. Automatic Analysis handles scanning."
             echo "ci_mode=false" >> "$GITHUB_OUTPUT"
           elif [ "$HTTP_CODE" != "200" ]; then
-            echo "::notice::SonarCloud analysis/engine returned HTTP $HTTP_CODE. CI scanner unavailable; Automatic Analysis remains active."
-            echo "ci_mode=false" >> "$GITHUB_OUTPUT"
+            echo "::error::SonarCloud analysis/engine returned HTTP $HTTP_CODE (autoscanEnabled=$AUTOSCAN). Rotate SONAR_TOKEN or enable Automatic Analysis."
+            exit 1
           else
             echo "✓ SonarCloud CI analysis engine is authorized and active."
             echo "ci_mode=true" >> "$GITHUB_OUTPUT"
