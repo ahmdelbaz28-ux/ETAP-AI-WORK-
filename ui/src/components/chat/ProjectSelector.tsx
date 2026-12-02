@@ -244,7 +244,7 @@ export function ProjectSelector() {
           <div className="px-3 py-2 bg-[var(--bg-elevated)] border-t border-[var(--border-primary)] flex items-center justify-between text-xs text-[var(--text-tertiary)]">
             <span>Total Projects: {projects.length}</span>
             <span className="font-mono text-xs text-emerald-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />{" "}
               <span>Active Project Context</span>
             </span>
           </div>

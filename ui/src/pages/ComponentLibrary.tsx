@@ -147,6 +147,7 @@ export default function ComponentLibrary() {
       setComponents(data.components || []);
       setTotalCount(data.total || 0);
     } catch (err) {
+      console.warn("[ComponentLibrary] Failed to load component library:", err);
       notify("error", "Failed to load component library");
     } finally {
       setLoading(false);
@@ -210,6 +211,7 @@ export default function ComponentLibrary() {
       setContribModel("");
       fetchComponents();
     } catch (err) {
+      console.warn("[ComponentLibrary] Failed to submit component:", err);
       notify("error", "Failed to submit component");
     } finally {
       setSubmitting(false);
@@ -426,12 +428,13 @@ export default function ComponentLibrary() {
       </Card>
 
       {/* Grid of Components */}
-      {loading ? (
+      {loading && (
         <div className="flex flex-col items-center justify-center py-16 gap-3">
           <Loader2 className="w-8 h-8 text-brand-400 animate-spin" />
           <p className="text-sm text-[var(--text-muted)]">Loading component catalog...</p>
         </div>
-      ) : components.length === 0 ? (
+      )}
+      {!loading && components.length === 0 && (
         <EmptyState
           icon={<Package className="w-10 h-10 text-[var(--text-muted)]" />}
           title="No components match your search"
@@ -447,7 +450,8 @@ export default function ComponentLibrary() {
             </Button>
           }
         />
-      ) : (
+      )}
+      {!loading && components.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {components.map((comp) => (
             <motion.div
@@ -649,7 +653,9 @@ export default function ComponentLibrary() {
                               {param}
                             </td>
                             <td className="p-2.5 text-[var(--text-primary)] font-semibold">
-                              {typeof val === "object" ? JSON.stringify(val) : String(val)}
+                              {val !== null && typeof val === "object"
+                                ? JSON.stringify(val)
+                                : `${val ?? ""}`}
                             </td>
                           </tr>
                         ))}

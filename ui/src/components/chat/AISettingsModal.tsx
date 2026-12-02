@@ -49,7 +49,7 @@ export function AISettingsModal({ open, onClose }: AISettingsModalProps) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                <span>AI Engine & Agents Configuration</span>
+                <span>AI Engine & Agents Configuration</span>{" "}
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Live Sync
                 </span>
@@ -110,7 +110,7 @@ export function AISettingsModal({ open, onClose }: AISettingsModalProps) {
         {/* Footer */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-elevated)] shrink-0">
           <div className="text-[11px] text-[var(--text-tertiary)] flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />{" "}
             <span>Keys and agents sync automatically with the backend stream.</span>
           </div>
           <div className="flex items-center gap-2">
