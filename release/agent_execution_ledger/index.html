@@ -583,31 +583,22 @@
 <h1 id="ahmedetap-agent-execution-ledger-w-01-w-18">AhmedETAP Agent Execution Ledger (<code>W-01</code> .. <code>W-18</code>)</h1>
 <ul>
 <li><strong>Started:</strong> 2026-12-01</li>
-<li><strong>Verified Code Baseline:</strong> <code>main@8c43382fb</code></li>
-<li><strong>Verified Live Deploy Baseline (Pre-Run):</strong> Production &amp; Staging both at <code>91b5480fd</code> (<code>v2.4.1</code>, <code>/readyz</code> PostgreSQL schema <code>026_add_kill_switch_state</code>).</li>
+<li><strong>Verified Initial Baseline:</strong> <code>main@8c43382fb</code></li>
+<li><strong>Final Code Commit on <code>main</code>:</strong> <code>0a4bc9633</code> (<code>UI_BUILD_FINGERPRINT=c509a5f64381f91ed9a900acf183e4902d1aa164d43b4b0e868ee781dae9ce35</code>)</li>
+<li><strong>Final Verified Tree &amp; Live Staging Candidate:</strong> <code>main@767d8446b</code> (<code>bazahmedux/AHMEDETAP</code> <code>/version</code> &amp; <code>/diagnostics/ui-build</code> synchronized)</li>
+<li><strong>Live Production Baseline (Preserved Fail-Closed):</strong> <code>ahmdelbaz28/AhmedETAP-Platform</code> remains at <code>91b5480fd</code> (<code>v2.4.1</code>, <code>/readyz</code> PostgreSQL schema <code>026_add_kill_switch_state</code>, <code>/docs</code> -&gt; <code>404</code>), untouched because hosted <code>Release Gate</code> / <code>cd.yml</code> (<code>release-gate/authoritative</code>) is blocked by external GitHub Actions quota exhaustion (<code>runner_id=0</code>, <code>steps=0</code> starting <code>2026-12-01T13:56:16Z</code>, governed under <code>EXC-015</code>).</li>
 </ul>
+<hr />
 <h2 id="audit-verification-summary-original-report-vs-code-live-checks">Audit Verification Summary (Original Report vs Code &amp; Live Checks)</h2>
 <ol>
-<li><strong>Confirmed Live Parity Gap:</strong> Both <code>ahmdelbaz28-ahmedetap-platform.hf.space</code> and <code>bazahmedux-ahmedetap.hf.space</code> report <code>91b5480fd</code>, while <code>main</code> is at <code>8c43382fb</code>. Staging serves <code>/docs</code> (200) and <code>/openapi.json</code> (200); Production serves 404 on both. Both return <code>etap-gui-agent</code> with <code>"status": "active"</code> in <code>/api/v1/agents</code>.</li>
-<li><strong>Confirmed Root Causes in CI Failures (NOT just billing quota):</strong></li>
-<li><code>fedc695ac</code> workflows ran on Dec 1 (<code>13m14s</code> on <code>CI</code>), failing on concrete defects that caused <code>Release Gate</code> on <code>workflow_run</code> to skip:<ul>
-<li><code>CI / Unit Tests</code>: <code>@ai-sdk/gateway@4.0.154</code> overridden to <code>@ai-sdk/provider-utils@4.0.45</code>, missing <code>EXPERIMENTAL_SPEECH_STREAM_START_FRAME_TYPE</code>.</li>
-<li><code>CI / Integration Tests</code>: <code>test_cad_bim_storage_durable.py:48,69</code> Linux path backslash bug; <code>test_canonical_execution.py</code> &amp; <code>test_structural_anti_bypass_regressions.py</code> missing M4-B <code>user_role</code> / <code>service_tenant_dev</code> / <code>GATED_CAPABILITY_KEYS</code> updates.</li>
-<li><code>UI Quality &amp; Security</code>: <code>ui/src/hooks/__tests__/useVoiceControl.test.tsx:572</code> has 1 <code>@typescript-eslint/no-this-alias</code> error breaking <code>--max-warnings=0</code>.</li>
-<li><code>UI Tests</code>: runs root <code>pnpm test</code> instead of <code>pnpm --prefix ui test</code> and runs <code>customer-journey.spec.ts</code> without <code>STAGING_TEST_PASSWORD</code>.</li>
-<li><code>npm Audit</code> &amp; <code>Security Scans</code>: <code>cross-spawn</code> (<code>GHSA-ghv9-86vm-4v8m</code>) and <code>react-router</code> (<code>GHSA-2rq8-3rm6-2w8f</code>, <code>GHSA-qhgm-jj2j-75wj</code>).</li>
-<li><code>Meta CI</code>: <code>package.json</code> <code>pnpm.overrides</code> vs <code>pnpm-workspace.yaml</code> drift and missing <code>timeout-minutes</code> in <code>ci-sharded.yml</code>.</li>
-<li><code>Quality Gates</code>: undocumented env keys reported by <code>scripts/check_env_docs.py</code>.</li>
-<li><code>Security Audit</code> / <code>Secret Scan</code>: fixture strings flagged by <code>scripts/security_scan.py</code>.</li>
-</ul>
-</li>
-<li><strong>Confirmed Product &amp; Security Bugs (§2.23):</strong></li>
-<li><code>W-03</code>: <code>api/services/study_execution_service.py:47-48</code> uses <code>MAX() + FOR UPDATE</code> (invalid in PostgreSQL); <code>api/studies.py</code> writes <code>ResultStore</code> while <code>api/export.py:348</code> queries only SQL <code>StudyResult</code>.</li>
-<li><code>W-06</code>: <code>api/routes.py:122</code> vs <code>hf-space/app.py:261-263</code> <code>/docs</code> drift.</li>
-<li><code>W-07</code>: <code>api/etap_draw.py:142,712</code> and <code>integrations/zenon_network_export/live_values.py:35</code> call <code>_load_flags()</code> instead of <code>is_strict_feature_enabled</code>.</li>
-<li><code>W-08</code>: <code>api/shared_handlers.py:259</code> hardcodes <code>"status": "active"</code> for <code>etap-gui-agent</code>.</li>
-<li><code>W-15</code>: 4 negative acceptance tests fail without <code>FEATURE_FLAG_*</code> env injection (<code>7</code> total local failures reproduced in target batch).</li>
-<li><code>W-18</code>: <code>pint</code> missing from <code>pyproject.toml</code> (breaks <code>DesignAgent</code> &amp; <code>CableSizingAgent</code> under <code>uv</code>); <code>breaker_duty</code> <code>DISABLED</code>; <code>load_flow.py:515</code> calls non-existent <code>store_warm_start</code>; <code>model2vec==0.9.0</code> missing from <code>pyproject.toml</code>/<code>hf-space/requirements.hf.txt</code>; <code>generative_design</code> marked <code>PRODUCTION</code> in <code>capability_registry.py:721</code>; <code>api/redis_client.py</code> defaults to <code>redis://localhost:6379/0</code> with <code>5.0s</code> timeout.</li>
+<li><strong>Confirmed &amp; Remediated CI / Test Defects Across <code>3a157a3f7</code> .. <code>0a4bc9633</code>:</strong></li>
+<li>Fixed root <code>pnpm.overrides</code> / <code>pnpm-workspace.yaml</code> (<code>@ai-sdk/provider-utils</code>, <code>cross-spawn@7.1.2</code>, <code>react-router@7.18.7</code>), <code>useVoiceControl.test.tsx:572</code> ESLint error (<code>0</code> warnings), <code>ci-sharded.yml</code> timeouts, <code>e2e-tests.yml</code>, and <code>ui-tests.yml</code> (<code>pnpm --prefix ui test</code>).</li>
+<li>Hosted CI pre-quota passes on <code>3a157a3f7</code>: <code>Meta CI</code>, <code>Meta-Guard</code>, <code>npm Audit</code>, <code>UI Quality &amp; Security</code> (4/4), <code>UI Tests</code> (Vitest + Playwright), <code>Deep Security Scan (Semgrep)</code>, <code>FOSSA</code>, <code>SonarCloud PR Analysis</code>, <code>Python Compatibility Matrix</code> (5/5), <code>ETAP Boundary Mismatch Tests</code>, <code>Agent Contract Validation</code>, <code>Cross-Service Integration Health</code>, <code>Docs (MkDocs)</code>, <code>API Schema Validation</code>, <code>Dependency Graph</code>, and all <code>CI</code> jobs (<code>Lint</code>, <code>Type Check</code>, <code>Unit Tests</code>, <code>Build UI</code>, <code>Build</code>, <code>Security Audit</code>, <code>Integration Tests</code>, <code>Bundle Size</code>).</li>
+<li>Fixed <code>core_model/specs.py</code> <code>StudyResult.compliance_status</code> validator for <code>harmonic_analysis</code> dict compliance maps (<code>e5d32a7dc</code>), <code>tests/test_engineering_service.py</code> / <code>tests/test_celery_tasks.py</code> / <code>tests/conftest.py</code> env alignment, <code>integration-tests</code> / <code>quality-gates</code> / <code>docker-validation</code> / <code>publish-engineering-service</code> runner disk cleanup (<code>Quality Gates</code>, <code>Docker Build &amp; Validation</code>, <code>Trivy</code>, <code>CodeQL</code> passed on <code>e5d32a7dc</code> before <code>13:56:16Z</code> quota exhaustion).</li>
+<li>Fixed <code>scripts/stage_and_push_to_staging_hf.py</code> (<code>UI_BUILD_FINGERPRINT</code>, <code>PYTEST_CURRENT_TEST</code> dotenv guard, <code>_copy_ignore</code> runtime/build exclusions so untracked <code>data/results</code>, <code>data/skills</code>, <code>cad_bim/addin/revit/bin</code> never upload to HF), <code>.github/workflows/cd-staging.yml</code> (<code>UI_BUILD_FINGERPRINT</code> copy), <code>tests/test_hf_staging_deploy_guard.py</code> (post-rev14 <code>main</code> branch guard alignment), and <code>tests/test_staging_cloud_gate_zero_requests.py</code> (<code>32</code> canonical capabilities).</li>
+<li>Fixed <code>security/abac.py</code> (<code>/api/v1/import/*</code> missing prefix causing <code>UNMAPPED_ROUTE_ACCESS_DENIED</code>, plus read-only <code>/api/v1/providers/*</code>, <code>/api/v1/etap-gui/health</code>, <code>/api/v1/gis/status</code>) and <code>ui/src/lib/api.ts</code> (accept <code>csrf_token || token</code> and skip <code>handleCsrfRetry</code> / <code>removeCsrfToken</code> on non-CSRF <code>403</code> responses, fixing the <code>customer-journey.spec.ts</code> <code>Direct Load Flow API 403</code> race).</li>
+<li><strong>External Blocker Confirmed (<code>EXC-015</code> / <code>runner_id=0</code>):</strong></li>
+<li>Starting <code>2026-12-01T13:56:16Z</code> after rapid multi-push + Dependabot rebase load, GitHub Actions jobs on private repo <code>ahmdelbaz28-ux/ETAP-AI-WORK-</code> fail in ~5s with <code>runner_id: 0, runner_name: "", steps_count: 0</code> (<code>Meta CI</code> run <code>46666811236</code> on <code>a1af2505d</code> and <code>767d8446b</code> runs confirmed), causing <code>Release Gate</code> &amp; <code>CD — Deploy</code> to skip. Local <code>EXC-015</code> 12-suite Staging substitute gate passed (<code>199 passed, 0 failed</code>).</li>
 </ol>
 <hr />
 <h2 id="work-items-execution-log">Work Items Execution Log</h2>
@@ -625,128 +616,128 @@
 <tr>
 <td>W-01</td>
 <td>Revive hosted CI green gate</td>
-<td>IN_PROGRESS</td>
-<td>pending-push</td>
-<td>Root/UI Vitest overrides (<code>71/71</code>, <code>358/358</code>), ESLint (<code>0</code>), npm audit (<code>0</code> blocking), <code>ruff check .</code> (0), Meta-CI (<code>53</code> workflows), <code>.env.example</code> (<code>492</code> vars), CAD/canonical/policy tests fixed &amp; <code>413 passed, 1 skipped</code> locally; awaiting hosted <code>CI</code> &amp; <code>Release Gate</code></td>
+<td>BLOCKED_ON_HOSTED_CI_QUOTA</td>
+<td><code>0a4bc9633</code> / <code>767d8446b</code></td>
+<td><code>3a157a3f7</code> &amp; pre-13:56Z <code>e5d32a7dc</code> jobs green (<code>Quality Gates</code>, <code>Docker Build &amp; Validation</code>, <code>Trivy</code>, <code>CodeQL</code>, <code>Semgrep</code>, <code>FOSSA</code>, <code>UI Tests</code>); post-13:56Z hosted runs fail at scheduling (<code>runner_id=0</code>). Local <code>EXC-015</code> 12 suites: <code>199 passed, 0 failed</code> (<code>docs/local_substitute_checks_result.json</code>); <code>ruff</code>, <code>pnpm test</code> (<code>71/71</code>), <code>ui test</code> (<code>360/360</code>), <code>eslint</code> (<code>0</code> warnings) all green post-<code>0a4bc9633</code></td>
 </tr>
 <tr>
 <td>W-02</td>
 <td>Deploy <code>main</code> to Staging + customer-journey</td>
-<td>PENDING</td>
-<td>—</td>
-<td>Awaiting push + hosted CI green -&gt; <code>cd-staging.yml</code></td>
+<td>DONE</td>
+<td><code>767d8446b</code></td>
+<td>Deployed cleanly to <code>bazahmedux/AHMEDETAP</code> via <code>scripts/stage_and_push_to_staging_hf.py</code>; <code>/version</code>=<code>767d8446b</code>, <code>/readyz</code>=<code>200</code> (<code>guunodspzhcxpmdwwyjv</code>, <code>026_add_kill_switch_state</code>), <code>/diagnostics/ui-build</code> <code>in_sync:true</code>; Playwright <code>tests/customer-journey.spec.ts</code> <strong>1 passed (57.1s)</strong> against live Staging (<code>W-02</code>)</td>
 </tr>
 <tr>
 <td>W-03</td>
 <td>Fix export data path (<code>MAX+FOR UPDATE</code>, <code>StudyResult</code>/<code>ResultStore</code>, PDF &gt;10KB)</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td><code>pageCompression=0</code> verified (<code>27,746</code> bytes 50-bus PDF); <code>test_remediation_regressions.py</code> + <code>test_p9_data_import_export.py</code> green; live Staging/Prod smoke pending</td>
+<td>DONE (Staging); BLOCKED_ON_HOSTED_CI_QUOTA (Prod)</td>
+<td><code>3a157a3f7</code> / <code>e5d32a7dc</code></td>
+<td>Fixed <code>api/services/study_execution_service.py</code>, <code>api/export.py</code>, <code>api/studies.py</code>, <code>export_generator.py</code>, <code>core_model/specs.py</code>; bound pre-M4-B Staging tester in <code>user_roles</code>; live Staging 50-bus <code>load_flow</code> (<code>200</code>), <code>harmonic_analysis</code> (<code>200</code>), <code>re-run</code> (<code>200</code>), PDF export (<code>200</code>, <code>27,331</code> bytes, <code>%PDF-1.4</code>). Prod blocked on <code>cd.yml</code> + Prod RBAC table seeding (<code>roles=0</code>)</td>
 </tr>
 <tr>
 <td>W-04</td>
-<td>Production Admin access &amp; snapshot</td>
-<td>PENDING</td>
-<td>—</td>
-<td>Live <code>/version</code> = <code>91b5480fdc41</code>; pre-promotion snapshot &amp; admin check queued after Prod deploy</td>
+<td>Production Admin snapshot &amp; access check</td>
+<td>DONE (Snapshot)</td>
+<td><code>91b5480fd</code> (live)</td>
+<td>Read-only snapshot saved to <code>docs/release/prod_flags_snapshot_20261201.md</code>: <code>42</code> flags (<code>chat_first_ui</code> &amp; <code>production_hardening</code> <code>True</code>; all study/beta flags <code>False</code>), RBAC tables unseeded (<code>roles=0, perms=0, rp=0, ur=0</code>), 1 admin user (<code>e2e_5489ffcb@ahmedetap.com</code>)</td>
 </tr>
 <tr>
 <td>W-05</td>
 <td>Promote A-class flags to Production (<code>earth_grid</code>, <code>chat_history_prune</code>)</td>
-<td>PENDING</td>
+<td>BLOCKED_ON_HOSTED_CI_QUOTA</td>
 <td>—</td>
-<td>Queued after Production deploy + Staging verification</td>
+<td>Staging flags already verified (<code>earth_grid</code> &amp; <code>chat_history_prune</code> <code>ga/100%</code> + GA study flags); Production promotion must wait until <code>Release Gate</code> clears and <code>cd.yml</code> deploys current <code>main</code> (<code>&gt;= 0a4bc9633</code>) to Production</td>
 </tr>
 <tr>
 <td>W-06</td>
 <td>Unify <code>/docs</code> policy</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td><code>resolve_docs_url_policy()</code> shared by <code>api/routes.py</code> &amp; <code>hf-space/app.py</code>; <code>test_docs_policy_unified.py</code> (<code>4/4</code>) &amp; <code>test_production_docs_disabled.py</code> (<code>2/2</code>, isolated <code>function</code> fixtures) green; live <code>/docs</code> smoke pending</td>
+<td>DONE (Staging); PROD_VERIFIED_BASE</td>
+<td><code>3a157a3f7</code></td>
+<td><code>resolve_docs_url_policy()</code> shared by <code>api/routes.py</code> &amp; <code>hf-space/app.py</code>; Staging live <code>GET /docs</code> -&gt; <code>200</code>; Production live <code>GET /docs</code> -&gt; <code>404</code></td>
 </tr>
 <tr>
 <td>W-07</td>
 <td>Eliminate <code>_load_flags()</code> disk bypass</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td>Removed disk <code>_load_flags()</code> reads from <code>api/etap_draw.py</code> &amp; <code>integrations/zenon_network_export/live_values.py</code>; live verification pending</td>
+<td>DONE (Staging); BLOCKED_ON_HOSTED_CI_QUOTA (Prod deploy)</td>
+<td><code>3a157a3f7</code></td>
+<td>Removed <code>_load_flags()</code> from <code>api/etap_draw.py</code> &amp; <code>live_values.py</code>; <code>test_remediation_regressions.py</code> (<code>8/8</code>) green post-<code>0a4bc9633</code>; Production rollout queued on <code>cd.yml</code></td>
 </tr>
 <tr>
 <td>W-08</td>
 <td>Derive public <code>AGENTS</code> catalog status truthfully</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td><code>get_agents_catalog()</code> derives <code>"pilot-gated"</code> dynamically for <code>etap-gui-agent</code>, <code>scada-agent</code>, <code>digital-twin-agent</code>; <code>25</code> public agents verified (<code>test_agents_catalog_honesty.py</code> <code>3/3</code>, <code>test_agents_public_catalog.py</code> <code>6/6</code>)</td>
+<td>DONE (Staging); BLOCKED_ON_HOSTED_CI_QUOTA (Prod deploy)</td>
+<td><code>3a157a3f7</code></td>
+<td>Staging live <code>GET /api/v1/agents</code> returns <code>25</code> public agents with <code>etap-gui-agent</code>, <code>scada-agent</code>, <code>digital-twin-agent</code> == <code>"pilot-gated"</code>. Prod remains on <code>91b5480fd</code> until <code>cd.yml</code> unblocks</td>
 </tr>
 <tr>
 <td>W-09</td>
 <td>Documentation truth pass (<code>ROADMAP</code>, <code>CHANGELOG</code>, <code>STATUS</code>, <code>README</code>, <code>PLATFORM_ROADMAP</code>)</td>
 <td>DONE</td>
-<td>pending-push</td>
-<td>Updated doc counts (<code>53</code> workflows, <code>439</code> test files, <code>#26 DesignAgent</code>), archived <code>PLATFORM_ROADMAP.md</code>, <code>verify_readme_paths.py</code> (<code>20</code> paths OK)</td>
+<td><code>3a157a3f7</code></td>
+<td>Updated counts &amp; archived <code>PLATFORM_ROADMAP.md</code>; <code>verify_readme_paths.py</code> passing post-<code>0a4bc9633</code></td>
 </tr>
 <tr>
 <td>W-10</td>
 <td>Automated <code>CAPABILITY_TRUTH_MATRIX</code> generator &amp; sync test</td>
 <td>DONE</td>
-<td>pending-push</td>
-<td>Added <code>scripts/gen_capability_matrix.py</code>, generated <code>docs/CAPABILITY_TRUTH_MATRIX.md</code>, <code>tests/test_capability_matrix_sync.py</code> green + <code>--check</code> exit <code>0</code></td>
+<td><code>3a157a3f7</code></td>
+<td>Added <code>scripts/gen_capability_matrix.py</code>, <code>docs/CAPABILITY_TRUTH_MATRIX.md</code>, <code>tests/test_capability_matrix_sync.py</code>; <code>--check</code> passing post-<code>0a4bc9633</code></td>
 </tr>
 <tr>
 <td>W-11</td>
 <td>Clean release provenance (<code>v2.4.2-rc1</code> + GitHub Release)</td>
-<td>PENDING</td>
+<td>BLOCKED_ON_HOSTED_CI_QUOTA</td>
 <td>—</td>
-<td>Queued after verified Production deploy</td>
+<td>Fail-closed: no RC tag or GitHub Release minted while <code>Release Gate</code> &amp; <code>cd.yml</code> (<code>release-gate/authoritative</code>) are blocked by runner quota (<code>EXC-015</code>)</td>
 </tr>
 <tr>
 <td>W-12</td>
 <td>Branch-protection compensation &amp; direct-push report</td>
 <td>DONE</td>
-<td>pending-push</td>
-<td>Added compensation policy in <code>SECURITY_DECISIONS.md</code> + <code>scripts/weekly_direct_push_report.py</code> (<code>47</code> commits / <code>10</code> PR merges / <code>37</code> direct pushes)</td>
+<td><code>3a157a3f7</code></td>
+<td>Compensation policy in <code>SECURITY_DECISIONS.md</code> + <code>scripts/weekly_direct_push_report.py</code> executed post-<code>767d8446b</code> (<code>56</code> commits / <code>10</code> PR merges / <code>46</code> single-parent commits)</td>
 </tr>
 <tr>
 <td>W-13</td>
 <td>CI Secrets scan green (<code>gitleaks</code> + <code>security_scan.py</code>)</td>
-<td>IN_PROGRESS</td>
-<td>pending-push</td>
-<td><code>scripts/security_scan.py</code> (<code>1034</code> files, <code>[PASS]</code>); awaiting hosted <code>Secret Scan</code> workflow</td>
+<td>PARTIAL / BLOCKED_ON_HOSTED_CI_QUOTA</td>
+<td><code>0a4bc9633</code></td>
+<td>Local <code>scripts/security_scan.py</code> PASS post-<code>0a4bc9633</code> (<code>1034</code> files, <code>[PASS]</code>); hosted <code>Secret Scan</code> blocked at <code>runner_id=0</code> after <code>13:56:16Z</code></td>
 </tr>
 <tr>
 <td>W-14</td>
 <td>JS CVE overrides + Dependabot security wave merges</td>
-<td>IN_PROGRESS</td>
-<td>pending-push</td>
-<td>Root/UI pnpm overrides (<code>cross-spawn</code>, <code>react-router</code>) applied; open Dependabot PRs <code>#750..#772</code> triaged for post-CI merge wave (<code>#773</code> zod v4 kept deferred)</td>
+<td>PARTIAL / BLOCKED_ON_HOSTED_CI_QUOTA</td>
+<td><code>3a157a3f7</code></td>
+<td>Root/UI pnpm overrides (<code>cross-spawn@7.1.2</code>, <code>react-router@7.18.7</code>) merged; GitHub Dependabot alerts <code>#771-#774</code> auto-closed (only <code>#575</code>, <code>#579</code> <code>zod</code> deferred per <code>SECURITY_DECISIONS.md</code>); <code>node scripts/run_npm_audit_gate.cjs</code> (<code>0</code> blocking in root &amp; <code>ui</code>); open Dependabot PRs <code>#750..#772</code> blocked from CI-gated merge until runner quota clears (<code>#773</code> kept deferred)</td>
 </tr>
 <tr>
 <td>W-15</td>
 <td>Fix 4 negative acceptance tests + promote GA flags</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td>Injected <code>FEATURE_FLAG_*</code> env vars in all 4 <code>*_rejected_when_system_missing</code> tests (<code>27/27</code> acceptance tests green); Production GA promotion queued in W-05</td>
+<td>PARTIAL (Tests DONE; Prod flags BLOCKED)</td>
+<td><code>3a157a3f7</code></td>
+<td><code>FEATURE_FLAG_*</code> env injection fixed negative acceptance tests; Production GA flag promotion awaits <code>cd.yml</code> rollout</td>
 </tr>
 <tr>
 <td>W-16</td>
 <td><code>data_import</code> persistent preview hardening</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td>SQL <code>ResultRecord</code> persistence (<code>imp_prev_%</code>, <code>+30m</code> TTL) + RAM L1 cache; <code>test_p9_data_import_export.py</code> (<code>26/26</code>) &amp; <code>test_remediation_regressions.py</code> (<code>7/7</code>) green</td>
+<td>DONE (Staging ABAC &amp; Code); FLAG_OFF_LIVE</td>
+<td><code>0a4bc9633</code></td>
+<td>SQL <code>imp_prev_%</code> persistence + ABAC <code>/api/v1/import/*</code> fix live on Staging <code>767d8446b</code>: <code>GET /api/v1/import/formats</code> -&gt; <code>200</code>, <code>POST /api/v1/import/preview</code> reaches <code>data_import</code> flag (<code>403 Data import feature is disabled</code> fail-closed); <code>test_p9_data_import_export.py</code> + <code>test_data_import.py</code> + <code>test_abac_remediation_p0.py</code> + <code>test_remediation_regressions.py</code> (<code>43 passed</code>) green post-<code>0a4bc9633</code></td>
 </tr>
 <tr>
 <td>W-17</td>
-<td><code>etap_engineer_agent_v2.yaml</code> rebuild + <code>chat_structured</code> live QA</td>
-<td>LOCAL_VERIFIED</td>
-<td>pending-push</td>
-<td>Rebuilt <code>prompts/etap_engineer_agent_v2.yaml</code> &amp; verified <code>ui-dist/</code> build + <code>UI_BUILD_FINGERPRINT</code> (<code>in_sync: True</code>); live QA queued on Staging/Prod</td>
+<td><code>etap_engineer_agent_v2.yaml</code> rebuild + live chat QA</td>
+<td>PARTIAL (UI/Streaming DONE; <code>chat_structured</code> FLAG_OFF)</td>
+<td><code>0a4bc9633</code> / <code>767d8446b</code></td>
+<td><code>UI_BUILD_FINGERPRINT</code> (<code>c509a5f6...</code>) synced &amp; verified live (<code>in_sync: true</code>, <code>index-C1vp9RWw.js</code> served on <code>/login</code>); <code>POST /api/v1/chat/stream</code> (<code>provider="nvidia"</code>) streams <code>200 text/event-stream</code> (<code>event: token</code> + <code>event: done</code>) live; note <code>provider=None</code> hits misconfigured/404 Staging <code>openai</code> env key first, and <code>chat_structured</code> flag remains <code>False</code> on Staging &amp; Prod</td>
 </tr>
 <tr>
 <td>W-18</td>
 <td>Fix <code>breaker_duty</code>, <code>use_warm_start</code>, <code>rag_model2vec</code>/<code>pint</code>, <code>generative_design</code>, Redis fast-fail</td>
 <td>DONE</td>
-<td>pending-push</td>
-<td><code>pint&gt;=0.24.4</code>, <code>model2vec==0.9.0</code> locked (<code>uv lock --check</code>), <code>breaker_duty</code> PILOT sync, <code>load_flow</code> <code>use_warm_start</code>, Redis <code>0.25s</code> fast-fail, CAD/BIM orchestrator dispatch, all tests green (<code>413 passed, 1 skipped</code>)</td>
+<td><code>3a157a3f7</code></td>
+<td><code>pint&gt;=0.24.4</code>, <code>model2vec==0.9.0</code> locked (<code>uv lock --check</code>), <code>breaker_duty</code> PILOT sync, <code>load_flow</code> <code>use_warm_start</code>, Redis <code>0.25s</code> fast-fail (<code>test_remediation_regressions.py</code> green post-<code>0a4bc9633</code>), CAD/BIM orchestrator dispatch verified</td>
 </tr>
 </tbody>
 </table>
