@@ -189,96 +189,45 @@ async def _persist_study_result(
     result: StudyResult,
     trace_id: str,
     user: Optional[CurrentUser] = None,
+    api_key: str = "",
 ) -> None:
-    """Persist a successful study summary into the P5 ResultStore.
+    """Persist a completed study via the shared canonical persistence service."""
+    from api.services.study_result_persistence import persist_canonical_study_result
 
-    The tenant_id is derived from the authenticated request context only
-    (``request.state.tenant_id``, set by the JWT TenantMiddleware) — never
-    from the request body. ``created_by`` is the authenticated user id from
-    the validated JWT context (``CurrentUser.user_id``); it is ``None`` for
-    service-to-service API-key callers, which have no user identity. Identity
-    is NEVER read from the request body and NEVER fabricated. Failures are
-    logged and swallowed so study execution semantics are never altered by
-    result persistence.
-    """
     tenant_id = (
         (user.tenant_id if user is not None and getattr(user, "tenant_id", None) else "")
         or (getattr(req.state, "tenant_id", "") if hasattr(req, "state") else "")
         or ""
     ).strip()
+    if not tenant_id and api_key:
+        from api.shared_handlers import resolve_trusted_identity
+
+        _, tenant_id, _ = resolve_trusted_identity(user=None, api_key=api_key)
     created_by = (user.user_id if user is not None else "").strip() or None
-    try:
-        from api.results_store import persist_study_result
 
-        result_id = await persist_study_result(
-            tenant_id=tenant_id or "default",
-            project_id=getattr(payload, "project_id", None),
-            created_by=created_by,
-            summary_json={
-                "study_type": payload.study_type,
-                "status": "success",
-                "provider": result.provider or "native",
-                "data": result.data,
-                "warnings": result.warnings,
-                "errors": result.errors,
-                "execution_time_sec": result.execution_time_sec,
-                "trace_id": trace_id,
-            },
-        )
-        if result_id:
-            result.result_id = result_id
-    except Exception:  # pragma: no cover - resilience guard
-        logger.warning(
-            "study_result_persist_failed study_type=%s — result_id omitted",
-            payload.study_type,
-            extra={"trace_id": trace_id},
-        )
-
-    # Also bridge into SQL StudyResult when linked to an existing project row so
-    # project-level export (/api/v1/export/{project_id}/pdf) finds full data immediately.
-    project_id = getattr(payload, "project_id", None)
-    if project_id:
-        try:
-            from datetime import datetime, timezone
-
-            from sqlalchemy import or_, select
-
-            from api.database import async_session
-            from api.projects import Project, StudyResult, StudyStatus
-
-            async with async_session() as db:
-                proj_stmt = select(Project).where(Project.id == project_id)
-                if tenant_id:
-                    proj_stmt = proj_stmt.where(
-                        or_(Project.tenant_id == tenant_id, Project.tenant_id.is_(None))
-                    )
-                proj_row = (await db.execute(proj_stmt)).scalar_one_or_none()
-                if proj_row is not None:
-                    now_utc = datetime.now(timezone.utc)
-                    study_row = StudyResult(
-                        project_id=project_id,
-                        tenant_id=tenant_id or getattr(proj_row, "tenant_id", None),
-                        study_type=payload.study_type,
-                        status=StudyStatus.COMPLETED.value if result.success else StudyStatus.FAILED.value,
-                        config=payload.parameters if isinstance(payload.parameters, dict) else {},
-                        results=result.data if isinstance(result.data, dict) else {},
-                        created_by=created_by or getattr(proj_row, "created_by", "system"),
-                        created_at=now_utc,
-                        completed_at=now_utc,
-                    )
-                    db.add(study_row)
-                    await db.commit()
-        except Exception:  # pragma: no cover - resilience guard
-            logger.debug(
-                "study_result_sql_bridge_skipped project_id=%s",
-                project_id,
-                exc_info=True,
-            )
+    outcome = await persist_canonical_study_result(
+        tenant_id=tenant_id,
+        project_id=getattr(payload, "project_id", None),
+        created_by=created_by,
+        study_type=payload.study_type,
+        parameters=payload.parameters if isinstance(payload.parameters, dict) else {},
+        data=result.data if isinstance(result.data, dict) else {},
+        success=bool(getattr(result, "success", True)),
+        status_label="success" if getattr(result, "success", True) else "failed",
+        provider=result.provider or "native",
+        warnings=list(result.warnings or []),
+        errors=list(result.errors or []),
+        execution_time_sec=float(getattr(result, "execution_time_sec", 0.0) or 0.0),
+        trace_id=trace_id,
+        user=user,
+        api_key=api_key,
+    )
+    if outcome.get("result_id"):
+        result.result_id = outcome["result_id"]
+    if outcome.get("persistence_warning"):
         if result.warnings is None:
             result.warnings = []
-        result.warnings.append(
-            "PERSISTENCE_WARNING: Calculation completed successfully, but saving results to durable history failed."
-        )
+        result.warnings.append(outcome["persistence_warning"])
 
 
 def _extract_trusted_identity(
@@ -385,6 +334,15 @@ async def run_study(
     try:
         user_id, tenant_id, user_role = _extract_trusted_identity(
             req, user, _, user_id, tenant_id
+        )
+
+        # Pre-flight project ownership & tenant isolation before running calculation
+        from api.services.study_result_persistence import validate_study_project_access
+
+        await validate_study_project_access(
+            getattr(payload, "project_id", None),
+            user=user,
+            api_key=_,
         )
 
         # Route execution strictly through Canonical Execution Orchestrator
@@ -543,10 +501,9 @@ async def run_study(
             result.compliance_disclaimer = arc_flash_disclaimer
             if isinstance(result.data, dict):
                 result.data.setdefault("disclaimer", arc_flash_disclaimer)
-        # P5 ResultStore: persist the successful study summary and surface the
-        # new result_id on the response.
+        # Canonical persistence: write both ResultStore and SQL StudyResult via shared helper
         if req is not None and result and getattr(result, "success", False):
-            await _persist_study_result(req, payload, result, trace_id, user)
+            await _persist_study_result(req, payload, result, trace_id, user, api_key=_)
         return result
 
     except HTTPException:
@@ -823,33 +780,23 @@ class StudyReRunRequest(BaseModel):
 
 @router.post("/re-run")
 async def re_run_study(
+    request: Request,
     body: StudyReRunRequest,
-    _: Annotated[str, Depends(get_api_key)],
+    api_key: Annotated[str, Depends(get_api_key)],
     db: Annotated[AsyncSession, Depends(get_db)],
     idempotency_key: Annotated[Optional[str], Header(alias="Idempotency-Key")] = None,
     user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
 ):
     """Execute study re-run with updated solver parameters, idempotency, and revision tracking."""
-    from api.approvals import _replay_idempotent, _store_idempotent
-    from api.services.study_execution_service import execute_study_re_run
+    from api.services.study_execution_service import handle_re_run_http_request
 
-    tenant_id = (user.tenant_id if user and getattr(user, "tenant_id", None) else None) or "default"
-    endpoint = f"POST /api/v1/studies/re-run/{body.project_id}"
-
-    if idempotency_key:
-        cached = await _replay_idempotent(db, idempotency_key, endpoint, tenant_id)
-        if cached is not None:
-            return cached
-
-    result = await execute_study_re_run(
+    return await handle_re_run_http_request(
+        request=request,
         project_id=body.project_id,
         tool=body.tool,
         params=body.parameters,
-        user=user,
         db=db,
+        idempotency_key=idempotency_key,
+        user=user,
+        api_key=api_key,
     )
-
-    if idempotency_key:
-        await _store_idempotent(db, idempotency_key, endpoint, tenant_id, result)
-
-    return result
