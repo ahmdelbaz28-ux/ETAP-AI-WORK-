@@ -287,6 +287,54 @@ class EndpointResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def _extract_svix_signatures(
+    signature_header: str,
+    msg_id: str | None,
+    timestamp: str | None,
+) -> tuple[str, str, list[str]]:
+    """Parse Svix header pairs and v1 signatures."""
+    try:
+        parts: dict[str, str] = {
+            k.strip(): v.strip()
+            for p in signature_header.split(",")
+            if "=" in p
+            for k, v in (p.split("=", 1),)
+        }
+    except (ValueError, AttributeError):
+        parts = {}
+
+    effective_msg_id = msg_id or parts.get("svix-id", "")
+    effective_timestamp = timestamp or parts.get("svix-timestamp", "")
+    signatures: list[str] = [v for k, v in parts.items() if k.startswith("svix-signature")]
+    for token in signature_header.split():
+        token_clean = token.strip()
+        if token_clean.startswith("v1,"):
+            signatures.append(token_clean)
+    return effective_msg_id, effective_timestamp, signatures
+
+
+def _is_svix_timestamp_fresh(effective_timestamp: str) -> bool:
+    """Validate Svix timestamp window (max 5 min past, max 1 min future)."""
+    try:
+        ts = int(effective_timestamp)
+    except ValueError:
+        return False
+    now = time.time()
+    return (now - ts <= 300) and (ts - now <= 60)
+
+
+def _decode_svix_secret(secret: str) -> bytes:
+    """Decode base64 Svix secret (with optional whsec_ prefix)."""
+    import base64
+
+    secret_str = secret.strip()
+    raw_secret = secret_str[6:] if secret_str.startswith("whsec_") else secret_str
+    try:
+        return base64.b64decode(raw_secret)
+    except Exception:
+        return raw_secret.encode()
+
+
 def _verify_resend_signature(
     body: bytes,
     signature_header: str,
@@ -313,52 +361,21 @@ def _verify_resend_signature(
         logger.warning("resend_webhook_body_too_large size=%d", len(body))
         return False
 
-    parts: dict[str, str] = {}
-    try:
-        parts = {
-            k.strip(): v.strip()
-            for p in signature_header.split(",")
-            if "=" in p
-            for k, v in (p.split("=", 1),)
-        }
-    except (ValueError, AttributeError):
-        parts = {}
-
-    effective_msg_id = msg_id or parts.get("svix-id", "")
-    effective_timestamp = timestamp or parts.get("svix-timestamp", "")
-
-    signatures: list[str] = [v for k, v in parts.items() if k.startswith("svix-signature")]
-    for token in signature_header.split():
-        token_clean = token.strip()
-        if token_clean.startswith("v1,"):
-            signatures.append(token_clean)
-
+    effective_msg_id, effective_timestamp, signatures = _extract_svix_signatures(
+        signature_header, msg_id, timestamp
+    )
     if not effective_msg_id or not effective_timestamp or not signatures:
         return False
 
     # V-48: Stricter timestamp validation
-    try:
-        ts = int(effective_timestamp)
-        now = time.time()
-        # Reject if timestamp is too old (>5 min) or too far in the future (>1 min)
-        if now - ts > 300:
-            return False
-        if ts - now > 60:
-            return False
-    except ValueError:
+    if not _is_svix_timestamp_fresh(effective_timestamp):
         return False
 
     # Compute expected signature
+    import base64
+
     to_sign = f"{effective_msg_id}.{effective_timestamp}.".encode() + body
-    secret_str = secret.strip()
-    raw_secret = secret_str[6:] if secret_str.startswith("whsec_") else secret_str
-    try:
-        import base64
-
-        secret_bytes = base64.b64decode(raw_secret)
-    except Exception:
-        secret_bytes = raw_secret.encode()
-
+    secret_bytes = _decode_svix_secret(secret)
     expected = hmac.new(secret_bytes, to_sign, hashlib.sha256).digest()
     expected_b64 = "v1," + base64.b64encode(expected).decode()
 
@@ -368,6 +385,46 @@ def _verify_resend_signature(
 # ---------------------------------------------------------------------------
 # Inbound webhook from Resend
 # ---------------------------------------------------------------------------
+
+
+def _check_webhook_rate_limit(client_ip: str, now: float) -> JSONResponse | None:
+    """Enforce per-IP inbound webhook rate limit, returning 429 JSONResponse when exceeded."""
+    with _webhook_rate_lock:
+        attempts = _webhook_rate_limit.setdefault(client_ip, [])
+        attempts[:] = [t for t in attempts if now - t < _WEBHOOK_RATE_LIMIT_WINDOW]
+        if len(attempts) >= _WEBHOOK_RATE_LIMIT_MAX:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "success": False,
+                    "error": "rate_limited",
+                    "message": "Too many webhook requests",
+                },
+                headers={"Retry-After": str(_WEBHOOK_RATE_LIMIT_WINDOW)},
+            )
+        attempts.append(now)
+    return None
+
+
+def _resolve_effective_svix_id(svix_id: str | None, svix_signature: str | None) -> str | None:
+    """Return Svix message id from header or fallback svix-id token in signature."""
+    if svix_id or not svix_signature:
+        return svix_id
+    for part in svix_signature.split(","):
+        part_strip = part.strip()
+        if part_strip.startswith("svix-id="):
+            return part_strip.split("=", 1)[1].strip()
+    return svix_id
+
+
+def _record_event_best_effort(message_id: Any, event_type: str, data: Any) -> None:
+    """Best-effort event recording; logs exception without rejecting webhook."""
+    if not message_id:
+        return
+    try:
+        _record_event(message_id, event_type, data)
+    except Exception as exc:
+        logger.exception("event_log_failed msg=%s err=%s", message_id, exc)
 
 
 @router.post(
@@ -405,21 +462,9 @@ async def resend_webhook(
 
     # V-22: Rate limiting on inbound webhook
     client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    with _webhook_rate_lock:
-        attempts = _webhook_rate_limit.setdefault(client_ip, [])
-        attempts[:] = [t for t in attempts if now - t < _WEBHOOK_RATE_LIMIT_WINDOW]
-        if len(attempts) >= _WEBHOOK_RATE_LIMIT_MAX:
-            return JSONResponse(
-                status_code=429,
-                content={
-                    "success": False,
-                    "error": "rate_limited",
-                    "message": "Too many webhook requests",
-                },
-                headers={"Retry-After": str(_WEBHOOK_RATE_LIMIT_WINDOW)},
-            )
-        attempts.append(now)
+    rate_limit_resp = _check_webhook_rate_limit(client_ip, time.time())
+    if rate_limit_resp is not None:
+        return rate_limit_resp
 
     raw_body = await request.body()
 
@@ -429,12 +474,10 @@ async def resend_webhook(
         or os.getenv("EMAIL_WEBHOOK_SECRET", "")
     )
 
-    # S3776: secret-check extracted to _check_webhook_secret helper.
     missing_secret_response = _check_webhook_secret(secret, trace_id)
     if missing_secret_response is not None:
         return missing_secret_response
 
-    # S3776: signature verification extracted to _verify_signature_or_reject helper.
     if secret:
         sig_error = _verify_signature_or_reject(
             raw_body,
@@ -447,16 +490,7 @@ async def resend_webhook(
         if sig_error is not None:
             return sig_error
 
-    # Resolve effective svix_id: prefer header, fallback to parsing svix_signature
-    effective_svix_id = svix_id
-    if not effective_svix_id and svix_signature:
-        for part in svix_signature.split(","):
-            part_strip = part.strip()
-            if part_strip.startswith("svix-id="):
-                effective_svix_id = part_strip.split("=", 1)[1].strip()
-                break
-
-    # Deduplication check for retried webhook deliveries
+    effective_svix_id = _resolve_effective_svix_id(svix_id, svix_signature)
     if effective_svix_id and _is_svix_id_duplicate(effective_svix_id):
         logger.info(
             "resend_webhook_duplicate_svix_id svix_id=%s trace=%s",
@@ -474,7 +508,6 @@ async def resend_webhook(
             },
         )
 
-    # Parse body
     try:
         payload = json.loads(raw_body)
     except json.JSONDecodeError:
@@ -485,16 +518,9 @@ async def resend_webhook(
 
     event_type = payload.get("type", "unknown")
     data = payload.get("data", {})
-
-    # Update send log by message_id (best-effort)
     message_id = data.get("email_id") or data.get("id")
-    if message_id:
-        try:
-            _record_event(message_id, event_type, data)
-        except Exception as exc:
-            logger.exception("event_log_failed msg=%s err=%s", message_id, exc)
+    _record_event_best_effort(message_id, event_type, data)
 
-    # Forward to registered outbound endpoints
     forwarded = await _forward_to_endpoints(event_type, payload)
 
     return JSONResponse(

@@ -669,211 +669,235 @@ class EngineeringAssertionLayer:
         self._results.extend(results)
         return results
 
-    def validate(
-        self,
-        data: dict[str, Any],
-        study_type: str,
-    ) -> AssertionReport:
-        """
-        Validate simulation results against physical standards and engineering constraints.
+    @staticmethod
+    def _extract_bus_voltage_scalar(entry: dict[str, Any]) -> float | None:
+        """Extract scalar bus voltage magnitude from flexible result dict keys."""
+        for key in (
+            "voltage_magnitude_pu",
+            "vm_pu",
+            "voltage_pu",
+            "v_pu",
+            "voltage_magnitude",
+            "voltage_kv",
+            "vm",
+        ):
+            if key in entry:
+                try:
+                    return float(entry[key])
+                except (TypeError, ValueError):
+                    pass
+        return None
 
-        Handles canonical study types and aliases across native, ETAP, and AI pipelines.
-        """
-        start_idx = len(self._results)
-        canonical = study_type.lower().replace("-", "_").strip()
-        if canonical.startswith("etap_"):
-            canonical = canonical[5:]
-        alias_map = {
-            "fault": "short_circuit",
-            "coordination": "protection_coordination",
-            "protection": "protection_coordination",
-            "harmonic": "harmonic_analysis",
-            "stability": "transient_stability",
-            "opf": "optimal_power_flow",
-            "cable": "cable_sizing",
-        }
-        canonical = alias_map.get(canonical, canonical)
+    def _raw_buses_to_voltage_map(self, raw_buses: Any) -> dict[str, float] | None:
+        if not isinstance(raw_buses, dict):
+            return None
+        mapped: dict[str, float] = {}
+        for k, v in raw_buses.items():
+            if isinstance(v, dict):
+                scalar = self._extract_bus_voltage_scalar(v)
+                if scalar is not None:
+                    mapped[str(k)] = scalar
+            elif isinstance(v, (int, float)):
+                mapped[str(k)] = float(v)
+        return mapped
 
-        if canonical in ("load_flow", "optimal_power_flow"):
-            if data.get("converged") is False:
-                # Unconverged load flow has no valid steady-state solution to validate
+    def _bus_voltage_entry_magnitude(self, value: Any) -> float:
+        if isinstance(value, dict):
+            if any(key in value for key in ("re", "real", "im", "imag")):
+                re_v = float(value.get("re", value.get("real", 0.0)))
+                im_v = float(value.get("im", value.get("imag", 0.0)))
+                return (re_v**2 + im_v**2) ** 0.5
+            scalar = self._extract_bus_voltage_scalar(value)
+            return abs(scalar) if scalar is not None else 0.0
+        if isinstance(value, complex) or hasattr(value, "imag"):
+            return float(abs(value))
+        try:
+            return abs(float(value))
+        except (ValueError, TypeError):
+            return 0.0
+
+    def _extract_bus_voltages(self, data: dict[str, Any]) -> dict[str, float]:
+        """Normalize load-flow bus voltage entries into magnitude floats."""
+        bus_voltages = data.get("bus_voltages")
+        if not bus_voltages:
+            raw_buses = (
+                data.get("buses")
+                or data.get("bus_results")
+                or data.get("results", {}).get("buses")
+            )
+            bus_voltages = self._raw_buses_to_voltage_map(raw_buses)
+
+        if not isinstance(bus_voltages, dict) or not bus_voltages:
+            return {}
+        return {str(k): self._bus_voltage_entry_magnitude(v) for k, v in bus_voltages.items()}
+
+    def _validate_load_flow_data(self, data: dict[str, Any]) -> None:
+        if data.get("converged") is False:
+            return
+        mags = self._extract_bus_voltages(data)
+        if not mags:
+            return
+        nominal_kv = float(data.get("nominal_voltage_kv", data.get("base_kv", 1.0)))
+        all_pu = all(0.0 <= val <= 3.0 for val in mags.values())
+        if all_pu and nominal_kv != 1.0 and max(mags.values()) <= 2.5:
+            nominal_kv = 1.0
+        self.validate_voltage_results(mags, nominal_voltage_kv=nominal_kv)
+
+    @staticmethod
+    def _extract_nested_fault_current(entry: dict[str, Any]) -> Any:
+        tp = entry.get("three_phase") or {}
+        val = tp.get("fault_current_ka", tp.get("fault_current_magnitude", 0.0))
+        if val:
+            return val
+        for f_item in entry.values():
+            if isinstance(f_item, dict):
+                cand = f_item.get("fault_current_ka", f_item.get("fault_current_b_ka", 0.0))
+                val = max(float(val or 0.0), float(cand or 0.0))
+        return val
+
+    def _extract_fault_current_ka(self, entry: Any) -> float:
+        """Normalize scalar or multi-fault dict entry to fault current in kA."""
+        if not isinstance(entry, dict):
+            return float(entry)
+        if any(k in entry for k in ("three_phase", "line_to_ground", "line_to_line")):
+            val = self._extract_nested_fault_current(entry)
+        else:
+            val = entry.get(
+                "ik_ss_ka",
+                entry.get("ik_ka", entry.get("current_ka", entry.get("magnitude", entry.get("mag", 0.0)))),
+            )
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _validate_short_circuit_data(self, data: dict[str, Any]) -> None:
+        fault_currents = (
+            data.get("fault_currents")
+            or data.get("fault_results")
+            or data.get("short_circuit_currents")
+            or data.get("results", {}).get("faults")
+        )
+        if not isinstance(fault_currents, dict) or not fault_currents:
+            return
+        curr_ka: dict[str, float] = {}
+        for k, v in fault_currents.items():
+            if isinstance(v, (dict, int, float)):
+                curr_ka[str(k)] = self._extract_fault_current_ka(v)
+        if curr_ka:
+            max_exp = float(data.get("max_expected_ka", 50.0))
+            self.validate_short_circuit_results(curr_ka, max_expected_ka=max_exp)
+
+    @staticmethod
+    def _parse_energy_entry(value: Any) -> float | None:
+        if isinstance(value, dict):
+            try:
+                return float(value.get("incident_energy_cal_cm2", value.get("energy", 0.0)))
+            except (TypeError, ValueError):
+                return 0.0
+        if isinstance(value, (int, float)):
+            return float(value)
+        return None
+
+    @staticmethod
+    def _parse_float_mapping(raw: Any) -> dict[str, float] | None:
+        if not isinstance(raw, dict):
+            return None
+        parsed: dict[str, float] = {}
+        for k, v in raw.items():
+            try:
+                parsed[str(k)] = float(v)
+            except (TypeError, ValueError):
+                parsed[str(k)] = 0.0
+        return parsed
+
+    def _validate_arc_flash_data(self, data: dict[str, Any]) -> None:
+        incident_energy = data.get("incident_energy") or data.get("arc_flash_results")
+        if not isinstance(incident_energy, dict) or not incident_energy:
+            return
+        energy_cal: dict[str, float] = {}
+        for k, v in incident_energy.items():
+            parsed = self._parse_energy_entry(v)
+            if parsed is not None:
+                energy_cal[str(k)] = parsed
+        boundaries = data.get("arc_flash_boundaries") or data.get("boundaries")
+        self.validate_arc_flash_results(energy_cal, self._parse_float_mapping(boundaries))
+
+    def _validate_relay_trip_entries(self, relay_results: Any) -> None:
+        if not isinstance(relay_results, list):
+            return
+        for r in relay_results:
+            if not isinstance(r, dict) or ("trip_time_s" not in r and "trip_time" not in r):
+                continue
+            try:
+                self.validate_trip_time(
+                    relay_id=str(r.get("relay_id", "unknown")),
+                    trip_time_s=float(r.get("trip_time_s", r.get("trip_time", 0.0))),
+                    current_a=float(r.get("current_a", r.get("current", 0.0))),
+                    pickup_a=float(r.get("pickup_a", r.get("pickup", 0.0))),
+                )
+            except (TypeError, ValueError):
                 pass
-            else:
-                def _extract_bus_voltage_scalar(entry: dict[str, Any]) -> float | None:
-                    for key in (
-                        "voltage_magnitude_pu",
-                        "vm_pu",
-                        "voltage_pu",
-                        "v_pu",
-                        "voltage_magnitude",
-                        "voltage_kv",
-                        "vm",
-                    ):
-                        if key in entry:
-                            try:
-                                return float(entry[key])
-                            except (TypeError, ValueError):
-                                pass
-                    return None
 
-                bus_voltages = data.get("bus_voltages")
-                if not bus_voltages:
-                    raw_buses = data.get("buses") or data.get("bus_results") or data.get("results", {}).get("buses")
-                    if isinstance(raw_buses, dict):
-                        bus_voltages = {}
-                        for k, v in raw_buses.items():
-                            if isinstance(v, dict):
-                                scalar = _extract_bus_voltage_scalar(v)
-                                if scalar is not None:
-                                    bus_voltages[str(k)] = scalar
-                            elif isinstance(v, (int, float)):
-                                bus_voltages[str(k)] = float(v)
+    def _validate_selectivity_pairs(self, selectivity_checks: Any) -> None:
+        if not isinstance(selectivity_checks, list):
+            return
+        for pair in selectivity_checks:
+            if not isinstance(pair, dict):
+                continue
+            try:
+                self.validate_coordination_selectivity(
+                    upstream_relay=str(pair.get("upstream_relay", "up")),
+                    downstream_relay=str(pair.get("downstream_relay", "down")),
+                    upstream_trip_s=float(pair.get("upstream_trip_s", 0.0)),
+                    downstream_trip_s=float(pair.get("downstream_trip_s", 0.0)),
+                    min_margin_s=float(pair.get("min_margin_s", 0.2)),
+                    fault_current_a=float(pair.get("fault_current_a", 0.0)),
+                )
+            except (TypeError, ValueError):
+                pass
 
-                if isinstance(bus_voltages, dict) and bus_voltages:
-                    mags = {}
-                    for k, v in bus_voltages.items():
-                        if isinstance(v, dict):
-                            if "re" in v or "real" in v or "im" in v or "imag" in v:
-                                re_v = float(v.get("re", v.get("real", 0.0)))
-                                im_v = float(v.get("im", v.get("imag", 0.0)))
-                                mags[str(k)] = (re_v**2 + im_v**2) ** 0.5
-                            else:
-                                scalar = _extract_bus_voltage_scalar(v)
-                                mags[str(k)] = abs(scalar) if scalar is not None else 0.0
-                        elif isinstance(v, complex) or hasattr(v, "imag"):
-                            mags[str(k)] = float(abs(v))
-                        else:
-                            try:
-                                mags[str(k)] = abs(float(v))
-                            except (ValueError, TypeError):
-                                mags[str(k)] = 0.0
+    def _validate_protection_data(self, data: dict[str, Any]) -> None:
+        relay_results = (
+            data.get("relay_results") or data.get("relays") or data.get("coordination_results")
+        )
+        self._validate_relay_trip_entries(relay_results)
+        selectivity_checks = data.get("selectivity_checks") or data.get("selectivity_pairs")
+        self._validate_selectivity_pairs(selectivity_checks)
 
-                    nominal_kv = float(data.get("nominal_voltage_kv", data.get("base_kv", 1.0)))
-                    all_pu = all(0.0 <= val <= 3.0 for val in mags.values())
-                    if all_pu and nominal_kv != 1.0 and (max(mags.values()) if mags else 0) <= 2.5:
-                        nominal_kv = 1.0
-                    self.validate_voltage_results(mags, nominal_voltage_kv=nominal_kv)
+    def _validate_cable_sizing_data(self, data: dict[str, Any]) -> None:
+        cable_loads = data.get("cable_loads_a") or data.get("cable_loads")
+        cable_ampacities = data.get("cable_ampacities_a") or data.get("cable_ampacities")
+        if isinstance(cable_loads, dict) and isinstance(cable_ampacities, dict):
+            c_loads = {str(k): float(v) for k, v in cable_loads.items()}
+            c_amp = {str(k): float(v) for k, v in cable_ampacities.items()}
+            self.validate_cable_sizing(c_loads, c_amp)
 
-        elif canonical in ("short_circuit", "fault_analysis"):
-            fault_currents = (
-                data.get("fault_currents")
-                or data.get("fault_results")
-                or data.get("short_circuit_currents")
-                or data.get("results", {}).get("faults")
-            )
-            if isinstance(fault_currents, dict) and fault_currents:
-                curr_ka = {}
-                for k, v in fault_currents.items():
-                    if isinstance(v, dict):
-                        if "three_phase" in v or "line_to_ground" in v or "line_to_line" in v:
-                            tp = v.get("three_phase") or {}
-                            val = tp.get("fault_current_ka", tp.get("fault_current_magnitude", 0.0))
-                            if not val:
-                                for f_item in v.values():
-                                    if isinstance(f_item, dict):
-                                        cand = f_item.get("fault_current_ka", f_item.get("fault_current_b_ka", 0.0))
-                                        val = max(float(val or 0.0), float(cand or 0.0))
-                        else:
-                            val = v.get(
-                                "ik_ss_ka",
-                                v.get("ik_ka", v.get("current_ka", v.get("magnitude", v.get("mag", 0.0)))),
-                            )
-                        try:
-                            curr_ka[str(k)] = float(val)
-                        except (TypeError, ValueError):
-                            curr_ka[str(k)] = 0.0
-                    elif isinstance(v, (int, float)):
-                        curr_ka[str(k)] = float(v)
-                if curr_ka:
-                    max_exp = float(data.get("max_expected_ka", 50.0))
-                    self.validate_short_circuit_results(curr_ka, max_expected_ka=max_exp)
-
-        elif canonical in ("arc_flash",):
-            incident_energy = data.get("incident_energy") or data.get("arc_flash_results")
-            boundaries = data.get("arc_flash_boundaries") or data.get("boundaries")
-            if isinstance(incident_energy, dict) and incident_energy:
-                energy_cal = {}
-                for k, v in incident_energy.items():
-                    if isinstance(v, dict):
-                        try:
-                            energy_cal[str(k)] = float(
-                                v.get("incident_energy_cal_cm2", v.get("energy", 0.0))
-                            )
-                        except (TypeError, ValueError):
-                            energy_cal[str(k)] = 0.0
-                    elif isinstance(v, (int, float)):
-                        energy_cal[str(k)] = float(v)
-                boundary_mm = None
-                if isinstance(boundaries, dict):
-                    boundary_mm = {}
-                    for k, v in boundaries.items():
-                        try:
-                            boundary_mm[str(k)] = float(v)
-                        except (TypeError, ValueError):
-                            boundary_mm[str(k)] = 0.0
-                self.validate_arc_flash_results(energy_cal, boundary_mm)
-
-        elif canonical in ("protection_coordination",):
-            relay_results = (
-                data.get("relay_results") or data.get("relays") or data.get("coordination_results")
-            )
-            if isinstance(relay_results, list):
-                for r in relay_results:
-                    if isinstance(r, dict) and ("trip_time_s" in r or "trip_time" in r):
-                        try:
-                            self.validate_trip_time(
-                                relay_id=str(r.get("relay_id", "unknown")),
-                                trip_time_s=float(r.get("trip_time_s", r.get("trip_time", 0.0))),
-                                current_a=float(r.get("current_a", r.get("current", 0.0))),
-                                pickup_a=float(r.get("pickup_a", r.get("pickup", 0.0))),
-                            )
-                        except (TypeError, ValueError):
-                            pass
-            selectivity_checks = data.get("selectivity_checks") or data.get("selectivity_pairs")
-            if isinstance(selectivity_checks, list):
-                for pair in selectivity_checks:
-                    if isinstance(pair, dict):
-                        try:
-                            self.validate_coordination_selectivity(
-                                upstream_relay=str(pair.get("upstream_relay", "up")),
-                                downstream_relay=str(pair.get("downstream_relay", "down")),
-                                upstream_trip_s=float(pair.get("upstream_trip_s", 0.0)),
-                                downstream_trip_s=float(pair.get("downstream_trip_s", 0.0)),
-                                min_margin_s=float(pair.get("min_margin_s", 0.2)),
-                                fault_current_a=float(pair.get("fault_current_a", 0.0)),
-                            )
-                        except (TypeError, ValueError):
-                            pass
-
-        elif canonical in ("cable_sizing",):
-            cable_loads = data.get("cable_loads_a") or data.get("cable_loads")
-            cable_ampacities = data.get("cable_ampacities_a") or data.get("cable_ampacities")
-            if isinstance(cable_loads, dict) and isinstance(cable_ampacities, dict):
-                c_loads = {str(k): float(v) for k, v in cable_loads.items()}
-                c_amp = {str(k): float(v) for k, v in cable_ampacities.items()}
-                self.validate_cable_sizing(c_loads, c_amp)
-
-        new_results = self._results[start_idx:]
+    def _build_assertion_report(self, new_results: list[AssertionResult]) -> AssertionReport:
         warnings = [r for r in new_results if r.severity == AssertionSeverity.WARNING]
         critical_or_fatal = [
-            r for r in new_results if r.severity in (AssertionSeverity.CRITICAL, AssertionSeverity.FATAL) and not r.passed
+            r
+            for r in new_results
+            if r.severity in (AssertionSeverity.CRITICAL, AssertionSeverity.FATAL) and not r.passed
         ]
-        if self.strict_mode:
-            failures = [r for r in new_results if not r.passed or r.severity == AssertionSeverity.WARNING]
-        else:
-            failures = critical_or_fatal
+        failures = (
+            [r for r in new_results if not r.passed or r.severity == AssertionSeverity.WARNING]
+            if self.strict_mode
+            else critical_or_fatal
+        )
 
         has_critical = len(critical_or_fatal) > 0
         has_any = len(failures) > 0 or len(warnings) > 0
         passed = (not has_critical) and (not self.strict_mode or not has_any)
 
         if has_critical:
-            risk_score = 1.0 if any(r.severity == AssertionSeverity.FATAL for r in critical_or_fatal) else 0.8
-            risk_class = "critical" if any(r.severity == AssertionSeverity.FATAL for r in critical_or_fatal) else "high"
-        elif len(failures) > 0:
+            has_fatal = any(r.severity == AssertionSeverity.FATAL for r in critical_or_fatal)
+            risk_score = 1.0 if has_fatal else 0.8
+            risk_class = "critical" if has_fatal else "high"
+        elif failures:
             risk_score = 0.5
             risk_class = "medium"
-        elif len(warnings) > 0:
+        elif warnings:
             risk_score = 0.25
             risk_class = "low"
         else:
@@ -883,7 +907,9 @@ class EngineeringAssertionLayer:
         summary = {
             "validation_status": passed,
             "total_checks": len(new_results),
-            "passed": sum(1 for r in new_results if r.passed and r.severity != AssertionSeverity.WARNING),
+            "passed": sum(
+                1 for r in new_results if r.passed and r.severity != AssertionSeverity.WARNING
+            ),
             "warnings": len(warnings),
             "failed": len(failures),
             "has_critical_failures": has_critical,
@@ -909,6 +935,46 @@ class EngineeringAssertionLayer:
         )
         report.validation_report = report.to_dict()
         return report
+
+    def validate(
+        self,
+        data: dict[str, Any],
+        study_type: str,
+    ) -> AssertionReport:
+        """
+        Validate simulation results against physical standards and engineering constraints.
+
+        Handles canonical study types and aliases across native, ETAP, and AI pipelines.
+        """
+        start_idx = len(self._results)
+        canonical = study_type.lower().replace("-", "_").strip()
+        if canonical.startswith("etap_"):
+            canonical = canonical[5:]
+        alias_map = {
+            "fault": "short_circuit",
+            "coordination": "protection_coordination",
+            "protection": "protection_coordination",
+            "harmonic": "harmonic_analysis",
+            "stability": "transient_stability",
+            "opf": "optimal_power_flow",
+            "cable": "cable_sizing",
+        }
+        canonical = alias_map.get(canonical, canonical)
+
+        validators = {
+            "load_flow": self._validate_load_flow_data,
+            "optimal_power_flow": self._validate_load_flow_data,
+            "short_circuit": self._validate_short_circuit_data,
+            "fault_analysis": self._validate_short_circuit_data,
+            "arc_flash": self._validate_arc_flash_data,
+            "protection_coordination": self._validate_protection_data,
+            "cable_sizing": self._validate_cable_sizing_data,
+        }
+        handler = validators.get(canonical)
+        if handler is not None:
+            handler(data)
+
+        return self._build_assertion_report(self._results[start_idx:])
 
     def run_assertions(
         self,

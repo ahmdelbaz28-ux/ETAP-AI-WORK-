@@ -73,6 +73,36 @@ class IEC104ServerAdapter(ProtocolAdapter):
 
     # -- lifecycle ----------------------------------------------------------
 
+    def _register_station_points(self, ca: int, points: List[IEC104Point]) -> None:
+        """Create a single IEC 104 station and wire all its configured points."""
+        station = self._server.add_station(common_address=ca)
+        self._stations[ca] = station
+        for pt in points:
+            type_enum = getattr(self._c104.Type, pt.type_id, None)
+            if type_enum is None:
+                suggested = suggested_asdu_type(pt.measurement_type)
+                type_enum = getattr(self._c104.Type, suggested, None)
+            if type_enum is None:
+                self._mark_error(f"unknown ASDU type {pt.type_id!r} for ioa={pt.ioa}")
+                continue
+            # report_ms=0 means no cyclic auto-transmit; driven manually from refresh loop.
+            point = station.add_point(io_address=pt.ioa, type=type_enum, report_ms=0)
+            self._points_by_ioa[pt.ioa] = point
+
+            def _make_read_cb(ioa: int):
+                def _cb(point_obj: Any) -> None:
+                    snapshot = self._latest_snapshot
+                    val = snapshot.get(ioa) if snapshot else None
+                    if val is not None:
+                        self._set_point_value(point_obj, val, quality="good")
+
+                return _cb
+
+            try:
+                point.on_before_read(callable=_make_read_cb(pt.ioa))
+            except Exception as exc:
+                logger.debug("on_before_read failed for ioa=%d: %s", pt.ioa, exc)
+
     def start_server(self) -> None:
         if self._thread is not None:
             return
@@ -86,56 +116,20 @@ class IEC104ServerAdapter(ProtocolAdapter):
             ip=self._cfg.server_bind_ip,
             port=self._cfg.server_port,
             tick_rate_ms=100,
-            max_connections=0,  # 0 = unlimited
+            max_connections=0,  # unlimited concurrent client connections
         )
 
-        # Group points by common address and create stations.
         cas_by_ca: Dict[int, List[IEC104Point]] = {}
         for pt in self._point_map.all_points():
             cas_by_ca.setdefault(pt.ca, []).append(pt)
 
         for ca, points in cas_by_ca.items():
-            station = self._server.add_station(common_address=ca)
-            self._stations[ca] = station
-            for pt in points:
-                # Pick the c104.Type by name. We support the most common
-                # monitoring types; control types are not configured here.
-                type_enum = getattr(self._c104.Type, pt.type_id, None)
-                if type_enum is None:
-                    # Fall back to a sensible default based on measurement_type.
-                    suggested = suggested_asdu_type(pt.measurement_type)
-                    type_enum = getattr(self._c104.Type, suggested, None)
-                if type_enum is None:
-                    self._mark_error(f"unknown ASDU type {pt.type_id!r} for ioa={pt.ioa}")
-                    continue
-                # report_ms=0 means no cyclic auto-transmit; we drive it
-                # ourselves from the refresh thread so we have full control.
-                point = station.add_point(io_address=pt.ioa, type=type_enum, report_ms=0)
-                self._points_by_ioa[pt.ioa] = point
+            self._register_station_points(ca, points)
 
-                # Set up a before-read callback so masters doing interrogation
-                # get the current value.
-                def _make_read_cb(ioa: int):
-                    def _cb(point_obj: Any) -> None:
-                        snapshot = self._latest_snapshot
-                        val = snapshot.get(ioa) if snapshot else None
-                        if val is None:
-                            return
-                        self._set_point_value(point_obj, val, quality="good")
-
-                    return _cb
-
-                try:
-                    point.on_before_read(callable=_make_read_cb(pt.ioa))
-                except Exception as exc:
-                    logger.debug("on_before_read failed for ioa=%d: %s", pt.ioa, exc)
-
-        # Start the c104 server thread.
         self._stop_event = threading.Event()
         self._thread = threading.Thread(target=self._run_server, name="iec104-server", daemon=True)
         self._thread.start()
 
-        # Start our refresh thread that pushes spontaneous transmissions.
         self._refresh_thread = threading.Thread(
             target=self._refresh_loop, name="iec104-refresh", daemon=True
         )
@@ -147,35 +141,44 @@ class IEC104ServerAdapter(ProtocolAdapter):
         except Exception as exc:
             self._mark_error(f"server thread: {exc}")
 
+    def _transmit_snapshot(self) -> None:
+        """Fetch latest provider measurements and emit spontaneous ASDUs."""
+        if self._provider is None:
+            return
+        snapshot = self._provider() or {}
+        self._latest_snapshot = snapshot
+        for ioa, val in snapshot.items():
+            point = self._points_by_ioa.get(int(ioa))
+            if point is None:
+                continue
+            self._set_point_value(point, float(val), quality="good")
+            try:
+                self._c104_cot = getattr(self._c104.Cot, "SPONTANEOUS", None)
+                if self._c104_cot is not None:
+                    point.transmit(cause=self._c104_cot)
+                    self._mark_served()
+            except Exception as exc:
+                self._mark_error(f"transmit ioa={ioa}: {exc}")
+
+    def _sleep_interruptible(self, interval: float) -> bool:
+        """Sleep up to interval in 0.1s increments; return False if stop event fires."""
+        slept = 0.0
+        while slept < interval:
+            if self._stop_event is not None and self._stop_event.is_set():
+                return False
+            time.sleep(0.1)
+            slept += 0.1
+        return True
+
     def _refresh_loop(self) -> None:
         interval = 1.0  # spontaneous transmission once per second by default
         while self._stop_event is not None and not self._stop_event.is_set():
             try:
-                if self._provider is not None:
-                    snapshot = self._provider() or {}
-                    self._latest_snapshot = snapshot
-                    # Push each value to its corresponding point and transmit.
-                    for ioa, val in snapshot.items():
-                        point = self._points_by_ioa.get(int(ioa))
-                        if point is None:
-                            continue
-                        self._set_point_value(point, float(val), quality="good")
-                        try:
-                            self._c104_cot = getattr(self._c104.Cot, "SPONTANEOUS", None)
-                            if self._c104_cot is not None:
-                                point.transmit(cause=self._c104_cot)
-                                self._mark_served()
-                        except Exception as exc:
-                            self._mark_error(f"transmit ioa={ioa}: {exc}")
+                self._transmit_snapshot()
             except Exception as exc:
                 self._mark_error(f"refresh loop: {exc}")
-            # Sleep 1s in small chunks so we can exit quickly.
-            slept = 0.0
-            while slept < interval:
-                if self._stop_event is not None and self._stop_event.is_set():
-                    return
-                time.sleep(0.1)
-                slept += 0.1
+            if not self._sleep_interruptible(interval):
+                return
 
     def _set_point_value(self, point: Any, value: float, quality: str = "good") -> None:
         """Set a server-side point's value and quality.

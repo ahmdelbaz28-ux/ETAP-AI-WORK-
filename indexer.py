@@ -549,34 +549,43 @@ def _parse_env_example() -> dict:
 _ENV_VAR_PATTERN = re.compile(r'os\.(?:getenv|environ\.get)\(\s*["\']([A-Z_][A-Z0-9_]*)["\']')
 
 
+def _extract_env_vars_from_file(fpath: Path, rel: str, env_vars: dict) -> None:
+    """Record environment variable names referenced inside one Python file."""
+    try:
+        content = fpath.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return
+    for m in _ENV_VAR_PATTERN.finditer(content):
+        var_name = m.group(1)
+        if var_name not in env_vars:
+            env_vars[var_name] = {
+                "name": var_name,
+                "section": "Detected in code",
+                "default_hint": "",
+                "used_in_files": [],
+            }
+        if rel not in env_vars[var_name]["used_in_files"]:
+            env_vars[var_name]["used_in_files"].append(rel)
+
+
+def _scan_dir_for_env_vars(dir_path: Path, env_vars: dict) -> None:
+    """Walk one directory tree collecting environment variables referenced in Python files."""
+    for root, dirs, files in os.walk(dir_path):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
+        for fname in files:
+            if not fname.endswith(".py"):
+                continue
+            fpath = Path(root) / fname
+            rel = str(fpath.relative_to(PROJECT_ROOT)).replace("\\", "/")
+            _extract_env_vars_from_file(fpath, rel, env_vars)
+
+
 def _scan_python_files_for_env_vars(env_vars: dict) -> None:
     """Scan Python source files for os.getenv / os.environ.get usage, updating env_vars in-place."""
     for dir_name in PYTHON_DIRS + [".", "hf-space"]:
         dir_path = PROJECT_ROOT / dir_name
-        if not dir_path.is_dir():
-            continue
-        for root, dirs, files in os.walk(dir_path):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and d != "__pycache__"]
-            for fname in files:
-                if not fname.endswith(".py"):
-                    continue
-                fpath = Path(root) / fname
-                rel = str(fpath.relative_to(PROJECT_ROOT)).replace("\\", "/")
-                try:
-                    content = fpath.read_text(encoding="utf-8", errors="ignore")
-                except Exception:
-                    continue
-                for m in _ENV_VAR_PATTERN.finditer(content):
-                    var_name = m.group(1)
-                    if var_name not in env_vars:
-                        env_vars[var_name] = {
-                            "name": var_name,
-                            "section": "Detected in code",
-                            "default_hint": "",
-                            "used_in_files": [],
-                        }
-                    if rel not in env_vars[var_name]["used_in_files"]:
-                        env_vars[var_name]["used_in_files"].append(rel)
+        if dir_path.is_dir():
+            _scan_dir_for_env_vars(dir_path, env_vars)
 
 
 def _categorize_env_vars(env_vars: dict) -> dict:
@@ -626,7 +635,7 @@ def scan_scripts() -> (  # NOSONAR
                     if m:
                         desc = m.group(1).strip().split("\n")[0][:120]
                 elif fname.endswith((".sh", ".mjs", ".js")):
-                    m = re.search(r"^#\s*([^\n]+)$", content, re.MULTILINE)
+                    m = re.search(r"^#[ \t]*([^\r\n]+)$", content, re.MULTILINE)
                     if m:
                         desc = m.group(1).strip()[:120]
             except Exception:
