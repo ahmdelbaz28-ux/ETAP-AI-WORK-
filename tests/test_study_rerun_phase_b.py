@@ -93,7 +93,7 @@ async def test_re_run_executes_real_engine_and_increments_versions(async_db: Asy
         name="Industrial Substation",
         description="Substation feeder study",
         system_config=sys_config,
-        created_by="engineer-1",
+        created_by="eng-123",
     )
     async_db.add(proj)
     await async_db.commit()
@@ -185,7 +185,7 @@ async def test_re_run_422_when_system_config_missing(async_db: AsyncSession):
         name="Empty Project",
         description="No system data attached",
         system_config=None,
-        created_by="engineer-2",
+        created_by="eng-456",
     )
     async_db.add(proj)
     await async_db.commit()
@@ -254,7 +254,7 @@ async def test_re_run_retry_on_version_concurrency_race(async_db: AsyncSession, 
         tenant_id="tenant-gamma",
         name="Race Test Substation",
         system_config=get_sample_system_dict(),
-        created_by="engineer-3",
+        created_by="eng-789",
     )
     async_db.add(proj)
     await async_db.commit()
@@ -369,7 +369,8 @@ async def test_create_version_retry_on_concurrency_collision(async_db: AsyncSess
             call_count += 1
             if call_count == 1:
                 mock_res = MagicMock()
-                mock_res.scalar_one.return_value = 1  # collision with v1
+                mock_res.scalar.return_value = 1  # collision with v1
+                mock_res.scalar_one.return_value = 1
                 return mock_res
         return await orig_execute(statement, *args, **kwargs)
 
@@ -458,7 +459,8 @@ async def test_rollback_version_retry_on_concurrency_collision(async_db: AsyncSe
             call_count += 1
             if call_count == 1:
                 mock_res = MagicMock()
-                mock_res.scalar_one.return_value = 1  # collision with v1
+                mock_res.scalar.return_value = 1  # collision with v1
+                mock_res.scalar_one.return_value = 1
                 return mock_res
         return await orig_execute(statement, *args, **kwargs)
 
@@ -475,3 +477,194 @@ async def test_rollback_version_retry_on_concurrency_collision(async_db: AsyncSe
     assert res_rollback["version"] == 1
     assert res_rollback["audit_snapshot_version"] == 3
     assert call_count >= 2, "Should have retried after collision on attempt 0"
+
+
+@pytest.mark.asyncio
+async def test_re_run_cross_tenant_and_non_owner_return_404_before_save_solver_params(
+    async_db: AsyncSession,
+):
+    """Cross-tenant or non-owner caller gets 404 and MUST NOT persist solver_params/StudyResult/StudyVersion."""
+    from sqlalchemy import select
+
+    from api.models.solver_parameters import ProjectSolverParameters
+
+    project_id = "proj-tenant-isolation"
+    proj = Project(
+        id=project_id,
+        tenant_id="tenant-alpha",
+        name="Tenant Alpha Substation",
+        system_config=get_sample_system_dict(),
+        created_by="owner-alpha",
+    )
+    async_db.add(proj)
+    await async_db.commit()
+
+    cross_tenant_admin = CurrentUser(
+        user_id="admin-beta",
+        username="admin_beta",
+        email="admin@beta.internal",
+        role="admin",
+        tenant_id="tenant-beta",
+    )
+    with pytest.raises(HTTPException) as exc1:
+        await execute_study_re_run(
+            project_id=project_id,
+            tool="load_flow",
+            params={"max_iterations": 99},
+            user=cross_tenant_admin,
+            db=async_db,
+        )
+    assert exc1.value.status_code == 404
+
+    non_owner_same_tenant = CurrentUser(
+        user_id="other-eng-alpha",
+        username="other_eng",
+        email="other@alpha.internal",
+        role="engineer",
+        tenant_id="tenant-alpha",
+    )
+    with pytest.raises(HTTPException) as exc2:
+        await execute_study_re_run(
+            project_id=project_id,
+            tool="load_flow",
+            params={"max_iterations": 88},
+            user=non_owner_same_tenant,
+            db=async_db,
+        )
+    assert exc2.value.status_code == 404
+
+    assert await async_db.get(ProjectSolverParameters, project_id) is None
+    assert (
+        await async_db.execute(select(StudyResult).where(StudyResult.project_id == project_id))
+    ).scalars().all() == []
+    assert (
+        await async_db.execute(select(StudyVersion).where(StudyVersion.project_id == project_id))
+    ).scalars().all() == []
+
+
+@pytest.mark.asyncio
+async def test_re_run_create_and_rollback_share_project_version_sequence(async_db: AsyncSession):
+    """execute_study_re_run, create_version, and rollback_version share contiguous project versions."""
+    from sqlalchemy import select
+
+    from api.study_versions import VersionCreateRequest, create_version, rollback_version
+
+    project_id = "proj-unified-allocator"
+    proj = Project(
+        id=project_id,
+        tenant_id="tenant-alpha",
+        name="Unified Seq Substation",
+        system_config=get_sample_system_dict(),
+        created_by="owner-1",
+    )
+    async_db.add(proj)
+    await async_db.commit()
+
+    owner = CurrentUser(
+        user_id="owner-1",
+        username="owner",
+        email="owner@alpha.internal",
+        role="engineer",
+        tenant_id="tenant-alpha",
+    )
+
+    r1 = await execute_study_re_run(
+        project_id=project_id,
+        tool="load_flow",
+        params={"max_iterations": 40},
+        user=owner,
+        db=async_db,
+    )
+    assert r1["version_number"] == 1
+
+    r2 = await execute_study_re_run(
+        project_id=project_id,
+        tool="short_circuit",
+        params={"fault_type": "three_phase", "bus_id": 2},
+        user=owner,
+        db=async_db,
+    )
+    assert r2["version_number"] == 2
+
+    v3 = await create_version(
+        project_id=project_id,
+        study_id=r2["study_id"],
+        body=VersionCreateRequest(label="Manual Snapshot"),
+        db=async_db,
+        user=owner,
+    )
+    assert v3.version_number == 3
+    await async_db.commit()
+
+    versions_before_rb = (
+        await async_db.execute(
+            select(StudyVersion)
+            .where(StudyVersion.project_id == project_id)
+            .order_by(StudyVersion.version_number)
+        )
+    ).scalars().all()
+    rb = await rollback_version(
+        project_id=project_id,
+        study_id=r2["study_id"],
+        version_id=versions_before_rb[1].id,
+        db=async_db,
+        user=owner,
+    )
+    assert rb["audit_snapshot_version"] == 4
+    await async_db.commit()
+
+    all_nums = [
+        v.version_number
+        for v in (
+            await async_db.execute(
+                select(StudyVersion)
+                .where(StudyVersion.project_id == project_id)
+                .order_by(StudyVersion.version_number)
+            )
+        )
+        .scalars()
+        .all()
+    ]
+    assert all_nums == [1, 2, 3, 4]
+
+
+@pytest.mark.asyncio
+async def test_re_run_api_key_only_rejected_403_without_mutations(async_db: AsyncSession):
+    """X-API-Key caller without JWT user identity is rejected 403 and cannot spoof project tenant."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.database import get_db
+    from api.dependencies import get_api_key, get_optional_current_user_from_header
+    from api.models.solver_parameters import ProjectSolverParameters
+    from api.studies import router as studies_router
+
+    project_id = "proj-apikey-policy"
+    proj = Project(
+        id=project_id,
+        tenant_id="tenant-alpha",
+        name="API Key Guard Substation",
+        system_config=get_sample_system_dict(),
+        created_by="owner-alpha",
+    )
+    async_db.add(proj)
+    await async_db.commit()
+
+    test_app = FastAPI()
+    test_app.include_router(studies_router)
+
+    async def _db_override():
+        yield async_db
+
+    test_app.dependency_overrides[get_db] = _db_override
+    test_app.dependency_overrides[get_api_key] = lambda: "valid-service-api-key"
+    test_app.dependency_overrides[get_optional_current_user_from_header] = lambda: None
+
+    client = TestClient(test_app)
+    resp = client.post(
+        "/api/v1/studies/re-run",
+        json={"project_id": project_id, "tool": "load_flow", "parameters": {"max_iterations": 77}},
+        headers={"X-API-Key": "valid-service-api-key"},
+    )
+    assert resp.status_code == 403
+    assert await async_db.get(ProjectSolverParameters, project_id) is None

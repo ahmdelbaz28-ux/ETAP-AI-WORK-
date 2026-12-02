@@ -709,6 +709,87 @@ class TestFeatureFlagsFailClosed:
         assert "Data export feature is disabled" in res.json()["detail"]
 
 
+class TestExportCanonicalIsolationAndFailClosed:
+    """Verify export enforces completed-study fail-closed 409, tenant isolation 404, and semantic PDF."""
+
+    @pytest.mark.asyncio
+    async def test_export_empty_409_cross_tenant_404_and_completed_pdf_semantic(
+        self, test_api, monkeypatch
+    ):
+        import io
+
+        from pypdf import PdfReader
+        from sqlalchemy import delete
+
+        import api.export as export_mod
+        from api.database import async_session
+        from api.projects import Project, StudyResult, StudyStatus
+
+        monkeypatch.setattr(export_mod, "is_feature_enabled", lambda key, *args, **kwargs: True)
+        client = test_api["client"]
+        proj_id = f"proj_p9_{uuid.uuid4().hex[:8]}"
+        study_id = str(uuid.uuid4())
+
+        async with async_session() as db:
+            db.add(
+                Project(
+                    id=proj_id,
+                    tenant_id=TENANT_A,
+                    name="P9 Canonical Plant",
+                    created_by=MAKER_A.user_id,
+                )
+            )
+            await db.commit()
+
+        try:
+            # 1. Empty project fails closed with 409 NO_STUDY_RESULTS
+            test_api["holder"]["user"] = MAKER_A
+            r_empty = client.post(f"/api/v1/export/{proj_id}/pdf")
+            assert r_empty.status_code == 409
+            assert "NO_STUDY_RESULTS" in r_empty.text
+
+            # 2. Seed completed study for Tenant A
+            async with async_session() as db:
+                db.add(
+                    StudyResult(
+                        id=study_id,
+                        tenant_id=TENANT_A,
+                        project_id=proj_id,
+                        study_type="load_flow",
+                        status=StudyStatus.COMPLETED.value,
+                        config={},
+                        results={
+                            "converged": True,
+                            "bus_voltages": {
+                                "P9_BUS_1": {"voltage_magnitude_pu": 1.01, "voltage_angle_deg": 0.0, "nominal_kv": 13.8},
+                            },
+                        },
+                        created_by=MAKER_A.user_id,
+                    )
+                )
+                await db.commit()
+
+            # 3. Cross-tenant Tenant B receives 404
+            test_api["holder"]["user"] = USER_B
+            r_cross = client.post(f"/api/v1/export/{proj_id}/pdf")
+            assert r_cross.status_code == 404
+
+            # 4. Owner Tenant A exports PDF and pypdf extracts bus data
+            test_api["holder"]["user"] = MAKER_A
+            r_ok = client.post(f"/api/v1/export/{proj_id}/pdf")
+            assert r_ok.status_code == 200
+            extracted = "\n".join(
+                page.extract_text() or "" for page in PdfReader(io.BytesIO(r_ok.content)).pages
+            )
+            assert "P9 Canonical Plant" in extracted
+            assert "P9_BUS_1" in extracted
+        finally:
+            async with async_session() as db:
+                await db.execute(delete(StudyResult).where(StudyResult.project_id == proj_id))
+                await db.execute(delete(Project).where(Project.id == proj_id))
+                await db.commit()
+
+
 class TestDefusedXmlFailClosed:
     """Tests for fail-closed behavior when defusedxml is not installed."""
 
