@@ -126,6 +126,7 @@ class StudyResult(Base):
     )
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    result_id: Mapped[Optional[str]] = mapped_column(String(36), index=True, nullable=True)
 
 
 # ---------------------------------------------------------------------------
@@ -219,6 +220,7 @@ class StudyResultResponse(BaseModel):
     completed_at: datetime | None = None
     created_by: str
     tenant_id: str | None = None
+    result_id: str | None = None
 
 
 class StudyListResponse(BaseModel):

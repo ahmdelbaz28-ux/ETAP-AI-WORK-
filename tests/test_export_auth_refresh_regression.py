@@ -171,12 +171,80 @@ async def test_export_commits_before_send_and_refresh_succeeds(hf_export_client)
     assert r_proj.status_code == 201, r_proj.text
     project_id = r_proj.json()["id"]
 
+    # Fail-closed guard: empty project (no completed studies) must NOT export certified 200
+    r_empty = client.post(f"/api/v1/export/{project_id}/pdf", headers=auth_headers)
+    assert r_empty.status_code == 409, r_empty.text
+    assert "NO_STUDY_RESULTS" in r_empty.text
+
+    # Run a genuine study linked to this project via hf-space /api/v1/studies/run
+    run_payload = {
+        "study_type": "load_flow",
+        "project_id": project_id,
+        "system": {
+            "base_mva": 100.0,
+            "buses": [
+                {
+                    "bus_id": 1,
+                    "voltage_magnitude": 1.04,
+                    "voltage_angle": 0.0,
+                    "base_kv": 13.8,
+                    "bus_type": "slack",
+                    "generation_power_real": 20.0,
+                    "generation_power_imag": 10.0,
+                },
+                {
+                    "bus_id": 2,
+                    "voltage_magnitude": 1.0,
+                    "voltage_angle": 0.0,
+                    "base_kv": 13.8,
+                    "bus_type": "pq",
+                },
+            ],
+            "lines": [
+                {
+                    "line_id": 1,
+                    "from_bus_id": 1,
+                    "to_bus_id": 2,
+                    "r1": 0.01,
+                    "x1": 0.05,
+                    "bshunt1": 0.0,
+                }
+            ],
+            "transformers": [],
+            "generators": [],
+            "loads": [
+                {
+                    "load_id": 1,
+                    "bus_id": 2,
+                    "active_power": 15.0,
+                    "reactive_power": 5.0,
+                }
+            ],
+        },
+        "parameters": {},
+    }
+    r_run = client.post("/api/v1/studies/run", json=run_payload, headers=auth_headers)
+    assert r_run.status_code == 200, r_run.text
+    run_body = r_run.json()
+    assert run_body["success"] is True
+    assert run_body["persisted"] is True
+    assert not any("PERSISTENCE_WARNING" in str(w) for w in run_body.get("warnings", []))
+
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RuntimeWarning)
 
         r_pdf = client.post(f"/api/v1/export/{project_id}/pdf", headers=auth_headers)
         assert r_pdf.status_code == 200, r_pdf.text
         assert r_pdf.content.startswith(b"%PDF")
+
+        import io
+
+        from pypdf import PdfReader
+
+        pdf_text = "\n".join(
+            page.extract_text() or "" for page in PdfReader(io.BytesIO(r_pdf.content)).pages
+        )
+        assert "Bus Voltage Profile" in pdf_text
 
         r_refresh = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
         assert r_refresh.status_code == 200, r_refresh.text
@@ -208,6 +276,11 @@ async def test_export_commits_before_send_and_refresh_succeeds(hf_export_client)
         )
         assert r_xlsx.status_code == 200, r_xlsx.text
         assert r_xlsx.content.startswith(b"PK")
+
+        r_refresh2 = client.post(
+            "/api/v1/auth/refresh", json={"refresh_token": refreshed["refresh_token"]}
+        )
+        assert r_refresh2.status_code == 200, r_refresh2.text
 
     unawaited = [w for w in caught if "_cancel" in str(w.message) or "never awaited" in str(w.message)]
     assert not unawaited, f"Unexpected unawaited coroutine warnings: {[str(w.message) for w in unawaited]}"
