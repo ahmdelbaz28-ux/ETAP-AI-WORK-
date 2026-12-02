@@ -277,3 +277,54 @@ def test_abac_resolve_action_maps_import_providers_and_aux_health() -> None:
     assert resolve_action("POST", "/api/v1/providers/catalog") == "unmapped"
     assert resolve_action("POST", "/api/v1/gis/status") == "unmapped"
     assert resolve_action("GET", "/api/v1/definitely-unknown-route") == "unmapped"
+
+
+def test_abac_middleware_import_preview_returns_feature_flag_403_not_unmapped(monkeypatch) -> None:
+    """Phase A / W-16: POST /api/v1/import/preview through ABACMiddleware returns feature-flag 403, not UNMAPPED."""
+    import jwt
+
+    from security.abac import ABACMiddleware
+
+    secret = "test-phase-a-remediation-jwt-secret-32c"
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+    monkeypatch.setattr(data_import_mod, "is_feature_enabled", lambda name, default=False: False)
+
+    engineer = CurrentUser(
+        user_id="eng_phase_a",
+        username="eng_phase_a",
+        email="eng_phase_a@ahmedetap.com",
+        role="engineer",
+        tenant_id="tenant_phase_a",
+    )
+    app = FastAPI()
+    app.include_router(data_import_mod.router)
+    app.dependency_overrides[get_current_user_from_header] = lambda: engineer
+    app.add_middleware(ABACMiddleware)
+
+    token = jwt.encode(
+        {
+            "user_id": engineer.user_id,
+            "role": engineer.role,
+            "tenant_id": engineer.tenant_id,
+            "department": "power_systems",
+            "region": "MENA",
+            "clearance_level": 3,
+        },
+        secret,
+        algorithm="HS256",
+    )
+    client = TestClient(app)
+    resp = client.post(
+        "/api/v1/import/preview",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": ("net.json", b'{"buses": []}', "application/json")},
+    )
+    assert resp.status_code == 403, resp.text
+    assert "UNMAPPED_ROUTE_ACCESS_DENIED" not in resp.text
+    assert "disabled" in str(resp.json().get("detail", "")).lower()
+

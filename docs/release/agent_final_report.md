@@ -59,5 +59,19 @@
 
 1. **Replenish GitHub Actions minutes / runner capacity** on `ahmdelbaz28-ux/ETAP-AI-WORK-` (currently failing every job with `runner_id=0, steps_count=0`).
 2. **Re-run hosted CI + `Release Gate`** on `main` HEAD (`W-01`, `W-13` hosted `Secret Scan`).
-3. **Seed Production RBAC & backfill pre-M4-B users** (`scripts/seed_rbac.py` + `user_roles` backfill) on `kuqwgxzkscqqftcrcuqe` so non-admin engineers are not blocked on `require_permission("export", "create")`.
+3. **Seed Production RBAC & backfill pre-M4-B users** (`scripts/seed_rbac.py` + `scripts/backfill_user_roles.py` after `scripts/backup_rbac_tables.py`) on `kuqwgxzkscqqftcrcuqe` under `AGENT_ALLOW_PROD_SEED=1 --confirm-prod` so non-admin Production engineers are not blocked on `require_permission("export", "create")`.
 4. **Execute `CD — Deploy` (`cd.yml`) to Production** (`ahmdelbaz28/AhmedETAP-Platform`), then perform `W-05` A-class/GA flag promotion + triple-rollback test, `W-14` non-deferred Dependabot PR merge wave (keeping `#773` Zod v4 deferred), `W-17` `chat_structured` + default `openai` env check, and `W-11` (`v2.4.2-rc1` tag + GitHub Release).
+
+---
+
+## 5. Phase 2 Remediation Update (`fix/sonarcloud-cleanup` / PR #777, 2026-12-02)
+
+- **Phase A (`Read-Before-Verify`):** All `7 / 7` Phase 1 claims verified directly in code (`6 confirmed`, `1 deviation_fixed` in `tests/test_remediation_regressions.py` adding `ABACMiddleware` -> `POST /api/v1/import/preview` feature-flag `403` regression test). Full matrix recorded in `docs/release/agent_execution_ledger.md`.
+- **Phase B (`api/chat_stream.py`):** Added `_resolve_staging_default_provider` & `_default_provider_candidates` supporting `LLM_DEFAULT_PROVIDER` and Staging `"nvidia"` preference whenever `NVIDIA_API_KEY` is configured while preserving Production (`SUPPORTED_PROVIDERS` = `openai` first). Verified with new tests in `tests/test_chat_stream.py`; live deploy to Staging Space `bazahmedux/AHMEDETAP` (`767d8446b`) remains queued on valid `HF_TOKEN` & runner quota recovery.
+- **Phase C (RBAC Backup / Backfill / Rollback Tooling):** Added `scripts/backup_rbac_tables.py`, `scripts/rollback_rbac_seed.py`, `scripts/backfill_user_roles.py`, and `tests/test_rbac_backup_rollback.py`. Verified complete empty -> seed -> backfill -> backup (0 secrets) -> rollback -> restore SQLite cycle (`2 passed`) and fail-closed Production guard (`AGENT_ALLOW_PROD_SEED=1` + `--confirm-prod`). Remote Supabase (`guunodspzhcxpmdwwyjv` & `kuqwgxzkscqqftcrcuqe`) left cleanly untouched (`PROD` at `91b5480fd`) because `.env` `SUPABASE_PAT` returned `401 Unauthorized` and `STAGING_DATABASE_URL`/`PROD_DATABASE_URL` are unset.
+- **Phase D (SonarCloud `586` Baseline -> Remediated in PR #777):**
+  - **Remote baseline (`api/measures/component` on `ahmdelbaz28-ux_ETAP-AI-WORK-`):** `code_smells=586`, `bugs=0`, `vulnerabilities=0`, `security_hotspots=0`, `lastAnalysisDate=2026-09-17T06:08:25+0000` (`8ee5ea6384`).
+  - **Scanner D1 hardening:** Added `**/assets/javascripts/lunr/**` (`374` vendor items) + expanded `sonar.sources` across all production packages in `sonar-project.properties` and `.sonarcloud.properties`, and updated `.github/workflows/sonarcloud-pr.yml` so invalid `SONAR_TOKEN` when `autoscanEnabled=false` fails loudly rather than greenwashing.
+  - **Code & justified `skipped:false-positive` audit (`FIX_LOG.md`):** `586 / 586` items accounted for (`131 fixed` across Python, UI TypeScript/React, Shell, Docker + `455 skipped:false-positive` consisting of `374` excluded `lunr` vendor items + `81` verified pre-resolved/deleted-file/contract-mock items).
+  - **External Blocker:** Remote SonarCloud API convergence to `0/0/0/0` (`alert_status=OK`) could not complete during this session because `.env` `SONAR_TOKEN` returned `{"valid":false}` and PR #777 GitHub Actions workflows failed with `runnerId=null, stepsCount=0`.
+- **Phase E:** Pre-staged in `docs/release/agent_execution_ledger.md` behind hosted CI runner recovery; Production remains preserved at `91b5480fd` and PR `#773` (Zod v4) remains explicitly deferred.
