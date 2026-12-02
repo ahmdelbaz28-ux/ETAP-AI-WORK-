@@ -152,15 +152,32 @@ def test_generate_pe_stamp_convenience_function():
 # ===========================================================================
 
 def test_generate_pdf_export_valid_pdf_format():
-    """Verify generate_pdf_export produces a well-formed PDF with PE seal."""
+    """Verify generate_pdf_export produces a well-formed PDF with PE seal and fails closed on []."""
+    from pypdf import PdfReader
+
     pdf_bytes = generate_pdf_export("IEEE 9-Bus WSCC System", MOCK_STUDIES)
     assert isinstance(pdf_bytes, bytes)
     assert pdf_bytes.startswith(b"%PDF")
-    assert len(pdf_bytes) > 2000  # Detailed PDF is multi-page and significant
 
-    # Empty studies fallback
-    empty_pdf = generate_pdf_export("Empty Test Network", [])
-    assert empty_pdf.startswith(b"%PDF")
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    extracted = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert "Bus 1 (Slack)" in extracted
+    assert "Switchgear SWG-1" in extracted
+    assert "MCC-4A Bus" in extracted
+    assert "Ahmed Elbaz" in extracted
+
+    # Fail-closed default on empty studies list
+    with pytest.raises(ValueError, match="NO_STUDY_RESULTS"):
+        generate_pdf_export("Empty Test Network", [])
+
+    # Explicit non-certified draft mode when allow_empty=True
+    draft_pdf = generate_pdf_export("Empty Test Network", [], allow_empty=True)
+    assert draft_pdf.startswith(b"%PDF")
+    draft_text = "\n".join(
+        page.extract_text() or "" for page in PdfReader(io.BytesIO(draft_pdf)).pages
+    )
+    assert "NON-CERTIFIED DRAFT" in draft_text
+    assert "PASS — All calculations verified" not in draft_text
 
 
 # ===========================================================================
