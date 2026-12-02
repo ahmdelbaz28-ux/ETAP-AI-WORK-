@@ -1,6 +1,6 @@
 """Export Generator Service.
 
-Provides format generators for study results:
+Provides certified format generators for completed study results:
 - PDF (ReportLab)
 - Excel (openpyxl)
 - CSV (standard library with formula injection defense)
@@ -12,10 +12,19 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Sequence
+from xml.sax.saxutils import escape as _xml_escape
+
+logger = logging.getLogger("api.export_generator")
 
 UTC = timezone.utc
+
+
+class ExportGenerationError(RuntimeError):
+    """Raised when report binary generation fails (never silently downgraded)."""
 
 
 def _sanitize_csv_cell(val: Any) -> Any:
@@ -31,14 +40,20 @@ def _extract_study_attr(study: Any, attr: str, default: Any = None) -> Any:
     return getattr(study, attr, default)
 
 
+def _resolve_project_title(project_name: Any) -> str:
+    if isinstance(project_name, dict):
+        return str(project_name.get("name") or project_name.get("id") or "Project")
+    return str(project_name or "Project")
+
+
 def _normalize_buses(raw: Any) -> list[dict[str, Any]]:
-    if not raw:
+    if not raw or not isinstance(raw, (list, dict)):
         return []
-    res = []
+    res: list[dict[str, Any]] = []
     if isinstance(raw, list):
         for item in raw:
             if isinstance(item, dict):
-                b_name = item.get("name") or item.get("bus") or item.get("id") or "Bus"
+                b_name = item.get("name") or item.get("bus") or item.get("bus_id") or item.get("id") or "Bus"
                 v_pu = (
                     item.get("voltage_pu")
                     or item.get("voltage_magnitude_pu")
@@ -82,23 +97,15 @@ def _normalize_buses(raw: Any) -> list[dict[str, Any]]:
 
 
 def _normalize_faults(raw: Any) -> list[dict[str, Any]]:
-    """Normalise fault current data from study results.
-
-    P1.3 — SECURITY/ACCURACY: The fabricated fallback ``ip = ik * 2.55`` has
-    been removed.  ``ip`` is ``None`` when the upstream engine did not return a
-    peak current, so the export layer can show "N/A" explicitly instead of
-    fabricating a value.  Real ``ip`` values come from the IEC 60909 engine
-    (``ip_peak`` field) which uses the bus-specific κ factor.
-    """
-    if not raw:
+    """Normalise fault current data from study results without fabricating missing values."""
+    if not raw or not isinstance(raw, (list, dict)):
         return []
-    res = []
+    res: list[dict[str, Any]] = []
     if isinstance(raw, list):
         for item in raw:
             if isinstance(item, dict):
                 b_name = item.get("bus") or item.get("name") or item.get("equipment") or "Bus"
                 ik = item.get("ik_ss") or item.get("ik_ss_ka") or item.get("fault_current_ka")
-                # ip: accept real engine value; do NOT fabricate with 2.55 multiplier
                 ip = item.get("ip") or item.get("ip_ka") or item.get("ip_peak")
                 sk = item.get("sk") or item.get("sk_mva")
                 res.append({
@@ -115,7 +122,7 @@ def _normalize_faults(raw: Any) -> list[dict[str, Any]]:
                 sk = val.get("sk") or val.get("sk_mva")
             else:
                 ik = float(val)
-                ip = None  # no peak current — engine value required
+                ip = None
                 sk = None
             res.append({
                 "bus": str(b_name),
@@ -126,13 +133,146 @@ def _normalize_faults(raw: Any) -> list[dict[str, Any]]:
     return res
 
 
+def _determine_af_ppe(ie: Any) -> str:
+    if not isinstance(ie, (int, float)):
+        return "N/A"
+    try:
+        from fault_analysis.arc_flash_engine import ArcFlashEngine
+
+        ppe_lvl, _ppe_desc = ArcFlashEngine.determine_ppe_level(float(ie))
+        if ppe_lvl == "DANGER":
+            return "DANGER — De-energize before working"
+        if ppe_lvl == "0":
+            return "Category 0 (No arc-rated PPE required)"
+        return f"Category {ppe_lvl}"
+    except ValueError as err:
+        return f"REJECTED: {err}"
+    except Exception:
+        return "REJECTED: Simplified engine model requires certified software"
+
+
+def _normalize_arc_flash_entries(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract normalized arc-flash rows from top-level fields, ``locations``, or ``arc_flash``."""
+    entries: list[dict[str, Any]] = []
+
+    def _from_dict(item: dict[str, Any], default_equip: str = "System Bus") -> dict[str, Any] | None:
+        ie = item.get("incident_energy_cal_per_cm2")
+        if ie is None:
+            ie = item.get("incident_energy_cal_cm2")
+        afb = item.get("arc_flash_boundary_mm")
+        if ie is None and afb is None:
+            return None
+        equip = (
+            item.get("equipment")
+            or item.get("bus")
+            or item.get("name")
+            or item.get("location")
+            or default_equip
+        )
+        v_kv = item.get("voltage_kv") or item.get("nominal_kv") or item.get("base_kv")
+        return {
+            "equipment": str(equip),
+            "voltage_kv": float(v_kv) if isinstance(v_kv, (int, float)) else None,
+            "incident_energy": float(ie) if isinstance(ie, (int, float)) else None,
+            "arc_flash_boundary_mm": float(afb) if isinstance(afb, (int, float)) else None,
+            "ppe_category": _determine_af_ppe(ie),
+        }
+
+    locations = results.get("locations")
+    if isinstance(locations, list):
+        for idx, loc in enumerate(locations, 1):
+            if isinstance(loc, dict):
+                row = _from_dict(loc, default_equip=f"Location {idx}")
+                if row is not None:
+                    entries.append(row)
+
+    nested_af = results.get("arc_flash")
+    if isinstance(nested_af, list):
+        for idx, loc in enumerate(nested_af, 1):
+            if isinstance(loc, dict):
+                row = _from_dict(loc, default_equip=f"Arc Flash Location {idx}")
+                if row is not None:
+                    entries.append(row)
+    elif isinstance(nested_af, dict):
+        row = _from_dict(nested_af, default_equip="Arc Flash Equipment")
+        if row is not None:
+            entries.append(row)
+
+    if not entries and (
+        "incident_energy_cal_per_cm2" in results
+        or "incident_energy_cal_cm2" in results
+        or "arc_flash_boundary_mm" in results
+    ):
+        top_row = _from_dict(results, default_equip="Evaluated Bus / Switchgear")
+        if top_row is not None:
+            entries.append(top_row)
+        else:
+            entries.append(
+                {
+                    "equipment": str(results.get("equipment") or "Evaluated Bus / Switchgear"),
+                    "voltage_kv": None,
+                    "incident_energy": None,
+                    "arc_flash_boundary_mm": None,
+                    "ppe_category": "N/A",
+                }
+            )
+
+    return entries
+
+
+def _aggregate_study_tables(
+    studies: Sequence[Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Collect bus voltages, short-circuit faults, and arc-flash rows across ALL studies."""
+    bus_list: list[dict[str, Any]] = []
+    fault_list: list[dict[str, Any]] = []
+    arc_flash_list: list[dict[str, Any]] = []
+
+    for s in studies:
+        results = _extract_study_attr(s, "results", {}) or {}
+        if not isinstance(results, dict):
+            continue
+
+        buses_raw = results.get("bus_voltages") or results.get("buses")
+        if buses_raw:
+            bus_list.extend(_normalize_buses(buses_raw))
+
+        faults_raw = (
+            results.get("fault_currents")
+            or results.get("short_circuit")
+            or results.get("faults")
+        )
+        if faults_raw:
+            fault_list.extend(_normalize_faults(faults_raw))
+
+        arc_flash_list.extend(_normalize_arc_flash_entries(results))
+
+    return bus_list, fault_list, arc_flash_list
+
+
 def generate_pdf_export(
-    project_name: str,
+    project_name: Any,
     studies: Sequence[Any],
     engineer_name: str | None = None,
     license_number: str | None = None,
+    *,
+    allow_empty: bool = False,
 ) -> bytes:
-    """Generate a certified engineering PDF report with PE Stamp and IEEE/IEC tables."""
+    """Generate a certified engineering PDF report with PE Stamp and IEEE/IEC tables.
+
+    Raises ``ValueError("NO_STUDY_RESULTS: ...")`` when ``studies`` is empty
+    unless ``allow_empty=True`` is passed explicitly for uncertified drafts.
+    Raises ``ExportGenerationError`` on ReportLab rendering errors (never returns
+    a fake placeholder PDF silently).
+    """
+    if not studies and not allow_empty:
+        raise ValueError(
+            "NO_STUDY_RESULTS: At least one completed engineering study result is required for certified PDF export."
+        )
+
+    project_title = _resolve_project_title(project_name)
+    safe_project_title = _xml_escape(project_title)
+
     try:
         from reportlab.lib import colors
         from reportlab.lib.pagesizes import A4
@@ -145,13 +285,12 @@ def generate_pdf_export(
             TableStyle,
         )
 
-        # P0.2 — Use unified PEStamp API (DEFAULT_* constants + sign_study) exclusively.
-        # create_pe_stamp (legacy) is no longer called from this module.
         from api.pe_stamp import (
             DEFAULT_ENGINEER_NAME,
             DEFAULT_LICENSE_ID,
             PEStamp,
         )
+
         _eng_name = engineer_name or DEFAULT_ENGINEER_NAME
         _lic_id = license_number or DEFAULT_LICENSE_ID
 
@@ -163,7 +302,6 @@ def generate_pdf_export(
             rightMargin=36,
             topMargin=36,
             bottomMargin=36,
-            pageCompression=0,
         )
         styles = getSampleStyleSheet()
         elements: list[Any] = []
@@ -185,12 +323,18 @@ def generate_pdf_export(
             textColor=colors.HexColor("#4A5568"),
         )
         elements.append(Paragraph("AhmedETAP — Official Engineering Study Report", title_style))
-        elements.append(Paragraph(f"Project: <b>{project_name}</b> | Standard: IEEE 3002.7 / IEC 60909 / IEEE 1584", sub_style))
-        elements.append(Paragraph(f"Generated: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}", sub_style))
+        elements.append(
+            Paragraph(
+                f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.7 / IEC 60909 / IEEE 1584",
+                sub_style,
+            )
+        )
+        elements.append(
+            Paragraph(f"Generated: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}", sub_style)
+        )
         elements.append(Spacer(1, 14))
 
         # 2. Professional Engineer (PE) Regulatory Stamp Box
-        # P0.2 — Unified PE stamp via PEStamp.sign_study (single source of truth).
         res_payload = [_extract_study_attr(s, "results") for s in studies]
         pe_stamp_record = PEStamp.sign_study(
             study_data=res_payload,
@@ -198,42 +342,76 @@ def generate_pdf_export(
             license_id=_lic_id,
         )
         res_hash = pe_stamp_record.raw_hash
-        # P1.6 — Certification status is derived from real study convergence.
-        all_converged = all(
-            (_extract_study_attr(s, "results") or {}).get("converged", True)
-            and _extract_study_attr(s, "status", "completed") in ("completed", "Unknown", None)
-            for s in studies
-        ) if studies else False
-        cert_status_label = "PASS — All calculations verified" if all_converged else "PARTIAL — Some studies incomplete"
-        cert_color = "#16A34A" if all_converged else "#B45309"
+        if not studies:
+            cert_status_label = "NON-CERTIFIED DRAFT — No completed study results"
+            cert_color = "#B45309"
+        else:
+            all_converged = all(
+                (_extract_study_attr(s, "results") or {}).get("converged", True)
+                and _extract_study_attr(s, "status", "completed") in ("completed", "Unknown", None)
+                for s in studies
+            )
+            cert_status_label = (
+                "PASS — All calculations verified"
+                if all_converged
+                else "PARTIAL — Some studies incomplete"
+            )
+            cert_color = "#16A34A" if all_converged else "#B45309"
 
         stamp_data = [
             [
-                Paragraph("<b>PROFESSIONAL ENGINEER (PE) REGULATORY CERTIFICATION SEAL</b>", ParagraphStyle("StampHead", parent=styles["Normal"], fontSize=10, textColor=colors.HexColor("#1E3A8A"), alignment=1)),
-                ""
+                Paragraph(
+                    "<b>PROFESSIONAL ENGINEER (PE) REGULATORY CERTIFICATION SEAL</b>",
+                    ParagraphStyle(
+                        "StampHead",
+                        parent=styles["Normal"],
+                        fontSize=10,
+                        textColor=colors.HexColor("#1E3A8A"),
+                        alignment=1,
+                    ),
+                ),
+                "",
             ],
             [
-                Paragraph(f"<b>Certified Engineer:</b> {_eng_name}<br/><b>License ID:</b> {_lic_id} (Active)", styles["Normal"]),
-                Paragraph(f"<b>Jurisdiction &amp; Codes:</b> IEEE 3002.7 / IEC 60909<br/><b>Certification Status:</b> <font color='{cert_color}'><b>{cert_status_label}</b></font>", styles["Normal"])
+                Paragraph(
+                    f"<b>Certified Engineer:</b> {_xml_escape(_eng_name)}<br/>"
+                    f"<b>License ID:</b> {_xml_escape(_lic_id)} (Active)",
+                    styles["Normal"],
+                ),
+                Paragraph(
+                    f"<b>Jurisdiction &amp; Codes:</b> IEEE 3002.7 / IEC 60909<br/>"
+                    f"<b>Certification Status:</b> <font color='{cert_color}'><b>{cert_status_label}</b></font>",
+                    styles["Normal"],
+                ),
             ],
             [
-                Paragraph(f"<b>Digital Signature Hash (SHA-256):</b><br/><font size=7 color='#4B5563'>{pe_stamp_record.signature_sha256}</font>", styles["Normal"]),
-                Paragraph(f"<b>Result Verification Hash:</b><br/><font size=7 color='#4B5563'>{res_hash}</font>", styles["Normal"])
+                Paragraph(
+                    f"<b>Digital Signature Hash (SHA-256):</b><br/>"
+                    f"<font size=7 color='#4B5563'>{pe_stamp_record.signature_sha256}</font>",
+                    styles["Normal"],
+                ),
+                Paragraph(
+                    f"<b>Result Verification Hash:</b><br/>"
+                    f"<font size=7 color='#4B5563'>{res_hash}</font>",
+                    styles["Normal"],
+                ),
             ],
         ]
         stamp_table = Table(stamp_data, colWidths=[260, 260])
         stamp_table.setStyle(
-            TableStyle([
-                ("SPAN", (0, 0), (1, 0)),
-                ("BACKGROUND", (0, 0), (1, 0), colors.HexColor("#EFF6FF")),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
-                ("BOX", (0, 0), (-1, -1), 1.5, colors.HexColor("#2563EB")),
-                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BFDBFE")),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-            ])
+            TableStyle(
+                [
+                    ("SPAN", (0, 0), (1, 0)),
+                    ("BACKGROUND", (0, 0), (1, 0), colors.HexColor("#EFF6FF")),
+                    ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
+                    ("BOX", (0, 0), (-1, -1), 1.5, colors.HexColor("#2563EB")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BFDBFE")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
         )
         elements.append(stamp_table)
         elements.append(Spacer(1, 16))
@@ -247,79 +425,86 @@ def generate_pdf_export(
             textColor=colors.HexColor("#1E293B"),
             spaceAfter=6,
         )
-        elements.append(Paragraph("1. Study Overview & Execution Status", h2_style))
+        elements.append(Paragraph("1. Study Overview &amp; Execution Status", h2_style))
 
         overview_data = [["Study Type", "Status", "Timestamp", "Engine Summary"]]
-        bus_list: list[dict[str, Any]] = []
-        fault_list: list[dict[str, Any]] = []
-        arc_flash_data = None
-
         for s in studies:
             study_type = _extract_study_attr(s, "study_type", "Unknown")
             status = _extract_study_attr(s, "status", "Unknown")
             created_at = _extract_study_attr(s, "created_at", None)
             results = _extract_study_attr(s, "results", {}) or {}
+            if not isinstance(results, dict):
+                results = {}
 
-            created_str = created_at.strftime("%Y-%m-%d %H:%M") if isinstance(created_at, datetime) else str(created_at or "")[:16]
-            summary_desc = "Newton-Raphson Converged" if results.get("converged") else ("Completed" if status == "completed" else str(status))
+            created_str = (
+                created_at.strftime("%Y-%m-%d %H:%M")
+                if isinstance(created_at, datetime)
+                else str(created_at or "")[:16]
+            )
+            summary_desc = (
+                "Newton-Raphson Converged"
+                if results.get("converged")
+                else ("Completed" if status == "completed" else str(status))
+            )
 
-            overview_data.append([str(study_type).replace("_", " ").title(), str(status).upper(), created_str, summary_desc])
+            overview_data.append(
+                [str(study_type).replace("_", " ").title(), str(status).upper(), created_str, summary_desc]
+            )
 
-            if isinstance(results, dict):
-                if not bus_list:
-                    buses_raw = results.get("bus_voltages") or results.get("buses")
-                    if buses_raw:
-                        bus_list = _normalize_buses(buses_raw)
-                if not fault_list:
-                    faults_raw = results.get("fault_currents") or results.get("short_circuit") or results.get("faults")
-                    if faults_raw:
-                        fault_list = _normalize_faults(faults_raw)
-                if "incident_energy_cal_per_cm2" in results or "arc_flash" in results or "locations" in results:
-                    arc_flash_data = results
+        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
 
         overview_table = Table(overview_data, colWidths=[130, 90, 110, 190])
         overview_table.setStyle(
-            TableStyle([
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
-            ])
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
+                ]
+            )
         )
         elements.append(overview_table)
         elements.append(Spacer(1, 16))
 
-        # 4. IEEE 3002.7 Bus Voltage Results Table (if available)
+        # 4. IEEE 3002.7 Bus Voltage Results Table (aggregated across all studies)
         if bus_list:
-            elements.append(Paragraph("2. Bus Voltage Profile & Compliance (IEEE Std 3002.7-2018)", h2_style))
+            elements.append(Paragraph("2. Bus Voltage Profile &amp; Compliance (IEEE Std 3002.7-2018)", h2_style))
             bv_rows = [["Bus ID", "Nominal (kV)", "V (pu)", "Angle (°)", "Voltage Status", "Compliance"]]
             for b_info in bus_list:
                 v_pu = b_info["v_pu"]
                 v_ang = b_info["angle_deg"]
                 nom_kv = b_info["nominal_kv"]
-                status_label = "NORMAL" if 0.95 <= v_pu <= 1.05 else ("UNDER-VOLTAGE" if v_pu < 0.95 else "OVER-VOLTAGE")
+                status_label = (
+                    "NORMAL"
+                    if 0.95 <= v_pu <= 1.05
+                    else ("UNDER-VOLTAGE" if v_pu < 0.95 else "OVER-VOLTAGE")
+                )
                 pass_label = "PASS" if 0.95 <= v_pu <= 1.05 else "VIOLATION"
-                bv_rows.append([b_info["name"], f"{nom_kv:.1f}", f"{v_pu:.4f}", f"{v_ang:.2f}", status_label, pass_label])
+                bv_rows.append(
+                    [b_info["name"], f"{nom_kv:.1f}", f"{v_pu:.4f}", f"{v_ang:.2f}", status_label, pass_label]
+                )
 
-            bv_table = Table(bv_rows, colWidths=[90, 85, 85, 80, 100, 80])
+            bv_table = Table(bv_rows, colWidths=[90, 85, 85, 80, 100, 80], repeatRows=1)
             bv_table.setStyle(
-                TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F766E")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCFBF1")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F0FDFA")]),
-                ])
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F766E")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CCFBF1")),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F0FDFA")]),
+                    ]
+                )
             )
             elements.append(bv_table)
             elements.append(Spacer(1, 12))
 
-            # System Voltage Envelope & IEEE 3002.7 / ANSI C84.1 Compliance Summary
             v_values = [b["v_pu"] for b in bus_list]
             v_min = min(v_values)
             v_max = max(v_values)
@@ -337,21 +522,23 @@ def generate_pdf_export(
             ]
             env_table = Table(env_rows, colWidths=[165, 110, 145, 100])
             env_table.setStyle(
-                TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E3A8A")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-                ])
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E3A8A")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                    ]
+                )
             )
             elements.append(Paragraph("2.1 System Voltage Envelope &amp; ANSI C84.1 Compliance Summary", h2_style))
             elements.append(env_table)
             elements.append(Spacer(1, 16))
 
-        # 5. IEC 60909 Short Circuit Fault Duty (if available)
+        # 5. IEC 60909 Short Circuit Fault Duty (aggregated across all studies)
         if fault_list:
             elements.append(Paragraph("3. Short Circuit Analysis (IEC 60909 Symmetrical Fault Currents)", h2_style))
             sc_rows = [["Bus / Equipment", "Fault Type", "Ik'' Initial (kA)", "ip Peak (kA)", "Sk (MVA)", "Status"]]
@@ -363,62 +550,48 @@ def generate_pdf_export(
                 ip_str = f"{ip:.2f}" if ip is not None else "N/A — κ engine required"
                 sk_str = f"{sk:.1f}" if sk is not None else "N/A"
                 sc_rows.append([f_info["bus"], "3-Phase Symmetrical", ik_str, ip_str, sk_str, "IEC 60909"])
-            sc_table = Table(sc_rows, colWidths=[105, 110, 85, 85, 75, 60])
+            sc_table = Table(sc_rows, colWidths=[105, 110, 85, 85, 75, 60], repeatRows=1)
             sc_table.setStyle(
-                TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#B45309")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#FEF3C7")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FFFBEB")]),
-                ])
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#B45309")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#FEF3C7")),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FFFBEB")]),
+                    ]
+                )
             )
             elements.append(sc_table)
             elements.append(Spacer(1, 16))
 
-        # 6. IEEE 1584 Arc Flash Hazard (if available)
-        if arc_flash_data and isinstance(arc_flash_data, dict):
+        # 6. IEEE 1584 Arc Flash Hazard (aggregated across all studies and locations)
+        if arc_flash_list:
             elements.append(Paragraph("4. Arc Flash Hazard Assessment (IEEE 1584-2018 / NFPA 70E)", h2_style))
-            ie = arc_flash_data.get("incident_energy_cal_per_cm2") or arc_flash_data.get("incident_energy_cal_cm2")
-            afb = arc_flash_data.get("arc_flash_boundary_mm")
-            # P1.5 — PPE determined by NFPA 70E via ArcFlashEngine (not hardcoded thresholds).
-            if ie is not None:
-                try:
-                    from fault_analysis.arc_flash_engine import ArcFlashEngine
-                    _ppe_lvl, _ppe_desc = ArcFlashEngine.determine_ppe_level(float(ie))
-                    ppe_cat = f"Category {_ppe_lvl}" if _ppe_lvl not in ("DANGER", "0") else (
-                        "DANGER — De-energize before working" if _ppe_lvl == "DANGER" else "Category 0 (No arc-rated PPE required)"
-                    )
-                except ValueError as err:
-                    ppe_cat = f"REJECTED: {err}"
-                except Exception:
-                    ppe_cat = "REJECTED: Simplified engine model requires certified software"
-            else:
-                ie = "N/A — Engine data required"
-                afb = "N/A"
-                ppe_cat = "N/A"
-            # Format ie and afb safely — they may be strings ("N/A") if no engine data.
-            ie_str = f"{ie:.2f} cal/cm²" if isinstance(ie, (int, float)) else str(ie)
-            afb_str = f"{afb} mm" if afb is not None else "N/A"
-            af_rows = [
-                ["Parameter", "Calculated Value", "Standard Limit / Category"],
-                ["Incident Energy", ie_str, "Working Distance: 457 mm (18 in)"],
-                ["Arc Flash Boundary", afb_str, "Restricted Approach Boundary"],
-                ["Required PPE Category", ppe_cat, "NFPA 70E Standard Compliant"],
-            ]
-            af_table = Table(af_rows, colWidths=[160, 180, 180])
+            af_rows = [["Equipment / Location", "Voltage (kV)", "Incident Energy", "Arc Flash Boundary", "Required PPE Category"]]
+            for af in arc_flash_list:
+                v_str = f"{af['voltage_kv']:.2f}" if af["voltage_kv"] is not None else "N/A"
+                ie_val = af["incident_energy"]
+                ie_str = f"{ie_val:.2f} cal/cm²" if ie_val is not None else "N/A — Engine data required"
+                afb_val = af["arc_flash_boundary_mm"]
+                afb_str = f"{afb_val:.1f} mm" if afb_val is not None else "N/A"
+                af_rows.append([af["equipment"], v_str, ie_str, afb_str, af["ppe_category"]])
+
+            af_table = Table(af_rows, colWidths=[125, 65, 100, 95, 135], repeatRows=1)
             af_table.setStyle(
-                TableStyle([
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#BE123C")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#FFE4E6")),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FFF1F2")]),
-                ])
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#BE123C")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#FFE4E6")),
+                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FFF1F2")]),
+                    ]
+                )
             )
             elements.append(af_table)
             elements.append(Spacer(1, 8))
@@ -440,17 +613,15 @@ def generate_pdf_export(
             )
             elements.append(
                 Paragraph(
-                    f"<b>P.E. Stamp Record:</b> {pe_stamp_record.engineer_name} "
-                    f"(License: {pe_stamp_record.license_id}, SHA-256: {pe_stamp_record.signature_sha256[:16]}...)",
+                    f"<b>P.E. Stamp Record:</b> {_xml_escape(pe_stamp_record.engineer_name)} "
+                    f"(License: {_xml_escape(pe_stamp_record.license_id)}, SHA-256: {pe_stamp_record.signature_sha256[:16]}...)",
                     af_warn_style,
                 )
             )
-            elements.append(Spacer(1, 12))
-            elements.append(af_table)
             elements.append(Spacer(1, 16))
 
         # Methodology & Verification Attestation Section
-        elements.append(Paragraph("4. Engineering Methodology &amp; Verification Attestation", h2_style))
+        elements.append(Paragraph("5. Engineering Methodology &amp; Verification Attestation", h2_style))
         method_rows = [
             ["Domain / Standard", "Solver / Criteria", "Provenance &amp; Audit Guarantee"],
             ["Load Flow (IEEE 3002.7)", "Full AC Newton-Raphson", "All bus voltages verified against ANSI C84.1 Range A/B limits"],
@@ -460,51 +631,56 @@ def generate_pdf_export(
         ]
         method_table = Table(method_rows, colWidths=[140, 140, 240])
         method_table.setStyle(
-            TableStyle([
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334155")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-            ])
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334155")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ]
+            )
         )
         elements.append(method_table)
         elements.append(Spacer(1, 14))
 
-        # Footer sign-off
-        elements.append(Paragraph("<i>This engineering document is digitally certified by AhmedETAP. Unaltered checksums can be verified via the platform API.</i>", ParagraphStyle("Footer", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#64748B"), alignment=1)))
+        elements.append(
+            Paragraph(
+                "<i>This engineering document is digitally certified by AhmedETAP. Unaltered checksums can be verified via the platform API.</i>",
+                ParagraphStyle("Footer", parent=styles["Normal"], fontSize=8, textColor=colors.HexColor("#64748B"), alignment=1),
+            )
+        )
 
         doc.build(elements)
         buffer.seek(0)
         return buffer.getvalue()
-    except Exception:
-        # Minimal pure-python fallback that starts with %PDF
-        content = (
-            b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-            b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-            b"3 0 obj<</Type/Page/MediaBox[0 0 595 842]/Parent 2 0 R/Contents 4 0 R>>endobj\n"
-            b"4 0 obj<</Length 44>>stream\nBT /F1 12 Tf 72 712 Td (Export Report) Tj ET\nendstream\nendobj\n"
-            b"xref\n0 5\n0000000000 65535 f\n0000000009 00000 n\n0000000056 00000 n\n0000000111 00000 n\n0000000200 00000 n\n"
-            b"trailer<</Size 5/Root 1 0 R>>\nstartxref\n294\n%%EOF\n"
+    except Exception as exc:
+        err_ref = uuid.uuid4().hex[:12]
+        logger.exception(
+            "pdf_export_generation_failed ref=%s project=%s err=%s",
+            err_ref,
+            project_title,
+            exc,
         )
-        return content
+        raise ExportGenerationError(f"PDF export generation failed (ref={err_ref}): {exc}") from exc
 
 
 def generate_excel_export(
-    project_name: str,
+    project_name: Any,
     studies: Sequence[Any],
     engineer_name: str | None = None,
     license_number: str | None = None,
 ) -> bytes:
     """Generate an Excel (.xlsx) file with multi-sheet IEEE/IEC tables and PE Stamp."""
+    project_title = _resolve_project_title(project_name)
     try:
         from openpyxl import Workbook
         from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
-        # P0.2 — Unified PEStamp API.
         from api.pe_stamp import DEFAULT_ENGINEER_NAME, DEFAULT_LICENSE_ID, PEStamp
+
         _eng_name = engineer_name or DEFAULT_ENGINEER_NAME
         _lic_id = license_number or DEFAULT_LICENSE_ID
 
@@ -524,11 +700,9 @@ def generate_excel_export(
             bottom=Side(style="thin", color="CBD5E1"),
         )
 
-        # 1. Executive PE Stamp Block
-        ws_exec.cell(row=1, column=1, value=f"AhmedETAP — {project_name} Certification Report").font = title_font
+        ws_exec.cell(row=1, column=1, value=f"AhmedETAP — {project_title} Certification Report").font = title_font
         ws_exec.cell(row=2, column=1, value=f"Generated: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}").font = Font(color="64748B", size=9)
 
-        # P0.2 — Unified PEStamp.sign_study; P1.6 — real certification status.
         res_payload = [_extract_study_attr(s, "results") for s in studies]
         pe_stamp_record = PEStamp.sign_study(
             study_data=res_payload,
@@ -537,12 +711,15 @@ def generate_excel_export(
         )
         res_hash = pe_stamp_record.raw_hash
 
-        # Real certification: only PASS if all studies converged/completed.
-        all_converged = all(
-            (_extract_study_attr(s, "results") or {}).get("converged", True)
-            and _extract_study_attr(s, "status", "completed") in ("completed", "Unknown", None)
-            for s in studies
-        ) if studies else False
+        all_converged = (
+            all(
+                (_extract_study_attr(s, "results") or {}).get("converged", True)
+                and _extract_study_attr(s, "status", "completed") in ("completed", "Unknown", None)
+                for s in studies
+            )
+            if studies
+            else False
+        )
         cert_label = "PASS — All calculations verified" if all_converged else "PARTIAL — Some studies incomplete"
 
         stamp_rows = [
@@ -562,7 +739,6 @@ def generate_excel_export(
             c1.border = thin_border
             c2.border = thin_border
 
-        # 2. Studies Summary Table
         headers = ["Study Type", "Status", "Created At", "Results Summary"]
         start_row = 11
         for col, h in enumerate(headers, 1):
@@ -571,10 +747,6 @@ def generate_excel_export(
             cell.fill = header_fill
             cell.alignment = Alignment(horizontal="center")
             cell.border = thin_border
-
-
-        bus_list: list[dict[str, Any]] = []
-        fault_list: list[dict[str, Any]] = []
 
         for idx, s in enumerate(studies, start_row + 1):
             study_type = _extract_study_attr(s, "study_type", "Unknown")
@@ -587,22 +759,14 @@ def generate_excel_export(
             ws_exec.cell(row=idx, column=3, value=str(created_at) if created_at else "").border = thin_border
             ws_exec.cell(row=idx, column=4, value=json.dumps(results) if results else "").border = thin_border
 
-            if isinstance(results, dict):
-                if not bus_list:
-                    buses_raw = results.get("bus_voltages") or results.get("buses")
-                    if buses_raw:
-                        bus_list = _normalize_buses(buses_raw)
-                if not fault_list:
-                    faults_raw = results.get("fault_currents") or results.get("short_circuit") or results.get("faults")
-                    if faults_raw:
-                        fault_list = _normalize_faults(faults_raw)
-
         ws_exec.column_dimensions["A"].width = 30
         ws_exec.column_dimensions["B"].width = 25
         ws_exec.column_dimensions["C"].width = 25
         ws_exec.column_dimensions["D"].width = 45
 
-        # 3. Sheet 2: Load Flow Results (if bus data exists)
+        bus_list, fault_list, arc_flash_list = _aggregate_study_tables(studies)
+
+        # Sheet 2: Load Flow Results (aggregated across all studies)
         if bus_list:
             ws_lf = wb.create_sheet(title="Load Flow (IEEE 3002.7)")
             lf_headers = ["Bus ID", "Nominal (kV)", "Voltage (p.u.)", "Angle (deg)", "Voltage Status", "Compliance"]
@@ -631,7 +795,7 @@ def generate_excel_export(
             for col in range(1, 7):
                 ws_lf.column_dimensions[chr(64 + col)].width = 18
 
-        # 4. Sheet 3: Short Circuit Results (if fault data exists)
+        # Sheet 3: Short Circuit Results (aggregated across all studies)
         if fault_list:
             ws_sc = wb.create_sheet(title="Short Circuit (IEC 60909)")
             sc_headers = ["Bus ID", "Fault Type", "Ik'' Initial (kA)", "ip Peak (kA)", "Standard Status"]
@@ -659,13 +823,40 @@ def generate_excel_export(
             for col in range(1, 6):
                 ws_sc.column_dimensions[chr(64 + col)].width = 20
 
+        # Sheet 4: Arc Flash Results (aggregated across all studies)
+        if arc_flash_list:
+            ws_af = wb.create_sheet(title="Arc Flash (IEEE 1584)")
+            af_headers = [
+                "Equipment / Location",
+                "Voltage (kV)",
+                "Incident Energy (cal/cm²)",
+                "Arc Flash Boundary (mm)",
+                "Required PPE Category",
+            ]
+            af_fill = PatternFill(start_color="BE123C", end_color="BE123C", fill_type="solid")
+            for col, h in enumerate(af_headers, 1):
+                cell = ws_af.cell(row=1, column=col, value=h)
+                cell.font = header_font
+                cell.fill = af_fill
+                cell.alignment = Alignment(horizontal="center")
+                cell.border = thin_border
+
+            for row_idx, af in enumerate(arc_flash_list, 2):
+                ws_af.cell(row=row_idx, column=1, value=af["equipment"]).border = thin_border
+                ws_af.cell(row=row_idx, column=2, value=af["voltage_kv"] if af["voltage_kv"] is not None else "N/A").border = thin_border
+                ws_af.cell(row=row_idx, column=3, value=af["incident_energy"] if af["incident_energy"] is not None else "N/A").border = thin_border
+                ws_af.cell(row=row_idx, column=4, value=af["arc_flash_boundary_mm"] if af["arc_flash_boundary_mm"] is not None else "N/A").border = thin_border
+                ws_af.cell(row=row_idx, column=5, value=af["ppe_category"]).border = thin_border
+
+            for col in range(1, 6):
+                ws_af.column_dimensions[chr(64 + col)].width = 24
+
         buffer = io.BytesIO()
         wb.save(buffer)
         buffer.seek(0)
         return buffer.getvalue()
     except ImportError:
-        # Fallback to TSV/CSV bytes if openpyxl is not installed
-        content = f"# Project: {project_name}\nStudy Type\tStatus\tCreated\tResults\n"
+        content = f"# Project: {project_title}\nStudy Type\tStatus\tCreated\tResults\n"
         for s in studies:
             st = _extract_study_attr(s, "study_type", "")
             stt = _extract_study_attr(s, "status", "")
@@ -673,10 +864,15 @@ def generate_excel_export(
             res = _extract_study_attr(s, "results", "")
             content += f"{st}\t{stt}\t{ca}\t{res}\n"
         return content.encode("utf-8")
+    except Exception as exc:
+        err_ref = uuid.uuid4().hex[:12]
+        logger.exception("excel_export_generation_failed ref=%s project=%s err=%s", err_ref, project_title, exc)
+        raise ExportGenerationError(f"Excel export generation failed (ref={err_ref}): {exc}") from exc
 
 
-def generate_csv_export(project_name: str, studies: Sequence[Any]) -> bytes:
+def generate_csv_export(project_name: Any, studies: Sequence[Any]) -> bytes:
     """Generate CSV format study results with formula injection defense."""
+    project_title = _resolve_project_title(project_name)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["project_name", "study_type", "status", "created_at", "results"])
@@ -687,7 +883,7 @@ def generate_csv_export(project_name: str, studies: Sequence[Any]) -> bytes:
         results = _extract_study_attr(s, "results", None)
         results_str = json.dumps(results) if results is not None else ""
         row = [
-            _sanitize_csv_cell(project_name),
+            _sanitize_csv_cell(project_title),
             _sanitize_csv_cell(study_type),
             _sanitize_csv_cell(status),
             _sanitize_csv_cell(str(created_at) if created_at else ""),
@@ -697,10 +893,11 @@ def generate_csv_export(project_name: str, studies: Sequence[Any]) -> bytes:
     return output.getvalue().encode("utf-8")
 
 
-def generate_json_export(project_name: str, studies: Sequence[Any]) -> bytes:
+def generate_json_export(project_name: Any, studies: Sequence[Any]) -> bytes:
     """Generate JSON format study results."""
+    project_title = _resolve_project_title(project_name)
     data = {
-        "project_name": project_name,
+        "project_name": project_title,
         "exported_at": datetime.now(UTC).isoformat(),
         "studies": [
             {

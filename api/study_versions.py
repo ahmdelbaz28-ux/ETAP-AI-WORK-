@@ -35,7 +35,6 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     desc,
-    func,
     select,
 )
 from sqlalchemy.exc import IntegrityError
@@ -138,12 +137,12 @@ async def _get_study_result(
     db: AsyncSession,
     user: CurrentUser | None = None,
 ) -> Any:
-    """Get study result from database with tenant validation."""
-    from api.projects import Project, StudyResult
+    """Get study result from database with tenant and project-status validation."""
+    from api.projects import Project, ProjectStatus, StudyResult
 
     proj_result = await db.execute(select(Project).where(Project.id == project_id))
     project = proj_result.scalar_one_or_none()
-    if project is None:
+    if project is None or getattr(project, "status", None) == ProjectStatus.DELETED.value:
         raise HTTPException(status_code=404, detail="Project not found")
     if user and user.tenant_id and project.tenant_id and project.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -231,23 +230,20 @@ async def create_version(
     """Create a new version snapshot of a study."""
     study = await _get_study_result(project_id, study_id, db, user=user)
 
-    # 3x retry on IntegrityError for concurrent StudyVersion creation
-    max_retries = 3
+    from api.pe_stamp import _compute_data_hash
+    from api.services.study_execution_service import (
+        begin_nested_savepoint,
+        get_next_revision_number,
+    )
+
+    # 5x retry with savepoints (begin_nested) + shared project-scoped FOR UPDATE allocator
+    max_retries = 5
     version = None
+    cfg_hash = _compute_data_hash(study.config or {})
+    res_hash = _compute_data_hash(study.results) if study.results is not None else None
     for attempt in range(max_retries):
-        count_result = await db.execute(
-            select(func.coalesce(func.max(StudyVersion.version_number), 0) + 1).where(
-                StudyVersion.project_id == project_id
-            )
-        )
-        version_number = count_result.scalar_one()
-
-        from api.pe_stamp import _compute_data_hash
-
-        cfg_hash = _compute_data_hash(study.config or {})
-        res_hash = _compute_data_hash(study.results) if study.results is not None else None
-
-        version = StudyVersion(
+        version_number = await get_next_revision_number(db, project_id)
+        candidate = StudyVersion(
             id=str(uuid.uuid4()),
             tenant_id=user.tenant_id,
             study_id=study_id,
@@ -261,17 +257,20 @@ async def create_version(
             output_hash=res_hash,
             created_by=user.user_id,
         )
-        db.add(version)
         try:
-            await db.flush()
+            async with begin_nested_savepoint(db):
+                db.add(candidate)
+                await db.flush()
+            version = candidate
             await db.refresh(version)
             break
         except IntegrityError:
-            await db.rollback()
             if attempt == max_retries - 1:
                 raise
-            study = await _get_study_result(project_id, study_id, db, user=user)
             await asyncio.sleep(0.01 * (attempt + 1))
+
+    if version is None:  # pragma: no cover - defensive guard
+        raise HTTPException(status_code=409, detail="Failed to allocate unique study version")
 
     return VersionResponse(
         id=str(version.id),
@@ -360,55 +359,64 @@ async def rollback_version(
     if user.tenant_id and version.tenant_id and version.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail=_MSG_VERSION_NOT_FOUND)
 
-    # Finding 15: Create an audit snapshot of current state before rollback with 3x retry on IntegrityError
-    max_retries = 3
+    from api.services.study_execution_service import (
+        begin_nested_savepoint,
+        get_next_revision_number,
+    )
+
+    # Finding 15: Create an audit snapshot of current state before rollback using
+    # shared project-scoped FOR UPDATE allocator and savepoints (begin_nested).
+    max_retries = 5
     audit_version_number = 1
+    orig_config = study.config or {}
+    orig_results = study.results
+    target_config = version.config_snapshot
+    target_results = version.results_snapshot
+    target_version_number = version.version_number
+
     for attempt in range(max_retries):
-        count_result = await db.execute(
-            select(func.coalesce(func.max(StudyVersion.version_number), 0) + 1).where(
-                StudyVersion.project_id == project_id
-            )
-        )
-        audit_version_number = count_result.scalar_one()
+        audit_version_number = await get_next_revision_number(db, project_id)
         pre_rollback_version = StudyVersion(
             id=str(uuid.uuid4()),
             tenant_id=user.tenant_id,
             study_id=study_id,
             project_id=project_id,
             version_number=audit_version_number,
-            label=f"Pre-rollback snapshot (before restoring v{version.version_number})",
-            description=f"Automated audit snapshot before rolling back to version {version.version_number}",
-            config_snapshot=study.config or {},
-            results_snapshot=study.results,
-            diff_summary=f"Rolled back to v{version.version_number} by {user.user_id}",
+            label=f"Pre-rollback snapshot (before restoring v{target_version_number})",
+            description=f"Automated audit snapshot before rolling back to version {target_version_number}",
+            config_snapshot=orig_config,
+            results_snapshot=orig_results,
+            diff_summary=f"Rolled back to v{target_version_number} by {user.user_id}",
             created_by=user.user_id,
         )
-        db.add(pre_rollback_version)
-
-        study.config = version.config_snapshot
-        study.results = version.results_snapshot
-        db.add(study)
         try:
-            await db.flush()
+            async with begin_nested_savepoint(db):
+                db.add(pre_rollback_version)
+                study.config = target_config
+                study.results = target_results
+                db.add(study)
+                await db.flush()
             break
         except IntegrityError:
-            await db.rollback()
             if attempt == max_retries - 1:
                 raise
-            study = await _get_study_result(project_id, study_id, db, user=user)
-            result = await db.execute(
-                select(StudyVersion).where(
-                    StudyVersion.id == version_id,
-                    StudyVersion.study_id == study_id,
-                    StudyVersion.project_id == project_id,
-                )
-            )
-            version = result.scalar_one_or_none()
             await asyncio.sleep(0.01 * (attempt + 1))
 
+    # Re-verify target version still exists prior to returning metadata
+    verify_ver = await db.execute(
+        select(StudyVersion).where(
+            StudyVersion.id == version_id,
+            StudyVersion.study_id == study_id,
+            StudyVersion.project_id == project_id,
+        )
+    )
+    refetched = verify_ver.scalar_one_or_none()
+    if refetched is not None:
+        target_version_number = refetched.version_number
+
     return {
-        "message": f"Study rolled back to version {version.version_number}",
-        "version": version.version_number,
+        "message": f"Study rolled back to version {target_version_number}",
+        "version": target_version_number,
         "audit_snapshot_version": audit_version_number,
     }
 

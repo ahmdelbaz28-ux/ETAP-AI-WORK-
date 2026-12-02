@@ -69,6 +69,9 @@ _IEEE_CACHE_TTL_SEC = 60.0
 MIME_PDF = "application/pdf"
 MIME_EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ERR_EXPORT_DISABLED = "Data export feature is disabled"
+ERR_NO_STUDY_RESULTS = (
+    "NO_STUDY_RESULTS: Project has no completed engineering studies available for certified export."
+)
 
 
 def _sanitize_filename(name: str, max_length: int = 64) -> str:
@@ -210,7 +213,13 @@ EXPORT_FORMATS: list[ExportFormat] = [
 router = APIRouter(prefix="/api/v1/export", tags=["Export"], dependencies=[Depends(get_api_key)])
 
 
-async def _get_project_studies(project_id: str, db: AsyncSession) -> Sequence[Any]:
+async def _get_project_studies(
+    project_id: str,
+    db: AsyncSession,
+    *,
+    tenant_id: Optional[str] = None,
+    allow_result_store_fallback: bool = True,
+) -> Sequence[Any]:
     if project_id and project_id.startswith(("ieee-", "iec-60909")):
         # P1.4 — TTL cache: avoid re-solving matrices on every download request.
         now = _time.monotonic()
@@ -344,49 +353,67 @@ async def _get_project_studies(project_id: str, db: AsyncSession) -> Sequence[An
 
     from types import SimpleNamespace
 
-    from api.projects import StudyResult
+    from api.projects import StudyResult, StudyStatus
     from api.results_store import ResultRecord
 
-    result = await db.execute(
-        select(StudyResult)
-        .where(StudyResult.project_id == project_id)
-        .order_by(desc(StudyResult.created_at))
-    )
-    studies: list[Any] = list(result.scalars().all())
-    if studies:
-        return studies
+    stmt = select(StudyResult).where(StudyResult.project_id == project_id)
+    if tenant_id:
+        stmt = stmt.where(StudyResult.tenant_id == tenant_id)
+    stmt = stmt.order_by(desc(StudyResult.created_at))
 
-    # Fallback: include completed study summaries stored in P5 ResultStore for this project
+    all_sql_rows = list((await db.execute(stmt)).scalars().all())
+    completed_studies = [
+        s for s in all_sql_rows if str(getattr(s, "status", "")).lower() == StudyStatus.COMPLETED.value
+    ]
+    if completed_studies:
+        return completed_studies
+
+    # If the project has durable SQL StudyResult rows that are only pending/failed,
+    # do NOT mask them with ephemeral ResultStore records — report empty so certified export fails closed.
+    if all_sql_rows or not allow_result_store_fallback:
+        return []
+
+    # Bounded transitional fallback: only when no SQL StudyResult rows exist at all for
+    # this project, read strictly tenant-scoped, non-expired, completed ResultRecord entries.
     now_dt = datetime.now(UTC)
     rs_stmt = (
         select(ResultRecord)
         .where(ResultRecord.project_id == project_id)
         .where(ResultRecord.expires_at >= now_dt)
-        .order_by(desc(ResultRecord.created_at))
     )
-    rs_res = await db.execute(rs_stmt)
+    if tenant_id:
+        rs_stmt = rs_stmt.where(ResultRecord.tenant_id == tenant_id)
+    rs_res = await db.execute(rs_stmt.order_by(desc(ResultRecord.created_at)))
+    fallback_studies: list[Any] = []
     for rec in rs_res.scalars().all():
         summary = getattr(rec, "summary_json", None)
         if not isinstance(summary, dict):
             continue
         if "export_type" in summary or not summary.get("study_type"):
             continue
-        raw_status = str(summary.get("status") or "completed").lower()
-        norm_status = "completed" if raw_status in ("success", "completed") else raw_status
+        raw_status = str(summary.get("status") or "").lower()
+        if raw_status not in ("success", "completed"):
+            continue
         data_payload = summary.get("data")
         if not isinstance(data_payload, dict):
             data_payload = {}
-        studies.append(
+        fallback_studies.append(
             SimpleNamespace(
                 id=rec.id,
                 project_id=rec.project_id,
                 study_type=summary.get("study_type", "load_flow"),
-                status=norm_status,
+                status=StudyStatus.COMPLETED.value,
                 created_at=rec.created_at,
                 results=data_payload,
             )
         )
-    return studies
+    return fallback_studies
+
+
+def _effective_user_tenant(user: CurrentUser) -> str:
+    from api.auth import _DEFAULT_TENANT_ID
+
+    return (getattr(user, "tenant_id", None) or "").strip() or _DEFAULT_TENANT_ID
 
 
 async def _load_owned_project(project_id: str, user: CurrentUser, db: AsyncSession):
@@ -401,29 +428,48 @@ async def _load_owned_project(project_id: str, user: CurrentUser, db: AsyncSessi
             created_by=getattr(user, "user_id", "admin"),
         )
 
-    from api.projects import Project
+    from api.auth import _DEFAULT_TENANT_ID
+    from api.projects import Project, ProjectStatus
 
     result = await db.execute(select(Project).where(Project.id == project_id))
     project = result.scalar_one_or_none()
-    if project is None:
+    if project is None or getattr(project, "status", None) == ProjectStatus.DELETED.value:
         raise HTTPException(status_code=404, detail=MSG_PROJECT_NOT_FOUND)
-    user_tenant = getattr(user, "tenant_id", None)
+    user_tenant = _effective_user_tenant(user)
     project_tenant = getattr(project, "tenant_id", None)
-    if user_tenant and project_tenant and project_tenant != user_tenant:
+    if project_tenant and project_tenant != user_tenant:
         raise HTTPException(status_code=404, detail=MSG_PROJECT_NOT_FOUND)
-    if user.role != "admin" and project.created_by != user.user_id:
+    if project_tenant is None and user_tenant != _DEFAULT_TENANT_ID and project.created_by != str(user.user_id):
+        raise HTTPException(status_code=404, detail=MSG_PROJECT_NOT_FOUND)
+    if user.role != "admin" and project.created_by != str(user.user_id):
         raise HTTPException(status_code=404, detail=MSG_PROJECT_NOT_FOUND)
     return project
 
 
+async def _load_completed_project_studies(
+    project_id: str, user: CurrentUser, db: AsyncSession
+) -> tuple[Any, Sequence[Any]]:
+    """Load an owned project and require at least one completed study (fail-closed 409)."""
+    project = await _load_owned_project(project_id, user, db)
+    studies = await _get_project_studies(
+        project_id,
+        db,
+        tenant_id=_effective_user_tenant(user),
+    )
+    if not studies:
+        raise HTTPException(status_code=409, detail=ERR_NO_STUDY_RESULTS)
+    return project, studies
+
+
 from api.services.export_generator import (
-    _sanitize_csv_cell as _sanitize_csv_cell_impl,
-)
-from api.services.export_generator import (
+    ExportGenerationError,
     generate_csv_export,
     generate_excel_export,
     generate_json_export,
     generate_pdf_export,
+)
+from api.services.export_generator import (
+    _sanitize_csv_cell as _sanitize_csv_cell_impl,
 )
 
 _generate_pdf = generate_pdf_export
@@ -466,9 +512,13 @@ async def export_pdf(
         raise HTTPException(status_code=403, detail=ERR_EXPORT_DISABLED)
 
     user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
-    project = await _load_owned_project(project_id, user, db)
-    studies = await _get_project_studies(project_id, db)
-    pdf_bytes = _generate_pdf(project.name, studies)
+    project, studies = await _load_completed_project_studies(project_id, user, db)
+    try:
+        pdf_bytes = _generate_pdf(project.name, studies)
+    except ValueError as err:
+        raise HTTPException(status_code=409, detail=str(err)) from err
+    except ExportGenerationError as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
     safe_name = _sanitize_filename(project.name)
     file_name = f"{safe_name}_report.pdf"
@@ -550,9 +600,11 @@ async def export_excel(
         raise HTTPException(status_code=403, detail=ERR_EXPORT_DISABLED)
 
     user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
-    project = await _load_owned_project(project_id, user, db)
-    studies = await _get_project_studies(project_id, db)
-    excel_bytes = _generate_excel(project.name, studies)
+    project, studies = await _load_completed_project_studies(project_id, user, db)
+    try:
+        excel_bytes = _generate_excel(project.name, studies)
+    except ExportGenerationError as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
     safe_name = _sanitize_filename(project.name)
     file_name = f"{safe_name}_results.xlsx"
@@ -618,8 +670,7 @@ async def export_csv(
         raise HTTPException(status_code=403, detail=ERR_EXPORT_DISABLED)
 
     user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
-    project = await _load_owned_project(project_id, user, db)
-    studies = await _get_project_studies(project_id, db)
+    project, studies = await _load_completed_project_studies(project_id, user, db)
     csv_bytes = _generate_csv(project.name, studies)
 
     safe_name = _sanitize_filename(project.name)
@@ -660,8 +711,7 @@ async def export_json(
         raise HTTPException(status_code=403, detail=ERR_EXPORT_DISABLED)
 
     user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
-    project = await _load_owned_project(project_id, user, db)
-    studies = await _get_project_studies(project_id, db)
+    project, studies = await _load_completed_project_studies(project_id, user, db)
     json_bytes = _generate_json(project.name, studies)
 
     safe_name = _sanitize_filename(project.name)
@@ -1030,7 +1080,9 @@ async def export_cim(
     user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
     project = await _load_owned_project(project_id, user, db)
 
-    studies = await _get_project_studies(project_id, db)
+    studies = await _get_project_studies(
+        project_id, db, tenant_id=_effective_user_tenant(user)
+    )
     assets = _extract_project_adms_assets(project, studies)
 
     from api.data_import import _parse_cim_xml
@@ -1184,12 +1236,57 @@ async def export_format(
     elif fmt == "json":
         return await export_json(project_id, db, auth)
     elif fmt in ("cim", "cim-xml"):
+        if fmt == "cim-xml":
+            await _load_completed_project_studies(
+                project_id,
+                auth[0] if isinstance(auth, tuple) else auth,
+                db,
+            )
         return await export_cim(project_id=project_id, db=db, auth=auth)
     else:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported format '{format}'. Supported formats: pdf, excel, csv, json, cim-xml",
         )
+
+
+@router.get(
+    "/{project_id}/cim-xml",
+    responses={
+        400: {"description": "Invalid CIM profile or version"},
+        403: {"description": ERR_EXPORT_DISABLED},
+        404: {"description": MSG_PROJECT_NOT_FOUND},
+        409: {"description": ERR_NO_STUDY_RESULTS},
+        422: {"description": "Unprocessable Entity — missing GIS or CIM verification mismatch"},
+    },
+)
+@router.post(
+    "/{project_id}/cim-xml",
+    responses={
+        400: {"description": "Invalid CIM profile or version"},
+        403: {"description": ERR_EXPORT_DISABLED},
+        404: {"description": MSG_PROJECT_NOT_FOUND},
+        409: {"description": ERR_NO_STUDY_RESULTS},
+        422: {"description": "Unprocessable Entity — missing GIS or CIM verification mismatch"},
+    },
+)
+async def export_cim_xml_certified(
+    project_id: str,
+    profile: str = Query("EQ", description="CIM profile: EQ, SSH, TP, SV, FULL"),
+    version: Optional[str] = Query(None, description="CIM standard version: cim16, cim17, cgmes_2_4_15"),
+    db: AsyncSession = Depends(get_db),
+    auth=Depends(require_permission("export", "create")),
+):
+    """Certified CIM XML export requiring at least one completed study result."""
+    user: CurrentUser = auth[0] if isinstance(auth, tuple) else auth
+    await _load_completed_project_studies(project_id, user, db)
+    return await export_cim(
+        project_id=project_id,
+        profile=profile,
+        version=version,
+        db=db,
+        auth=auth,
+    )
 
 
 @router.get("/{project_id}/history", response_model=ExportHistoryResponse)
@@ -1282,7 +1379,11 @@ async def list_reports(
     for p in projects:
         s_stmt = (
             select(StudyResult)
-            .where(StudyResult.project_id == p.id)
+            .where(
+                StudyResult.project_id == p.id,
+                StudyResult.tenant_id == tenant_id,
+                StudyResult.status == "completed",
+            )
             .order_by(desc(StudyResult.created_at))
             .limit(5)
         )
