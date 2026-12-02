@@ -147,6 +147,79 @@ async def _check_bridge_connection() -> bool:
     return False
 
 
+_SCADA_UNIT_MAP = {
+    "VOLTAGE_MAGNITUDE": "kV",
+    "CURRENT_MAGNITUDE": "A",
+    "ACTIVE_POWER": "MW",
+    "REACTIVE_POWER": "MVar",
+    "FREQUENCY": "Hz",
+    "BREAKER_STATUS": "state",
+    "TAP_POSITION": "step",
+}
+
+_SIM_POINT_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("current_A", "I", "A"),
+    ("voltage_kV", "V", "kV"),
+    ("voltage_setpoint", "V_SP", "pu"),
+)
+
+
+def _collect_prod_telemetry_points() -> list[dict[str, Any]]:
+    """Collect SCADA measurement points from the wired OT database."""
+    db = _get_wired_scada_db()
+    if db is None or not db.measurements:
+        return []
+    points: list[dict[str, Any]] = []
+    for m in db.measurements.values():
+        mtype_name = (
+            m.measurement_type.name
+            if hasattr(m.measurement_type, "name")
+            else str(m.measurement_type)
+        )
+        q_name = m.quality.name if hasattr(m.quality, "name") else str(m.quality)
+        points.append(
+            {
+                "tag": f"{m.element_id}.{mtype_name}",
+                "value": float(m.value),
+                "unit": _SCADA_UNIT_MAP.get(mtype_name, "unit"),
+                "quality": q_name,
+                "source_timestamp": getattr(m, "source_timestamp", m.timestamp),
+            }
+        )
+    return points
+
+
+def _collect_sim_telemetry_points() -> list[dict[str, Any]]:
+    """Collect synthetic SCADA telemetry points from simulated devices."""
+    points: list[dict[str, Any]] = []
+    for dev_id, dev in _SIMULATED_DEVICES.items():
+        quality = dev.get("quality", "GOOD")
+        if "status" in dev:
+            points.append(
+                {
+                    "tag": f"{dev_id}.STATUS",
+                    "value": 1.0 if dev["status"] == "CLOSED" else 0.0,
+                    "unit": "state",
+                    "quality": quality,
+                }
+            )
+        for field, suffix, unit in _SIM_POINT_FIELDS:
+            if field in dev:
+                points.append(
+                    {
+                        "tag": f"{dev_id}.{suffix}",
+                        "value": float(dev[field]),
+                        "unit": unit,
+                        "quality": quality,
+                    }
+                )
+
+    if not any(p["tag"] == "BUS1.V" for p in points):
+        points.insert(0, {"tag": "BUS1.V", "value": 1.02, "unit": "pu", "quality": "GOOD"})
+        points.insert(1, {"tag": "BUS1.F", "value": 50.0, "unit": "Hz", "quality": "GOOD"})
+    return points
+
+
 @router.get(
     "/live",
     responses={
@@ -163,97 +236,22 @@ async def scada_live(request: Request):
     try:
         from api.feature_flags import is_feature_enabled
 
-        if is_feature_enabled("production_hardening", default=True):
-            connected = await _check_bridge_connection()
-            if not connected:
-                logger.error(
-                    "SCADA telemetry failed: bridge not connected in production_hardening mode",
-                    extra={"trace_id": trace_id},
-                )
-                return JSONResponse(
-                    status_code=503,
-                    content={
-                        "success": False,
-                        "error": "SCADA bridge not configured",
-                        "trace_id": trace_id,
-                    },
-                )
+        if is_feature_enabled("production_hardening", default=True) and not await _check_bridge_connection():
+            logger.error(
+                "SCADA telemetry failed: bridge not connected in production_hardening mode",
+                extra={"trace_id": trace_id},
+            )
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "success": False,
+                    "error": "SCADA bridge not configured",
+                    "trace_id": trace_id,
+                },
+            )
 
         is_prod = os.getenv("SCADA_MODE", "simulation").lower() == "production"
-        points = []
-
-        if is_prod:
-            db = _get_wired_scada_db()
-            if db is not None and db.measurements:
-                unit_map = {
-                    "VOLTAGE_MAGNITUDE": "kV",
-                    "CURRENT_MAGNITUDE": "A",
-                    "ACTIVE_POWER": "MW",
-                    "REACTIVE_POWER": "MVar",
-                    "FREQUENCY": "Hz",
-                    "BREAKER_STATUS": "state",
-                    "TAP_POSITION": "step",
-                }
-                for m in db.measurements.values():
-                    mtype_name = (
-                        m.measurement_type.name
-                        if hasattr(m.measurement_type, "name")
-                        else str(m.measurement_type)
-                    )
-                    q_name = m.quality.name if hasattr(m.quality, "name") else str(m.quality)
-                    points.append(
-                        {
-                            "tag": f"{m.element_id}.{mtype_name}",
-                            "value": float(m.value),
-                            "unit": unit_map.get(mtype_name, "unit"),
-                            "quality": q_name,
-                            "source_timestamp": getattr(m, "source_timestamp", m.timestamp),
-                        }
-                    )
-        else:
-            # Build live points from executor's device telemetry
-            for dev_id, dev in _SIMULATED_DEVICES.items():
-                if "status" in dev:
-                    points.append(
-                        {
-                            "tag": f"{dev_id}.STATUS",
-                            "value": 1.0 if dev["status"] == "CLOSED" else 0.0,
-                            "unit": "state",
-                            "quality": dev.get("quality", "GOOD"),
-                        }
-                    )
-                if "current_A" in dev:
-                    points.append(
-                        {
-                            "tag": f"{dev_id}.I",
-                            "value": float(dev["current_A"]),
-                            "unit": "A",
-                            "quality": dev.get("quality", "GOOD"),
-                        }
-                    )
-                if "voltage_kV" in dev:
-                    points.append(
-                        {
-                            "tag": f"{dev_id}.V",
-                            "value": float(dev["voltage_kV"]),
-                            "unit": "kV",
-                            "quality": dev.get("quality", "GOOD"),
-                        }
-                    )
-                if "voltage_setpoint" in dev:
-                    points.append(
-                        {
-                            "tag": f"{dev_id}.V_SP",
-                            "value": float(dev["voltage_setpoint"]),
-                            "unit": "pu",
-                            "quality": dev.get("quality", "GOOD"),
-                        }
-                    )
-
-            # Ensure standard default tags exist
-            if not any(p["tag"] == "BUS1.V" for p in points):
-                points.insert(0, {"tag": "BUS1.V", "value": 1.02, "unit": "pu", "quality": "GOOD"})
-                points.insert(1, {"tag": "BUS1.F", "value": 50.0, "unit": "Hz", "quality": "GOOD"})
+        points = _collect_prod_telemetry_points() if is_prod else _collect_sim_telemetry_points()
 
         return {
             "success": True,
@@ -328,6 +326,81 @@ async def scada_devices(
 # ---------------------------------------------------------------------------
 
 
+async def _load_project_network_and_coordination(
+    db: AsyncSession,
+    command: ControlCommandRequest,
+    tenant_id: Optional[str],
+) -> tuple[Any, Any]:
+    """Load network topology and bay protection settings for SCADA interlocks."""
+    proj = None
+    if command.project_id:
+        proj_res = await db.execute(select(Project).where(Project.id == command.project_id))
+        proj = proj_res.scalar_one_or_none()
+    else:
+        for tenant_filter in (Project.tenant_id == tenant_id, Project.tenant_id.is_(None)):
+            proj_res = await db.execute(
+                select(Project)
+                .where(tenant_filter, Project.status == "active")
+                .order_by(Project.updated_at.desc())
+            )
+            proj = proj_res.scalars().first()
+            if proj:
+                break
+
+    if not proj or not proj.system_config:
+        return None, None
+
+    network_data = proj.system_config
+    prot_settings = network_data.get("protection_settings", {}) or network_data.get(
+        "coordination", {}
+    )
+    coordination_data = (
+        prot_settings.get(command.bay_id or command.device_id) or prot_settings.get("default")
+    )
+    return network_data, coordination_data
+
+
+def _enforce_propose_interlocks(
+    command: ControlCommandRequest,
+    telemetry: dict[str, Any],
+    network_data: Any,
+    coordination_data: Any,
+) -> None:
+    """Enforce active network model requirement and engineering interlocks."""
+    if command.action_type in (ControlActionType.BREAKER_OPEN, ControlActionType.BREAKER_CLOSE):
+        if not network_data or "branches" not in network_data:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "code": "MISSING_NETWORK_MODEL",
+                    "message": "Breaker switching requires an active network model with branches for What-If contingency analysis.",
+                },
+            )
+
+    try:
+        _interlock_engine.pre_flight_check(
+            command=command,
+            telemetry=telemetry,
+            network_data=network_data,
+            coordination_data=coordination_data,
+        )
+    except InterlockViolation as violation:
+        logger.warning(
+            "SCADA control proposal blocked by interlock: device=%s code=%s msg=%s",
+            command.device_id,
+            violation.code,
+            violation.message,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": violation.code,
+                "message": violation.message,
+                "details": violation.details,
+            },
+        )
+
+
 @router.post(
     "/control/propose",
     status_code=status.HTTP_202_ACCEPTED,
@@ -368,73 +441,10 @@ async def propose_control_action(
 
     # 2. Pre-flight Engineering Interlock validation
     telemetry = {command.device_id: scada_executor.get_device_telemetry(command.device_id)}
-
-    network_data = None
-    coordination_data = None
-
-    proj = None
-    if command.project_id:
-        proj_res = await db.execute(select(Project).where(Project.id == command.project_id))
-        proj = proj_res.scalar_one_or_none()
-    else:
-        proj_res = await db.execute(
-            select(Project)
-            .where(Project.tenant_id == user.tenant_id, Project.status == "active")
-            .order_by(Project.updated_at.desc())
-        )
-        proj = proj_res.scalars().first()
-        if not proj:
-            proj_res = await db.execute(
-                select(Project)
-                .where(Project.tenant_id.is_(None), Project.status == "active")
-                .order_by(Project.updated_at.desc())
-            )
-            proj = proj_res.scalars().first()
-
-    if proj and proj.system_config:
-        network_data = proj.system_config
-        prot_settings = network_data.get("protection_settings", {}) or network_data.get(
-            "coordination", {}
-        )
-        bay_prot = prot_settings.get(command.bay_id or command.device_id) or prot_settings.get(
-            "default"
-        )
-        if bay_prot:
-            coordination_data = bay_prot
-
-    # Fail-closed for breaker switching if no network model with branches is available
-    if command.action_type in (ControlActionType.BREAKER_OPEN, ControlActionType.BREAKER_CLOSE):
-        if not network_data or "branches" not in network_data:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "code": "MISSING_NETWORK_MODEL",
-                    "message": "Breaker switching requires an active network model with branches for What-If contingency analysis.",
-                },
-            )
-
-    try:
-        _interlock_engine.pre_flight_check(
-            command=command,
-            telemetry=telemetry,
-            network_data=network_data,
-            coordination_data=coordination_data,
-        )
-    except InterlockViolation as violation:
-        logger.warning(
-            "SCADA control proposal blocked by interlock: device=%s code=%s msg=%s",
-            command.device_id,
-            violation.code,
-            violation.message,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "code": violation.code,
-                "message": violation.message,
-                "details": violation.details,
-            },
-        )
+    network_data, coordination_data = await _load_project_network_and_coordination(
+        db, command, user.tenant_id
+    )
+    _enforce_propose_interlocks(command, telemetry, network_data, coordination_data)
 
     # 3. Create PendingAction record
     now = datetime.now(UTC)

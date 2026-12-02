@@ -42,7 +42,7 @@ class RegisterEntry:
     element_id: str
     measurement_type: str
     address: int
-    function_code: int = 3  # 3=holding, 4=input
+    function_code: int = 3  # Modbus function code (3 for holding, 4 for input)
     data_type: str = "float32"  # float32|uint16|int16|uint32|int32
     scale: float = 1.0
     offset: float = 0.0

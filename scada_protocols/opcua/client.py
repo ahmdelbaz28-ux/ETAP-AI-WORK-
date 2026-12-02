@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from scada_protocols.common.base import (
     AdapterRole,
@@ -110,100 +110,128 @@ class OpcUaClientAdapter(ProtocolAdapter):
         self._loop = None
         self._stop_event = None
 
-    async def _poll_loop(self) -> None:
-        from asyncua import Client  # type: ignore
-
-        if not self._cfg.clients:
-            # Nothing to poll; idle.
-            while self._stop_event is None or not self._stop_event.is_set():
-                await asyncio.sleep(1.0)
-            return
-
-        clients: Dict[str, Client] = {}
-        # Track whether each client has been successfully connected at least
-        # once; on failure we drop the entry so the next cycle retries.
-        last_connect_attempt: Dict[str, float] = {}
-
+    async def _ensure_client(
+        self,
+        client_cls: Any,
+        clients: Dict[str, Any],
+        last_connect_attempt: Dict[str, float],
+        name: str,
+        endpoint: str,
+        scan_ms: int,
+    ) -> Any:
+        """Return an active OPC UA client or connect (throttled to once every 2s)."""
+        client = clients.get(name)
+        if client is not None:
+            return client
+        now = asyncio.get_running_loop().time()
+        last = last_connect_attempt.get(name, 0.0)
+        if (now - last) < 2.0:
+            await asyncio.sleep(min(0.5, scan_ms / 1000.0))
+            return None
+        last_connect_attempt[name] = now
+        candidate = client_cls(endpoint)
         try:
-            while self._stop_event is None or not self._stop_event.is_set():
-                for cli_cfg in self._cfg.clients:
-                    if self._stop_event is not None and self._stop_event.is_set():
-                        break
-                    name = str(cli_cfg.get("name", "endpoint"))
-                    endpoint = str(cli_cfg.get("endpoint", ""))
-                    if not endpoint:
-                        continue
-                    scan_ms = int(cli_cfg.get("publish_interval_ms", self._cfg.publish_interval_ms))
+            await candidate.connect()
+            clients[name] = candidate
+            return candidate
+        except Exception as exc:
+            self._mark_error(f"connect {name}: {exc}")
+            await asyncio.sleep(min(0.5, scan_ms / 1000.0))
+            return None
 
-                    # Throttle reconnect attempts to once every 2s per client.
-                    now = asyncio.get_running_loop().time()
-                    last = last_connect_attempt.get(name, 0.0)
-
-                    client = clients.get(name)
-                    if client is None and (now - last) >= 2.0:
-                        last_connect_attempt[name] = now
-                        client = Client(endpoint)
-                        try:
-                            await client.connect()
-                            clients[name] = client
-                        except Exception as exc:
-                            self._mark_error(f"connect {name}: {exc}")
-                            client = None
-                            # Don't continue — fall through to sleep so we
-                            # don't hammer the endpoint.
-                            await asyncio.sleep(min(0.5, scan_ms / 1000.0))
-                            continue
-                    elif client is None:
-                        # Already tried recently; skip this cycle.
-                        await asyncio.sleep(min(0.5, scan_ms / 1000.0))
-                        continue
-
-                    # Determine which nodes to read for this client.
-                    lookup = self._node_lookup.get(name) or self._node_lookup.get("default", {})
-                    if not lookup:
-                        continue
-
-                    for node_id, (elem, mtype) in lookup.items():
-                        try:
-                            node = client.get_node(node_id)
-                            value = await node.read_value()
-                            self._ingest(
-                                elem,
-                                mtype,
-                                float(value),
-                                quality="good",
-                                source=f"opcua:{name}",
-                            )
-                        except Exception as exc:
-                            self._mark_error(f"read {name}/{node_id}: {exc}")
-                            # Drop the client so next cycle reconnects.
-                            try:
-                                await client.disconnect()
-                            except Exception:
-                                pass
-                            clients.pop(name, None)
-                            self._ingest(
-                                elem,
-                                mtype,
-                                0.0,
-                                quality="bad",
-                                source=f"opcua:{name}",
-                            )
-                            break  # skip remaining nodes this cycle
-
-                    # Sleep respecting scan rate, but bail early if stopped.
-                    slept = 0.0
-                    while slept < scan_ms / 1000.0:
-                        if self._stop_event is not None and self._stop_event.is_set():
-                            break
-                        await asyncio.sleep(min(0.1, scan_ms / 1000.0 - slept))
-                        slept += 0.1
-        finally:
-            for client in clients.values():
+    async def _read_endpoint_nodes(
+        self,
+        name: str,
+        client: Any,
+        lookup: Dict[str, Any],
+        clients: Dict[str, Any],
+    ) -> None:
+        """Read configured nodes for a connected OPC UA endpoint."""
+        for node_id, (elem, mtype) in lookup.items():
+            try:
+                node = client.get_node(node_id)
+                value = await node.read_value()
+                self._ingest(
+                    elem,
+                    mtype,
+                    float(value),
+                    quality="good",
+                    source=f"opcua:{name}",
+                )
+            except Exception as exc:
+                self._mark_error(f"read {name}/{node_id}: {exc}")
                 try:
                     await client.disconnect()
                 except Exception:
                     pass
+                clients.pop(name, None)
+                self._ingest(elem, mtype, 0.0, quality="bad", source=f"opcua:{name}")
+                return
+
+    async def _sleep_poll_interval(self, scan_ms: int) -> None:
+        """Sleep for scan_ms while allowing prompt cancellation on stop."""
+        slept = 0.0
+        target_s = scan_ms / 1000.0
+        while slept < target_s:
+            if self._stop_event is not None and self._stop_event.is_set():
+                return
+            await asyncio.sleep(min(0.1, target_s - slept))
+            slept += 0.1
+
+    async def _poll_client_entry(
+        self,
+        client_cls: Any,
+        cli_cfg: Dict[str, Any],
+        clients: Dict[str, Any],
+        last_connect_attempt: Dict[str, float],
+    ) -> None:
+        """Execute one poll cycle for a single configured OPC UA client endpoint."""
+        name = str(cli_cfg.get("name", "endpoint"))
+        endpoint = str(cli_cfg.get("endpoint", ""))
+        if not endpoint:
+            return
+        scan_ms = int(cli_cfg.get("publish_interval_ms", self._cfg.publish_interval_ms))
+        client = await self._ensure_client(
+            client_cls, clients, last_connect_attempt, name, endpoint, scan_ms
+        )
+        if client is None:
+            return
+        lookup = self._node_lookup.get(name) or self._node_lookup.get("default", {})
+        if not lookup:
+            return
+        await self._read_endpoint_nodes(name, client, lookup, clients)
+        await self._sleep_poll_interval(scan_ms)
+
+    def _is_stopped(self) -> bool:
+        return self._stop_event is not None and self._stop_event.is_set()
+
+    @staticmethod
+    async def _disconnect_all_clients(clients: Dict[str, Any]) -> None:
+        for client in clients.values():
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+
+    async def _poll_loop(self) -> None:
+        from asyncua import Client  # type: ignore
+
+        if not self._cfg.clients:
+            while not self._is_stopped():
+                await asyncio.sleep(1.0)
+            return
+
+        clients: Dict[str, Client] = {}
+        last_connect_attempt: Dict[str, float] = {}
+
+        try:
+            while not self._is_stopped():
+                for cli_cfg in self._cfg.clients:
+                    if self._is_stopped():
+                        break
+                    await self._poll_client_entry(Client, cli_cfg, clients, last_connect_attempt)
+        finally:
+            await self._disconnect_all_clients(clients)
 
     # -- server stubs (client-only adapter) ---------------------------------
 

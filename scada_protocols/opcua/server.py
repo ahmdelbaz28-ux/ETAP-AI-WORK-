@@ -135,20 +135,24 @@ class OpcUaServerAdapter(ProtocolAdapter):
         self._instance = None
         self._var_nodes.clear()
 
-    async def _serve(self) -> None:
-        from asyncua import Server  # type: ignore
+    @staticmethod
+    async def _set_node_description(node: Any, description: str) -> None:
+        """Apply optional variable description across asyncua API versions."""
+        if hasattr(node, "set_description"):
+            try:
+                await node.set_description(description)
+            except Exception:
+                pass
+        elif hasattr(node, "write_attribute"):
+            try:
+                from asyncua.ua import AttributeId, LocalizedText  # type: ignore
 
-        server = Server()
-        self._instance = server
-        await server.init()
-        server.set_endpoint(self._cfg.server_endpoint)
-        server.set_server_name(self._cfg.server_name)
+                await node.write_attribute(AttributeId.Description, LocalizedText(description))
+            except Exception:
+                pass
 
-        # Set up namespace.
-        uri = f"http://ahmd-etap/opcua/{self._cfg.server_namespace}"
-        nsidx = await server.register_namespace(uri)
-
-        # Build address space.
+    async def _build_address_space(self, server: Any, nsidx: int) -> None:
+        """Populate OPC UA folders and writable variable nodes from self._plan."""
         objects = server.nodes.objects
         for folder in self._plan.folders:
             folder_obj = await objects.add_folder(nsidx, folder.browse_name)
@@ -159,25 +163,49 @@ class OpcUaServerAdapter(ProtocolAdapter):
                     float(var.initial_value),
                 )
                 await node.set_writable(writable=True)
-                # asyncua 2.0 dropped Node.set_description in favour of
-                # write_attribute(AttributeId.Description, ...). We use
-                # write_attribute when available, otherwise skip silently.
-                if hasattr(node, "set_description"):
-                    try:
-                        await node.set_description(var.description or var.browse_name)
-                    except Exception:
-                        pass
-                elif hasattr(node, "write_attribute"):
-                    try:
-                        from asyncua.ua import AttributeId, LocalizedText  # type: ignore
-
-                        await node.write_attribute(
-                            AttributeId.Description,
-                            LocalizedText(var.description or var.browse_name),
-                        )
-                    except Exception:
-                        pass
+                await self._set_node_description(node, var.description or var.browse_name)
                 self._var_nodes[var.node_id_hint] = node
+
+    async def _publish_snapshot_once(self) -> None:
+        """Write current provider values into mapped OPC UA variable nodes."""
+        if self._provider is None:
+            return
+        snapshot = self._provider() or {}
+        for hint, node in self._var_nodes.items():
+            val = snapshot.get(hint)
+            if val is None:
+                continue
+            try:
+                await node.write_value(float(val))
+                self._mark_served()
+            except Exception as exc:
+                self._mark_error(f"write {hint}: {exc}")
+
+    async def _refresh_loop(self) -> None:
+        """Periodically publish snapshots to OPC UA variable nodes."""
+        interval = max(self._cfg.publish_interval_ms / 1000.0, 0.1)
+        while True:
+            try:
+                await asyncio.sleep(interval)
+                await self._publish_snapshot_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self._mark_error(f"refresh loop: {exc}")
+                await asyncio.sleep(interval)
+
+    async def _serve(self) -> None:
+        from asyncua import Server  # type: ignore
+
+        server = Server()
+        self._instance = server
+        await server.init()
+        server.set_endpoint(self._cfg.server_endpoint)
+        server.set_server_name(self._cfg.server_name)
+
+        uri = f"http://ahmd-etap/opcua/{self._cfg.server_namespace}"
+        nsidx = await server.register_namespace(uri)
+        await self._build_address_space(server, nsidx)
 
         logger.info(
             "OPC UA server starting at %s (ns=%d, %d variables)",
@@ -186,38 +214,10 @@ class OpcUaServerAdapter(ProtocolAdapter):
             len(self._var_nodes),
         )
 
-        # Background refresh task.
-        async def _refresh() -> None:
-            interval = max(self._cfg.publish_interval_ms / 1000.0, 0.1)
-            while True:
-                try:
-                    await asyncio.sleep(interval)
-                    if self._provider is None:
-                        continue
-                    snapshot = self._provider() or {}
-                    # snapshot keys are node_id_hints
-                    for hint, node in self._var_nodes.items():
-                        val = snapshot.get(hint)
-                        if val is None:
-                            continue
-                        try:
-                            await node.write_value(float(val))
-                            self._mark_served()
-                        except Exception as exc:
-                            self._mark_error(f"write {hint}: {exc}")
-                except asyncio.CancelledError:
-                    raise
-                except Exception as exc:
-                    self._mark_error(f"refresh loop: {exc}")
-                    await asyncio.sleep(interval)
-
-        # asyncua 2.0 split Server.run() into Server.start() (non-blocking)
-        # + Server.stop(). We start the server, run the refresh task, and
-        # sleep forever until cancelled.
-        refresh_task = asyncio.create_task(_refresh())
+        # asyncua 2.0 split Server.run() into Server.start() + Server.stop().
+        refresh_task = asyncio.create_task(self._refresh_loop())
         try:
             await server.start()
-            # Block forever (until cancelled) so the server keeps serving.
             while True:
                 await asyncio.sleep(3600)
         finally:

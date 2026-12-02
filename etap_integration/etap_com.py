@@ -1207,6 +1207,34 @@ class ETAPProject:
             logger.warning("Could not retrieve bus %s: %s", bus_id, e)
         return None
 
+    @staticmethod
+    def _serialize_com_bus(bus: Any) -> dict[str, Any]:
+        """Convert a COM Bus object into a serializable dictionary."""
+        return {
+            "id": getattr(bus, "ID", ""),
+            "name": getattr(bus, "Name", ""),
+            "voltage_kv": getattr(bus, "KV", 0.0),
+            "voltage_mag_pu": getattr(bus, "VoltageMag", 1.0),
+            "voltage_ang_deg": getattr(bus, "VoltageAng", 0.0),
+            "type": getattr(bus, "BusType", ""),
+        }
+
+    def _try_get_all_buses_batch(self, com_buses: Any) -> list[dict[str, Any]] | None:
+        """Attempt batch bus retrieval via COM GetAll(); returns None if unsupported."""
+        if not hasattr(com_buses, "GetAll"):
+            return None
+        try:
+            all_buses = com_buses.GetAll()
+            if not all_buses:
+                return None
+            return [
+                self._serialize_com_bus(b)
+                for b in all_buses
+                if getattr(b, "ID", "")
+            ]
+        except Exception:
+            return None
+
     def get_all_buses(self) -> list[dict[str, Any]]:
         """Get data for all buses.
 
@@ -1217,54 +1245,27 @@ class ETAPProject:
             COM_ERROR: If a COM communication error occurs while querying buses.
             RuntimeError: If querying buses fails unexpectedly.
         """
-        buses = []
         try:
             com_buses = getattr(self._com_project, "Buses", None)
             if com_buses is None:
                 return []
 
             # Batch read optimization: if the COM collection exposes GetAll(), read all at once
-            if hasattr(com_buses, "GetAll"):
-                try:
-                    all_buses = com_buses.GetAll()
-                    if all_buses:
-                        for b in all_buses:
-                            bid = getattr(b, "ID", "")
-                            if bid:
-                                buses.append(
-                                    {
-                                        "id": bid,
-                                        "name": getattr(b, "Name", ""),
-                                        "voltage_kv": getattr(b, "KV", 0.0),
-                                        "voltage_mag_pu": getattr(b, "VoltageMag", 1.0),
-                                        "voltage_ang_deg": getattr(b, "VoltageAng", 0.0),
-                                        "type": getattr(b, "BusType", ""),
-                                    }
-                                )
-                        return buses
-                except Exception:
-                    pass
+            batch_buses = self._try_get_all_buses_batch(com_buses)
+            if batch_buses is not None:
+                return batch_buses
 
-            for bus in com_buses:
-                bus_id = getattr(bus, "ID", "")
-                if bus_id:
-                    buses.append(
-                        {
-                            "id": bus_id,
-                            "name": getattr(bus, "Name", ""),
-                            "voltage_kv": getattr(bus, "KV", 0.0),
-                            "voltage_mag_pu": getattr(bus, "VoltageMag", 1.0),
-                            "voltage_ang_deg": getattr(bus, "VoltageAng", 0.0),
-                            "type": getattr(bus, "BusType", ""),
-                        }
-                    )
+            return [
+                self._serialize_com_bus(bus)
+                for bus in com_buses
+                if getattr(bus, "ID", "")
+            ]
         except COM_ERROR as e:
             logger.exception("COM error retrieving buses (timeout=%ss): %s", self._com_timeout, e)
             raise
         except Exception as e:
             logger.exception("Error retrieving buses: %s", e)
             raise RuntimeError(f"Failed to retrieve buses: {e}") from e
-        return buses
 
     def save(self, file_path: str | None = None) -> bool:
         """Save the project."""
