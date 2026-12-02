@@ -65,7 +65,11 @@ async def test_get_next_revision_number_locks_project_not_max_on_postgres() -> N
 
 
 def test_generate_pdf_export_50_bus_uncompressed_size_and_sections() -> None:
-    """W-03: 50-bus PDF maps voltage_magnitude/voltage_angle, exceeds 10 KB, and includes Section 2.1 & 4."""
+    """W-03 + Semantic pypdf: 50-bus PDF yields semantic bus voltages and sections via pypdf."""
+    import io
+
+    from pypdf import PdfReader
+
     buses = [
         {
             "id": f"Bus_{i}",
@@ -100,15 +104,18 @@ def test_generate_pdf_export_50_bus_uncompressed_size_and_sections() -> None:
     ]
     pdf = generate_pdf_export({"name": "50-Bus Plant", "id": "p_50", "nominal_kv": 11.0}, studies)
     assert pdf.startswith(b"%PDF")
-    assert len(pdf) > 10_240
-    assert b"Bus Voltage Profile" in pdf
-    assert b"HAS_VOLT_TABLE" in pdf
-    assert b"Engineering Methodology" in pdf
+    reader = PdfReader(io.BytesIO(pdf))
+    extracted = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert "Bus Voltage Profile" in extracted
+    assert "HAS_VOLT_TABLE" in extracted
+    assert "Engineering Methodology" in extracted
+    assert "Bus_0" in extracted
+    assert "Bus_49" in extracted
 
 
 @pytest.mark.asyncio
 async def test_get_project_studies_falls_back_to_result_store() -> None:
-    """W-03: Export falls back to ResultRecord when StudyResult has no rows for the project."""
+    """W-03: Export falls back to ResultRecord only within strict tenant boundary."""
     proj_id = f"proj_rs_{uuid.uuid4().hex[:8]}"
     rec_id = str(uuid.uuid4())
     now = datetime.now(UTC)
@@ -136,11 +143,13 @@ async def test_get_project_studies_falls_back_to_result_store() -> None:
 
     try:
         async with async_session() as session:
-            studies = await _get_project_studies(proj_id, session)
+            studies = await _get_project_studies(proj_id, session, tenant_id="tenant_w03")
+            cross_tenant = await _get_project_studies(proj_id, session, tenant_id="tenant_other")
         assert len(studies) == 1
         assert studies[0].study_type == "load_flow"
         assert studies[0].status == "completed"
         assert studies[0].results["converged"] is True
+        assert cross_tenant == []
     finally:
         async with async_session() as session:
             rec = await session.get(ResultRecord, rec_id)
@@ -328,3 +337,337 @@ def test_abac_middleware_import_preview_returns_feature_flag_403_not_unmapped(mo
     assert "UNMAPPED_ROUTE_ACCESS_DENIED" not in resp.text
     assert "disabled" in str(resp.json().get("detail", "")).lower()
 
+
+def test_130_bus_multi_study_pdf_and_excel_semantic_pypdf() -> None:
+    """130-bus + multi-study PDF & Excel aggregate all studies and verify semantically via pypdf."""
+    import io
+
+    import openpyxl
+    from pypdf import PdfReader
+
+    from api.pe_stamp import PEStamp
+    from api.services.export_generator import generate_excel_export
+
+    buses_part1 = [
+        {
+            "name": f"BUS-{i:03d}",
+            "voltage_magnitude": 1.00 - (0.06 if i == 130 else (i % 7) * 0.004),
+            "voltage_angle": -0.05 * i,
+            "base_kv": 13.8,
+        }
+        for i in range(1, 66)
+    ]
+    buses_part2 = [
+        {
+            "name": f"BUS-{i:03d}",
+            "voltage_magnitude": 0.99 if i != 130 else 0.935,
+            "voltage_angle": -0.05 * i,
+            "base_kv": 13.8,
+        }
+        for i in range(66, 131)
+    ]
+    studies = [
+        {
+            "study_type": "load_flow",
+            "status": "completed",
+            "created_at": datetime(2026, 12, 1, 10, 0, tzinfo=UTC),
+            "results": {"converged": True, "buses": buses_part1},
+        },
+        {
+            "study_type": "load_flow",
+            "status": "completed",
+            "created_at": datetime(2026, 12, 1, 10, 5, tzinfo=UTC),
+            "results": {"converged": True, "buses": buses_part2},
+        },
+        {
+            "study_type": "short_circuit",
+            "status": "completed",
+            "created_at": datetime(2026, 12, 1, 10, 10, tzinfo=UTC),
+            "results": {
+                "fault_currents": [
+                    {"bus": "BUS-001", "ik_ss": 26.4, "ip": 67.3, "sk": 631.0},
+                    {"bus": "BUS-130", "ik_ss": 14.8, "ip": 36.1, "sk": 353.8},
+                ]
+            },
+        },
+        {
+            "study_type": "arc_flash",
+            "status": "completed",
+            "created_at": datetime(2026, 12, 1, 10, 15, tzinfo=UTC),
+            "results": {
+                "incident_energy_cal_per_cm2": 7.25,
+                "arc_flash_boundary_mm": 1340.0,
+                "equipment": "MV-SWGR-130",
+            },
+        },
+    ]
+
+    expected_stamp = PEStamp.sign_study(study_data=[s["results"] for s in studies])
+
+    pdf_bytes = generate_pdf_export("130-Bus Multi-Study Grid", studies)
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    compact_text = text.replace("\n", "")
+
+    import re
+
+    assert "Bus Voltage Profile" in text
+    assert "BUS-001" in text
+    assert "BUS-130" in text
+    assert "0.9350" in text
+    assert "PASS" in text
+    assert "VIOLATION" in text
+    assert expected_stamp.raw_hash in compact_text
+    hex_hashes = re.findall(r"[0-9a-f]{64}", compact_text)
+    assert len(hex_hashes) >= 2
+    assert "26.40" in text
+    assert "14.80" in text
+    assert "MV-SWGR-130" in text
+    assert "7.25 cal/cm" in text
+
+    xlsx_bytes = generate_excel_export("130-Bus Multi-Study Grid", studies)
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
+    assert "Load Flow (IEEE 3002.7)" in wb.sheetnames
+    assert "Short Circuit (IEC 60909)" in wb.sheetnames
+    assert "Arc Flash (IEEE 1584)" in wb.sheetnames
+    lf_names = [row[0] for row in wb["Load Flow (IEEE 3002.7)"].iter_rows(min_row=2, values_only=True)]
+    assert "BUS-001" in lf_names
+    assert "BUS-130" in lf_names
+    assert len(lf_names) == 130
+
+
+def test_pdf_export_error_raises_instead_of_minimal_fallback(monkeypatch) -> None:
+    """Export errors must raise ExportGenerationError, never return a silent 1-page placeholder."""
+    import reportlab.platypus
+
+    from api.services.export_generator import ExportGenerationError
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated reportlab layout failure")
+
+    monkeypatch.setattr(reportlab.platypus.SimpleDocTemplate, "build", _boom)
+
+    with pytest.raises(ExportGenerationError, match="PDF export generation failed"):
+        generate_pdf_export(
+            "Broken Layout",
+            [{"study_type": "load_flow", "status": "completed", "results": {"converged": True}}],
+        )
+
+
+@pytest.mark.asyncio
+async def test_studies_run_parity_and_cross_tenant_404_both_runtimes(tmp_path, monkeypatch) -> None:
+    """Both api/studies.py and hf-space/app.py write SQL StudyResult cleanly with zero false warnings."""
+    import importlib.util
+    import sys
+
+    from api.auth import _create_access_token
+    from api.csrf import generate_csrf_token
+    from api.database import init_db
+    from api.projects import Project, StudyResult
+    from api.routes import app as main_app
+
+    monkeypatch.setenv("RESULT_STORE_DIR", str(tmp_path / "results_parity"))
+    monkeypatch.setenv("FEATURE_FLAG_DATA_EXPORT", "true")
+    import api.export as export_mod
+
+    monkeypatch.setattr(export_mod, "is_feature_enabled", lambda key, *args, **kwargs: True)
+
+    await init_db()
+
+    # Load hf-space/app.py module
+    mod_name = "hf_space_parity_check_app"
+    hf_mod = sys.modules.get(mod_name)
+    if hf_mod is None:
+        spec = importlib.util.spec_from_file_location(mod_name, str(ROOT / "hf-space" / "app.py"))
+        assert spec is not None and spec.loader is not None
+        hf_mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = hf_mod
+        spec.loader.exec_module(hf_mod)
+
+    owner = CurrentUser(
+        user_id="parity-owner-1",
+        username="parity_owner",
+        email="owner@parity.internal",
+        role="admin",
+        tenant_id="tenant-parity-a",
+    )
+    intruder = CurrentUser(
+        user_id="parity-intruder-2",
+        username="parity_intruder",
+        email="intruder@parity.internal",
+        role="admin",
+        tenant_id="tenant-parity-b",
+    )
+
+    proj_id = f"proj_parity_{uuid.uuid4().hex[:8]}"
+    sys_dict = {
+        "base_mva": 100.0,
+        "buses": [
+            {"bus_id": 1, "voltage_magnitude": 1.04, "voltage_angle": 0.0, "base_kv": 13.8, "bus_type": "slack"},
+            {"bus_id": 2, "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 13.8, "bus_type": "pq"},
+        ],
+        "lines": [{"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.01, "x1": 0.05, "bshunt1": 0.0}],
+        "transformers": [],
+        "generators": [],
+        "loads": [{"load_id": 1, "bus_id": 2, "active_power": 15.0, "reactive_power": 5.0}],
+    }
+    async with async_session() as db:
+        db.add(
+            Project(
+                id=proj_id,
+                tenant_id="tenant-parity-a",
+                name="Parity Substation",
+                system_config=sys_dict,
+                created_by="parity-owner-1",
+            )
+        )
+        await db.commit()
+
+    from httpx import ASGITransport, AsyncClient
+
+    from api.dependencies import (
+        get_current_user_from_header,
+        get_optional_current_user_from_header,
+    )
+    from api.rbac import require_permission
+
+    holder = {"user": owner}
+    csrf = generate_csrf_token()
+    base_headers = {"X-CSRF-Token": csrf, "Origin": "http://testserver"}
+    tok = _create_access_token("parity-owner-1", role="admin", tenant_id="tenant-parity-a")
+    base_headers["Authorization"] = f"Bearer {tok}"
+
+    for runtime_app in (main_app, hf_mod.app):
+        runtime_app.dependency_overrides[get_api_key] = lambda: "test-key"
+        runtime_app.dependency_overrides[get_current_user_from_header] = lambda: holder["user"]
+        runtime_app.dependency_overrides[get_optional_current_user_from_header] = lambda: holder["user"]
+        runtime_app.dependency_overrides[require_permission("export", "create")] = lambda: holder["user"]
+        runtime_app.dependency_overrides[require_permission("projects", "read")] = lambda: holder["user"]
+        try:
+            async with AsyncClient(
+                transport=ASGITransport(app=runtime_app), base_url="http://testserver"
+            ) as client:
+                holder["user"] = owner
+                r_run = await client.post(
+                    "/api/v1/studies/run",
+                    json={"study_type": "load_flow", "project_id": proj_id, "system": sys_dict, "parameters": {}},
+                    headers=base_headers,
+                )
+                assert r_run.status_code == 200, r_run.text
+                body = r_run.json()
+                assert body["success"] is True
+                res_id = body.get("resultId") or body.get("result_id")
+                assert res_id
+                assert not any("PERSISTENCE_WARNING" in str(w) for w in body.get("warnings", []))
+
+                # GET /api/v1/projects/{id}/studies returns SQL StudyResult linked via result_id
+                r_list = await client.get(f"/api/v1/projects/{proj_id}/studies", headers=base_headers)
+                assert r_list.status_code == 200, r_list.text
+                studies_listed = r_list.json()["studies"]
+                assert any(s.get("result_id") == res_id and s.get("status") == "completed" for s in studies_listed)
+
+                # Export PDF / XLSX / CSV / JSON succeed from persisted StudyResult
+                for fmt in ("pdf", "xlsx", "csv", "json"):
+                    r_exp = await client.post(f"/api/v1/export/{proj_id}/{fmt}", headers=base_headers)
+                    assert r_exp.status_code == 200, f"{fmt} failed: {r_exp.text}"
+
+                # Cross-tenant intruder gets 404 on /studies/run, /studies/re-run, /export
+                holder["user"] = intruder
+                r_x_run = await client.post(
+                    "/api/v1/studies/run",
+                    json={"study_type": "load_flow", "project_id": proj_id, "system": sys_dict, "parameters": {}},
+                    headers=base_headers,
+                )
+                assert r_x_run.status_code == 404
+
+                r_x_rerun = await client.post(
+                    "/api/v1/studies/re-run",
+                    json={"project_id": proj_id, "tool": "load_flow", "parameters": {}},
+                    headers=base_headers,
+                )
+                assert r_x_rerun.status_code == 404
+
+                r_x_exp = await client.post(f"/api/v1/export/{proj_id}/pdf", headers=base_headers)
+                assert r_x_exp.status_code == 404
+        finally:
+            runtime_app.dependency_overrides.clear()
+
+    async with async_session() as db:
+        from sqlalchemy import delete
+
+        await db.execute(delete(StudyResult).where(StudyResult.project_id == proj_id))
+        await db.execute(delete(Project).where(Project.id == proj_id))
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_export_empty_and_incomplete_project_fail_closed_409_no_study_results(monkeypatch) -> None:
+    """Empty or pending/failed-only projects fail closed with HTTP 409 NO_STUDY_RESULTS."""
+    from httpx import ASGITransport, AsyncClient
+
+    import api.export as export_mod
+    from api.csrf import generate_csrf_token
+    from api.database import init_db
+    from api.dependencies import get_current_user_from_header
+    from api.projects import Project, StudyResult, StudyStatus
+    from api.rbac import require_permission
+    from api.routes import app
+
+    monkeypatch.setattr(export_mod, "is_feature_enabled", lambda key, *args, **kwargs: True)
+    await init_db()
+
+    user = CurrentUser(
+        user_id="empty-owner-1",
+        username="empty_owner",
+        email="empty@etap.internal",
+        role="admin",
+        tenant_id="tenant-empty",
+    )
+    proj_empty = f"proj_empty_{uuid.uuid4().hex[:8]}"
+    proj_pending = f"proj_pend_{uuid.uuid4().hex[:8]}"
+
+    async with async_session() as db:
+        db.add_all(
+            [
+                Project(id=proj_empty, tenant_id="tenant-empty", name="Empty Net", created_by="empty-owner-1"),
+                Project(id=proj_pending, tenant_id="tenant-empty", name="Pending Net", created_by="empty-owner-1"),
+                StudyResult(
+                    id=str(uuid.uuid4()),
+                    tenant_id="tenant-empty",
+                    project_id=proj_pending,
+                    study_type="load_flow",
+                    status=StudyStatus.PENDING.value,
+                    created_by="empty-owner-1",
+                ),
+                StudyResult(
+                    id=str(uuid.uuid4()),
+                    tenant_id="tenant-empty",
+                    project_id=proj_pending,
+                    study_type="short_circuit",
+                    status=StudyStatus.FAILED.value,
+                    created_by="empty-owner-1",
+                ),
+            ]
+        )
+        await db.commit()
+
+    csrf = generate_csrf_token()
+    headers = {"X-CSRF-Token": csrf, "Origin": "http://testserver"}
+    app.dependency_overrides[get_api_key] = lambda: "test-key"
+    app.dependency_overrides[get_current_user_from_header] = lambda: user
+    app.dependency_overrides[require_permission("export", "create")] = lambda: user
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+            for pid in (proj_empty, proj_pending):
+                for fmt in ("pdf", "excel", "xlsx", "csv", "json", "cim-xml"):
+                    resp = await client.post(f"/api/v1/export/{pid}/{fmt}", headers=headers)
+                    assert resp.status_code == 409, f"{pid}/{fmt} returned {resp.status_code}: {resp.text}"
+                    assert "NO_STUDY_RESULTS" in resp.text
+    finally:
+        app.dependency_overrides.clear()
+        async with async_session() as db:
+            from sqlalchemy import delete
+
+            await db.execute(delete(StudyResult).where(StudyResult.project_id.in_([proj_empty, proj_pending])))
+            await db.execute(delete(Project).where(Project.id.in_([proj_empty, proj_pending])))
+            await db.commit()
