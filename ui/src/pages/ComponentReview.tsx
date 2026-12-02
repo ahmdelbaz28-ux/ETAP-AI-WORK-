@@ -52,6 +52,7 @@ export default function ComponentReview() {
       const data = await res.json();
       setPendingItems(Array.isArray(data) ? data : []);
     } catch (err) {
+      console.warn("[ComponentReview] Failed to fetch pending components:", err);
       notify("error", "Failed to fetch pending components");
     } finally {
       setLoading(false);
@@ -150,12 +151,13 @@ export default function ComponentReview() {
       </motion.div>
 
       {/* Queue Content */}
-      {loading ? (
+      {loading && (
         <div className="flex flex-col items-center justify-center py-16 gap-3">
           <Loader2 className="w-8 h-8 text-brand-400 animate-spin" />
           <p className="text-sm text-[var(--text-muted)]">Checking pending submissions...</p>
         </div>
-      ) : pendingItems.length === 0 ? (
+      )}
+      {!loading && pendingItems.length === 0 && (
         <EmptyState
           icon={<ShieldCheck className="w-10 h-10 text-emerald-400" />}
           title="All Caught Up!"
@@ -168,7 +170,8 @@ export default function ComponentReview() {
             </Link>
           }
         />
-      ) : (
+      )}
+      {!loading && pendingItems.length > 0 && (
         <div className="space-y-4">
           <span className="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">
             {pendingItems.length} Submission{pendingItems.length > 1 ? "s" : ""} Pending Review
@@ -310,11 +313,10 @@ export default function ComponentReview() {
                 disabled={submitting}
                 onClick={handleReviewSubmit}
               >
-                {submitting
-                  ? "Processing..."
-                  : actionType === "approve"
-                    ? "Confirm Approval"
-                    : "Confirm Rejection"}
+                {(() => {
+                  if (submitting) return "Processing...";
+                  return actionType === "approve" ? "Confirm Approval" : "Confirm Rejection";
+                })()}
               </Button>
             </div>
           </div>
