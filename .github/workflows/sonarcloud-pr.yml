@@ -116,8 +116,6 @@ jobs:
             --cov-report= \
             scada_protocols/tests/test_api.py
           pytest \
-            -n auto \
-            --dist=loadfile \
             --timeout=60 \
             --cov=. \
             --cov-append \
