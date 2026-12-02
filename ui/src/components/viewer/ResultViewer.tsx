@@ -675,51 +675,58 @@ function DiffTab({ result }: { readonly result: ResultEntry }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-primary)] text-[var(--text-primary)]">
-              {diffRows.map((row) => (
+              {diffRows.map((row) => {
+                const deltaToneMap: Record<string, string> = {
+                  improved: "bg-emerald-500/15 text-emerald-400",
+                  degraded: "bg-rose-500/15 text-rose-400",
+                };
+                const statusBadgeMap: Record<string, string> = {
+                  improved: "bg-emerald-500/20 text-emerald-300",
+                  degraded: "bg-rose-500/20 text-rose-300",
+                  changed: "bg-brand-500/20 text-brand-300",
+                };
+                const deltaTone = deltaToneMap[row.status] ?? "bg-[var(--bg-hover)] text-[var(--text-secondary)]";
+                const statusBadgeTone = statusBadgeMap[row.status] ?? "bg-[var(--bg-hover)] text-[var(--text-muted)]";
+                const signedPercent =
+                  row.deltaPercent === null
+                    ? ""
+                    : ` (${ row.deltaPercent > 0 ? "+" : "" }${ row.deltaPercent.toFixed(1) }%)`;
+                return (
                 <tr key={row.key} className="hover:bg-[var(--bg-hover)] transition-colors">
                   <td className="p-2.5 font-sans font-medium text-[var(--text-primary)]">
-                    {row.key.replace(/_/g, " ")}
+                    {row.key.replaceAll("_", " ")}
                   </td>
                   <td className="p-2.5 text-[var(--text-secondary)]"><bdi dir="ltr">{row.baselineVal}</bdi></td>
                   <td className="p-2.5 font-semibold text-[var(--text-primary)]"><bdi dir="ltr">{row.currentVal}</bdi></td>
                   <td className="p-2.5">
-                    {row.delta !== null ? (
+                    {row.delta === null ? (
+                      <span className="text-[var(--text-muted)]">—</span>
+                    ) : (
                       <bdi
                         dir="ltr"
                         className={cn(
                           "px-1.5 py-0.5 rounded text-xs font-bold",
-                          row.status === "improved"
-                            ? "bg-emerald-500/15 text-emerald-400"
-                            : row.status === "degraded"
-                              ? "bg-rose-500/15 text-rose-400"
-                              : "bg-[var(--bg-hover)] text-[var(--text-secondary)]",
+                          deltaTone,
                         )}
                       >
                         {row.delta > 0 ? `+${ row.delta.toFixed(4) }` : row.delta.toFixed(4)}
-                        {row.deltaPercent !== null ? ` (${ row.deltaPercent > 0 ? "+" : "" }${ row.deltaPercent.toFixed(1) }%)` : ""}
+                        {signedPercent}
                       </bdi>
-                    ) : (
-                      <span className="text-[var(--text-muted)]">—</span>
                     )}
                   </td>
                   <td className="p-2.5 text-end">
                     <span
                       className={cn(
                         "px-2 py-0.5 rounded-full text-xs uppercase font-bold",
-                        row.status === "improved"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : row.status === "degraded"
-                            ? "bg-rose-500/20 text-rose-300"
-                            : row.status === "changed"
-                              ? "bg-brand-500/20 text-brand-300"
-                              : "bg-[var(--bg-hover)] text-[var(--text-muted)]",
+                        statusBadgeTone,
                       )}
                     >
                       {row.status}
                     </span>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -902,18 +909,12 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
               versionBg = "bg-[var(--bg-hover)] border-[var(--border-primary)]";
             }
             return (
-              <div
+              <button
                 key={ver.id}
+                type="button"
                 onClick={() => setSelectedVer(ver.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    setSelectedVer(ver.id);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
                 className={cn(
-                  "p-3 rounded-lg border cursor-pointer transition-all",
+                  "w-full text-start p-3 rounded-lg border cursor-pointer transition-all",
                   versionBg,
                 )}
                 data-testid={`version-item-${ ver.id }`}
@@ -933,7 +934,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
                     <span className="text-brand-400 hover:underline">Select to Compare</span>
                   )}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -1263,11 +1264,12 @@ export function ResultViewer({ result, onClose }: ResultViewerProps) {
   }
 
   const resolvedStandard = resolveStudyStandard(result.tool, result.summary);
-  const modalTitle = result.tool
-    ? resolvedStandard
+  let modalTitle = t("chat.resultsTitle", "Study result");
+  if (result.tool) {
+    modalTitle = resolvedStandard
       ? `${ result.tool.toUpperCase() } [${ resolvedStandard }]`
-      : result.tool.toUpperCase()
-    : t("chat.resultsTitle", "Study result");
+      : result.tool.toUpperCase();
+  }
 
   return (
     <Modal
