@@ -3,17 +3,9 @@
 # =============================================================================
 # Runs SonarCloud static analysis on every PR + on pushes to main.
 #
-# ⚠️  This workflow uses CI-based analysis (SonarScanner CLI).
-#     The project currently uses SonarCloud "Automatic Analysis" mode
-#     (configured via .sonarcloud.properties). To avoid duplicate scans:
-#       1. Go to SonarCloud → Project → Administration → Analysis Method
-#       2. Disable "Automatic Analysis"
-#       3. Enable "GitHub Actions" as the analysis method
-#     After that, this workflow becomes the sole scanner.
-#
 # Required GitHub Secret:
 #   SONAR_TOKEN  — SonarCloud user token (Project → My Account → Security)
-#                 Value already configured in .env (rotate it after setup).
+#                 Stored locally in .env / HKCU and in GitHub Repo Secrets.
 # =============================================================================
 name: SonarCloud PR Analysis
 
@@ -42,6 +34,20 @@ jobs:
     # Skip draft PRs to save CI minutes (they will be scanned when marked ready).
     # Skip Dependabot PRs since secrets (SONAR_TOKEN) are not accessible to Dependabot workflows.
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && github.actor != 'dependabot[bot]'
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: etap_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 54329:5432
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
@@ -96,6 +102,11 @@ jobs:
 
       - name: Run tests with coverage
         if: steps.verify-token.outputs.ci_mode == 'true'
+        env:
+          POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test
+          ENVIRONMENT: testing
+          JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+          ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
         run: |
           pytest \
             -n auto \
@@ -147,7 +158,7 @@ jobs:
           STATUS="${{ steps.sonarqube-quality-gate-check.outputs.quality-gate-status }}"
           echo "SonarCloud Quality Gate Status: $STATUS"
           if [ -n "$STATUS" ] && [ "$STATUS" != "PASSED" ] && [ "$STATUS" != "null" ]; then
-            echo "WARNING: SonarCloud Quality Gate status is $STATUS (Automatic Analysis mode is active on SonarCloud dashboard)."
+            echo "WARNING: SonarCloud Quality Gate status is $STATUS."
           else
-            echo "✓ SonarCloud Quality Gate completed or handled by Automatic Analysis."
+            echo "✓ SonarCloud Quality Gate completed."
           fi
