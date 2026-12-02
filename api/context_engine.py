@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
@@ -32,7 +32,7 @@ router = APIRouter(prefix="/api/v1/context", tags=["Context Engine"])
 )
 async def retrieve_context(
     request: SharedContextRetrieveRequest,
-    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
 ):
     """
     Retrieve and compress matching code snippets for a given query with tenant isolation.

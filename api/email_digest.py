@@ -190,7 +190,7 @@ async def get_config() -> JSONResponse:
 async def generate_digest(
     request: Request,
     body: GenerateDigestRequest,
-    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
+    user: Annotated[Optional[CurrentUser], Depends(get_optional_current_user_from_header)] = None,
 ) -> JSONResponse:
     """Manually trigger a digest send for a user."""
     trace_id = getattr(request.state, "trace_id", "unknown")

@@ -76,143 +76,136 @@ class ETAPComponentImporter:
 
         return components
 
-    def _extract_cables(self, root: Any) -> list[dict[str, Any]]:
-        cables: list[dict[str, Any]] = []
-        for elem in root.iter():
-            tag = elem.tag.split("}")[-1].lower()
-            if tag in ("cable", "cabledata", "branch_cable"):
-                name = (
-                    elem.attrib.get("Name")
-                    or elem.attrib.get("ID")
-                    or elem.findtext("Name")
-                    or f"Cable-{uuid.uuid4().hex[:6]}"
-                )
-                mat = elem.attrib.get("Material") or elem.findtext("Material") or "Copper"
-                ins = elem.attrib.get("Insulation") or elem.findtext("Insulation") or "XLPE"
-                kv = _safe_float(
-                    elem.attrib.get("kV") or elem.attrib.get("RatedkV") or elem.findtext("kV"), 1.0
-                )
-                cores = _safe_int(
-                    elem.attrib.get("Cores")
-                    or elem.attrib.get("NoOfCores")
-                    or elem.findtext("Cores"),
-                    1,
-                )
-                size = _safe_float(
-                    elem.attrib.get("Size") or elem.attrib.get("SizeMM2") or elem.findtext("Size"),
-                    50.0,
-                )
-                r = _safe_float(
-                    elem.attrib.get("R") or elem.attrib.get("R_per_km") or elem.findtext("R"), 0.387
-                )
-                x = _safe_float(
-                    elem.attrib.get("X") or elem.attrib.get("X_per_km") or elem.findtext("X"), 0.093
-                )
-                ampacity = _safe_float(
-                    elem.attrib.get("Ampacity")
-                    or elem.attrib.get("CurrentRating")
-                    or elem.findtext("Ampacity"),
-                    150.0,
-                )
+    @staticmethod
+    def _first_attr_or_text(
+        elem: Any,
+        *attr_names: str,
+        text_tag: str | None = None,
+        default: str | None = None,
+    ) -> str | None:
+        """Return the first non-empty attribute value or child tag text from an XML element."""
+        for attr in attr_names:
+            val = elem.attrib.get(attr)
+            if val:
+                return str(val)
+        if text_tag:
+            text_val = elem.findtext(text_tag)
+            if text_val:
+                return str(text_val)
+        return default
 
-                comp_id = f"cable-etap-{uuid.uuid4().hex[:8]}"
-                cables.append(
-                    {
-                        "id": comp_id,
-                        "type": "cable",
-                        "category": "ETAP Imported Cables",
-                        "subcategory": f"{mat}/{ins} {kv}kV",
-                        "name": str(name),
-                        "manufacturer": elem.attrib.get("Manufacturer")
-                        or elem.findtext("Manufacturer")
-                        or _ETAP_LIBRARY_NAME,
-                        "model_number": elem.attrib.get("Model") or elem.findtext("Model") or None,
-                        "specs": {
-                            "conductor_material": mat.lower(),
-                            "insulation": ins.lower(),
-                            "voltage_rating_kv": kv,
-                            "cores": cores,
-                            "cross_section_mm2": size,
-                            "resistance_ohm_per_km": r,
-                            "reactance_ohm_per_km": x,
-                            "current_rating_a": ampacity,
-                        },
-                        "standards": ["IEC 60364", "IEC 60502"],
-                        "tags": ["etap-import", "cable", mat.lower(), ins.lower()],
-                        "is_verified": True,
-                        "source": "etap-import",
-                    }
-                )
-        return cables
+    def _build_cable_record(self, elem: Any) -> dict[str, Any]:
+        """Extract one normalized cable component dict from an ETAP XML element."""
+        name = self._first_attr_or_text(
+            elem, "Name", "ID", text_tag="Name", default=f"Cable-{uuid.uuid4().hex[:6]}"
+        )
+        mat = self._first_attr_or_text(elem, "Material", text_tag="Material", default="Copper") or "Copper"
+        ins = (
+            self._first_attr_or_text(elem, "Insulation", text_tag="Insulation", default="XLPE")
+            or "XLPE"
+        )
+        kv = _safe_float(self._first_attr_or_text(elem, "kV", "RatedkV", text_tag="kV"), 1.0)
+        cores = _safe_int(
+            self._first_attr_or_text(elem, "Cores", "NoOfCores", text_tag="Cores"), 1
+        )
+        size = _safe_float(
+            self._first_attr_or_text(elem, "Size", "SizeMM2", text_tag="Size"), 50.0
+        )
+        r = _safe_float(self._first_attr_or_text(elem, "R", "R_per_km", text_tag="R"), 0.387)
+        x = _safe_float(self._first_attr_or_text(elem, "X", "X_per_km", text_tag="X"), 0.093)
+        ampacity = _safe_float(
+            self._first_attr_or_text(elem, "Ampacity", "CurrentRating", text_tag="Ampacity"), 150.0
+        )
+        manufacturer = self._first_attr_or_text(
+            elem, "Manufacturer", text_tag="Manufacturer", default=_ETAP_LIBRARY_NAME
+        )
+        model_number = self._first_attr_or_text(elem, "Model", text_tag="Model")
+
+        return {
+            "id": f"cable-etap-{uuid.uuid4().hex[:8]}",
+            "type": "cable",
+            "category": "ETAP Imported Cables",
+            "subcategory": f"{mat}/{ins} {kv}kV",
+            "name": str(name),
+            "manufacturer": manufacturer,
+            "model_number": model_number,
+            "specs": {
+                "conductor_material": mat.lower(),
+                "insulation": ins.lower(),
+                "voltage_rating_kv": kv,
+                "cores": cores,
+                "cross_section_mm2": size,
+                "resistance_ohm_per_km": r,
+                "reactance_ohm_per_km": x,
+                "current_rating_a": ampacity,
+            },
+            "standards": ["IEC 60364", "IEC 60502"],
+            "tags": ["etap-import", "cable", mat.lower(), ins.lower()],
+            "is_verified": True,
+            "source": "etap-import",
+        }
+
+    def _extract_cables(self, root: Any) -> list[dict[str, Any]]:
+        return [
+            self._build_cable_record(elem)
+            for elem in root.iter()
+            if elem.tag.split("}")[-1].lower() in ("cable", "cabledata", "branch_cable")
+        ]
+
+    def _build_transformer_record(self, elem: Any) -> dict[str, Any]:
+        """Extract one normalized transformer component dict from an ETAP XML element."""
+        name = self._first_attr_or_text(
+            elem, "Name", "ID", text_tag="Name", default=f"XFMR-{uuid.uuid4().hex[:6]}"
+        )
+        mva = _safe_float(self._first_attr_or_text(elem, "MVA", "RatedMVA", text_tag="MVA"))
+        kva = _safe_float(self._first_attr_or_text(elem, "kVA", "RatedkVA", text_tag="kVA"))
+        rated_power = mva * 1000.0 if mva else (kva or 1000.0)
+
+        prim_kv = _safe_float(
+            self._first_attr_or_text(elem, "PriKV", "PrimkV", text_tag="PriKV"), 11.0
+        )
+        sec_kv = _safe_float(
+            self._first_attr_or_text(elem, "SecKV", "SeckV", text_tag="SecKV"), 0.415
+        )
+        z_pct = _safe_float(self._first_attr_or_text(elem, "Z", "ZPercent", text_tag="Z"), 5.0)
+        xr = _safe_float(self._first_attr_or_text(elem, "XR", "XRRatio", text_tag="XR"), 6.0)
+        vector = self._first_attr_or_text(
+            elem, "VectorGroup", text_tag="VectorGroup", default="Dyn11"
+        )
+        manufacturer = self._first_attr_or_text(
+            elem, "Manufacturer", text_tag="Manufacturer", default=_ETAP_LIBRARY_NAME
+        )
+        model_number = self._first_attr_or_text(elem, "Model", text_tag="Model")
+
+        return {
+            "id": f"xfmr-etap-{uuid.uuid4().hex[:8]}",
+            "type": "transformer",
+            "category": "ETAP Imported Transformers",
+            "subcategory": "Distribution & Power Transformers",
+            "name": str(name),
+            "manufacturer": manufacturer,
+            "model_number": model_number,
+            "specs": {
+                "rated_power_kva": rated_power,
+                "primary_voltage_kv": prim_kv,
+                "secondary_voltage_kv": sec_kv,
+                "impedance_percent": z_pct,
+                "xr_ratio": xr,
+                "vector_group": vector,
+                "phases": 3,
+            },
+            "standards": ["IEEE C57.12.00", "IEC 60076"],
+            "tags": ["etap-import", "transformer", f"{rated_power}kva"],
+            "is_verified": True,
+            "source": "etap-import",
+        }
 
     def _extract_transformers(self, root: Any) -> list[dict[str, Any]]:
-        transformers: list[dict[str, Any]] = []
-        for elem in root.iter():
-            tag = elem.tag.split("}")[-1].lower()
-            if tag in ("transformer", "transformer2w", "xfmr"):
-                name = (
-                    elem.attrib.get("Name")
-                    or elem.attrib.get("ID")
-                    or elem.findtext("Name")
-                    or f"XFMR-{uuid.uuid4().hex[:6]}"
-                )
-                mva = _safe_float(
-                    elem.attrib.get("MVA") or elem.attrib.get("RatedMVA") or elem.findtext("MVA")
-                )
-                kva = _safe_float(
-                    elem.attrib.get("kVA") or elem.attrib.get("RatedkVA") or elem.findtext("kVA")
-                )
-                if mva:
-                    rated_power = mva * 1000.0
-                elif kva:
-                    rated_power = kva
-                else:
-                    rated_power = 1000.0
-
-                prim_kv = _safe_float(
-                    elem.attrib.get("PriKV") or elem.attrib.get("PrimkV") or elem.findtext("PriKV"),
-                    11.0,
-                )
-                sec_kv = _safe_float(
-                    elem.attrib.get("SecKV") or elem.attrib.get("SeckV") or elem.findtext("SecKV"),
-                    0.415,
-                )
-                z_pct = _safe_float(
-                    elem.attrib.get("Z") or elem.attrib.get("ZPercent") or elem.findtext("Z"), 5.0
-                )
-                xr = _safe_float(
-                    elem.attrib.get("XR") or elem.attrib.get("XRRatio") or elem.findtext("XR"), 6.0
-                )
-                vector = elem.attrib.get("VectorGroup") or elem.findtext("VectorGroup") or "Dyn11"
-
-                comp_id = f"xfmr-etap-{uuid.uuid4().hex[:8]}"
-                transformers.append(
-                    {
-                        "id": comp_id,
-                        "type": "transformer",
-                        "category": "ETAP Imported Transformers",
-                        "subcategory": "Distribution & Power Transformers",
-                        "name": str(name),
-                        "manufacturer": elem.attrib.get("Manufacturer")
-                        or elem.findtext("Manufacturer")
-                        or _ETAP_LIBRARY_NAME,
-                        "model_number": elem.attrib.get("Model") or elem.findtext("Model") or None,
-                        "specs": {
-                            "rated_power_kva": rated_power,
-                            "primary_voltage_kv": prim_kv,
-                            "secondary_voltage_kv": sec_kv,
-                            "impedance_percent": z_pct,
-                            "xr_ratio": xr,
-                            "vector_group": vector,
-                            "phases": 3,
-                        },
-                        "standards": ["IEEE C57.12.00", "IEC 60076"],
-                        "tags": ["etap-import", "transformer", f"{rated_power}kva"],
-                        "is_verified": True,
-                        "source": "etap-import",
-                    }
-                )
-        return transformers
+        return [
+            self._build_transformer_record(elem)
+            for elem in root.iter()
+            if elem.tag.split("}")[-1].lower() in ("transformer", "transformer2w", "xfmr")
+        ]
 
     def _extract_breakers(self, root: Any) -> list[dict[str, Any]]:
         breakers: list[dict[str, Any]] = []
