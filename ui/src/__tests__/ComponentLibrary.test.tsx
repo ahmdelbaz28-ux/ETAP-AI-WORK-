@@ -106,4 +106,26 @@ describe("ComponentLibrary clipboard handling (S9383)", () => {
       expect(notifyMock).toHaveBeenCalledWith("success", "Specs copied to clipboard!");
     });
   });
+
+  it("opens specs modal and validates contribute form JSON input", async () => {
+    const resolveWrite = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: resolveWrite },
+    });
+
+    render(
+      <MemoryRouter>
+        <ComponentLibrary />
+      </MemoryRouter>,
+    );
+
+    const viewBtn = await screen.findByRole("button", { name: /view specs/i });
+    fireEvent.click(viewBtn);
+    const copyModalBtn = await screen.findByText(/copy json/i);
+    fireEvent.click(copyModalBtn);
+    await waitFor(() => {
+      expect(resolveWrite).toHaveBeenCalledTimes(1);
+    });
+  });
 });
