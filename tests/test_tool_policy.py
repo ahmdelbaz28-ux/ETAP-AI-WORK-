@@ -27,14 +27,21 @@ from api.tool_policy import (
 
 
 class TestClassification:
-    def test_read_tool_auto_approved(self):
-        result = evaluate_tool_policy("weather-tool", args={}, auto_approve_enabled=False)
+    def test_read_tool_auto_approved(self, monkeypatch):
+        # rev12 hardened weather-tool to critical/denied; verify read-only policy directly.
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "read_catalog_lookup",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
+        result = evaluate_tool_policy("read_catalog_lookup", args={}, auto_approve_enabled=False)
         assert result["decision"] == "auto_approved"
 
     def test_read_tool_auto_approved_via_alias(self):
-        # Actual Mastra id for weather-tool.ts is 'weather'.
+        # Actual Mastra id for weather-tool.ts is 'weather', hardened to deny_in_agent_exec in rev12.
         result = evaluate_tool_policy("weather", args={}, auto_approve_enabled=False)
-        assert result["decision"] == "auto_approved"
+        assert result["decision"] == "rejected"
+        assert result["reason"] == TOOL_DENIED_IN_AGENT_EXEC
 
     def test_mutating_auto_approved_when_enabled(self):
         result = evaluate_tool_policy(
@@ -117,14 +124,19 @@ class TestEngineeringSource:
 
     def test_engineering_without_source_rejected(self):
         result = evaluate_tool_policy(
-            "weather-tool", args={"protection_curve": 0.14}, auto_approve_enabled=False
+            "run_python", args={"protection_curve": 0.14}, auto_approve_enabled=False
         )
         assert result["decision"] == "rejected"
         assert result["reason"] == UNSOURCED_ENGINEERING_VALUE
 
-    def test_engineering_with_valid_source_passes_on_read(self):
+    def test_engineering_with_valid_source_passes_on_read(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "read_catalog_lookup",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
         args = self._valid_sourced("user_input")
-        result = evaluate_tool_policy("weather-tool", args=args, auto_approve_enabled=False)
+        result = evaluate_tool_policy("read_catalog_lookup", args=args, auto_approve_enabled=False)
         assert result["decision"] == "auto_approved"
 
     def test_engineering_with_valid_source_passes_on_mutating(self):
@@ -134,7 +146,7 @@ class TestEngineeringSource:
 
     def test_invalid_source_kind_rejected(self):
         args = {"protection_curve": 0.14, "source": {"kind": "guessed"}}
-        result = evaluate_tool_policy("weather-tool", args=args, auto_approve_enabled=False)
+        result = evaluate_tool_policy("run_python", args=args, auto_approve_enabled=False)
         assert result["decision"] == "rejected"
         assert result["reason"] == UNSOURCED_ENGINEERING_VALUE
 

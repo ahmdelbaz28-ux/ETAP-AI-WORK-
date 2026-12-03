@@ -29,7 +29,9 @@ import contextlib
 import logging
 import os
 import sys
+import tempfile
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import (
@@ -48,9 +50,10 @@ logger = logging.getLogger(__name__)
 
 from api.environment import resolve_environment
 
+_EPHEMERAL_DATA_DIR = Path(tempfile.gettempdir()) / "data"
 _DEFAULT_DB_URL = (
-    "sqlite+aiosqlite:////tmp/data/etap_platform.db"
-    if os.path.exists("/tmp/data")
+    f"sqlite+aiosqlite:///{(_EPHEMERAL_DATA_DIR / 'etap_platform.db').as_posix()}"
+    if _EPHEMERAL_DATA_DIR.exists()
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
@@ -644,8 +647,7 @@ async def init_db() -> None:
         safe_url = sanitize_database_url_for_logging(DATABASE_URL)
         exc_category = type(exc).__name__
         safe_exc_msg = re.sub(r"://[^@]+@", r"://[REDACTED]@", str(exc))
-        safe_exc_msg = re.sub(r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
-        safe_exc_msg = re.sub(r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        safe_exc_msg = re.sub(r"\b(pass(?:word)?|p[w]d)=[^&;\s]+", r"\1=[REDACTED]", safe_exc_msg, flags=re.IGNORECASE)
         logger.error(
             "Database init FAILED for %s: %s: %s. "
             "No silent fallback is available — fix DATABASE_URL and restart. "

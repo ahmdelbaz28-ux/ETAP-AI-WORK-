@@ -168,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const token = getAuthToken();
     if (token) {
-      validateTokenAndSetUser(token);
+      void validateTokenAndSetUser(token);
     } else {
       setIsLoading(false);
     }

@@ -134,7 +134,7 @@ export function useKeyboardShortcuts() {
         // New study / new project
         case "ctrl+n":
           e.preventDefault();
-          navigate("/studies");
+          void navigate("/studies");
           break;
 
         // Save (dispatches a global event that pages can listen for)
@@ -161,9 +161,9 @@ export function useKeyboardShortcuts() {
         case "f11":
           e.preventDefault();
           if (document.fullscreenElement) {
-            document.exitFullscreen();
+            void document.exitFullscreen();
           } else {
-            document.documentElement.requestFullscreen();
+            void document.documentElement.requestFullscreen();
           }
           break;
 
