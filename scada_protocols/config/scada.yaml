@@ -315,4 +315,3 @@ zenon:
       protocol: "opcua"
       poll_interval_sec: 1.0
       timeout_sec: 3.0
-

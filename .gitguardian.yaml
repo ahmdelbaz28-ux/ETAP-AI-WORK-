@@ -16,4 +16,3 @@ secret:
       match: 'e8030b067a614d172b4a17ee545aef8da149083f18fb8a5b8971952eebb238ac'
     - name: 'synthetic-database-url-fcfc41d5b'
       match: 'e09aad015aedba05c71cec9c06219cc262e03f9c4342e806d0347d9d9f857528'
-

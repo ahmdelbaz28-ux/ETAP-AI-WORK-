@@ -196,7 +196,7 @@ export function healthScenario() {
     check(resp, {
       'health status 200': (r) => r.status === 200,
       'health body has status': (r) => {
-        try { return r.json('status') === 'healthy'; } catch { return false; }
+        try { return r.json('status') === 'healthy'; } catch (_e) { return false; }
       },
     });
     errorRate.add(resp.status !== 200);
@@ -210,7 +210,7 @@ export function healthScenario() {
     check(resp, {
       'ready status 200': (r) => r.status === 200,
       'ready body is ready': (r) => {
-        try { return r.json('ready') === true; } catch { return false; }
+        try { return r.json('ready') === true; } catch (_e) { return false; }
       },
     });
     errorRate.add(resp.status !== 200);

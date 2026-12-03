@@ -38,10 +38,19 @@ migration_022 = importlib.import_module(
     "migrations.versions.022_add_unique_constraint_to_pilot_entitlements_approval_ref"
 )
 
-PG_TEST_URL = os.environ.get(
-    "POSTGRES_TEST_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test",
-)
+def _resolve_pg_test_url() -> str:
+    explicit = os.environ.get("POSTGRES_TEST_URL", "").strip()
+    if explicit:
+        return explicit
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if db_url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + db_url[len("postgresql://") :]
+    if db_url.startswith("postgresql+asyncpg://"):
+        return db_url
+    return "postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test"
+
+
+PG_TEST_URL = _resolve_pg_test_url()
 
 
 @pytest.fixture

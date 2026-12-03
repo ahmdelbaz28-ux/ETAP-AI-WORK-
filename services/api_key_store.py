@@ -411,13 +411,12 @@ class APIKeyStore:
     def _init_db(self) -> None:
         """Create or migrate the api_keys table with tenant and user scoping."""
         with self._lock:
-            conn = sqlite3.connect(str(self.db_path))
-            cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='api_keys'")
-            table_exists = cur.fetchone() is not None
-            if not table_exists:
+            conn = sqlite3.connect(str(self.db_path), timeout=30.0)
+            try:
+                conn.execute("BEGIN IMMEDIATE")
                 conn.execute(
                     """
-                    CREATE TABLE api_keys (
+                    CREATE TABLE IF NOT EXISTS api_keys (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         provider TEXT NOT NULL,
                         tenant_id TEXT NOT NULL DEFAULT 'default',
@@ -433,7 +432,6 @@ class APIKeyStore:
                     )
                     """
                 )
-            else:
                 cur = conn.execute("PRAGMA table_info(api_keys)")
                 cols = {row[1] for row in cur.fetchall()}
                 cur = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_keys'")
@@ -472,8 +470,9 @@ class APIKeyStore:
                     conn.execute("DROP TABLE api_keys")
                     conn.execute("ALTER TABLE api_keys_new RENAME TO api_keys")
 
-            conn.commit()
-            conn.close()
+                conn.commit()
+            finally:
+                conn.close()
 
     # ─── Public API ────────────────────────────────────────────────────────
 

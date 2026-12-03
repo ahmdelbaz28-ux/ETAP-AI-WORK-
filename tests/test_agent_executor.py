@@ -294,12 +294,32 @@ def test_execute_unknown_plan_404(client):
 # ─── 5. Read tools & pending plans ─────────────────────────────────────────
 
 
-def test_read_tool_plan_auto_approved_without_pending(client):
-    resp = _post_plan(
+def test_read_tool_plan_auto_approved_without_pending(client, monkeypatch):
+    # rev12 hardened weather-tool to critical + deny_in_agent_exec=True;
+    # verify weather-tool is denied and a read-only tool is auto-approved.
+    denied_resp = _post_plan(
         client,
         {
             "tool": "weather-tool",
             "args": {"city": "Riyadh"},
+            "session_id": "sess-p4a-read",
+        },
+    )
+    assert denied_resp.status_code == 403
+    assert denied_resp.json()["detail"]["code"] == "TOOL_DENIED_IN_AGENT_EXEC"
+
+    from api import tool_policy
+
+    monkeypatch.setitem(
+        tool_policy.TOOL_POLICIES,
+        "read_catalog_lookup",
+        {"classification": "read", "deny_in_agent_exec": False},
+    )
+    resp = _post_plan(
+        client,
+        {
+            "tool": "read_catalog_lookup",
+            "args": {"query": "ieee-1584"},
             "session_id": "sess-p4a-read",
         },
     )

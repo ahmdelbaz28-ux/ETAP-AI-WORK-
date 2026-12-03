@@ -103,7 +103,6 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --prefix ui exec vitest run --coverage --coverage.reporter=lcov
-          python3 -c 'from pathlib import Path; p = Path("ui/coverage/lcov.info"); lines = p.read_text(encoding="utf-8").splitlines(); p.write_text("\n".join(("SF:ui/" + ln[3:].replace("\\", "/").lstrip("./")) if ln.startswith("SF:") and not ln.startswith("SF:ui/") else ln for ln in lines) + "\n", encoding="utf-8")'
 
       - name: Set up Python
         if: steps.verify-token.outputs.ci_mode == 'true'
@@ -243,7 +242,7 @@ jobs:
             -Dsonar.organization=ahmdelbaz28-ux
             -Dsonar.python.coverage.reportPaths=coverage.xml
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info
-            -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**
+            -Dsonar.coverage.exclusions=**/tests/**,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**
             -Dsonar.cpd.exclusions=**/*.html,**/tests/**,**/test/**,**/__tests__/**,**/*_test.*,**/migrations/**,ui/**,scripts/**,skills/**,fault_analysis/ieee1584_database.py,docs/**,archive/**,*_REPORT/**,*_GUIDE/**,*_MANUAL/**,*_REFERENCE/**,*_PLAN/**,*_RUNBOOK/**,ENTERPRISE_CERTIFICATION_REPORT/**,benchmarks/**,autodesk_connector/**,etap_user_guide/**
 
 

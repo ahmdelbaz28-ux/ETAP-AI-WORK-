@@ -165,6 +165,12 @@ class CUAExecutor(BaseCUAExecutor):
         on_confirmation_request=None,
         context: str | None = None,
         mode: str = "control",
+        tenant_id: str | None = None,
+        allowed_tools: list[str] | set[str] | None = None,
+        bounds: dict[str, int] | tuple[int, int, int, int] | None = None,
+        allow_unverified: bool = False,
+        single_operator_mode: bool = True,
+        user_id: str | None = None,
         session_id: str | None = None,
     ) -> CUAExecutionResult:
         """Run the desktop CUA loop on Windows.
@@ -189,6 +195,12 @@ class CUAExecutor(BaseCUAExecutor):
             on_confirmation_request=on_confirmation_request,
             context=context,
             mode=mode,
+            tenant_id=tenant_id,
+            allowed_tools=allowed_tools,
+            bounds=bounds,
+            allow_unverified=allow_unverified,
+            single_operator_mode=single_operator_mode,
+            user_id=user_id,
             **({"session_id": session_id} if session_id is not None else {}),
         )
 

@@ -153,7 +153,7 @@ export const useApi = () => {
       mutationFn: (data: U) => apiClient.post<T, U>(endpoint, data),
       onSuccess: () => {
         // Invalidate related queries to refresh data
-        queryClient.invalidateQueries({ queryKey: mutationKey });
+        void queryClient.invalidateQueries({ queryKey: mutationKey });
       },
       ...options,
     });
@@ -169,7 +169,7 @@ export const useApi = () => {
       mutationKey,
       mutationFn: (data: U) => apiClient.put<T, U>(endpoint, data),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: mutationKey });
+        void queryClient.invalidateQueries({ queryKey: mutationKey });
       },
       ...options,
     });
@@ -185,7 +185,7 @@ export const useApi = () => {
       mutationKey,
       mutationFn: () => apiClient.delete<T>(endpoint),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: mutationKey });
+        void queryClient.invalidateQueries({ queryKey: mutationKey });
       },
       ...options,
     });

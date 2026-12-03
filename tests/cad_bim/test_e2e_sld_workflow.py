@@ -109,7 +109,21 @@ async def test_e2e_load_flow_to_cad_sld_workflow(monkeypatch, sample_3bus_networ
     assert cad_res.data["desktop_dispatched"] is True
     assert cad_res.data["feeder_id_rendered"]["LINE-1"] is True
 
-    # Visual capture confirmation
+    # Visual capture confirmation (use deterministic PNG payload only on headless Linux without display)
+    import base64
+    import io
+    import os
+    import sys
+
+    if sys.platform != "win32" and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        from PIL import Image
+
+        img = Image.new("RGB", (20, 20), color=(0, 128, 255))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        stub_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        monkeypatch.setattr(ScreenCapture, "capture_window", staticmethod(lambda hwnd=None: stub_b64))
+
     png_b64 = ScreenCapture.capture_window(hwnd=None)
     w, h = ScreenCapture.validate_png_base64(png_b64)
     assert w > 0 and h > 0

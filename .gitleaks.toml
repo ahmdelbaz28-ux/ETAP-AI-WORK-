@@ -105,4 +105,7 @@ regexes = [
   # never real token values. Removes the curl-auth-user false positive without
   # adding new .gitleaksignore entries (ratchet ceiling preserved at 800).
   '''^['"]?(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*):?['"]?$''',
+  # RFC 6455 Section 1.3 WebSocket handshake example key (Base64 of "the sample nonce"),
+  # used in WebSocket smoke checks (scripts/deploy_staging_worker.py), not a credential.
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
 ]

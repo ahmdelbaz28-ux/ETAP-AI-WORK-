@@ -210,6 +210,24 @@ DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
             "downstream": {"name": "Relay_2", "tms": 0.2, "pickup_current_a": 100.0, "curve_type": "standard_inverse"},
         },
     },
+    "cable_sizing": {
+        "load_current_A": 120.0,
+        "cable_length_m": 150.0,
+        "system_voltage_V": 11000.0,
+        "insulation": "XLPE",
+        "installation_method": "underground",
+        "fault_current_ka": 2.0,
+        "fault_clearing_time_s": 0.1,
+    },
+    "motor_starting": {
+        "bus_id": 2,
+        "motor_kw": 373.0,
+        "voltage_kv": 11.0,
+        "starting_method": "dol",
+        "locked_rotor_multiplier": 6.0,
+        "source_impedance_r_pu": 0.01,
+        "source_impedance_x_pu": 0.05,
+    },
     "etap_expert": {"question": "What is IEEE 1584 standard for arc flash?"},
     "etap_gui": {"question": "How to create a bus in ETAP?"},
 }
@@ -251,8 +269,6 @@ class TestM6ReachabilityAndRegistry:
             params = DEFAULT_PARAMS.get(study_type, {})
             try:
                 res = executor._dispatch(study_type, built_system, params)
-                assert isinstance(res, dict)
-                executed_count += 1
             except SpecializedExecutionUnavailableError as exc:
                 assert exc.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
                 assert exc.study_type == study_type
@@ -260,6 +276,9 @@ class TestM6ReachabilityAndRegistry:
                 specialized_unavailable_count += 1
             except Exception as exc:
                 pytest.fail(f"Study '{study_type}' dispatch raised unexpected exception: {exc}")
+            else:
+                assert isinstance(res, dict)
+                executed_count += 1
 
         assert executed_count + specialized_unavailable_count == 20
         assert executed_count >= 6

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import posixpath
+import re
 import uuid
 from typing import Any, Optional
 
@@ -28,6 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api._log_sanitize import sanitize_for_log
 from api.database import get_db
 from api.dependencies import CurrentUser, get_current_user_from_header, require_role
 from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
@@ -380,11 +382,11 @@ def register_desktop_approval(
     _DESKTOP_APPROVALS[rec.id] = rec
     logger.info(
         "DESKTOP_APPROVAL_ISSUED id=%s action=%s tenant=%s by=%s role=%s",
-        rec.id,
-        action,
-        approved_for_tenant,
-        issued_by,
-        issued_by_role,
+        sanitize_for_log(rec.id),
+        sanitize_for_log(action),
+        sanitize_for_log(approved_for_tenant),
+        sanitize_for_log(issued_by),
+        sanitize_for_log(issued_by_role),
     )
     return rec
 
@@ -730,9 +732,9 @@ async def generate_bim_payload(
             )
         logger.warning(
             "STALE_STUDY_ACKNOWLEDGED study_run_id=%s user=%s stamp=%s",
-            study_run_id,
-            getattr(current_user, "user_id", None),
-            bim_payload.verification_stamp,
+            sanitize_for_log(study_run_id),
+            sanitize_for_log(getattr(current_user, "user_id", None)),
+            sanitize_for_log(bim_payload.verification_stamp),
         )
 
     return bim_payload
@@ -757,13 +759,14 @@ async def desktop_agent_websocket(
     if reject_reason or not token:
         logger.warning(
             "Rejecting unauthorized WebSocket handshake before accept (software=%s reason=%s)",
-            software,
-            reject_reason,
+            sanitize_for_log(software),
+            sanitize_for_log(reject_reason),
         )
         await websocket.close(code=4401, reason=reject_reason or "Unauthorized")
         return
 
-    client_id = f"{software.lower()}_{uuid.uuid4().hex[:8]}"
+    safe_software = re.sub(r"[^a-zA-Z0-9_-]", "", software or "") or "desktop"
+    client_id = f"{safe_software.lower()}_{uuid.uuid4().hex[:8]}"
     remote_ip = websocket.client.host if websocket.client else None
 
     # Authenticate token in constant time BEFORE accept()
@@ -775,7 +778,10 @@ async def desktop_agent_websocket(
     )
 
     if not conn:
-        logger.warning("Rejecting unauthorized WebSocket handshake for software=%s", software)
+        logger.warning(
+            "Rejecting unauthorized WebSocket handshake for software=%s",
+            sanitize_for_log(software),
+        )
         await websocket.close(code=4401, reason="Unauthorized or expired pairing token")
         return
 
@@ -793,8 +799,8 @@ async def desktop_agent_websocket(
             if response:
                 await websocket.send_text(response)
     except WebSocketDisconnect:
-        logger.info("Desktop agent disconnected: %s", client_id)
+        logger.info("Desktop agent disconnected: %s", sanitize_for_log(client_id))
     except Exception as e:
-        logger.warning("WebSocket exception for %s: %s", client_id, e)
+        logger.warning("WebSocket exception for %s: %s", sanitize_for_log(client_id), sanitize_for_log(str(e)))
     finally:
         await wss_gateway.unregister(client_id)
