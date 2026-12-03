@@ -407,3 +407,248 @@ def test_engineering_assertions_validate_multidomain_studies():
     )
     assert cable_report.validation_report["total_checks"] >= 1
 
+
+def test_iec104_client_and_server_refactored_helpers():
+    """Cover IEC104ClientAdapter and IEC104ServerAdapter helper methods."""
+    import threading
+    from types import SimpleNamespace
+
+    from scada_protocols.common.config import AdapterRole, Iec104Config
+    from scada_protocols.iec104.client import IEC104ClientAdapter
+    from scada_protocols.iec104.server import IEC104ServerAdapter
+
+    class _FakePoint:
+        def __init__(self, ioa: int, t: object):
+            self.io_address = ioa
+            self.type = t
+            self.value = None
+            self.read_cb = None
+            self.transmitted = []
+
+        def on_receive(self, callable):
+            self.recv_cb = callable
+
+        def on_before_read(self, callable):
+            self.read_cb = callable
+
+        def transmit(self, cause=None):
+            self.transmitted.append(cause)
+
+    class _FakeStation:
+        def __init__(self):
+            self.pts = {}
+
+        def add_point(self, io_address: int, type: object, report_ms: int = 0):
+            p = _FakePoint(io_address, type)
+            self.pts[io_address] = p
+            return p
+
+    class _FakeConn:
+        def __init__(self):
+            self.is_connected = True
+            self.calls = []
+            self.stations = {}
+
+        def add_station(self, common_address: int):
+            st = _FakeStation()
+            self.stations[common_address] = st
+            return st
+
+        def interrogation(self, common_address: int):
+            self.calls.append(common_address)
+
+    fake_conn = _FakeConn()
+    fake_c104 = SimpleNamespace(
+        Init=SimpleNamespace(ALL="ALL"),
+        Type=SimpleNamespace(M_ME_NC_1="T_SHORT", M_SP_NA_1="T_SINGLE"),
+        Cot=SimpleNamespace(SPONTANEOUS="SPONT"),
+        Point=object,
+        Information=object,
+        IncomingMessage=object,
+        ResponseState=SimpleNamespace(NONE=0),
+    )
+
+    cfg = Iec104Config(
+        common_address=1,
+        point_map=[
+            {
+                "ca": 1,
+                "ioa": 1001,
+                "element_id": "BUS1",
+                "measurement_type": "VOLTAGE_PU",
+                "type_id": "UNKNOWN_CUSTOM",
+            }
+        ],
+    )
+    cli = IEC104ClientAdapter(cfg, role=AdapterRole.CLIENT)
+    cli._client = SimpleNamespace(add_connection=lambda **kw: fake_conn)
+    cli._setup_connection(fake_c104, {"name": "rtu1", "host": "127.0.0.1", "port": 2404})
+    assert "rtu1" in cli._connections
+    assert 1001 in cli._points["rtu1"]
+    cli._interrogate_connection("rtu1", fake_conn)
+    assert fake_conn.calls == [1]
+
+    cli._stop_event = threading.Event()
+    cli._stop_event.set()
+    assert cli._sleep_interruptible(1.0) is False
+
+    srv = IEC104ServerAdapter(cfg, role=AdapterRole.SERVER, provider=lambda: {1001: 1.01})
+    srv._c104 = fake_c104
+    srv._server = SimpleNamespace(add_station=lambda common_address: _FakeStation())
+    srv._register_station_points(1, srv.point_map.all_points())
+    assert 1001 in srv._points_by_ioa
+    srv._transmit_snapshot()
+    pt_obj = srv._points_by_ioa[1001]
+    assert pt_obj.transmitted == ["SPONT"]
+    assert callable(pt_obj.read_cb)
+    pt_obj.read_cb(pt_obj)
+
+
+def test_etap_component_importer_parses_cables_and_transformers():
+    """Cover ETAPComponentImporter cable/transformer XML extraction helpers."""
+    from integrations.etap_component_importer import ETAPComponentImporter
+
+    xml_doc = """
+    <ETAPProject>
+      <Cable Name="CBL-MV-1" Conductor="Copper" Insulation="XLPE" KV="11" Size="185" R="0.12" X="0.09" Ampacity="350" Manufacturer="Nexans" Model="N185" />
+      <Transformer Name="TR-1" MVA="20" PriKV="132" SecKV="11" Z="8.5" XR="12" VectorGroup="YNd11" Manufacturer="ABB" />
+    </ETAPProject>
+    """
+    records = ETAPComponentImporter().parse_xml_content(xml_doc)
+    by_type = {r["type"]: r for r in records}
+    assert by_type["cable"]["name"] == "CBL-MV-1"
+    assert by_type["cable"]["specs"]["cross_section_mm2"] == pytest.approx(185.0)
+    assert by_type["transformer"]["name"] == "TR-1"
+    assert by_type["transformer"]["specs"]["rated_power_kva"] == pytest.approx(20000.0)
+
+
+@pytest.mark.asyncio
+async def test_semantic_cache_redis_extract_hscan_and_scope_matching():
+    """Cover DistributedSemanticCache._extract_hscan_items and _matches_identity_scope."""
+    from api.semantic_cache_redis import DistributedSemanticCache
+
+    cache = DistributedSemanticCache()
+    fake_redis = AsyncMock()
+    fake_redis.hget = AsyncMock(return_value='{"k": 1}')
+
+    assert await cache._extract_hscan_items(fake_redis, {"a": "1"}) == [("a", "1")]
+    assert await cache._extract_hscan_items(fake_redis, [("b", "2")]) == [("b", "2")]
+    assert await cache._extract_hscan_items(fake_redis, ["c"]) == [("c", '{"k": 1}')]
+    assert await cache._extract_hscan_items(fake_redis, "unexpected") == []
+
+    entry = {
+        "agent_handle": "load_flow",
+        "tenant_id": "t1",
+        "provider": "native",
+        "capability_id": "lf",
+        "capability_version": "1.0.0",
+    }
+    checks = (("capability_id", "LF", True), ("capability_version", "1.0.0", False))
+    assert cache._matches_identity_scope(entry, "load_flow", "t1", "native", checks) is True
+    assert cache._matches_identity_scope(entry, "short_circuit", "t1", "native", checks) is False
+    assert cache._matches_identity_scope(entry, "load_flow", "other", "native", checks) is False
+
+
+@pytest.mark.asyncio
+async def test_auth_integrity_error_and_jwt_blacklist_helpers():
+    """Cover UserService._handle_create_integrity_error, _blacklist_raw_jwt, _revoke_logout_bearer_header."""
+    from api.auth import (
+        UserService,
+        _blacklist_raw_jwt,
+        _create_access_token,
+        _revoke_logout_bearer_header,
+    )
+
+    with pytest.raises(HTTPException) as e_tenant:
+        UserService._handle_create_integrity_error(
+            Exception("FOREIGN KEY constraint failed: users.tenant_id"),
+            "alice",
+            "alice@example.com",
+            "t1",
+        )
+    assert e_tenant.value.status_code == 500
+
+    with pytest.raises(HTTPException) as e_fk:
+        UserService._handle_create_integrity_error(
+            Exception("FOREIGN KEY constraint failed"),
+            "alice",
+            "alice@example.com",
+            "t1",
+        )
+    assert e_fk.value.status_code == 500
+
+    with pytest.raises(HTTPException) as e_dup:
+        UserService._handle_create_integrity_error(
+            Exception("UNIQUE constraint failed: users.username"),
+            "alice",
+            "alice@example.com",
+            "t1",
+        )
+    assert e_dup.value.status_code == 409
+
+    token = _create_access_token(user_id="usr-logout", role="engineer", tenant_id="t1")
+    assert await _blacklist_raw_jwt("not-a-jwt", swallow_all_errors=True) is False
+    assert await _revoke_logout_bearer_header("Basic abc") is False
+    assert await _revoke_logout_bearer_header(f"Bearer {token}") is True
+
+
+def test_agent_executor_and_scada_helper_functions():
+    """Cover refactored helpers in api/agent_executor.py and api/scada.py."""
+    from api.agent_executor import (
+        ToolPlan,
+        _is_cad_export_plan,
+        _persist_plan_idempotently,
+        _resolve_plan_ui_hint,
+        _sanitize_plan_args,
+    )
+    from api.scada import (
+        ControlActionType,
+        ControlCommandRequest,
+        _collect_prod_telemetry_points,
+        _collect_sim_telemetry_points,
+        _enforce_propose_interlocks,
+    )
+
+    cleaned = _sanitize_plan_args({"note": "hello", "num": 42})
+    assert cleaned["num"] == 42
+    assert _is_cad_export_plan("cad_bim_export", "cad_bim_export", {}) is True
+    assert _is_cad_export_plan("load_flow", "load_flow", {}) is False
+    assert _resolve_plan_ui_hint("scada_control") == {"open": "scada"}
+    assert _resolve_plan_ui_hint("gis_edit") == {"open": "gis"}
+    assert _resolve_plan_ui_hint("load_flow") == {"open": "grid"}
+    assert _resolve_plan_ui_hint("cad_drafting") == {"open": "cad"}
+    assert _resolve_plan_ui_hint("unknown_tool") is None
+
+    plan_no_key = ToolPlan(tool="load_flow", args={"k": 1}, session_id="s1")
+    res_plain, dedup_plain = _persist_plan_idempotently(
+        plan_no_key, lambda: {"ok": True}, "t1", "u1"
+    )
+    assert res_plain == {"ok": True} and dedup_plain is False
+
+    plan_with_key = ToolPlan(
+        tool="load_flow", args={"k": 1}, session_id="s1", idempotency_key="idem-pr777-1"
+    )
+    first_res, first_dedup = _persist_plan_idempotently(
+        plan_with_key, lambda: {"id": "p1"}, "tenant-idem-a", "user-idem-a"
+    )
+    second_res, second_dedup = _persist_plan_idempotently(
+        plan_with_key, lambda: {"id": "p2"}, "tenant-idem-a", "user-idem-a"
+    )
+    assert first_dedup is False and first_res["id"] == "p1"
+    assert second_dedup is True and second_res["deduplicated"] is True
+
+    assert isinstance(_collect_prod_telemetry_points(), list)
+    sim_points = _collect_sim_telemetry_points()
+    assert any(p["tag"] == "BUS1.V" for p in sim_points)
+
+    cmd = ControlCommandRequest(
+        device_id="CB-1",
+        action_type=ControlActionType.BREAKER_OPEN,
+        target_value=0,
+        reason="Test breaker open interlock",
+    )
+    with pytest.raises(HTTPException) as exc_net:
+        _enforce_propose_interlocks(cmd, {}, network_data={}, coordination_data={})
+    assert exc_net.value.status_code == 422
+
+

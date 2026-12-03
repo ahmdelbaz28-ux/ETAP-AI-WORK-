@@ -155,11 +155,11 @@ export default function ComponentLibrary() {
   }, [selectedType, selectedStandard, searchQuery, verifiedOnly, notify]);
 
   useEffect(() => {
-    fetchMetadata();
+    void fetchMetadata();
   }, [fetchMetadata]);
 
   useEffect(() => {
-    fetchComponents();
+    void fetchComponents();
   }, [fetchComponents]);
 
   // Handle Community Submission
@@ -209,7 +209,7 @@ export default function ComponentLibrary() {
       setShowContributeModal(false);
       setContribName("");
       setContribModel("");
-      fetchComponents();
+      await fetchComponents();
     } catch (err) {
       console.warn("[ComponentLibrary] Failed to submit component:", err);
       notify("error", "Failed to submit component");
@@ -255,8 +255,7 @@ export default function ComponentLibrary() {
       const imported = await res.json();
       notify("success", `Successfully imported ${imported.length} components!`);
       setShowImportModal(false);
-      fetchMetadata();
-      fetchComponents();
+      await Promise.all([fetchMetadata(), fetchComponents()]);
     } catch (err) {
       notify("error", `Import failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
