@@ -27,6 +27,7 @@ Security features
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import hmac
 import logging as _logging
@@ -38,6 +39,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from api._log_sanitize import sanitize_for_log
 from api._messages import (
     MSG_PASSWORD_MIN_LENGTH,
     MSG_PASSWORD_TOO_COMMON,
@@ -1005,8 +1007,10 @@ def _verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
-# Precomputed valid dummy bcrypt hash with cost factor 14 for constant-cost verification
-_DUMMY_BCRYPT_HASH: str = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+@functools.lru_cache(maxsize=1)
+def _get_dummy_bcrypt_hash() -> str:
+    """Return a process-cached runtime 14-round bcrypt hash for constant-cost timing."""
+    return _hash_password(secrets.token_urlsafe(32))
 
 
 
@@ -1405,7 +1409,7 @@ class AuthService:
         target_hash = (
             user.password_hash
             if user is not None and user.password_hash
-            else _DUMMY_BCRYPT_HASH
+            else _get_dummy_bcrypt_hash()
         )
         password_valid = _verify_password(plain_password, target_hash)
         if user is None or not password_valid:
@@ -1966,7 +1970,11 @@ def _ensure_login_account_not_pending_or_rejected(
     account_status = getattr(user, "account_status", "active")
     if account_status == "pending":
         if log_failure:
-            _logger.warning("auth_failed_pending_account user_id=%s username=%s", user.id, username)
+            _logger.warning(
+                "auth_failed_pending_account user_id=%s username=%s",
+                sanitize_for_log(user.id),
+                sanitize_for_log(username),
+            )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -1977,7 +1985,11 @@ def _ensure_login_account_not_pending_or_rejected(
         )
     if account_status == "rejected":
         if log_failure:
-            _logger.warning("auth_failed_rejected_account user_id=%s username=%s", user.id, username)
+            _logger.warning(
+                "auth_failed_rejected_account user_id=%s username=%s",
+                sanitize_for_log(user.id),
+                sanitize_for_log(username),
+            )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -2064,7 +2076,11 @@ async def _complete_password_login(
     _ensure_login_account_not_pending_or_rejected(user, body.username, log_failure=True)
 
     if not user.is_active:
-        _logger.warning("auth_failed_inactive_account user_id=%s username=%s", user.id, body.username)
+        _logger.warning(
+            "auth_failed_inactive_account user_id=%s username=%s",
+            sanitize_for_log(user.id),
+            sanitize_for_log(body.username),
+        )
         _record_failed_attempt(body.username)
         _record_ip_failed_attempt(ip)
         raise HTTPException(
@@ -2977,11 +2993,11 @@ async def review_user_registration(
 
     _logger.info(
         "ADMIN_USER_REVIEW: admin=%s target=%s action=%s role=%s reason=%s",
-        user.user_id,
-        user_id,
-        body.action,
-        target.role,
-        body.reason,
+        sanitize_for_log(user.user_id),
+        sanitize_for_log(user_id),
+        sanitize_for_log(body.action),
+        sanitize_for_log(target.role),
+        sanitize_for_log(body.reason),
     )
 
     return {
