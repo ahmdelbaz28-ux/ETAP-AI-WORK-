@@ -129,9 +129,14 @@ def test_study_executor_import_block():
 
 
 @pytest.mark.asyncio
-async def test_study_executor_dispatches_optimization_locally(monkeypatch):
-    """M3.5 Option A: StudyExecutor dispatches 'optimization' locally to OptimizationAgent."""
+async def test_study_executor_dispatches_optimization_locally(monkeypatch, tmp_path):
+    """M3.5 Option A: StudyExecutor fails closed by default and dispatches 'optimization' locally when entitled."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from core.exceptions import SpecializedExecutionUnavailableError
     from core_model.specs import StudyRequest
+    from services.pilot_entitlements import PilotEntitlementStore
     from services.study_executor import StudyExecutor
 
     executor = StudyExecutor()
@@ -151,11 +156,35 @@ async def test_study_executor_dispatches_optimization_locally(monkeypatch):
         study_type="optimization",
         parameters={"optimization_type": "placement"},
     )
-    result = await executor.execute(req)
-    assert result.success is True
+    monkeypatch.delenv("FEATURE_FLAG_OPTIMIZATION", raising=False)
+    with pytest.raises(SpecializedExecutionUnavailableError):
+        await executor.execute(req)
+
+    store = PilotEntitlementStore(persistence_path=tmp_path / "opt_grants.json")
+    store.issue_grant(
+        admin_user=SimpleNamespace(role="admin", user_id="admin_opt"),
+        user_id="pilot_opt_eng",
+        tenant_id="tenant_opt",
+        capability_id="optimization",
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    pilot_ctx = SimpleNamespace(
+        user_id="pilot_opt_eng",
+        tenant_id="tenant_opt",
+        user_role="lead_engineer",
+        is_public_ingress=False,
+        approval_verified=True,
+    )
+    monkeypatch.setenv("FEATURE_FLAG_OPTIMIZATION", "true")
+    monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+    res = executor._dispatch(
+        "optimization",
+        system=None,
+        parameters={"optimization_type": "placement"},
+        execution_context=pilot_ctx,
+    )
     for k, v in mock_payload.items():
-        assert result.data[k] == v
-    assert "risk_score" in result.data
+        assert res[k] == v
 
 
 def test_study_executor_optimization_failure_raises_specialized_execution_unavailable():

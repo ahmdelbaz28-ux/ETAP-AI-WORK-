@@ -158,16 +158,16 @@ export function Navbar() {
 
   const toggleLanguage = () => {
     const newLang = i18n.language === "ar" ? "en" : "ar";
-    i18n.changeLanguage(newLang);
+    void i18n.changeLanguage(newLang);
     document.documentElement.dir = newLang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = newLang;
   };
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
-      document.exitFullscreen();
+      void document.exitFullscreen();
     } else {
-      document.documentElement.requestFullscreen();
+      void document.documentElement.requestFullscreen();
     }
   };
 
@@ -176,7 +176,7 @@ export function Navbar() {
     // SECURITY FIX: Use clearAuthTokens() instead of localStorage.removeItem()
     clearAuthTokens();
     localStorage.removeItem("etap-user");
-    navigate("/login");
+    void navigate("/login");
   };
 
   const markAllRead = () => {
@@ -306,7 +306,7 @@ export function Navbar() {
         <button
           onClick={() => {
             enterChatFirst();
-            navigate("/dashboard");
+            void navigate("/dashboard");
           }}
           type="button"
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 text-xs font-medium transition-all mr-1 cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
@@ -571,7 +571,7 @@ export function Navbar() {
                 <button
                   onClick={() => {
                     setShowUserMenu(false);
-                    navigate("/settings");
+                    void navigate("/settings");
                   }}
                   className="w-full flex items-center gap-3 px-4 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
                   type="button"
@@ -586,7 +586,7 @@ export function Navbar() {
                 <button
                   onClick={() => {
                     setShowUserMenu(false);
-                    navigate("/diagnostics");
+                    void navigate("/diagnostics");
                   }}
                   className="w-full flex items-center gap-3 px-4 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] transition-colors"
                   type="button"

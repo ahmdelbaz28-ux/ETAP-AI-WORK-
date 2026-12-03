@@ -47,6 +47,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from api._log_sanitize import sanitize_for_log
 from api.database import Base, get_db
 from api.dependencies import CurrentUser, get_api_key, get_current_user_from_header
 
@@ -655,13 +656,13 @@ def is_strict_feature_enabled(
         if not _FLAGS_INITIALIZED_FROM_DB:
             logger.warning(
                 "Strict feature flag '%s' queried in non-dev environment before PostgreSQL initialization; failing closed",
-                key,
+                sanitize_for_log(key),
             )
             return False
         if key not in _RUNTIME_FLAGS_SNAPSHOT:
             logger.warning(
                 "Strict feature flag '%s' absent from authoritative snapshot in non-dev environment; failing closed",
-                key,
+                sanitize_for_log(key),
             )
             return False
         if allow_env_override:

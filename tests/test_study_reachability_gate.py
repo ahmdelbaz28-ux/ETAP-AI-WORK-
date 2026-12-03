@@ -121,8 +121,6 @@ class TestStudyReachabilityGate:
             params = DEFAULT_PARAMS.get(study_type, {})
             try:
                 res = executor._dispatch(study_type, built_system, params)
-                assert isinstance(res, dict), f"Study {study_type} must return dict on execution"
-                executed_count += 1
             except SpecializedExecutionUnavailableError as exc:
                 assert exc.code == "SPECIALIZED_EXECUTION_UNAVAILABLE", (
                     f"Study {study_type} raised error with invalid code: {exc.code}"
@@ -135,6 +133,9 @@ class TestStudyReachabilityGate:
                     f"Study '{study_type}' raised unhandled exception {type(exc).__name__}: {exc}. "
                     "Expected either successful execution or SpecializedExecutionUnavailableError."
                 )
+            else:
+                assert isinstance(res, dict), f"Study {study_type} must return dict on execution"
+                executed_count += 1
 
         assert executed_count + specialized_unavailable_count == 20
         # 3 production native studies + etap_expert execute with DEFAULT_PARAMS (= at least 4 executed);
@@ -160,8 +161,6 @@ class TestStudyReachabilityGate:
                 continue
             try:
                 result = await executor.execute(req)
-                assert isinstance(result, StudyResult)
-                assert result.success is True
             except SpecializedExecutionUnavailableError as exc:
                 assert exc.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
                 assert exc.study_type == study_type
@@ -169,6 +168,9 @@ class TestStudyReachabilityGate:
                 pytest.fail(
                     f"Full pipeline execute for study '{study_type}' raised unexpected {type(exc).__name__}: {exc}"
                 )
+            else:
+                assert isinstance(result, StudyResult)
+                assert result.success is True
 
 
 class TestDualPortParity:

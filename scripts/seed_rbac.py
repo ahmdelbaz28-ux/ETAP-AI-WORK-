@@ -216,105 +216,179 @@ async def seed_rbac(
     *,
     admin_username: str | None = None,
     admin_email: str | None = None,
+    roles_only: bool = False,
+    db_url: str | None = None,
+    target: str = "local",
+    confirm_prod: bool = False,
 ) -> None:
     """Seed the database with default RBAC roles and permissions (strictly idempotent)."""
     from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     from api.auth import User
-    from api.database import async_session, init_db
     from api.rbac import UserRole
+    from scripts.backup_rbac_tables import normalize_async_db_url
+    from scripts.rollback_rbac_seed import enforce_prod_mutation_guard
 
-    # Initialize tables
-    await init_db()
+    if db_url:
+        enforce_prod_mutation_guard(
+            target=target,
+            db_url=db_url,
+            confirm_prod=confirm_prod,
+            dry_run=False,
+        )
+        engine = create_async_engine(normalize_async_db_url(db_url), future=True)
+        session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        dispose_engine = engine
+    else:
+        from api.database import async_session as session_factory
+        from api.database import init_db
 
-    async with async_session() as session:
-        async with session.begin():
-            print("[RBAC Seed] Ensuring default permissions and system roles...")
-            roles = await ensure_default_rbac(session)
-            admin_role = roles["admin"]
+        await init_db()
+        dispose_engine = None
 
-            # ── Assign admin role to ONE specified user (NOT all users) ──
-            # SECURITY (LAUNCH-BLOCKER): Previous version gave admin to
-            # ALL users. Now admin is assigned to only one user:
-            # 1. --admin-username arg if provided
-            # 2. --admin-email arg if provided
-            # 3. First user in DB (if no arg)
-            # 4. No one (if DB is empty)
-            if admin_username is None and admin_email is None:
-                import argparse as _ap
+    try:
+        async with session_factory() as session:
+            async with session.begin():
+                print("[RBAC Seed] Ensuring default permissions and system roles...")
+                roles = await ensure_default_rbac(session)
+                if roles_only:
+                    print("[RBAC Seed] --roles-only set: skipping automatic user admin assignment.")
+                    return
 
-                _parser = _ap.ArgumentParser(description="Seed RBAC")
-                _parser.add_argument(
-                    "--admin-username", default=None, help="Username to assign admin role"
-                )
-                _parser.add_argument(
-                    "--admin-email", default=None, help="Email to assign admin role"
-                )
-                _args, _ = _parser.parse_known_args()
-                admin_username = _args.admin_username
-                admin_email = _args.admin_email
+                admin_role = roles["admin"]
 
-            target_user = None
-            if admin_username:
-                user_result = await session.execute(
-                    select(User).where(User.username == admin_username)
-                )
-                target_user = user_result.scalar_one_or_none()
-                if target_user is None:
-                    print(
-                        f"[RBAC Seed] ⚠️  User '{admin_username}' not found — no admin assigned."
+                # ── Assign admin role to ONE specified user (NOT all users) ──
+                # SECURITY (LAUNCH-BLOCKER): Previous version gave admin to
+                # ALL users. Now admin is assigned to only one user:
+                # 1. --admin-username arg if provided
+                # 2. --admin-email arg if provided
+                # 3. First user in DB (if no arg)
+                # 4. No one (if DB is empty)
+                if admin_username is None and admin_email is None:
+                    import argparse as _ap
+
+                    _parser = _ap.ArgumentParser(description="Seed RBAC")
+                    _parser.add_argument(
+                        "--admin-username", default=None, help="Username to assign admin role"
                     )
-            elif admin_email:
-                user_result = await session.execute(
-                    select(User).where(User.email == admin_email)
-                )
-                target_user = user_result.scalar_one_or_none()
-                if target_user is None:
-                    print(
-                        f"[RBAC Seed] ⚠️  User '{admin_email}' not found — no admin assigned."
+                    _parser.add_argument(
+                        "--admin-email", default=None, help="Email to assign admin role"
                     )
-            else:
-                # Default: assign to first user (oldest account)
-                user_result = await session.execute(
-                    select(User).order_by(User.created_at.asc()).limit(1)
-                )
-                target_user = user_result.scalar_one_or_none()
-                if target_user:
-                    print(
-                        f"[RBAC Seed] No --admin-username specified. Assigning admin to first user: '{target_user.username}'"
-                    )
+                    _args, _ = _parser.parse_known_args()
+                    admin_username = _args.admin_username
+                    admin_email = _args.admin_email
 
-            if target_user is not None:
-                # Check if already assigned
-                existing_ur = await session.execute(
-                    select(UserRole).where(
-                        UserRole.user_id == target_user.id,
-                        UserRole.role_id == admin_role.id,
+                target_user = None
+                if admin_username:
+                    user_result = await session.execute(
+                        select(User).where(User.username == admin_username)
                     )
-                )
-                if existing_ur.scalar_one_or_none() is None:
-                    user_role = UserRole(
-                        id=str(uuid.uuid4()),
-                        tenant_id=target_user.tenant_id,
-                        user_id=target_user.id,
-                        role_id=admin_role.id,
-                        assigned_by="system",
+                    target_user = user_result.scalar_one_or_none()
+                    if target_user is None:
+                        print(
+                            f"[RBAC Seed] ⚠️  User '{admin_username}' not found — no admin assigned."
+                        )
+                elif admin_email:
+                    user_result = await session.execute(
+                        select(User).where(User.email == admin_email)
                     )
-                    session.add(user_role)
-                    print(f"[RBAC Seed] ✅ Assigned admin role to user: '{target_user.username}'")
+                    target_user = user_result.scalar_one_or_none()
+                    if target_user is None:
+                        print(
+                            f"[RBAC Seed] ⚠️  User '{admin_email}' not found — no admin assigned."
+                        )
                 else:
-                    print(f"[RBAC Seed] User '{target_user.username}' already has admin role.")
-            else:
-                print(
-                    "[RBAC Seed] ⚠️  No users in database. Create a user first, then re-run with --admin-username."
-                )
+                    # Default: assign to first user (oldest account)
+                    user_result = await session.execute(
+                        select(User).order_by(User.created_at.asc()).limit(1)
+                    )
+                    target_user = user_result.scalar_one_or_none()
+                    if target_user:
+                        print(
+                            f"[RBAC Seed] No --admin-username specified. Assigning admin to first user: '{target_user.username}'"
+                        )
+
+                if target_user is not None:
+                    # Check if already assigned
+                    existing_ur = await session.execute(
+                        select(UserRole).where(
+                            UserRole.user_id == target_user.id,
+                            UserRole.role_id == admin_role.id,
+                        )
+                    )
+                    if existing_ur.scalar_one_or_none() is None:
+                        user_role = UserRole(
+                            id=str(uuid.uuid4()),
+                            tenant_id=target_user.tenant_id,
+                            user_id=target_user.id,
+                            role_id=admin_role.id,
+                            assigned_by="system",
+                        )
+                        session.add(user_role)
+                        print(f"[RBAC Seed] ✅ Assigned admin role to user: '{target_user.username}'")
+                    else:
+                        print(f"[RBAC Seed] User '{target_user.username}' already has admin role.")
+                else:
+                    print(
+                        "[RBAC Seed] ⚠️  No users in database. Create a user first, then re-run with --admin-username."
+                    )
+    finally:
+        if dispose_engine is not None:
+            await dispose_engine.dispose()
 
     print("[RBAC Seed] ✅ RBAC seeding complete!")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Entry point for the seed script."""
-    asyncio.run(seed_rbac())
+    import argparse
+
+    from scripts.backup_rbac_tables import resolve_target_db_url
+    from scripts.rollback_rbac_seed import enforce_prod_mutation_guard
+
+    parser = argparse.ArgumentParser(description="Seed default RBAC roles and permissions.")
+    parser.add_argument("--admin-username", default=None, help="Username to assign admin role")
+    parser.add_argument("--admin-email", default=None, help="Email to assign admin role")
+    parser.add_argument(
+        "--roles-only",
+        action="store_true",
+        help="Seed roles and permissions only without promoting any existing user to admin",
+    )
+    parser.add_argument(
+        "--target",
+        choices=("local", "staging", "production"),
+        default="local",
+        help="Target environment for fail-closed Production mutation guard",
+    )
+    parser.add_argument("--database-url", default=None, help="Explicit SQLAlchemy database URL")
+    parser.add_argument(
+        "--confirm-prod",
+        action="store_true",
+        help="Confirm Production DB write alongside AGENT_ALLOW_PROD_SEED=1",
+    )
+    args = parser.parse_args(argv)
+    db_url = (
+        resolve_target_db_url(args.target, args.database_url)
+        if (args.database_url or args.target in ("staging", "production"))
+        else os.environ.get("DATABASE_URL", "")
+    )
+    enforce_prod_mutation_guard(
+        target=args.target,
+        db_url=db_url,
+        confirm_prod=args.confirm_prod,
+        dry_run=False,
+    )
+    asyncio.run(
+        seed_rbac(
+            admin_username=args.admin_username,
+            admin_email=args.admin_email,
+            roles_only=args.roles_only,
+            db_url=db_url or None,
+            target=args.target,
+            confirm_prod=args.confirm_prod,
+        )
+    )
 
 
 if __name__ == "__main__":

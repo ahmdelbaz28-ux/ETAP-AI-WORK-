@@ -98,6 +98,7 @@ jobs:
       - name: Deploy migrations to Supabase
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           if [ -n "$SUPABASE_DB_URL" ]; then
             echo "Deploying migrations to Supabase..."
