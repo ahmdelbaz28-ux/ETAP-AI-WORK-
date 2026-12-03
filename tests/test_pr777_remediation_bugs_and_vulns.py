@@ -1255,6 +1255,135 @@ async def test_final_coverage_branches_draw_single_auth_review_assertions_and_gu
     assert str_agent() == "Sunny 25C"
 
 
+@pytest.mark.asyncio
+async def test_studies_errors_scada_project_load_and_iec104_server_error_paths():
+    """Cover api/studies helpers, api/scada project load, langwatch _send_trace, and iec104 error branches."""
+    from api import scada, shared_handlers, studies
+    from integrations import langwatch_integration
+    from scada_protocols.common.config import AdapterRole, Iec104Config
+    from scada_protocols.iec104.client import IEC104ClientAdapter
+    from scada_protocols.iec104.server import IEC104ServerAdapter
+
+    # 1. api/studies error translation and helpers
+    shared_handlers._TENANT_ACTIVE_STUDIES["t-rel"] = 1
+    with patch.object(shared_handlers, "_STUDY_SEMAPHORE", asyncio.Semaphore(0)):
+        studies._release_study_slot_sync("t-rel")
+    assert "t-rel" not in shared_handlers._TENANT_ACTIVE_STUDIES
+
+    for err_msg, code in [
+        ("AUTHENTICATION_REQUIRED", 401),
+        ("MAKER_CHECKER_VIOLATION", 403),
+        ("CAPABILITY_NOT_FOUND", 400),
+        ("SCHEMA_VALIDATION_FAILED: bad field", 400),
+        ("MISSING_REQUIRED_SYSTEM_DATA", 422),
+        ("some unhandled rejection", 422),
+    ]:
+        with pytest.raises(HTTPException) as e_rej:
+            studies._raise_for_rejected_study(SimpleNamespace(status="rejected", errors=[err_msg]))
+        assert e_rej.value.status_code == code
+
+    with pytest.raises(HTTPException) as e_unsuc:
+        studies._raise_for_unsuccessful_study(
+            SimpleNamespace(status="failed", success=False, errors=["bus_id B9 not found"])
+        )
+    assert e_unsuc.value.status_code == 422
+
+    sr = studies.StudyResult(
+        study_type="arc_flash",
+        status="completed",
+        converged=True,
+        results={},
+        data={},
+    )
+    studies._apply_arc_flash_study_disclaimer(sr, "arc_flash")
+    assert sr.disclaimer and "disclaimer" in sr.data
+
+    with pytest.raises(HTTPException) as e_miss_p:
+        studies._normalize_study_inputs(None, None)
+    assert e_miss_p.value.status_code == 422
+
+    # 2. api/scada _load_project_network_and_coordination
+    mock_db = AsyncMock()
+    proj = SimpleNamespace(system_config={"buses": [], "protection_settings": {"BAY-1": {"pickup": 100}}})
+    r_proj = MagicMock()
+    r_proj.scalar_one_or_none.return_value = proj
+    mock_db.execute.return_value = r_proj
+    cmd = scada.ControlCommandRequest(
+        device_id="CB-1",
+        project_id="proj-s1",
+        bay_id="BAY-1",
+        action_type=scada.ControlActionType.BREAKER_OPEN,
+        target_value=0,
+        reason="Test load",
+    )
+    net_d, coord_d = await scada._load_project_network_and_coordination(mock_db, cmd, "t1")
+    assert net_d and coord_d == {"pickup": 100}
+
+    r_none = MagicMock()
+    r_none.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = r_none
+    net_m, coord_m = await scada._load_project_network_and_coordination(mock_db, cmd, "t1")
+    assert net_m is None and coord_m is None
+
+    # 3. integrations/langwatch_integration _send_trace
+    lw = langwatch_integration.LangWatchTracker()
+    mock_trace = MagicMock()
+    with patch.object(lw, "_get_client", return_value=MagicMock()):
+        with patch.object(langwatch_integration, "langwatch", SimpleNamespace(trace=MagicMock(return_value=mock_trace))):
+            lw._send_trace("op", "in", "out", {"a": 1}, "gpt-4o", "agent")
+    mock_trace.update.assert_called()
+
+    # 4. iec104 client + server error paths
+    cfg = Iec104Config(
+        clients=[{"name": "err", "host": "127.0.0.1", "port": 2404}],
+        point_map=[{"ca": 1, "ioa": 1001, "element_id": "BUS1", "measurement_type": "VOLTAGE_PU", "type_id": "BAD_TYPE"}],
+    )
+    cli = IEC104ClientAdapter(cfg, role=AdapterRole.CLIENT)
+    bad_station = MagicMock()
+    bad_station.add_point.side_effect = RuntimeError("add_point boom")
+    cli._points["err"] = {}
+    cli._register_station_point(
+        SimpleNamespace(Type=SimpleNamespace(M_ME_NC_1="T_SHORT"), Point=object, Information=object, IncomingMessage=object, ResponseState=SimpleNamespace(NONE=0)),
+        bad_station,
+        "err",
+        1,
+        SimpleNamespace(ca=1, ioa=1001, type_id="M_ME_NC_1", measurement_type="VOLTAGE_PU"),
+    )
+    fail_recv_pt = MagicMock()
+    fail_recv_pt.on_receive.side_effect = RuntimeError("on_receive boom")
+    bad_station.add_point.side_effect = None
+    bad_station.add_point.return_value = fail_recv_pt
+    cli._register_station_point(
+        SimpleNamespace(Type=SimpleNamespace(M_ME_NC_1="T_SHORT"), Point=object, Information=object, IncomingMessage=object, ResponseState=SimpleNamespace(NONE=0)),
+        bad_station,
+        "err",
+        1,
+        SimpleNamespace(ca=1, ioa=1001, type_id="M_ME_NC_1", measurement_type="VOLTAGE_PU"),
+    )
+
+    srv = IEC104ServerAdapter(cfg, role=AdapterRole.SERVER, provider=lambda: {9999: 1.0, 1001: 2.0})
+    failing_pt = MagicMock()
+    failing_pt.on_before_read.side_effect = RuntimeError("before_read boom")
+    failing_pt.transmit.side_effect = RuntimeError("transmit boom")
+    srv._c104 = SimpleNamespace(
+        Type=SimpleNamespace(),
+        Cot=SimpleNamespace(SPONTANEOUS="SPONT"),
+        Quality=SimpleNamespace(Invalid=0, NonTopical=0, Overflow=0),
+    )
+    srv._server = SimpleNamespace(add_station=lambda common_address: SimpleNamespace(add_point=lambda **kw: failing_pt))
+    srv._register_station_points(
+        1,
+        [SimpleNamespace(ca=1, ioa=1001, type_id="NOPE", measurement_type="UNKNOWN")],
+    )
+    srv._c104.Type = SimpleNamespace(M_ME_NC_1="T_SHORT")
+    srv._register_station_points(
+        1,
+        [SimpleNamespace(ca=1, ioa=1001, type_id="M_ME_NC_1", measurement_type="VOLTAGE_PU")],
+    )
+    srv._transmit_snapshot()
+
+
+
 
 
 
