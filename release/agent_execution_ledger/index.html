@@ -561,6 +561,48 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#phase-2-execution-log-post-0a4bc9633-gap-closure-sonarcloud-cleanup-pr-777" class="md-nav__link">
+    <span class="md-ellipsis">
+      Phase 2 Execution Log (Post-0a4bc9633 Gap Closure &amp; SonarCloud Cleanup, PR #777)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 2 Execution Log (Post-0a4bc9633 Gap Closure &amp; SonarCloud Cleanup, PR #777)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-a-read-before-verify-confirmation-table-7-7-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      Phase A — Read-Before-Verify Confirmation Table (7 / 7 Verified)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-b-c-d-e-trackers-fixsonarcloud-cleanup-pr-777" class="md-nav__link">
+    <span class="md-ellipsis">
+      Phase B / C / D / E Trackers (fix/sonarcloud-cleanup -&gt; PR #777)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pre-staged-recovery-commands-execute-sequentially-once-quota-rotated-credentials-are-active" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pre-Staged Recovery Commands (Execute Sequentially Once Quota &amp; Rotated Credentials Are Active)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -741,6 +783,127 @@
 </tr>
 </tbody>
 </table>
+<hr />
+<h2 id="phase-2-execution-log-post-0a4bc9633-gap-closure-sonarcloud-cleanup-pr-777">Phase 2 Execution Log (Post-<code>0a4bc9633</code> Gap Closure &amp; SonarCloud Cleanup, PR #777)</h2>
+<h3 id="phase-a-read-before-verify-confirmation-table-7-7-verified">Phase A — Read-Before-Verify Confirmation Table (7 / 7 Verified)</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>Claim</th>
+<th>Inspected Target(s)</th>
+<th>Verification Status</th>
+<th>Exact Evidence / Action Taken</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>ABAC covers <code>/api/v1/import</code>, <code>GET /api/v1/providers/*</code>, <code>/api/v1/etap-gui/health</code>, <code>/api/v1/gis/status</code> + default-deny</td>
+<td><code>security/abac.py</code> (<code>L244-275</code>, <code>L914-932</code>)</td>
+<td><code>confirmed</code></td>
+<td>Exact rules present in <code>resolve_action</code>; unmapped routes return <code>"unmapped"</code> -&gt; HTTP 403 <code>UNMAPPED_ROUTE_ACCESS_DENIED</code>.</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>CSRF 403 retry race fixed (<code>csrf</code>-only retry + <code>token \|\| csrf_token</code>) &amp; covered in UI test</td>
+<td><code>ui/src/lib/api.ts</code> (<code>L92-97</code>, <code>L268-280</code>), <code>ui/src/lib/__tests__/api-study-validation.test.ts</code> (<code>L169-226</code>)</td>
+<td><code>confirmed</code></td>
+<td>Single canonical <code>api.ts</code> exists (<code>ts-service/</code> removed earlier); both CSRF and non-CSRF business-403 tests pass in Vitest.</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Staging HF staging script excludes runtime/build junk</td>
+<td><code>scripts/stage_and_push_to_staging_hf.py</code> (<code>L148-163</code>)</td>
+<td><code>confirmed</code></td>
+<td><code>_copy_ignore</code> includes <code>bin</code>, <code>obj</code>, <code>cad_bim_storage</code>, <code>etap_exports</code>, <code>skills</code>, <code>dspy_copilot</code>, <code>results</code>, <code>*.db*</code>, <code>.env*</code>, <code>__pycache__</code>.</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Staging CD workflow packages <code>UI_BUILD_FINGERPRINT</code></td>
+<td><code>.github/workflows/cd-staging.yml</code> (<code>L268</code>)</td>
+<td><code>confirmed</code></td>
+<td>Copies <code>Dockerfile .dockerignore VERSION UI_BUILD_FINGERPRINT ... stage/</code>.</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Staging deploy guard enforces authorized branch (<code>main</code>) and rejects unauthorized branches</td>
+<td><code>tests/test_hf_staging_deploy_guard.py</code> (<code>L50-85</code>), <code>scripts/stage_and_push_to_staging_hf.py</code> (<code>L61-79</code>)</td>
+<td><code>confirmed</code></td>
+<td>Allows <code>main</code> (plus legacy <code>infra/staging-environment-bootstrap</code>) and rejects arbitrary branches (<code>feature/unauthorized-branch</code>).</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Staging zero-request cloud gate verifies all 32 canonical capabilities</td>
+<td><code>tests/test_staging_cloud_gate_zero_requests.py</code> (<code>L205-229</code>)</td>
+<td><code>confirmed</code></td>
+<td><code>assert len(all_caps) == 32</code> and <code>assert transport.call_count == 0</code>.</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><code>test_remediation_regressions.py</code> covers feature-flag 403 vs <code>UNMAPPED_ROUTE_ACCESS_DENIED</code></td>
+<td><code>tests/test_remediation_regressions.py</code> (<code>L265-330</code>)</td>
+<td><code>deviation_fixed</code></td>
+<td>Previously tested <code>resolve_action()</code> only; added <code>test_abac_middleware_import_preview_returns_feature_flag_403_not_unmapped</code> exercising real <code>FastAPI</code> + <code>ABACMiddleware</code> -&gt; <code>403 Data import feature is disabled</code> without <code>UNMAPPED_ROUTE_ACCESS_DENIED</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-b-c-d-e-trackers-fixsonarcloud-cleanup-pr-777">Phase B / C / D / E Trackers (<code>fix/sonarcloud-cleanup</code> -&gt; PR #777)</h3>
+<table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Summary</th>
+<th>Status</th>
+<th>Evidence / Blocker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>B</strong> (<code>api/chat_stream.py</code>)</td>
+<td>Default LLM provider order when <code>provider</code> is omitted (<code>LLM_DEFAULT_PROVIDER</code> + Staging <code>nvidia</code> default when configured, preserving Production <code>openai</code>-first order)</td>
+<td><code>CODE_FIXED_AND_TESTED; LIVE_DEPLOY_BLOCKED_ON_CREDS_AND_QUOTA</code></td>
+<td>Updated <code>_resolve_staging_default_provider</code> &amp; <code>_default_provider_candidates</code> in <code>api/chat_stream.py</code>; documented <code>LLM_DEFAULT_PROVIDER</code> in <code>.env.example</code>; <code>tests/test_chat_stream.py</code> (<code>21 passed</code>) + <code>tests/test_llm_provider_policy.py</code> (<code>14 passed</code>). Staging Space <code>bazahmedux/AHMEDETAP</code> live <code>/version</code> remains <code>767d8446b</code> because <code>.env</code> <code>HF_TOKEN</code> is invalid (<code>Invalid user token.</code>) and CI runner quota is exhausted.</td>
+</tr>
+<tr>
+<td><strong>C</strong> (<code>scripts/*rbac*</code>)</td>
+<td>Created <code>scripts/backup_rbac_tables.py</code>, <code>scripts/rollback_rbac_seed.py</code>, <code>scripts/backfill_user_roles.py</code>, and <code>tests/test_rbac_backup_rollback.py</code></td>
+<td><code>SCRIPTS_AND_LOCAL_DRY_RUN_DONE; REMOTE_SUPABASE_BLOCKED_ON_CREDS</code></td>
+<td>SQLite dry-run cycle verified: empty (<code>0/0/0/0</code>) -&gt; <code>ensure_default_rbac</code> (<code>roles=4, permissions=96</code>) -&gt; <code>backfill_user_roles</code> (<code>user_roles=2</code>) -&gt; backup JSON (0 secrets) -&gt; rollback to <code>0/0/0/0</code> -&gt; restore back to seeded counts (<code>2 passed</code>). Fail-closed Production guard enforces <code>--confirm-prod</code> + <code>AGENT_ALLOW_PROD_SEED=1</code>. Remote Supabase (<code>guunodspzhcxpmdwwyjv</code> / <code>kuqwgxzkscqqftcrcuqe</code>) blocked because <code>STAGING_DATABASE_URL</code>/<code>PROD_DATABASE_URL</code> are unset and <code>.env</code> <code>SUPABASE_PAT</code> returns <code>401 Unauthorized</code>.</td>
+</tr>
+<tr>
+<td><strong>D1</strong> (Sonar Scanner Config &amp; Gate)</td>
+<td>Expanded <code>sonar.sources</code> in <code>sonar-project.properties</code> &amp; <code>.sonarcloud.properties</code> to include <code>scada,scada_protocols,guards,integrations,digital_twin,copilot,etap_integration,gis_validation*,ai_context_engine</code>; kept <code>**/assets/javascripts/lunr/**</code> exclusion; hardened <code>.github/workflows/sonarcloud-pr.yml</code> against silent skips when <code>autoscanEnabled=false</code></td>
+<td><code>CONFIG_DONE; REMOTE_SCAN_BLOCKED_ON_TOKEN_AND_RUNNER</code></td>
+<td><code>scripts/check_workflows_meta.py</code> PASS (<code>53</code> workflows). <code>.env</code> <code>SONAR_TOKEN</code> returns <code>{"valid":false}</code>, <code>navigation/component</code> shows <code>autoscanEnabled=false, analysisDate=2026-09-17</code>, and PR #777 <code>SonarCloud PR Analysis</code> job (<code>46834999171</code>) failed before steps (<code>runnerId=null, stepsCount=0</code>).</td>
+</tr>
+<tr>
+<td><strong>D2</strong> (SonarCloud 586 -&gt; 0 Code Cleanup)</td>
+<td>Remediated all actionable smells across Python, UI TypeScript/React, Shell, and Docker; updated <code>ui-dist/</code> &amp; <code>UI_BUILD_FINGERPRINT</code> (<code>754b639ed...</code>); wrote 586-item <code>FIX_LOG.md</code></td>
+<td><code>CODE_AND_AUDIT_LOG_DONE; REMOTE_CONVERGENCE_BLOCKED_ON_SCAN</code></td>
+<td>Commits <code>0114ecf0c</code>..<code>94d23838d</code> on <code>fix/sonarcloud-cleanup</code> (<code>FIX_LOG.md</code>: <code>131</code> fixed + <code>455</code> <code>skipped:false-positive</code>). Pending CI runner + valid <code>SONAR_TOKEN</code> re-scan.</td>
+</tr>
+<tr>
+<td><strong>E</strong> (Release Gate -&gt; Prod CD -&gt; W-05 -&gt; <code>v2.4.2-rc1</code> -&gt; W-13/W-14)</td>
+<td>Pre-staged ordered release runbook (<code>#773</code> Zod v4 remains deferred)</td>
+<td><code>BLOCKED_ON_HOSTED_CI_QUOTA</code></td>
+<td>Re-checked <code>2026-12-02</code> on PR #777: all 8 GitHub Actions workflows failed in <code>7-16s</code> with <code>runnerId=null, stepsCount=0</code>. Production remains safely preserved at <code>91b5480fd</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pre-staged-recovery-commands-execute-sequentially-once-quota-rotated-credentials-are-active">Pre-Staged Recovery Commands (Execute Sequentially Once Quota &amp; Rotated Credentials Are Active)</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># 1. Verify GitHub Actions runner availability &amp; run SonarCloud scan (Phase D1+D2)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>sonarcloud-pr.yml<span class="w"> </span>--ref<span class="w"> </span>main
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># 2. Backup + Seed + Backfill Staging RBAC (dry-run &amp; verify counts)</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/backup_rbac_tables.py<span class="w"> </span>--target<span class="w"> </span>staging
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/seed_rbac.py
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/backfill_user_roles.py<span class="w"> </span>--target<span class="w"> </span>staging<span class="w"> </span>--dry-run
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/backfill_user_roles.py<span class="w"> </span>--target<span class="w"> </span>staging
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># 3. Release Gate on main -&gt; Production RBAC (backup -&gt; seed -&gt; backfill -&gt; verify) -&gt; Prod CD -&gt; W-05 -&gt; v2.4.2-rc1 -&gt; W-13/W-14</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>release-gate.yml<span class="w"> </span>--ref<span class="w"> </span>main
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="nv">AGENT_ALLOW_PROD_SEED</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/backup_rbac_tables.py<span class="w"> </span>--target<span class="w"> </span>production
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="c1"># (After Release Gate green &amp; Prod CD /version &gt; 91b5480fd): run seed_rbac.py + backfill_user_roles.py --target production --confirm-prod, promote W-05 flags, mint v2.4.2-rc1, verify gitleaks &amp; non-deferred Dependabot merges (excluding #773 Zod v4).</span>
+</code></pre></div>
 
 
 
