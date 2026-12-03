@@ -319,21 +319,35 @@ class EngineeringServiceUser(AuthenticatedUser):
         )
 
     @task(3)
-    def run_arc_flash(self):
-        """Execute an arc flash study."""
+    def run_protection_coordination(self):
+        """Execute a production protection coordination study."""
         self.client.post(
             "/api/v1/studies/run",
             json={
-                "study_type": "arc_flash",
+                "study_type": "protection_coordination",
+                "system": SAMPLE_SYSTEM,
                 "parameters": {
-                    "voltage_kv": 13.8,
-                    "bolted_fault_current_ka": 20.0,
-                    "arc_duration_sec": 0.5,
-                    "working_distance_mm": 610,
+                    "upstream_relay_id": 1,
+                    "downstream_relay_id": 2,
+                    "fault_currents": [2.0, 5.0, 10.0],
+                    "relays_config": {
+                        "upstream": {
+                            "name": "Relay_1",
+                            "tms": 0.5,
+                            "pickup_current_a": 100.0,
+                            "curve_type": "standard_inverse",
+                        },
+                        "downstream": {
+                            "name": "Relay_2",
+                            "tms": 0.2,
+                            "pickup_current_a": 50.0,
+                            "curve_type": "standard_inverse",
+                        },
+                    },
                 },
             },
             headers=self._get_auth_headers(),
-            name="POST /api/v1/studies/run [arc_flash]",
+            name="POST /api/v1/studies/run [protection_coordination]",
         )
 
     # NOSONAR S2245: load-test PRNG (non-crypto); actual _LOAD_RNG.choice() below already has NOSONAR

@@ -95,6 +95,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
+      POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
       ENV: testing
@@ -192,6 +193,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
+      POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
       ENV: testing

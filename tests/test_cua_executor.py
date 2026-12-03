@@ -506,3 +506,119 @@ def test_skills_md_documents_cua_loop():
     assert "pyautogui" in content
     assert "screenshot" in content.lower()
     assert "failsafe" in content.lower()
+
+
+def test_cua_executors_forward_security_and_scope_kwargs(monkeypatch, tmp_path):
+    """Desktop and browser CUA executors must forward all BaseCUAExecutor kwargs."""
+    import inspect
+    from types import SimpleNamespace
+
+    import agents.browser_cua_executor as browser_mod
+    from agents.browser_cua_executor import BrowserCUAExecutor
+    from agents.cua_base_executor import BaseCUAExecutor, CUAExecutionResult
+    from agents.cua_executor import CUAExecutor
+
+    expected_params = {
+        "tenant_id",
+        "allowed_tools",
+        "bounds",
+        "allow_unverified",
+        "single_operator_mode",
+        "user_id",
+        "session_id",
+    }
+    for cls in (BaseCUAExecutor, CUAExecutor, BrowserCUAExecutor):
+        assert expected_params.issubset(set(inspect.signature(cls.execute_loop).parameters))
+
+    captured: list[dict] = []
+
+    def fake_base_execute_loop(self, objective, **kwargs):
+        captured.append({"cls": type(self).__name__, "objective": objective, **kwargs})
+        return CUAExecutionResult(success=True, final_summary=objective)
+
+    monkeypatch.setattr(BaseCUAExecutor, "execute_loop", fake_base_execute_loop)
+    monkeypatch.setattr("integrations.gemini_vision.gemini_vision.enabled", True, raising=False)
+
+    desktop = CUAExecutor(audit_dir=str(tmp_path / "desktop"))
+    monkeypatch.setattr(desktop, "check_dependencies", lambda: {"all_available": True})
+    monkeypatch.setattr("sys.platform", "win32")
+    desktop._pyautogui = SimpleNamespace(FAILSAFE=True)
+
+    desktop_res = desktop.execute_loop(
+        objective="desktop forward test",
+        max_steps=4,
+        require_confirmation=True,
+        context="ctx",
+        mode="control",
+        tenant_id="tenant-a",
+        allowed_tools=["click"],
+        bounds=(0, 0, 100, 100),
+        allow_unverified=True,
+        single_operator_mode=False,
+        user_id="user-1",
+        session_id="sess-1",
+    )
+    assert desktop_res.success is True
+
+    class DummyPage:
+        def set_default_timeout(self, _timeout):
+            pass
+
+        def route(self, *_args, **_kw):
+            pass
+
+        def goto(self, _url, **_kw):
+            pass
+
+        def wait_for_timeout(self, _ms):
+            pass
+
+    class DummyBrowser:
+        def new_page(self, **_kw):
+            return DummyPage()
+
+        def close(self):
+            pass
+
+    class DummyPW:
+        def __enter__(self):
+            return SimpleNamespace(chromium=SimpleNamespace(launch=lambda **_kw: DummyBrowser()))
+
+        def __exit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(browser_mod, "_import_playwright", lambda: (lambda: DummyPW(), None))
+    browser = BrowserCUAExecutor(audit_dir=str(tmp_path / "browser"))
+    monkeypatch.setattr(browser, "check_dependencies", lambda: {"all_available": True})
+
+    browser_res = browser.execute_loop(
+        objective="browser forward test",
+        start_url=None,
+        max_steps=5,
+        require_confirmation=False,
+        context="ctx-b",
+        mode="observe",
+        tenant_id="tenant-b",
+        allowed_tools=["navigate"],
+        bounds={"x": 0, "y": 0, "width": 50, "height": 50},
+        allow_unverified=False,
+        single_operator_mode=True,
+        user_id="user-2",
+        session_id="sess-2",
+    )
+    assert browser_res.success is True
+    assert len(captured) == 2
+    assert captured[0]["tenant_id"] == "tenant-a"
+    assert captured[0]["allowed_tools"] == ["click"]
+    assert captured[0]["bounds"] == (0, 0, 100, 100)
+    assert captured[0]["allow_unverified"] is True
+    assert captured[0]["single_operator_mode"] is False
+    assert captured[0]["user_id"] == "user-1"
+    assert captured[0]["session_id"] == "sess-1"
+    assert captured[1]["tenant_id"] == "tenant-b"
+    assert captured[1]["allowed_tools"] == ["navigate"]
+    assert captured[1]["bounds"] == {"x": 0, "y": 0, "width": 50, "height": 50}
+    assert captured[1]["allow_unverified"] is False
+    assert captured[1]["single_operator_mode"] is True
+    assert captured[1]["user_id"] == "user-2"
+    assert captured[1]["session_id"] == "sess-2"

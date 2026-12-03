@@ -160,9 +160,9 @@ function createWindow() {
 
   // Load the app
   if (isDev) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+    void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
+    void mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   }
 
   createMenu();
@@ -357,13 +357,15 @@ function createTray() {
 }
 
 // ─── App Lifecycle ──────────────────────────────────────────────────
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   createWindow();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
     else mainWindow?.show();
   });
+}).catch((err) => {
+  console.error("Failed to initialize Electron app:", err);
 });
 
 app.on("window-all-closed", () => {

@@ -529,7 +529,7 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
                         icon={LogOut}
                         onClick={() => {
                           setMoreMenuOpen(false);
-                          logout();
+                          void logout();
                         }}
                         className="w-full min-h-[44px] justify-start"
                         data-testid="chat-logout-btn"

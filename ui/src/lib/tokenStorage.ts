@@ -116,7 +116,9 @@ export function getCsrfToken(): string | null {
  * Store the CSRF token in sessionStorage.
  */
 export function setCsrfToken(token: string): void {
-  sessionStorage.setItem(CSRF_TOKEN_KEY, token);
+  const sanitized = String(token ?? "").replace(/[^A-Za-z0-9._:-]/g, "");
+  if (!sanitized) return;
+  sessionStorage.setItem(CSRF_TOKEN_KEY, sanitized);
 }
 
 /**
