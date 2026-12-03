@@ -652,3 +652,238 @@ def test_agent_executor_and_scada_helper_functions():
     assert exc_net.value.status_code == 422
 
 
+@pytest.mark.asyncio
+async def test_auth_mfa_challenge_login_and_issue_tokens_branches():
+    """Cover _issue_login_tokens_response and _complete_mfa_challenge_login paths."""
+    from api.auth import (
+        LoginRequest,
+        MfaService,
+        _complete_mfa_challenge_login,
+        _issue_login_tokens_response,
+    )
+
+    mock_db = AsyncMock()
+    user_obj = SimpleNamespace(
+        id="usr-mfa-1",
+        role="engineer",
+        tenant_id="tenant-mfa",
+        is_active=True,
+        account_status="active",
+        last_login=None,
+    )
+
+    with patch("api.auth._reset_rate_limit", new=AsyncMock()):
+        tok_resp = await _issue_login_tokens_response(user_obj, "mfa_user", mock_db)
+    assert tok_resp.access_token and tok_resp.refresh_token and tok_resp.mfa_required is False
+
+    bad_req = LoginRequest(username="mfa_user", password="x", mfa_challenge_token="bad-chal")
+    with patch.object(MfaService, "verify_challenge", return_value=None):
+        with pytest.raises(HTTPException) as exc1:
+            await _complete_mfa_challenge_login(bad_req, mock_db)
+    assert exc1.value.status_code == 401
+
+    none_res = MagicMock()
+    none_res.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = none_res
+    with patch.object(MfaService, "verify_challenge", return_value="missing-id"):
+        with pytest.raises(HTTPException) as exc2:
+            await _complete_mfa_challenge_login(bad_req, mock_db)
+    assert exc2.value.status_code == 401
+
+    inactive_user = SimpleNamespace(id="usr-inact", is_active=False, account_status="active")
+    inact_res = MagicMock()
+    inact_res.scalar_one_or_none.return_value = inactive_user
+    mock_db.execute.return_value = inact_res
+    with patch.object(MfaService, "verify_challenge", return_value="usr-inact"):
+        with pytest.raises(HTTPException) as exc3:
+            await _complete_mfa_challenge_login(bad_req, mock_db)
+    assert exc3.value.status_code == 401
+
+    ok_res = MagicMock()
+    ok_res.scalar_one_or_none.return_value = user_obj
+    mock_db.execute.return_value = ok_res
+    mock_login_resp = MagicMock(access_token="acc", refresh_token="ref", mfa_required=False)
+    with patch.object(MfaService, "verify_challenge", return_value="usr-mfa-1"):
+        with patch.object(
+            MfaService, "verify_and_issue_tokens", new=AsyncMock(return_value=mock_login_resp)
+        ):
+            with patch("api.auth._blacklist_token", new=AsyncMock()):
+                out = await _complete_mfa_challenge_login(bad_req, mock_db)
+    assert out.access_token == "acc"
+
+
+@pytest.mark.asyncio
+async def test_agent_executor_gates_and_studies_slot_edge_paths():
+    """Cover _enforce_submit_plan_gates, _acquire_bounded_study_slot cancellation, _decrement_tenant_active_study."""
+    from api import shared_handlers, studies
+    from api.agent_executor import ToolPlan, _enforce_submit_plan_gates
+
+    plan = ToolPlan(tool="powershell", args={}, session_id="sess-gates")
+    default_user = SimpleNamespace(user_id="u1", tenant_id="default", role="engineer")
+    with pytest.raises(HTTPException) as e_ten:
+        await _enforce_submit_plan_gates(plan, "powershell", "powershell", {}, {}, None, default_user)
+    assert e_ten.value.status_code == 403
+
+    valid_user = SimpleNamespace(user_id="u1", tenant_id="tenant-real", role="engineer")
+    with patch("api.agent_executor._emit", new=AsyncMock()):
+        with pytest.raises(HTTPException) as e_deny:
+            await _enforce_submit_plan_gates(
+                plan, "powershell", "powershell", {"deny_in_agent_exec": True}, {}, None, valid_user
+            )
+    assert e_deny.value.status_code == 403
+
+    viewer_user = SimpleNamespace(user_id="u2", tenant_id="tenant-real", role="viewer")
+    cad_plan = ToolPlan(tool="cad_bim_export", args={}, session_id="sess-cad")
+    with pytest.raises(HTTPException) as e_cad:
+        await _enforce_submit_plan_gates(
+            cad_plan, "cad_bim_export", "cad_bim_export", {}, {}, None, viewer_user
+        )
+    assert e_cad.value.status_code == 403
+
+    with patch("api.agent_executor._emit", new=AsyncMock()):
+        with patch("api.agent_executor._source_enforcement_required", return_value=True):
+            with pytest.raises(HTTPException) as e_src:
+                await _enforce_submit_plan_gates(
+                    ToolPlan(tool="load_flow", args={}, session_id="sess-src"),
+                    "load_flow",
+                    "load_flow",
+                    {},
+                    {},
+                    None,
+                    valid_user,
+                )
+    assert e_src.value.status_code == 422
+
+    class _CancelSem:
+        async def acquire(self):
+            raise asyncio.CancelledError
+
+    with patch.object(shared_handlers, "_STUDY_SEMAPHORE", _CancelSem()):
+        with pytest.raises(asyncio.CancelledError):
+            await studies._acquire_bounded_study_slot("tenant-cancel-test", "load_flow\nfake")
+
+
+@pytest.mark.asyncio
+async def test_etap_draw_verify_full_network_draw_paths():
+    """Cover _verify_full_network_draw baseline missing and passed branches."""
+    from api.etap_draw import _verify_full_network_draw
+    from etap_integration.post_draw_verifier import NetworkVerificationResult
+
+    mock_db = AsyncMock()
+    none_res = MagicMock()
+    none_res.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = none_res
+    action = SimpleNamespace(id="act-1", status="pending", args={"project_id": "proj-missing"})
+    user = SimpleNamespace(user_id="adm-1", tenant_id="t1")
+
+    with patch("api.etap_draw.record_approval_event"):
+        missing_out = await _verify_full_network_draw(mock_db, action, user, 2, 2)
+    assert missing_out["success"] is False
+    assert action.status == "failed"
+
+    proj_obj = SimpleNamespace(id="proj-ok", system_config={"buses": [{"id": 1}]})
+    ok_res = MagicMock()
+    ok_res.scalar_one_or_none.return_value = proj_obj
+    mock_db.execute.return_value = ok_res
+    action_ok = SimpleNamespace(id="act-2", status="pending", args={"project_id": "proj-ok"})
+    pass_verif = NetworkVerificationResult(passed=True, status="verified")
+    with patch(
+        "api.etap_draw.dispatch_load_flow_verification",
+        new=AsyncMock(return_value=pass_verif),
+    ):
+        ok_out = await _verify_full_network_draw(mock_db, action_ok, user, 2, 2)
+    assert ok_out["success"] is True
+    assert action_ok.status == "completed"
+
+
+def test_scada_protocols_iec104_and_modbus_lifecycle_branches():
+    """Cover start/stop lifecycle branches on IEC104 and ModbusServerAdapter._cancel_loop_tasks."""
+    import sys
+    from types import SimpleNamespace
+
+    from scada_protocols.common.config import AdapterRole, Iec104Config, ModbusConfig
+    from scada_protocols.iec104.client import IEC104ClientAdapter
+    from scada_protocols.iec104.server import IEC104ServerAdapter
+    from scada_protocols.modbus.server import ModbusServerAdapter
+
+    class _DummyThreadSafeConn:
+        is_connected = False
+
+        def add_station(self, common_address: int):
+            return SimpleNamespace(
+                add_point=lambda **kw: SimpleNamespace(
+                    on_receive=lambda **k: None,
+                    on_before_read=lambda **k: None,
+                    transmit=lambda **k: None,
+                )
+            )
+
+    class _DummyC104Client:
+        def __init__(self, **kw):
+            pass
+
+        def add_connection(self, **kw):
+            return _DummyThreadSafeConn()
+
+        def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+    class _DummyC104Server:
+        def __init__(self, **kw):
+            pass
+
+        def add_station(self, common_address: int):
+            return SimpleNamespace(
+                add_point=lambda **kw: SimpleNamespace(on_before_read=lambda **k: None, transmit=lambda **k: None)
+            )
+
+        def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+    fake_c104 = SimpleNamespace(
+        Client=_DummyC104Client,
+        Server=_DummyC104Server,
+        Init=SimpleNamespace(ALL="ALL"),
+        Type=SimpleNamespace(M_ME_NC_1="T_SHORT", M_SP_NA_1="T_SINGLE"),
+        Cot=SimpleNamespace(SPONTANEOUS="SPONT"),
+        Quality=SimpleNamespace(Invalid=0, NonTopical=0, Overflow=0),
+        Point=object,
+        Information=object,
+        IncomingMessage=object,
+        ResponseState=SimpleNamespace(NONE=0),
+    )
+
+    cfg = Iec104Config(
+        clients=[{"name": "rtu1", "host": "127.0.0.1", "port": 2404}],
+        point_map=[{"ca": 1, "ioa": 1001, "element_id": "BUS1", "measurement_type": "VOLTAGE_PU", "type_id": "M_ME_NC_1"}],
+    )
+    with patch.dict(sys.modules, {"c104": fake_c104}):
+        cli = IEC104ClientAdapter(cfg, role=AdapterRole.CLIENT)
+        cli.start_client()
+        cli.stop_client()
+
+        srv = IEC104ServerAdapter(cfg, role=AdapterRole.SERVER, provider=lambda: {1001: 1.0})
+        srv.start_server()
+        srv.stop_server()
+
+    modbus = ModbusServerAdapter(ModbusConfig(server_host="127.0.0.1", server_port=0), role=AdapterRole.SERVER)
+    loop = asyncio.new_event_loop()
+    try:
+        coro = asyncio.sleep(10)
+        task = loop.create_task(coro)
+        modbus._refresh_task = task
+        modbus._cancel_loop_tasks(loop)
+        loop.run_until_complete(asyncio.gather(task, return_exceptions=True))
+    finally:
+        loop.close()
+    # Closed loop early return
+    modbus._cancel_loop_tasks(loop)
+
+
+
