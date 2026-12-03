@@ -12,6 +12,33 @@ class LoadFlowIssue:
     details: dict[str, object]
 
 
+def _init_node_voltage(nid: str) -> float:
+    """Compute a deterministic initial voltage within [0.9, 1.0] pu from node id."""
+    h = 0
+    for ch in nid:
+        h = (h * 17 + ord(ch)) & 0xFFFFFFFF
+    return 0.9 + (h % 2000) / 20000.0
+
+
+def _propagate_component_voltages(
+    model: ElectricalModel, start_nid: str, volt: dict[str, float]
+) -> None:
+    """Propagate simplified resistive voltage drops across a connected component via BFS."""
+    volt[start_nid] = _init_node_voltage(start_nid)
+    frontier: list[str] = [start_nid]
+    while frontier:
+        cur = frontier.pop(0)
+        cur_v = volt[cur]
+        for e in model.edges.values():
+            if e.from_node != cur and e.to_node != cur:
+                continue
+            nb = e.to_node if e.from_node == cur else e.from_node
+            if nb not in volt:
+                drop_pu = min(0.2, e.impedance_ohm / 50.0)
+                volt[nb] = max(0.0, cur_v - drop_pu)
+                frontier.append(nb)
+
+
 def _compute_deterministic_voltages(model: ElectricalModel) -> dict[str, float]:
     """
     Simplified deterministic "voltage propagation" model:
@@ -22,36 +49,10 @@ def _compute_deterministic_voltages(model: ElectricalModel) -> dict[str, float]:
     if not model.nodes:
         return {}
 
-    def init_voltage(nid: str) -> float:
-        # keep within [0.9, 1.1] pu
-        h = 0
-        for ch in nid:
-            h = (h * 17 + ord(ch)) & 0xFFFFFFFF
-        pu = 0.9 + (h % 2000) / 20000.0  # 0.9..1.0
-        return pu
-
-    # BFS from each node (graph may be disconnected). For each node, compute best-effort.
     volt: dict[str, float] = {}
     for nid in model.nodes:
-        if nid in volt:
-            continue
-        volt[nid] = init_voltage(nid)
-
-        frontier: list[str] = [nid]
-        while frontier:
-            cur = frontier.pop(0)
-            cur_v = volt[cur]
-            # find neighboring edges
-            for e in model.edges.values():
-                if e.from_node != cur and e.to_node != cur:
-                    continue
-                nb = e.to_node if e.from_node == cur else e.from_node
-                if nb not in volt:
-                    # voltage drop proportional to impedance
-                    drop_pu = min(0.2, e.impedance_ohm / 50.0)  # bounded
-                    volt[nb] = max(0.0, cur_v - drop_pu)
-                    frontier.append(nb)
-
+        if nid not in volt:
+            _propagate_component_voltages(model, nid, volt)
     return volt
 
 

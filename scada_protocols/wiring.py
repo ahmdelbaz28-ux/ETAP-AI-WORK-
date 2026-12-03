@@ -160,7 +160,7 @@ def wire_into_app(
         # Fallback: add_event_handler (backward compatible without deprecated @app.on_event).
         logger.debug("falling back to add_event_handler shutdown: %s", exc)
 
-        async def _shutdown_scada_protocols() -> None:  # noqa: S7503
+        def _shutdown_scada_protocols() -> None:
             if _WIRED_MANAGER is not None and _WIRED_MANAGER.is_started():
                 logger.info("Stopping SCADA protocols on app shutdown")
                 _WIRED_MANAGER.stop()

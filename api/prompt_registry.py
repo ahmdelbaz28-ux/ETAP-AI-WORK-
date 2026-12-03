@@ -250,6 +250,45 @@ class PromptRegistry:
             logger.info("Promoted prompt version %s to active", version_id)
             return True
 
+    def _build_handle_tradeoff_report(
+        self, vids: List[str], ttl: float, now: float
+    ) -> Dict[str, Any]:
+        version_reports: List[Dict[str, Any]] = []
+        baseline_tokens: Optional[float] = None
+
+        for idx, vid in enumerate(vids):
+            ver = self._versions.get(vid)
+            if not ver:
+                continue
+            metrics = self._metrics.get(vid, PromptMetrics(version_id=vid))
+            avg_tok = metrics.avg_tokens
+            if idx == 0 and avg_tok > 0:
+                baseline_tokens = avg_tok
+
+            token_savings_pct = 0.0
+            if baseline_tokens and baseline_tokens > 0 and avg_tok > 0:
+                token_savings_pct = round(
+                    ((baseline_tokens - avg_tok) / baseline_tokens) * 100.0, 2
+                )
+
+            is_stale = ttl > 0 and (now - ver.created_at) > ttl
+            version_reports.append(
+                {
+                    "version_id": vid,
+                    "is_active": ver.is_active,
+                    "temperature": ver.temperature,
+                    "created_at": ver.created_at,
+                    "is_stale": is_stale,
+                    "metrics": metrics.to_dict(),
+                    "token_savings_pct": token_savings_pct,
+                }
+            )
+
+        return {
+            "total_versions": len(version_reports),
+            "versions": version_reports,
+        }
+
     def get_tradeoff_report(
         self,
         agent_handle: Optional[str] = None,
@@ -268,49 +307,10 @@ class PromptRegistry:
                 else list(self._agent_versions.keys())
             )
             report: Dict[str, Any] = {}
-
             for handle in handles:
                 vids = self._agent_versions.get(handle, [])
-                if not vids:
-                    continue
-
-                version_reports: List[Dict[str, Any]] = []
-                baseline_tokens: Optional[float] = None
-
-                for idx, vid in enumerate(vids):
-                    ver = self._versions.get(vid)
-                    metrics = self._metrics.get(vid, PromptMetrics(version_id=vid))
-                    if not ver:
-                        continue
-
-                    avg_tok = metrics.avg_tokens
-                    if idx == 0 and avg_tok > 0:
-                        baseline_tokens = avg_tok
-
-                    token_savings_pct = 0.0
-                    if baseline_tokens and baseline_tokens > 0 and avg_tok > 0:
-                        token_savings_pct = round(
-                            ((baseline_tokens - avg_tok) / baseline_tokens) * 100.0, 2
-                        )
-
-                    is_stale = (now - ver.created_at) > ttl if ttl > 0 else False
-                    version_reports.append(
-                        {
-                            "version_id": vid,
-                            "is_active": ver.is_active,
-                            "temperature": ver.temperature,
-                            "created_at": ver.created_at,
-                            "is_stale": is_stale,
-                            "metrics": metrics.to_dict(),
-                            "token_savings_pct": token_savings_pct,
-                        }
-                    )
-
-                report[handle] = {
-                    "total_versions": len(version_reports),
-                    "versions": version_reports,
-                }
-
+                if vids:
+                    report[handle] = self._build_handle_tradeoff_report(vids, ttl, now)
             return report
 
     def clear(self) -> None:

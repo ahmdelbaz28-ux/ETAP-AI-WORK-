@@ -45,6 +45,7 @@ import contextlib
 import contextvars
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -350,6 +351,40 @@ def _stored_provider_config(
     )
 
 
+def _resolve_staging_default_provider(model: Optional[str]) -> str:
+    """Return Staging default provider preference without changing Production order."""
+    try:
+        from api.environment import is_staging_environment
+    except Exception:
+        return ""
+    if not is_staging_environment():
+        return ""
+    staging_pref = os.environ.get("STAGING_LLM_PROVIDER", "").strip().lower()
+    if staging_pref and staging_pref in CHAT_PROVIDER_IDS:
+        return staging_pref
+    return "nvidia" if _env_provider_config("nvidia", model) is not None else ""
+
+
+def _default_provider_candidates(model: Optional[str]) -> tuple[str, ...]:
+    """Return ordered default provider IDs when caller omits ``provider``.
+
+    Production and dev/test preserve ``SUPPORTED_PROVIDERS`` (``openai`` first).
+    Honours ``LLM_DEFAULT_PROVIDER`` (or ``STAGING_LLM_PROVIDER`` / ``nvidia``
+    in Staging when configured) cleanly before falling back to ``SUPPORTED_PROVIDERS``.
+    """
+    override = (
+        os.environ.get("LLM_DEFAULT_PROVIDER", "").strip().lower()
+        or _resolve_staging_default_provider(model)
+    )
+    if (
+        override
+        and override in CHAT_PROVIDER_IDS
+        and _env_provider_config(override, model) is not None
+    ):
+        return (override, *(pid for pid in SUPPORTED_PROVIDERS if pid != override))
+    return SUPPORTED_PROVIDERS
+
+
 def resolve_provider_config(
     provider: Optional[str],
     model: Optional[str],
@@ -361,7 +396,8 @@ def resolve_provider_config(
     """Build the provider config from SERVER-SIDE environment or authorized BYOK header.
 
     Resolution order per provider:
-      1. server environment key (providers on the ``chat_stream`` surface),
+      1. server environment key (providers on the ``chat_stream`` surface, or
+         configured ``LLM_DEFAULT_PROVIDER`` / Staging ``nvidia`` default),
       2. the encrypted BYOK key store (providers on the ``byok`` surface —
          including the generic OpenAI/Anthropic compatible custom endpoints),
       3. an authorized client BYOK key header (``X-User-LLM-Key``) combined
@@ -370,7 +406,7 @@ def resolve_provider_config(
     Raises 503 when no provider can be configured.
     """
     effective_provider = (provider or user_provider or "").strip().lower() or None
-    candidates = (effective_provider,) if effective_provider else SUPPORTED_PROVIDERS
+    candidates = (effective_provider,) if effective_provider else _default_provider_candidates(model)
     chosen: Optional[ProviderConfig] = None
     missing: List[str] = []
     reasons: dict[str, str] = {}
@@ -1410,7 +1446,7 @@ async def _study_intent_event_stream(
                     if (
                         cached is not None
                         and cached.cache_key == expected_cache_key
-                        and float(cached.similarity) == 1.0
+                        and math.isclose(float(cached.similarity), 1.0, rel_tol=1e-9, abs_tol=1e-9)
                         and (time.time() - cached.cached_at) <= cache_ttl
                         and isinstance(cached.result, dict)
                     ):

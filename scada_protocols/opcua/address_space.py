@@ -144,6 +144,40 @@ def build_plan_from_node_map(
     return plan
 
 
+def _build_element_folder(
+    elements: List[Any],
+    *,
+    id_attrs: tuple[str, str],
+    measurements: List[tuple[str, str, str, str]],
+    browse_name: str,
+    node_id_hint: str,
+    description: str,
+    hint_prefix: str,
+) -> UAFolder:
+    """Create a UAFolder populated with measurement variables for a collection of elements."""
+    folder = UAFolder(
+        browse_name=browse_name,
+        node_id_hint=node_id_hint,
+        description=description,
+    )
+    primary_attr, fallback_attr = id_attrs
+    for elem in elements:
+        elem_id = str(getattr(elem, primary_attr, getattr(elem, fallback_attr, "")))
+        for bn, mtype, unit, desc in measurements:
+            folder.variables.append(
+                UAVariable(
+                    browse_name=f"{elem_id}.{bn}",
+                    node_id_hint=_safe_node_id_hint(hint_prefix, f"{elem_id}.{bn}"),
+                    measurement_type=mtype,
+                    element_id=elem_id,
+                    initial_value=0.0,
+                    unit=unit,
+                    description=f"{bn} of {elem_id} — {desc}",
+                )
+            )
+    return folder
+
+
 def build_plan_from_system(
     system: Any,
     namespace: int = 3,
@@ -155,102 +189,42 @@ def build_plan_from_system(
     model and exposes one variable per bus/line/transformer measurement.
     """
     plan = AddressSpacePlan(namespace=namespace)
-
-    # Buses
-    buses = list(getattr(system, "buses", []) or [])
-    if buses:
-        folder = UAFolder(
-            browse_name="Buses",
-            node_id_hint="Folder.Buses",
-            description="Per-bus measurements",
-        )
-        for bus in buses:
-            bus_id = str(getattr(bus, "bus_id", getattr(bus, "id", "")))
-            for bn, mtype, unit, desc in _BUS_MEASUREMENTS:
-                folder.variables.append(
-                    UAVariable(
-                        browse_name=f"{bus_id}.{bn}",
-                        node_id_hint=_safe_node_id_hint("Bus", f"{bus_id}.{bn}"),
-                        measurement_type=mtype,
-                        element_id=bus_id,
-                        initial_value=0.0,
-                        unit=unit,
-                        description=f"{bn} of {bus_id} — {desc}",
-                    )
+    specs = (
+        ("buses", ("bus_id", "id"), _BUS_MEASUREMENTS, "Buses", "Folder.Buses", "Per-bus measurements", "Bus"),
+        ("lines", ("line_id", "id"), _LINE_MEASUREMENTS, "Lines", "Folder.Lines", "Per-line measurements", "Line"),
+        (
+            "transformers",
+            ("transformer_id", "id"),
+            _TRANSFORMER_MEASUREMENTS,
+            "Transformers",
+            "Folder.Transformers",
+            "Per-transformer measurements",
+            "Tx",
+        ),
+        (
+            "switches",
+            ("device_id", "id"),
+            _SWITCH_MEASUREMENTS,
+            "Switches",
+            "Folder.Switches",
+            "Per-switch status",
+            "Sw",
+        ),
+    )
+    for attr_name, id_attrs, meas, browse_name, folder_hint, desc, prefix in specs:
+        items = list(getattr(system, attr_name, []) or [])
+        if items:
+            plan.folders.append(
+                _build_element_folder(
+                    items,
+                    id_attrs=id_attrs,
+                    measurements=meas,
+                    browse_name=browse_name,
+                    node_id_hint=folder_hint,
+                    description=desc,
+                    hint_prefix=prefix,
                 )
-        plan.folders.append(folder)
-
-    # Lines
-    lines = list(getattr(system, "lines", []) or [])
-    if lines:
-        folder = UAFolder(
-            browse_name="Lines",
-            node_id_hint="Folder.Lines",
-            description="Per-line measurements",
-        )
-        for line in lines:
-            line_id = str(getattr(line, "line_id", getattr(line, "id", "")))
-            for bn, mtype, unit, desc in _LINE_MEASUREMENTS:
-                folder.variables.append(
-                    UAVariable(
-                        browse_name=f"{line_id}.{bn}",
-                        node_id_hint=_safe_node_id_hint("Line", f"{line_id}.{bn}"),
-                        measurement_type=mtype,
-                        element_id=line_id,
-                        initial_value=0.0,
-                        unit=unit,
-                        description=f"{bn} of {line_id} — {desc}",
-                    )
-                )
-        plan.folders.append(folder)
-
-    # Transformers
-    transformers = list(getattr(system, "transformers", []) or [])
-    if transformers:
-        folder = UAFolder(
-            browse_name="Transformers",
-            node_id_hint="Folder.Transformers",
-            description="Per-transformer measurements",
-        )
-        for tx in transformers:
-            tx_id = str(getattr(tx, "transformer_id", getattr(tx, "id", "")))
-            for bn, mtype, unit, desc in _TRANSFORMER_MEASUREMENTS:
-                folder.variables.append(
-                    UAVariable(
-                        browse_name=f"{tx_id}.{bn}",
-                        node_id_hint=_safe_node_id_hint("Tx", f"{tx_id}.{bn}"),
-                        measurement_type=mtype,
-                        element_id=tx_id,
-                        initial_value=0.0,
-                        unit=unit,
-                        description=f"{bn} of {tx_id} — {desc}",
-                    )
-                )
-        plan.folders.append(folder)
-
-    # Switches
-    switches = list(getattr(system, "switches", []) or [])
-    if switches:
-        folder = UAFolder(
-            browse_name="Switches",
-            node_id_hint="Folder.Switches",
-            description="Per-switch status",
-        )
-        for sw in switches:
-            sw_id = str(getattr(sw, "device_id", getattr(sw, "id", "")))
-            for bn, mtype, unit, desc in _SWITCH_MEASUREMENTS:
-                folder.variables.append(
-                    UAVariable(
-                        browse_name=f"{sw_id}.{bn}",
-                        node_id_hint=_safe_node_id_hint("Sw", f"{sw_id}.{bn}"),
-                        measurement_type=mtype,
-                        element_id=sw_id,
-                        initial_value=0.0,
-                        unit=unit,
-                        description=f"{bn} of {sw_id} — {desc}",
-                    )
-                )
-        plan.folders.append(folder)
+            )
 
     return plan
 

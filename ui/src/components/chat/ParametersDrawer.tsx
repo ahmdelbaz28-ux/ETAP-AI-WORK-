@@ -40,7 +40,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [usingDefaults, setUsingDefaults] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useDialogA11y({ open, onClose, dialogRef });
 
@@ -111,21 +111,24 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
 
   const drawerContent = (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end"
       data-testid="parameters-drawer-overlay"
-      onClick={onClose}
-      role="presentation"
     >
-      <div
+      <button
+        type="button"
+        aria-label={t("chat.closePanel", "Close panel")}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/50 backdrop-blur-xs cursor-default border-0 p-0"
+      />
+      <dialog
         ref={dialogRef}
-        role="dialog"
+        open
         aria-modal="true"
         aria-labelledby="parameters-drawer-title"
         tabIndex={-1}
         className={cn(
-          "w-full max-w-md h-full bg-[var(--bg-card)] border-0 border-s border-[var(--border-primary)] shadow-2xl flex flex-col m-0 p-0 text-[var(--text-primary)] focus:outline-none",
+          "relative z-10 w-full max-w-md h-full bg-[var(--bg-card)] border-0 border-s border-[var(--border-primary)] shadow-2xl flex flex-col m-0 p-0 text-[var(--text-primary)] focus:outline-none",
         )}
-        onClick={(e) => e.stopPropagation()}
         data-testid="parameters-drawer"
       >
         {/* Header */}
@@ -360,7 +363,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
             </Button>
           </div>
         </div>
-      </div>
+      </dialog>
     </div>
   );
 

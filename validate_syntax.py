@@ -25,36 +25,68 @@ def validate_python_syntax():
     return results
 
 
-def check_imports():
-    results = []
+def _collect_python_files(root_dir: str = ".") -> list[str]:
+    """Collect Python file paths recursively, excluding hidden/vendor/cache dirs."""
     py_files = []
-    for root, dirs, files in os.walk("."):
+    for root, dirs, files in os.walk(root_dir):
         dirs[:] = [
             d for d in dirs if not d.startswith(".") and d != "node_modules" and d != "__pycache__"
         ]
         for f in files:
             if f.endswith(".py"):
                 py_files.append(os.path.join(root, f))
+    return py_files
 
-    for path in py_files:
-        try:
-            with open(path, encoding="utf-8") as fh:
-                tree = ast.parse(fh.read())
-            for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom):
-                    if node.module and node.module.startswith("."):
-                        # Relative import - check within package
-                        results.append(("RELATIVE_IMPORT", path, node.module))
-                    elif node.module:
-                        # Absolute import - check if it's a local module
-                        parts = node.module.split(".")
-                        if os.path.exists(
-                            os.path.join(".", *parts[:-1] or parts, "__init__.py")
-                        ) or os.path.exists(os.path.join(".", *parts) + ".py"):
-                            results.append(("LOCAL_IMPORT", path, node.module))
-        except Exception as e:
-            results.append(("PARSE_ERROR", path, str(e)))
+
+def _inspect_file_imports(path: str) -> list[tuple[str, str, str]]:
+    """Inspect a single Python file for relative or local-module ImportFrom nodes."""
+    findings: list[tuple[str, str, str]] = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+    except Exception as e:
+        return [("PARSE_ERROR", path, str(e))]
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or not node.module:
+            continue
+        if node.module.startswith("."):
+            findings.append(("RELATIVE_IMPORT", path, node.module))
+            continue
+        parts = node.module.split(".")
+        if os.path.exists(
+            os.path.join(".", *parts[:-1] or parts, "__init__.py")
+        ) or os.path.exists(os.path.join(".", *parts) + ".py"):
+            findings.append(("LOCAL_IMPORT", path, node.module))
+    return findings
+
+
+def check_imports():
+    results = []
+    for path in _collect_python_files("."):
+        results.extend(_inspect_file_imports(path))
     return results
+
+
+def _collect_package_imports(root: str, files: list[str], top_pkg: str) -> list[str]:
+    """Extract intra-package ImportFrom module names across Python files in a package dir."""
+    imports: list[str] = []
+    for f in files:
+        if not f.endswith(".py"):
+            continue
+        fpath = os.path.join(root, f)
+        try:
+            with open(fpath, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+        except (OSError, UnicodeDecodeError, SyntaxError) as parse_err:
+            # Don't lose parse failures silently; track them so
+            # the caller can surface them in the final report.
+            print(f"  [PARSE_ERROR] {fpath}: {type(parse_err).__name__}: {parse_err}")
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith(top_pkg):
+                imports.append(node.module)
+    return imports
 
 
 def detect_circular_deps():
@@ -66,28 +98,14 @@ def detect_circular_deps():
         ]
         if "__init__.py" in files:
             pkg = root.replace(os.sep, ".").lstrip(".")
-            imports = []
-            for f in files:
-                if f.endswith(".py"):
-                    fpath = os.path.join(root, f)
-                    try:
-                        with open(fpath, encoding="utf-8") as fh:
-                            tree = ast.parse(fh.read())
-                        for node in ast.walk(tree):
-                            if isinstance(node, ast.ImportFrom) and node.module:
-                                if node.module.startswith(pkg.split(".")[0]):
-                                    imports.append(node.module)
-                    except (OSError, UnicodeDecodeError, SyntaxError) as parse_err:
-                        # Don't lose parse failures silently; track them so
-                        # the caller can surface them in the final report.
-                        print(f"  [PARSE_ERROR] {fpath}: {type(parse_err).__name__}: {parse_err}")
-            packages[pkg] = imports
+            top_pkg = pkg.split(".")[0]
+            packages[pkg] = _collect_package_imports(root, files, top_pkg)
 
     circular = []
     for pkg, imports in packages.items():
+        pkg_base = pkg.split(".")[0] if pkg else ""
         for imp in imports:
             imp_base = imp.split(".")[0] if imp else ""
-            pkg_base = pkg.split(".")[0] if pkg else ""
             if imp_base == pkg_base and imp != pkg:
                 # Same top-level package -> intra-package cycle candidate.
                 # Record the edge (pkg -> imp) so the caller can warn the user.

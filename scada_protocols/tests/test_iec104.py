@@ -193,7 +193,7 @@ class TestDecodeInformation:
             offset=2.0,
         )
         info = _FakeShortInfo(value=1.0)
-        # value = raw * scale + offset = 1.0 * 10 + 2 = 12.0
+        # Scaled with offset: (1.0 * 10) + 2 -> 12.0
         val = decode_information(info, pt)
         assert val == 12.0
 

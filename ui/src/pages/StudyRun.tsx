@@ -387,11 +387,12 @@ function ResultSummary({
   const data = (result.data || result.results || {}) as Record<string, unknown>;
   const capabilityId = String(result.study_type || result.capability_id || studyType || "study");
   const durationMs = result.duration_ms ? Number(result.duration_ms) : null;
-  const warnings = Array.isArray(result.warnings)
-    ? (result.warnings as string[])
-    : Array.isArray(data.warnings)
-      ? (data.warnings as string[])
-      : [];
+  let warnings: string[] = [];
+  if (Array.isArray(result.warnings)) {
+    warnings = result.warnings as string[];
+  } else if (Array.isArray(data.warnings)) {
+    warnings = data.warnings as string[];
+  }
 
   const rawEvidence = String(result.evidence_category || data.evidence_category || "");
   const rawCompliance = String(result.compliance_status || data.compliance_status || result.compliance || "");
@@ -829,11 +830,12 @@ export default function StudyRun() {
 
   const projectNetworkModel = (selectedProject?.system_config as Record<string, unknown> | null) || null;
   const projectBuses = projectNetworkModel?.buses as unknown[] | Record<string, unknown> | undefined;
-  const busCount = Array.isArray(projectBuses)
-    ? projectBuses.length
-    : projectBuses && typeof projectBuses === "object"
-      ? Object.keys(projectBuses).length
-      : 0;
+  let busCount = 0;
+  if (Array.isArray(projectBuses)) {
+    busCount = projectBuses.length;
+  } else if (projectBuses && typeof projectBuses === "object") {
+    busCount = Object.keys(projectBuses).length;
+  }
   const hasValidProjectModel = Boolean(projectNetworkModel && busCount > 0);
   const canSubmit = !isNetworkDependent || hasValidProjectModel || useBenchmark;
 
@@ -1365,15 +1367,17 @@ export default function StudyRun() {
               Choose a verified standard cable, transformer, or breaker to populate study parameters
             </p>
 
-            {loadingLibrary ? (
+            {loadingLibrary && (
               <p className="text-xs text-[var(--text-muted)] text-center py-6">
                 Loading library components...
               </p>
-            ) : libraryComponents.length === 0 ? (
+            )}
+            {!loadingLibrary && libraryComponents.length === 0 && (
               <p className="text-xs text-[var(--text-muted)] text-center py-6">
                 No verified components found in library.
               </p>
-            ) : (
+            )}
+            {!loadingLibrary && libraryComponents.length > 0 && (
               <div className="space-y-2 max-h-96 overflow-y-auto">
                 {libraryComponents.map((c) => (
                   <button
