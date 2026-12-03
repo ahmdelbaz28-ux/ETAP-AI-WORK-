@@ -141,6 +141,44 @@ class DistributedSemanticCache:
             metadata=copy.deepcopy(entry.get("metadata", {})),
         )
 
+    async def _extract_hscan_items(self, r: Any, data: Any) -> List[Tuple[str, str]]:
+        """Normalize HSCAN return payloads across Redis client variants."""
+        if isinstance(data, dict):
+            return list(data.items())
+        if not isinstance(data, (list, tuple)):
+            return []
+        if data and isinstance(data[0], (list, tuple)):
+            return [(k, v) for k, v in data]
+        items: List[Tuple[str, str]] = []
+        for k in data:
+            val = await r.hget(f"{self.namespace}:entries", k)
+            if val:
+                items.append((k, val))
+        return items
+
+    @staticmethod
+    def _matches_identity_scope(
+        entry: Dict[str, Any],
+        norm_handle: str,
+        norm_tenant: str,
+        norm_provider: str,
+        optional_checks: Tuple[Tuple[str, Optional[str], bool], ...],
+    ) -> bool:
+        """Return True when a cached entry matches tenant/provider/agent and identity scope."""
+        if entry.get("agent_handle") != norm_handle:
+            return False
+        if entry.get("tenant_id", "default") != norm_tenant:
+            return False
+        if entry.get("provider", "native") != norm_provider:
+            return False
+        for field, expected, lower in optional_checks:
+            if not expected or not entry.get(field):
+                continue
+            target = str(expected).strip().lower() if lower else str(expected).strip()
+            if entry.get(field) != target:
+                return False
+        return True
+
     async def _scan_vector_similarity(
         self,
         r: Any,
@@ -159,43 +197,26 @@ class DistributedSemanticCache:
         cursor = 0
         best_match: Optional[Tuple[str, Dict[str, Any], float]] = None
         best_sim = 0.0
+        optional_checks: Tuple[Tuple[str, Optional[str], bool], ...] = (
+            ("capability_id", capability_id, True),
+            ("capability_version", capability_version, False),
+            ("executor_kind", executor_kind, True),
+            ("solver", solver, True),
+            ("engine_version", engine_version, True),
+            ("standards_hash", standards_hash, False),
+        )
 
         while True:
             cursor, data = await r.hscan(
                 f"{self.namespace}:entries", cursor=cursor, count=100
             )
-            items: List[Tuple[str, str]] = []
-            if isinstance(data, dict):
-                items = list(data.items())
-            elif isinstance(data, (list, tuple)):
-                if data and isinstance(data[0], (list, tuple)):
-                    items = [(k, v) for k, v in data]
-                else:
-                    for k in data:
-                        val = await r.hget(f"{self.namespace}:entries", k)
-                        if val:
-                            items.append((k, val))
+            items = await self._extract_hscan_items(r, data)
 
             for k, val_json in items:
                 entry = json.loads(val_json)
-                if entry.get("agent_handle") != norm_handle:
-                    continue
-                if entry.get("tenant_id", "default") != norm_tenant:
-                    continue
-                if entry.get("provider", "native") != norm_provider:
-                    continue
-                # Gap 2: Enforce execution identity constraints
-                if capability_id and entry.get("capability_id") and entry.get("capability_id") != capability_id.strip().lower():
-                    continue
-                if capability_version and entry.get("capability_version") and entry.get("capability_version") != str(capability_version).strip():
-                    continue
-                if executor_kind and entry.get("executor_kind") and entry.get("executor_kind") != str(executor_kind).strip().lower():
-                    continue
-                if solver and entry.get("solver") and entry.get("solver") != str(solver).strip().lower():
-                    continue
-                if engine_version and entry.get("engine_version") and entry.get("engine_version") != str(engine_version).strip().lower():
-                    continue
-                if standards_hash and entry.get("standards_hash") and entry.get("standards_hash") != str(standards_hash).strip():
+                if not self._matches_identity_scope(
+                    entry, norm_handle, norm_tenant, norm_provider, optional_checks
+                ):
                     continue
                 if time.time() - entry["cached_at"] > entry.get("ttl", self.ttl):
                     await r.hdel(f"{self.namespace}:entries", k)

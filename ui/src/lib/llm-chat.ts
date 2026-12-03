@@ -1050,7 +1050,7 @@ export async function isServerChatStreamEnabled(): Promise<boolean> {
 function generateRandomHex(): string {
   if (typeof crypto !== "undefined") {
     if (typeof crypto.randomUUID === "function") {
-      return crypto.randomUUID().replace(/-/g, "");
+      return crypto.randomUUID().replaceAll("-", "");
     }
     if (typeof crypto.getRandomValues === "function") {
       const bytes = new Uint8Array(16);
@@ -1136,6 +1136,31 @@ type SseAction =
   | { type: "error"; error: Error }
   | { type: "none" };
 
+type PassthroughSseEvent =
+  | "workflow_step"
+  | "disambiguation"
+  | "provider_switched"
+  | "cache_hit";
+
+const PASSTHROUGH_SSE_EVENTS = new Set<string>([
+  "workflow_step",
+  "disambiguation",
+  "provider_switched",
+  "cache_hit",
+]);
+
+function toRevisionUpdateAction(parsed: ServerChatEventData): SseAction {
+  if (typeof parsed.active_revision !== "string" || !parsed.active_revision) {
+    return { type: "none" };
+  }
+  const projectId = typeof parsed.project_id === "string" ? parsed.project_id : undefined;
+  return {
+    type: "revision_update",
+    activeRevision: parsed.active_revision,
+    projectId,
+  };
+}
+
 function handleSseLine(line: string, state: { currentEvent: string }): SseAction {
   if (line.startsWith("event: ")) {
     state.currentEvent = line.slice(7).trim();
@@ -1154,32 +1179,22 @@ function handleSseLine(line: string, state: { currentEvent: string }): SseAction
 
   const evt = state.currentEvent;
   state.currentEvent = "";
+  const effectiveType = evt || (typeof parsed.type === "string" ? parsed.type : "");
 
-  if (evt === "revision_update" || parsed.type === "revision_update") {
-    if (typeof parsed.active_revision === "string" && parsed.active_revision) {
-      return {
-        type: "revision_update",
-        activeRevision: parsed.active_revision,
-        projectId: typeof parsed.project_id === "string" ? parsed.project_id : undefined,
-      };
-    }
-  } else if (evt === "workflow_step" || parsed.type === "workflow_step") {
-    return { type: "workflow_step", payload: parsed };
-  } else if (evt === "disambiguation" || parsed.type === "disambiguation") {
-    return { type: "disambiguation", payload: parsed };
-  } else if (evt === "provider_switched" || parsed.type === "provider_switched") {
-    return { type: "provider_switched", payload: parsed };
-  } else if (evt === "cache_hit" || parsed.type === "cache_hit") {
-    return { type: "cache_hit", payload: parsed };
-  } else if (evt === "token") {
-    if (typeof parsed.delta === "string" && parsed.delta) {
-      return { type: "token", delta: parsed.delta };
-    }
-  } else if (evt === "done") {
+  if (effectiveType === "revision_update") {
+    return toRevisionUpdateAction(parsed);
+  }
+  if (PASSTHROUGH_SSE_EVENTS.has(effectiveType)) {
+    return { type: effectiveType as PassthroughSseEvent, payload: parsed };
+  }
+  if (evt === "token" && typeof parsed.delta === "string" && parsed.delta) {
+    return { type: "token", delta: parsed.delta };
+  }
+  if (evt === "done") {
     return { type: "done", payload: parsed };
-  } else if (evt === "error") {
-    const rawMessage = extractErrorMessage(parsed);
-    return { type: "error", error: new Error(redactSecrets(rawMessage)) };
+  }
+  if (evt === "error") {
+    return { type: "error", error: new Error(redactSecrets(extractErrorMessage(parsed))) };
   }
   return { type: "none" };
 }
@@ -1339,6 +1354,51 @@ async function prepareServerChatRequest(
   return { controller, cleanup, resetTimeout, headers, body, options };
 }
 
+function dispatchSseAction(action: SseAction, options?: ServerChatStreamOptions): "done" | "continue" {
+  switch (action.type) {
+    case "revision_update":
+      options?.onRevisionUpdate?.(action.activeRevision, action.projectId);
+      return "continue";
+    case "workflow_step":
+      options?.onWorkflowStep?.(action.payload as Record<string, unknown>);
+      return "continue";
+    case "disambiguation":
+      options?.onDisambiguation?.(action.payload as Record<string, unknown>);
+      return "continue";
+    case "provider_switched":
+      options?.onProviderSwitched?.(action.payload as Record<string, unknown>);
+      return "continue";
+    case "cache_hit":
+      options?.onCacheHit?.(action.payload as Record<string, unknown>);
+      return "continue";
+    case "done":
+      options?.onStreamDone?.(action.payload as Record<string, unknown>);
+      return "done";
+    case "error":
+      throw action.error;
+    default:
+      return "continue";
+  }
+}
+
+async function* processSseChunkLines(
+  lines: string[],
+  sseState: { currentEvent: string },
+  options?: ServerChatStreamOptions,
+): AsyncGenerator<string, boolean, unknown> {
+  for (const line of lines) {
+    const action = handleSseLine(line, sseState);
+    if (action.type === "token") {
+      yield action.delta;
+      continue;
+    }
+    if (dispatchSseAction(action, options) === "done") {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function* processServerChatStream(
   res: Response,
   controller: AbortController,
@@ -1351,36 +1411,16 @@ async function* processServerChatStream(
   let buffer = "";
   const sseState = { currentEvent: "" };
 
-  while (true) {
-    if (controller.signal.aborted) return;
+  while (!controller.signal.aborted) {
     const readResult = await reader.read();
-    if (resetTimeout) resetTimeout();
+    resetTimeout?.();
     if (readResult.done) break;
     buffer += decoder.decode(readResult.value, { stream: true });
     const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
+    buffer = lines.pop() ?? "";
 
-    for (const line of lines) {
-      const action = handleSseLine(line, sseState);
-      if (action.type === "token") {
-        yield action.delta;
-      } else if (action.type === "revision_update") {
-        options?.onRevisionUpdate?.(action.activeRevision, action.projectId);
-      } else if (action.type === "workflow_step") {
-        options?.onWorkflowStep?.(action.payload as Record<string, unknown>);
-      } else if (action.type === "disambiguation") {
-        options?.onDisambiguation?.(action.payload as Record<string, unknown>);
-      } else if (action.type === "provider_switched") {
-        options?.onProviderSwitched?.(action.payload as Record<string, unknown>);
-      } else if (action.type === "cache_hit") {
-        options?.onCacheHit?.(action.payload as Record<string, unknown>);
-      } else if (action.type === "done") {
-        options?.onStreamDone?.(action.payload as Record<string, unknown>);
-        return;
-      } else if (action.type === "error") {
-        throw action.error;
-      }
-    }
+    const finished = yield* processSseChunkLines(lines, sseState, options);
+    if (finished) return;
   }
 }
 

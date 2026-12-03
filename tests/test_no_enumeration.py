@@ -31,7 +31,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-from api.auth import _DUMMY_BCRYPT_HASH, AuthService, LoginRequest, User, login
+from api.auth import AuthService, LoginRequest, User, _get_dummy_bcrypt_hash, login
 
 
 class TestLoginNoEnumeration:
@@ -39,7 +39,7 @@ class TestLoginNoEnumeration:
 
     In api/auth.py:
     1. AuthService.verify_credentials() executes a constant-cost bcrypt checkpw
-       even when the user does not exist, using _DUMMY_BCRYPT_HASH.
+       even when the user does not exist, using _get_dummy_bcrypt_hash().
     2. All login failure modes (nonexistent user, wrong password, inactive account)
        return identical HTTP 401 with detail 'Invalid credentials'.
     """
@@ -48,7 +48,7 @@ class TestLoginNoEnumeration:
     async def test_verify_credentials_runs_bcrypt_for_nonexistent_user(self):
         """GIVEN a non-existent user identifier
         WHEN AuthService.verify_credentials() is invoked
-        THEN _verify_password is executed against _DUMMY_BCRYPT_HASH (constant cost).
+        THEN _verify_password is executed against _get_dummy_bcrypt_hash() (constant cost).
         """
         mock_db = AsyncMock()
         mock_result = MagicMock()
@@ -59,7 +59,7 @@ class TestLoginNoEnumeration:
             user = await AuthService.verify_credentials(mock_db, "ghost_user", "TestPass123!")
 
             assert user is None
-            mock_verify.assert_called_once_with("TestPass123!", _DUMMY_BCRYPT_HASH)
+            mock_verify.assert_called_once_with("TestPass123!", _get_dummy_bcrypt_hash())
 
     @pytest.mark.asyncio
     async def test_verify_credentials_runs_bcrypt_for_existing_user(self):
@@ -69,7 +69,7 @@ class TestLoginNoEnumeration:
         """
         mock_db = AsyncMock()
         mock_user = MagicMock(spec=User)
-        mock_user.password_hash = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+        mock_user.password_hash = _get_dummy_bcrypt_hash()
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_user
         mock_db.execute.return_value = mock_result

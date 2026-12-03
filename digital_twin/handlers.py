@@ -415,12 +415,12 @@ class ArcFlashRefreshHandler(PropagationHandler):
             from fault_analysis.fault import FaultAnalyzer
 
             ctx.dt_state.system.build_sequence_networks(for_fault=True)
-            Ybus_pos = ctx.dt_state.system.get_ybus(seq="1")
-            Ybus_neg = ctx.dt_state.system.get_ybus(seq="2")
-            Ybus_zero = ctx.dt_state.system.get_ybus(seq="0")
+            ybus_pos = ctx.dt_state.system.get_ybus(seq="1")
+            ybus_neg = ctx.dt_state.system.get_ybus(seq="2")
+            ybus_zero = ctx.dt_state.system.get_ybus(seq="0")
 
             analyzer = FaultAnalyzer(
-                Ybus_pos, Ybus_neg, Ybus_zero, base_mva=ctx.dt_state.system.base_mva
+                ybus_pos, ybus_neg, ybus_zero, base_mva=ctx.dt_state.system.base_mva
             )
 
             af_engine = ArcFlashEngine()
@@ -573,12 +573,12 @@ class ProtectionRefreshHandler(PropagationHandler):
             fault_currents: list[float] = []
 
             ctx.dt_state.system.build_sequence_networks(for_fault=True)
-            Ybus_pos = ctx.dt_state.system.get_ybus(seq="1")
-            Ybus_neg = ctx.dt_state.system.get_ybus(seq="2")
-            Ybus_zero = ctx.dt_state.system.get_ybus(seq="0")
+            ybus_pos = ctx.dt_state.system.get_ybus(seq="1")
+            ybus_neg = ctx.dt_state.system.get_ybus(seq="2")
+            ybus_zero = ctx.dt_state.system.get_ybus(seq="0")
 
             analyzer = FaultAnalyzer(
-                Ybus_pos, Ybus_neg, Ybus_zero, base_mva=ctx.dt_state.system.base_mva
+                ybus_pos, ybus_neg, ybus_zero, base_mva=ctx.dt_state.system.base_mva
             )
 
             bus_ids = sorted(ctx.dt_state.system.buses.keys())

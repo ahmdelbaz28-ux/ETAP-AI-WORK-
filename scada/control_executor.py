@@ -390,7 +390,7 @@ class SCADAControlExecutor:
     async def _dispatch_opc_ua(self, command: ControlCommandRequest, final_val: Any) -> None:
         """OPC UA write handler with fail-closed physical execution."""
         # Sanitize and validate device_id against allowlist
-        if not re.match(r"^[A-Za-z0-9_]+$", command.device_id):
+        if not re.match(r"^\w+$", command.device_id, re.ASCII):
             raise ValueError(f"Invalid device_id format for OPC UA dispatch: {command.device_id}")
         if (
             command.device_id not in _DEVICE_ADDRESS_MAP

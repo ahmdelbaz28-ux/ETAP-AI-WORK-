@@ -207,14 +207,16 @@ async def test_retry_on_503_then_success():
 
 
 def test_invalid_plan_rejected_locally_no_http():
-    with pytest.raises((ValueError, pydantic.ValidationError)):
+    with pytest.raises(pydantic.ValidationError):
         EtapElement(element_type="bus", name="B1", properties={"base_kv": 11.0, "x": 5.0})
-    with pytest.raises((ValueError, pydantic.ValidationError)):
+    with pytest.raises(pydantic.ValidationError):
         EtapDrawPlan(project_id="P", items=[], reason="long enough reason")
-    with pytest.raises((ValueError, pydantic.ValidationError)):
-        EtapDrawPlan(**_plan(delete_ids=["*"]))
-    with pytest.raises((ValueError, pydantic.ValidationError)):
-        EtapDrawPlan(**_plan(reason="abc"))
+    bad_delete_plan = _plan(delete_ids=["*"])
+    with pytest.raises(pydantic.ValidationError):
+        EtapDrawPlan(**bad_delete_plan)
+    bad_reason_plan = _plan(reason="abc")
+    with pytest.raises(pydantic.ValidationError):
+        EtapDrawPlan(**bad_reason_plan)
 
 
 def test_redact_never_leaks_token():

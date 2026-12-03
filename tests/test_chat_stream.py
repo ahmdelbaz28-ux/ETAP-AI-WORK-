@@ -422,4 +422,38 @@ def test_legacy_x_active_key_not_accepted_for_streaming(client, monkeypatch):
     assert resp.json().get("detail", {}).get("code") == "PROVIDER_NOT_CONFIGURED"
 
 
+def test_default_provider_staging_and_env_override_preserves_production(monkeypatch):
+    """Phase B: Staging defaults to nvidia when configured (or LLM_DEFAULT_PROVIDER), Production stays openai."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-openai-key")
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-staging-key")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
+    monkeypatch.delenv("STAGING_LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+
+    # Production preserves openai first when no override is configured
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("APP_ENV", "production")
+    prod_cfg = chat_stream.resolve_provider_config(None, None)
+    assert prod_cfg.id == "openai"
+
+    # Staging prioritizes nvidia when NVIDIA_API_KEY is configured and provider is omitted
+    monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("APP_ENV", "staging")
+    stg_cfg = chat_stream.resolve_provider_config(None, None)
+    assert stg_cfg.id == "nvidia"
+
+    # Explicit LLM_DEFAULT_PROVIDER overrides in any environment, while explicit payload.provider still wins
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("LLM_DEFAULT_PROVIDER", "nvidia")
+    override_cfg = chat_stream.resolve_provider_config(None, None)
+    assert override_cfg.id == "nvidia"
+
+    explicit_cfg = chat_stream.resolve_provider_config("openai", None)
+    assert explicit_cfg.id == "openai"
+
+
+
 

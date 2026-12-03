@@ -147,6 +147,7 @@ export default function ComponentLibrary() {
       setComponents(data.components || []);
       setTotalCount(data.total || 0);
     } catch (err) {
+      console.warn("[ComponentLibrary] Failed to load component library:", err);
       notify("error", "Failed to load component library");
     } finally {
       setLoading(false);
@@ -154,11 +155,11 @@ export default function ComponentLibrary() {
   }, [selectedType, selectedStandard, searchQuery, verifiedOnly, notify]);
 
   useEffect(() => {
-    fetchMetadata();
+    void fetchMetadata();
   }, [fetchMetadata]);
 
   useEffect(() => {
-    fetchComponents();
+    void fetchComponents();
   }, [fetchComponents]);
 
   // Handle Community Submission
@@ -208,8 +209,9 @@ export default function ComponentLibrary() {
       setShowContributeModal(false);
       setContribName("");
       setContribModel("");
-      fetchComponents();
+      await fetchComponents();
     } catch (err) {
+      console.warn("[ComponentLibrary] Failed to submit component:", err);
       notify("error", "Failed to submit component");
     } finally {
       setSubmitting(false);
@@ -253,8 +255,7 @@ export default function ComponentLibrary() {
       const imported = await res.json();
       notify("success", `Successfully imported ${imported.length} components!`);
       setShowImportModal(false);
-      fetchMetadata();
-      fetchComponents();
+      await Promise.all([fetchMetadata(), fetchComponents()]);
     } catch (err) {
       notify("error", `Import failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
@@ -262,10 +263,15 @@ export default function ComponentLibrary() {
     }
   };
 
-  const copySpecsToClipboard = (specs: Record<string, unknown> | null | undefined) => {
+  const copySpecsToClipboard = async (specs: Record<string, unknown> | null | undefined) => {
     if (!specs) return;
-    navigator.clipboard.writeText(JSON.stringify(specs, null, 2));
-    notify("success", "Specs copied to clipboard!");
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(specs, null, 2));
+      notify("success", "Specs copied to clipboard!");
+    } catch (err) {
+      console.warn("[ComponentLibrary] Failed to copy specs to clipboard:", err);
+      notify("error", "Failed to copy specs to clipboard");
+    }
   };
 
   return (
@@ -426,12 +432,13 @@ export default function ComponentLibrary() {
       </Card>
 
       {/* Grid of Components */}
-      {loading ? (
+      {loading && (
         <div className="flex flex-col items-center justify-center py-16 gap-3">
           <Loader2 className="w-8 h-8 text-brand-400 animate-spin" />
           <p className="text-sm text-[var(--text-muted)]">Loading component catalog...</p>
         </div>
-      ) : components.length === 0 ? (
+      )}
+      {!loading && components.length === 0 && (
         <EmptyState
           icon={<Package className="w-10 h-10 text-[var(--text-muted)]" />}
           title="No components match your search"
@@ -447,7 +454,8 @@ export default function ComponentLibrary() {
             </Button>
           }
         />
-      ) : (
+      )}
+      {!loading && components.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {components.map((comp) => (
             <motion.div
@@ -538,7 +546,9 @@ export default function ComponentLibrary() {
                     variant="ghost"
                     size="sm"
                     icon={Copy}
-                    onClick={() => copySpecsToClipboard(comp.specs)}
+                    onClick={() => {
+                      void copySpecsToClipboard(comp.specs);
+                    }}
                     title="Copy Specs JSON"
                   />
                   <Button
@@ -627,7 +637,9 @@ export default function ComponentLibrary() {
                     variant="ghost"
                     size="sm"
                     icon={Copy}
-                    onClick={() => copySpecsToClipboard(detailComponent.specs)}
+                    onClick={() => {
+                      void copySpecsToClipboard(detailComponent.specs);
+                    }}
                   >
                     Copy JSON
                   </Button>
@@ -649,7 +661,9 @@ export default function ComponentLibrary() {
                               {param}
                             </td>
                             <td className="p-2.5 text-[var(--text-primary)] font-semibold">
-                              {typeof val === "object" ? JSON.stringify(val) : String(val)}
+                              {val !== null && typeof val === "object"
+                                ? JSON.stringify(val)
+                                : `${val ?? ""}`}
                             </td>
                           </tr>
                         ))}

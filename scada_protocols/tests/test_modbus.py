@@ -44,11 +44,11 @@ class TestRegisterMapCodec:
                 "measurement_type": "voltage_magnitude",
                 "address": 0,
                 "data_type": "float32",
-                "scale": 1000.0,  # stored = value * 1000
+                "scale": 1000.0,  # Stored raw value multiplied by 1000
                 "offset": 0.0,
             }
         )
-        rm.write_measurement(rm.entries[0], 1.05)  # stored = 1050.0
+        rm.write_measurement(rm.entries[0], 1.05)  # Stores scaled 1050.0
         val = rm.decode_value(rm.entries[0])
         assert val is not None
         assert abs(val - 1.05) < 1e-6

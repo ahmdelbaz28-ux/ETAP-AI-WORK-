@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
 UTC = timezone.utc
 
@@ -78,7 +78,7 @@ class GISEditProposeRequest(BaseModel):
     layer_id: str = Field(min_length=1, max_length=128)
     adds: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
     updates: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
-    deletes: Optional[List[Union[int, str]]] = Field(default_factory=list)
+    deletes: Optional[List[int | str]] = Field(default_factory=list)
     reason: str = Field(min_length=5, max_length=1000)
 
 
@@ -94,7 +94,35 @@ class GISEditResolveRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _check_allowlist(service_url: str, tenant_id: Optional[str]) -> None:
+def _url_matches_allowed_entry(
+    target_scheme: str,
+    target_host: str,
+    target_port: Optional[int],
+    target_path: str,
+    allowed: str,
+) -> bool:
+    """Return True when parsed target URL components satisfy one allowlist entry."""
+    from urllib.parse import urlparse
+
+    parsed_allowed = urlparse(allowed)
+    allowed_scheme = parsed_allowed.scheme.lower()
+    allowed_host = (parsed_allowed.hostname or "").lower()
+    allowed_port = parsed_allowed.port
+    allowed_path = parsed_allowed.path.rstrip("/").lower()
+
+    if allowed_scheme and target_scheme != allowed_scheme:
+        return False
+    if target_host != allowed_host:
+        return False
+    if allowed_port is not None and target_port != allowed_port:
+        return False
+    return not (
+        allowed_path
+        and not (target_path == allowed_path or target_path.startswith(allowed_path + "/"))
+    )
+
+
+def _check_allowlist(service_url: str) -> None:
     """Verify that service_url matches the configured GIS_SERVICE_ALLOWLIST."""
     from urllib.parse import urlparse
 
@@ -124,26 +152,12 @@ def _check_allowlist(service_url: str, tenant_id: Optional[str]) -> None:
         )
 
     allowed_entries = [u.strip() for u in allowlist_env.split(",") if u.strip()]
-    matched = False
-    for allowed in allowed_entries:
-        parsed_allowed = urlparse(allowed)
-        allowed_scheme = parsed_allowed.scheme.lower()
-        allowed_host = (parsed_allowed.hostname or "").lower()
-        allowed_port = parsed_allowed.port
-        allowed_path = parsed_allowed.path.rstrip("/").lower()
-
-        if allowed_scheme and target_scheme != allowed_scheme:
-            continue
-        if target_host != allowed_host:
-            continue
-        if allowed_port is not None and target_port != allowed_port:
-            continue
-        if allowed_path and not (
-            target_path == allowed_path or target_path.startswith(allowed_path + "/")
-        ):
-            continue
-        matched = True
-        break
+    matched = any(
+        _url_matches_allowed_entry(
+            target_scheme, target_host, target_port, target_path, allowed
+        )
+        for allowed in allowed_entries
+    )
 
     if not matched:
         raise HTTPException(
@@ -155,98 +169,91 @@ def _check_allowlist(service_url: str, tenant_id: Optional[str]) -> None:
         )
 
 
-def _preflight_validate_features(
-    adds: Optional[List[Dict[str, Any]]],
-    updates: Optional[List[Dict[str, Any]]],
-    deletes: Optional[List[Union[int, str]]],
-) -> None:
-    """Fail-closed pre-flight validation of geometries and delete identifiers."""
-    for idx, item in enumerate(adds or []):
-        if not isinstance(item, dict):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": "INVALID_PAYLOAD", "message": f"Add feature {idx} must be a dict."},
-            )
-        raw_geom = item.get("geometry")
-        if not raw_geom:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "code": "MISSING_GEOMETRY",
-                    "message": f"Add feature {idx} missing geometry.",
-                },
-            )
-        try:
-            parsed = safe_parse_geojson(raw_geom)
-            is_valid, reason = validate_geometry_dict(parsed)
-            if not is_valid:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail={
-                        "code": "INVALID_GEOMETRY",
-                        "message": f"Add feature {idx} invalid geometry: {reason}",
-                    },
-                )
-        except HTTPException:
-            raise
-        except Exception as exc:
+def _validate_geojson_geometry(idx: int, op_label: str, raw_geom: Any) -> None:
+    """Validate and fail-close on malformed or invalid feature GeoJSON geometry."""
+    try:
+        parsed = safe_parse_geojson(raw_geom)
+        is_valid, reason = validate_geometry_dict(parsed)
+        if not is_valid:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail={
                     "code": "INVALID_GEOMETRY",
-                    "message": f"Add feature {idx} geometry parse failure: {exc}",
+                    "message": f"{op_label} feature {idx} invalid geometry: {reason}",
                 },
-            ) from exc
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "INVALID_GEOMETRY",
+                "message": f"{op_label} feature {idx} geometry parse failure: {exc}",
+            },
+        ) from exc
+
+
+def _validate_add_feature(idx: int, item: Any) -> None:
+    if not isinstance(item, dict):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_PAYLOAD", "message": f"Add feature {idx} must be a dict."},
+        )
+    raw_geom = item.get("geometry")
+    if not raw_geom:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "MISSING_GEOMETRY",
+                "message": f"Add feature {idx} missing geometry.",
+            },
+        )
+    _validate_geojson_geometry(idx, "Add", raw_geom)
+
+
+def _validate_update_feature(idx: int, item: Any) -> None:
+    if not isinstance(item, dict):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "INVALID_PAYLOAD",
+                "message": f"Update feature {idx} must be a dict.",
+            },
+        )
+    attrs = item.get("attributes") or item.get("properties") or {}
+    oid = (
+        attrs.get("OBJECTID")
+        or attrs.get("ObjectId")
+        or attrs.get("objectId")
+        or item.get("id")
+    )
+    if oid is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "MISSING_OBJECTID",
+                "message": f"Update feature {idx} missing required OBJECTID.",
+            },
+        )
+    raw_geom = item.get("geometry")
+    if raw_geom:
+        _validate_geojson_geometry(idx, "Update", raw_geom)
+
+
+def _preflight_validate_features(
+    adds: Optional[List[Dict[str, Any]]],
+    updates: Optional[List[Dict[str, Any]]],
+    deletes: Optional[List[int | str]],
+) -> None:
+    """Fail-closed pre-flight validation of geometries and delete identifiers."""
+    for idx, item in enumerate(adds or []):
+        _validate_add_feature(idx, item)
 
     for idx, item in enumerate(updates or []):
-        if not isinstance(item, dict):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "code": "INVALID_PAYLOAD",
-                    "message": f"Update feature {idx} must be a dict.",
-                },
-            )
-        attrs = item.get("attributes") or item.get("properties") or {}
-        oid = (
-            attrs.get("OBJECTID")
-            or attrs.get("ObjectId")
-            or attrs.get("objectId")
-            or item.get("id")
-        )
-        if oid is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={
-                    "code": "MISSING_OBJECTID",
-                    "message": f"Update feature {idx} missing required OBJECTID.",
-                },
-            )
-        raw_geom = item.get("geometry")
-        if raw_geom:
-            try:
-                parsed = safe_parse_geojson(raw_geom)
-                is_valid, reason = validate_geometry_dict(parsed)
-                if not is_valid:
-                    raise HTTPException(
-                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                        detail={
-                            "code": "INVALID_GEOMETRY",
-                            "message": f"Update feature {idx} invalid geometry: {reason}",
-                        },
-                    )
-            except HTTPException:
-                raise
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail={
-                        "code": "INVALID_GEOMETRY",
-                        "message": f"Update feature {idx} geometry parse failure: {exc}",
-                    },
-                ) from exc
+        _validate_update_feature(idx, item)
 
-    for idx, d in enumerate(deletes or []):
+    for d in deletes or []:
         s = str(d).strip()
         if not s or s in ("*", "1=1") or "where" in s.lower():
             raise HTTPException(
@@ -308,7 +315,7 @@ async def propose_gis_edit(
         )
 
     # 3. Allowlist validation
-    _check_allowlist(command.service_url, user.tenant_id)
+    _check_allowlist(command.service_url)
 
     # 4. Limits and validation
     max_features = int(os.getenv("GIS_MAX_FEATURES_PER_EDIT", "100"))

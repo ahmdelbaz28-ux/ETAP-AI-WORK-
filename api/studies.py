@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing_extensions import Annotated
 
+from api._log_sanitize import sanitize_for_log
 from api.database import get_db
 from api.dependencies import (
     CurrentUser,
@@ -288,6 +289,209 @@ def _extract_trusted_identity(
     )
 
 
+_ARC_FLASH_EDUCATIONAL_DISCLAIMER = (
+    "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
+    "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
+    "live-work permits, or safety certification. Formal review and physical stamp by a "
+    "licensed Professional Engineer (P.E.) per NFPA 70E are required before field use."
+)
+
+_FORBIDDEN_STUDY_ERR_MARKERS = (
+    "AUTHORIZATION_DENIED",
+    "APPROVAL_REQUIRED",
+    "MAKER_CHECKER_VIOLATION",
+    "PILOT_FEATURE_FLAG_DISABLED",
+    "PILOT_GRANT_REQUIRED",
+    "CAPABILITY_DISABLED",
+    "FEATURE_FLAG_DISABLED",
+    "POLICY_DENIED",
+)
+
+_UNPROCESSABLE_STUDY_ERR_MARKERS = (
+    "validation error",
+    "value error",
+    "duplicate load",
+    "not found in system buses",
+    "requires system components",
+    "missing_required_system_data",
+    "unit normalization failed",
+)
+
+
+async def _decrement_tenant_active_study(tenant_id: str) -> None:
+    """Decrement active concurrent study count for tenant under lock."""
+    from api.shared_handlers import _TENANT_ACTIVE_STUDIES, _TENANT_STUDY_LOCK
+
+    async with _TENANT_STUDY_LOCK:
+        if tenant_id in _TENANT_ACTIVE_STUDIES:
+            _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+            if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                del _TENANT_ACTIVE_STUDIES[tenant_id]
+
+
+async def _acquire_bounded_study_slot(tenant_id: str, study_type: str) -> None:
+    """Enforce per-tenant and global study execution semaphore bounds."""
+    from api.shared_handlers import (
+        _STUDY_SEMAPHORE,
+        _TENANT_ACTIVE_STUDIES,
+        _TENANT_STUDY_LOCK,
+        MAX_CONCURRENT_PER_TENANT,
+        STUDY_QUEUE_TIMEOUT,
+    )
+
+    safe_tenant_id = sanitize_for_log(tenant_id)
+    safe_study_type = sanitize_for_log(study_type)
+
+    async with _TENANT_STUDY_LOCK:
+        if _TENANT_ACTIVE_STUDIES[tenant_id] >= MAX_CONCURRENT_PER_TENANT:
+            logger.warning(
+                "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
+                MAX_CONCURRENT_PER_TENANT,
+                safe_tenant_id,
+                safe_study_type,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Tenant concurrency limit exceeded (max {MAX_CONCURRENT_PER_TENANT} active calculations). Please retry shortly.",
+                headers={"Retry-After": "5"},
+            )
+        _TENANT_ACTIVE_STUDIES[tenant_id] += 1
+
+    try:
+        async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
+            await _STUDY_SEMAPHORE.acquire()
+    except TimeoutError:
+        await _decrement_tenant_active_study(tenant_id)
+        logger.warning(
+            "Capacity limit: study queue wait timed out (%ss) for '%s'",
+            STUDY_QUEUE_TIMEOUT,
+            safe_study_type,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Server is under high calculation load; queue wait timed out. Please retry shortly.",
+            headers={"Retry-After": "10"},
+        )
+    except asyncio.CancelledError:
+        await _decrement_tenant_active_study(tenant_id)
+        logger.info("Study request cancelled by client during queue acquisition for '%s'", safe_study_type)
+        raise
+
+
+def _release_study_slot_sync(tenant_id: str) -> None:
+    """Release semaphore and decrement tenant active counter inside task done callback."""
+    from api.shared_handlers import _STUDY_SEMAPHORE, _TENANT_ACTIVE_STUDIES
+
+    try:
+        _STUDY_SEMAPHORE.release()
+    except Exception:
+        pass
+    try:
+        if tenant_id in _TENANT_ACTIVE_STUDIES:
+            _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
+            if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
+                del _TENANT_ACTIVE_STUDIES[tenant_id]
+    except Exception:
+        pass
+
+
+def _raise_for_rejected_study(canonical_res: Any) -> None:
+    """Translate rejected orchestrator status into the matching HTTPException."""
+    err_msg = (
+        canonical_res.errors[0]
+        if canonical_res.errors
+        else "Invalid study request parameters"
+    )
+    if "AUTHENTICATION_REQUIRED" in err_msg or "TENANT_VALIDATION_FAILED" in err_msg:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err_msg)
+    if any(marker in err_msg for marker in _FORBIDDEN_STUDY_ERR_MARKERS):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
+    if "CAPABILITY_NOT_FOUND" in err_msg:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
+    if "SCHEMA_VALIDATION_FAILED" in err_msg or "missing mandatory parameters" in err_msg.lower():
+        detail_str = (
+            err_msg if "invalid" in err_msg.lower() else f"Invalid study request parameters: {err_msg}"
+        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail_str)
+    if "MISSING_REQUIRED_SYSTEM_DATA" in err_msg or "SYSTEM_MODEL_REQUIRED" in err_msg:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
+    detail_str = (
+        err_msg if "invalid" in err_msg.lower() else f"Invalid study request parameters: {err_msg}"
+    )
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail_str)
+
+
+def _raise_for_unsuccessful_study(canonical_res: Any) -> None:
+    """Translate execution error strings into 422 when domain validation fails."""
+    if canonical_res.status == "rejected":
+        _raise_for_rejected_study(canonical_res)
+    if not canonical_res.success and canonical_res.errors:
+        err_msg = canonical_res.errors[0]
+        err_lower = err_msg.lower()
+        if any(k in err_lower for k in _UNPROCESSABLE_STUDY_ERR_MARKERS) or (
+            "bus_id" in err_lower and "not found" in err_lower
+        ):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
+
+
+def _apply_arc_flash_study_disclaimer(result: StudyResult, study_type: str) -> None:
+    """Attach mandatory IEEE 1584 Annex D disclaimer onto arc_flash study responses."""
+    if str(study_type).lower() != "arc_flash":
+        return
+    result.disclaimer = _ARC_FLASH_EDUCATIONAL_DISCLAIMER
+    result.compliance_disclaimer = _ARC_FLASH_EDUCATIONAL_DISCLAIMER
+    if isinstance(result.data, dict):
+        result.data.setdefault("disclaimer", _ARC_FLASH_EDUCATIONAL_DISCLAIMER)
+
+
+def _normalize_study_inputs(
+    req: Any, payload: StudyRequest | dict | None
+) -> tuple[Request | None, StudyRequest, str]:
+    """Normalize req/payload signature variants and resolve trace_id."""
+    if not isinstance(req, Request):
+        if req is not None:
+            payload = req if isinstance(req, StudyRequest) else StudyRequest.model_validate(req)
+        req = None
+
+    if isinstance(payload, dict):
+        payload = StudyRequest.model_validate(payload)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Missing study request payload",
+        )
+
+    trace_id = (
+        getattr(req.state, "trace_id", "unknown")
+        if req is not None and hasattr(req, "state")
+        else "unknown"
+    )
+    return req, payload, trace_id
+
+
+def _handle_study_value_error(ve: ValueError, payload: StudyRequest, trace_id: str) -> HTTPException:
+    """Build 400 or 422 HTTPException for domain ValueError."""
+    logger.warning(
+        "study_run_validation_error study_type=%s error=%s",
+        getattr(payload, "study_type", "unknown") if payload else "unknown",
+        str(ve),
+        extra={"trace_id": trace_id},
+    )
+    msg = str(ve)
+    status_code = (
+        status.HTTP_422_UNPROCESSABLE_ENTITY
+        if any(
+            k in msg.lower()
+            for k in ("bus_id", "fault_type", "system spec", "duplicate load", "not found")
+        )
+        else status.HTTP_400_BAD_REQUEST
+    )
+    return HTTPException(
+        status_code=status_code, detail=f"Invalid study request parameters: {msg}"
+    )
+
+
 @router.post(
     "/run",
     response_model=StudyResult,
@@ -308,25 +512,7 @@ async def run_study(
     Delegates to ExecutionOrchestrator which owns the full
     pipeline: validation -> cache -> dispatch -> scan -> risk -> serialize.
     """
-    if not isinstance(req, Request):
-        if req is not None:
-            payload = req if isinstance(req, StudyRequest) else StudyRequest.model_validate(req)
-        req = None  # type: ignore
-
-    if isinstance(payload, dict):
-        payload = StudyRequest.model_validate(payload)
-
-    if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Missing study request payload",
-        )
-
-    trace_id = (
-        getattr(req.state, "trace_id", "unknown")
-        if req is not None and hasattr(req, "state")
-        else "unknown"
-    )
+    req, payload, trace_id = _normalize_study_inputs(req, payload)
     from core.bootstrap import _increment_counter
 
     _increment_counter("request")
@@ -357,150 +543,30 @@ async def run_study(
             trace_id=trace_id,
         )
         exec_request.user_role = user_role
-
         orchestrator = get_execution_orchestrator()
 
-        # Phase D: Bounded capacity enforcement (max 8 concurrent calculations, max 4 per tenant, 10s queue wait)
-        from api.shared_handlers import (
-            _STUDY_SEMAPHORE,
-            _TENANT_ACTIVE_STUDIES,
-            _TENANT_STUDY_LOCK,
-            CAPABILITY_TIMEOUTS,
-            DEFAULT_STUDY_TIMEOUT,
-            MAX_CONCURRENT_PER_TENANT,
-            STUDY_QUEUE_TIMEOUT,
-        )
+        from api.shared_handlers import CAPABILITY_TIMEOUTS, DEFAULT_STUDY_TIMEOUT
 
-        async with _TENANT_STUDY_LOCK:
-            if _TENANT_ACTIVE_STUDIES[tenant_id] >= MAX_CONCURRENT_PER_TENANT:
-                logger.warning(
-                    "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
-                    MAX_CONCURRENT_PER_TENANT,
-                    tenant_id,
-                    payload.study_type,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=f"Tenant concurrency limit exceeded (max {MAX_CONCURRENT_PER_TENANT} active calculations). Please retry shortly.",
-                    headers={"Retry-After": "5"},
-                )
-            _TENANT_ACTIVE_STUDIES[tenant_id] += 1
-
-        try:
-            async with asyncio.timeout(STUDY_QUEUE_TIMEOUT):
-                await _STUDY_SEMAPHORE.acquire()
-        except TimeoutError:
-            async with _TENANT_STUDY_LOCK:
-                if tenant_id in _TENANT_ACTIVE_STUDIES:
-                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
-                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
-                        del _TENANT_ACTIVE_STUDIES[tenant_id]
-            logger.warning(
-                "Capacity limit: study queue wait timed out (%ss) for '%s'",
-                STUDY_QUEUE_TIMEOUT,
-                payload.study_type,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Server is under high calculation load; queue wait timed out. Please retry shortly.",
-                headers={"Retry-After": "10"},
-            )
-        except asyncio.CancelledError:
-            async with _TENANT_STUDY_LOCK:
-                if tenant_id in _TENANT_ACTIVE_STUDIES:
-                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
-                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
-                        del _TENANT_ACTIVE_STUDIES[tenant_id]
-            logger.info("Study request cancelled by client during queue acquisition for '%s'", payload.study_type)
-            raise
-
+        await _acquire_bounded_study_slot(tenant_id, payload.study_type)
         exec_timeout = CAPABILITY_TIMEOUTS.get(payload.study_type, DEFAULT_STUDY_TIMEOUT)
         exec_task = asyncio.create_task(orchestrator.execute(exec_request))
-
-        def _release_slot(_):
-            try:
-                _STUDY_SEMAPHORE.release()
-            except Exception:
-                pass
-            try:
-                if tenant_id in _TENANT_ACTIVE_STUDIES:
-                    _TENANT_ACTIVE_STUDIES[tenant_id] = max(0, _TENANT_ACTIVE_STUDIES[tenant_id] - 1)
-                    if _TENANT_ACTIVE_STUDIES[tenant_id] == 0:
-                        del _TENANT_ACTIVE_STUDIES[tenant_id]
-            except Exception:
-                pass
-
-        exec_task.add_done_callback(_release_slot)
+        exec_task.add_done_callback(lambda _t: _release_study_slot_sync(tenant_id))
 
         try:
             async with asyncio.timeout(exec_timeout):
                 canonical_res = await asyncio.shield(exec_task)
         except TimeoutError:
-            logger.warning("Study execution timed out for '%s' after %ss", payload.study_type, exec_timeout)
+            logger.warning(
+                "Study execution timed out for '%s' after %ss", payload.study_type, exec_timeout
+            )
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT,
                 detail=f"Calculation timed out during '{payload.study_type}' execution (limit: {exec_timeout}s). Please retry shortly.",
             )
 
-        if canonical_res.status == "rejected":
-            err_msg = (
-                canonical_res.errors[0]
-                if canonical_res.errors
-                else "Invalid study request parameters"
-            )
-            if "AUTHENTICATION_REQUIRED" in err_msg or "TENANT_VALIDATION_FAILED" in err_msg:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err_msg)
-            if (
-                "AUTHORIZATION_DENIED" in err_msg
-                or "APPROVAL_REQUIRED" in err_msg
-                or "MAKER_CHECKER_VIOLATION" in err_msg
-                or "PILOT_FEATURE_FLAG_DISABLED" in err_msg
-                or "PILOT_GRANT_REQUIRED" in err_msg
-                or "CAPABILITY_DISABLED" in err_msg
-                or "FEATURE_FLAG_DISABLED" in err_msg
-                or "POLICY_DENIED" in err_msg
-            ):
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
-            if "CAPABILITY_NOT_FOUND" in err_msg:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
-            if "SCHEMA_VALIDATION_FAILED" in err_msg or "missing mandatory parameters" in err_msg.lower():
-                detail_str = (
-                    err_msg
-                    if "invalid" in err_msg.lower()
-                    else f"Invalid study request parameters: {err_msg}"
-                )
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail_str)
-            if "MISSING_REQUIRED_SYSTEM_DATA" in err_msg or "SYSTEM_MODEL_REQUIRED" in err_msg:
-                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
-            detail_str = (
-                err_msg
-                if "invalid" in err_msg.lower()
-                else f"Invalid study request parameters: {err_msg}"
-            )
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail_str)
-
-        if not canonical_res.success and canonical_res.errors:
-            err_msg = canonical_res.errors[0]
-            err_lower = err_msg.lower()
-            if any(k in err_lower for k in (
-                "validation error", "value error", "duplicate load",
-                "not found in system buses", "requires system components",
-                "missing_required_system_data", "unit normalization failed",
-            )) or ("bus_id" in err_lower and "not found" in err_lower):
-                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
-
+        _raise_for_unsuccessful_study(canonical_res)
         result = canonical_res.to_study_result()
-        if str(payload.study_type).lower() == "arc_flash":
-            arc_flash_disclaimer = (
-                "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
-                "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
-                "live-work permits, or safety certification. Formal review and physical stamp by a "
-                "licensed Professional Engineer (P.E.) per NFPA 70E are required before field use."
-            )
-            result.disclaimer = arc_flash_disclaimer
-            result.compliance_disclaimer = arc_flash_disclaimer
-            if isinstance(result.data, dict):
-                result.data.setdefault("disclaimer", arc_flash_disclaimer)
+        _apply_arc_flash_study_disclaimer(result, payload.study_type)
         # Canonical persistence: write both ResultStore and SQL StudyResult via shared helper
         if req is not None and result and getattr(result, "success", False):
             await _persist_study_result(req, payload, result, trace_id, user, api_key=_)
@@ -516,21 +582,7 @@ async def run_study(
         ) from pve
     except ValueError as ve:
         _increment_counter("failed")
-        logger.warning(
-            "study_run_validation_error study_type=%s error=%s",
-            getattr(payload, "study_type", "unknown") if payload else "unknown",
-            str(ve),
-            extra={"trace_id": trace_id},
-        )
-        msg = str(ve)
-        status_code = (
-            status.HTTP_422_UNPROCESSABLE_ENTITY
-            if any(k in msg.lower() for k in ("bus_id", "fault_type", "system spec", "duplicate load", "not found"))
-            else status.HTTP_400_BAD_REQUEST
-        )
-        raise HTTPException(
-            status_code=status_code, detail=f"Invalid study request parameters: {msg}"
-        ) from ve
+        raise _handle_study_value_error(ve, payload, trace_id) from ve
     except Exception as e:
         _increment_counter("failed")
         logger.exception(

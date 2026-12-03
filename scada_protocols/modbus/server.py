@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import threading
 import time
 from typing import Any, Callable, Dict, Optional
 
@@ -68,7 +69,9 @@ class ModbusServerAdapter(ProtocolAdapter):
         self._task: Optional[asyncio.Task] = None
         self._refresh_task: Optional[asyncio.Task] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._thread: Optional[Any] = None
+        self._thread: Optional[threading.Thread] = None
+        self._stop_event = threading.Event()
+        self._lifecycle_lock = threading.Lock()
         self._latest_snapshot: Dict[str, float] = {}
         self._last_successful_refresh_ts: Optional[float] = None
         self._point_freshness: Dict[str, float] = {}
@@ -98,8 +101,9 @@ class ModbusServerAdapter(ProtocolAdapter):
 
     def start_server(self) -> None:
         """Start the Modbus TCP server in a background asyncio task."""
-        if self._task is not None:
+        if self._task is not None or (self._thread is not None and self._thread.is_alive()):
             return
+        self._stop_event.clear()
         # We lazily import pymodbus here so the package loads even when
         # pymodbus is not installed (the manager skips adapters whose
         # ``start_server`` raises ImportError).
@@ -306,7 +310,7 @@ class ModbusServerAdapter(ProtocolAdapter):
         async def _refresh() -> None:
             """Periodically refresh register store from the provider callback."""
             interval = max(self._cfg.scan_rate_ms / 1000.0, 0.1)
-            while True:
+            while not self._stop_event.is_set():
                 try:
                     if self._provider is not None:
                         snapshot = self._provider()
@@ -380,56 +384,72 @@ class ModbusServerAdapter(ProtocolAdapter):
 
         # Run in a private event loop on a background thread.
         async def _main() -> None:
+            if self._stop_event.is_set():
+                return
             self._refresh_task = asyncio.create_task(_refresh())
             try:
                 await _run()
             finally:
                 if self._refresh_task and not self._refresh_task.done():
                     self._refresh_task.cancel()
+                if self._refresh_task is not None:
+                    await asyncio.gather(self._refresh_task, return_exceptions=True)
+                    self._refresh_task = None
 
         def _thread_target() -> None:
             loop = asyncio.new_event_loop()
-            self._loop = loop
+            with self._lifecycle_lock:
+                if self._stop_event.is_set():
+                    loop.close()
+                    return
+                self._loop = loop
             asyncio.set_event_loop(loop)
             try:
                 loop.run_until_complete(_main())
             except asyncio.CancelledError:
                 pass
             except Exception as exc:
-                self._mark_error(f"server thread: {exc}")
+                if not self._stop_event.is_set():
+                    self._mark_error(f"server thread: {exc}")
             finally:
+                with self._lifecycle_lock:
+                    if self._loop is loop:
+                        self._loop = None
                 loop.close()
-
-        import threading
 
         self._thread = threading.Thread(target=_thread_target, name="modbus-server", daemon=True)
         self._thread.start()
 
+    def _cancel_loop_tasks(self, current_loop: asyncio.AbstractEventLoop) -> None:
+        """Cancel all active tasks inside the server event loop thread."""
+        if current_loop.is_closed():
+            return
+        if self._refresh_task and not self._refresh_task.done():
+            self._refresh_task.cancel()
+        # pymodbus 3.x StartAsyncTcpServer exposes no clean stop,
+        # so we cancel the loop's tasks; the thread exits.
+        for task in asyncio.all_tasks(current_loop):
+            task.cancel()
+
     def stop_server(self) -> None:
         """Stop the server and the refresh task."""
-        loop = self._loop
-        if loop is not None and loop.is_running():
+        with self._lifecycle_lock:
+            self._stop_event.set()
+            thread = self._thread
+            loop = self._loop
+            self._thread = None
+            self._loop = None
+            self._server = None
+        if loop is not None and not loop.is_closed():
             try:
-                # Schedule shutdown on the loop.
-                async def _shutdown() -> None:
-                    if self._refresh_task and not self._refresh_task.done():
-                        self._refresh_task.cancel()
-                    # pymodbus 3.x StartAsyncTcpServer exposes no clean stop,
-                    # so we cancel the loop's tasks; the thread exits.
-                    tasks = [t for t in asyncio.all_tasks(loop) if t is not asyncio.current_task()]
-                    for t in tasks:
-                        t.cancel()
-
-                def _schedule(current_loop: asyncio.AbstractEventLoop = loop) -> None:
-                    if not current_loop.is_closed():
-                        current_loop.create_task(_shutdown())
-
-                loop.call_soon_threadsafe(_schedule)
+                loop.call_soon_threadsafe(self._cancel_loop_tasks, loop)
+            except RuntimeError:
+                # Loop closed concurrently during thread teardown.
+                pass
             except Exception as exc:
                 self._mark_error(f"stop_server: {exc}")
-        self._thread = None
-        self._loop = None
-        self._server = None
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
 
     # -- client stubs (server-only adapter) ---------------------------------
 

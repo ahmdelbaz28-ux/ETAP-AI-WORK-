@@ -366,46 +366,50 @@ class CodeGuard(BaseGuard):
             return f"self.{obj.attr}.{method_name}()"
         return f"{obj.id}.{method_name}()"
 
+    def _inspect_function_cqs(self, node: ast.AST) -> GuardViolation | None:
+        """Inspect a single function AST node for combined return-value and non-local mutation."""
+        has_return_value = False
+        has_mutation = False
+        mutation_evidence = ""
+        for child in ast.walk(node):
+            if isinstance(child, ast.Return) and child.value is not None:
+                has_return_value = True
+            if (
+                isinstance(child, ast.Call)
+                and isinstance(child.func, ast.Attribute)
+                and child.func.attr in CodeGuard.MUTATING_METHODS
+                and self._is_nonlocal_mutation(child.func.value, node)
+            ):
+                has_mutation = True
+                mutation_evidence = self._describe_mutation(child.func.value, child.func.attr)
+
+        if not (has_return_value and has_mutation):
+            return None
+
+        return GuardViolation(
+            rule_id="CC-06",
+            rule_name="CQS violation — reads and mutates",
+            severity=GuardSeverity.SHOULD_FIX,
+            description=f"Function '{node.name}' both returns a value and mutates "
+            "state. Command-Query Separation says a function should "
+            "either compute a value (query) or perform a side effect "
+            "(command), not both.",
+            location=f"function '{node.name}' (line {node.lineno})",
+            suggestion="Split into a command that mutates and a query that returns. "
+            "Or make the mutation explicit by returning the new state.",
+            evidence=f"mutation: {mutation_evidence}",
+        )
+
     def _check_cqs_violations(self, tree: ast.AST, _source: str) -> list[GuardViolation]:
         """Heuristic: functions that both return a value and call mutating
         methods (append, extend, update, remove, pop, clear, sort) on
         non-local objects."""
         violations: list[GuardViolation] = []
         for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            has_return_value = False
-            has_mutation = False
-            mutation_evidence = ""
-            for child in ast.walk(node):
-                if isinstance(child, ast.Return) and child.value is not None:
-                    has_return_value = True
-                if (
-                    isinstance(child, ast.Call)
-                    and isinstance(child.func, ast.Attribute)
-                    and child.func.attr in CodeGuard.MUTATING_METHODS
-                ):
-                    obj = child.func.value
-                    if self._is_nonlocal_mutation(obj, node):
-                        has_mutation = True
-                        mutation_evidence = self._describe_mutation(obj, child.func.attr)
-
-            if has_return_value and has_mutation:
-                violations.append(
-                    GuardViolation(
-                        rule_id="CC-06",
-                        rule_name="CQS violation — reads and mutates",
-                        severity=GuardSeverity.SHOULD_FIX,
-                        description=f"Function '{node.name}' both returns a value and mutates "
-                        "state. Command-Query Separation says a function should "
-                        "either compute a value (query) or perform a side effect "
-                        "(command), not both.",
-                        location=f"function '{node.name}' (line {node.lineno})",
-                        suggestion="Split into a command that mutates and a query that returns. "
-                        "Or make the mutation explicit by returning the new state.",
-                        evidence=f"mutation: {mutation_evidence}",
-                    ),
-                )
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                violation = self._inspect_function_cqs(node)
+                if violation is not None:
+                    violations.append(violation)
         return violations
 
     # ------------------------------------------------------------------

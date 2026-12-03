@@ -399,37 +399,51 @@ def _source_enforcement_required(policy: Dict[str, Any], raw_args: Dict[str, Any
     return _contains_engineering_param(raw_args)
 
 
-@router.post("/plan", summary="Vet an agent tool plan")
-async def submit_plan(
-    plan: ToolPlan,
-    user: CurrentUser = Depends(get_current_user_from_header),  # noqa: B008
-) -> Dict[str, Any]:
-    """Vet a :class:`ToolPlan` against the Tool Policy Engine.
+_CAD_EXPORT_CAPABILITIES = frozenset(
+    {
+        "CAD_SLD_DXF_EXPORT",
+        "BIM_REVIT_EXPORT",
+        "AUTOCAD_DRAWING",
+        "REVIT_SYNC",
+        "REVIT_DRAWING",
+        "CAD_DRAFTING",
+    }
+)
 
-    Returns ``{plan_id, decision, reason}`` where decision is
-    ``auto_approved`` | ``pending`` | ``rejected``.
-    """
-    now = _utc_ts()
-    _prune_registries(now)
 
-    requested_tool = plan.tool
-    canonical = _canonical_tool(requested_tool)
-    policy = _resolve_policy(canonical)
-    # Gate N1.2: sanitize string arguments at agent plan intake
+def _sanitize_plan_args(raw_args_input: Any) -> Dict[str, Any]:
+    """Sanitize string entries inside an incoming ToolPlan args dictionary."""
     from security.prompt_shield import sanitize_prompt_input
 
-    raw_args: Dict[str, Any] = {}
-    for k, v in dict(plan.args or {}).items():
-        if isinstance(v, str):
-            clean_v, _ws, _pats = sanitize_prompt_input(v, source="api.agent_executor.plan")
-            raw_args[k] = clean_v
+    sanitized: Dict[str, Any] = {}
+    for key, val in dict(raw_args_input or {}).items():
+        if isinstance(val, str):
+            clean_v, _ws, _pats = sanitize_prompt_input(val, source="api.agent_executor.plan")
+            sanitized[key] = clean_v
         else:
-            raw_args[k] = v
-    src_dict: Optional[Dict[str, Any]] = (
-        {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
+            sanitized[key] = val
+    return sanitized
+
+
+def _is_cad_export_plan(canonical: str, requested_tool: str, raw_args: Dict[str, Any]) -> bool:
+    """Return True when the plan invokes a CAD/BIM SLD export capability."""
+    return (
+        canonical in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting")
+        or requested_tool in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting", "cad_drafting_agent")
+        or str(raw_args.get("capability_id", "")).upper() in _CAD_EXPORT_CAPABILITIES
     )
 
-    # ── Gate 0: Authoritative tenant identity verification ──────────────────
+
+async def _enforce_submit_plan_gates(
+    plan: ToolPlan,
+    canonical: str,
+    requested_tool: str,
+    policy: Dict[str, Any],
+    raw_args: Dict[str, Any],
+    src_dict: Optional[Dict[str, Any]],
+    user: CurrentUser,
+) -> str:
+    """Validate tenant identity, hard-denied tools, CAD RBAC, and source provenance."""
     effective_tenant = str(user.tenant_id or "").strip()
     if not effective_tenant or effective_tenant.lower() == "default":
         raise _http_error(
@@ -438,7 +452,6 @@ async def submit_plan(
             status.HTTP_403_FORBIDDEN,
         )
 
-    # ── Gate 1: hard-denied tools (independent of the policy table) ───────
     if (
         policy.get("deny_in_agent_exec")
         or canonical in HARD_DENIED_TOOLS
@@ -462,21 +475,7 @@ async def submit_plan(
             status.HTTP_403_FORBIDDEN,
         )
 
-    # ── Gate 1b: RBAC floor enforcement for CAD/BIM exports ───────────────
-    is_cad_export = (
-        canonical in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting")
-        or requested_tool in ("cad_bim_export", "cad_sld_dxf_export", "cad_drafting", "cad_drafting_agent")
-        or str(raw_args.get("capability_id", "")).upper()
-        in (
-            "CAD_SLD_DXF_EXPORT",
-            "BIM_REVIT_EXPORT",
-            "AUTOCAD_DRAWING",
-            "REVIT_SYNC",
-            "REVIT_DRAWING",
-            "CAD_DRAFTING",
-        )
-    )
-    if is_cad_export:
+    if _is_cad_export_plan(canonical, requested_tool, raw_args):
         caller_role = str(getattr(user, "role", "") or "").lower()
         if caller_role in ("viewer", "anonymous", ""):
             raise _http_error(
@@ -485,12 +484,11 @@ async def submit_plan(
                 status.HTTP_403_FORBIDDEN,
             )
 
-    # ── Gate 2: engineering-source enforcement ───────────────────────────
     if _source_enforcement_required(policy, raw_args):
         kinds_ok = bool(src_dict) and src_dict.get("kind") in ALLOWED_SOURCE_KINDS
         if not kinds_ok:
-            decision = "rejected"
             reason = UNSOURCED_ENGINEERING_VALUE
+            decision = "rejected"
             await _emit(
                 plan.session_id,
                 "action_proposed",
@@ -508,10 +506,17 @@ async def submit_plan(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
 
-    # ── Gate 3: Tool Policy Engine evaluation ────────────────────────────
-    # evaluate_tool_policy reads the provenance envelope from inside args,
-    # so merge the plan-level source in for evaluation only (stored args
-    # remain exactly as the caller sent them).
+    return effective_tenant
+
+
+async def _evaluate_and_augment_plan(
+    plan: ToolPlan,
+    canonical: str,
+    raw_args: Dict[str, Any],
+    src_dict: Optional[Dict[str, Any]],
+    effective_tenant: str,
+) -> tuple[str, str]:
+    """Evaluate tool policy and best-effort attach historical RAG context."""
     eval_args: Dict[str, Any] = dict(raw_args)
     if src_dict is not None:
         eval_args.setdefault("source", src_dict)
@@ -522,10 +527,7 @@ async def submit_plan(
         args=eval_args,
         auto_approve_enabled=is_auto_approve(plan.session_id or ""),
     )
-    decision = decision_result["decision"]
-    reason = decision_result["reason"]
 
-    # Retrieve relevant historical studies to augment context
     try:
         from api.rag_retriever_redis import (
             get_distributed_rag_retriever as get_rag_retriever,
@@ -538,11 +540,130 @@ async def submit_plan(
             agent_handle=canonical,
             tenant_id=effective_tenant,
         )
-        # Attach to plan for downstream use
         if historical:
             raw_args["_rag_context"] = [h.to_dict() for h in historical]
     except Exception as e:
         logger.debug("RAG retrieval skipped: %s", e)
+
+    return decision_result["decision"], decision_result["reason"]
+
+
+def _persist_plan_idempotently(
+    plan: ToolPlan,
+    save_fn: Any,
+    effective_tenant: str,
+    user_id: str,
+) -> tuple[Dict[str, Any], bool]:
+    """Save the plan record, enforcing idempotency deduplication when requested."""
+    if not plan.idempotency_key:
+        return save_fn(), False
+
+    from engine.resilience import IdempotencyConflictError
+
+    factory_ran = False
+
+    def _tracked_factory() -> Dict[str, Any]:
+        nonlocal factory_ran
+        factory_ran = True
+        return save_fn()
+
+    try:
+        response_payload = dict(
+            _PLAN_IDEMPOTENCY_STORE.get_or_record(
+                f"{effective_tenant}:{user_id}:{plan.idempotency_key}",
+                {
+                    "plan": plan.model_dump(exclude={"idempotency_key"}),
+                    "user_id": user_id,
+                },
+                _tracked_factory,
+            )
+        )
+    except IdempotencyConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": IDEMPOTENCY_KEY_CONFLICT,
+                "message": str(exc),
+            },
+        ) from exc
+
+    if not factory_ran:
+        response_payload["deduplicated"] = True
+        return response_payload, True
+    return response_payload, False
+
+
+def _resolve_plan_ui_hint(canonical: str) -> Optional[Dict[str, str]]:
+    """Map canonical tool name to an optional workspace panel ui_hint."""
+    canon_lower = canonical.lower()
+    if "scada" in canon_lower:
+        return {"open": "scada"}
+    if "gis" in canon_lower:
+        return {"open": "gis"}
+    if any(
+        k in canon_lower
+        for k in ("grid", "load_flow", "power_flow", "short_circuit", "circuit", "fault")
+    ):
+        return {"open": "grid"}
+    if any(k in canon_lower for k in ("cad", "dxf", "sld")):
+        return {"open": "cad"}
+    return None
+
+
+async def _attach_plan_historical_context(
+    response_payload: Dict[str, Any],
+    raw_args: Dict[str, Any],
+    canonical: str,
+    effective_tenant: str,
+) -> None:
+    """Attach historical RAG results to the response when token_governance is enabled."""
+    try:
+        from api.feature_flags import is_feature_enabled
+        from api.rag_retriever_redis import (
+            get_distributed_rag_retriever as get_rag_retriever,
+        )
+
+        if is_feature_enabled("token_governance"):
+            rag = get_rag_retriever()
+            rag_results = await rag.retrieve(
+                query=str(raw_args),
+                system_context=raw_args,
+                agent_handle=canonical,
+                tenant_id=effective_tenant,
+            )
+            if rag_results:
+                response_payload["historical_context"] = [r.to_dict() for r in rag_results]
+    except Exception as exc:
+        logger.debug("RAG retrieval skipped or failed: %s", exc)
+
+
+@router.post("/plan", summary="Vet an agent tool plan")
+async def submit_plan(
+    plan: ToolPlan,
+    user: CurrentUser = Depends(get_current_user_from_header),  # noqa: B008
+) -> Dict[str, Any]:
+    """Vet a :class:`ToolPlan` against the Tool Policy Engine.
+
+    Returns ``{plan_id, decision, reason}`` where decision is
+    ``auto_approved`` | ``pending`` | ``rejected``.
+    """
+    now = _utc_ts()
+    _prune_registries(now)
+
+    requested_tool = plan.tool
+    canonical = _canonical_tool(requested_tool)
+    policy = _resolve_policy(canonical)
+    raw_args = _sanitize_plan_args(plan.args)
+    src_dict: Optional[Dict[str, Any]] = (
+        {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
+    )
+
+    effective_tenant = await _enforce_submit_plan_gates(
+        plan, canonical, requested_tool, policy, raw_args, src_dict, user
+    )
+    decision, reason = await _evaluate_and_augment_plan(
+        plan, canonical, raw_args, src_dict, effective_tenant
+    )
 
     def _save_and_build_response() -> Dict[str, Any]:
         plan_id = f"plan_{uuid.uuid4().hex}"
@@ -570,58 +691,14 @@ async def submit_plan(
             "reason": reason,
         }
 
-    # Gate T-A1: IdempotencyStore integration when caller supplies idempotency_key
-    if plan.idempotency_key:
-        from engine.resilience import IdempotencyConflictError
-
-        factory_ran = False
-
-        def _tracked_factory() -> Dict[str, Any]:
-            nonlocal factory_ran
-            factory_ran = True
-            return _save_and_build_response()
-
-        try:
-            response_payload = dict(
-                _PLAN_IDEMPOTENCY_STORE.get_or_record(
-                    f"{effective_tenant}:{user.user_id}:{plan.idempotency_key}",
-                    {
-                        "plan": plan.model_dump(exclude={"idempotency_key"}),
-                        "user_id": user.user_id,
-                    },
-                    _tracked_factory,
-                )
-            )
-        except IdempotencyConflictError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": IDEMPOTENCY_KEY_CONFLICT,
-                    "message": str(exc),
-                },
-            ) from exc
-
-        if not factory_ran:
-            response_payload["deduplicated"] = True
-            return response_payload
-    else:
-        response_payload = _save_and_build_response()
+    response_payload, was_deduplicated = _persist_plan_idempotently(
+        plan, _save_and_build_response, effective_tenant, user.user_id
+    )
+    if was_deduplicated:
+        return response_payload
 
     plan_id = response_payload["plan_id"]
-
-    ui_hint = None
-    canon_lower = canonical.lower()
-    if "scada" in canon_lower:
-        ui_hint = {"open": "scada"}
-    elif "gis" in canon_lower:
-        ui_hint = {"open": "gis"}
-    elif any(
-        k in canon_lower
-        for k in ("grid", "load_flow", "power_flow", "short_circuit", "circuit", "fault")
-    ):
-        ui_hint = {"open": "grid"}
-    elif any(k in canon_lower for k in ("cad", "dxf", "sld")):
-        ui_hint = {"open": "cad"}
+    ui_hint = _resolve_plan_ui_hint(canonical)
 
     await _emit(
         plan.session_id,
@@ -641,25 +718,7 @@ async def submit_plan(
             {"tool": canonical, "decision": decision, "reason": reason, "plan_id": plan_id},
         )
 
-    try:
-        from api.feature_flags import is_feature_enabled
-        from api.rag_retriever_redis import (
-            get_distributed_rag_retriever as get_rag_retriever,
-        )
-
-        if is_feature_enabled("token_governance"):
-            rag = get_rag_retriever()
-            rag_results = await rag.retrieve(
-                query=str(raw_args),
-                system_context=raw_args,
-                agent_handle=canonical,
-                tenant_id=effective_tenant,
-            )
-            if rag_results:
-                response_payload["historical_context"] = [r.to_dict() for r in rag_results]
-    except Exception as exc:
-        logger.debug("RAG retrieval skipped or failed: %s", exc)
-
+    await _attach_plan_historical_context(response_payload, raw_args, canonical, effective_tenant)
     return response_payload
 
 

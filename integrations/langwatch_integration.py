@@ -327,6 +327,42 @@ class LangWatchTracker:
 
     # ─── Tracing ──────────────────────────────────────────────────────────
 
+    def _send_trace(
+        self,
+        name: str,
+        input_text: str | None,
+        output_text: str | None,
+        metadata: dict | None,
+        model: str | None,
+        agent: str | None,
+    ) -> None:
+        """Create and send a single LangWatch trace if client is initialized."""
+        if self._get_client() is None:
+            return
+        trace = langwatch.trace(
+            name=name,
+            metadata={
+                "project": self.project,
+                "agent": agent or "unknown",
+                "model": model or "unknown",
+                **(metadata or {}),
+            },
+        )
+        if trace is None or not hasattr(trace, "send"):
+            logger.debug(
+                "LangWatch trace() returned non-trace object (%r) — skipping track(%s)",
+                type(trace).__name__ if trace is not None else "None",
+                name,
+            )
+            return
+        captured_input = _truncate_for_capture(input_text, self.max_capture_chars)
+        captured_output = _truncate_for_capture(output_text, self.max_capture_chars)
+        if captured_input is not None and hasattr(trace, "update"):
+            trace.update(input=captured_input)
+        if captured_output is not None and hasattr(trace, "update"):
+            trace.update(output=captured_output)
+        trace.send()
+
     def track(
         self,
         name: str,
@@ -347,42 +383,10 @@ class LangWatchTracker:
         ``TimeoutError`` if the SDK raises one. For tighter timeout
         control, wrap the call site in ``concurrent.futures``.
         """
-
-        def _do_track() -> None:
-            if self._get_client() is None:
-                return
-            trace = langwatch.trace(
-                name=name,
-                metadata={
-                    "project": self.project,
-                    "agent": agent or "unknown",
-                    "model": model or "unknown",
-                    **(metadata or {}),
-                },
-            )
-            # Defensive: validate that langwatch.trace() returned a usable
-            # trace object. If it returned None or a non-trace object (e.g.
-            # a dict from a mocked SDK), accessing .update() / .send() would
-            # raise AttributeError. That exception is technically caught by
-            # the retry wrapper (as non-retryable), but it's cleaner to
-            # short-circuit here and log the anomaly — matching the
-            # defensive pattern used in get_context_manager().
-            if trace is None or not hasattr(trace, "send"):
-                logger.debug(
-                    "LangWatch trace() returned non-trace object (%r) — skipping track(%s)",
-                    type(trace).__name__ if trace is not None else "None",
-                    name,
-                )
-                return
-            captured_input = _truncate_for_capture(input_text, self.max_capture_chars)
-            captured_output = _truncate_for_capture(output_text, self.max_capture_chars)
-            if captured_input is not None and hasattr(trace, "update"):
-                trace.update(input=captured_input)
-            if captured_output is not None and hasattr(trace, "update"):
-                trace.update(output=captured_output)
-            trace.send()
-
-        self._call_with_retry(_do_track, op_name=f"track({name})")
+        self._call_with_retry(
+            lambda: self._send_trace(name, input_text, output_text, metadata, model, agent),
+            op_name=f"track({name})",
+        )
 
     def get_context_manager(
         self,
@@ -492,6 +496,48 @@ atexit.register(_atexit_flush)
 # ─── Decorator: track_llm_call ────────────────────────────────────────────────
 
 
+def _prepare_trace_context(
+    name: str,
+    agent: str | None,
+    model: str | None,
+    capture_input: bool,
+    args: tuple[Any, ...],
+) -> tuple[Any, str | None]:
+    """Open LangWatch context manager and capture initial input text if requested."""
+    input_text = str(args[0]) if capture_input and args else None
+    ctx = langwatch_tracker.get_context_manager(
+        name=name,
+        metadata={"agent": agent, "model": model},
+    )
+    return ctx, input_text
+
+
+def _record_trace_io(
+    trace: Any,
+    input_text: str | None,
+    result: Any,
+    capture_output: bool,
+) -> None:
+    """Attach captured input/output payloads to the active LangWatch trace."""
+    if not hasattr(trace, "update"):
+        return
+    if input_text:
+        trace.update(
+            input=_truncate_for_capture(input_text, langwatch_tracker.max_capture_chars)
+        )
+    if capture_output and langwatch_tracker.enabled:
+        trace.update(
+            output=_truncate_for_capture(result, langwatch_tracker.max_capture_chars)
+        )
+
+
+def _record_trace_exception(trace: Any, exc: Exception) -> None:
+    """Record an exception onto the active LangWatch trace, suppressing tracker errors."""
+    if hasattr(trace, "record_exception"):
+        with contextlib.suppress(Exception):
+            trace.record_exception(exc)
+
+
 def track_llm_call(
     name: str,
     agent: str | None = None,
@@ -520,80 +566,38 @@ def track_llm_call(
     """
 
     def decorator(func: Callable) -> Callable:
-        is_async = asyncio.iscoroutinefunction(func)
-
-        if is_async:
+        if asyncio.iscoroutinefunction(func):
 
             @functools.wraps(func)
             async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
-                input_text = str(args[0]) if capture_input and args else None
-                ctx = langwatch_tracker.get_context_manager(
-                    name=name,
-                    metadata={"agent": agent, "model": model},
+                ctx, input_text = _prepare_trace_context(
+                    name, agent, model, capture_input, args
                 )
                 with ctx as trace:
                     try:
                         result = await func(*args, **kwargs)
-                        if input_text and hasattr(trace, "update"):
-                            trace.update(
-                                input=_truncate_for_capture(
-                                    input_text, langwatch_tracker.max_capture_chars
-                                )
-                            )
-                        if (
-                            capture_output
-                            and langwatch_tracker.enabled
-                            and hasattr(trace, "update")
-                        ):
-                            trace.update(
-                                output=_truncate_for_capture(
-                                    result, langwatch_tracker.max_capture_chars
-                                )
-                            )
+                        _record_trace_io(trace, input_text, result, capture_output)
                         return result
                     except Exception as exc:
-                        # Record exception on the trace so it's visible in
-                        # the dashboard, then re-raise so the caller sees it.
                         # NOTE: ``Exception`` (not ``BaseException``) so that
-                        # ``KeyboardInterrupt`` / ``SystemExit`` propagate
-                        # without being recorded on the trace (user is
-                        # interrupting the program, they don't care about it).
-                        if hasattr(trace, "record_exception"):
-                            with contextlib.suppress(Exception):
-                                trace.record_exception(exc)
+                        # ``KeyboardInterrupt`` / ``SystemExit`` propagate cleanly.
+                        _record_trace_exception(trace, exc)
                         raise
 
             return async_wrapper
 
-        # Sync wrapper — FIXED: now captures output (original did not)
         @functools.wraps(func)
         def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
-            input_text = str(args[0]) if capture_input and args else None
-            ctx = langwatch_tracker.get_context_manager(
-                name=name,
-                metadata={"agent": agent, "model": model},
+            ctx, input_text = _prepare_trace_context(
+                name, agent, model, capture_input, args
             )
             with ctx as trace:
                 try:
                     result = func(*args, **kwargs)
-                    if input_text and hasattr(trace, "update"):
-                        trace.update(
-                            input=_truncate_for_capture(
-                                input_text, langwatch_tracker.max_capture_chars
-                            )
-                        )
-                    if capture_output and langwatch_tracker.enabled and hasattr(trace, "update"):
-                        trace.update(
-                            output=_truncate_for_capture(
-                                result, langwatch_tracker.max_capture_chars
-                            )
-                        )
+                    _record_trace_io(trace, input_text, result, capture_output)
                     return result
                 except Exception as exc:
-                    # See note in async_wrapper: ``Exception`` not ``BaseException``.
-                    if hasattr(trace, "record_exception"):
-                        with contextlib.suppress(Exception):
-                            trace.record_exception(exc)
+                    _record_trace_exception(trace, exc)
                     raise
 
         return sync_wrapper

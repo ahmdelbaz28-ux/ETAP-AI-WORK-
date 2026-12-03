@@ -425,6 +425,94 @@ anthropic = _get_anthropic_client()
 # ─── Safe-call wrappers (with guardrails) ────────────────────────────────
 
 
+def _resolve_openai_policy_model(messages: list[dict], model: str) -> str:
+    """Resolve OpenAI model override from config/llm-provider-policy.json (fail-closed on broken policy)."""
+    from integrations.model_router import ProviderPolicyError, resolve_model
+
+    try:
+        prompt_content = " ".join(
+            m.get("content", "") for m in messages if isinstance(m.get("content"), str)
+        )
+        selection = resolve_model(prompt_content)
+    except ProviderPolicyError:
+        raise
+    except Exception as e:  # pragma: no cover - router construction failures
+        logger.debug("resolve_model skipped: %s", e)
+        return model
+
+    if selection is not None:
+        logger.info(
+            "Provider policy selected model: %s (tier: %s)",
+            selection.model,
+            selection.tier,
+        )
+        return selection.model
+    return model
+
+
+def _track_untraced_sdk_usage(sdk_module: Any) -> None:
+    """Record untraced-SDK metric when the active LLM client lacks Langfuse instrumentation."""
+    _is_traced = hasattr(sdk_module, "langfuse") or (
+        hasattr(sdk_module, "__name__") and "langfuse" in sdk_module.__name__
+    )
+    if not _is_traced:
+        increment_untraced_call()
+
+
+def _merge_langfuse_kwargs(
+    call_kwargs: dict[str, Any],
+    *,
+    metadata: dict | None,
+    session_id: str | None,
+    user: str | None = None,
+) -> None:
+    """Merge Langfuse metadata/trace kwargs without clobbering caller-specified fields."""
+    lf_kwargs: dict[str, Any] = {}
+    if metadata:
+        lf_kwargs["metadata"] = metadata
+        if metadata.get("agent"):
+            lf_kwargs["langfuse_trace_name"] = metadata["agent"]
+    if user:
+        lf_kwargs["user"] = user
+    if session_id:
+        lf_kwargs["langfuse_session_id"] = session_id
+
+    for k, v in lf_kwargs.items():
+        if k not in call_kwargs:
+            call_kwargs[k] = v
+
+
+def _record_prompt_cache_and_log(
+    *,
+    provider: str,
+    model: str,
+    agent_name: str,
+    elapsed: float,
+    input_tokens: int,
+    cached_tokens: int,
+    output_tokens: int,
+) -> None:
+    """Record prompt cache telemetry and emit uniform latency/token debug logs."""
+    PROMPT_CACHE_STATS.record(
+        provider=provider,
+        model=model,
+        agent=agent_name,
+        input_tokens=input_tokens,
+        cached_tokens=cached_tokens,
+        output_tokens=output_tokens,
+    )
+    logger.debug(
+        "%s call: model=%s, agent=%s, latency=%.2fs, tokens=in:%d/cached:%d/out:%d",
+        provider.capitalize(),
+        model,
+        agent_name,
+        elapsed,
+        input_tokens,
+        cached_tokens,
+        output_tokens,
+    )
+
+
 def safe_openai_chat(
     *,
     model: str,
@@ -473,87 +561,34 @@ def safe_openai_chat(
     #    integrations.model_router.resolve_model) so one document drives every
     #    consumer. ProviderPolicyError is re-raised — a broken policy must fail
     #    closed, never silently fall back to a caller-chosen model.
-    from integrations.model_router import ProviderPolicyError, resolve_model
-
-    try:
-        prompt_content = " ".join(
-            m.get("content", "") for m in messages if isinstance(m.get("content"), str)
-        )
-        selection = resolve_model(prompt_content)
-    except ProviderPolicyError:
-        raise
-    except Exception as e:  # pragma: no cover - router construction failures
-        logger.debug("resolve_model skipped: %s", e)
-    else:
-        if selection is not None:
-            model = selection.model
-            logger.info(
-                "Provider policy selected model: %s (tier: %s)",
-                selection.model,
-                selection.tier,
-            )
+    model = _resolve_openai_policy_model(messages, model)
 
     # 1. Run safety guardrails
     _validate_input(messages, metadata)
     _validate_model(model)
-
-    # F-04: If using plain (untraced) SDK, increment counter for observability alerting
-    _is_traced = hasattr(openai, "langfuse") or (
-        hasattr(openai, "__name__") and "langfuse" in openai.__name__
-    )
-    if not _is_traced:
-        increment_untraced_call()
+    _track_untraced_sdk_usage(openai)
 
     # 2. Inject Langfuse tracing metadata
-    # The Langfuse-wrapped OpenAI SDK accepts ``metadata`` and ``langfuse_*``
-    # kwargs to attach the call to a trace.
     call_kwargs = dict(kwargs)
     call_kwargs["model"] = model
     call_kwargs["messages"] = messages
+    _merge_langfuse_kwargs(call_kwargs, metadata=metadata, session_id=session_id, user=user)
 
-    # Langfuse-specific kwargs (the wrapped SDK reads these)
-    lf_kwargs: dict[str, Any] = {}
-    if metadata:
-        lf_kwargs["metadata"] = metadata
-    if user:
-        lf_kwargs["user"] = user
-    if session_id:
-        lf_kwargs["langfuse_session_id"] = session_id
-    if metadata and metadata.get("agent"):
-        # Langfuse trace name = agent name (great for dashboard filtering)
-        lf_kwargs["langfuse_trace_name"] = metadata["agent"]
-
-    # Merge with caller kwargs (caller's metadata wins on conflict)
-    for k, v in lf_kwargs.items():
-        if k not in call_kwargs:
-            call_kwargs[k] = v
-
+    agent_name = (metadata or {}).get("agent", "unknown")
     # 3. Make the call (Langfuse auto-traces)
     start = time.monotonic()
     try:
         response = openai.chat.completions.create(**call_kwargs)
         elapsed = time.monotonic() - start
-        # Capture cache stats for token-economy monitoring.
         usage = getattr(response, "usage", None)
-        cached_tokens = _extract_openai_cached_tokens(usage)
-        prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
-        completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
-        PROMPT_CACHE_STATS.record(
+        _record_prompt_cache_and_log(
             provider="openai",
             model=model,
-            agent=(metadata or {}).get("agent", "unknown"),
-            input_tokens=prompt_tokens,
-            cached_tokens=cached_tokens,
-            output_tokens=completion_tokens,
-        )
-        logger.debug(
-            "OpenAI call: model=%s, agent=%s, latency=%.2fs, tokens=in:%d/cached:%d/out:%d",
-            model,
-            (metadata or {}).get("agent", "unknown"),
-            elapsed,
-            prompt_tokens,
-            cached_tokens,
-            completion_tokens,
+            agent_name=agent_name,
+            elapsed=elapsed,
+            input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+            cached_tokens=_extract_openai_cached_tokens(usage),
+            output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
         )
         return response
     except Exception as exc:
@@ -561,7 +596,7 @@ def safe_openai_chat(
         logger.exception(
             "OpenAI call FAILED: model=%s, agent=%s, latency=%.2fs, error=%s: %s",
             model,
-            (metadata or {}).get("agent", "unknown"),
+            agent_name,
             elapsed,
             type(exc).__name__,
             exc,
@@ -588,13 +623,7 @@ def safe_anthropic_message(
 
     _validate_input(messages, metadata)
     _validate_model(model)
-
-    # F-04: If using plain (untraced) SDK, increment counter for observability alerting
-    _is_traced = hasattr(anthropic, "langfuse") or (
-        hasattr(anthropic, "__name__") and "langfuse" in anthropic.__name__
-    )
-    if not _is_traced:
-        increment_untraced_call()
+    _track_untraced_sdk_usage(anthropic)
 
     call_kwargs = dict(kwargs)
     call_kwargs["model"] = model
@@ -602,43 +631,22 @@ def safe_anthropic_message(
     # long system-prompt prefix is billed at ~10% on subsequent calls.
     call_kwargs["messages"] = _inject_anthropic_cache_control(messages)
     call_kwargs["max_tokens"] = max_tokens
+    _merge_langfuse_kwargs(call_kwargs, metadata=metadata, session_id=session_id)
 
-    lf_kwargs: dict[str, Any] = {}
-    if metadata:
-        lf_kwargs["metadata"] = metadata
-    if session_id:
-        lf_kwargs["langfuse_session_id"] = session_id
-    if metadata and metadata.get("agent"):
-        lf_kwargs["langfuse_trace_name"] = metadata["agent"]
-
-    for k, v in lf_kwargs.items():
-        if k not in call_kwargs:
-            call_kwargs[k] = v
-
+    agent_name = (metadata or {}).get("agent", "unknown")
     start = time.monotonic()
     try:
         response = anthropic.messages.create(**call_kwargs)
         elapsed = time.monotonic() - start
         usage = getattr(response, "usage", None)
-        cached_tokens = _extract_anthropic_cached_tokens(usage)
-        input_tokens = int(getattr(usage, "input_tokens", 0) or 0)
-        output_tokens = int(getattr(usage, "output_tokens", 0) or 0)
-        PROMPT_CACHE_STATS.record(
+        _record_prompt_cache_and_log(
             provider="anthropic",
             model=model,
-            agent=(metadata or {}).get("agent", "unknown"),
-            input_tokens=input_tokens,
-            cached_tokens=cached_tokens,
-            output_tokens=output_tokens,
-        )
-        logger.debug(
-            "Anthropic call: model=%s, agent=%s, latency=%.2fs, tokens=in:%d/cached:%d/out:%d",
-            model,
-            (metadata or {}).get("agent", "unknown"),
-            elapsed,
-            input_tokens,
-            cached_tokens,
-            output_tokens,
+            agent_name=agent_name,
+            elapsed=elapsed,
+            input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+            cached_tokens=_extract_anthropic_cached_tokens(usage),
+            output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
         )
         return response
     except Exception as exc:
@@ -646,7 +654,7 @@ def safe_anthropic_message(
         logger.exception(
             "Anthropic call FAILED: model=%s, agent=%s, latency=%.2fs, error=%s: %s",
             model,
-            (metadata or {}).get("agent", "unknown"),
+            agent_name,
             elapsed,
             type(exc).__name__,
             exc,

@@ -143,15 +143,13 @@ class TestConfig:
         finally:
             os.unlink(tmp_path)
 
-    def test_load_config_missing_file_returns_defaults(self) -> None:
+    def test_load_config_missing_file_returns_defaults(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # No path and no env var -> defaults.
-        old = os.environ.pop("SCADA_PROTOCOLS_CONFIG", None)
-        try:
-            cfg = load_config(None)
-            assert cfg.modbus.enabled is True
-        finally:
-            if old is not None:
-                os.environ["SCADA_PROTOCOLS_CONFIG"] = old
+        monkeypatch.delenv("SCADA_PROTOCOLS_CONFIG", raising=False)
+        cfg = load_config(None)
+        assert cfg.modbus.enabled is True
 
     def test_load_config_nonexistent_path_raises(self) -> None:
         with pytest.raises(ConfigError):

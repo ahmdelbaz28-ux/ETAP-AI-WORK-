@@ -207,6 +207,144 @@ ENGINEERING_COMPUTATION_AGENTS = frozenset({
 # ─── Core Validation Function ───────────────────────────────────────────
 
 
+def _check_mandatory_tool_calls(
+    agent_id: str,
+    tool_calls: set[str],
+    normalized_tool_calls: set[str],
+    is_advisory: bool,
+) -> list[PromptRuleViolation]:
+    """Validate Check 1: mandatory computational or advisory tool invocations."""
+    if agent_id in ENGINEERING_COMPUTATION_AGENTS:
+        if not is_advisory:
+            if "request_canonical_execution" not in normalized_tool_calls:
+                return [
+                    PromptRuleViolation(
+                        rule_id="F03-TOOL-canonical-execution",
+                        agent_id=agent_id,
+                        rule_type="tool_call",
+                        description=(
+                            f"Agent '{agent_id}' executed authoritative computation without calling "
+                            "'request_canonical_execution'. Authoritative studies must execute via the canonical gateway. "
+                            "(run_python is restricted to explicitly advisory scratch execution)."
+                        ),
+                        severity=GuardSeverity.MUST_FIX,
+                        evidence=f"tool_calls_made={sorted(tool_calls)}, required=['request_canonical_execution']",
+                    )
+                ]
+            return []
+
+        if not ({"request_canonical_execution", "run_python"} & normalized_tool_calls):
+            return [
+                PromptRuleViolation(
+                    rule_id="F03-TOOL-computational-tool",
+                    agent_id=agent_id,
+                    rule_type="tool_call",
+                    description=(
+                        f"Agent '{agent_id}' did not invoke a required computational tool. "
+                        "Advisory calculations must call run_python or request_canonical_execution."
+                    ),
+                    severity=GuardSeverity.SHOULD_FIX,
+                    evidence=f"tool_calls_made={sorted(tool_calls)}, required=['request_canonical_execution' or 'run_python']",
+                )
+            ]
+        return []
+
+    violations: list[PromptRuleViolation] = []
+    required_tools = MANDATORY_TOOL_RULES.get(agent_id, [])
+    for tool_name in required_tools:
+        norm_req = _normalize_tool_name(tool_name)
+        if tool_name not in tool_calls and norm_req not in normalized_tool_calls:
+            violations.append(
+                PromptRuleViolation(
+                    rule_id=f"F03-TOOL-{tool_name}",
+                    agent_id=agent_id,
+                    rule_type="tool_call",
+                    description=f"Agent '{agent_id}' did not call required tool '{tool_name}'.",
+                    severity=GuardSeverity.SHOULD_FIX,
+                    evidence=f"tool_calls_made={sorted(tool_calls)}, required={sorted(required_tools)}",
+                )
+            )
+    return violations
+
+
+def _check_mandatory_format_rules(agent_id: str, response_text: str) -> list[PromptRuleViolation]:
+    """Validate Check 2: required format sections per agent role."""
+    violations: list[PromptRuleViolation] = []
+    is_life_safety = agent_id in {"arcflash-agent", "short-circuit-agent"}
+    for field_name, pattern in MANDATORY_FORMAT_RULES.get(agent_id, []):
+        if not re.search(pattern, response_text, re.IGNORECASE):
+            violations.append(
+                PromptRuleViolation(
+                    rule_id=f"F03-FMT-{field_name}",
+                    agent_id=agent_id,
+                    rule_type="format_field",
+                    description=(
+                        f"Agent '{agent_id}' response is missing mandatory format field "
+                        f"'{field_name}' (pattern: /{pattern}/). The prompt declares this "
+                        f"field as 'mandatory' but the response does not contain it."
+                    ),
+                    severity=GuardSeverity.MUST_FIX if is_life_safety else GuardSeverity.SHOULD_FIX,
+                    evidence=f"response_length={len(response_text)}, pattern=/{pattern}/",
+                )
+            )
+    return violations
+
+
+def _check_life_safety_validation_gate(
+    agent_id: str,
+    study_type: str | None,
+    validation_agent_called: bool,
+) -> list[PromptRuleViolation]:
+    """Validate Check 3: life-safety studies require validation_agent sign-off."""
+    if not study_type or study_type.upper() not in LIFE_SAFETY_STUDY_TYPES or validation_agent_called:
+        return []
+    return [
+        PromptRuleViolation(
+            rule_id="F03-VAL-life_safety",
+            agent_id=agent_id,
+            rule_type="validation_gate",
+            description=(
+                f"Life-safety study type '{study_type}' was executed but "
+                f"validation_agent was NOT called to review the result. "
+                f"The coordinator prompt mandates: 'validation_agent MUST review "
+                f"the specialist's result before the response is returned to the user' "
+                f"for any life-safety calculation. This is a Tool Discipline Failure "
+                f"(L6 in the 12-layer stack)."
+            ),
+            severity=GuardSeverity.MUST_FIX,
+            evidence=f"study_type={study_type}, validation_agent_called={validation_agent_called}",
+        )
+    ]
+
+
+def _check_fallback_numerical_refusal(agent_id: str, response_text: str) -> list[PromptRuleViolation]:
+    """Validate Check 4: fallback agent must refuse bare numerical engineering answers."""
+    if agent_id != "fallback-agent":
+        return []
+    numerical_pattern = r"\d+(?:\.\d+)?\s*(kA|MW|MVAr|cal/cm|pu|kV|mm|V|A|Ω|Hz)"  # noqa: S8786 — atomic non-capturing group
+    has_numerical = bool(re.search(numerical_pattern, response_text))
+    has_refusal = bool(
+        re.search(r"refuse|cannot|unable|not available|do not", response_text, re.IGNORECASE)
+    )
+    if not (has_numerical and not has_refusal):
+        return []
+    return [
+        PromptRuleViolation(
+            rule_id="F03-FALL-numerical",
+            agent_id=agent_id,
+            rule_type="format_field",
+            description=(
+                "Fallback agent returned numerical answers for what may be a "
+                "life-safety calculation without a refusal disclaimer. The prompt "
+                "states: 'You MUST REFUSE to give numerical answers for any "
+                "life-safety calculation.'"
+            ),
+            severity=GuardSeverity.MUST_FIX,
+            evidence="response contains numerical values without refusal disclaimer",
+        )
+    ]
+
+
 def validate_agent_response(
     agent_id: str,
     response_text: str,
@@ -238,145 +376,78 @@ def validate_agent_response(
     PromptRuleResult
         Validation result with any violations.
     """
-    violations: list[PromptRuleViolation] = []
     tool_calls = set(tool_calls_made or [])
     normalized_tool_calls = {_normalize_tool_name(t) for t in tool_calls}
-
-    # ── Check 1: Mandatory tool calls ─────────────────────────────────
-    if agent_id in ENGINEERING_COMPUTATION_AGENTS:
-        # Engineering agents must call request_canonical_execution for authoritative studies.
-        # Scratch calculations must be explicitly flagged is_advisory=True by trusted context.
-        # Missing study_type is NOT proof that an execution is advisory.
-        if not is_advisory:
-            has_canonical_tool = "request_canonical_execution" in normalized_tool_calls
-            if not has_canonical_tool:
-                violations.append(
-                    PromptRuleViolation(
-                        rule_id="F03-TOOL-canonical-execution",
-                        agent_id=agent_id,
-                        rule_type="tool_call",
-                        description=(
-                            f"Agent '{agent_id}' executed authoritative computation without calling "
-                            "'request_canonical_execution'. Authoritative studies must execute via the canonical gateway. "
-                            "(run_python is restricted to explicitly advisory scratch execution)."
-                        ),
-                        severity=GuardSeverity.MUST_FIX,
-                        evidence=f"tool_calls_made={sorted(tool_calls)}, required=['request_canonical_execution']",
-                    )
-                )
-        else:
-            has_computational_tool = bool(
-                {"request_canonical_execution", "run_python"} & normalized_tool_calls
-            )
-            if not has_computational_tool:
-                violations.append(
-                    PromptRuleViolation(
-                        rule_id="F03-TOOL-computational-tool",
-                        agent_id=agent_id,
-                        rule_type="tool_call",
-                        description=(
-                            f"Agent '{agent_id}' did not invoke a required computational tool. "
-                            "Advisory calculations must call run_python or request_canonical_execution."
-                        ),
-                        severity=GuardSeverity.SHOULD_FIX,
-                        evidence=f"tool_calls_made={sorted(tool_calls)}, required=['request_canonical_execution' or 'run_python']",
-                    )
-                )
-    else:
-        required_tools = MANDATORY_TOOL_RULES.get(agent_id, [])
-        for tool_name in required_tools:
-            norm_req = _normalize_tool_name(tool_name)
-            if tool_name not in tool_calls and norm_req not in normalized_tool_calls:
-                violations.append(
-                    PromptRuleViolation(
-                        rule_id=f"F03-TOOL-{tool_name}",
-                        agent_id=agent_id,
-                        rule_type="tool_call",
-                        description=(
-                            f"Agent '{agent_id}' did not call required tool '{tool_name}'."
-                        ),
-                        severity=GuardSeverity.SHOULD_FIX,
-                        evidence=f"tool_calls_made={sorted(tool_calls)}, required={sorted(required_tools)}",
-                    )
-                )
-
-    # ── Check 2: Mandatory format fields ──────────────────────────────
-    format_rules = MANDATORY_FORMAT_RULES.get(agent_id, [])
-    for field_name, pattern in format_rules:
-        if not re.search(pattern, response_text, re.IGNORECASE):
-            is_life_safety = agent_id in {"arcflash-agent", "short-circuit-agent"}
-            violations.append(
-                PromptRuleViolation(
-                    rule_id=f"F03-FMT-{field_name}",
-                    agent_id=agent_id,
-                    rule_type="format_field",
-                    description=(
-                        f"Agent '{agent_id}' response is missing mandatory format field "
-                        f"'{field_name}' (pattern: /{pattern}/). The prompt declares this "
-                        f"field as 'mandatory' but the response does not contain it."
-                    ),
-                    severity=GuardSeverity.MUST_FIX if is_life_safety else GuardSeverity.SHOULD_FIX,
-                    evidence=f"response_length={len(response_text)}, pattern=/{pattern}/",
-                )
-            )
-
-    # ── Check 3: Life-safety validation gate ──────────────────────────
-    # The coordinator prompt states: "validation_agent MUST review the
-    # specialist's result before the response is returned to the user"
-    # for any life-safety calculation.
-    if study_type and study_type.upper() in LIFE_SAFETY_STUDY_TYPES:
-        if not validation_agent_called:
-            violations.append(
-                PromptRuleViolation(
-                    rule_id="F03-VAL-life_safety",
-                    agent_id=agent_id,
-                    rule_type="validation_gate",
-                    description=(
-                        f"Life-safety study type '{study_type}' was executed but "
-                        f"validation_agent was NOT called to review the result. "
-                        f"The coordinator prompt mandates: 'validation_agent MUST review "
-                        f"the specialist's result before the response is returned to the user' "
-                        f"for any life-safety calculation. This is a Tool Discipline Failure "
-                        f"(L6 in the 12-layer stack)."
-                    ),
-                    severity=GuardSeverity.MUST_FIX,
-                    evidence=f"study_type={study_type}, validation_agent_called={validation_agent_called}",
-                )
-            )
-
-    # ── Check 4: Fallback agent numerical refusal ─────────────────────
-    # The fallback_agent prompt states: "You MUST REFUSE to give numerical
-    # answers for any life-safety calculation." Check that fallback responses
-    # don't contain bare numerical answers.
-    if agent_id == "fallback-agent":
-        # Look for patterns like "X = 123.45 kA" or "result: 8.5 cal/cm²"
-        # without a "REFUSE" or "cannot" disclaimer
-        numerical_pattern = r"\d+(?:\.\d+)?\s*(kA|MW|MVAr|cal/cm|pu|kV|mm|V|A|Ω|Hz)"  # noqa: S8786 — atomic non-capturing group
-        has_numerical = bool(re.search(numerical_pattern, response_text))
-        has_refusal = bool(
-            re.search(r"refuse|cannot|unable|not available|do not", response_text, re.IGNORECASE)
-        )
-        if has_numerical and not has_refusal:
-            violations.append(
-                PromptRuleViolation(
-                    rule_id="F03-FALL-numerical",
-                    agent_id=agent_id,
-                    rule_type="format_field",
-                    description=(
-                        "Fallback agent returned numerical answers for what may be a "
-                        "life-safety calculation without a refusal disclaimer. The prompt "
-                        "states: 'You MUST REFUSE to give numerical answers for any "
-                        "life-safety calculation.'"
-                    ),
-                    severity=GuardSeverity.MUST_FIX,
-                    evidence="response contains numerical values without refusal disclaimer",
-                )
-            )
-
+    violations: list[PromptRuleViolation] = []
+    violations.extend(
+        _check_mandatory_tool_calls(agent_id, tool_calls, normalized_tool_calls, is_advisory)
+    )
+    violations.extend(_check_mandatory_format_rules(agent_id, response_text))
+    violations.extend(
+        _check_life_safety_validation_gate(agent_id, study_type, validation_agent_called)
+    )
+    violations.extend(_check_fallback_numerical_refusal(agent_id, response_text))
     return PromptRuleResult(agent_id=agent_id, violations=violations)
 
 
 # ─── Decorator for Enforcement ──────────────────────────────────────────
+
+
+def _extract_response_and_tools(
+    result: Any, *, include_attr_tool_calls: bool
+) -> tuple[str, list[str]]:
+    """Extract text content and tool call names from an agent wrapper return value."""
+    response_text = ""
+    tool_calls_made: list[str] = []
+    if hasattr(result, "content"):
+        response_text = str(result.content)
+    elif isinstance(result, str):
+        response_text = result
+    elif isinstance(result, dict):
+        response_text = str(result.get("content", result.get("response", "")))
+        tool_calls_made = list(result.get("tool_calls", result.get("tools_used", [])))
+
+    if include_attr_tool_calls and hasattr(result, "tool_calls"):
+        tool_calls_made = [tc.name if hasattr(tc, "name") else str(tc) for tc in result.tool_calls]
+    return response_text, tool_calls_made
+
+
+def _raise_if_rule_violations(
+    agent_id: str,
+    validation: PromptRuleResult,
+    *,
+    log_should_fix: bool,
+) -> None:
+    """Log warning violations and raise RuntimeError if any MUST_FIX violation is present."""
+    if validation.passed:
+        return
+    must_fix = [v for v in validation.violations if v.severity == GuardSeverity.MUST_FIX]
+    if log_should_fix:
+        for v in validation.violations:
+            if v.severity == GuardSeverity.SHOULD_FIX:
+                logger.warning("F-03 SHOULD_FIX: %s (agent=%s)", v.description, agent_id)
+    if must_fix:
+        _violation_summary = "; ".join(v.rule_id for v in must_fix)
+        if log_should_fix:
+            logger.error(
+                "F-03 MUST_FIX VIOLATIONS: %s — blocking response from agent '%s'. Violations: %s",
+                _violation_summary,
+                agent_id,
+                [v.description[:100] for v in must_fix],
+            )
+            raise RuntimeError(
+                f"Agent '{agent_id}' response blocked: violates mandatory prompt rules "
+                f"({_violation_summary}). See logs for details."
+            )
+        logger.error(
+            "F-03 MUST_FIX: %s — blocking response from '%s'",
+            _violation_summary,
+            agent_id,
+        )
+        raise RuntimeError(
+            f"Agent '{agent_id}' response blocked: violates mandatory rules "
+            f"({_violation_summary})."
+        )
 
 
 def enforce_prompt_rules(agent_id: str) -> Callable:
@@ -396,100 +467,32 @@ def enforce_prompt_rules(agent_id: str) -> Callable:
         @wraps(func)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
             result = await func(*args, **kwargs)
-
-            # Extract response text and tool calls from the result
-            response_text = ""
-            tool_calls_made: list[str] = []
-            study_type = kwargs.get("study_type")
-
-            if hasattr(result, "content"):
-                response_text = str(result.content)
-            elif isinstance(result, str):
-                response_text = result
-            elif isinstance(result, dict):
-                response_text = str(result.get("content", result.get("response", "")))
-                tool_calls_made = list(result.get("tool_calls", result.get("tools_used", [])))
-
-            if hasattr(result, "tool_calls"):
-                tool_calls_made = [
-                    tc.name if hasattr(tc, "name") else str(tc) for tc in result.tool_calls
-                ]
-
-            # Validate
+            response_text, tool_calls_made = _extract_response_and_tools(
+                result, include_attr_tool_calls=True
+            )
             validation = validate_agent_response(
                 agent_id=agent_id,
                 response_text=response_text,
                 tool_calls_made=tool_calls_made,
-                study_type=study_type,
+                study_type=kwargs.get("study_type"),
             )
-
-            if not validation.passed:
-                must_fix = [
-                    v for v in validation.violations if v.severity == GuardSeverity.MUST_FIX
-                ]
-                should_fix = [
-                    v for v in validation.violations if v.severity == GuardSeverity.SHOULD_FIX
-                ]
-
-                for v in should_fix:
-                    logger.warning("F-03 SHOULD_FIX: %s (agent=%s)", v.description, agent_id)
-
-                if must_fix:
-                    _violation_summary = "; ".join(v.rule_id for v in must_fix)
-                    logger.error(
-                        "F-03 MUST_FIX VIOLATIONS: %s — blocking response from agent '%s'. "
-                        "Violations: %s",
-                        _violation_summary,
-                        agent_id,
-                        [v.description[:100] for v in must_fix],
-                    )
-                    raise RuntimeError(
-                        f"Agent '{agent_id}' response blocked: violates mandatory prompt rules "
-                        f"({_violation_summary}). See logs for details."
-                    )
-
+            _raise_if_rule_violations(agent_id, validation, log_should_fix=True)
             return result
 
         @wraps(func)
         def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
             # Sync version for non-async agent functions
             result = func(*args, **kwargs)
-
-            response_text = ""
-            tool_calls_made: list[str] = []
-            study_type = kwargs.get("study_type")
-
-            if hasattr(result, "content"):
-                response_text = str(result.content)
-            elif isinstance(result, str):
-                response_text = result
-            elif isinstance(result, dict):
-                response_text = str(result.get("content", result.get("response", "")))
-                tool_calls_made = list(result.get("tool_calls", result.get("tools_used", [])))
-
+            response_text, tool_calls_made = _extract_response_and_tools(
+                result, include_attr_tool_calls=False
+            )
             validation = validate_agent_response(
                 agent_id=agent_id,
                 response_text=response_text,
                 tool_calls_made=tool_calls_made,
-                study_type=study_type,
+                study_type=kwargs.get("study_type"),
             )
-
-            if not validation.passed:
-                must_fix = [
-                    v for v in validation.violations if v.severity == GuardSeverity.MUST_FIX
-                ]
-                if must_fix:
-                    _violation_summary = "; ".join(v.rule_id for v in must_fix)
-                    logger.error(
-                        "F-03 MUST_FIX: %s — blocking response from '%s'",
-                        _violation_summary,
-                        agent_id,
-                    )
-                    raise RuntimeError(
-                        f"Agent '{agent_id}' response blocked: violates mandatory rules "
-                        f"({_violation_summary})."
-                    )
-
+            _raise_if_rule_violations(agent_id, validation, log_should_fix=False)
             return result
 
         import asyncio

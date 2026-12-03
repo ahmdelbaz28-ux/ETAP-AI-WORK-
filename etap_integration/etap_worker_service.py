@@ -134,7 +134,14 @@ async def health_check():
     }
 
 
-@app.post("/execute", response_model=StudyResponse)
+@app.post(
+    "/execute",
+    response_model=StudyResponse,
+    responses={
+        400: {"description": "Bad request — invalid parameters, path, or unsupported platform"},
+        403: {"description": "Forbidden — insufficient permissions"},
+    },
+)
 async def execute_study(
     request: StudyRequest,
     auth: Annotated[tuple[str, bool], Depends(_require_auth)],  # NOSONAR

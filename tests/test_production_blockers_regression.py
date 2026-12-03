@@ -699,6 +699,54 @@ class TestModbusTelemetryQuality:
         finally:
             server.stop_server()
 
+    def test_modbus_rapid_stop_server_stops_refresh_thread(self):
+        """Immediate stop_server() after start_server() prevents orphaned refresh loops."""
+        import socket
+        import threading
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            free_port = probe.getsockname()[1]
+
+        calls = 0
+
+        def failing_provider():
+            nonlocal calls
+            calls += 1
+            raise RuntimeError("SCADA link down")
+
+        reg_map = [
+            RegisterEntry(
+                name="BUS1_V",
+                element_id="B1",
+                measurement_type="voltage_magnitude",
+                address=0,
+                function_code=3,
+                data_type="float32",
+                scale=1.0,
+                offset=0.0,
+            )
+        ]
+        cfg = ModbusConfig(
+            enabled=True,
+            role="server",
+            server_host="127.0.0.1",
+            server_port=free_port,
+            server_unit_id=1,
+            scan_rate_ms=100,
+            register_map=[r.__dict__ for r in reg_map],
+        )
+        server = ModbusServerAdapter(cfg)
+        server.set_provider(failing_provider)
+        server.start_server()
+        server.stop_server()
+
+        calls_after_stop = calls
+        time.sleep(0.25)
+        assert calls == calls_after_stop
+        assert server._thread is None
+        assert not [t for t in threading.enumerate() if t.name == "modbus-server" and t.is_alive()]
+
 
 # ============================================================================
 # 6. CUA Dual Confirmation Enforcement

@@ -403,7 +403,7 @@ class TestAsyncRetry:
             call_count[0] += 1
             return "ok"
 
-        result = await client._call_with_retry(op, op_name="test", timeout=1.0)
+        result = await client._call_with_retry(op, op_name="test", timeout_sec=1.0)
         assert result == "ok"
         assert call_count[0] == 1
 
@@ -440,7 +440,7 @@ class TestAsyncRetry:
                 raise exc
             return "recovered"
 
-        result = await client._call_with_retry(op, op_name="test", timeout=1.0)
+        result = await client._call_with_retry(op, op_name="test", timeout_sec=1.0)
         assert result == "recovered"
         assert call_count[0] == 3
 
@@ -467,7 +467,7 @@ class TestAsyncRetry:
             exc.response = mock_resp  # type: ignore
             raise exc
 
-        result = await client._call_with_retry(op, op_name="test", timeout=1.0)
+        result = await client._call_with_retry(op, op_name="test", timeout_sec=1.0)
         assert isinstance(result, dict)
         assert result["error_type"] == "Exception"
         # ``attempts`` should be present and equal to 1 (no retries for non-retryable)
@@ -497,7 +497,7 @@ class TestAsyncRetry:
 
         # CustomInterrupt is a BaseException, not Exception — should propagate
         with pytest.raises(CustomInterrupt):
-            await client._call_with_retry(op, op_name="test", timeout=1.0)
+            await client._call_with_retry(op, op_name="test", timeout_sec=1.0)
 
 
 # ─── Tests: atexit handler (no deprecation warning) ────────────────────────

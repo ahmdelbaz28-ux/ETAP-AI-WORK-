@@ -182,7 +182,12 @@ export function IntegrationStatusPills() {
     }
   };
 
-  const activeEntry = activeModal === "scada" ? scada : activeModal === "etap" ? etap : gis;
+  let activeEntry = gis;
+  if (activeModal === "scada") {
+    activeEntry = scada;
+  } else if (activeModal === "etap") {
+    activeEntry = etap;
+  }
   const activeStale = activeModal ? isEntryStale(activeEntry) : false;
 
   return (

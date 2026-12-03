@@ -28,30 +28,26 @@ export function TokenBudgetIndicator({ className }: TokenBudgetIndicatorProps) {
   const formattedLimit = totalBudget > 1000 ? `${ (totalBudget / 1000).toFixed(0) }k` : `${ totalBudget }`;
 
   const isCritical = !isExceeded && percentUsed >= 95;
-  const budgetTier = isExceeded
-    ? "exceeded"
-    : isCritical
-      ? "critical"
-      : isWarning
-        ? "warning"
-        : "optimal";
-
+  let budgetTier: "exceeded" | "critical" | "warning" | "optimal" = "optimal";
   let statusColor = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
   let progressBarColor = "bg-emerald-500";
   let statusTextColor = "text-emerald-500";
   let statusLabel = t("chat.tokenOptimal", "Optimal");
 
   if (isExceeded) {
+    budgetTier = "exceeded";
     statusColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30";
     progressBarColor = "bg-rose-500";
     statusTextColor = "text-rose-500";
     statusLabel = t("chat.tokenExceeded", "Exceeded");
   } else if (isCritical) {
+    budgetTier = "critical";
     statusColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30";
     progressBarColor = "bg-rose-500";
     statusTextColor = "text-rose-500";
     statusLabel = t("chat.tokenCritical", "Critical (95%+)");
   } else if (isWarning) {
+    budgetTier = "warning";
     statusColor = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30";
     progressBarColor = "bg-amber-500";
     statusTextColor = "text-amber-500";

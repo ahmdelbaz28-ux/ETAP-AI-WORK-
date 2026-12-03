@@ -126,6 +126,53 @@ class DistributedRAGRetriever:
                 result_id, summary, metadata, tenant_id=effective_tenant
             )
 
+    async def _extract_hscan_items(
+        self, r: Any, redis_key: str, data: Any
+    ) -> List[Tuple[str, str]]:
+        if isinstance(data, dict):
+            return list(data.items())
+        if not isinstance(data, (list, tuple)):
+            return []
+        if data and isinstance(data[0], (list, tuple)):
+            return [(k, v) for k, v in data]
+        items: List[Tuple[str, str]] = []
+        for k in data:
+            val = await r.hget(redis_key, k)
+            if val:
+                items.append((k, val))
+        return items
+
+    def _score_entry_match(
+        self,
+        key: str,
+        val_json: str,
+        q_tokens: List[str],
+        q_emb: np.ndarray,
+        norm_handle: str,
+    ) -> Optional[RAGResult]:
+        entry = json.loads(val_json)
+        stored_handle = entry.get("agent_handle", "")
+        if (
+            stored_handle
+            and norm_handle not in ("unknown", "")
+            and stored_handle != norm_handle
+        ):
+            return None
+        sim = self._calculate_similarity(
+            q_tokens,
+            q_emb,
+            set(entry["tokens_set"]),
+            np.array(entry["embedding"], dtype=np.float32),
+        )
+        if sim < self.threshold:
+            return None
+        return RAGResult(
+            result_id=key,
+            similarity=round(sim, 4),
+            summary=copy.deepcopy(entry["summary"]),
+            metadata=copy.deepcopy(entry["metadata"]),
+        )
+
     async def _scan_matching_entries(
         self,
         r: Any,
@@ -140,43 +187,11 @@ class DistributedRAGRetriever:
 
         while True:
             cursor, data = await r.hscan(redis_key, cursor=cursor, count=100)
-            items: List[Tuple[str, str]] = []
-            if isinstance(data, dict):
-                items = list(data.items())
-            elif isinstance(data, (list, tuple)):
-                if data and isinstance(data[0], (list, tuple)):
-                    items = [(k, v) for k, v in data]
-                else:
-                    for k in data:
-                        val = await r.hget(redis_key, k)
-                        if val:
-                            items.append((k, val))
-
+            items = await self._extract_hscan_items(r, redis_key, data)
             for k, val_json in items:
-                entry = json.loads(val_json)
-                stored_handle = entry.get("agent_handle", "")
-                if (
-                    stored_handle
-                    and norm_handle not in ("unknown", "")
-                    and stored_handle != norm_handle
-                ):
-                    continue
-
-                sim = self._calculate_similarity(
-                    q_tokens,
-                    q_emb,
-                    set(entry["tokens_set"]),
-                    np.array(entry["embedding"], dtype=np.float32),
-                )
-                if sim >= self.threshold:
-                    matches.append(
-                        RAGResult(
-                            result_id=k,
-                            similarity=round(sim, 4),
-                            summary=copy.deepcopy(entry["summary"]),
-                            metadata=copy.deepcopy(entry["metadata"]),
-                        )
-                    )
+                res = self._score_entry_match(k, val_json, q_tokens, q_emb, norm_handle)
+                if res is not None:
+                    matches.append(res)
 
             if cursor == 0:
                 break

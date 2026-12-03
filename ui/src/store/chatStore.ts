@@ -558,6 +558,26 @@ interface StreamDoneMeta {
   tokensUsed?: number;
 }
 
+function finalizeAssistantMessage(
+  msg: ChatMessage,
+  acc: string,
+  doneMeta?: StreamDoneMeta,
+): ChatMessage {
+  const assertionFields =
+    typeof doneMeta?.assertionPassed === "boolean"
+      ? {
+          assertionPassed: doneMeta.assertionPassed,
+          assertionSummary: doneMeta.assertionSummary,
+        }
+      : {};
+  return {
+    ...msg,
+    status: "complete" as const,
+    content: acc || msg.content,
+    ...assertionFields,
+  };
+}
+
 function finalizeStreamCompletion(
   acc: string,
   get: StoreGet,
@@ -566,24 +586,10 @@ function finalizeStreamCompletion(
 ): void {
   const { messages: afterStream } = get();
   const last = afterStream.at(-1);
-  const nextMessages =
-    last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER)
-      ? afterStream.map((m) =>
-          m.id === last.id
-            ? {
-                ...m,
-                status: "complete" as const,
-                content: acc || m.content,
-                ...(typeof doneMeta?.assertionPassed === "boolean"
-                  ? {
-                      assertionPassed: doneMeta.assertionPassed,
-                      assertionSummary: doneMeta.assertionSummary,
-                    }
-                  : {}),
-              }
-            : m,
-        )
-      : afterStream;
+  const isStreamingLast = last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER);
+  const nextMessages = isStreamingLast
+    ? afterStream.map((m) => (m.id === last.id ? finalizeAssistantMessage(m, acc, doneMeta) : m))
+    : afterStream;
   const authoritativeTokens =
     typeof doneMeta?.tokensUsed === "number" && Number.isFinite(doneMeta.tokensUsed)
       ? Math.max(get().tokenBudget.tokensUsed, doneMeta.tokensUsed)
