@@ -579,6 +579,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#5-phase-2-remediation-update-fixsonarcloud-cleanup-pr-777-2026-12-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Phase 2 Remediation Update (fix/sonarcloud-cleanup / PR #777, 2026-12-02)
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -655,9 +664,22 @@
 <ol>
 <li><strong>Replenish GitHub Actions minutes / runner capacity</strong> on <code>ahmdelbaz28-ux/ETAP-AI-WORK-</code> (currently failing every job with <code>runner_id=0, steps_count=0</code>).</li>
 <li><strong>Re-run hosted CI + <code>Release Gate</code></strong> on <code>main</code> HEAD (<code>W-01</code>, <code>W-13</code> hosted <code>Secret Scan</code>).</li>
-<li><strong>Seed Production RBAC &amp; backfill pre-M4-B users</strong> (<code>scripts/seed_rbac.py</code> + <code>user_roles</code> backfill) on <code>kuqwgxzkscqqftcrcuqe</code> so non-admin engineers are not blocked on <code>require_permission("export", "create")</code>.</li>
+<li><strong>Seed Production RBAC &amp; backfill pre-M4-B users</strong> (<code>scripts/seed_rbac.py</code> + <code>scripts/backfill_user_roles.py</code> after <code>scripts/backup_rbac_tables.py</code>) on <code>kuqwgxzkscqqftcrcuqe</code> under <code>AGENT_ALLOW_PROD_SEED=1 --confirm-prod</code> so non-admin Production engineers are not blocked on <code>require_permission("export", "create")</code>.</li>
 <li><strong>Execute <code>CD — Deploy</code> (<code>cd.yml</code>) to Production</strong> (<code>ahmdelbaz28/AhmedETAP-Platform</code>), then perform <code>W-05</code> A-class/GA flag promotion + triple-rollback test, <code>W-14</code> non-deferred Dependabot PR merge wave (keeping <code>#773</code> Zod v4 deferred), <code>W-17</code> <code>chat_structured</code> + default <code>openai</code> env check, and <code>W-11</code> (<code>v2.4.2-rc1</code> tag + GitHub Release).</li>
 </ol>
+<hr />
+<h2 id="5-phase-2-remediation-update-fixsonarcloud-cleanup-pr-777-2026-12-02">5. Phase 2 Remediation Update (<code>fix/sonarcloud-cleanup</code> / PR #777, 2026-12-02)</h2>
+<ul>
+<li><strong>Phase A (<code>Read-Before-Verify</code>):</strong> All <code>7 / 7</code> Phase 1 claims verified directly in code (<code>6 confirmed</code>, <code>1 deviation_fixed</code> in <code>tests/test_remediation_regressions.py</code> adding <code>ABACMiddleware</code> -&gt; <code>POST /api/v1/import/preview</code> feature-flag <code>403</code> regression test). Full matrix recorded in <code>docs/release/agent_execution_ledger.md</code>.</li>
+<li><strong>Phase B (<code>api/chat_stream.py</code>):</strong> Added <code>_resolve_staging_default_provider</code> &amp; <code>_default_provider_candidates</code> supporting <code>LLM_DEFAULT_PROVIDER</code> and Staging <code>"nvidia"</code> preference whenever <code>NVIDIA_API_KEY</code> is configured while preserving Production (<code>SUPPORTED_PROVIDERS</code> = <code>openai</code> first). Verified with new tests in <code>tests/test_chat_stream.py</code>; live deploy to Staging Space <code>bazahmedux/AHMEDETAP</code> (<code>767d8446b</code>) remains queued on valid <code>HF_TOKEN</code> &amp; runner quota recovery.</li>
+<li><strong>Phase C (RBAC Backup / Backfill / Rollback Tooling):</strong> Added <code>scripts/backup_rbac_tables.py</code>, <code>scripts/rollback_rbac_seed.py</code>, <code>scripts/backfill_user_roles.py</code>, and <code>tests/test_rbac_backup_rollback.py</code>. Verified complete empty -&gt; seed -&gt; backfill -&gt; backup (0 secrets) -&gt; rollback -&gt; restore SQLite cycle (<code>2 passed</code>) and fail-closed Production guard (<code>AGENT_ALLOW_PROD_SEED=1</code> + <code>--confirm-prod</code>). Remote Supabase (<code>guunodspzhcxpmdwwyjv</code> &amp; <code>kuqwgxzkscqqftcrcuqe</code>) left cleanly untouched (<code>PROD</code> at <code>91b5480fd</code>) because <code>.env</code> <code>SUPABASE_PAT</code> returned <code>401 Unauthorized</code> and <code>STAGING_DATABASE_URL</code>/<code>PROD_DATABASE_URL</code> are unset.</li>
+<li><strong>Phase D (SonarCloud <code>586</code> Baseline -&gt; Remediated in PR #777):</strong></li>
+<li><strong>Remote baseline (<code>api/measures/component</code> on <code>ahmdelbaz28-ux_ETAP-AI-WORK-</code>):</strong> <code>code_smells=586</code>, <code>bugs=0</code>, <code>vulnerabilities=0</code>, <code>security_hotspots=0</code>, <code>lastAnalysisDate=2026-09-17T06:08:25+0000</code> (<code>8ee5ea6384</code>).</li>
+<li><strong>Scanner D1 hardening:</strong> Added <code>**/assets/javascripts/lunr/**</code> (<code>374</code> vendor items) + expanded <code>sonar.sources</code> across all production packages in <code>sonar-project.properties</code> and <code>.sonarcloud.properties</code>, and updated <code>.github/workflows/sonarcloud-pr.yml</code> so invalid <code>SONAR_TOKEN</code> when <code>autoscanEnabled=false</code> fails loudly rather than greenwashing.</li>
+<li><strong>Code &amp; justified <code>skipped:false-positive</code> audit (<code>FIX_LOG.md</code>):</strong> <code>586 / 586</code> items accounted for (<code>131 fixed</code> across Python, UI TypeScript/React, Shell, Docker + <code>455 skipped:false-positive</code> consisting of <code>374</code> excluded <code>lunr</code> vendor items + <code>81</code> verified pre-resolved/deleted-file/contract-mock items).</li>
+<li><strong>External Blocker:</strong> Remote SonarCloud API convergence to <code>0/0/0/0</code> (<code>alert_status=OK</code>) could not complete during this session because <code>.env</code> <code>SONAR_TOKEN</code> returned <code>{"valid":false}</code> and PR #777 GitHub Actions workflows failed with <code>runnerId=null, stepsCount=0</code>.</li>
+<li><strong>Phase E:</strong> Pre-staged in <code>docs/release/agent_execution_ledger.md</code> behind hosted CI runner recovery; Production remains preserved at <code>91b5480fd</code> and PR <code>#773</code> (Zod v4) remains explicitly deferred.</li>
+</ul>
 
 
 
