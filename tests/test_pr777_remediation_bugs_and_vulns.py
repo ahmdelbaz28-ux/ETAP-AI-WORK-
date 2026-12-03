@@ -886,4 +886,218 @@ def test_scada_protocols_iec104_and_modbus_lifecycle_branches():
     modbus._cancel_loop_tasks(loop)
 
 
+@pytest.mark.asyncio
+async def test_auth_verify_mfa_and_complete_password_login_paths():
+    """Cover _verify_mfa_and_issue_tokens and _complete_password_login MFA/missing branches."""
+    from api.auth import (
+        AuthService,
+        LoginRequest,
+        _complete_password_login,
+        _verify_mfa_and_issue_tokens,
+    )
+
+    mock_db = AsyncMock()
+    no_secret_user = SimpleNamespace(
+        id="u-no-mfa", role="viewer", tenant_id="t1", is_active=True, mfa_enabled=True, totp_secret=None
+    )
+    with pytest.raises(HTTPException) as e_cfg:
+        await _verify_mfa_and_issue_tokens(no_secret_user, "123456", "mfa_u", mock_db)
+    assert e_cfg.value.status_code == 400
+
+    secret_user = SimpleNamespace(
+        id="u-mfa", role="engineer", tenant_id="t1", is_active=True, mfa_enabled=True, totp_secret="JBSWY3DPEHPK3PXP"
+    )
+    with patch("security.mfa._totp_code", return_value="654321"):
+        with pytest.raises(HTTPException) as e_bad:
+            await _verify_mfa_and_issue_tokens(secret_user, "000000", "mfa_u", mock_db)
+    assert e_bad.value.status_code == 401
+
+    with patch("security.mfa._totp_code", side_effect=RuntimeError("boom")):
+        with pytest.raises(HTTPException) as e_err:
+            await _verify_mfa_and_issue_tokens(secret_user, "654321", "mfa_u", mock_db)
+    assert e_err.value.status_code == 500
+
+    with patch("security.mfa._totp_code", return_value="654321"):
+        with patch("api.auth._reset_rate_limit", new=AsyncMock()):
+            ok_login = await _verify_mfa_and_issue_tokens(secret_user, "654321", "mfa_u", mock_db)
+    assert ok_login.access_token
+
+    with patch.object(AuthService, "verify_credentials", new=AsyncMock(return_value=None)):
+        with pytest.raises(HTTPException) as e_miss:
+            await _complete_password_login(LoginRequest(username="ghost", password="x"), "1.2.3.4", mock_db)
+    assert e_miss.value.status_code == 401
+
+    with patch.object(AuthService, "verify_credentials", new=AsyncMock(return_value=secret_user)):
+        chal = await _complete_password_login(LoginRequest(username="mfa_u", password="x"), "1.2.3.4", mock_db)
+    assert chal.mfa_required is True and chal.mfa_challenge_token
+
+
+@pytest.mark.asyncio
+async def test_etap_draw_execute_full_network_draw_and_errors():
+    """Cover _execute_full_network_draw empty/invalid/ETAPRestError/success branches."""
+    from api.etap_draw import _execute_full_network_draw
+    from etap_integration.etap_rest import ETAPRestError
+
+    mock_db = AsyncMock()
+    user = SimpleNamespace(user_id="adm-1", tenant_id="t-draw")
+
+    act_empty = SimpleNamespace(id="d1", status="approved", args={"chunks": []})
+    with pytest.raises(HTTPException) as e_empty:
+        await _execute_full_network_draw(mock_db, act_empty, user, None, "/resolve")
+    assert e_empty.value.status_code == 422
+
+    act_bad = SimpleNamespace(id="d2", status="approved", args={"chunks": [{"invalid": 1}]})
+    with pytest.raises(HTTPException) as e_bad:
+        await _execute_full_network_draw(mock_db, act_bad, user, None, "/resolve")
+    assert e_bad.value.status_code == 422
+
+    valid_chunk = {
+        "project_id": "proj-1",
+        "items": [{"element_type": "bus", "name": "Bus1", "properties": {"base_kv": 11.0}}],
+        "reason": "Draw substation main bus cleanly",
+    }
+    act_err = SimpleNamespace(id="d3", status="approved", args={"project_id": "proj-1", "chunks": [valid_chunk]})
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=MagicMock()):
+        with patch("api.etap_draw.record_approval_event"):
+            with patch(
+                "etap_integration.draw_plan_builder.execute_draw_plans_atomic",
+                new=AsyncMock(side_effect=ETAPRestError("UNAVAILABLE", "ETAP offline")),
+            ):
+                with pytest.raises(HTTPException) as e_unavail:
+                    await _execute_full_network_draw(mock_db, act_err, user, None, "/resolve")
+    assert e_unavail.value.status_code == 503
+
+    act_ok = SimpleNamespace(id="d4", status="approved", args={"project_id": "proj-1", "chunks": [valid_chunk]})
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=MagicMock()):
+        with patch("etap_integration.draw_plan_builder.execute_draw_plans_atomic", new=AsyncMock(return_value=[{"ok": True}])):
+            with patch(
+                "api.etap_draw._verify_full_network_draw",
+                new=AsyncMock(return_value={"success": True, "project_id": "proj-1", "verification": {"status": "verified"}}),
+            ):
+                with patch("api.etap_draw._store_idempotent", new=AsyncMock()):
+                    out_ok = await _execute_full_network_draw(mock_db, act_ok, user, "idem-1", "/resolve")
+    assert out_ok["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_rag_redis_langwatch_scada_and_iec104_error_paths():
+    """Cover remaining helper branches across rag_retriever_redis, langwatch, api/scada, studies, iec104."""
+    import numpy as np
+
+    from api import rag_retriever_redis, scada, studies
+    from integrations.langwatch_integration import langwatch_tracker, track_llm_call
+    from scada_protocols.common.config import AdapterRole, Iec104Config
+    from scada_protocols.iec104.client import IEC104ClientAdapter
+
+    rag = rag_retriever_redis.DistributedRAGRetriever(similarity_threshold=0.0)
+    fake_r = AsyncMock()
+    fake_r.hget = AsyncMock(return_value='{"summary":"s"}')
+    assert await rag._extract_hscan_items(fake_r, "rk", {"k": "v"}) == [("k", "v")]
+    assert await rag._extract_hscan_items(fake_r, "rk", [("a", "b")]) == [("a", "b")]
+    assert await rag._extract_hscan_items(fake_r, "rk", ["c"]) == [("c", '{"summary":"s"}')]
+    assert await rag._extract_hscan_items(fake_r, "rk", 123) == []
+
+    emb = np.ones(4, dtype=np.float32)
+    entry_json = '{"agent_handle":"load_flow","tokens_set":["bus"],"embedding":[1,1,1,1],"summary":"sum","metadata":{"m":1}}'
+    assert rag._score_entry_match("k1", entry_json, ["bus"], emb, "short_circuit") is None
+    with patch.object(rag, "_calculate_similarity", return_value=0.95):
+        hit = rag._score_entry_match("k1", entry_json, ["bus"], emb, "load_flow")
+    assert hit is not None and hit.result_id == "k1"
+
+    class _FakeTraceCtx:
+        def __init__(self):
+            self.updates = []
+            self.exceptions = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def update(self, **kw):
+            self.updates.append(kw)
+
+        def record_exception(self, exc):
+            self.exceptions.append(exc)
+
+    @track_llm_call("test_sync_lw", capture_input=True, capture_output=True)
+    def sync_lw(x, fail=False):
+        if fail:
+            raise ValueError("lw fail")
+        return f"ok:{x}"
+
+    @track_llm_call("test_async_lw", capture_input=True, capture_output=True)
+    async def async_lw(x, fail=False):
+        if fail:
+            raise ValueError("lw async fail")
+        return f"aok:{x}"
+
+    fake_ctx = _FakeTraceCtx()
+    with patch.object(langwatch_tracker, "get_context_manager", return_value=fake_ctx):
+        with patch.object(langwatch_tracker, "enabled", True):
+            assert sync_lw("hi") == "ok:hi"
+            with pytest.raises(ValueError, match="lw fail"):
+                sync_lw("hi", fail=True)
+            assert await async_lw("hi") == "aok:hi"
+            with pytest.raises(ValueError, match="lw async fail"):
+                await async_lw("hi", fail=True)
+    assert len(fake_ctx.exceptions) == 2
+
+    # api/scada _collect_prod_telemetry_points with populated measurements
+    meas = SimpleNamespace(
+        element_id="B1",
+        measurement_type=SimpleNamespace(name="VOLTAGE"),
+        quality=SimpleNamespace(name="GOOD"),
+        value=11.0,
+        timestamp=1.0,
+        source_timestamp=1.0,
+    )
+    fake_scada_db = SimpleNamespace(measurements={"m1": meas})
+    with patch("api.scada._get_wired_scada_db", return_value=fake_scada_db):
+        pts = scada._collect_prod_telemetry_points()
+    assert pts and pts[0]["tag"] == "B1.VOLTAGE"
+
+    # api/studies _extract_trusted_identity missing tenant/role errors
+    with pytest.raises(HTTPException) as e_tid:
+        studies._extract_trusted_identity(
+            SimpleNamespace(state=SimpleNamespace()),
+            SimpleNamespace(user_id="u1", tenant_id="", role="engineer"),
+        )
+    assert e_tid.value.status_code == 400
+    with pytest.raises(HTTPException) as e_role:
+        studies._extract_trusted_identity(
+            SimpleNamespace(state=SimpleNamespace()),
+            SimpleNamespace(user_id="u1", tenant_id="t-ok", role=""),
+        )
+    assert e_role.value.status_code == 401
+
+    # iec104 error & edge branches
+    cfg = Iec104Config(
+        clients=[{"name": "bad", "host": "127.0.0.1", "port": 2404}],
+        point_map=[{"ca": 1, "ioa": 99, "element_id": "X", "measurement_type": "VOLTAGE_PU", "type_id": "NOPE"}],
+    )
+    cli = IEC104ClientAdapter(cfg, role=AdapterRole.CLIENT)
+    bad_conn = MagicMock()
+    bad_conn.is_connected = lambda: False
+    cli._interrogate_connection("c1", bad_conn)
+    pos_conn = MagicMock()
+    pos_conn.is_connected = True
+    pos_conn.interrogation.side_effect = [TypeError("positional only"), None]
+    cli._interrogate_connection("c2", pos_conn)
+    fake_c104_bad = SimpleNamespace(
+        Init=SimpleNamespace(ALL="ALL"),
+        Type=SimpleNamespace(),
+        Point=object,
+        Information=object,
+        IncomingMessage=object,
+        ResponseState=SimpleNamespace(NONE=0),
+    )
+    cli._client = SimpleNamespace(add_connection=lambda **kw: None)
+    cli._setup_connection(fake_c104_bad, {"name": "none-cli"})
+    cli._register_station_point(fake_c104_bad, MagicMock(), "rtu", 2, SimpleNamespace(ca=1, ioa=1))
+    assert cli._resolve_asdu_type(fake_c104_bad, SimpleNamespace(type_id="X", measurement_type="UNKNOWN", ioa=99)) is None
+
+
+
 
