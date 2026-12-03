@@ -60,7 +60,7 @@ export default function ComponentReview() {
   }, [notify]);
 
   useEffect(() => {
-    fetchPending();
+    void fetchPending();
   }, [fetchPending]);
 
   const handleReviewSubmit = async () => {
@@ -102,7 +102,7 @@ export default function ComponentReview() {
       setSelectedItem(null);
       setActionType(null);
       setReviewNotes("");
-      fetchPending();
+      await fetchPending();
     } catch (err) {
       notify("error", `Action failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
@@ -311,7 +311,9 @@ export default function ComponentReview() {
               <Button
                 variant={actionType === "approve" ? "primary" : "danger"}
                 disabled={submitting}
-                onClick={handleReviewSubmit}
+                onClick={() => {
+                  void handleReviewSubmit();
+                }}
               >
                 {(() => {
                   if (submitting) return "Processing...";
