@@ -1099,5 +1099,162 @@ async def test_rag_redis_langwatch_scada_and_iec104_error_paths():
     assert cli._resolve_asdu_type(fake_c104_bad, SimpleNamespace(type_id="X", measurement_type="UNKNOWN", ioa=99)) is None
 
 
+@pytest.mark.asyncio
+async def test_final_coverage_branches_draw_single_auth_review_assertions_and_guards():
+    """Cover _execute_single_draw, _on_chunk, auth review errors, assertion parsers, and prompt rule branches."""
+    from api import agent_executor, auth, etap_draw
+    from etap_integration.etap_rest import ETAPRestError
+    from guards.prompt_rule_enforcement import enforce_prompt_rules
+
+    # 1. api/etap_draw: _execute_single_draw & _on_chunk callback inside _execute_full_network_draw
+    mock_db = AsyncMock()
+    user = SimpleNamespace(user_id="adm-draw", tenant_id="t-draw")
+    valid_args = {
+        "project_id": "p1",
+        "items": [{"element_type": "bus", "name": "B1", "properties": {"base_kv": 11.0}}],
+        "reason": "Single draw bus test",
+    }
+
+    bad_single = SimpleNamespace(id="s1", status="approved", args={"bad": 1})
+    with pytest.raises(HTTPException) as e_sbad:
+        await etap_draw._execute_single_draw(mock_db, bad_single, user, None, "/r")
+    assert e_sbad.value.status_code == 422
+
+    err_client = MagicMock()
+    err_client.apply_draw = AsyncMock(side_effect=ETAPRestError("BAD_INPUT", "bad elem"))
+    err_single = SimpleNamespace(id="s2", status="approved", args=valid_args)
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=err_client):
+        with pytest.raises(HTTPException) as e_serr:
+            await etap_draw._execute_single_draw(mock_db, err_single, user, None, "/r")
+    assert e_serr.value.status_code == 502
+
+    rb_fail_res = MagicMock()
+    rb_fail_res.readback_verified = False
+    rb_fail_res.drawing_id = "drw-fail"
+    rb_fail_res.model_dump.return_value = {"readback_verified": False}
+    rb_client = MagicMock()
+    rb_client.apply_draw = AsyncMock(return_value=rb_fail_res)
+    rb_single = SimpleNamespace(id="s3", status="approved", args=valid_args)
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=rb_client):
+        with patch("api.etap_draw.record_approval_event"):
+            with patch("api.etap_draw._store_idempotent", new=AsyncMock()):
+                rb_out = await etap_draw._execute_single_draw(mock_db, rb_single, user, "ik", "/r")
+    assert rb_out["success"] is False and rb_single.status == "failed"
+
+    rb_fail_res.readback_verified = True
+    rb_ok_single = SimpleNamespace(id="s4", status="approved", args=valid_args)
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=rb_client):
+        with patch("api.etap_draw._store_idempotent", new=AsyncMock()):
+            ok_single_out = await etap_draw._execute_single_draw(mock_db, rb_ok_single, user, "ik", "/r")
+    assert ok_single_out["success"] is True and rb_ok_single.status == "completed"
+
+    async def fake_exec_atomic(_client, _plans, on_chunk_completed):
+        await on_chunk_completed(0, {}, ["B1"])
+        return [{"chunk": 0}]
+
+    act_fn = SimpleNamespace(id="fn1", status="approved", args={"project_id": "p1", "chunks": [valid_args]})
+    with patch("api.etap_draw.get_rest_client_from_env", return_value=MagicMock()):
+        with patch("etap_integration.draw_plan_builder.execute_draw_plans_atomic", side_effect=fake_exec_atomic):
+            with patch(
+                "api.etap_draw._verify_full_network_draw",
+                new=AsyncMock(return_value={"success": False, "project_id": "p1", "verification": {"status": "failed", "reason": "vdiff"}}),
+            ):
+                with patch("api.etap_draw._store_idempotent", new=AsyncMock()):
+                    fn_out = await etap_draw._execute_full_network_draw(mock_db, act_fn, user, "ik2", "/r")
+    assert fn_out["success"] is False and act_fn.args["completed_chunks"] == 1
+
+    # 2. api/auth: review_user_registration self/404/non-pending/reject + logout error branches
+    adm = SimpleNamespace(user_id="adm-self", tenant_id="t1", role="admin")
+    with pytest.raises(HTTPException) as e_self:
+        await auth.review_user_registration(
+            "adm-self", auth.UserReviewRequest(action="approve"), mock_db, adm
+        )
+    assert e_self.value.status_code == 403
+
+    r_none = MagicMock()
+    r_none.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = r_none
+    with pytest.raises(HTTPException) as e_nf:
+        await auth.review_user_registration(
+            "missing-u", auth.UserReviewRequest(action="reject", reason="no"), mock_db, adm
+        )
+    assert e_nf.value.status_code == 404
+
+    r_act = MagicMock()
+    r_act.scalar_one_or_none.return_value = SimpleNamespace(id="u-act", account_status="active")
+    mock_db.execute.return_value = r_act
+    with pytest.raises(HTTPException) as e_np:
+        await auth.review_user_registration(
+            "u-act", auth.UserReviewRequest(action="reject", reason="no"), mock_db, adm
+        )
+    assert e_np.value.status_code == 400
+
+    r_pend = MagicMock()
+    r_pend.scalar_one_or_none.return_value = SimpleNamespace(
+        id="u-pend", account_status="pending", is_active=False, role="viewer", updated_at=None
+    )
+    mock_db.execute.return_value = r_pend
+    rej_out = await auth.review_user_registration(
+        "u-pend", auth.UserReviewRequest(action="reject", reason="incomplete"), mock_db, adm
+    )
+    assert rej_out["account_status"] == "rejected"
+
+    with patch("api.auth._blacklist_raw_jwt", side_effect=HTTPException(status_code=401, detail="bad")):
+        with pytest.raises(HTTPException):
+            await auth._revoke_logout_bearer_header("Bearer invalid.tok.here")
+
+    # 3. api/agent_executor: _attach_plan_historical_context + 409 conflict
+    payload = {}
+    fake_rag = MagicMock()
+    fake_rag.retrieve = AsyncMock(return_value=[SimpleNamespace(to_dict=lambda: {"summary": "prior"})])
+    with patch("api.feature_flags.is_feature_enabled", return_value=True):
+        with patch("api.rag_retriever_redis.get_distributed_rag_retriever", return_value=fake_rag):
+            await agent_executor._attach_plan_historical_context(payload, {"k": 1}, "load_flow", "t1")
+    assert payload.get("historical_context") == [{"summary": "prior"}]
+
+    with patch("api.agent_executor._PLAN_IDEMPOTENCY_STORE.get_or_record", side_effect=agent_executor._resolve_policy and __import__("engine.resilience", fromlist=["IdempotencyConflictError"]).IdempotencyConflictError("dup")):
+        with pytest.raises(HTTPException) as e_idemp:
+            agent_executor._persist_plan_idempotently(
+                agent_executor.ToolPlan(tool="load_flow", args={}, session_id="s", idempotency_key="k"),
+                lambda: {},
+                "t1",
+                "u1",
+            )
+    assert e_idemp.value.status_code == 409
+
+    # 4. copilot/ai/engineering_assertions: defensive parser helpers
+    layer = EngineeringAssertionLayer(strict_mode=False)
+    assert layer._bus_voltage_entry_magnitude("not-a-float") == pytest.approx(0.0)
+    assert layer._extract_nested_fault_current({"line_to_ground": {"fault_current_ka": 9.5}}) == pytest.approx(9.5)
+    assert layer._extract_fault_current_ka(14.0) == pytest.approx(14.0)
+    assert layer._extract_fault_current_ka({"ik_ss_ka": "bad"}) == pytest.approx(0.0)
+    assert layer._parse_energy_entry({"energy": "bad"}) == pytest.approx(0.0)
+    assert layer._parse_energy_entry("bad") is None
+    assert layer._parse_float_mapping("bad") is None
+    assert layer._parse_float_mapping({"b": "bad"}) == {"b": 0.0}
+    layer._validate_relay_trip_entries([{"trip_time_s": "bad"}])
+    layer._validate_selectivity_pairs(["not-a-dict", {"upstream_trip_s": "bad"}])
+
+    # 5. guards/prompt_rule_enforcement: attribute tool_calls & string return & SHOULD_FIX warnings
+    @enforce_prompt_rules("load-flow-agent")
+    async def attr_agent():
+        return SimpleNamespace(
+            content="Bus voltage 1.01 pu.",
+            tool_calls=[
+                SimpleNamespace(name="run_python"),
+                SimpleNamespace(name="request_canonical_execution"),
+            ],
+        )
+
+    @enforce_prompt_rules("weather-agent")
+    def str_agent():
+        return "Sunny 25C"
+
+    attr_res = await attr_agent()
+    assert "voltage" in attr_res.content
+    assert str_agent() == "Sunny 25C"
+
+
+
 
 
