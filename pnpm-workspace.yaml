@@ -14,8 +14,8 @@ overrides:
   probe-image-size: ^7.4.0
   # HIGH: http-cache-semantics cross-user cache disclosure (GHSA-ch52-4w7c-c8xp)
   http-cache-semantics: ^4.3.0
-  # HIGH: qs array-limit bypass and DoS (GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g)
-  qs: ^6.16.0
+  # HIGH: qs array-limit bypass and DoS (GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw)
+  qs: ^6.16.1
   # CRITICAL: protobufjs 8.0.1 had Arbitrary Code Execution (CVE) — 25 alerts.
   # Was pinned to 8.0.1 via the old `overrides` block in package.json, which
   # is exactly the vulnerable version. Bumping to 8.6.6 fixes all 25 alerts.
@@ -55,8 +55,8 @@ overrides:
   '@modelcontextprotocol/sdk': ^1.31.0
   # MEDIUM: fast-copy stack exhaustion on deeply nested objects (GHSA-jggr-w7fw-pc2j)
   fast-copy: ^4.1.0
-  # MEDIUM: tar uncontrolled recursion in mapHas/filesFilter (1 alert)
-  tar: ^7.5.21
+  # HIGH/MEDIUM: tar extraction/recursion advisories patched in >=8.0.2 (GHSA-7c32-79xj-j3jp et al.)
+  tar: ^8.0.2
   # MEDIUM: uuid missing buffer bounds check in v3/v5/v6 (2 alerts)
   uuid: ^11.1.1
   # HIGH: body-parser DoS via invalid limit and prototype pollution (GHSA-27r3-jxmh-p828)

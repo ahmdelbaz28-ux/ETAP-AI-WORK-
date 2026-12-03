@@ -45,6 +45,7 @@ import contextlib
 import contextvars
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -1445,7 +1446,7 @@ async def _study_intent_event_stream(
                     if (
                         cached is not None
                         and cached.cache_key == expected_cache_key
-                        and float(cached.similarity) == 1.0
+                        and math.isclose(float(cached.similarity), 1.0, rel_tol=1e-9, abs_tol=1e-9)
                         and (time.time() - cached.cached_at) <= cache_ttl
                         and isinstance(cached.result, dict)
                     ):

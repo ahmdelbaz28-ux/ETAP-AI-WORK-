@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing_extensions import Annotated
 
+from api._log_sanitize import sanitize_for_log
 from api.database import get_db
 from api.dependencies import (
     CurrentUser,
@@ -338,13 +339,16 @@ async def _acquire_bounded_study_slot(tenant_id: str, study_type: str) -> None:
         STUDY_QUEUE_TIMEOUT,
     )
 
+    safe_tenant_id = sanitize_for_log(tenant_id)
+    safe_study_type = sanitize_for_log(study_type)
+
     async with _TENANT_STUDY_LOCK:
         if _TENANT_ACTIVE_STUDIES[tenant_id] >= MAX_CONCURRENT_PER_TENANT:
             logger.warning(
                 "Tenant concurrency limit (%s) exceeded for tenant '%s' running '%s'",
                 MAX_CONCURRENT_PER_TENANT,
-                tenant_id,
-                study_type,
+                safe_tenant_id,
+                safe_study_type,
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -361,7 +365,7 @@ async def _acquire_bounded_study_slot(tenant_id: str, study_type: str) -> None:
         logger.warning(
             "Capacity limit: study queue wait timed out (%ss) for '%s'",
             STUDY_QUEUE_TIMEOUT,
-            study_type,
+            safe_study_type,
         )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -370,7 +374,7 @@ async def _acquire_bounded_study_slot(tenant_id: str, study_type: str) -> None:
         )
     except asyncio.CancelledError:
         await _decrement_tenant_active_study(tenant_id)
-        logger.info("Study request cancelled by client during queue acquisition for '%s'", study_type)
+        logger.info("Study request cancelled by client during queue acquisition for '%s'", safe_study_type)
         raise
 
 

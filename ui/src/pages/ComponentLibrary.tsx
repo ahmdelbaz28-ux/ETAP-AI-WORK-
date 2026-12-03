@@ -264,10 +264,15 @@ export default function ComponentLibrary() {
     }
   };
 
-  const copySpecsToClipboard = (specs: Record<string, unknown> | null | undefined) => {
+  const copySpecsToClipboard = async (specs: Record<string, unknown> | null | undefined) => {
     if (!specs) return;
-    navigator.clipboard.writeText(JSON.stringify(specs, null, 2));
-    notify("success", "Specs copied to clipboard!");
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(specs, null, 2));
+      notify("success", "Specs copied to clipboard!");
+    } catch (err) {
+      console.warn("[ComponentLibrary] Failed to copy specs to clipboard:", err);
+      notify("error", "Failed to copy specs to clipboard");
+    }
   };
 
   return (
@@ -542,7 +547,9 @@ export default function ComponentLibrary() {
                     variant="ghost"
                     size="sm"
                     icon={Copy}
-                    onClick={() => copySpecsToClipboard(comp.specs)}
+                    onClick={() => {
+                      void copySpecsToClipboard(comp.specs);
+                    }}
                     title="Copy Specs JSON"
                   />
                   <Button
@@ -631,7 +638,9 @@ export default function ComponentLibrary() {
                     variant="ghost"
                     size="sm"
                     icon={Copy}
-                    onClick={() => copySpecsToClipboard(detailComponent.specs)}
+                    onClick={() => {
+                      void copySpecsToClipboard(detailComponent.specs);
+                    }}
                   >
                     Copy JSON
                   </Button>
