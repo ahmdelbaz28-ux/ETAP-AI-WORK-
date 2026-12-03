@@ -85,6 +85,26 @@ jobs:
             echo "ci_mode=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Set up Node.js & UI Vitest coverage
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Set up pnpm
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with:
+          version: 9.15.4
+          run_install: false
+
+      - name: Run UI Vitest coverage
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --prefix ui exec vitest run --coverage --coverage.reporter=lcov
+          python3 -c 'from pathlib import Path; p = Path("ui/coverage/lcov.info"); lines = p.read_text(encoding="utf-8").splitlines(); p.write_text("\n".join(("SF:ui/" + ln[3:].replace("\\", "/").lstrip("./")) if ln.startswith("SF:") and not ln.startswith("SF:ui/") else ln for ln in lines) + "\n", encoding="utf-8")'
+
       - name: Set up Python
         if: steps.verify-token.outputs.ci_mode == 'true'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -173,7 +193,33 @@ jobs:
             scada_protocols/tests/test_manager.py \
             scada_protocols/tests/test_opcua.py \
             scada_protocols/tests/test_iec104.py \
-            scada_protocols/tests/test_iec61850_no_fabrication.py
+            scada_protocols/tests/test_iec61850_no_fabrication.py \
+            scada_protocols/tests/test_integration_opcua_live.py \
+            tests/test_pr777_remediation_bugs_and_vulns.py \
+            tests/test_no_enumeration.py \
+            tests/test_auth.py \
+            tests/test_user_approvals.py \
+            tests/test_mfa_lockout_and_replay.py \
+            tests/test_beta_customer_onboarding_and_isolation.py \
+            tests/test_invitation_security_hardening.py \
+            tests/test_limited_beta_capacity.py \
+            tests/test_defect6_sandbox_remediation.py \
+            tests/test_m5_assertions_rejected.py \
+            tests/test_etap_full_network_draw.py \
+            tests/test_etap_com_mocked.py \
+            tests/test_etap_parameter_roundtrip.py \
+            tests/test_scada_control_gateway.py \
+            tests/test_scada_interlock.py \
+            tests/test_scada_websocket.py \
+            tests/test_langfuse_full_integration.py \
+            tests/test_llm_provider_policy.py \
+            tests/test_distributed_singletons.py \
+            tests/test_rag_tenant_isolation.py \
+            tests/test_semantic_cache.py \
+            tests/test_c02_dead_code_wiring.py \
+            tests/test_prompt_cache_tracking.py \
+            tests/test_run4_security_fixes.py \
+            tests/test_canonical_execution.py
 
       - name: Upload test results
         if: steps.verify-token.outputs.ci_mode == 'true' && always()
@@ -195,6 +241,8 @@ jobs:
           args: >
             -Dsonar.projectKey=ahmdelbaz28-ux_ETAP-AI-WORK-
             -Dsonar.organization=ahmdelbaz28-ux
+            -Dsonar.python.coverage.reportPaths=coverage.xml
+            -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info
             -Dsonar.coverage.exclusions=**/tests/**,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**
             -Dsonar.cpd.exclusions=**/*.html,**/tests/**,**/test/**,**/__tests__/**,**/*_test.*,**/migrations/**,ui/**,scripts/**,skills/**,fault_analysis/ieee1584_database.py,docs/**,archive/**,*_REPORT/**,*_GUIDE/**,*_MANUAL/**,*_REFERENCE/**,*_PLAN/**,*_RUNBOOK/**,ENTERPRISE_CERTIFICATION_REPORT/**,benchmarks/**,autodesk_connector/**,etap_user_guide/**
 

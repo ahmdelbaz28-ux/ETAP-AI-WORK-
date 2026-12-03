@@ -25,6 +25,7 @@ Reference: docs/adr/0003-three-tier-prompt-fallback.md
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -739,7 +740,11 @@ class EngineeringAssertionLayer:
             return
         nominal_kv = float(data.get("nominal_voltage_kv", data.get("base_kv", 1.0)))
         all_pu = all(0.0 <= val <= 3.0 for val in mags.values())
-        if all_pu and nominal_kv != 1.0 and max(mags.values()) <= 2.5:
+        if (
+            all_pu
+            and not math.isclose(nominal_kv, 1.0, rel_tol=1e-9, abs_tol=1e-12)
+            and max(mags.values()) <= 2.5
+        ):
             nominal_kv = 1.0
         self.validate_voltage_results(mags, nominal_voltage_kv=nominal_kv)
 
