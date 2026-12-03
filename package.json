@@ -52,7 +52,7 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "^4.0.60",
+    "@ai-sdk/openai": "^4.0.126",
     "@modelcontextprotocol/server-filesystem": "^2026.8.31",
     "@playwright/test": "^1.63.0",
     "@testsprite/testsprite-mcp": "^0.0.46",
