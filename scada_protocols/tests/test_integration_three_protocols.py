@@ -87,15 +87,6 @@ def test_three_protocol_manager_lifecycle():
         }
     ]
 
-    def provider_modbus():
-        return {"BUS1_V": 1.05}
-
-    def provider_opcua():
-        return {"ns=3;s=BUS1.Voltage": 1.05}
-
-    def provider_iec104():
-        return {1001: 1.05}
-
     cfg = SCADAProtocolsConfig()
     cfg.modbus = ModbusConfig(
         enabled=True,

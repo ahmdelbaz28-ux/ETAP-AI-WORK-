@@ -198,6 +198,93 @@ class SemanticCache:
         ttl = custom_ttl if custom_ttl is not None else self.ttl
         return (time.time() - cached_at) > ttl
 
+    def _record_hit_result(
+        self,
+        entry: Dict[str, Any],
+        cache_key: str,
+        similarity: float,
+        norm_handle: str,
+    ) -> CachedResult:
+        """Record hit telemetry and construct a deep-copied CachedResult."""
+        self._hits += 1
+        self._similarities.append(similarity)
+        tokens_saved = entry.get("tokens_saved", 2000)
+        tracker.record_cache_hit(tokens_saved, agent_handle=norm_handle)
+        return CachedResult(
+            result=copy.deepcopy(entry["result"]),
+            tokens_saved=tokens_saved,
+            similarity=round(similarity, 4) if similarity < 1.0 else 1.0,
+            cached_at=entry["cached_at"],
+            cache_key=cache_key,
+            metadata=copy.deepcopy(entry.get("metadata", {})),
+        )
+
+    @staticmethod
+    def _matches_vector_scope(
+        entry: Dict[str, Any],
+        norm_handle: str,
+        norm_tenant: str,
+        norm_provider: str,
+        optional_checks: Tuple[Tuple[str, Optional[str], bool], ...],
+    ) -> bool:
+        """Return True if a candidate cache entry belongs to the active execution scope."""
+        if entry.get("agent_handle") != norm_handle:
+            return False
+        if entry.get("tenant_id", "default") != norm_tenant:
+            return False
+        if entry.get("provider", "native") != norm_provider:
+            return False
+        for scope_field, expected, lower in optional_checks:
+            if not expected or not entry.get(scope_field):
+                continue
+            target = str(expected).strip().lower() if lower else str(expected).strip()
+            if entry.get(scope_field) != target:
+                return False
+        return True
+
+    def _exact_lookup(self, key: str, norm_handle: str) -> Optional[CachedResult]:
+        """Perform an exact SHA256 cache lookup inside self._lock."""
+        if key not in self._entries:
+            return None
+        entry = self._entries[key]
+        if not self._is_expired(entry["cached_at"], entry.get("ttl")):
+            return self._record_hit_result(entry, key, 1.0, norm_handle)
+        del self._entries[key]
+        return None
+
+    def _vector_lookup(
+        self,
+        system_data: Any,
+        parameters: Dict[str, Any],
+        norm_handle: str,
+        norm_tenant: str,
+        norm_provider: str,
+        optional_checks: Tuple[Tuple[str, Optional[str], bool], ...],
+    ) -> Optional[Tuple[str, Dict[str, Any], float]]:
+        """Scan in-memory embeddings inside self._lock and prune expired candidates."""
+        sys_str = json.dumps(_canonicalize_value(system_data), sort_keys=True)
+        param_str = json.dumps(_canonicalize_value(parameters), sort_keys=True)
+        query_emb = self._embed(sys_str, param_str)
+
+        best_match: Optional[Tuple[str, Dict[str, Any], float]] = None
+        expired_keys: List[str] = []
+
+        for k, entry in self._entries.items():
+            if not self._matches_vector_scope(
+                entry, norm_handle, norm_tenant, norm_provider, optional_checks
+            ):
+                continue
+            if self._is_expired(entry["cached_at"], entry.get("ttl")):
+                expired_keys.append(k)
+                continue
+            sim = self._cosine_similarity(query_emb, entry["embedding"])
+            if sim >= self.threshold and (best_match is None or sim > best_match[2]):
+                best_match = (k, entry, sim)
+
+        for exp_k in expired_keys:
+            self._entries.pop(exp_k, None)
+        return best_match
+
     async def lookup(
         self,
         system_data: Any,
@@ -231,27 +318,19 @@ class SemanticCache:
             engine_version=engine_version,
             standards_hash=standards_hash,
         )
+        optional_checks: Tuple[Tuple[str, Optional[str], bool], ...] = (
+            ("capability_id", capability_id, True),
+            ("capability_version", capability_version, False),
+            ("executor_kind", executor_kind, True),
+            ("solver", solver, True),
+            ("engine_version", engine_version, True),
+            ("standards_hash", standards_hash, False),
+        )
 
         with self._lock:
-            # 1. Exact match by canonical SHA256 key
-            if key in self._entries:
-                entry = self._entries[key]
-                if not self._is_expired(entry["cached_at"], entry.get("ttl")):
-                    self._hits += 1
-                    self._similarities.append(1.0)
-                    tokens_saved = entry.get("tokens_saved", 2000)
-                    tracker.record_cache_hit(tokens_saved, agent_handle=norm_handle)
-                    return CachedResult(
-                        result=copy.deepcopy(entry["result"]),
-                        tokens_saved=tokens_saved,
-                        similarity=1.0,
-                        cached_at=entry["cached_at"],
-                        cache_key=key,
-                        metadata=copy.deepcopy(entry.get("metadata", {})),
-                    )
-                else:
-                    # Evict expired
-                    del self._entries[key]
+            exact_hit = self._exact_lookup(key, norm_handle)
+            if exact_hit is not None:
+                return exact_hit
 
             # If in degraded mode (Embedding API down/absent), exact-match SHA256 is authoritative
             if self._is_degraded():
@@ -259,62 +338,18 @@ class SemanticCache:
                 tracker.record_cache_miss(agent_handle=norm_handle)
                 return None
 
-            # 2. Semantic vector similarity match across entries for same agent, tenant and provider
-            sys_str = json.dumps(_canonicalize_value(system_data), sort_keys=True)
-            param_str = json.dumps(_canonicalize_value(parameters), sort_keys=True)
-            query_emb = self._embed(sys_str, param_str)
-
-            best_match: Optional[Tuple[str, Dict[str, Any], float]] = None
-            expired_keys: List[str] = []
-
-            for k, entry in self._entries.items():
-                if entry.get("agent_handle") != norm_handle:
-                    continue
-                if entry.get("tenant_id", "default") != norm_tenant:
-                    continue
-                if entry.get("provider", "native") != norm_provider:
-                    continue
-                # Gap 2: Enforce execution identity fields during vector matching
-                if capability_id and entry.get("capability_id") and entry.get("capability_id") != capability_id.strip().lower():
-                    continue
-                if capability_version and entry.get("capability_version") and entry.get("capability_version") != str(capability_version).strip():
-                    continue
-                if executor_kind and entry.get("executor_kind") and entry.get("executor_kind") != str(executor_kind).strip().lower():
-                    continue
-                if solver and entry.get("solver") and entry.get("solver") != str(solver).strip().lower():
-                    continue
-                if engine_version and entry.get("engine_version") and entry.get("engine_version") != str(engine_version).strip().lower():
-                    continue
-                if standards_hash and entry.get("standards_hash") and entry.get("standards_hash") != str(standards_hash).strip():
-                    continue
-                if self._is_expired(entry["cached_at"], entry.get("ttl")):
-                    expired_keys.append(k)
-                    continue
-
-                sim = self._cosine_similarity(query_emb, entry["embedding"])
-                if sim >= self.threshold:
-                    if best_match is None or sim > best_match[2]:
-                        best_match = (k, entry, sim)
-
-            for exp_k in expired_keys:
-                self._entries.pop(exp_k, None)
-
+            best_match = self._vector_lookup(
+                system_data,
+                parameters,
+                norm_handle,
+                norm_tenant,
+                norm_provider,
+                optional_checks,
+            )
             if best_match:
                 matched_key, entry, sim = best_match
-                self._hits += 1
-                self._similarities.append(sim)
-                tokens_saved = entry.get("tokens_saved", 2000)
-                tracker.record_cache_hit(tokens_saved, agent_handle=norm_handle)
-                return CachedResult(
-                    result=copy.deepcopy(entry["result"]),
-                    tokens_saved=tokens_saved,
-                    similarity=round(sim, 4),
-                    cached_at=entry["cached_at"],
-                    cache_key=matched_key,
-                    metadata=copy.deepcopy(entry.get("metadata", {})),
-                )
+                return self._record_hit_result(entry, matched_key, sim, norm_handle)
 
-            # 3. Cache miss
             self._misses += 1
             tracker.record_cache_miss(agent_handle=norm_handle)
             return None

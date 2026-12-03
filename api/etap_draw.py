@@ -322,31 +322,13 @@ async def list_pending_draws(
     return {"success": True, "total": len(items), "data": items}
 
 
-@router.post(
-    "/{action_id}/resolve",
-    responses={
-        400: {"description": "Bad request"},
-        403: {
-            "description": "Forbidden — insufficient role, cross-tenant, or maker-checker violation"
-        },
-        404: {"description": "Draw action not found"},
-    },
-)
-async def resolve_draw(
+async def _load_authorized_draw_action(
+    db: AsyncSession,
     action_id: str,
-    body: EtapDrawResolveRequest,
-    db: AsyncSession = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user_from_header),
-    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
-):
-    """Approve or reject a pending ETAP drawing (Checker action)."""
-    _require_draw_enabled()
-    resolve_endpoint = f"POST /api/v1/etap/draw/{action_id}/resolve"
-    replay = await _replay_idempotent(db, idempotency_key, resolve_endpoint, user.tenant_id)
-    if replay is not None:
-        return replay
-
-    # 1. RBAC: admin only
+    user: CurrentUser,
+    decision: str,
+) -> PendingAction:
+    """Validate admin RBAC, load pending draw action, enforce tenant isolation and anti-self-approval."""
     if user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -357,13 +339,11 @@ async def resolve_draw(
         )
 
     await expire_stale_actions(db)
-
     result = await db.execute(select(PendingAction).where(PendingAction.id == action_id))
     action = result.scalar_one_or_none()
     if action is None or action.tool != TOOL_NAME:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draw action not found")
 
-    # 2. Tenant isolation (repo convention: 403 on mismatch, mirroring scada)
     if _norm_tenant(action.tenant_id) != _norm_tenant(user.tenant_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -373,26 +353,17 @@ async def resolve_draw(
             },
         )
 
-    # 3. Status check
     if action.status != "pending":
-        return {
-            "success": False,
-            "error": {
-                "code": "ALREADY_RESOLVED",
-                "status": action.status,
-                "message": f"Action is already '{action.status}'",
-            },
-        }
+        return action
 
-    # 4. Anti-self-approval
-    if body.decision == "approve" and user.user_id == action.requested_by_user_id:
+    if decision == "approve" and user.user_id == action.requested_by_user_id:
         record_approval_event(
             APPROVAL_EVENT_MAKER_CHECKER_VIOLATION,
             action.id,
             user.user_id,
             {
                 "project_id": (action.args or {}).get("project_id"),
-                "attempted_decision": body.decision,
+                "attempted_decision": decision,
             },
         )
         raise HTTPException(
@@ -402,200 +373,176 @@ async def resolve_draw(
                 "message": "Self-approval is forbidden. A different authorized admin must approve this draw.",
             },
         )
+    return action
 
-    if not await _consume_approval_if_configured(action.id, consumer_id=user.user_id):
-        return {
-            "success": False,
-            "error": {
-                "code": "ALREADY_RESOLVED",
-                "status": "consumed",
-                "message": "Action was already consumed by another worker.",
-            },
+
+async def _verify_full_network_draw(
+    db: AsyncSession,
+    action: PendingAction,
+    user: CurrentUser,
+    plans_count: int,
+    executed_count: int,
+) -> dict[str, Any]:
+    """Run post-draw Load Flow verification and assemble full_network draw outcome payload."""
+    from api.projects import Project
+
+    project_id = str((action.args or {}).get("project_id") or "")
+    proj_res = await db.execute(select(Project).where(Project.id == project_id))
+    proj = proj_res.scalar_one_or_none()
+    baseline_model = (proj.system_config or {}) if proj else {}
+
+    if not proj or not proj.system_config:
+        verification_result = NetworkVerificationResult(
+            passed=False,
+            status="baseline_missing",
+            reason=f"Project '{project_id}' baseline topology missing or empty in project database.",
+            details={"project_id": project_id},
+        )
+    else:
+        verification_result = await dispatch_load_flow_verification(
+            project_path=project_id,
+            baseline_model=baseline_model,
+        )
+
+    curr = dict(action.args or {})
+    curr["verification"] = verification_result.model_dump()
+    curr["drawing_completed"] = True
+    curr["verification_passed"] = bool(verification_result.passed)
+
+    if verification_result.passed:
+        action.status = "completed"
+        action_success = True
+    else:
+        action.status = "failed"
+        action_success = False
+        curr["error"] = {
+            "code": f"VERIFICATION_{verification_result.status.upper()}",
+            "message": verification_result.reason or f"Verification status: {verification_result.status}",
+            "status": verification_result.status,
+            "verification_status": verification_result.status,
         }
-
-    now = datetime.now(UTC)
-    action.decided_by_user_id = user.user_id
-    action.decided_by_role = user.role
-    action.resolved_at = now
-
-    if body.decision == "reject":
-        action.status = "rejected"
         record_approval_event(
-            APPROVAL_EVENT_REJECTED,
+            "VERIFICATION_FAILED",
             action.id,
             user.user_id,
-            {"reason": body.reason or "Rejected by administrator"},
+            {
+                "status": verification_result.status,
+                "reason": verification_result.reason,
+            },
         )
-        await db.commit()
-        return {
-            "success": True,
-            "action_id": action.id,
-            "status": "rejected",
-            "message": "Draw was rejected.",
-        }
 
-    # 5. Approved -> allowlist re-check, then execute with verify-by-readback
-    if not _tenant_allowed(user.tenant_id):
+    action.args = curr
+    response_data: dict[str, Any] = {
+        "success": action_success,
+        "action_id": action.id,
+        "status": action.status,
+        "plan_kind": "full_network",
+        "project_id": project_id,
+        "total_chunks": plans_count,
+        "executed_chunks": executed_count,
+        "drawing_completed": True,
+        "verification_passed": bool(verification_result.passed),
+        "verification": verification_result.model_dump(),
+    }
+    if not action_success:
+        response_data["error"] = curr["error"]
+    return response_data
+
+
+async def _execute_full_network_draw(
+    db: AsyncSession,
+    action: PendingAction,
+    user: CurrentUser,
+    idempotency_key: Optional[str],
+    resolve_endpoint: str,
+) -> dict[str, Any]:
+    """Execute multi-chunk atomic full_network ETAP draw and persist idempotent response."""
+    raw_chunks = (action.args or {}).get("chunks") or []
+    if not raw_chunks:
         action.status = "failed"
         await db.commit()
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "TENANT_NOT_ALLOWLISTED",
-                "message": "Tenant allowlist revoked before execution.",
-            },
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_PLAN", "message": "No chunks found in full_network plan"},
         )
 
-    action.status = "executing"
-    record_approval_event(
-        APPROVAL_EVENT_APPROVED,
-        action.id,
-        user.user_id,
-        {"reason": body.reason or "Approved by administrator"},
-    )
-    await db.flush()
+    try:
+        plans = [EtapDrawPlan(**c) for c in raw_chunks]
+    except Exception as exc:
+        action.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_PLAN", "message": f"Stored chunk plan is invalid: {exc}"},
+        )
 
-    plan_kind = (action.args or {}).get("plan_kind")
-    if plan_kind == "full_network":
-        raw_chunks = (action.args or {}).get("chunks") or []
-        if not raw_chunks:
-            action.status = "failed"
-            await db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": "INVALID_PLAN", "message": "No chunks found in full_network plan"},
-            )
+    client = get_rest_client_from_env()
 
-        try:
-            plans = [EtapDrawPlan(**c) for c in raw_chunks]
-        except Exception as exc:
-            action.status = "failed"
-            await db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": "INVALID_PLAN", "message": f"Stored chunk plan is invalid: {exc}"},
-            )
-
-        client = get_rest_client_from_env()
-
-        async def _on_chunk(chunk_idx: int, res: Any, created_ids: list[str]) -> None:
-            curr = dict(action.args or {})
-            curr["completed_chunks"] = chunk_idx + 1
-            curr["total_chunks"] = len(plans)
-            curr["created_element_ids"] = created_ids
-            action.args = curr
-
-        try:
-            from etap_integration.draw_plan_builder import execute_draw_plans_atomic
-
-            executed = await execute_draw_plans_atomic(
-                client,
-                plans,
-                on_chunk_completed=_on_chunk,
-            )
-        except ETAPRestError as exc:
-            action.status = "failed"
-            curr = dict(action.args or {})
-            curr["error"] = {"code": exc.code, "message": exc.message, "details": exc.details}
-            action.args = curr
-            record_approval_event(
-                "EXECUTION_FAILED",
-                action.id,
-                user.user_id,
-                {"error": exc.code, "message": exc.message},
-            )
-            await db.commit()
-            code = 503 if exc.code in ("MISSING_CONFIG", "UNAVAILABLE", "AUTH_FAILED") else 502
-            raise HTTPException(
-                status_code=code,
-                detail={"code": exc.code, "message": exc.message, "details": exc.details},
-            )
-
-        # Post-draw Load Flow verification
-        from api.projects import Project
-
-        project_id = str((action.args or {}).get("project_id") or "")
-        proj_res = await db.execute(select(Project).where(Project.id == project_id))
-        proj = proj_res.scalar_one_or_none()
-        baseline_model = (proj.system_config or {}) if proj else {}
-
-        if not proj or not proj.system_config:
-            verification_result = NetworkVerificationResult(
-                passed=False,
-                status="baseline_missing",
-                reason=f"Project '{project_id}' baseline topology missing or empty in project database.",
-                details={"project_id": project_id},
-            )
-        else:
-            verification_result = await dispatch_load_flow_verification(
-                project_path=project_id,
-                baseline_model=baseline_model,
-            )
-
+    async def _on_chunk(chunk_idx: int, res: Any, created_ids: list[str]) -> None:
         curr = dict(action.args or {})
-        curr["verification"] = verification_result.model_dump()
-        curr["drawing_completed"] = True
-        curr["verification_passed"] = bool(verification_result.passed)
-
-        if verification_result.passed:
-            action.status = "completed"
-            action_success = True
-        else:
-            action.status = "failed"
-            action_success = False
-            curr["error"] = {
-                "code": f"VERIFICATION_{verification_result.status.upper()}",
-                "message": verification_result.reason or f"Verification status: {verification_result.status}",
-                "status": verification_result.status,
-                "verification_status": verification_result.status,
-            }
-            record_approval_event(
-                "VERIFICATION_FAILED",
-                action.id,
-                user.user_id,
-                {
-                    "status": verification_result.status,
-                    "reason": verification_result.reason,
-                },
-            )
-
+        curr["completed_chunks"] = chunk_idx + 1
+        curr["total_chunks"] = len(plans)
+        curr["created_element_ids"] = created_ids
         action.args = curr
 
-        response_data = {
-            "success": action_success,
-            "action_id": action.id,
-            "status": action.status,
-            "plan_kind": "full_network",
-            "project_id": project_id,
-            "total_chunks": len(plans),
-            "executed_chunks": len(executed),
-            "drawing_completed": True,
-            "verification_passed": bool(verification_result.passed),
-            "verification": verification_result.model_dump(),
-        }
-        if not action_success:
-            response_data["error"] = curr["error"]
+    try:
+        from etap_integration.draw_plan_builder import execute_draw_plans_atomic
 
-        await _store_idempotent(
-            db, idempotency_key, resolve_endpoint, user.tenant_id, response_data
+        executed = await execute_draw_plans_atomic(
+            client,
+            plans,
+            on_chunk_completed=_on_chunk,
+        )
+    except ETAPRestError as exc:
+        action.status = "failed"
+        curr = dict(action.args or {})
+        curr["error"] = {"code": exc.code, "message": exc.message, "details": exc.details}
+        action.args = curr
+        record_approval_event(
+            "EXECUTION_FAILED",
+            action.id,
+            user.user_id,
+            {"error": exc.code, "message": exc.message},
         )
         await db.commit()
-        if action_success:
-            logger.info(
-                "ETAP full network draw completed and verified: action_id=%s project=%s",
-                action.id,
-                project_id,
-            )
-        else:
-            logger.warning(
-                "ETAP full network draw executed but verification failed: action_id=%s project=%s status=%s reason=%s",
-                action.id,
-                project_id,
-                verification_result.status,
-                verification_result.reason,
-            )
-        return response_data
+        code = 503 if exc.code in ("MISSING_CONFIG", "UNAVAILABLE", "AUTH_FAILED") else 502
+        raise HTTPException(
+            status_code=code,
+            detail={"code": exc.code, "message": exc.message, "details": exc.details},
+        )
 
+    response_data = await _verify_full_network_draw(db, action, user, len(plans), len(executed))
+    await _store_idempotent(
+        db, idempotency_key, resolve_endpoint, user.tenant_id, response_data
+    )
+    await db.commit()
+    project_id = response_data["project_id"]
+    if response_data["success"]:
+        logger.info(
+            "ETAP full network draw completed and verified: action_id=%s project=%s",
+            action.id,
+            project_id,
+        )
+    else:
+        v = response_data["verification"]
+        logger.warning(
+            "ETAP full network draw executed but verification failed: action_id=%s project=%s status=%s reason=%s",
+            action.id,
+            project_id,
+            v.get("status"),
+            v.get("reason"),
+        )
+    return response_data
+
+
+async def _execute_single_draw(
+    db: AsyncSession,
+    action: PendingAction,
+    user: CurrentUser,
+    idempotency_key: Optional[str],
+    resolve_endpoint: str,
+) -> dict[str, Any]:
+    """Execute single-plan ETAP draw and persist readback verification outcome."""
     try:
         plan = EtapDrawPlan(**(action.args or {}))
     except Exception as exc:
@@ -638,7 +585,7 @@ async def resolve_draw(
         )
     action.args = curr
 
-    response_data = {
+    response_data: dict[str, Any] = {
         "success": action_success,
         "action_id": action.id,
         "status": action.status,
@@ -654,6 +601,96 @@ async def resolve_draw(
 
     logger.info("ETAP draw completed: action_id=%s drawing=%s", action.id, draw_res.drawing_id)
     return response_data
+
+
+@router.post(
+    "/{action_id}/resolve",
+    responses={
+        400: {"description": "Bad request"},
+        403: {
+            "description": "Forbidden — insufficient role, cross-tenant, or maker-checker violation"
+        },
+        404: {"description": "Draw action not found"},
+    },
+)
+async def resolve_draw(
+    action_id: str,
+    body: EtapDrawResolveRequest,
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user_from_header),
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+):
+    """Approve or reject a pending ETAP drawing (Checker action)."""
+    _require_draw_enabled()
+    resolve_endpoint = f"POST /api/v1/etap/draw/{action_id}/resolve"
+    replay = await _replay_idempotent(db, idempotency_key, resolve_endpoint, user.tenant_id)
+    if replay is not None:
+        return replay
+
+    action = await _load_authorized_draw_action(db, action_id, user, body.decision)
+    if action.status != "pending":
+        return {
+            "success": False,
+            "error": {
+                "code": "ALREADY_RESOLVED",
+                "status": action.status,
+                "message": f"Action is already '{action.status}'",
+            },
+        }
+
+    if not await _consume_approval_if_configured(action.id, consumer_id=user.user_id):
+        return {
+            "success": False,
+            "error": {
+                "code": "ALREADY_RESOLVED",
+                "status": "consumed",
+                "message": "Action was already consumed by another worker.",
+            },
+        }
+
+    action.decided_by_user_id = user.user_id
+    action.decided_by_role = user.role
+    action.resolved_at = datetime.now(UTC)
+
+    if body.decision == "reject":
+        action.status = "rejected"
+        record_approval_event(
+            APPROVAL_EVENT_REJECTED,
+            action.id,
+            user.user_id,
+            {"reason": body.reason or "Rejected by administrator"},
+        )
+        await db.commit()
+        return {
+            "success": True,
+            "action_id": action.id,
+            "status": "rejected",
+            "message": "Draw was rejected.",
+        }
+
+    if not _tenant_allowed(user.tenant_id):
+        action.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "TENANT_NOT_ALLOWLISTED",
+                "message": "Tenant allowlist revoked before execution.",
+            },
+        )
+
+    action.status = "executing"
+    record_approval_event(
+        APPROVAL_EVENT_APPROVED,
+        action.id,
+        user.user_id,
+        {"reason": body.reason or "Approved by administrator"},
+    )
+    await db.flush()
+
+    if (action.args or {}).get("plan_kind") == "full_network":
+        return await _execute_full_network_draw(db, action, user, idempotency_key, resolve_endpoint)
+    return await _execute_single_draw(db, action, user, idempotency_key, resolve_endpoint)
 
 
 @router.get(

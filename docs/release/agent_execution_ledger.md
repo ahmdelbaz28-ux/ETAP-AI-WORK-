@@ -43,3 +43,45 @@
 | W-16 | `data_import` persistent preview hardening | DONE (Staging ABAC & Code); FLAG_OFF_LIVE | `0a4bc9633` | SQL `imp_prev_%` persistence + ABAC `/api/v1/import/*` fix live on Staging `767d8446b`: `GET /api/v1/import/formats` -> `200`, `POST /api/v1/import/preview` reaches `data_import` flag (`403 Data import feature is disabled` fail-closed); `test_p9_data_import_export.py` + `test_data_import.py` + `test_abac_remediation_p0.py` + `test_remediation_regressions.py` (`43 passed`) green post-`0a4bc9633` |
 | W-17 | `etap_engineer_agent_v2.yaml` rebuild + live chat QA | PARTIAL (UI/Streaming DONE; `chat_structured` FLAG_OFF) | `0a4bc9633` / `767d8446b` | `UI_BUILD_FINGERPRINT` (`c509a5f6...`) synced & verified live (`in_sync: true`, `index-C1vp9RWw.js` served on `/login`); `POST /api/v1/chat/stream` (`provider="nvidia"`) streams `200 text/event-stream` (`event: token` + `event: done`) live; note `provider=None` hits misconfigured/404 Staging `openai` env key first, and `chat_structured` flag remains `False` on Staging & Prod |
 | W-18 | Fix `breaker_duty`, `use_warm_start`, `rag_model2vec`/`pint`, `generative_design`, Redis fast-fail | DONE | `3a157a3f7` | `pint>=0.24.4`, `model2vec==0.9.0` locked (`uv lock --check`), `breaker_duty` PILOT sync, `load_flow` `use_warm_start`, Redis `0.25s` fast-fail (`test_remediation_regressions.py` green post-`0a4bc9633`), CAD/BIM orchestrator dispatch verified |
+
+---
+
+## Phase 2 Execution Log (Post-`0a4bc9633` Gap Closure & SonarCloud Cleanup, PR #777)
+
+### Phase A — Read-Before-Verify Confirmation Table (7 / 7 Verified)
+
+| # | Claim | Inspected Target(s) | Verification Status | Exact Evidence / Action Taken |
+|---:|---|---|---|---|
+| 1 | ABAC covers `/api/v1/import`, `GET /api/v1/providers/*`, `/api/v1/etap-gui/health`, `/api/v1/gis/status` + default-deny | `security/abac.py` (`L244-275`, `L914-932`) | `confirmed` | Exact rules present in `resolve_action`; unmapped routes return `"unmapped"` -> HTTP 403 `UNMAPPED_ROUTE_ACCESS_DENIED`. |
+| 2 | CSRF 403 retry race fixed (`csrf`-only retry + `token \|\| csrf_token`) & covered in UI test | `ui/src/lib/api.ts` (`L92-97`, `L268-280`), `ui/src/lib/__tests__/api-study-validation.test.ts` (`L169-226`) | `confirmed` | Single canonical `api.ts` exists (`ts-service/` removed earlier); both CSRF and non-CSRF business-403 tests pass in Vitest. |
+| 3 | Staging HF staging script excludes runtime/build junk | `scripts/stage_and_push_to_staging_hf.py` (`L148-163`) | `confirmed` | `_copy_ignore` includes `bin`, `obj`, `cad_bim_storage`, `etap_exports`, `skills`, `dspy_copilot`, `results`, `*.db*`, `.env*`, `__pycache__`. |
+| 4 | Staging CD workflow packages `UI_BUILD_FINGERPRINT` | `.github/workflows/cd-staging.yml` (`L268`) | `confirmed` | Copies `Dockerfile .dockerignore VERSION UI_BUILD_FINGERPRINT ... stage/`. |
+| 5 | Staging deploy guard enforces authorized branch (`main`) and rejects unauthorized branches | `tests/test_hf_staging_deploy_guard.py` (`L50-85`), `scripts/stage_and_push_to_staging_hf.py` (`L61-79`) | `confirmed` | Allows `main` (plus legacy `infra/staging-environment-bootstrap`) and rejects arbitrary branches (`feature/unauthorized-branch`). |
+| 6 | Staging zero-request cloud gate verifies all 32 canonical capabilities | `tests/test_staging_cloud_gate_zero_requests.py` (`L205-229`) | `confirmed` | `assert len(all_caps) == 32` and `assert transport.call_count == 0`. |
+| 7 | `test_remediation_regressions.py` covers feature-flag 403 vs `UNMAPPED_ROUTE_ACCESS_DENIED` | `tests/test_remediation_regressions.py` (`L265-330`) | `deviation_fixed` | Previously tested `resolve_action()` only; added `test_abac_middleware_import_preview_returns_feature_flag_403_not_unmapped` exercising real `FastAPI` + `ABACMiddleware` -> `403 Data import feature is disabled` without `UNMAPPED_ROUTE_ACCESS_DENIED`. |
+
+### Phase B / C / D / E Trackers (`fix/sonarcloud-cleanup` -> PR #777)
+
+| Criterion | Summary | Status | Evidence / Blocker |
+|---|---|---|---|
+| **B** (`api/chat_stream.py`) | Default LLM provider order when `provider` is omitted (`LLM_DEFAULT_PROVIDER` + Staging `nvidia` default when configured, preserving Production `openai`-first order) | `CODE_FIXED_AND_TESTED; LIVE_DEPLOY_BLOCKED_ON_CREDS_AND_QUOTA` | Updated `_resolve_staging_default_provider` & `_default_provider_candidates` in `api/chat_stream.py`; documented `LLM_DEFAULT_PROVIDER` in `.env.example`; `tests/test_chat_stream.py` (`21 passed`) + `tests/test_llm_provider_policy.py` (`14 passed`). Staging Space `bazahmedux/AHMEDETAP` live `/version` remains `767d8446b` because `.env` `HF_TOKEN` is invalid (`Invalid user token.`) and CI runner quota is exhausted. |
+| **C** (`scripts/*rbac*`) | Created `scripts/backup_rbac_tables.py`, `scripts/rollback_rbac_seed.py`, `scripts/backfill_user_roles.py`, and `tests/test_rbac_backup_rollback.py` | `SCRIPTS_AND_LOCAL_DRY_RUN_DONE; REMOTE_SUPABASE_BLOCKED_ON_CREDS` | SQLite dry-run cycle verified: empty (`0/0/0/0`) -> `ensure_default_rbac` (`roles=4, permissions=96`) -> `backfill_user_roles` (`user_roles=2`) -> backup JSON (0 secrets) -> rollback to `0/0/0/0` -> restore back to seeded counts (`2 passed`). Fail-closed Production guard enforces `--confirm-prod` + `AGENT_ALLOW_PROD_SEED=1`. Remote Supabase (`guunodspzhcxpmdwwyjv` / `kuqwgxzkscqqftcrcuqe`) blocked because `STAGING_DATABASE_URL`/`PROD_DATABASE_URL` are unset and `.env` `SUPABASE_PAT` returns `401 Unauthorized`. |
+| **D1** (Sonar Scanner Config & Gate) | Expanded `sonar.sources` in `sonar-project.properties` & `.sonarcloud.properties` to include `scada,scada_protocols,guards,integrations,digital_twin,copilot,etap_integration,gis_validation*,ai_context_engine`; kept `**/assets/javascripts/lunr/**` exclusion; hardened `.github/workflows/sonarcloud-pr.yml` against silent skips when `autoscanEnabled=false` | `CONFIG_DONE; REMOTE_SCAN_BLOCKED_ON_TOKEN_AND_RUNNER` | `scripts/check_workflows_meta.py` PASS (`53` workflows). `.env` `SONAR_TOKEN` returns `{"valid":false}`, `navigation/component` shows `autoscanEnabled=false, analysisDate=2026-09-17`, and PR #777 `SonarCloud PR Analysis` job (`46834999171`) failed before steps (`runnerId=null, stepsCount=0`). |
+| **D2** (SonarCloud 586 -> 0 Code Cleanup) | Remediated all actionable smells across Python, UI TypeScript/React, Shell, and Docker; updated `ui-dist/` & `UI_BUILD_FINGERPRINT` (`754b639ed...`); wrote 586-item `FIX_LOG.md` | `CODE_AND_AUDIT_LOG_DONE; REMOTE_CONVERGENCE_BLOCKED_ON_SCAN` | Commits `0114ecf0c`..`94d23838d` on `fix/sonarcloud-cleanup` (`FIX_LOG.md`: `131` fixed + `455` `skipped:false-positive`). Pending CI runner + valid `SONAR_TOKEN` re-scan. |
+| **E** (Release Gate -> Prod CD -> W-05 -> `v2.4.2-rc1` -> W-13/W-14) | Pre-staged ordered release runbook (`#773` Zod v4 remains deferred) | `BLOCKED_ON_HOSTED_CI_QUOTA` | Re-checked `2026-12-02` on PR #777: all 8 GitHub Actions workflows failed in `7-16s` with `runnerId=null, stepsCount=0`. Production remains safely preserved at `91b5480fd`. |
+
+### Pre-Staged Recovery Commands (Execute Sequentially Once Quota & Rotated Credentials Are Active)
+
+```bash
+# 1. Verify GitHub Actions runner availability & run SonarCloud scan (Phase D1+D2)
+gh workflow run sonarcloud-pr.yml --ref main
+# 2. Backup + Seed + Backfill Staging RBAC (dry-run & verify counts)
+uv run python scripts/backup_rbac_tables.py --target staging
+uv run python scripts/seed_rbac.py
+uv run python scripts/backfill_user_roles.py --target staging --dry-run
+uv run python scripts/backfill_user_roles.py --target staging
+# 3. Release Gate on main -> Production RBAC (backup -> seed -> backfill -> verify) -> Prod CD -> W-05 -> v2.4.2-rc1 -> W-13/W-14
+gh workflow run release-gate.yml --ref main
+AGENT_ALLOW_PROD_SEED=1 uv run python scripts/backup_rbac_tables.py --target production
+# (After Release Gate green & Prod CD /version > 91b5480fd): run seed_rbac.py + backfill_user_roles.py --target production --confirm-prod, promote W-05 flags, mint v2.4.2-rc1, verify gitleaks & non-deferred Dependabot merges (excluding #773 Zod v4).
+```

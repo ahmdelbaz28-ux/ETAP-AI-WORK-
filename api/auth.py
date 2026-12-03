@@ -27,6 +27,7 @@ Security features
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import hmac
 import logging as _logging
@@ -38,6 +39,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from api._log_sanitize import sanitize_for_log
 from api._messages import (
     MSG_PASSWORD_MIN_LENGTH,
     MSG_PASSWORD_TOO_COMMON,
@@ -1005,8 +1007,10 @@ def _verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
-# Precomputed valid dummy bcrypt hash with cost factor 14 for constant-cost verification
-_DUMMY_BCRYPT_HASH: str = "$2b$14$WEB5OEOz.3nfPCj3MZ5pIeztGkCYuytdFxCRtcH2xufKfEeSHXqNe"
+@functools.lru_cache(maxsize=1)
+def _get_dummy_bcrypt_hash() -> str:
+    """Return a process-cached runtime 14-round bcrypt hash for constant-cost timing."""
+    return _hash_password(secrets.token_urlsafe(32))
 
 
 
@@ -1405,7 +1409,7 @@ class AuthService:
         target_hash = (
             user.password_hash
             if user is not None and user.password_hash
-            else _DUMMY_BCRYPT_HASH
+            else _get_dummy_bcrypt_hash()
         )
         password_valid = _verify_password(plain_password, target_hash)
         if user is None or not password_valid:
@@ -1415,6 +1419,65 @@ class AuthService:
 
 class UserService:
     """Service handling user account lifecycle operations."""
+
+    @staticmethod
+    def _handle_create_integrity_error(
+        exc: Exception,
+        username: str,
+        normalised_email: str,
+        tenant_id: Optional[str],
+    ) -> None:
+        """Translate SQLAlchemy IntegrityError during user creation into an HTTPException."""
+        orig = getattr(exc, "orig", None)
+        sqlstate = str(getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None) or "")
+        err_msg = str(exc).lower()
+        orig_msg = str(orig).lower() if orig else ""
+
+        is_fk = (
+            sqlstate == "23503"
+            or "foreign key" in err_msg
+            or "foreign key" in orig_msg
+            or "foreignkeyviolation" in err_msg
+            or "foreignkeyviolation" in orig_msg
+            or "fk_" in err_msg
+        )
+        is_tenant_fk = is_fk and ("tenant" in err_msg or "tenant" in orig_msg)
+
+        if is_tenant_fk:
+            _logger.error(
+                "register_tenant_fk_error username=%s email=%s tenant_id=%s err=%s",
+                username,
+                normalised_email,
+                tenant_id,
+                exc,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Default tenant not initialized in database. System configuration error.",
+            ) from exc
+
+        if is_fk:
+            _logger.error(
+                "register_fk_violation username=%s email=%s err=%s",
+                username,
+                normalised_email,
+                exc,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database foreign key constraint violation during user registration.",
+            ) from exc
+
+        _logger.info(
+            "register_integrity_conflict username=%s email=%s err=%s",
+            username,
+            normalised_email,
+            exc.__class__.__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username or email already registered (concurrent request). Please retry.",
+        ) from exc
 
     @staticmethod
     async def create(
@@ -1460,56 +1523,7 @@ class UserService:
         try:
             await db.flush()
         except _SAIntegrityError as exc:
-            orig = getattr(exc, "orig", None)
-            sqlstate = str(getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None) or "")
-            err_msg = str(exc).lower()
-            orig_msg = str(orig).lower() if orig else ""
-
-            is_fk = (
-                sqlstate == "23503"
-                or "foreign key" in err_msg
-                or "foreign key" in orig_msg
-                or "foreignkeyviolation" in err_msg
-                or "foreignkeyviolation" in orig_msg
-                or "fk_" in err_msg
-            )
-            is_tenant_fk = is_fk and ("tenant" in err_msg or "tenant" in orig_msg)
-
-            if is_tenant_fk:
-                _logger.error(
-                    "register_tenant_fk_error username=%s email=%s tenant_id=%s err=%s",
-                    username,
-                    normalised_email,
-                    tenant_id,
-                    exc,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="Default tenant not initialized in database. System configuration error.",
-                ) from exc
-
-            if is_fk:
-                _logger.error(
-                    "register_fk_violation username=%s email=%s err=%s",
-                    username,
-                    normalised_email,
-                    exc,
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="Database foreign key constraint violation during user registration.",
-                ) from exc
-
-            _logger.info(
-                "register_integrity_conflict username=%s email=%s err=%s",
-                username,
-                normalised_email,
-                exc.__class__.__name__,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Username or email already registered (concurrent request). Please retry.",
-            ) from exc
+            UserService._handle_create_integrity_error(exc, username, normalised_email, tenant_id)
 
         # M4-B: Bind the explicit role to RBAC user_roles so require_permission()
         # works immediately for invited engineers and public viewers.
@@ -1946,7 +1960,50 @@ async def _verify_mfa_and_issue_tokens(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid MFA code",
         )
-    # MFA passed — issue access+refresh
+    return await _issue_login_tokens_response(user, rate_limit_username, db)
+
+
+def _ensure_login_account_not_pending_or_rejected(
+    user: User, username: str, *, log_failure: bool = False
+) -> None:
+    """Reject pending or rejected user accounts with consistent 403 error payloads."""
+    account_status = getattr(user, "account_status", "active")
+    if account_status == "pending":
+        if log_failure:
+            _logger.warning(
+                "auth_failed_pending_account user_id=%s username=%s",
+                sanitize_for_log(user.id),
+                sanitize_for_log(username),
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_PENDING_APPROVAL",
+                "message": "Your account is pending admin approval. Please wait for review.",
+                "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
+            },
+        )
+    if account_status == "rejected":
+        if log_failure:
+            _logger.warning(
+                "auth_failed_rejected_account user_id=%s username=%s",
+                sanitize_for_log(user.id),
+                sanitize_for_log(username),
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_REJECTED",
+                "message": "Your account registration was not approved.",
+                "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
+            },
+        )
+
+
+async def _issue_login_tokens_response(
+    user: User, rate_limit_username: str, db: AsyncSession
+) -> LoginResponse:
+    """Persist last_login, reset rate limits, and issue an access/refresh token pair."""
     user.last_login = datetime.now(UTC)
     db.add(user)
     await db.flush()
@@ -1963,6 +2020,85 @@ async def _verify_mfa_and_issue_tokens(
         expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         mfa_required=False,
     )
+
+
+async def _complete_mfa_challenge_login(body: LoginRequest, db: AsyncSession) -> LoginResponse:
+    """Complete Leg 2 login using an MFA challenge token and TOTP code."""
+    challenge_user_id = MfaService.verify_challenge(body.mfa_challenge_token)
+    if challenge_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired MFA challenge token",
+        )
+    # Look up the user by the challenge token's subject (NOT by
+    # body.username — the token is authoritative).
+    result = await db.execute(select(User).where(User.id == challenge_user_id))
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
+        )
+    _ensure_login_account_not_pending_or_rejected(user, body.username, log_failure=False)
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
+        )
+    login_response = await MfaService.verify_and_issue_tokens(
+        user, body.mfa_code, body.username, db
+    )
+    try:
+        from api.dependencies import _decode_jwt
+
+        ch_payload = _decode_jwt(body.mfa_challenge_token)
+        ch_jti = ch_payload.get("jti")
+        if ch_jti:
+            await _blacklist_token(ch_jti, ttl_seconds=_MFA_CHALLENGE_EXPIRE_MINUTES * 60)
+    except Exception:
+        pass
+    return login_response
+
+
+async def _complete_password_login(
+    body: LoginRequest, ip: str, db: AsyncSession
+) -> LoginResponse:
+    """Complete Leg 1 password verification and enforce MFA when enabled."""
+    user = await AuthService.verify_credentials(db, body.username, body.password)
+    if user is None:
+        _record_failed_attempt(body.username)
+        _record_ip_failed_attempt(ip)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    _ensure_login_account_not_pending_or_rejected(user, body.username, log_failure=True)
+
+    if not user.is_active:
+        _logger.warning(
+            "auth_failed_inactive_account user_id=%s username=%s",
+            sanitize_for_log(user.id),
+            sanitize_for_log(body.username),
+        )
+        _record_failed_attempt(body.username)
+        _record_ip_failed_attempt(ip)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    # F-06 fix: enforce MFA if enabled.
+    if user.mfa_enabled:
+        if body.mfa_code:
+            return await _verify_mfa_and_issue_tokens(user, body.mfa_code, body.username, db)
+        return LoginResponse(
+            mfa_required=True,
+            mfa_challenge_token=_create_mfa_challenge_token(str(user.id)),
+            token_type="bearer",
+        )
+
+    return await _issue_login_tokens_response(user, body.username, db)
 
 
 @router.post(
@@ -2024,135 +2160,9 @@ async def login(
     # V-1: CSRF origin validation
     _validate_csrf_origin(request)
 
-    # Leg 2 (MFA completion): if a challenge token is supplied, verify it
-    # and skip the password check. The challenge token proves the password
-    # was already verified in leg 1.
     if body.mfa_challenge_token and body.mfa_code:
-        challenge_user_id = MfaService.verify_challenge(body.mfa_challenge_token)
-        if challenge_user_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or expired MFA challenge token",
-            )
-        # Look up the user by the challenge token's subject (NOT by
-        # body.username — the token is authoritative).
-        result = await db.execute(select(User).where(User.id == challenge_user_id))
-        user = result.scalar_one_or_none()
-        if user is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
-            )
-        if getattr(user, "account_status", "active") == "pending":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "code": "ACCOUNT_PENDING_APPROVAL",
-                    "message": "Your account is pending admin approval. Please wait for review.",
-                    "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
-                },
-            )
-        if getattr(user, "account_status", "active") == "rejected":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "code": "ACCOUNT_REJECTED",
-                    "message": "Your account registration was not approved.",
-                    "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
-                },
-            )
-        if not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=MSG_USER_NOT_FOUND_OR_DEACTIVATED,
-            )
-        login_response = await MfaService.verify_and_issue_tokens(
-            user, body.mfa_code, body.username, db
-        )
-        try:
-            from api.dependencies import _decode_jwt
-
-            ch_payload = _decode_jwt(body.mfa_challenge_token)
-            ch_jti = ch_payload.get("jti")
-            if ch_jti:
-                await _blacklist_token(ch_jti, ttl_seconds=_MFA_CHALLENGE_EXPIRE_MINUTES * 60)
-        except Exception:
-            pass
-        return login_response
-
-    # Leg 1 (password verification via AuthService)
-    user = await AuthService.verify_credentials(db, body.username, body.password)
-
-    if user is None:
-        _record_failed_attempt(body.username)
-        _record_ip_failed_attempt(ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-        )
-
-    if getattr(user, "account_status", "active") == "pending":
-        _logger.warning("auth_failed_pending_account user_id=%s username=%s", user.id, body.username)
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "ACCOUNT_PENDING_APPROVAL",
-                "message": "Your account is pending admin approval. Please wait for review.",
-                "message_ar": "حسابك في انتظار موافقة المشرف. يرجى الانتظار.",
-            },
-        )
-    if getattr(user, "account_status", "active") == "rejected":
-        _logger.warning("auth_failed_rejected_account user_id=%s username=%s", user.id, body.username)
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "ACCOUNT_REJECTED",
-                "message": "Your account registration was not approved.",
-                "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
-            },
-        )
-
-    if not user.is_active:
-        _logger.warning("auth_failed_inactive_account user_id=%s username=%s", user.id, body.username)
-        _record_failed_attempt(body.username)
-        _record_ip_failed_attempt(ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials",
-        )
-
-    # F-06 fix: enforce MFA if enabled.
-    if user.mfa_enabled:
-        # If the client also sent an mfa_code in leg 1 (some clients do
-        # this when the user types the password + current TOTP together),
-        # verify it immediately and complete login in one leg.
-        if body.mfa_code:
-            return await _verify_mfa_and_issue_tokens(user, body.mfa_code, body.username, db)
-        # No mfa_code — issue a challenge token and require leg 2.
-        return LoginResponse(
-            mfa_required=True,
-            mfa_challenge_token=_create_mfa_challenge_token(str(user.id)),
-            token_type="bearer",
-        )
-
-    # No MFA enabled — issue tokens directly (legacy behaviour).
-    user.last_login = datetime.now(UTC)
-    db.add(user)
-    await db.flush()
-    # F-11 fix: reset rate-limit counter on successful login.
-    await _reset_rate_limit(body.username)
-    access_token = _create_access_token(
-        str(user.id), user.role, str(user.tenant_id) if user.tenant_id else ""
-    )
-    refresh_token = _create_refresh_token(str(user.id))
-
-    return LoginResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        token_type="bearer",
-        expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        mfa_required=False,
-    )
+        return await _complete_mfa_challenge_login(body, db)
+    return await _complete_password_login(body, ip, db)
 
 
 @router.post(
@@ -2272,6 +2282,47 @@ async def refresh(
     )
 
 
+async def _blacklist_raw_jwt(token: str, *, swallow_all_errors: bool = False) -> bool:
+    """Decode an arbitrary JWT (ignoring expiry) and blacklist its ``jti`` if present."""
+    from api.dependencies import _decode_jwt
+
+    try:
+        payload = _decode_jwt(token, options={"verify_exp": False})
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        ttl_seconds: Optional[int] = (
+            int(exp - datetime.now(tz=UTC).timestamp())
+            if isinstance(exp, (int, float))
+            else None
+        )
+        if jti:
+            await _blacklist_token(jti, ttl_seconds=ttl_seconds)
+            return True
+    except HTTPException:
+        raise
+    except jwt.InvalidTokenError:
+        return False
+    except Exception:
+        if not swallow_all_errors:
+            raise
+    return False
+
+
+async def _revoke_logout_bearer_header(auth_header: str) -> bool:
+    """Extract and blacklist a Bearer token from an Authorization header if valid."""
+    if not auth_header.lower().startswith("bearer "):
+        return False
+    from api.dependencies import _extract_bearer_token
+
+    try:
+        tok = _extract_bearer_token(auth_header)
+    except HTTPException:
+        raise
+    except Exception:
+        return False
+    return await _blacklist_raw_jwt(tok, swallow_all_errors=True)
+
+
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -2287,72 +2338,15 @@ async def logout(
     body: Optional[RefreshRequest] = Body(None),  # NOSONAR  # S8410
 ) -> Response:
     """Log the current user out by blacklisting the access/challenge token and provided refresh token."""
-    from api.dependencies import _decode_jwt, _extract_bearer_token
-
-    has_credentials = False
-
-    # Revoke access or challenge token immediately upon logout
     auth_header = request.headers.get("authorization") or ""
-    if auth_header.lower().startswith("bearer "):
-        try:
-            tok = _extract_bearer_token(auth_header)
-            tok_payload = _decode_jwt(tok, options={"verify_exp": False})
-            tok_jti = tok_payload.get("jti")
-            tok_exp = tok_payload.get("exp")
-            tok_ttl: Optional[int] = None
-            if isinstance(tok_exp, (int, float)):
-                tok_ttl = int(tok_exp - datetime.now(tz=UTC).timestamp())
-            if tok_jti:
-                await _blacklist_token(tok_jti, ttl_seconds=tok_ttl)
-                has_credentials = True
-        except HTTPException:
-            raise
-        except Exception:
-            pass
+    has_credentials = await _revoke_logout_bearer_header(auth_header)
 
-    if body and body.refresh_token:
-        try:
-            payload = _decode_jwt(
-                body.refresh_token,
-                options={"verify_exp": False},  # Allow blacklisting even if expired
-            )
-            jti = payload.get("jti")
-            exp = payload.get("exp")  # epoch seconds
-            ttl_seconds: Optional[int] = None
-            if isinstance(exp, (int, float)):
-                now_epoch = datetime.now(tz=UTC).timestamp()
-                ttl_seconds = int(exp - now_epoch)
+    body_tokens = (body.refresh_token, body.mfa_challenge_token) if body else ()
+    for token in body_tokens:
+        if token and await _blacklist_raw_jwt(token):
+            has_credentials = True
 
-            if jti:
-                await _blacklist_token(jti, ttl_seconds=ttl_seconds)
-                has_credentials = True
-        except HTTPException:
-            raise
-        except jwt.InvalidTokenError:
-            pass  # Invalid token — nothing to blacklist
-
-    if body and body.mfa_challenge_token:
-        try:
-            ch_payload = _decode_jwt(
-                body.mfa_challenge_token,
-                options={"verify_exp": False},
-            )
-            ch_jti = ch_payload.get("jti")
-            ch_exp = ch_payload.get("exp")
-            ch_ttl: Optional[int] = None
-            if isinstance(ch_exp, (int, float)):
-                now_epoch = datetime.now(tz=UTC).timestamp()
-                ch_ttl = int(ch_exp - now_epoch)
-
-            if ch_jti:
-                await _blacklist_token(ch_jti, ttl_seconds=ch_ttl)
-                has_credentials = True
-        except HTTPException:
-            raise
-        except jwt.InvalidTokenError:
-            pass
-
-    if not has_credentials and not auth_header and not (body and (body.refresh_token or body.mfa_challenge_token)):
+    if not has_credentials and not auth_header and not any(body_tokens):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing credentials",
@@ -2999,11 +2993,11 @@ async def review_user_registration(
 
     _logger.info(
         "ADMIN_USER_REVIEW: admin=%s target=%s action=%s role=%s reason=%s",
-        user.user_id,
-        user_id,
-        body.action,
-        target.role,
-        body.reason,
+        sanitize_for_log(user.user_id),
+        sanitize_for_log(user_id),
+        sanitize_for_log(body.action),
+        sanitize_for_log(target.role),
+        sanitize_for_log(body.reason),
     )
 
     return {

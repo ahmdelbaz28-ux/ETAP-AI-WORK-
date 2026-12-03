@@ -109,6 +109,7 @@ class RAGBlueprintAdapter:
         Applies zero-hallucination compliance check as specified by NVIDIA NeMo Guardrails.
         Ensures retrieved reference facts meet minimum confidence threshold.
         """
+        logger.debug("Applying guardrails for query (len=%d)", len(query or ""))
         if not chunks:
             return {
                 "compliant": False,

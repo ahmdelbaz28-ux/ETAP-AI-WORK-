@@ -84,6 +84,31 @@ _DETECTORS: list[dict[str, Any]] = [
 ]
 
 
+def _scan_detector_warnings(
+    detector: dict[str, Any],
+    output: str,
+    max_remaining: int,
+) -> list[OutputWarning]:
+    """Collect up to max_remaining warnings for a single failure-mode detector."""
+    found: list[OutputWarning] = []
+    for pattern in detector.get("patterns", []):
+        try:
+            for match in re.finditer(pattern, output, re.IGNORECASE | re.MULTILINE):
+                found.append(
+                    OutputWarning(
+                        failure_mode_id=detector["id"],
+                        description=detector["description"],
+                        severity=detector.get("severity", "warning"),
+                        matched_text=match.group(0)[:100],  # Truncate for safety
+                    )
+                )
+                if len(found) >= max_remaining:
+                    return found
+        except re.error:
+            logger.debug("Invalid regex pattern in FM detector: %s", pattern)
+    return found
+
+
 def scan_agent_output(
     agent_handle: str,
     output: str,
@@ -111,28 +136,10 @@ def scan_agent_output(
     warnings: list[OutputWarning] = []
 
     for detector in _DETECTORS:
-        for pattern in detector.get("patterns", []):
-            try:
-                for match in re.finditer(pattern, output, re.IGNORECASE | re.MULTILINE):
-                    warnings.append(
-                        OutputWarning(
-                            failure_mode_id=detector["id"],
-                            description=detector["description"],
-                            severity=detector.get("severity", "warning"),
-                            matched_text=match.group(0)[:100],  # Truncate for safety
-                        )
-                    )
-                    if len(warnings) >= max_warnings:
-                        break
-            except re.error:
-                logger.debug("Invalid regex pattern in FM detector: %s", pattern)
-                continue
-
-            if len(warnings) >= max_warnings:
-                break
-
-        if len(warnings) >= max_warnings:
+        remaining = max_warnings - len(warnings)
+        if remaining <= 0:
             break
+        warnings.extend(_scan_detector_warnings(detector, output, remaining))
 
     if warnings:
         critical_count = sum(1 for w in warnings if w.severity == "critical")
