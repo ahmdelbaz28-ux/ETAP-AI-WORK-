@@ -66,3 +66,22 @@
 - عملاً بالقاعدة الإلزامية لبوابة S1 (*"أي استجابة 200/ok من قديم = أوقف كل شيء وأبلغ المالك بالبند دون قيمة، ولا تنفذ S2 إطلاقاً"*):
   - **S2 (`git filter-repo`):** لم يُنفَّذ (`replacements.txt` / `leaks.json` لم تُنشأ).
   - **S3–S10:** متوقفة بالكامل لحين إبطال المفاتيح الـ 12 الحية أعلاه (وخاصة `UptimeRobot …e22a` و`Aliyun …lrTA` الموجودين في تاريخ Git العام، والتوكنات الـ 10 المكشوفة في المحادثة)، وتزويد بيئة العمل بالمتغيرات المدورة (`GH_TOKEN`, `HF_TOKEN`, `STAGING_HF_TOKEN`, `VERCEL_TOKEN`, `PROD_DATABASE_URL`) دون كتابتها في المحادثة.
+
+---
+
+## إعادة التحقق الدوري لبوابة S1 (`2026-12-06T12:40:40Z` – `12:41:56Z` UTC / `14:40` – `14:41` EET)
+
+- **السياق:** أُعيد تشغيل الفحص القرائي المعايَر بالكامل في الذاكرة بعد طلب المتابعة (`كمل من حيث توقفت تماما`) للتأكد من عدم بقاء أي مفتاح حي قبل فتح بوابة S2 (`19` مفتاحاً في المسبار الموحد + فحص NVIDIA النموذج الحي / Vercel / Cloudflare / Resend).
+- **نتائج إعادة الفحص (لا يزال 10+ مفاتيح حيّة كما هي دون إبطال):**
+  - **`UptimeRobot_hist` (`git:278a5a844:scripts/uptimerobot_check.py:9`, `…e22a`)**: `POST https://api.uptimerobot.com/v2/getAccountDetails` → **`HTTP 200 (stat=ok)`** (**لا يزال حيّاً**).
+  - **`Aliyun_hist` (`git:72f836202:providers.json:8`, `…lrTA`)**: `POST https://ws-3u674uz3r7mph00n.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions` → **`HTTP 400 (dummy=401)`** (**لا يزال مقبول المصادقة**).
+  - **`GitHub_PAT_chat` / `ENV:GH_TOKEN` (`…5WTU`)**: `GET https://api.github.com/user` → **`HTTP 200`** (**لا يزال حيّاً**).
+  - **`HF_Token_chat` (`Prod …gHBW` / `ENV:HF_TOKEN` & `Staging …UERK`)**: `GET https://huggingface.co/api/whoami-v2` → **`HTTP 200`** (**كلاهما لا يزال حيّاً**).
+  - **`Vercel_vck_chat` (`…oStG`)**: `GET https://api.vercel.com/v2/user` → **`HTTP 200`** (**لا يزال حيّاً**).
+  - **`Supabase_chat` (`…cc41`)**: `GET https://api.supabase.com/v1/projects` → **`HTTP 200`** (**لا يزال حيّاً**).
+  - **`NVIDIA_chat` (`…nWHw`)**: `POST integrate.api.nvidia.com/v1/chat/completions` (`nvidia/riva-translate-4b-instruct-v2`) → **`HTTP 200 (dummy=403)`** (**لا يزال حيّاً**؛ بينما **`NVIDIA_hist …2G_F`** أعطى **`HTTP 403`** مطابقاً للدمي = **DEAD/REVOKED**).
+  - **`Langfuse_chat` (`…8c62`)**: `GET https://cloud.langfuse.com/api/public/projects` → **`HTTP 200`** (**لا يزال حيّاً**).
+  - **`Cloudflare_cfat_chat` (`…48a2`)**: `GET .../accounts/.../tokens/verify` → **`HTTP 200 (success=True)`** (**لا يزال حيّاً**؛ بينما `cfut_…02a3` و`…5dcc` أعطت `401 success=False` = **DEAD/REVOKED**).
+- **أدوات العمل:** أُنشئ `s1_probe_keys.py` خارج المستودع (بصفر أسرار مضمنة)، واستُخدم لإصدار المخرجات المعتَّمة، وحُذف نهائياً مع مخلفات `gitleaks-*.json` المؤقتة في `scratch/`.
+- **القرار:** **يستمر الإيقاف الصارم عند بوابة S1 (عدم تنفيذ S2–S10)** عملاً بالقاعدة الإلزامية حتى يتم إبطال المفاتيح المذكورة أعلاه وإعادة اختبارها بـ `401/403/404`.
+
