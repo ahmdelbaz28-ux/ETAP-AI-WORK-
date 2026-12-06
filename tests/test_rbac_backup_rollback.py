@@ -126,3 +126,49 @@ async def test_prod_rbac_mutation_fails_closed_without_env_and_flag(tmp_path: Pa
     monkeypatch.setenv("AGENT_ALLOW_PROD_SEED", "1")
     with pytest.raises(PermissionError, match="confirm-prod"):
         await backfill_user_roles(prod_like_url, target="production", confirm_prod=False)
+
+
+@pytest.mark.asyncio
+async def test_seed_rbac_roles_only_preserves_non_admin_user_role(tmp_path: Path, monkeypatch) -> None:
+    from scripts.seed_rbac import seed_rbac
+
+    db_file = tmp_path / "rbac_roles_only.db"
+    db_url = f"sqlite+aiosqlite:///{db_file}"
+    engine = create_async_engine(db_url, future=True)
+    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    async with session_factory() as session:
+        async with session.begin():
+            session.add(
+                User(
+                    id=str(uuid.uuid4()),
+                    username="first_eng",
+                    email="first_eng@ahmedetap.internal",
+                    password_hash="placeholder_hash_not_used",
+                    role="engineer",
+                    tenant_id=None,
+                    is_active=True,
+                )
+            )
+    await engine.dispose()
+
+    await seed_rbac(roles_only=True, db_url=db_url, target="staging")
+    seeded = await export_rbac_tables(db_url, target="staging")
+    assert seeded["metadata"]["counts"]["roles"] == 4
+    assert seeded["metadata"]["counts"]["permissions"] == 96
+    assert seeded["metadata"]["counts"]["user_roles"] == 0
+
+    await backfill_user_roles(db_url, target="staging", dry_run=False)
+    after = await export_rbac_tables(db_url, target="staging")
+    assert after["metadata"]["counts"]["user_roles"] == 1
+    role_by_id = {r["id"]: r["name"] for r in after["roles"]}
+    assert role_by_id[after["user_roles"][0]["role_id"]] == "engineer"
+
+    # Fail-closed guard on production URL in seed_rbac
+    prod_like_url = f"postgresql+asyncpg://postgres.{PROD_PROJECT_REF}:pw@localhost:5432/postgres"
+    monkeypatch.delenv("AGENT_ALLOW_PROD_SEED", raising=False)
+    with pytest.raises(PermissionError, match="AGENT_ALLOW_PROD_SEED=1"):
+        await seed_rbac(roles_only=True, db_url=prod_like_url, target="production", confirm_prod=True)

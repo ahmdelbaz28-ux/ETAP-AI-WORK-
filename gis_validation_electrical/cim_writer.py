@@ -67,21 +67,21 @@ def _load_schneider_profile_config() -> dict[str, Any]:
         "default_profile": "EQ",
         "versions": {
             "cim16": {
-                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
-                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
+                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",  # NOSONAR python:S5332 - IEC 61970 XML namespace URI
+                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",  # NOSONAR python:S5332 - W3C RDF XML namespace URI
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",  # NOSONAR python:S5332 - ENTSO-E XML namespace URI
                 "schema_version": "16",
             },
             "cim17": {
-                "namespace": "http://iec.ch/TC57/CIM100#",
-                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/2#",
+                "namespace": "http://iec.ch/TC57/CIM100#",  # NOSONAR python:S5332 - IEC 61970 XML namespace URI
+                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",  # NOSONAR python:S5332 - W3C RDF XML namespace URI
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/2#",  # NOSONAR python:S5332 - ENTSO-E XML namespace URI
                 "schema_version": "17",
             },
             "cgmes_2_4_15": {
-                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
-                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
+                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",  # NOSONAR python:S5332 - IEC 61970 XML namespace URI
+                "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",  # NOSONAR python:S5332 - W3C RDF XML namespace URI
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",  # NOSONAR python:S5332 - ENTSO-E XML namespace URI
                 "schema_version": "2.4.15",
             },
         },
@@ -253,9 +253,9 @@ def build_cim_xml(
         class_list = []
     allowed_classes = set(class_list)
     v_info = versions_cfg[norm_version]
-    cim_ns = v_info.get("namespace", "http://iec.ch/TC57/2013/CIM-schema-cim16#")
-    rdf_ns = v_info.get("rdf_namespace", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
-    entsoe_ns = v_info.get("entsoe_namespace", "http://entsoe.eu/CIM/SchemaExtension/3/1#")
+    cim_ns = v_info.get("namespace", "http://iec.ch/TC57/2013/CIM-schema-cim16#")  # NOSONAR python:S5332 - IEC 61970 XML namespace URI
+    rdf_ns = v_info.get("rdf_namespace", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")  # NOSONAR python:S5332 - W3C RDF XML namespace URI
+    entsoe_ns = v_info.get("entsoe_namespace", "http://entsoe.eu/CIM/SchemaExtension/3/1#")  # NOSONAR python:S5332 - ENTSO-E XML namespace URI
 
     schneider_defs = cfg.get("schneider_defaults", {})
     lifecycle_def = schneider_defs.get("Lifecycle_Status", "In_Service")

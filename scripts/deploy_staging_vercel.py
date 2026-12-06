@@ -135,6 +135,11 @@ def build_fresh_ui(candidate_sha: str) -> Dict[str, Dict[str, Any]]:
 
 def prepare_staging_deployment(target_dir: Path, dist_dir: Path) -> Path:
     """Assembles isolated Vercel output structure in target_dir."""
+    if target_dir.resolve() == REPO_ROOT.resolve():
+        raise ValueError(
+            "Refusing to run prepare_staging_deployment in repository root; "
+            "pass an isolated temporary target directory instead."
+        )
     vercel_dir = target_dir / ".vercel"
     vercel_dir.mkdir(parents=True, exist_ok=True)
     project_json = vercel_dir / "project.json"
@@ -382,11 +387,11 @@ def deploy_staging_vercel(token: str, candidate_sha: str) -> Dict[str, Any]:
     return evidence
 
 
-def main() -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Deploy fresh build to Staging Vercel")
     parser.add_argument("--sha", default=None, help="Candidate git SHA to embed in build")
     parser.add_argument("--verify-only", action="store_true", help="Only verify existing live staging alias")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     token = os.environ.get("VERCEL_TOKEN", "").strip() or os.environ.get("STAGING_VERCEL_TOKEN", "").strip()
     if not token and not args.verify_only:

@@ -162,7 +162,7 @@ export default function App() {
   useEffect(() => {
     const handler = () => {
       const newLang = i18n.language === "ar" ? "en" : "ar";
-      i18n.changeLanguage(newLang);
+      void i18n.changeLanguage(newLang);
       document.documentElement.dir = newLang === "ar" ? "rtl" : "ltr";
       document.documentElement.lang = newLang;
     };

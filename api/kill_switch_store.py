@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -284,11 +285,13 @@ async def rehydrate_kill_switches_from_durable_store(
             rows = (await db.execute(stmt)).scalars().all()
 
         now_iso = datetime.now(UTC).isoformat()
+        sys_temp_dir = Path(tempfile.gettempdir()).as_posix().rstrip("/")
         for row in rows:
             # Skip rows recorded for a different monkeypatched temporary file path (unit test isolation)
             if row.target_path and Path(row.target_path) != Path(current_global_path) and row.scope == "global":
-                # Rehydrate when stored path matches current path OR was written under ephemeral /tmp
-                if "/tmp" not in row.target_path.replace("\\", "/") and "\\Temp\\" not in row.target_path:
+                # Rehydrate when stored path matches current path OR was written under ephemeral temp dir
+                norm_target = row.target_path.replace("\\", "/")
+                if sys_temp_dir not in norm_target and "\\Temp\\" not in row.target_path:
                     continue
                 if "pytest" in row.target_path:
                     continue

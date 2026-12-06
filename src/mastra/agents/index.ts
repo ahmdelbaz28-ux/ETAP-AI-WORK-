@@ -78,13 +78,13 @@ const request_canonical_execution = createTool({
       if (authHeader.startsWith('Bearer ') || authHeader.startsWith('bearer ')) {
         headers['Authorization'] = authHeader;
       } else {
-        headers['Authorization'] = `Bearer ${authHeader}`;
+        headers['Authorization'] = `Bearer ${ authHeader }`;
       }
     }
 
     let planData: any;
     try {
-      const planResp = await fetch(`${backendUrl}/api/v1/agent-exec/plan`, {
+      const planResp = await fetch(`${ backendUrl }/api/v1/agent-exec/plan`, {
         method: 'POST',
         headers,
         body: JSON.stringify(planPayload),
@@ -94,7 +94,7 @@ const request_canonical_execution = createTool({
         return {
           status: 'failed',
           success: false,
-          error: `Plan phase rejected by gateway (${planResp.status}): ${errorText.slice(0, 300)}`,
+          error: `Plan phase rejected by gateway (${ planResp.status }): ${ errorText.slice(0, 300) }`,
           gateway: 'canonical_execution_orchestrator',
         };
       }
@@ -103,7 +103,7 @@ const request_canonical_execution = createTool({
       return {
         status: 'unavailable',
         success: false,
-        error: `Canonical execution gateway unreachable: ${networkErr?.message || networkErr}`,
+        error: `Canonical execution gateway unreachable: ${ networkErr?.message || networkErr }`,
         gateway: 'canonical_execution_orchestrator',
       };
     }
@@ -111,7 +111,7 @@ const request_canonical_execution = createTool({
     if (planData.decision === 'auto_approved') {
       const idempotencyKey =
         context?.requestContext?.get?.('idempotency_key') ||
-        `mastra_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        `mastra_${ Date.now() }_${ crypto.randomUUID().slice(0, 8) }`;
 
       const execHeaders: Record<string, string> = {
         ...headers,
@@ -119,7 +119,7 @@ const request_canonical_execution = createTool({
       };
 
       try {
-        const execResp = await fetch(`${backendUrl}/api/v1/agent-exec/execute`, {
+        const execResp = await fetch(`${ backendUrl }/api/v1/agent-exec/execute`, {
           method: 'POST',
           headers: execHeaders,
           body: JSON.stringify({ plan_id: planData.plan_id }),
@@ -129,7 +129,7 @@ const request_canonical_execution = createTool({
           return {
             status: 'failed',
             success: false,
-            error: `Execution phase rejected by gateway (${execResp.status}): ${errorText.slice(0, 300)}`,
+            error: `Execution phase rejected by gateway (${ execResp.status }): ${ errorText.slice(0, 300) }`,
             plan_id: planData.plan_id,
             gateway: 'canonical_execution_orchestrator',
           };
@@ -149,7 +149,7 @@ const request_canonical_execution = createTool({
         return {
           status: 'unavailable',
           success: false,
-          error: `Canonical execution gateway unreachable during execution: ${networkErr?.message || networkErr}`,
+          error: `Canonical execution gateway unreachable during execution: ${ networkErr?.message || networkErr }`,
           plan_id: planData.plan_id,
           gateway: 'canonical_execution_orchestrator',
         };
@@ -179,17 +179,17 @@ const standardAgentConfigs: Array<{
   name: string;
   promptHandle: string;
 }> = [
-  { id: 'load-flow-agent', name: 'Load Flow Analysis Agent', promptHandle: 'load_flow_agent' },
-  { id: 'short-circuit-agent', name: 'Short Circuit Analysis Agent', promptHandle: 'short_circuit_agent' },
-  { id: 'arcflash-agent', name: 'Arc Flash Analysis Agent', promptHandle: 'arcflash_agent' },
-  { id: 'protection-agent', name: 'Protection Coordination Agent', promptHandle: 'protection_agent' },
-  { id: 'motorstarting-agent', name: 'Motor Starting Analysis Agent', promptHandle: 'motor_starting_agent' },
-  { id: 'etap-engineer-agent', name: 'ETAP Engineering Agent', promptHandle: 'etap_engineer_agent' },
-  { id: 'etap-expert-agent', name: 'ETAP Expert Skill Agent', promptHandle: 'etap_expert_agent' },
-  { id: 'code-guard-agent', name: 'Code Guard Agent', promptHandle: 'code_guard_agent' },
-  { id: 'cad-drafting-agent', name: 'CAD Drafting Agent', promptHandle: 'design_agent' },
-  { id: 'design-agent', name: 'Generative Substation Design Agent', promptHandle: 'design_agent' },
-];
+    { id: 'load-flow-agent', name: 'Load Flow Analysis Agent', promptHandle: 'load_flow_agent' },
+    { id: 'short-circuit-agent', name: 'Short Circuit Analysis Agent', promptHandle: 'short_circuit_agent' },
+    { id: 'arcflash-agent', name: 'Arc Flash Analysis Agent', promptHandle: 'arcflash_agent' },
+    { id: 'protection-agent', name: 'Protection Coordination Agent', promptHandle: 'protection_agent' },
+    { id: 'motorstarting-agent', name: 'Motor Starting Analysis Agent', promptHandle: 'motor_starting_agent' },
+    { id: 'etap-engineer-agent', name: 'ETAP Engineering Agent', promptHandle: 'etap_engineer_agent' },
+    { id: 'etap-expert-agent', name: 'ETAP Expert Skill Agent', promptHandle: 'etap_expert_agent' },
+    { id: 'code-guard-agent', name: 'Code Guard Agent', promptHandle: 'code_guard_agent' },
+    { id: 'cad-drafting-agent', name: 'CAD Drafting Agent', promptHandle: 'design_agent' },
+    { id: 'design-agent', name: 'Generative Substation Design Agent', promptHandle: 'design_agent' },
+  ];
 
 const created: Record<string, Agent> = {};
 for (const cfg of standardAgentConfigs) {

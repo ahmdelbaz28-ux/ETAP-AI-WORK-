@@ -304,6 +304,18 @@ def _reset_chat_first_module_state():
     _clear()
 
 
+_SEEDED_PW_HASH_CACHE: dict[Any, str] = {}
+
+
+def _get_seeded_test_password_hash(hash_fn: Any) -> str:
+    """Compute a valid 14-round bcrypt hash once per hash implementation in tests."""
+    cached = _SEEDED_PW_HASH_CACHE.get(hash_fn)
+    if cached is None:
+        cached = hash_fn("Str0ngP@ss!")
+        _SEEDED_PW_HASH_CACHE[hash_fn] = cached
+    return cached
+
+
 @pytest.fixture(autouse=True)
 async def _init_test_database():
     """Ensure database tables exist and test users are seeded for all tests.
@@ -327,6 +339,8 @@ async def _init_test_database():
     _TEST_TENANT_ID = _DEFAULT_TENANT_ID
 
     await init_db()
+
+    seeded_pw_hash = _get_seeded_test_password_hash(_hash_password)
 
     async with async_session() as session:
         # ── Upsert the test tenant first (satisfies FK on Postgres) ──────────
@@ -381,7 +395,7 @@ async def _init_test_database():
                     tenant_id=_TEST_TENANT_ID,  # E2: valid FK on Postgres
                     username="testuser",
                     email="testuser@example.com",
-                    password_hash=_hash_password("Str0ngP@ss!"),
+                    password_hash=seeded_pw_hash,
                     role="engineer",
                     is_active=True,
                 ),
@@ -390,7 +404,7 @@ async def _init_test_database():
                     tenant_id=_TEST_TENANT_ID,  # E2: valid FK on Postgres
                     username="admin",
                     email="admin@example.com",
-                    password_hash=_hash_password("Str0ngP@ss!"),
+                    password_hash=seeded_pw_hash,
                     role="admin",
                     is_active=True,
                 ),
@@ -399,7 +413,7 @@ async def _init_test_database():
                     tenant_id=_TEST_TENANT_ID,  # E2: valid FK on Postgres
                     username="operator",
                     email="operator@example.com",
-                    password_hash=_hash_password("Str0ngP@ss!"),
+                    password_hash=seeded_pw_hash,
                     # "operator" violates ck_users_role (migration 002 allows
                     # admin/engineer/analyst/viewer/guest) — use "analyst".
                     role="analyst",
@@ -410,7 +424,7 @@ async def _init_test_database():
                     tenant_id=_TEST_TENANT_ID,  # E2: valid FK on Postgres
                     username="viewer",
                     email="viewer@example.com",
-                    password_hash=_hash_password("Str0ngP@ss!"),
+                    password_hash=seeded_pw_hash,
                     role="viewer",
                     is_active=True,
                 ),
@@ -420,7 +434,7 @@ async def _init_test_database():
         else:
             user.email = "testuser@example.com"
             user.role = "engineer"
-            user.password_hash = _hash_password("Str0ngP@ss!")
+            user.password_hash = seeded_pw_hash
             user.is_active = True
             await session.commit()
     yield

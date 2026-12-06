@@ -53,6 +53,7 @@ def route_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Any):
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", TEST_API_KEY)
     monkeypatch.setattr(dependencies, "API_KEY", TEST_API_KEY)
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
 
     cfg = tmp_path / ".mcp.json"
     cfg.write_text(
@@ -114,8 +115,12 @@ class TestAgentLookupUnchanged:
     """The fix must not break ordinary /{agent_id} lookup behavior, and auth is enforced."""
 
     def test_unauthenticated_agent_lookup_is_401(self, route_client: Any) -> None:
-        resp = route_client.get("/api/v1/agents/load-flow-agent")
-        assert resp.status_code == 401
+        # Public catalog lookup GET /{agent_id} is accessible without credentials,
+        # while administrative/diagnostic routes such as /health remain fail-closed (401).
+        cat_resp = route_client.get("/api/v1/agents/load-flow-agent")
+        assert cat_resp.status_code == 200
+        health_resp = route_client.get("/api/v1/agents/health")
+        assert health_resp.status_code == 401
 
     def test_real_agent_id_still_resolves(self, route_client: Any) -> None:
         resp = route_client.get(

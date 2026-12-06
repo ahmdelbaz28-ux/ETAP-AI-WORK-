@@ -102,6 +102,8 @@ jobs:
           BASE_URL: ${{ env.BASE_URL }}
           ENGINEERING_SERVICE_AUTH_DISABLED: "true"
           ENGINEERING_SERVICE_RATE_LIMIT_DISABLED: "true"
+          MAX_CONCURRENT_PER_TENANT: "64"
+          MAX_CONCURRENT_STUDIES: "64"
           ENVIRONMENT: testing
           REDIS_URL: redis://localhost:6379/0
           DATABASE_URL: sqlite+aiosqlite:///./test.db
@@ -135,6 +137,7 @@ jobs:
 
       - name: Run k6 load test
         run: |
+          set -eo pipefail
           mkdir -p load-test-results/k6
 
           # SECURITY: pass user-controlled inputs via env vars (not GitHub Actions expression interpolation)
@@ -159,8 +162,8 @@ jobs:
 
           summary_path = "load-test-results/k6/summary-export.json"
           if not os.path.exists(summary_path):
-              print("⚠️  k6 summary file not found — skipping result parsing")
-              sys.exit(0)
+              print("❌ k6 summary file not found — k6 run did not produce summary-export.json")
+              sys.exit(1)
 
           with open(summary_path) as f:
               data = json.load(f)
@@ -282,6 +285,8 @@ jobs:
           BASE_URL: ${{ env.BASE_URL }}
           ENGINEERING_SERVICE_AUTH_DISABLED: "true"
           ENGINEERING_SERVICE_RATE_LIMIT_DISABLED: "true"
+          MAX_CONCURRENT_PER_TENANT: "64"
+          MAX_CONCURRENT_STUDIES: "64"
           ENVIRONMENT: testing
           REDIS_URL: redis://localhost:6379/0
           DATABASE_URL: sqlite+aiosqlite:///./test.db
@@ -318,6 +323,7 @@ jobs:
           LOCUST_TEST_USERNAME: loadtest_user
           LOCUST_TEST_PASSWORD: ${{ secrets.LOCUST_TEST_PASSWORD }}
         run: |
+          set -eo pipefail
           mkdir -p load-test-results/locust
 
           # SECURITY: all user inputs come from env vars (not GitHub Actions expression interpolation)
