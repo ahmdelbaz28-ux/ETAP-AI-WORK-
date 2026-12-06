@@ -212,8 +212,40 @@ class TestRequestValidation:
 
 
 class TestExecutionPipeline:
+    @staticmethod
+    def _to_execution_request(
+        req: StudyRequest,
+        *,
+        user_id: str = "test-user-id",
+        tenant_id: str = "tenant-deep-test",
+        user_role: str = "engineer",
+    ):
+        from services.execution_request import ExecutionRequest
+
+        return ExecutionRequest.from_study_request(
+            study_request=req,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            user_role=user_role,
+        )
+
     @pytest.mark.asyncio
-    async def test_execute_arc_flash(self, executor):
+    async def test_legacy_execute_without_trusted_role_fails_closed(self, executor, sample_spec):
+        from core.exceptions import SpecializedExecutionUnavailableError
+
+        req = StudyRequest(study_type="load_flow", system=sample_spec)
+        with pytest.raises(SpecializedExecutionUnavailableError, match="AUTHORIZATION_DENIED"):
+            await executor.execute(req)
+
+    def test_execute_arc_flash(self, executor, monkeypatch, tmp_path):
+        from dataclasses import replace
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        from core.exceptions import SpecializedExecutionUnavailableError
+        from engine.capability_registry import get_capability_definition, get_capability_registry
+        from services.pilot_entitlements import PilotEntitlementStore
+
         req = StudyRequest(
             study_type="arc_flash",
             parameters={
@@ -226,7 +258,30 @@ class TestExecutionPipeline:
                 "enclosure_type": "open",
             },
         )
-        res = await executor.execute(req)
+        exec_req = self._to_execution_request(req, user_role="lead_engineer")
+        with pytest.raises(SpecializedExecutionUnavailableError, match="PILOT_FEATURE_FLAG_DISABLED"):
+            executor.execute_native(exec_req)
+
+        reg = get_capability_registry()
+        cap = get_capability_definition("arc_flash")
+        monkeypatch.setitem(
+            reg._capabilities,
+            "arc_flash",
+            replace(cap, feature_flag="arc_flash", production_supported=False),
+        )
+        monkeypatch.setenv("FEATURE_FLAG_ARC_FLASH", "true")
+
+        store = PilotEntitlementStore(persistence_path=tmp_path / "arc_flash_grants.db")
+        store.issue_grant(
+            admin_user=SimpleNamespace(role="admin", user_id="admin-deep-test"),
+            user_id="test-user-id",
+            tenant_id="tenant-deep-test",
+            capability_id="arc_flash",
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+
+        res = executor.execute_native(exec_req)
         assert isinstance(res, StudyResult)
         assert res.success is True
         assert res.study_type == "arc_flash"
@@ -236,13 +291,12 @@ class TestExecutionPipeline:
         assert 0.0005 <= energy <= 100.0, f"Incident energy {energy} out of IEEE 1584 bounds"
         assert 0.1 <= afb <= 10000.0, f"Arc flash boundary {afb} mm out of physical bounds"
 
-    @pytest.mark.asyncio
-    async def test_execute_load_flow(self, executor, sample_spec):
+    def test_execute_load_flow(self, executor, sample_spec):
         req = StudyRequest(
             study_type="load_flow",
             system=sample_spec,
         )
-        res = await executor.execute(req)
+        res = executor.execute_native(self._to_execution_request(req))
         assert isinstance(res, StudyResult)
         assert res.success is True
         assert res.data.get("converged") is True
@@ -252,56 +306,51 @@ class TestExecutionPipeline:
             vmag = abs(complex(v["re"], v["im"])) if isinstance(v, dict) else abs(v)
             assert 0.90 <= vmag <= 1.10, f"Bus {bus_id} voltage {vmag} outside IEEE 3002.7 limits"
 
-    @pytest.mark.asyncio
-    async def test_execute_short_circuit(self, executor, sample_spec):
+    def test_execute_short_circuit(self, executor, sample_spec):
         req = StudyRequest(
             study_type="short_circuit",
             system=sample_spec,
             parameters={"bus_id": 2, "fault_type": "three_phase"},
         )
-        res = await executor.execute(req)
+        res = executor.execute_native(self._to_execution_request(req))
         assert isinstance(res, StudyResult)
         assert res.success is True
         ik = res.data.get("fault_current_ka") or res.data.get("fault_current_magnitude")
         assert ik >= 0.1, f"Fault current {ik} outside IEC 60909 prospective range"
         assert ik <= 500.0, f"Fault current {ik} outside IEC 60909 prospective range"
 
-    @pytest.mark.asyncio
-    async def test_execute_etap_expert(self, executor):
+    def test_execute_etap_expert(self, executor):
         req = StudyRequest(
             study_type="etap_expert",
             parameters={"question": "What is IEEE 1584 standard for arc flash?"},
         )
-        res = await executor.execute(req)
+        res = executor.execute_native(self._to_execution_request(req))
         assert isinstance(res, StudyResult)
         assert res.success is True
         assert len(res.data) > 0
 
-    @pytest.mark.asyncio
-    async def test_execute_etap_expert_missing_question_raises(self, executor):
+    def test_execute_etap_expert_missing_question_raises(self, executor):
         req = StudyRequest(
             study_type="etap_expert",
             parameters={"question": ""},
         )
         with pytest.raises(ValueError, match="'question' field is required"):
-            await executor.execute(req)
+            executor.execute_native(self._to_execution_request(req))
 
-    @pytest.mark.asyncio
-    async def test_execute_fault_alias_end_to_end(self, executor, sample_spec):
+    def test_execute_fault_alias_end_to_end(self, executor, sample_spec):
         req = StudyRequest(
             study_type="fault",
             system=sample_spec,
             parameters={"bus_id": 2, "fault_type": "three_phase"},
         )
-        res = await executor.execute(req)
+        res = executor.execute_native(self._to_execution_request(req))
         assert isinstance(res, StudyResult)
         assert res.success is True
-        assert res.study_type == "fault"
+        assert res.study_type == "short_circuit"
         ik = res.data.get("fault_current_ka") or res.data.get("fault_current_magnitude")
         assert ik is not None
         assert 0.1 <= ik <= 500.0
 
-    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("alias_input", "canonical_expected"),
         [
@@ -310,7 +359,7 @@ class TestExecutionPipeline:
             ("harmonic", "harmonic_analysis"),
         ],
     )
-    async def test_native_alias_resolves_to_canonical_dispatch(
+    def test_native_alias_resolves_to_canonical_dispatch(
         self, executor, sample_spec, monkeypatch, alias_input, canonical_expected
     ):
         routed_targets = []
@@ -319,19 +368,21 @@ class TestExecutionPipeline:
             routed_targets.append(registration.handler)
             return {"handler": registration.handler, "success": True}
 
-        def mock_dispatch_agent(canonical, parameters):
+        def mock_dispatch_agent(canonical, parameters, **kwargs):
             routed_targets.append(canonical)
             return {"agent": canonical, "success": True}
 
         monkeypatch.setattr(executor, "_dispatch_native", mock_dispatch_native)
         monkeypatch.setattr(executor, "_dispatch_agent", mock_dispatch_agent)
+        if canonical_expected == "harmonic_analysis":
+            monkeypatch.setenv("FEATURE_FLAG_HARMONIC_ANALYSIS", "true")
 
         req = StudyRequest.model_construct(
             study_type=alias_input,
             system=sample_spec,
             parameters={"bus_id": 1, "upstream_relay_id": 1, "downstream_relay_id": 2, "fault_currents": [1.0]},
         )
-        res = await executor.execute(req)
+        res = executor.execute_native(self._to_execution_request(req))
         assert res.success is True
         from engine.dispatch import STUDY_DISPATCH
 
@@ -457,24 +508,53 @@ class TestPreFlightChecks:
 
 
 class TestETAPGUIAndFailureScan:
-    @pytest.mark.asyncio
-    async def test_execute_etap_gui(self, executor):
+    @staticmethod
+    def _enable_etap_gui_pilot(monkeypatch, tmp_path):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        from services.pilot_entitlements import PilotEntitlementStore
+
+        store = PilotEntitlementStore(persistence_path=tmp_path / "etap_gui_grants.db")
+        store.issue_grant(
+            admin_user=SimpleNamespace(role="admin", user_id="admin-deep-test"),
+            user_id="test-user-id",
+            tenant_id="tenant-deep-test",
+            capability_id="etap_gui",
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        monkeypatch.setattr(
+            "api.feature_flags.is_strict_feature_enabled",
+            lambda key, default=False, **kwargs: key == "etap_gui",
+        )
+        monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+
+    def test_execute_etap_gui(self, executor, monkeypatch, tmp_path):
+        from core.exceptions import SpecializedExecutionUnavailableError
+
         req = StudyRequest(
             study_type="etap_gui",
             parameters={"question": "How do I run load flow in ETAP?"},
         )
-        res = await executor.execute(req)
+        exec_req = TestExecutionPipeline._to_execution_request(req, user_role="lead_engineer")
+        with pytest.raises(SpecializedExecutionUnavailableError, match="FEATURE_FLAG_DISABLED"):
+            executor.execute_native(exec_req)
+
+        self._enable_etap_gui_pilot(monkeypatch, tmp_path)
+        res = executor.execute_native(exec_req)
         assert isinstance(res, StudyResult)
         assert res.success is True
 
-    @pytest.mark.asyncio
-    async def test_execute_etap_gui_missing_question_raises(self, executor):
+    def test_execute_etap_gui_missing_question_raises(self, executor, monkeypatch, tmp_path):
+        self._enable_etap_gui_pilot(monkeypatch, tmp_path)
         req = StudyRequest(
             study_type="etap_gui",
             parameters={"question": "   "},
         )
         with pytest.raises(ValueError, match="'question' field is required"):
-            await executor.execute(req)
+            executor.execute_native(
+                TestExecutionPipeline._to_execution_request(req, user_role="lead_engineer")
+            )
 
     def test_scan_ai_failure_modes(self, executor):
         # Small payload should return empty list without error
