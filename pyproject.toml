@@ -183,7 +183,7 @@ arcgis = []
 # - c104 publishes cp313 Windows wheels.
 # - py61850 is the IEC 61850 MMS/IED client binding (fallback for
 #   iec61850datamodel which has no distribution on PyPI).
-scada = ["pymodbus>=3.9,<3.16", "asyncua>=1.1,<2", "c104", "py61850"]
+scada = ["pymodbus>=3.9,<3.16", "asyncua>=1.1,<3", "c104", "py61850"]
 
 # Combined optional dependencies
 full = [
