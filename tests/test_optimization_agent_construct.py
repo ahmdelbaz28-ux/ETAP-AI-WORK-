@@ -131,8 +131,50 @@ def test_study_executor_import_block():
 @pytest.mark.asyncio
 async def test_study_executor_dispatches_optimization_locally(monkeypatch):
     """M3.5 Option A: StudyExecutor dispatches 'optimization' locally to OptimizationAgent."""
+    import dataclasses
+
+    import api.feature_flags as feature_flags_mod
     from core_model.specs import StudyRequest
+    from engine.capability_registry import get_capability_registry
+    from services import execution_policy
+    from services.execution_request import ExecutionRequest
     from services.study_executor import StudyExecutor
+
+    orig_strict = feature_flags_mod.is_strict_feature_enabled
+    monkeypatch.setattr(
+        feature_flags_mod,
+        "is_strict_feature_enabled",
+        lambda key, default=False: True if key == "optimization" else orig_strict(key, default=default),
+    )
+
+    class _FakeGrantStore:
+        def verify_grant(self, *, user_id: str, tenant_id: str, capability_id: str):
+            return True, "granted_for_test", None
+
+    monkeypatch.setattr(execution_policy, "get_pilot_store", lambda: _FakeGrantStore())
+    reg = get_capability_registry()
+    orig_get = reg.get
+    orig_get_def = reg.get_capability_definition
+    cap_def = orig_get("optimization")
+    if cap_def is not None:
+        unlocked_cap = dataclasses.replace(cap_def, approval_policy="none")
+        monkeypatch.setattr(
+            reg,
+            "get",
+            lambda cid, default=None: unlocked_cap if cid == "optimization" else orig_get(cid, default),
+        )
+        monkeypatch.setattr(
+            reg,
+            "get_capability_definition",
+            lambda cid: unlocked_cap if cid == "optimization" else orig_get_def(cid),
+        )
+
+    orig_from_sr = ExecutionRequest.from_study_request
+    monkeypatch.setattr(
+        ExecutionRequest,
+        "from_study_request",
+        staticmethod(lambda *a, **kw: orig_from_sr(*a, **{**kw, "user_role": kw.get("user_role") or "lead_engineer"})),
+    )
 
     executor = StudyExecutor()
     mock_payload = {

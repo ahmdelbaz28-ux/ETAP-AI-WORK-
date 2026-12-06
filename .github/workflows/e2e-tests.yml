@@ -114,6 +114,19 @@ jobs:
     timeout-minutes: 75
 
     services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: etap_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 54329:5432
       redis:
         image: redis:7-alpine
         ports: [6379:6379]
@@ -128,6 +141,7 @@ jobs:
       ENV: testing
       APP_ENV: testing
       DATABASE_URL: sqlite+aiosqlite:///./test_e2e.db
+      POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test
       REDIS_URL: redis://localhost:6379/0
       JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
       ENCRYPTION_KEY: integration-test-encryption-key-not-for-production-32b
@@ -157,7 +171,8 @@ jobs:
 
       - name: Run unit tests
         run: |
-          pytest tests/ \
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
+          xvfb-run -a pytest tests/ \
             -n auto \
             --dist=loadfile \
             -q --tb=short \
