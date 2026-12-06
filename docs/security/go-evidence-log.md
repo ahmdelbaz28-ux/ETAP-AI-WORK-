@@ -115,3 +115,45 @@
 | Smithery | `…df4a` | تاريخ Git: `78b3de110:DEPLOYMENT_GUIDE.md:65` | `OPEN_ODR_UNVERIFIED` (يؤكد المالك الإبطال من اللوحة) |
 
 
+
+
+---
+
+## S2 — Git History Rewrite (`git filter-repo`), `.gitleaksignore` Shrinkage, and Suffix Audit (2026-12-06T14:35:00Z)
+
+- **Workspace artifacts lifecycle (Rule 1):** Created temporary workspace outside repository (`C:\Users\EWS-01\Desktop\etap-clean-work\` containing `replacements.txt` (`17` rules), `leaks.json`, `post_rewritten_*.json`, `rewritten_fingerprints.json`, `candidate.gitleaksignore`, `pr780.patch`, bare mirrors `etap-clean.git` & `etap-rewritten.git`, and generator scripts), used them to execute and verify `git filter-repo`, permanently deleted `C:\Users\EWS-01\Desktop\etap-clean-work\` (`Test-Path == False`), and cleared Recycle Bin.
+- **Rewritten Commit References (`origin`, `309/309` refs synced, `0` mismatches):**
+  - `main`: `cfa7a64f96997d374fe7b091f316b843754dd24e` → `1ac1b1a5a7e3b1a9aae89258d3d5cee7cc1219e5`
+  - `fix/launch-readiness-p0` (PR #780): `692f1d8a2c160a05ebcaa2ef516014044474d2df` → `8ad4f89cc8c2febf1f3e888d63d44892fac67210`
+  - Command executed (redacted): `git --git-dir=<mirror> push --force --atomic origin 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'` (`35` branches, `274` tags, `exit 0`).
+  - PR #780 remained `OPEN`, `MERGEABLE`, `baseRefOid=1ac1b1a5a7e3b1a9aae89258d3d5cee7cc1219e5`, `headRefOid=8ad4f89cc8c2febf1f3e888d63d44892fac67210`.
+- **Verification Metrics:**
+  - `19-pattern` non-placeholder blob scan across rewritten mirror (`77,643` objects, `5,858` commits): **`0` hits**.
+  - `.gitleaksignore`: reduced from `777` entries → **`670` entries** (audited placeholders, `DUMMYTOKENFORSANITIZATIONTEST`, `CHANGE_ME`, `test-scada-api-key-12345`, RFC 6455 test nonce, and generated `sonar_issues.json`/`sonar_report.json` lines only; zero live secrets; `<= 800` ratchet).
+  - `gitleaks.exe detect --source=. --config=.gitleaks.toml --gitleaks-ignore-path=.gitleaksignore --log-opts=HEAD --redact --exit-code=1`: **`3595` commits scanned, `no leaks found`, `exit 0`**.
+  - `gitleaks.exe detect --source=. --config=.gitleaks.toml --gitleaks-ignore-path=.gitleaksignore --log-opts="--remotes=origin --tags" --redact --exit-code=1`: **`4344` commits scanned (`1.05 GB`), `no leaks found`, `exit 0`**. *(Note: unmerged local-only worktree branch `feature/cad-bim-foundation` (`7957f53ff`) and local `refs/stash` (`dc910f96c`) do not exist on `origin` and were left untouched locally).*
+  - `python scripts/security_scan.py`: `1040` eligible files scanned, `exit 0`.
+  - `python scripts/ci_anti_greenwash_guard.py`: `0` violations, `exit 0`.
+  - `uv run python scripts/check_workflows_meta.py`: `53` workflows valid (`Gitleaksignore ratchet (R-3)` ceiling `800` enforced), `exit 0`.
+
+### S2.7 Scrubbed Value Suffix Mapping Table (`…last4` ↔ Action / ODR)
+
+| Scrubbed Suffix | Length | Replacement | Matched Path(s) | Status / Cross-Reference |
+|---|---|---|---|---|
+| `…lrTA` | 114 | `REMOVED` | `.github/SECURITY.md`, `providers.json` | Scrubbed from git history; active key deferred in **`ODR-02`** |
+| `…8eSX` | 93 | `REMOVED` | `scripts/capture_g1_outputs.py`, `tests/test_ci_check_evaluator.py` | Historical GitHub PAT scrubbed (current active PAT `…5WTU` in `ODR-03`) |
+| `…2G_F` | 70 | `REMOVED` | `agent.md`, `tests/test_mastra_providers.ts`, `tests/test_temp_vercel.py` | Historical NVIDIA key scrubbed (current active NVIDIA #2 `…nWHw` in `ODR-08`) |
+| `…Z4TC` | 60 | `REMOVED` | `scripts/deploy_staging_vercel.py` | Historical Vercel token scrubbed (current active Vercel `…oStG` in `ODR-06`) |
+| `…Eekg` | 57 | `REMOVED` | `tests/test_memory_service.py`, `tests/test_mastra_providers.ts`, `tests/test_temp_vercel.py` | Historical Modal key scrubbed from working tree & git history (inactive) |
+| `…bLOM` | 57 | `REMOVED` | `providers.json` | Historical Modal key scrubbed from git history (inactive) |
+| `…loTZ` | 54 | `sk-lw-REPLACE_ME` | `.env.example`, `.gitleaks-baseline.json` | Historical LangWatch key scrubbed from git history |
+| `…5dcc` | 53 | `REMOVED` | `scripts/deploy_staging_worker.py` | Historical Cloudflare token scrubbed (current active CF `…48a2` in `ODR-10`) |
+| `…9c8d` | 43 | `REMOVED` | `docs/release/audit_closure_rev12.md` | Historical HF token scrubbed (current active HF tokens `…gHBW`, `…UERK` in `ODR-04`/`ODR-05`) |
+| `…b1KI` | 43 | `REMOVED` | `scripts/e2e_test.py`, `worklog.md` | Historical Cloudflare/API key scrubbed from git history |
+| `…6d17` | 40 | `REMOVED` | `.env.example`, `docs/generated/SONARCLOUD_REPORT.md`, `docs/security/rotation-log.md`, `search/search_index.json` | Historical SonarCloud token scrubbed (rotated prior; current CI uses rotated token) |
+| `…gYWi` | 37 | `REMOVED` | `tests/test_ci_check_evaluator.py` | Historical HF token scrubbed from git history |
+| `…AXSB` | 36 | `REMOVED` | `tests/test_new_features.py` | Historical Resend key scrubbed (current active Resend `…GUvY` in `ODR-11`) |
+| `…df4a` | 36 | `REMOVED` | `.env.example`, `DEPLOYMENT_GUIDE.md` | Scrubbed from git history; tracked unverified in **`ODR-13`** |
+| `…e22a` | 33 | `REMOVED` | `docs/security/rotation-log.md`, `scripts/uptimerobot_check.py`, `search/search_index.json`, `security/rotation-log/index.html` | Scrubbed from git history; tracked LIVE in **`ODR-01`** |
+| `…b0e6` | 33 | `REMOVED` | `docs/security/rotation-log.md` | Rotated historical UptimeRobot key scrubbed from git history |
+| `…i789` | 21 | `REMOVED` | `agent.md`, `fireai/core/tests/test_security_logging.py`, `tests/test_security_logging_v2.py` | Test-fixture API key literal scrubbed from git history |
