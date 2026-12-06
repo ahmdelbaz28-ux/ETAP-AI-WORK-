@@ -87,7 +87,7 @@ opentelemetry-exporter-otlp==1.45.*
 opentelemetry-exporter-otlp-proto-http~=1.45.0
 opentelemetry-semantic-conventions~=0.66b0
 opentelemetry-instrumentation-fastapi~=0.66b0
-langfuse[anthropic]~=2.54.0
+langfuse[anthropic]>=2.54,<5.3
 langwatch>=0.1.0
 
 # AI / LLM APIs & Vector Client (Lightweight client-only, no torch)
