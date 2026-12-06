@@ -330,6 +330,7 @@ def _run_fresh_process_app_import(
         "DATABASE_URL",
         "STAGING_DATABASE_URL",
         "ALLOW_DEV_ON_HF_SPACE",
+        "ALLOW_SQLITE_IN_PROD",
     ):
         sub_env.pop(k, None)
 
