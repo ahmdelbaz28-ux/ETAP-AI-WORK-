@@ -294,11 +294,18 @@ def test_execute_unknown_plan_404(client):
 # ─── 5. Read tools & pending plans ─────────────────────────────────────────
 
 
-def test_read_tool_plan_auto_approved_without_pending(client):
+def test_read_tool_plan_auto_approved_without_pending(client, monkeypatch):
+    from api import tool_policy
+
+    monkeypatch.setitem(
+        tool_policy.TOOL_POLICIES,
+        "test-read-probe",
+        {"classification": "read", "deny_in_agent_exec": False},
+    )
     resp = _post_plan(
         client,
         {
-            "tool": "weather-tool",
+            "tool": "test-read-probe",
             "args": {"city": "Riyadh"},
             "session_id": "sess-p4a-read",
         },

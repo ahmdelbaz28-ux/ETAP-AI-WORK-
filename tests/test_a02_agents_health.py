@@ -14,6 +14,8 @@ from api.database import Base, async_session_factory, engine
 
 @pytest.fixture
 def strict_auth_env(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("AUTH_DISABLED", "false")
