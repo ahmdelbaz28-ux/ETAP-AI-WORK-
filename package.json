@@ -42,7 +42,7 @@
     "@mastra/libsql": "^1.4.0",
     "@mastra/loggers": "1.2.0",
     "@mastra/memory": "^1.36.0",
-    "@mastra/observability": "^1.17.8",
+    "@mastra/observability": "^1.24.3",
     "@opentelemetry/auto-instrumentations-node": "^0.80.0",
     "ai": "^7.0.61",
     "js-yaml": "^4.3.2",
