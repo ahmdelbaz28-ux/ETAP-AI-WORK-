@@ -13,7 +13,15 @@ from api.auth import User
 from api.database import Base
 from api.rbac import Role
 from scripts.backfill_user_roles import backfill_user_roles
-from scripts.backup_rbac_tables import PROD_PROJECT_REF, export_rbac_tables, write_backup_file
+from scripts.backup_rbac_tables import (
+    PROD_PROJECT_REF,
+    export_rbac_tables,
+    verify_rbac_state,
+    write_backup_file,
+)
+from scripts.backup_rbac_tables import (
+    main as backup_cli_main,
+)
 from scripts.rollback_rbac_seed import restore_rbac_backup
 from scripts.seed_rbac import ensure_default_rbac
 
@@ -54,7 +62,11 @@ async def test_rbac_backup_seed_backfill_and_rollback_cycle(tmp_path: Path) -> N
                 ]
             )
 
-    # 1. Backup pre-seed empty RBAC state
+    # 1. Backup pre-seed empty RBAC state & verify pre-backfill orphan count
+    pre_verify = await verify_rbac_state(db_url, target="staging")
+    assert pre_verify["counts"]["users_total"] == 2
+    assert pre_verify["counts"]["orphan_users"] == 2
+
     empty_payload = await export_rbac_tables(db_url, target="staging")
     assert empty_payload["metadata"]["counts"] == {
         "permissions": 0,
@@ -107,7 +119,34 @@ async def test_rbac_backup_seed_backfill_and_rollback_cycle(tmp_path: Path) -> N
     re_restored = await export_rbac_tables(db_url, target="staging")
     assert re_restored["metadata"]["counts"] == counts
 
+    post_verify = await verify_rbac_state(db_url, target="staging")
+    assert post_verify["counts"]["orphan_users"] == 0
+    assert post_verify["counts"]["roles"] == 4
+    assert post_verify["counts"]["permissions"] == 96
+
     await engine.dispose()
+
+
+def test_backup_cli_verify_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import asyncio as _asyncio
+
+    db_file = tmp_path / "rbac_cli.db"
+    db_url = f"sqlite+aiosqlite:///{db_file}"
+
+    async def _init() -> None:
+        eng = create_async_engine(db_url, future=True)
+        try:
+            async with eng.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        finally:
+            await eng.dispose()
+
+    _asyncio.run(_init())
+    rc = backup_cli_main(["--target", "staging", "--database-url", db_url, "--verify-only"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert payload["target"] == "staging"
+    assert payload["counts"]["orphan_users"] == 0
 
 
 @pytest.mark.asyncio

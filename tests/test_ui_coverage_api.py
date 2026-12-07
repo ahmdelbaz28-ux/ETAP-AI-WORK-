@@ -317,4 +317,4 @@ class TestChatSessionIdEntropy:
         # Must generate 16 hex chars (128-bit entropy)
         assert "slice(0, 16)" in content, "getChatSessionId must slice 16 hex chars"
         assert "Uint8Array(16)" in content, "generateRandomHex must use 16 random bytes (128 bits)"
-        assert 'replace(/-/g, "")' in content
+        assert 'replace(/-/g, "")' in content or 'replaceAll("-", "")' in content
