@@ -59,11 +59,32 @@ def api_key(monkeypatch: pytest.MonkeyPatch) -> str:
 def client(temp_db: Path, api_key: str) -> TestClient:
     import importlib
 
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     import api.feature_flags as ff
     from api.dependencies import CurrentUser, get_current_user_from_header
 
     importlib.reload(ff)
+    flags_engine = create_async_engine(f"sqlite+aiosqlite:///{temp_db.parent / 'p7d_flags.db'}")
+    session_factory = async_sessionmaker(flags_engine, expire_on_commit=False, class_=AsyncSession)
+    initialized = False
+
+    async def _override_get_db():
+        nonlocal initialized
+        if not initialized:
+            async with flags_engine.begin() as conn:
+                await conn.run_sync(lambda c: ff.FeatureFlagRecord.__table__.create(c, checkfirst=True))
+            initialized = True
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
     app = FastAPI()
+    app.dependency_overrides[ff.get_db] = _override_get_db
     app.dependency_overrides[get_current_user_from_header] = lambda: CurrentUser(
         user_id="test-admin",
         username="admin",
@@ -71,7 +92,12 @@ def client(temp_db: Path, api_key: str) -> TestClient:
         role="admin",
     )
     app.include_router(ff.router)
-    return TestClient(app)
+    try:
+        yield TestClient(app)
+    finally:
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+        ff._RUNTIME_FLAGS_SNAPSHOT.clear()
+        flags_engine.sync_engine.dispose()
 
 
 @pytest.fixture

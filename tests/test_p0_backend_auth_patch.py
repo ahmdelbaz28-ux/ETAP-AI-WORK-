@@ -236,19 +236,19 @@ def hf_app():
     ``TestConditionE_SharedHelper`` tests, which set the env var
     INSIDE each test (and restore it via try/finally).
     """
-    # Save & restore only DATABASE_URL (needed to avoid creating a real
-    # ./data/etap_platform.db file during module load).
+    # Save & restore DATABASE_URL strictly around module load (needed to avoid
+    # creating a real ./data/etap_platform.db file during import) so function-scoped
+    # test fixtures running under POSTGRES_TEST_URL still target the real DB URL.
     _saved_db_url = os.environ.get("DATABASE_URL")
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
-
     try:
         mod = _load_module("hf-space/app.py", "hf_space_app_p0_test")
-        yield mod.app
     finally:
         if _saved_db_url is None:
             os.environ.pop("DATABASE_URL", None)
         else:
             os.environ["DATABASE_URL"] = _saved_db_url
+    yield mod.app
 
 
 class TestConditionA_RuntimeWiring:

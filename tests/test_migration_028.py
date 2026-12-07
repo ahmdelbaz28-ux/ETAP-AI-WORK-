@@ -8,6 +8,7 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
+migration_019 = importlib.import_module("migrations.versions.019_hash_invitation_tokens")
 migration_022 = importlib.import_module(
     "migrations.versions.022_add_unique_constraint_to_pilot_entitlements_approval_ref"
 )
@@ -116,3 +117,43 @@ def test_migration_022_adds_constraint_on_valid_sqlite_table_without_alembic_ver
             migration_022.upgrade()
         finally:
             migration_022.op = orig_op
+
+
+def test_migration_019_drops_legacy_token_and_downgrades_on_sqlite():
+    """Verify migration 019 handles inline UNIQUE(token) via batch_alter_table on SQLite."""
+    engine = sa.create_engine("sqlite:///:memory:")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE tenants (id VARCHAR(36) PRIMARY KEY)"))
+        conn.execute(
+            sa.text(
+                """
+                CREATE TABLE invitations (
+                    id VARCHAR(36) PRIMARY KEY,
+                    token VARCHAR(64) NOT NULL UNIQUE,
+                    email VARCHAR(255) NOT NULL,
+                    tenant_id VARCHAR(36) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+                    role VARCHAR(32) NOT NULL DEFAULT 'engineer',
+                    created_by VARCHAR(36) NOT NULL,
+                    expires_at DATETIME NOT NULL,
+                    used_at DATETIME,
+                    created_at DATETIME
+                )
+                """
+            )
+        )
+        conn.execute(sa.text("CREATE UNIQUE INDEX ix_invitations_token ON invitations (token)"))
+        ctx = MigrationContext.configure(conn)
+        orig_op = migration_019.op
+        migration_019.op = Operations(ctx)
+        try:
+            migration_019.upgrade()
+            cols_up = {c["name"] for c in sa.inspect(conn).get_columns("invitations")}
+            assert "token_hash" in cols_up
+            assert "token" not in cols_up
+
+            migration_019.downgrade()
+            cols_down = {c["name"] for c in sa.inspect(conn).get_columns("invitations")}
+            assert "token" in cols_down
+            assert "token_hash" not in cols_down
+        finally:
+            migration_019.op = orig_op

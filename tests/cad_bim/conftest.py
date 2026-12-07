@@ -15,13 +15,17 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+_CAD_BIM_ROOT = Path(__file__).resolve().parent
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     mark_expr = str(config.getoption("-m", default="") or "")
     if config.getoption("--run-integration", default=False) or "integration" in mark_expr:
         return
     skip_integration = pytest.mark.skip(reason="Pass --run-integration or -m integration to execute live CAD/BIM host tests")
     for item in items:
-        if "integration" in item.keywords:
+        item_path = Path(str(getattr(item, "fspath", item.path))).resolve()
+        if item_path.is_relative_to(_CAD_BIM_ROOT) and item.get_closest_marker("integration") is not None:
             item.add_marker(skip_integration)
 
 
