@@ -102,12 +102,30 @@ def get_default_permission_pairs_for_role(role_name: str) -> list[tuple[str, str
     return []
 
 
-async def ensure_permissions(session: AsyncSession) -> dict[tuple[str, str], object]:
+DEFAULT_TENANT_ID = "00000000-0000-0000-0000-000000000000"
+
+
+def _resolve_default_tenant_id() -> str:
+    """Resolve canonical platform default tenant ID without importing circularly."""
+    try:
+        from api.tenants import DEFAULT_TENANT_ID as _CANONICAL_DEFAULT_TENANT_ID
+
+        return _CANONICAL_DEFAULT_TENANT_ID
+    except Exception:
+        return DEFAULT_TENANT_ID
+
+
+async def ensure_permissions(
+    session: AsyncSession,
+    *,
+    tenant_id: str | None = None,
+) -> dict[tuple[str, str], object]:
     """Create any missing default ``Permission`` rows idempotently and return the full map."""
     from sqlalchemy import select
 
     from api.rbac import Permission
 
+    resolved_tenant_id = tenant_id or _resolve_default_tenant_id()
     existing_res = await session.execute(select(Permission))
     perm_map: dict[tuple[str, str], Permission] = {
         (p.resource, p.action): p for p in existing_res.scalars().all()
@@ -120,6 +138,7 @@ async def ensure_permissions(session: AsyncSession) -> dict[tuple[str, str], obj
             if key not in perm_map:
                 perm = Permission(
                     id=str(uuid.uuid4()),
+                    tenant_id=resolved_tenant_id,
                     resource=resource,
                     action=action,
                     description=f"Can {action} {resource}",
@@ -138,12 +157,14 @@ async def ensure_default_role_with_permissions(
     role_name: str,
     *,
     all_permissions: dict[tuple[str, str], object] | None = None,
+    tenant_id: str | None = None,
 ) -> object:
     """Get or create a ``Role`` and idempotently bind its default permissions."""
     from sqlalchemy import select
 
     from api.rbac import Permission, Role, role_permissions
 
+    resolved_tenant_id = tenant_id or _resolve_default_tenant_id()
     descriptions = get_default_role_descriptions()
     role_res = await session.execute(select(Role).where(Role.name == role_name))
     role_obj = role_res.scalar_one_or_none()
@@ -151,6 +172,7 @@ async def ensure_default_role_with_permissions(
         is_system = role_name in descriptions
         role_obj = Role(
             id=str(uuid.uuid4()),
+            tenant_id=resolved_tenant_id,
             name=role_name,
             description=descriptions.get(role_name, f"Role {role_name}"),
             is_system=is_system,
@@ -179,6 +201,7 @@ async def ensure_default_role_with_permissions(
         if perm is None:
             perm = Permission(
                 id=str(uuid.uuid4()),
+                tenant_id=resolved_tenant_id,
                 resource=resource,
                 action=action,
                 description=f"Can {action} {resource}",
@@ -295,7 +318,7 @@ async def seed_rbac(
                 if existing_ur.scalar_one_or_none() is None:
                     user_role = UserRole(
                         id=str(uuid.uuid4()),
-                        tenant_id=target_user.tenant_id,
+                        tenant_id=target_user.tenant_id or _resolve_default_tenant_id(),
                         user_id=target_user.id,
                         role_id=admin_role.id,
                         assigned_by="system",
