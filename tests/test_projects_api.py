@@ -193,14 +193,14 @@ class TestGetProject:
         assert "not found" in resp.json()["detail"].lower()
 
     def test_get_deleted_project(self, client, auth_headers):
-        """Getting a soft-deleted project returns 410."""
+        """Getting a soft-deleted project returns non-disclosing 404 (V-07)."""
         create_resp = _create_project(client, auth_headers, name="Deleted Project")
         project_id = create_resp.json()["id"]
 
         client.delete(f"/api/v1/projects/{project_id}", headers=auth_headers)
 
         resp = client.get(f"/api/v1/projects/{project_id}", headers=auth_headers)
-        assert resp.status_code == 410, f"Expected 410 for deleted project, got {resp.status_code}"
+        assert resp.status_code == 404, f"Expected 404 for deleted project, got {resp.status_code}"
 
 
 # ===========================================================================
@@ -302,7 +302,7 @@ class TestDeleteProject:
         assert "soft-deleted" in resp.json()["message"].lower()
 
     def test_delete_already_deleted(self, client, auth_headers):
-        """Deleting an already-deleted project returns 410."""
+        """Deleting an already-deleted project returns non-disclosing 404 (V-07)."""
         create_resp = _create_project(client, auth_headers, name="Already Gone")
         project_id = create_resp.json()["id"]
 
@@ -311,12 +311,8 @@ class TestDeleteProject:
 
         # Second delete attempt
         resp = client.delete(f"/api/v1/projects/{project_id}", headers=auth_headers)
-        assert resp.status_code == 410, (
-            f"Expected 410 for already-deleted project, got {resp.status_code}"
-        )
-
-        assert resp.status_code == 410, (
-            f"Expected 410 for already-deleted project, got {resp.status_code}"
+        assert resp.status_code == 404, (
+            f"Expected 404 for already-deleted project, got {resp.status_code}"
         )
 
     def test_delete_nonexistent_project(self, client, auth_headers):
@@ -422,7 +418,7 @@ class TestRunStudy:
         assert resp.status_code == 201, f"Expected 201, got {resp.status_code}: {resp.text}"
 
     def test_run_study_on_deleted_project(self, client, auth_headers):
-        """Running a study on a deleted project returns 410."""
+        """Running a study on a deleted project returns non-disclosing 404 (V-07)."""
         project_id = self._create_project_with_config(client, auth_headers)
         client.delete(f"/api/v1/projects/{project_id}", headers=auth_headers)
 
@@ -431,7 +427,7 @@ class TestRunStudy:
             headers=auth_headers,
             json={"study_type": "load_flow"},
         )
-        assert resp.status_code == 410, f"Expected 410, got {resp.status_code}"
+        assert resp.status_code == 404, f"Expected 404, got {resp.status_code}"
 
 
 # ===========================================================================

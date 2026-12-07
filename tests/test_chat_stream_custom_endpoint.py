@@ -93,7 +93,7 @@ def stored_keys(monkeypatch):
 
     table: dict[str, APIKeyConfig] = {}
 
-    def _get_key(provider: str) -> APIKeyConfig | None:
+    def _get_key(provider: str, **_kwargs) -> APIKeyConfig | None:
         return table.get(provider)
 
     monkeypatch.setattr(api_key_store, "get_key", _get_key)

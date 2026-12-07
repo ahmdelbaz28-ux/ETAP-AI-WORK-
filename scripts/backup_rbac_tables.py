@@ -151,17 +151,71 @@ def write_backup_file(payload: dict[str, Any], output_path: Path | None, target:
     return dest
 
 
+async def verify_rbac_state(db_url: str, *, target: str = "local") -> dict[str, Any]:
+    """Read-only RBAC structural count, orphan-user, and schema revision summary (zero PII)."""
+    from sqlalchemy import func, select, text
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+    from api.auth import User
+    from api.rbac import Permission, Role, UserRole, role_permissions
+
+    engine = create_async_engine(normalize_async_db_url(db_url), future=True)
+    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            roles_count = int((await session.execute(select(func.count()).select_from(Role))).scalar_one())
+            perms_count = int((await session.execute(select(func.count()).select_from(Permission))).scalar_one())
+            rp_count = int((await session.execute(select(func.count()).select_from(role_permissions))).scalar_one())
+            ur_count = int((await session.execute(select(func.count()).select_from(UserRole))).scalar_one())
+            users_total = int((await session.execute(select(func.count()).select_from(User))).scalar_one())
+            orphan_stmt = select(func.count()).select_from(User).where(
+                ~select(UserRole.id).where(UserRole.user_id == User.id).exists()
+            )
+            orphan_users = int((await session.execute(orphan_stmt)).scalar_one())
+            alembic_version: str | None = None
+            try:
+                ver_res = await session.execute(text("SELECT version_num FROM alembic_version"))
+                alembic_version = ver_res.scalar_one_or_none()
+            except SQLAlchemyError:
+                alembic_version = None
+    finally:
+        await engine.dispose()
+
+    return {
+        "target": target,
+        "alembic_version": alembic_version,
+        "counts": {
+            "roles": roles_count,
+            "permissions": perms_count,
+            "role_permissions": rp_count,
+            "user_roles": ur_count,
+            "users_total": users_total,
+            "orphan_users": orphan_users,
+        },
+    }
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Backup RBAC structural tables to JSON.")
     parser.add_argument("--target", choices=("local", "staging", "production"), default="local")
     parser.add_argument("--database-url", default=None, help="Explicit async SQLAlchemy DB URL")
     parser.add_argument("--output", default=None, help="Explicit output JSON path")
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Print read-only RBAC structural counts, orphan user count, and alembic_version as JSON",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     db_url = resolve_target_db_url(args.target, args.database_url)
+    if args.verify_only:
+        summary = asyncio.run(verify_rbac_state(db_url, target=args.target))
+        print(json.dumps(summary, sort_keys=True))
+        return 0
     payload = asyncio.run(export_rbac_tables(db_url, target=args.target))
     out_path = write_backup_file(
         payload,

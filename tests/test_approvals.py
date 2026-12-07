@@ -99,8 +99,15 @@ class TestAutoApprove:
         assert resp.status_code == 200
         assert resp.json()["data"]["status"] == "pending"
 
-    def test_read_tool_auto_approved_without_toggle(self, client):
-        resp = _propose(client, tool="weather-tool", session_id="s4")
+    def test_read_tool_auto_approved_without_toggle(self, client, monkeypatch):
+        from api import tool_policy
+
+        monkeypatch.setitem(
+            tool_policy.TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
+        resp = _propose(client, tool="test-read-probe", session_id="s4")
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["risk_class"] == "read"
@@ -253,7 +260,8 @@ class TestIdempotency:
 
     def test_resolve_without_key_twice_reports_already_resolved(self, client):
         """Without an Idempotency-Key the guard still prevents double-decide."""
-        resp = _propose(client, tool="weather-tool", session_id="nokey")
+        resp = _propose(client, tool="run_python", session_id="nokey")
+        assert resp.status_code == 200, resp.text
         action_id = resp.json()["data"]["id"]
         first = client.post(f"/api/v1/approvals/{action_id}/resolve", json={"decision": "reject"})
         second = client.post(f"/api/v1/approvals/{action_id}/resolve", json={"decision": "reject"})
@@ -415,8 +423,8 @@ class TestTenantIsolation:
             "/api/v1/approvals",
             json={
                 "session_id": "ts-create",
-                "tool": "weather-tool",
-                "args": {"city": "Riyadh"},
+                "tool": "run_python",
+                "args": {"code": "x=1"},
             },
             headers={"Idempotency-Key": key},
         )
@@ -428,8 +436,8 @@ class TestTenantIsolation:
             "/api/v1/approvals",
             json={
                 "session_id": "ts-create",
-                "tool": "weather-tool",
-                "args": {"city": "Riyadh"},
+                "tool": "run_python",
+                "args": {"code": "x=1"},
             },
             headers={"Idempotency-Key": key},
         )

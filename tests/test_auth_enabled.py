@@ -27,11 +27,15 @@ import pytest
 @pytest.fixture(autouse=True)
 def _keep_auth_enabled(monkeypatch):
     """Force auth to stay enabled for tests in this module."""
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-api-key-for-auth-tests")
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("AUTH_RETURN_RESET_TOKEN", "true")
     monkeypatch.setenv("ENGINEERING_SERVICE_CACHE_DISABLED", "true")
+    monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
     # Patch the module-level API_KEY in dependencies (read at import time)
     import api.dependencies as deps
 
@@ -102,31 +106,35 @@ class TestAuthActuallyWorks:
     def test_protected_endpoint_with_api_key_and_jwt_returns_200(
         self, auth_client, registered_user_token
     ):
-        """GET /api/v1/assets with valid API key + JWT should return 200.
-
-        The /assets endpoint requires BOTH:
-        - Depends(get_api_key) at router level (X-API-Key header)
-        - Depends(get_current_user_from_header) at function level (JWT)
-        This is by design — API key authenticates the client, JWT
-        identifies the user for ownership filtering.
-        """
+        """Allowlisted computational endpoint accepts API key + JWT (200); assets restricts API key (403)."""
         resp = auth_client.get(
-            "/api/v1/assets",
+            "/api/v1/agents/info",
             headers={
                 "X-API-Key": "test-api-key-for-auth-tests",
                 "Authorization": f"Bearer {registered_user_token}",
             },
         )
         assert resp.status_code == 200, (
-            f"Expected 200 with API key + JWT, got {resp.status_code}: {resp.text}"
+            f"Expected 200 on allowlisted route with API key + JWT, got {resp.status_code}: {resp.text}"
         )
 
-    def test_protected_endpoint_with_jwt_returns_200(self, auth_client, registered_user_token):
-        """GET /api/v1/assets with valid JWT + API key should return 200."""
-        resp = auth_client.get(
+        # ABAC P0 intentionally restricts engineering API keys on /api/v1/assets (human auth required)
+        restricted = auth_client.get(
             "/api/v1/assets",
             headers={
                 "X-API-Key": "test-api-key-for-auth-tests",
+                "Authorization": f"Bearer {registered_user_token}",
+            },
+        )
+        assert restricted.status_code == 403, (
+            f"Expected 403 API_KEY_ACCESS_RESTRICTED on /assets with API key, got {restricted.status_code}"
+        )
+
+    def test_protected_endpoint_with_jwt_returns_200(self, auth_client, registered_user_token):
+        """GET /api/v1/assets with valid human JWT (no API key) should return 200."""
+        resp = auth_client.get(
+            "/api/v1/assets",
+            headers={
                 "Authorization": f"Bearer {registered_user_token}",
             },
         )

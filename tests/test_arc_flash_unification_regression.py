@@ -347,12 +347,47 @@ class TestArcFlashUnification:
         assert res.data["arc_current_ka"] > 0
         assert "incident_energy" not in res.data
 
-    def test_study_executor_missing_electrode_config_fails_closed(self):
+    @staticmethod
+    def _enable_arc_flash_pilot(monkeypatch, tmp_path) -> None:
+        from dataclasses import replace
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        from engine.capability_registry import (
+            get_capability_definition,
+            get_capability_registry,
+        )
+        from services.pilot_entitlements import PilotEntitlementStore
+
+        reg = get_capability_registry()
+        cap = get_capability_definition("arc_flash")
+        monkeypatch.setitem(
+            reg._capabilities,
+            "arc_flash",
+            replace(cap, feature_flag="arc_flash", production_supported=False),
+        )
+        monkeypatch.setattr(
+            "api.feature_flags.is_strict_feature_enabled",
+            lambda key, default=False, **kwargs: key == "arc_flash",
+        )
+        store = PilotEntitlementStore(persistence_path=tmp_path / "arc_flash_grants.db")
+        store.issue_grant(
+            admin_user=SimpleNamespace(role="admin", user_id="admin-af-test"),
+            user_id="u1",
+            tenant_id="t1",
+            capability_id="arc_flash",
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+        )
+        monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+
+    def test_study_executor_missing_electrode_config_fails_closed(self, monkeypatch, tmp_path):
         """StudyExecutor._dispatch must reject arc flash without electrode_config (no silent VCB)."""
         from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
+
+        self._enable_arc_flash_pilot(monkeypatch, tmp_path)
         executor = StudyExecutor()
-        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="lead_engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",
@@ -371,12 +406,14 @@ class TestArcFlashUnification:
                 execution_context=ctx,
             )
 
-    def test_study_executor_missing_box_dims_fails_closed(self):
+    def test_study_executor_missing_box_dims_fails_closed(self, monkeypatch, tmp_path):
         """StudyExecutor._dispatch must reject box enclosure without dimensions (no silent 508mm)."""
         from services.execution_request import ExecutionRequest
         from services.study_executor import StudyExecutor
+
+        self._enable_arc_flash_pilot(monkeypatch, tmp_path)
         executor = StudyExecutor()
-        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="engineer")
+        ctx = ExecutionRequest(capability_id="arc_flash", user_id="u1", tenant_id="t1", user_role="lead_engineer")
         with pytest.raises(ValueError, match="Missing required arc flash parameter"):
             executor._dispatch(
                 "arc_flash",

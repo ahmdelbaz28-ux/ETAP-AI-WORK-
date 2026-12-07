@@ -1,0 +1,122 @@
+name: RBAC Maintenance (Backup, Seed, Backfill, Verify)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target database environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+      mode:
+        description: "Operation mode"
+        required: true
+        default: "verify-only"
+        type: choice
+        options:
+          - verify-only
+          - backup-and-apply
+      confirm_production:
+        description: "Type CONFIRM_PROD_RBAC_SYNC to authorize backup-and-apply on production"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rbac-maintenance:
+    name: RBAC Maintenance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.target == 'staging' && 'staging' || 'production' }}
+    env:
+      TARGET_ENV: ${{ inputs.target }}
+      MODE: ${{ inputs.mode }}
+      CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+      ENVIRONMENT: ${{ inputs.target }}
+      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      PROD_DB_SECRET: ${{ secrets.DATABASE_URL || secrets.SUPABASE_DB_URL }}
+      JWT_SECRET_KEY: ${{ secrets.STAGING_JWT_SECRET_KEY || secrets.JWT_SECRET_KEY }}
+      ENGINEERING_SERVICE_API_KEY: ${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY || secrets.ENGINEERING_SERVICE_API_KEY }}
+      FERNET_ENCRYPTION_KEY: ${{ secrets.FERNET_ENCRYPTION_KEY || secrets.ENCRYPTION_KEY }}
+      ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.13"
+          cache: ""
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip==25.0.1 --only-binary :all:
+          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544
+
+      - name: Validate inputs and backup RBAC tables before mutation
+        if: inputs.mode == 'backup-and-apply'
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_ENV" = "staging" ]; then
+            unset DATABASE_URL
+            if [ -z "${STAGING_DATABASE_URL:-}" ]; then
+              echo "::error::STAGING_DATABASE_URL is not configured."
+              exit 1
+            fi
+          else
+            unset STAGING_DATABASE_URL
+            if [ "$CONFIRM_PRODUCTION" != "CONFIRM_PROD_RBAC_SYNC" ]; then
+              echo "::error::Production mutation requires confirm_production=CONFIRM_PROD_RBAC_SYNC."
+              exit 1
+            fi
+            export DATABASE_URL="${PROD_DB_SECRET:-}"
+            if [ -z "${DATABASE_URL:-}" ]; then
+              echo "::error::Production DATABASE_URL / SUPABASE_DB_URL is not configured."
+              exit 1
+            fi
+          fi
+          python scripts/backup_rbac_tables.py --target "$TARGET_ENV" --output "rbac_backup_${TARGET_ENV}.json"
+          test -s "rbac_backup_${TARGET_ENV}.json"
+
+      - name: Upload RBAC backup artifact prior to mutation
+        if: inputs.mode == 'backup-and-apply'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: rbac-backup-${{ inputs.target }}-${{ github.run_id }}
+          path: rbac_backup_${{ inputs.target }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Seed default RBAC and backfill orphan user_roles
+        if: inputs.mode == 'backup-and-apply'
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_ENV" = "staging" ]; then
+            unset DATABASE_URL
+            python scripts/seed_rbac.py
+            python scripts/backfill_user_roles.py --target staging
+          else
+            unset STAGING_DATABASE_URL
+            export DATABASE_URL="${PROD_DB_SECRET:-}"
+            export AGENT_ALLOW_PROD_SEED=1
+            python scripts/seed_rbac.py
+            python scripts/backfill_user_roles.py --target production --confirm-prod
+          fi
+
+      - name: Verify RBAC counts, orphan users, and schema revision (read-only)
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_ENV" = "staging" ]; then
+            unset DATABASE_URL
+          else
+            unset STAGING_DATABASE_URL
+            export DATABASE_URL="${PROD_DB_SECRET:-}"
+          fi
+          python scripts/backup_rbac_tables.py --target "$TARGET_ENV" --verify-only

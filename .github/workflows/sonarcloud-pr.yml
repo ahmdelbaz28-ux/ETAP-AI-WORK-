@@ -222,6 +222,7 @@ jobs:
             tests/test_canonical_execution.py \
             tests/test_migration_022.py \
             tests/test_migration_028.py \
+            tests/test_rbac_backup_rollback.py \
             tests/test_migrations_remediation_p1.py \
             tests/test_bootstrap_rbac_guard.py \
             tests/test_study_rerun_postgresql.py
