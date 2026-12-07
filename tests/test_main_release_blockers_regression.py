@@ -28,23 +28,26 @@ def test_get_current_env_precedence(monkeypatch):
     monkeypatch.delenv("APP_ENV", raising=False)
     assert _get_current_env() == "development"
 
-    # 2. APP_ENV fallback
+    # 2. APP_ENV fallback ('dev' canonicalizes to 'development')
     monkeypatch.setenv("APP_ENV", "dev")
-    assert _get_current_env() == "dev"
+    assert _get_current_env() == "development"
 
     # 3. ENV overrides APP_ENV
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("ENV", "test")
     assert _get_current_env() == "test"
 
     # 4. ENVIRONMENT overrides both ENV and APP_ENV
-    monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "staging")
     assert _get_current_env() == "staging"
 
 
 def test_contradictory_environments_fail_closed(monkeypatch):
     from api.feature_flags import _get_current_env
 
+    monkeypatch.delenv("APP_ENV", raising=False)
     # Staging + Production contradiction must fail closed
     monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.setenv("ENV", "production")
@@ -55,6 +58,8 @@ def test_contradictory_environments_fail_closed(monkeypatch):
 def test_get_disabled_studies_in_dev_and_test(monkeypatch):
     from api.feature_flags import get_disabled_studies
 
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     # In dev or test environments, returns empty list
     for env_name in ("development", "dev", "test"):
         monkeypatch.setenv("ENV", env_name)
@@ -64,6 +69,9 @@ def test_get_disabled_studies_in_dev_and_test(monkeypatch):
 def test_get_disabled_studies_in_staging_and_production_fails_closed(monkeypatch):
     import api.feature_flags as ff
 
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
     for env_name in ("staging", "production"):
         monkeypatch.setenv("ENVIRONMENT", env_name)
         monkeypatch.setenv("ENV", env_name)

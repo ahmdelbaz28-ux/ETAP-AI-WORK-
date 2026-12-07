@@ -165,3 +165,50 @@ async def test_prod_rbac_mutation_fails_closed_without_env_and_flag(tmp_path: Pa
     monkeypatch.setenv("AGENT_ALLOW_PROD_SEED", "1")
     with pytest.raises(PermissionError, match="confirm-prod"):
         await backfill_user_roles(prod_like_url, target="production", confirm_prod=False)
+
+
+@pytest.mark.asyncio
+async def test_export_and_verify_pre_028_schema_without_orm_columns(tmp_path: Path) -> None:
+    """Verify backup & verify-only succeed on pre-028 schemas missing created_at/is_system/updated_at."""
+    from sqlalchemy import text
+
+    db_file = tmp_path / "rbac_pre028.db"
+    db_url = f"sqlite+aiosqlite:///{db_file}"
+    eng = create_async_engine(db_url, future=True)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text("CREATE TABLE alembic_version (version_num TEXT PRIMARY KEY)"))
+            await conn.execute(text("INSERT INTO alembic_version VALUES ('026_prior')"))
+            await conn.execute(
+                text("CREATE TABLE permissions (id TEXT PRIMARY KEY, tenant_id TEXT, resource TEXT, action TEXT, description TEXT)")
+            )
+            await conn.execute(
+                text("CREATE TABLE roles (id TEXT PRIMARY KEY, tenant_id TEXT, name TEXT, description TEXT, created_at TEXT)")
+            )
+            await conn.execute(text("CREATE TABLE role_permissions (role_id TEXT, permission_id TEXT)"))
+            await conn.execute(
+                text("CREATE TABLE user_roles (id TEXT PRIMARY KEY, tenant_id TEXT, user_id TEXT, role_id TEXT, assigned_by TEXT, assigned_at TEXT)")
+            )
+            await conn.execute(text("CREATE TABLE users (id TEXT PRIMARY KEY)"))
+            await conn.execute(text("INSERT INTO permissions VALUES ('p1', 't1', 'studies', 'read', 'read studies')"))
+            await conn.execute(text("INSERT INTO roles VALUES ('r1', 't1', 'engineer', 'eng', '2026-01-01T00:00:00Z')"))
+            await conn.execute(text("INSERT INTO role_permissions VALUES ('r1', 'p1')"))
+            await conn.execute(text("INSERT INTO users VALUES ('u1'), ('u2')"))
+            await conn.execute(text("INSERT INTO user_roles VALUES ('ur1', 't1', 'u1', 'r1', 'seed', '2026-01-01T00:00:00Z')"))
+
+        exported = await export_rbac_tables(db_url, target="production")
+        assert exported["metadata"]["counts"] == {
+            "permissions": 1,
+            "roles": 1,
+            "role_permissions": 1,
+            "user_roles": 1,
+        }
+        assert exported["permissions"][0]["created_at"] is None
+        assert exported["roles"][0]["is_system"] is False
+
+        summary = await verify_rbac_state(db_url, target="production")
+        assert summary["alembic_version"] == "026_prior"
+        assert summary["counts"]["orphan_users"] == 1
+        assert summary["counts"]["users_total"] == 2
+    finally:
+        await eng.dispose()

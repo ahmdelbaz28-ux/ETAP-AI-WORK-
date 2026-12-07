@@ -18,6 +18,7 @@ on:
         type: choice
         options:
           - verify-only
+          - backup-only
           - backup-and-apply
       confirm_production:
         description: "Type CONFIRM_PROD_RBAC_SYNC to authorize backup-and-apply on production"
@@ -61,7 +62,7 @@ jobs:
           pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544
 
       - name: Validate inputs and backup RBAC tables before mutation
-        if: inputs.mode == 'backup-and-apply'
+        if: inputs.mode == 'backup-and-apply' || inputs.mode == 'backup-only'
         run: |
           set -euo pipefail
           if [ "$TARGET_ENV" = "staging" ]; then
@@ -86,7 +87,7 @@ jobs:
           test -s "rbac_backup_${TARGET_ENV}.json"
 
       - name: Upload RBAC backup artifact prior to mutation
-        if: inputs.mode == 'backup-and-apply'
+        if: inputs.mode == 'backup-and-apply' || inputs.mode == 'backup-only'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
           name: rbac-backup-${{ inputs.target }}-${{ github.run_id }}

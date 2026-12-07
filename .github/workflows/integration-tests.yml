@@ -275,15 +275,21 @@ jobs:
           echo "  /readyz: $STATUS"
           [ "$STATUS" = "200" ] || exit 1
 
-          STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" http://localhost:8000/api/v1/cad-simready/status)
-          echo "  /api/v1/cad-simready/status (no key): $STATUS"
+          STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" http://localhost:8000/api/v1/agents/info)
+          echo "  /api/v1/agents/info (no key): $STATUS"
           [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ] || exit 1
 
           STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" \
             -H "x-api-key: test-key" \
-            http://localhost:8000/api/v1/cad-simready/status)
-          echo "  /api/v1/cad-simready/status (with key): $STATUS"
+            http://localhost:8000/api/v1/agents/info)
+          echo "  /api/v1/agents/info (with key): $STATUS"
           [ "$STATUS" = "200" ] || exit 1
+
+          STATUS=$(curl -s -L -o /dev/null -w "%{http_code}" \
+            -H "x-api-key: test-key" \
+            http://localhost:8000/api/v1/cad-simready/status)
+          echo "  /api/v1/cad-simready/status (with key, restricted by ABAC P0): $STATUS"
+          [ "$STATUS" = "403" ] || exit 1
 
           echo "All critical endpoints OK"
 
