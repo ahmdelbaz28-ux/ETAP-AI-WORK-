@@ -101,7 +101,7 @@ class TestSafeDefaults:
     def test_every_registry_flag_fails_closed(self):
         """All non-GA defaults must be disabled (fail closed)."""
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
-            if key in ("production_hardening", "chat_first_ui"):
+            if cfg.get("status") == "ga":
                 # GA flags default to enabled
                 assert cfg.get("enabled") is True
                 continue
@@ -232,7 +232,7 @@ class TestAudit:
     ):
         with caplog.at_level(logging.INFO, logger="audit"):
             resp = client.patch(
-                "/api/v1/feature-flags/motor_starting",
+                "/api/v1/feature-flags/optimal_power_flow",
                 json={"enabled": True},
                 headers=auth_headers,
             )
@@ -244,7 +244,7 @@ class TestAudit:
         ]
         assert audit_records, "PATCH must emit a feature_flag_toggled audit record"
         message = audit_records[-1].getMessage()
-        assert "motor_starting" in message
+        assert "optimal_power_flow" in message
         assert "old=False" in message
         assert "new=True" in message
 
@@ -277,6 +277,7 @@ class TestPrecedence:
             headers=auth_headers,
         )
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("ENVIRONMENT", "production")
         resp = client.get("/api/v1/feature-flags/optimal_power_flow", headers=auth_headers)
         data = resp.json()["data"]
         assert data["enabled"] is True
@@ -291,6 +292,7 @@ class TestPrecedence:
             headers=auth_headers,
         )
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("ENVIRONMENT", "production")
         resp = client.get("/api/v1/feature-flags/optimal_power_flow", headers=auth_headers)
         data = resp.json()["data"]
         assert data["enabled"] is False
