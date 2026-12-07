@@ -329,6 +329,9 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {
     "fde9a23f1",
     "fde9a23f13",
     "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+    # Historical pre-S2 diff index hashes cited in docs/release/audit_closure_rev20.md:89
+    "6c62455c9",
+    "bc88dfa6a",
 }
 
 

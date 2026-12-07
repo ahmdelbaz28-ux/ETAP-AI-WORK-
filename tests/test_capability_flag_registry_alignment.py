@@ -133,6 +133,14 @@ class TestFeatureFlagRuntimeGate:
     full FastAPI app stack) and are marked accordingly.
     """
 
+    @pytest.fixture(autouse=True)
+    def _isolated_flag_defaults(self, monkeypatch: pytest.MonkeyPatch, tmp_path):
+        import api.feature_flags as ff
+
+        monkeypatch.setenv("FEATURE_FLAGS_PATH", str(tmp_path / ".feature-flags.json"))
+        monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+        monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
+
     @pytest.mark.parametrize(
         "cap_id",
         sorted(PRODUCTION_LIFECYCLE_FLAG_GATED),
