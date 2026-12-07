@@ -232,10 +232,19 @@ class TestStagingDockerContract:
     def test_deploy_sha_file_is_valid_sha(self):
         """DEPLOY_SHA file in repository must contain a 40-char hex commit SHA or be handled dynamically."""
         sha_file = Path("DEPLOY_SHA")
-        assert sha_file.exists(), "DEPLOY_SHA file must exist"
-        content = sha_file.read_text(encoding="utf-8").strip()
-        assert content not in ("unspecified", "unknown", "")
-        assert re.match(r"^[0-9a-fA-F]{40}$", content) is not None, f"Expected 40-char hex SHA, got: {content}"
+        if sha_file.exists():
+            content = sha_file.read_text(encoding="utf-8").strip()
+            assert content not in ("unspecified", "unknown", "")
+            assert re.match(r"^[0-9a-fA-F]{40}$", content) is not None, f"Expected 40-char hex SHA, got: {content}"
+        else:
+            # Static DEPLOY_SHA was intentionally retired in favour of deploy-time injection
+            dockerfile_content = Path("Dockerfile").read_text(encoding="utf-8")
+            assert "DEPLOY_SHA*" in dockerfile_content
+            staging_dockerfile = Path("Dockerfile.staging").read_text(encoding="utf-8")
+            assert "DEPLOY_SHA" in staging_dockerfile
+            for wf in (".github/workflows/cd.yml", ".github/workflows/cd-staging.yml"):
+                wf_content = Path(wf).read_text(encoding="utf-8")
+                assert "stage/DEPLOY_SHA" in wf_content
 
 
 class TestProductionDatabaseGuards:

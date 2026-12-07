@@ -624,14 +624,17 @@ class TestArcGISProviderFactoryGating:
             get_gis_provider("arcgis")
 
     def test_factory_arcgis_online_dev_environment(self, monkeypatch):
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
+        monkeypatch.delenv("APP_ENV", raising=False)
         monkeypatch.setenv("ENV", "development")
         monkeypatch.delenv("FEATURE_FLAG_ARCGIS_PROVIDER", raising=False)
         provider = get_gis_provider("arcgis_online")
         assert isinstance(provider, ArcGISOnlineProvider)
 
     def test_factory_arcgis_online_production_disabled_raises(self, monkeypatch):
-        monkeypatch.setenv("ENV", "production")
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
         monkeypatch.delenv("APP_ENV", raising=False)
+        monkeypatch.setenv("ENV", "production")
         monkeypatch.delenv("FEATURE_FLAG_ARCGIS_PROVIDER", raising=False)
         with pytest.raises(
             RuntimeError, match="disabled in production by feature flag 'arcgis_provider'"
@@ -639,6 +642,8 @@ class TestArcGISProviderFactoryGating:
             get_gis_provider("arcgis_online")
 
     def test_factory_arcgis_online_production_enabled(self, monkeypatch):
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
+        monkeypatch.delenv("APP_ENV", raising=False)
         monkeypatch.setenv("ENV", "production")
         monkeypatch.setenv("FEATURE_FLAG_ARCGIS_PROVIDER", "true")
         provider = get_gis_provider("arcgis_online")
