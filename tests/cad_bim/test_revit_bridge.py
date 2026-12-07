@@ -106,7 +106,7 @@ def _non_admin_principal() -> PipeCallerPrincipal:
     )
 
 
-def test_external_event_registration():
+def test_external_event_registration(tmp_path: Path):
     """Verify ExternalEvent registration, Raise() trigger, and C# minimal addin Release compilation."""
     raises = {"count": 0}
 
@@ -127,7 +127,17 @@ def test_external_event_registration():
     if shutil.which("dotnet"):
         csproj = REPO_ROOT / "cad_bim" / "addin" / "revit" / "BazSparkRevitBridge.csproj"
         res = subprocess.run(
-            ["dotnet", "build", str(csproj), "-c", "Release", "--nologo"],
+            [
+                "dotnet",
+                "build",
+                str(csproj),
+                "-c",
+                "Release",
+                "-p:EnableWindowsTargeting=true",
+                "--artifacts-path",
+                str(tmp_path / "artifacts"),
+                "--nologo",
+            ],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
@@ -152,16 +162,37 @@ async def test_pipe_connection(monkeypatch):
         pipe_name=REVIT_PIPE_NAME,
         executor=RevitCommandExecutor(handler),
     )
-    server.start_background(wait_ready_timeout=5.0)
+    admin = _admin_principal()
+    non_admin = _non_admin_principal()
+    use_win32_pipe = platform.system() == "Windows"
+    if use_win32_pipe:
+        server.start_background(wait_ready_timeout=5.0)
     try:
-        assert server.is_running is True
-        bridge = RevitBridge(pipe_name=REVIT_PIPE_NAME)
-        await bridge.connect(principal=_admin_principal())
+        if use_win32_pipe:
+            assert server.is_running is True
+            bridge = RevitBridge(pipe_name=REVIT_PIPE_NAME)
+        else:
+            bridge = RevitBridge(
+                pipe_name=REVIT_PIPE_NAME,
+                transport_fn=lambda raw, _t: server.handle_raw_line(raw, principal=admin),
+                connect_probe_fn=lambda _p: None,
+            )
+        await bridge.connect(principal=admin)
         assert bridge.is_connected is True
 
-        # Non-admin must fail closed
+        # Non-admin must fail closed on both client and server ACL checks
         with pytest.raises(PermissionError, match="PIPE_ACL_DENIED"):
-            await bridge.get_info(principal=_non_admin_principal())
+            await bridge.get_info(principal=non_admin)
+        if not use_win32_pipe:
+            from cad_bim.transport import decode_pipe_message, encode_pipe_message
+
+            srv_raw = server.handle_raw_line(
+                encode_pipe_message(PipeCommandRequest(target_software=PipeTargetSoftware.REVIT, action="get_info")),
+                principal=non_admin,
+            )
+            srv_resp = decode_pipe_message(srv_raw)
+            assert srv_resp.success is False
+            assert srv_resp.error is not None and srv_resp.error.code == "PIPE_ACL_DENIED"
         await bridge.disconnect()
     finally:
         server.stop()
@@ -197,10 +228,19 @@ async def test_command_roundtrip(monkeypatch):
 
     pipe_name = r"\\.\pipe\bazspark_revit_roundtrip_test"
     server = RevitNamedPipeServer(pipe_name=pipe_name, executor=RevitCommandExecutor(handler))
-    server.start_background(wait_ready_timeout=5.0)
+    admin = _admin_principal()
+    use_win32_pipe = platform.system() == "Windows"
+    if use_win32_pipe:
+        server.start_background(wait_ready_timeout=5.0)
     try:
-        bridge = RevitBridge(pipe_name=pipe_name)
-        admin = _admin_principal()
+        if use_win32_pipe:
+            bridge = RevitBridge(pipe_name=pipe_name)
+        else:
+            bridge = RevitBridge(
+                pipe_name=pipe_name,
+                transport_fn=lambda raw, _t: server.handle_raw_line(raw, principal=admin),
+                connect_probe_fn=lambda _p: None,
+            )
         await bridge.connect(principal=admin)
         resp = await bridge.get_info(principal=admin)
         assert resp.success is True
