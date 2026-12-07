@@ -386,6 +386,11 @@ def test_both_deployments_return_the_same_envelope(monkeypatch):
     fastapi_result = test_provider_key("openai", _FakeConfig("sk-good"))
     hf_result = test_provider_key("openai", _FakeConfig("sk-good"))
 
-    assert fastapi_result == hf_result
     for key in ("success", "message", "provider", "latency_ms", "reason", "http_status"):
         assert key in fastapi_result
+        assert key in hf_result
+    assert isinstance(fastapi_result["latency_ms"], int)
+    assert isinstance(hf_result["latency_ms"], int)
+    assert {k: v for k, v in fastapi_result.items() if k != "latency_ms"} == {
+        k: v for k, v in hf_result.items() if k != "latency_ms"
+    }

@@ -15,23 +15,40 @@ from starlette.testclient import TestClient
 
 @pytest.fixture(scope="module")
 def hf_client():
-    """Load hf-space/app.py and yield a TestClient."""
+    """Load hf-space/app.py and yield a TestClient, restoring env vars on teardown."""
+    keys = ("ENVIRONMENT", "ENV", "APP_ENV", "ALLOW_SQLITE_IN_PROD")
+    saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "development"
+    os.environ["ENV"] = "development"
+    os.environ["APP_ENV"] = "development"
     os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
     app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
     if not app_path.exists():
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         pytest.skip(f"hf-space/app.py not found at {app_path}")
 
     spec = importlib.util.spec_from_file_location("hf_space_prometheus_app", app_path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["hf_space_prometheus_app"] = mod
     try:
-        spec.loader.exec_module(mod)
-    except Exception as exc:
-        pytest.fail(f"Could not load hf-space/app.py: {exc}")
+        try:
+            spec.loader.exec_module(mod)
+        except Exception as exc:
+            pytest.fail(f"Could not load hf-space/app.py: {exc}")
 
-    client = TestClient(mod.app, raise_server_exceptions=False)
-    return client
+        client = TestClient(mod.app, raise_server_exceptions=False)
+        yield client
+    finally:
+        sys.modules.pop("hf_space_prometheus_app", None)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def test_hf_space_app_imports(hf_client):

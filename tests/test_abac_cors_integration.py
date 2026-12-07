@@ -82,6 +82,8 @@ def configure_security_environment(monkeypatch):
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test_canonical_key_9999")
     monkeypatch.setenv("INTERNAL_SERVICE_KEY", "test_dedicated_internal_key_5555")
 

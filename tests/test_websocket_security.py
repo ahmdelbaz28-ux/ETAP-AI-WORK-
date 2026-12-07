@@ -79,6 +79,14 @@ def _create_cua_test_app() -> FastAPI:
 # ===========================================================================
 
 
+@pytest.fixture(autouse=True)
+def _isolate_ws_env(monkeypatch):
+    """Clear global conftest ENV/APP_ENV/AUTH_DISABLED so each WS test sets one unambiguous env."""
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
+
+
 class TestSCADAWebSocketOriginSecurity:
     """Verify Origin validation and fail-closed security for /ws/scada/live."""
 
@@ -255,16 +263,23 @@ class TestCUAConfirmationWebSocketSecurity:
             assert exc_info.value.code == 1008
 
     def test_cua_authorized_origin_with_valid_jwt_connects(self, monkeypatch):
-        """CUA WS: Configured Origin + valid JWT connects and receives pending requests."""
+        """CUA WS: Configured Origin + valid Bearer JWT connects (query ?token= forbidden in production)."""
         monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("APP_ENV", "production")
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
+        monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
         monkeypatch.setenv("ENGINEERING_SERVICE_CORS_ORIGINS", "https://operator.internal")
         token = _mint_test_jwt(user_id="operator1")
         app = _create_cua_test_app()
 
         with TestClient(app) as client:
             with client.websocket_connect(
-                f"/ws/cua/confirmation?token={token}",
-                headers={"origin": "https://operator.internal"},
+                "/ws/cua/confirmation",
+                headers={
+                    "origin": "https://operator.internal",
+                    "authorization": f"Bearer {token}",
+                },
             ) as ws:
                 # Connection open and active
                 pass
@@ -318,7 +333,7 @@ class TestWebSocketTokenValidation:
 
         monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
         monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-32-bytes-long-1234")
-        monkeypatch.setenv("ENV", "development")
+        monkeypatch.setenv("ENVIRONMENT", "development")
 
         valid_token = jwt.encode(
             {"sub": "u1", "type": "access", "jti": "valid-jti-123", "exp": time.time() + 3600},
@@ -335,7 +350,7 @@ class TestWebSocketTokenValidation:
 
         monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
         monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-32-bytes-long-1234")
-        monkeypatch.setenv("ENV", "development")
+        monkeypatch.setenv("ENVIRONMENT", "development")
 
         await _blacklist_token("revoked-jti-999")
         revoked_token = jwt.encode(
@@ -352,7 +367,7 @@ class TestWebSocketTokenValidation:
 
         monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
         monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-32-bytes-long-1234")
-        monkeypatch.setenv("ENV", "development")
+        monkeypatch.setenv("ENVIRONMENT", "development")
 
         expired_token = jwt.encode(
             {"sub": "u1", "type": "access", "jti": "exp-jti-999", "exp": time.time() - 100},
@@ -369,7 +384,7 @@ class TestWebSocketTokenValidation:
         monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "configured-service-key-999")
 
         # Default closed without ALLOW_TEST_TOKENS
-        monkeypatch.setenv("ENV", "development")
+        monkeypatch.setenv("ENVIRONMENT", "development")
         monkeypatch.delenv("ALLOW_TEST_TOKENS", raising=False)
         assert await _validate_ws_token("test-key") is False
 
@@ -378,7 +393,7 @@ class TestWebSocketTokenValidation:
         assert await _validate_ws_token("test-key") is True
 
         # Closed in production even with ALLOW_TEST_TOKENS=true
-        monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("ENVIRONMENT", "production")
         assert await _validate_ws_token("test-key") is False
 
         # Primary configured API key always accepted
@@ -392,6 +407,7 @@ class TestWebSocketAuthHeaderSupport:
     async def test_ws_valid_auth_header_accepted(self, monkeypatch):
         """JWT in Authorization header is accepted (no token query param) (Fix 7)."""
         monkeypatch.setenv("ENGINEERING_SERVICE_CORS_ORIGINS", "http://testserver")
+        monkeypatch.setenv("ENVIRONMENT", "test")
         monkeypatch.setenv("APP_ENV", "test")
         monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "true")
 

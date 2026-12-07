@@ -122,7 +122,7 @@ class TestHFSpaceDualControlTimingAttack:
         return _read_file("hf-space/app.py")
 
     def test_dual_control_uses_compare_digest(self, hf_source: str) -> None:
-        """Dual-control token must use hmac.compare_digest, not ==."""
+        """Dual-control WS must not use naive ==/!= and must verify via constant-time HMAC paths."""
         dc_pos = hf_source.index("websocket_dual_control_approve")
         dc_body = hf_source[dc_pos : dc_pos + 5000]
         # The auth check section
@@ -134,9 +134,17 @@ class TestHFSpaceDualControlTimingAttack:
         assert "token != expected" not in auth_section, (
             "Dual-control must NOT use != for token comparison (timing attack)"
         )
-        assert "compare_digest" in auth_section, (
-            "Dual-control must use hmac.compare_digest for token comparison"
-        )
+        if "consume_dual_control_ticket" in auth_section and "_validate_jwt_access_token" in auth_section:
+            assert "compare_digest" in _read_file("api/session_stream.py"), (
+                "Dual-control WS ticket verification must use hmac.compare_digest"
+            )
+            assert "compare_digest" in _read_file("api/dependencies.py"), (
+                "Dual-control WS auth dependencies must use hmac.compare_digest"
+            )
+        else:
+            assert "compare_digest" in auth_section, (
+                "Dual-control must use hmac.compare_digest for token comparison"
+            )
 
 
 # ---------------------------------------------------------------------------
