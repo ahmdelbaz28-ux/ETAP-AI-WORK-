@@ -255,6 +255,8 @@ def test_jwt_secret_key_missing_fails_closed(monkeypatch):
     env.pop("ALLOW_EPHEMERAL_JWT_IN_DEV", None)
     env.pop("CI", None)
     env.pop("GITHUB_ACTIONS", None)
+    env.pop("ENV", None)
+    env.pop("APP_ENV", None)
     env["ENVIRONMENT"] = "development"
     res = subprocess.run(
         [sys.executable, "-c", code],
@@ -276,6 +278,8 @@ def test_jwt_secret_key_ephemeral_dev_opt_in():
     code = "import dotenv; dotenv.load_dotenv = lambda *a, **k: None; import api.dependencies; assert len(api.dependencies.JWT_SECRET_KEY) >= 32"
     env = os.environ.copy()
     env.pop("JWT_SECRET_KEY", None)
+    env.pop("ENV", None)
+    env.pop("APP_ENV", None)
     env["ALLOW_EPHEMERAL_JWT_IN_DEV"] = "true"
     env["ENVIRONMENT"] = "development"
     res = subprocess.run(

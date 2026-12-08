@@ -52,6 +52,12 @@ TEST_PASSWORD_9 = "OldP@ssw0rd!"  # NOSONAR test credential constant, not a real
 TEST_USER_PASSWORD = "S3cureP@ss!"  # NOSONAR test credential constant, not a real secret
 
 
+@pytest.fixture(autouse=True)
+def _enable_public_registration_for_auth_suite(monkeypatch: pytest.MonkeyPatch):
+    """Test open registration/login lifecycle cleanly without mutating prod default INVITE_ONLY."""
+    monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
+
+
 # ===========================================================================
 # 1. POST /api/v1/auth/register
 # ===========================================================================

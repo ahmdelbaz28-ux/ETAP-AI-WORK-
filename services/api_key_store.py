@@ -60,6 +60,7 @@ import os
 import socket
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -411,69 +412,89 @@ class APIKeyStore:
     def _init_db(self) -> None:
         """Create or migrate the api_keys table with tenant and user scoping."""
         with self._lock:
-            conn = sqlite3.connect(str(self.db_path))
-            cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='api_keys'")
-            table_exists = cur.fetchone() is not None
-            if not table_exists:
-                conn.execute(
-                    """
-                    CREATE TABLE api_keys (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        provider TEXT NOT NULL,
-                        tenant_id TEXT NOT NULL DEFAULT 'default',
-                        user_id TEXT NOT NULL DEFAULT 'default',
-                        encrypted_key TEXT NOT NULL,
-                        base_url TEXT,
-                        model_name TEXT,
-                        is_active BOOLEAN DEFAULT 1,
-                        is_platform BOOLEAN DEFAULT 0,
-                        created_at TEXT NOT NULL,
-                        updated_at TEXT NOT NULL,
-                        UNIQUE(tenant_id, user_id, provider)
-                    )
-                    """
-                )
-            else:
-                cur = conn.execute("PRAGMA table_info(api_keys)")
-                cols = {row[1] for row in cur.fetchall()}
-                cur = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_keys'")
-                row = cur.fetchone()
-                table_sql = (row[0] if row else "").lower()
-                needs_rebuild = "provider text unique" in table_sql or "tenant_id" not in cols or "user_id" not in cols
-                if needs_rebuild:
-                    conn.execute(
-                        """
-                        CREATE TABLE IF NOT EXISTS api_keys_new (
-                            id INTEGER PRIMARY KEY AUTOINCREMENT,
-                            provider TEXT NOT NULL,
-                            tenant_id TEXT NOT NULL DEFAULT 'default',
-                            user_id TEXT NOT NULL DEFAULT 'default',
-                            encrypted_key TEXT NOT NULL,
-                            base_url TEXT,
-                            model_name TEXT,
-                            is_active BOOLEAN DEFAULT 1,
-                            is_platform BOOLEAN DEFAULT 0,
-                            created_at TEXT NOT NULL,
-                            updated_at TEXT NOT NULL,
-                            UNIQUE(tenant_id, user_id, provider)
+            last_err: sqlite3.OperationalError | None = None
+            for attempt in range(6):
+                conn = sqlite3.connect(str(self.db_path), timeout=30.0)
+                try:
+                    conn.execute("PRAGMA busy_timeout=30000")
+                    conn.execute("BEGIN IMMEDIATE")
+                    cur = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='api_keys'")
+                    table_exists = cur.fetchone() is not None
+                    if not table_exists:
+                        conn.execute(
+                            """
+                            CREATE TABLE IF NOT EXISTS api_keys (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                provider TEXT NOT NULL,
+                                tenant_id TEXT NOT NULL DEFAULT 'default',
+                                user_id TEXT NOT NULL DEFAULT 'default',
+                                encrypted_key TEXT NOT NULL,
+                                base_url TEXT,
+                                model_name TEXT,
+                                is_active BOOLEAN DEFAULT 1,
+                                is_platform BOOLEAN DEFAULT 0,
+                                created_at TEXT NOT NULL,
+                                updated_at TEXT NOT NULL,
+                                UNIQUE(tenant_id, user_id, provider)
+                            )
+                            """
                         )
-                        """
-                    )
-                    src_tenant = "tenant_id" if "tenant_id" in cols else "'default'"
-                    src_user = "user_id" if "user_id" in cols else "'default'"
-                    src_platform = "is_platform" if "is_platform" in cols else "0"
-                    conn.execute(
-                        f"""
-                        INSERT OR IGNORE INTO api_keys_new (id, provider, tenant_id, user_id, encrypted_key, base_url, model_name, is_active, is_platform, created_at, updated_at)
-                        SELECT id, provider, {src_tenant}, {src_user}, encrypted_key, base_url, model_name, is_active, {src_platform}, created_at, updated_at
-                        FROM api_keys
-                        """
-                    )
-                    conn.execute("DROP TABLE api_keys")
-                    conn.execute("ALTER TABLE api_keys_new RENAME TO api_keys")
+                    else:
+                        cur = conn.execute("PRAGMA table_info(api_keys)")
+                        cols = {row[1] for row in cur.fetchall()}
+                        cur = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='api_keys'")
+                        row = cur.fetchone()
+                        table_sql = (row[0] if row else "").lower()
+                        needs_rebuild = "provider text unique" in table_sql or "tenant_id" not in cols or "user_id" not in cols
+                        if needs_rebuild:
+                            conn.execute(
+                                """
+                                CREATE TABLE IF NOT EXISTS api_keys_new (
+                                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                    provider TEXT NOT NULL,
+                                    tenant_id TEXT NOT NULL DEFAULT 'default',
+                                    user_id TEXT NOT NULL DEFAULT 'default',
+                                    encrypted_key TEXT NOT NULL,
+                                    base_url TEXT,
+                                    model_name TEXT,
+                                    is_active BOOLEAN DEFAULT 1,
+                                    is_platform BOOLEAN DEFAULT 0,
+                                    created_at TEXT NOT NULL,
+                                    updated_at TEXT NOT NULL,
+                                    UNIQUE(tenant_id, user_id, provider)
+                                )
+                                """
+                            )
+                            src_tenant = "tenant_id" if "tenant_id" in cols else "'default'"
+                            src_user = "user_id" if "user_id" in cols else "'default'"
+                            src_platform = "is_platform" if "is_platform" in cols else "0"
+                            conn.execute(
+                                f"""
+                                INSERT OR IGNORE INTO api_keys_new (id, provider, tenant_id, user_id, encrypted_key, base_url, model_name, is_active, is_platform, created_at, updated_at)
+                                SELECT id, provider, {src_tenant}, {src_user}, encrypted_key, base_url, model_name, is_active, {src_platform}, created_at, updated_at
+                                FROM api_keys
+                                """
+                            )
+                            conn.execute("DROP TABLE api_keys")
+                            conn.execute("ALTER TABLE api_keys_new RENAME TO api_keys")
 
-            conn.commit()
-            conn.close()
+                    conn.commit()
+                    return
+                except sqlite3.OperationalError as exc:
+                    try:
+                        conn.rollback()
+                    except sqlite3.Error:
+                        pass
+                    msg = str(exc).lower()
+                    if ("locked" in msg or "already exists" in msg or "busy" in msg) and attempt < 5:
+                        last_err = exc
+                        time.sleep(0.05 * (attempt + 1))
+                        continue
+                    raise
+                finally:
+                    conn.close()
+            if last_err is not None:
+                raise last_err
 
     # ─── Public API ────────────────────────────────────────────────────────
 

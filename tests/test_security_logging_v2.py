@@ -86,9 +86,9 @@ class TestMaskSensitive:
         assert isinstance(result, str)
 
     def test_api_key_masked(self):
-        result = mask_sensitive('api_key="REMOVED"')
+        result = mask_sensitive('api_key="TEST_FAKE_API_KEY_VALUE"')
         assert "***REDACTED***" in result
-        assert "REMOVED" not in result
+        assert "TEST_FAKE_API_KEY_VALUE" not in result
 
     def test_token_masked(self):
         result = mask_sensitive('token="eyJhbGciOiJIUzI1NiJ9abcdefg"')
@@ -135,7 +135,7 @@ class TestMaskSensitive:
         assert "0123456789abcdef0123456789abcdef" in result
 
     def test_custom_mask_string(self):
-        result = mask_sensitive('api_key="REMOVED"', mask="[MASKED]")
+        result = mask_sensitive('api_key="TEST_FAKE_API_KEY_VALUE"', mask="[MASKED]")
         assert "[MASKED]" in result
 
     def test_env_var_masking(self):
@@ -174,10 +174,10 @@ class TestSensitiveDataFilter:
     def test_filter_masks_message(self):
         f = SensitiveDataFilter()
         record = logging.LogRecord(
-            "test", logging.INFO, "", 0, 'api_key="REMOVED"', (), None
+            "test", logging.INFO, "", 0, 'api_key="TEST_FAKE_API_KEY_VALUE"', (), None
         )
         f.filter(record)
-        assert "REMOVED" not in record.msg
+        assert "TEST_FAKE_API_KEY_VALUE" not in record.msg
         assert "***REDACTED***" in record.msg
 
     def test_filter_masks_dict_args(self):
@@ -185,17 +185,17 @@ class TestSensitiveDataFilter:
         # Create a simple LogRecord and manually set args to a dict
         # (bypassing LogRecord's special args processing)
         record = logging.LogRecord("test", logging.INFO, "", 0, "msg", (), None)
-        record.args = {"key": 'api_key="REMOVED"'}
+        record.args = {"key": 'api_key="TEST_FAKE_API_KEY_VALUE"'}
         f.filter(record)
-        assert "REMOVED" not in str(record.args)
+        assert "TEST_FAKE_API_KEY_VALUE" not in str(record.args)
 
     def test_filter_masks_tuple_args(self):
         f = SensitiveDataFilter()
         record = logging.LogRecord(
-            "test", logging.INFO, "", 0, "Key: %s", ('api_key="REMOVED"',), None
+            "test", logging.INFO, "", 0, "Key: %s", ('api_key="TEST_FAKE_API_KEY_VALUE"',), None
         )
         f.filter(record)
-        assert "REMOVED" not in str(record.args)
+        assert "TEST_FAKE_API_KEY_VALUE" not in str(record.args)
 
 
 # SecurityEventType
@@ -339,14 +339,14 @@ class TestSecurityAuditLoggerLogEvent:
     def test_sensitive_details_masked(self, security_logger, temp_log_dir):
         """V104 FIX: Sensitive data must be masked before writing."""
         security_logger.log_event(
-            "AUTH_FAILURE", api_key="REMOVED"
+            "AUTH_FAILURE", api_key="TEST_FAKE_API_KEY_VALUE"
         )  # NOSONAR: S6418 — synthetic test fixture, not a real secret  # NOSONAR — S7632: test function documented via class name / module path
         log_path = temp_log_dir / "security_audit.log"
         with open(log_path) as f:
             line = f.readline().strip()
         data = json.loads(line)
         details_str = json.dumps(data["details"])
-        assert "REMOVED" not in details_str
+        assert "TEST_FAKE_API_KEY_VALUE" not in details_str
 
     def test_multiple_events_chain(self, security_logger, temp_log_dir):
         """Multiple events must form a valid chain."""

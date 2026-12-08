@@ -249,6 +249,8 @@ async def test_audio_sanitize_abac_allows_engineer_and_blocks_guest(monkeypatch,
     from api.database import Base, async_session_factory, engine
 
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("ENV", "development")
+    monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_RATE_LIMIT_DISABLED", "true")

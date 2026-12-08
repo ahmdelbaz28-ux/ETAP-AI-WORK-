@@ -35,17 +35,18 @@ def test_alembic_config_and_head_revision() -> None:
     head_rev = get_head_revision()
     assert head_rev is not None
     # Verify matches latest migration revision ID
-    assert head_rev == "023_add_dual_control_audit_events_table"
+    assert head_rev == "028_sync_rbac_orm_columns"
 
 
 @pytest.mark.asyncio
 async def test_schema_health_reporting() -> None:
     """Verify check_schema_health returns head revision."""
-    from unittest.mock import patch
-    with patch("api.database_migrations.get_current_db_revision_async", return_value="023_add_dual_control_audit_events_table"):
+    head_rev = get_head_revision()
+    assert head_rev is not None
+    with patch("api.database_migrations.get_current_db_revision_async", return_value=head_rev):
         health = await check_schema_health()
         assert health["status"] == "synchronized"
-        assert health["head_revision"] == "023_add_dual_control_audit_events_table"
+        assert health["head_revision"] == head_rev
 
 
 @pytest.mark.asyncio

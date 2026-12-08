@@ -102,6 +102,9 @@ jobs:
           BASE_URL: ${{ env.BASE_URL }}
           ENGINEERING_SERVICE_AUTH_DISABLED: "true"
           ENGINEERING_SERVICE_RATE_LIMIT_DISABLED: "true"
+          MAX_CONCURRENT_PER_TENANT: "100"
+          MAX_CONCURRENT_STUDIES: "32"
+          STUDY_QUEUE_TIMEOUT: "30.0"
           ENVIRONMENT: testing
           REDIS_URL: redis://localhost:6379/0
           DATABASE_URL: sqlite+aiosqlite:///./test.db
@@ -142,8 +145,8 @@ jobs:
           k6 run \
             --out json=load-test-results/k6/summary.json \
             --env BASE_URL="$K6_BASE_URL" \
-            --env K6_VUS="$K6_VUS" \
-            --env K6_DURATION="$K6_DURATION" \
+            --env SMOKE_VUS="$K6_VUS" \
+            --env SMOKE_DURATION="$K6_DURATION" \
             --summary-export=load-test-results/k6/summary-export.json \
             k6-load-test.js 2>&1 | tee load-test-results/k6/console-output.txt
         env:
@@ -282,6 +285,9 @@ jobs:
           BASE_URL: ${{ env.BASE_URL }}
           ENGINEERING_SERVICE_AUTH_DISABLED: "true"
           ENGINEERING_SERVICE_RATE_LIMIT_DISABLED: "true"
+          MAX_CONCURRENT_PER_TENANT: "100"
+          MAX_CONCURRENT_STUDIES: "32"
+          STUDY_QUEUE_TIMEOUT: "30.0"
           ENVIRONMENT: testing
           REDIS_URL: redis://localhost:6379/0
           DATABASE_URL: sqlite+aiosqlite:///./test.db

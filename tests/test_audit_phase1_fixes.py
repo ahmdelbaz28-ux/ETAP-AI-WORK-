@@ -45,7 +45,7 @@ class TestArcFlashE01E02:
             ArcFlashEngine.determine_ppe_level(10.0)
 
     def test_e01_ralph_lee_annex_d_constant_numerical(self):
-        """E-01: Ralph Lee constant 2.142e6 must yield 132.69 cal/cm2 for 34.5kV/15kA/0.1s/914mm."""
+        """E-01: Ralph Lee constant 2.142e6 / 4.184 J/cal must yield 31.71 cal/cm2 for 34.5kV/15kA/0.1s/914mm."""
         from fault_analysis.arc_flash_engine import ArcFlashEngine
 
         res = ArcFlashEngine.ralph_lee_method(
@@ -54,8 +54,8 @@ class TestArcFlashE01E02:
             arc_duration_sec=0.1,
             working_distance_mm=914.0,
         )
-        assert round(res.incident_energy_cal_cm2, 2) == 132.69
-        assert round(res.arc_flash_boundary_mm, 1) == 9611.1
+        assert round(res.incident_energy_cal_cm2, 2) == 31.71
+        assert round(res.arc_flash_boundary_mm, 1) == 4698.7
 
     def test_e01_gap_distance_numerical_and_fail_closed(self):
         """E-01: Numerical verification of gap distance: out-of-range or missing gap rejected."""
@@ -301,7 +301,7 @@ class TestCSRFS01:
         )
         app.add_middleware(CSRFMiddleware)
 
-        with patch.dict(os.environ, {"ENGINEERING_SERVICE_AUTH_DISABLED": "0"}):
+        with patch.dict(os.environ, {"ENGINEERING_SERVICE_AUTH_DISABLED": "0", "AUTH_DISABLED": "0"}):
             client = TestClient(app)
             # Without session cookie, initial credential-grant succeeds
             res_no_cookie = client.post("/api/v1/auth/token")

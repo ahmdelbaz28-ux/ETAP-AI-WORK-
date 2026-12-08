@@ -78,9 +78,11 @@ class TestSharedHandlersEngineError(unittest.TestCase):
         self.assertNotIn("engine_error = str(exc)", src)
 
     def test_engine_error_is_generic(self):
-        """Engine error must use a generic message."""
+        """Engine error must return a sanitized reference message without raw exception details."""
         src = self._read()
-        self.assertIn('engine_error = "Load flow computation failed"', src)
+        self.assertIn("Internal execution failure during", src)
+        self.assertIn("Reference error ID: {error_id}", src)
+        self.assertNotIn("encountered an error: {exc}", src)
 
     def test_import_error_no_module_name_in_response(self):
         """ImportError handlers must not expose module names to clients."""

@@ -59,11 +59,32 @@ def api_key(monkeypatch: pytest.MonkeyPatch) -> str:
 def client(temp_db: Path, api_key: str) -> TestClient:
     import importlib
 
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     import api.feature_flags as ff
     from api.dependencies import CurrentUser, get_current_user_from_header
 
     importlib.reload(ff)
+    flags_engine = create_async_engine(f"sqlite+aiosqlite:///{temp_db.parent / 'p7d_flags.db'}")
+    session_factory = async_sessionmaker(flags_engine, expire_on_commit=False, class_=AsyncSession)
+    initialized = False
+
+    async def _override_get_db():
+        nonlocal initialized
+        if not initialized:
+            async with flags_engine.begin() as conn:
+                await conn.run_sync(lambda c: ff.FeatureFlagRecord.__table__.create(c, checkfirst=True))
+            initialized = True
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
     app = FastAPI()
+    app.dependency_overrides[ff.get_db] = _override_get_db
     app.dependency_overrides[get_current_user_from_header] = lambda: CurrentUser(
         user_id="test-admin",
         username="admin",
@@ -71,7 +92,12 @@ def client(temp_db: Path, api_key: str) -> TestClient:
         role="admin",
     )
     app.include_router(ff.router)
-    return TestClient(app)
+    try:
+        yield TestClient(app)
+    finally:
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+        ff._RUNTIME_FLAGS_SNAPSHOT.clear()
+        flags_engine.sync_engine.dispose()
 
 
 @pytest.fixture
@@ -101,7 +127,7 @@ class TestSafeDefaults:
     def test_every_registry_flag_fails_closed(self):
         """All non-GA defaults must be disabled (fail closed)."""
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
-            if key in ("production_hardening", "chat_first_ui"):
+            if cfg.get("status") == "ga":
                 # GA flags default to enabled
                 assert cfg.get("enabled") is True
                 continue
@@ -232,7 +258,7 @@ class TestAudit:
     ):
         with caplog.at_level(logging.INFO, logger="audit"):
             resp = client.patch(
-                "/api/v1/feature-flags/motor_starting",
+                "/api/v1/feature-flags/optimal_power_flow",
                 json={"enabled": True},
                 headers=auth_headers,
             )
@@ -244,7 +270,7 @@ class TestAudit:
         ]
         assert audit_records, "PATCH must emit a feature_flag_toggled audit record"
         message = audit_records[-1].getMessage()
-        assert "motor_starting" in message
+        assert "optimal_power_flow" in message
         assert "old=False" in message
         assert "new=True" in message
 
@@ -277,6 +303,7 @@ class TestPrecedence:
             headers=auth_headers,
         )
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("ENVIRONMENT", "production")
         resp = client.get("/api/v1/feature-flags/optimal_power_flow", headers=auth_headers)
         data = resp.json()["data"]
         assert data["enabled"] is True
@@ -291,6 +318,7 @@ class TestPrecedence:
             headers=auth_headers,
         )
         monkeypatch.setenv("ENV", "production")
+        monkeypatch.setenv("ENVIRONMENT", "production")
         resp = client.get("/api/v1/feature-flags/optimal_power_flow", headers=auth_headers)
         data = resp.json()["data"]
         assert data["enabled"] is False

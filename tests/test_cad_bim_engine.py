@@ -176,7 +176,9 @@ def test_zero_leak_branding():
             content = path.read_text(encoding="utf-8", errors="ignore").lower()
             assert forbidden not in content, f"Zero-Leak violation in file {path}"
         elif path.is_dir():
-            for root, _, files in os.walk(path):
+            for root, dirs, files in os.walk(path):
+                # Exclude ephemeral build artifact dirs (e.g., MSBuild bin/obj)
+                dirs[:] = [d for d in dirs if d not in ("bin", "obj", "__pycache__")]
                 for f in files:
                     if f.endswith((".py", ".tsx", ".ts", ".json", ".md")):
                         fp = Path(root) / f

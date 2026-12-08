@@ -71,8 +71,75 @@ def test_scada_rejected_when_empty_parameters(scada_system):
     assert exc_info.value.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
 
 
-def test_scada_rejected_when_system_missing():
+def _enable_scada_pilot(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    """Enable SCADA pilot execution under test-isolated feature flag and dual-control pilot entitlement store."""
+    import uuid
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from api.approvals import PendingAction, compute_args_hash
+    from services.pilot_entitlements import PilotEntitlementStore
+    from services.study_service import _run_async
+
+    monkeypatch.setattr(
+        "api.feature_flags.is_strict_feature_enabled",
+        lambda key, default=False, **kwargs: key == "scada",
+    )
+    store = PilotEntitlementStore(persistence_path=tmp_path / "scada_grants.db")
+    grant_exp = datetime.now(UTC) + timedelta(hours=1)
+    appr_id = f"appr_{uuid.uuid4().hex[:12]}"
+    action_args = {
+        "purpose": "pilot_entitlement_grant",
+        "capability_id": "scada",
+        "target_user_id": "test-scada-user",
+        "expires_at": grant_exp.isoformat(),
+    }
+
+    async def _seed_approved_grant_request() -> None:
+        async with store._get_session() as session:
+            async with session.begin():
+                await session.merge(
+                    PendingAction(
+                        id=appr_id,
+                        tenant_id="tenant-scada-test",
+                        session_id="sess_scada_acceptance",
+                        tool="pilot_entitlement_grant",
+                        args=action_args,
+                        args_hash=compute_args_hash(action_args),
+                        risk_class="critical",
+                        status="approved",
+                        expires_at=grant_exp,
+                        requested_by_user_id="engineer-scada-maker",
+                        requested_by_role="engineer",
+                        decided_by_user_id="admin-scada-checker",
+                        decided_by_role="admin",
+                    )
+                )
+
+    _run_async(_seed_approved_grant_request())
+    store.issue_grant(
+        admin_user=SimpleNamespace(role="admin", user_id="admin-scada-test"),
+        user_id="test-scada-user",
+        tenant_id="tenant-scada-test",
+        capability_id="scada",
+        expires_at=grant_exp,
+        approval_ref=appr_id,
+    )
+    monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
+    return SimpleNamespace(
+        capability_id="scada",
+        user_id="test-scada-user",
+        tenant_id="tenant-scada-test",
+        user_role="lead_engineer",
+        is_public_ingress=False,
+        approval_verified=True,
+        approval_id=appr_id,
+    )
+
+
+def test_scada_rejected_when_system_missing(monkeypatch, tmp_path):
     """Fail-Closed Test 3: Missing system model must raise ValueError."""
+    ctx = _enable_scada_pilot(monkeypatch, tmp_path)
     executor = StudyExecutor(cache=None)
     params = {
         "analysis_type": "connect",
@@ -80,14 +147,14 @@ def test_scada_rejected_when_system_missing():
     }
 
     with pytest.raises(ValueError) as exc_info:
-        executor._dispatch("scada", None, params)
+        executor._dispatch("scada", None, params, execution_context=ctx)
 
     assert "requires a 'system'" in str(exc_info.value)
 
 
-def test_scada_positive_execution_connect(scada_system, monkeypatch):
+def test_scada_positive_execution_connect(scada_system, monkeypatch, tmp_path):
     """Positive Test 1: With flag enabled, executes IEC 61850 SCADA connection protocol."""
-    monkeypatch.setenv("FEATURE_FLAG_SCADA", "true")
+    ctx = _enable_scada_pilot(monkeypatch, tmp_path)
     executor = StudyExecutor(cache=None)
 
     params = {
@@ -97,7 +164,7 @@ def test_scada_positive_execution_connect(scada_system, monkeypatch):
         "scada_protocol": "IEC61850",
     }
 
-    raw = executor._dispatch("scada", scada_system, params)
+    raw = executor._dispatch("scada", scada_system, params, execution_context=ctx)
 
     assert "connection" in raw
     conn = raw["connection"]
@@ -110,9 +177,9 @@ def test_scada_positive_execution_connect(scada_system, monkeypatch):
     assert provenance.get("handler") == "agents.scada_agent.SCADAAgent"
 
 
-def test_scada_positive_execution_iec61850_model(scada_system, monkeypatch):
+def test_scada_positive_execution_iec61850_model(scada_system, monkeypatch, tmp_path):
     """Positive Test 2: With flag enabled, retrieves IEC 61850 logical node data model."""
-    monkeypatch.setenv("FEATURE_FLAG_SCADA", "true")
+    ctx = _enable_scada_pilot(monkeypatch, tmp_path)
     executor = StudyExecutor(cache=None)
 
     params = {
@@ -120,7 +187,7 @@ def test_scada_positive_execution_iec61850_model(scada_system, monkeypatch):
         "logical_device": "LD0",
     }
 
-    raw = executor._dispatch("scada", scada_system, params)
+    raw = executor._dispatch("scada", scada_system, params, execution_context=ctx)
 
     assert "iec61850_model" in raw
     model = raw["iec61850_model"]

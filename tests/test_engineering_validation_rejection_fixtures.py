@@ -285,29 +285,44 @@ def test_cable_sizing_falsification_fixtures():
 
 
 def test_earth_grid_falsification_fixtures():
-    # 1. Mesh voltage exceeds allowable touch voltage
+    # 1. Mesh voltage exceeds allowable touch voltage (with all 5 IEEE 80 safety parameters present)
     res = validate_engineering_output("earth_grid", {
-        "mesh_voltage": {"mesh_voltage_v": 750.0, "allowable_touch_voltage_v": 600.0}
+        "mesh_voltage": {"E_mesh_V": 750.0},
+        "touch_voltage": {"E_touch_perimeter_V": 500.0},
+        "step_voltage": {"E_step_V": 400.0},
+        "allowable_limits": {
+            "E_touch_allowable_V": 600.0,
+            "E_step_allowable_V": 2000.0,
+        },
     })
     assert res["valid"] is False
-    assert "criteria failure" in res["reason"]
+    assert "exceeds allowable touch voltage" in res["reason"]
+    assert res["validation_category"] == "REJECTED_SAFETY_VIOLATION"
 
-    # 2. Missing required allowable touch criteria when case requires it
+    # 2. Missing required allowable touch criteria fails closed on incomplete IEEE 80 parameters
     res = validate_engineering_output("earth_grid", {
         "mesh_voltage": {"mesh_voltage_v": 450.0},
         "requires_safety_criteria": True,
     })
     assert res["valid"] is False
-    assert "Missing required allowable touch voltage criteria" in res["reason"]
+    assert "Missing required safety parameter(s)" in res["reason"]
+    assert "E_touch_allowable_V" in res["reason"]
 
-    # 3. Valid earth grid mesh voltage <= allowable touch voltage is an invariant check
+    # 3. Valid earth grid mesh/touch/step voltages within limits verify safety invariants
     res = validate_engineering_output("earth_grid", {
-        "mesh_voltage": {"mesh_voltage_v": 450.0, "allowable_touch_voltage_v": 600.0}
+        "mesh_voltage": {"E_mesh_V": 450.0},
+        "touch_voltage": {"E_touch_perimeter_V": 480.0},
+        "step_voltage": {"E_step_V": 400.0},
+        "allowable_limits": {
+            "E_touch_allowable_V": 600.0,
+            "E_step_allowable_V": 2000.0,
+        },
     })
     assert res["valid"] is True
     assert res["evidence_category"] == "ENGINEERING_INVARIANTS_PASS"
     assert res["evidence_category"] != "REFERENCE_BENCHMARK_MATCH"
-    assert res["compliance"] == "IEEE 80-2013"
+    assert res["safety_status"] == "SAFETY_LIMITS_CHECK_PASSED"
+    assert res["compliance"] == "SAFETY_LIMITS_CHECK_PASSED"
 
 
 def test_renewable_integration_falsification_fixtures():

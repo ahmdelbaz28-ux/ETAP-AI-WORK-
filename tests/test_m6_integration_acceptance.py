@@ -244,26 +244,28 @@ class TestM6ReachabilityAndRegistry:
 
     def test_all_20_study_dispatch_entries_reachability(self, built_system):
         executor = StudyExecutor(cache=None)
-        executed_count = 0
-        specialized_unavailable_count = 0
+        executed_studies: set[str] = set()
+        unavailable_studies: set[str] = set()
 
         for study_type in STUDY_DISPATCH:
             params = DEFAULT_PARAMS.get(study_type, {})
             try:
                 res = executor._dispatch(study_type, built_system, params)
                 assert isinstance(res, dict)
-                executed_count += 1
+                executed_studies.add(study_type)
             except SpecializedExecutionUnavailableError as exc:
                 assert exc.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
                 assert exc.study_type == study_type
                 assert isinstance(exc, ValueError)
-                specialized_unavailable_count += 1
+                unavailable_studies.add(study_type)
             except Exception as exc:
                 pytest.fail(f"Study '{study_type}' dispatch raised unexpected exception: {exc}")
 
-        assert executed_count + specialized_unavailable_count == 20
-        assert executed_count >= 6
-        assert specialized_unavailable_count <= 14
+        assert len(executed_studies) + len(unavailable_studies) == 20
+        # Production-ungated baseline (arc_flash & etap_gui fail closed as PILOT without grant/flag)
+        expected_ungated = {"load_flow", "short_circuit", "protection_coordination", "etap_expert"}
+        assert executed_studies == expected_ungated
+        assert {"arc_flash", "etap_gui"}.issubset(unavailable_studies)
 
     @pytest.mark.parametrize(
         "study_type",

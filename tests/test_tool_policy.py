@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from api.tool_policy import (
     ENGINEERING_PARAMS,
+    TOOL_ALIASES,
     TOOL_DENIED_IN_AGENT_EXEC,
     TOOL_POLICIES,
     UNSOURCED_ENGINEERING_VALUE,
@@ -27,13 +28,23 @@ from api.tool_policy import (
 
 
 class TestClassification:
-    def test_read_tool_auto_approved(self):
-        result = evaluate_tool_policy("weather-tool", args={}, auto_approve_enabled=False)
+    def test_read_tool_auto_approved(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
+        result = evaluate_tool_policy("test-read-probe", args={}, auto_approve_enabled=False)
         assert result["decision"] == "auto_approved"
 
-    def test_read_tool_auto_approved_via_alias(self):
-        # Actual Mastra id for weather-tool.ts is 'weather'.
-        result = evaluate_tool_policy("weather", args={}, auto_approve_enabled=False)
+    def test_read_tool_auto_approved_via_alias(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
+        monkeypatch.setitem(TOOL_ALIASES, "test-read-alias", "test-read-probe")
+        result = evaluate_tool_policy("test-read-alias", args={}, auto_approve_enabled=False)
         assert result["decision"] == "auto_approved"
 
     def test_mutating_auto_approved_when_enabled(self):
@@ -115,16 +126,26 @@ class TestEngineeringSource:
     def _valid_sourced(self, kind: str) -> dict:
         return {"protection_curve": 0.14, "source": {"kind": kind}}
 
-    def test_engineering_without_source_rejected(self):
+    def test_engineering_without_source_rejected(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
         result = evaluate_tool_policy(
-            "weather-tool", args={"protection_curve": 0.14}, auto_approve_enabled=False
+            "test-read-probe", args={"protection_curve": 0.14}, auto_approve_enabled=False
         )
         assert result["decision"] == "rejected"
         assert result["reason"] == UNSOURCED_ENGINEERING_VALUE
 
-    def test_engineering_with_valid_source_passes_on_read(self):
+    def test_engineering_with_valid_source_passes_on_read(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
         args = self._valid_sourced("user_input")
-        result = evaluate_tool_policy("weather-tool", args=args, auto_approve_enabled=False)
+        result = evaluate_tool_policy("test-read-probe", args=args, auto_approve_enabled=False)
         assert result["decision"] == "auto_approved"
 
     def test_engineering_with_valid_source_passes_on_mutating(self):
@@ -132,9 +153,14 @@ class TestEngineeringSource:
         result = evaluate_tool_policy("run_python", args=args, auto_approve_enabled=False)
         assert result["decision"] == "pending"
 
-    def test_invalid_source_kind_rejected(self):
+    def test_invalid_source_kind_rejected(self, monkeypatch):
+        monkeypatch.setitem(
+            TOOL_POLICIES,
+            "test-read-probe",
+            {"classification": "read", "deny_in_agent_exec": False},
+        )
         args = {"protection_curve": 0.14, "source": {"kind": "guessed"}}
-        result = evaluate_tool_policy("weather-tool", args=args, auto_approve_enabled=False)
+        result = evaluate_tool_policy("test-read-probe", args=args, auto_approve_enabled=False)
         assert result["decision"] == "rejected"
         assert result["reason"] == UNSOURCED_ENGINEERING_VALUE
 

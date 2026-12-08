@@ -122,8 +122,8 @@ run_k6() {
     k6 run \
         k6-load-test.js \
         --env BASE_URL="${BASE_URL}" \
-        --env K6_VUS="${K6_VUS_VAL}" \
-        --env K6_DURATION="${K6_DURATION_VAL}" \
+        --env SMOKE_VUS="${K6_VUS_VAL}" \
+        --env SMOKE_DURATION="${K6_DURATION_VAL}" \
         --out json="${k6_results}/results.json" \
         --summary-output="${k6_results}/summary.json" \
         2>&1 | tee "${k6_results}/console.log" || {

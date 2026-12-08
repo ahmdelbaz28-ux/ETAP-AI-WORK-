@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from api.feature_flags import (
     DEFAULT_FEATURE_FLAGS,
+    GATED_CAPABILITY_KEYS,
     _db_path,
     _load_flags,
     _save_flags,
@@ -85,10 +86,32 @@ def client(temp_db: Path, api_key: str) -> TestClient:
     # blocked api.rbac module and falls back to get_api_key.
     import importlib
 
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     import api.feature_flags as ff
     from api.dependencies import CurrentUser, get_current_user_from_header
 
+    importlib.reload(ff)
+    flags_engine = create_async_engine(f"sqlite+aiosqlite:///{temp_db.parent / 'flags_unit.db'}")
+    session_factory = async_sessionmaker(flags_engine, expire_on_commit=False, class_=AsyncSession)
+    initialized = False
+
+    async def _override_get_db():
+        nonlocal initialized
+        if not initialized:
+            async with flags_engine.begin() as conn:
+                await conn.run_sync(lambda c: ff.FeatureFlagRecord.__table__.create(c, checkfirst=True))
+            initialized = True
+        async with session_factory() as session:
+            try:
+                yield session
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                raise
+
     app = FastAPI()
+    app.dependency_overrides[ff.get_db] = _override_get_db
     app.dependency_overrides[get_current_user_from_header] = lambda: CurrentUser(
         user_id="test-admin",
         username="admin",
@@ -96,7 +119,12 @@ def client(temp_db: Path, api_key: str) -> TestClient:
         role="admin",
     )
     app.include_router(ff.router)
-    return TestClient(app)
+    try:
+        yield TestClient(app)
+    finally:
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+        ff._RUNTIME_FLAGS_SNAPSHOT.clear()
+        flags_engine.sync_engine.dispose()
 
 
 @pytest.fixture
@@ -107,9 +135,17 @@ def auth_headers(api_key: str) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def _clear_env(monkeypatch: pytest.MonkeyPatch):
-    """Ensure ENV/APP_ENV are unset by default for predictable test behaviour."""
+    """Ensure ENVIRONMENT/ENV/APP_ENV, FEATURE_FLAG_* overrides, and DB flag snapshot are reset per test."""
+    import api.feature_flags as ff
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.delenv("ENV", raising=False)
     monkeypatch.delenv("APP_ENV", raising=False)
+    for key in list(os.environ):
+        if key.startswith("FEATURE_FLAG_"):
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+    monkeypatch.setattr(ff, "_RUNTIME_FLAGS_SNAPSHOT", {})
 
 
 # ---------------------------------------------------------------------------
@@ -171,21 +207,32 @@ class TestListFeatureFlags:
         monkeypatch.setenv("ENV", "development")
         resp = client.get("/api/v1/feature-flags", headers=auth_headers)
         for flag in resp.json()["data"]:
-            assert flag["effective_enabled"] is True, (
-                f"Dev env should force effective_enabled=True for {flag['key']}"
-            )
+            if flag["key"] in GATED_CAPABILITY_KEYS:
+                assert flag["effective_enabled"] is False, (
+                    f"Gated capability {flag['key']} must stay False even in dev"
+                )
+            else:
+                assert flag["effective_enabled"] is True, (
+                    f"Dev env should force effective_enabled=True for {flag['key']}"
+                )
 
     def test_prod_env_respects_disabled_state(
         self, client: TestClient, monkeypatch, auth_headers: dict
     ):
+        import api.feature_flags as ff
+
         monkeypatch.setenv("ENV", "production")
         resp = client.get("/api/v1/feature-flags", headers=auth_headers)
         for flag in resp.json()["data"]:
-            if flag["key"] in ("production_hardening", "chat_first_ui"):
-                # GA hardening and chat_first_ui flags default to enabled in production
-                assert flag["effective_enabled"] is True
-            else:
-                assert flag["effective_enabled"] is False
+            expected = (
+                bool(DEFAULT_FEATURE_FLAGS.get(flag["key"], {}).get("enabled", False))
+                and flag["key"] not in GATED_CAPABILITY_KEYS
+            )
+            assert flag["effective_enabled"] is expected, f"Mismatch for {flag['key']}"
+
+        # Also verify fail-closed guard when DB snapshot is uninitialized in production
+        monkeypatch.setattr(ff, "_FLAGS_INITIALIZED_FROM_DB", False)
+        assert ff.is_strict_feature_enabled("harmonic_analysis", default=True) is False
 
 
 # ---------------------------------------------------------------------------
@@ -195,10 +242,10 @@ class TestListFeatureFlags:
 
 class TestGetSingleFlag:
     def test_returns_single_flag(self, client: TestClient, auth_headers: dict):
-        resp = client.get("/api/v1/feature-flags/harmonic_analysis", headers=auth_headers)
+        resp = client.get("/api/v1/feature-flags/transient_stability", headers=auth_headers)
         assert resp.status_code == 200
         data = resp.json()["data"]
-        assert data["key"] == "harmonic_analysis"
+        assert data["key"] == "transient_stability"
         assert data["status"] == "beta"
 
     def test_unknown_flag_returns_404(self, client: TestClient, auth_headers: dict):
@@ -213,9 +260,9 @@ class TestGetSingleFlag:
 
 class TestPatchFeatureFlag:
     def test_toggle_persists_to_disk(self, client: TestClient, temp_db: Path, auth_headers: dict):
-        # Initially disabled (default)
+        # Initially disabled (default for beta flag transient_stability)
         resp = client.patch(
-            "/api/v1/feature-flags/harmonic_analysis",
+            "/api/v1/feature-flags/transient_stability",
             json={"enabled": True},
             headers=auth_headers,
         )
@@ -227,7 +274,7 @@ class TestPatchFeatureFlag:
         # File on disk should now reflect the new state
         assert temp_db.exists(), "PATCH did not persist to disk"
         saved = json.loads(temp_db.read_text())
-        assert saved["harmonic_analysis"]["enabled"] is True
+        assert saved["transient_stability"]["enabled"] is True
 
     def test_toggle_survives_reload(self, client: TestClient, temp_db: Path, auth_headers: dict):
         # Toggle ON
@@ -339,12 +386,12 @@ class TestHelpers:
         # Even an unknown flag is True in dev
         assert is_feature_enabled("unknown_thing") is True
 
-    def test_is_feature_enabled_prod_unknown_flag_is_true(self, monkeypatch):
-        # Unknown flags default to enabled (fail-open for non-flagged studies)
+    def test_is_feature_enabled_prod_unknown_flag_fails_closed(self, monkeypatch):
+        # Production fails closed on unknown / unseeded flags
         monkeypatch.setenv("ENV", "production")
         from api.feature_flags import is_feature_enabled
 
-        assert is_feature_enabled("not_in_dict") is True
+        assert is_feature_enabled("not_in_dict") is False
 
     def test_get_disabled_studies_dev_returns_empty(self, monkeypatch):
         monkeypatch.setenv("ENV", "test")
@@ -354,10 +401,10 @@ class TestHelpers:
 
     def test_save_and_load_round_trip(self, temp_db: Path):
         flags = _load_flags()
-        flags["harmonic_analysis"]["enabled"] = True
+        flags["transient_stability"]["enabled"] = True
         _save_flags(flags)
         reloaded = _load_flags()
-        assert reloaded["harmonic_analysis"]["enabled"] is True
+        assert reloaded["transient_stability"]["enabled"] is True
 
     def test_load_flags_handles_missing_file(self, tmp_path: Path, monkeypatch):
         # Point at a non-existent file — should fall back to defaults

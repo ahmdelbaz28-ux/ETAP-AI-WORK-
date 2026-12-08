@@ -371,6 +371,21 @@ def _validate_environment() -> None:
         logger.warning("env_validation: %s", w)
 
 
+def _should_seed_rbac_at_startup() -> bool:
+    """Return True if startup may run idempotent RBAC seeding cleanly.
+
+    In strict production environments (excluding staging), startup RBAC database
+    writes fail closed unless ``AGENT_ALLOW_PROD_SEED=1`` is explicitly set,
+    matching the operator guard in ``scripts/rollback_rbac_seed.py`` and
+    ``scripts/backfill_user_roles.py``.
+    """
+    from api.environment import is_strict_production_environment
+
+    if is_strict_production_environment():
+        return os.environ.get("AGENT_ALLOW_PROD_SEED", "").strip() == "1"
+    return True
+
+
 @asynccontextmanager
 async def lifespan(_app: Any) -> AsyncIterator[None]:
     """
@@ -396,16 +411,23 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
     await rehydrate_kill_switches_from_durable_store()
 
     # M4-B: Seed default RBAC roles and permissions idempotently at startup
-    try:
-        from api.database import async_session
-        from scripts.seed_rbac import ensure_default_rbac
+    # Fail closed in strict production unless explicitly authorized via AGENT_ALLOW_PROD_SEED=1.
+    if _should_seed_rbac_at_startup():
+        try:
+            from api.database import async_session
+            from scripts.seed_rbac import ensure_default_rbac
 
-        async with async_session() as rbac_session:
-            async with rbac_session.begin():
-                await ensure_default_rbac(rbac_session)
-        logger.info("[RBAC Seed] OK (idempotent)")
-    except Exception as rbac_err:
-        logger.warning("RBAC idempotent seed skipped during startup: %s", rbac_err)
+            async with async_session() as rbac_session:
+                async with rbac_session.begin():
+                    await ensure_default_rbac(rbac_session)
+            logger.info("[RBAC Seed] OK (idempotent)")
+        except Exception as rbac_err:
+            logger.warning("RBAC idempotent seed skipped during startup: %s", rbac_err)
+    else:
+        logger.info(
+            "[RBAC Seed] Skipped at startup in strict production environment "
+            "(requires explicit AGENT_ALLOW_PROD_SEED=1)."
+        )
 
     # Initialize cache
     global _study_cache

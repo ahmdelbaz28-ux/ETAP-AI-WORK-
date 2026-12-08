@@ -74,7 +74,9 @@ def hf_client(monkeypatch):
     import api.dependencies as _deps
 
     monkeypatch.setattr(_deps, "JWT_SECRET_KEY", "test-jwt-secret-key-minimum-32-characters-long")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-jwt-secret-key-minimum-32-characters-long")
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-hf-secret-key-12345")
     from fastapi.testclient import TestClient
 
@@ -111,6 +113,10 @@ class TestPublicEndpoints:
         resp = hf_client.get("/")
         assert resp.status_code == 200, f"/ should be public, got {resp.status_code}"
 
+    def test_agents_catalog_no_auth(self, hf_client):
+        resp = hf_client.get("/api/v1/agents")
+        assert resp.status_code == 200, f"GET /api/v1/agents catalog should be public, got {resp.status_code}"
+
 
 # ─── Protected endpoints (should return 401 without auth) ────────────────────
 
@@ -131,7 +137,8 @@ class TestProtectedEndpoints:
             ("GET", "/api/v1/knowledge", None),
             ("GET", "/api/v1/ml/capabilities", None),
             ("GET", "/api/v1/settings/keys", None),
-            ("GET", "/api/v1/agents", None),
+            ("GET", "/api/v1/agents/health", None),
+            ("POST", "/api/v1/agents/etap-expert/chat", {"message": "hello"}),
         ],
     )
     def test_endpoint_requires_auth(self, hf_client, method, path, body):

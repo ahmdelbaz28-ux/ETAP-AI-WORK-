@@ -27,11 +27,15 @@ import pytest
 @pytest.fixture(autouse=True)
 def _keep_auth_enabled(monkeypatch):
     """Force auth to stay enabled for tests in this module."""
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-api-key-for-auth-tests")
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("AUTH_RETURN_RESET_TOKEN", "true")
     monkeypatch.setenv("ENGINEERING_SERVICE_CACHE_DISABLED", "true")
+    monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
     # Patch the module-level API_KEY in dependencies (read at import time)
     import api.dependencies as deps
 
@@ -102,31 +106,35 @@ class TestAuthActuallyWorks:
     def test_protected_endpoint_with_api_key_and_jwt_returns_200(
         self, auth_client, registered_user_token
     ):
-        """GET /api/v1/assets with valid API key + JWT should return 200.
-
-        The /assets endpoint requires BOTH:
-        - Depends(get_api_key) at router level (X-API-Key header)
-        - Depends(get_current_user_from_header) at function level (JWT)
-        This is by design — API key authenticates the client, JWT
-        identifies the user for ownership filtering.
-        """
+        """Allowlisted computational endpoint accepts API key + JWT (200); assets restricts API key (403)."""
         resp = auth_client.get(
-            "/api/v1/assets",
+            "/api/v1/agents/info",
             headers={
                 "X-API-Key": "test-api-key-for-auth-tests",
                 "Authorization": f"Bearer {registered_user_token}",
             },
         )
         assert resp.status_code == 200, (
-            f"Expected 200 with API key + JWT, got {resp.status_code}: {resp.text}"
+            f"Expected 200 on allowlisted route with API key + JWT, got {resp.status_code}: {resp.text}"
         )
 
-    def test_protected_endpoint_with_jwt_returns_200(self, auth_client, registered_user_token):
-        """GET /api/v1/assets with valid JWT + API key should return 200."""
-        resp = auth_client.get(
+        # ABAC P0 intentionally restricts engineering API keys on /api/v1/assets (human auth required)
+        restricted = auth_client.get(
             "/api/v1/assets",
             headers={
                 "X-API-Key": "test-api-key-for-auth-tests",
+                "Authorization": f"Bearer {registered_user_token}",
+            },
+        )
+        assert restricted.status_code == 403, (
+            f"Expected 403 API_KEY_ACCESS_RESTRICTED on /assets with API key, got {restricted.status_code}"
+        )
+
+    def test_protected_endpoint_with_jwt_returns_200(self, auth_client, registered_user_token):
+        """GET /api/v1/assets with valid human JWT (no API key) should return 200."""
+        resp = auth_client.get(
+            "/api/v1/assets",
+            headers={
                 "Authorization": f"Bearer {registered_user_token}",
             },
         )
@@ -164,35 +172,46 @@ class TestAuthActuallyWorks:
         )
         assert resp.status_code == 200, f"AI/ML endpoint returned {resp.status_code} with API key"
 
-    def test_scada_endpoints_require_auth(self, auth_client):
-        """GET /api/v1/scada/live should require auth (API key).
+    def test_scada_endpoints_require_auth(self, auth_client, tmp_path):
+        """GET /api/v1/scada/live must reject unauthenticated callers with HTTP 401.
 
-        KNOWN LIMITATION: This test may fail because FastAPI resolves
-        router-level dependencies=[Depends(get_api_key)] at ROUTE
-        REGISTRATION time (when the app is imported). If the app was
-        imported with AUTH_DISABLED=true (by conftest), the dependency
-        is already resolved to return "" (skip auth). monkeypatch
-        cannot override this because the dependency is already bound.
-
-        The fix is to move auth from router-level to function-level
-        (add Depends(get_api_key) to each endpoint function signature).
-        This is a P2 refactoring task.
-
-        For now, we skip this test if the SCADA endpoint returns 200
-        without auth — the underlying code IS correct (the router has
-        dependencies=[Depends(get_api_key)]), but FastAPI's dependency
-        resolution timing prevents testing it with monkeypatch.
+        If api.routes was already imported in-process with AUTH_DISABLED=true,
+        spawn a fresh Python process with auth enabled to verify real enforcement
+        at startup rather than skipping.
         """
         resp = auth_client.get("/api/v1/scada/live")
-        if resp.status_code == 200:
-            pytest.skip(
-                "FastAPI resolved router-level dependency at import time "
-                "with AUTH_DISABLED=true. The scada router HAS "
-                "dependencies=[Depends(get_api_key)] in the code, but "
-                "the dependency was already resolved to skip auth. "
-                "Fix: move auth to function-level in a P2 refactoring."
-            )
-        assert resp.status_code == 401, f"SCADA endpoint returned {resp.status_code} without auth"
+        if resp.status_code == 401:
+            return
+
+        import subprocess
+
+        env = os.environ.copy()
+        env.update(
+            {
+                "ENVIRONMENT": "development",
+                "ENV": "development",
+                "APP_ENV": "development",
+                "ENGINEERING_SERVICE_AUTH_DISABLED": "false",
+                "AUTH_DISABLED": "false",
+                "ENGINEERING_SERVICE_API_KEY": "test-api-key-for-auth-tests",
+                "DATABASE_URL": f"sqlite+aiosqlite:///{(tmp_path / 'scada_auth.db').as_posix()}",
+            }
+        )
+        script = (
+            "from fastapi.testclient import TestClient\n"
+            "from api.routes import app\n"
+            "with TestClient(app) as tc:\n"
+            "    r = tc.get('/api/v1/scada/live')\n"
+            "    assert r.status_code == 401, f'Expected 401 without auth, got {r.status_code}'\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, f"Subprocess SCADA auth check failed: {proc.stderr}\n{proc.stdout}"
 
     def test_register_rejects_role_field(self, auth_client):
         """POST /register with role field must prevent privilege escalation (S-02 / CR-NEW-01)."""
