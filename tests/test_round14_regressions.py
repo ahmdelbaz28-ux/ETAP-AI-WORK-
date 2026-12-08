@@ -201,10 +201,17 @@ class TestRound14Regressions:
 
     def test_clean_environment_feature_flags_fail_closed(self):
         """All non-GA registry flags must be disabled (fail-closed)."""
-        ga_flags = {"production_hardening", "chat_first_ui"}
+        ga_flags = {
+            "production_hardening",
+            "chat_first_ui",
+            "harmonic_analysis",
+            "motor_starting",
+            "cable_sizing",
+        }
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
             if key in ga_flags:
                 assert cfg.get("enabled") is True
+                assert cfg.get("status") == "ga"
             else:
                 assert cfg.get("enabled") is False, f"Flag '{key}' must default to False (fail-closed)"
                 assert cfg.get("rollout_percentage") == 0, f"Flag '{key}' rollout_percentage must be 0"
