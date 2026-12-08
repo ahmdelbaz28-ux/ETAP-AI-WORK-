@@ -106,8 +106,9 @@ def test_task_ownership_direct_enforcement():
         )
 
 
-def test_async_run_study_owner_create_and_read(client, app):
+def test_async_run_study_owner_create_and_read(client, app, monkeypatch):
     """Test authenticated user creates async task and reads status."""
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     mock_user = CurrentUser(
         user_id="user_engineer_1",
         username="engineer1",
@@ -120,9 +121,6 @@ def test_async_run_study_owner_create_and_read(client, app):
     app.dependency_overrides[get_api_key] = lambda: "valid_key"
     app.dependency_overrides[get_optional_current_user_from_header] = lambda: mock_user
 
-    mock_celery_task = MagicMock()
-    mock_celery_task.id = "task_celery_777"
-
     mock_async_result = MagicMock()
     mock_async_result.status = "SUCCESS"
     mock_async_result.ready.return_value = True
@@ -131,7 +129,7 @@ def test_async_run_study_owner_create_and_read(client, app):
 
     with patch("api.studies.get_celery_components") as mock_get_celery:
         mock_enqueue = MagicMock()
-        mock_enqueue.delay.return_value = mock_celery_task
+        mock_enqueue.apply_async.return_value = MagicMock()
         mock_get_celery.return_value = (
             MagicMock(return_value=mock_async_result),
             mock_enqueue,
@@ -162,19 +160,22 @@ def test_async_run_study_owner_create_and_read(client, app):
         resp = client.post("/api/v1/studies/run_async", json=payload)
         assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert data["task_id"] == "task_celery_777"
+        task_id = data["task_id"]
+        assert isinstance(task_id, str) and len(task_id) > 0
         assert data["status"] == "accepted"
+        assert mock_enqueue.apply_async.call_count == 1
+        assert mock_enqueue.apply_async.call_args.kwargs["task_id"] == task_id
 
-        # Verify task ownership record was written
-        ownership = get_task_ownership("task_celery_777")
+        # Verify task ownership record was written for server-allocated task_id
+        ownership = get_task_ownership(task_id)
         assert ownership is not None
         assert ownership["user_id"] == "user_engineer_1"
         assert ownership["tenant_id"] == "tenant_industrial"
 
         # 2. Owner reads status -> 200
-        status_resp = client.get("/api/v1/studies/task_status/task_celery_777")
+        status_resp = client.get(f"/api/v1/studies/task_status/{task_id}")
         assert status_resp.status_code == 200
-        assert status_resp.json()["task_id"] == "task_celery_777"
+        assert status_resp.json()["task_id"] == task_id
         assert status_resp.json()["status"] == "SUCCESS"
 
     app.dependency_overrides.clear()
@@ -267,7 +268,8 @@ def test_async_task_celery_down_returns_503(client, app):
         }
         resp = client.post("/api/v1/studies/run_async", json=payload)
         assert resp.status_code == 503
-        assert "Celery is not available" in resp.json()["detail"]
+        assert "ASYNC_EXECUTION_UNAVAILABLE" in resp.json()["detail"]
+        assert "not available" in resp.json()["detail"].lower()
 
     app.dependency_overrides.clear()
 
@@ -282,9 +284,19 @@ def test_worker_task_failure_state():
         "errors": ["Divergence detected in iteration 50"],
     }
 
+    task_id = "worker-fail-task-001"
+    record_task_ownership(
+        task_id=task_id,
+        user_id="test_user",
+        tenant_id="test_tenant",
+        user_role="engineer",
+        study_type="load_flow",
+    )
+
     with patch("worker.tasks.current_task") as mock_ct, \
          patch("worker.tasks.execute_study_logic", return_value=mock_failed_result):
 
+        mock_ct.request.id = task_id
         study_data = {
             "study_type": "load_flow",
             "data": {
@@ -295,6 +307,7 @@ def test_worker_task_failure_state():
                     "generators": [{"generator_id": 1, "bus_id": 1, "mw": 10.0}],
                 },
             },
+            "task_id": task_id,
             "user_id": "test_user",
             "tenant_id": "test_tenant",
         }

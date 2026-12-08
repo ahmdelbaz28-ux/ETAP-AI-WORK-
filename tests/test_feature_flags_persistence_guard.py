@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import api.feature_flags as ff
+from api.database import get_db
 from api.dependencies import CurrentUser, get_current_user_from_header
 
 
@@ -59,9 +60,25 @@ def test_save_flags_raises_on_ioerror(tmp_path: Path, monkeypatch: pytest.Monkey
             ff._save_flags({"test_flag": {"enabled": True}})
 
 
-def test_update_feature_flag_fails_closed_on_persistence_error(client: TestClient):
-    """PUT/PATCH /api/v1/feature-flags/{key} must return HTTP 500 when saving fails."""
-    with patch.object(ff, "_save_flags", side_effect=RuntimeError("Disk failure")):
+def test_update_feature_flag_fails_closed_on_persistence_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    """PUT/PATCH /api/v1/feature-flags/{key} must return HTTP 500 when durable persistence fails."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
+
+    failing_session = MagicMock()
+    failing_session.execute = AsyncMock(
+        side_effect=RuntimeError("Simulated database persistence failure")
+    )
+    failing_session.rollback = AsyncMock()
+
+    async def _failing_get_db():
+        yield failing_session
+
+    client.app.dependency_overrides[get_db] = _failing_get_db
+    try:
         resp = client.put(
             "/api/v1/feature-flags/harmonic_analysis",
             json={"enabled": True},
@@ -70,3 +87,5 @@ def test_update_feature_flag_fails_closed_on_persistence_error(client: TestClien
         assert resp.status_code == 500
         data = resp.json()
         assert "Failed to persist feature flag update" in data["detail"]
+    finally:
+        client.app.dependency_overrides.pop(get_db, None)

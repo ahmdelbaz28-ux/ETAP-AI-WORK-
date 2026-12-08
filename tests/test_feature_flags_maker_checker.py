@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import concurrent.futures
+import asyncio
 import json
-import os
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 import api.feature_flags as ff
 from api.dependencies import CurrentUser, get_api_key, get_current_user_from_header
@@ -21,10 +21,12 @@ def ff_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_file.write_text(json.dumps(ff.DEFAULT_FEATURE_FLAGS), encoding="utf-8")
     monkeypatch.setenv("FEATURE_FLAGS_PATH", str(db_file))
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "secret-admin-key")
+    ff._async_flag_lock = None
 
     app = FastAPI()
     app.include_router(ff.router)
-    return app, db_file
+    yield app, db_file
+    ff._async_flag_lock = None
 
 
 def test_put_feature_flag_maker_checker_enforcement(ff_app):
@@ -72,10 +74,10 @@ def test_put_feature_flag_maker_checker_enforcement(ff_app):
     assert res_get.json()["enabled"] is True
 
 
-def test_concurrent_put_feature_flags(ff_app):
-    """Verify thread-safety and atomic updates under concurrent load."""
+@pytest.mark.asyncio
+async def test_concurrent_put_feature_flags(ff_app):
+    """Verify async lock safety and atomic updates under concurrent load."""
     app, db_file = ff_app
-    client = TestClient(app)
 
     app.dependency_overrides[get_api_key] = lambda: "secret-admin-key"
     app.dependency_overrides[get_current_user_from_header] = lambda: CurrentUser(
@@ -92,21 +94,19 @@ def test_concurrent_put_feature_flags(ff_app):
         "optimal_power_flow",
     ]
 
-    def toggle_flag(flag_name: str, enable: bool):
-        return client.put(
-            f"/api/v1/feature-flags/{flag_name}",
-            json={"enabled": enable},
-            headers={"X-API-Key": "secret-admin-key", "Authorization": "Bearer admin-token"},
-        )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async def toggle_flag(flag_name: str, enable: bool):
+            return await client.put(
+                f"/api/v1/feature-flags/{flag_name}",
+                json={"enabled": enable},
+                headers={"X-API-Key": "secret-admin-key", "Authorization": "Bearer admin-token"},
+            )
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
-        futures = []
-        for i in range(20):
-            flag = flags_to_toggle[i % len(flags_to_toggle)]
-            enable = i % 2 == 0
-            futures.append(executor.submit(toggle_flag, flag, enable))
-
-        responses = [f.result() for f in futures]
+        tasks = [
+            toggle_flag(flags_to_toggle[i % len(flags_to_toggle)], i % 2 == 0)
+            for i in range(20)
+        ]
+        responses = await asyncio.gather(*tasks)
 
     # Every concurrent PUT must return 200 with no race condition or corruption
     for r in responses:
