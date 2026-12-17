@@ -64,6 +64,7 @@ WORKDIR /app
 # so the runtime container user can read+execute them but CANNOT modify them.
 COPY --chown=root:root --chmod=go-w engineering_service.py ./
 COPY --chown=root:root --chmod=go-w compat.py ./
+COPY --chown=root:root --chmod=go-w VERSION ./
 COPY --chown=engsvc:engsvc api/ ./api/
 COPY --chown=engsvc:engsvc core/ ./core/
 COPY --chown=engsvc:engsvc services/ ./services/

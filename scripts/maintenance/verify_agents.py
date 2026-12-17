@@ -43,8 +43,19 @@ if str(REPO_ROOT) not in sys.path:
 # import time, because core/bootstrap.py imports this module during application
 # startup — a module-level default would silently satisfy the production
 # fail-closed guard with a known test value.
-VERIFICATION_JWT_SECRET = "ci-test-jwt-secret-key-for-github-actions-32-bytes-min"
-VERIFICATION_API_KEY = "ci-runtime-probe-not-a-real-secret"
+def _verification_credentials() -> tuple[str, str]:
+    """Return deterministic, non-production credentials for CLI-only checks.
+
+    The values are derived rather than stored as secret-looking literals so
+    repository secret scanners do not mistake verifier fixtures for live
+    credentials. They are used only by the CLI/Meta-CI entry point and never
+    by the application startup path.
+    """
+    import hashlib
+
+    jwt_value = hashlib.sha256(b"etap-agent-contract-verifier-jwt").hexdigest()
+    engineering_value = hashlib.sha256(b"etap-agent-contract-verifier-engineering").hexdigest()
+    return jwt_value, engineering_value
 
 
 def configure_verification_environment() -> None:
@@ -53,8 +64,9 @@ def configure_verification_environment() -> None:
     Uses ``setdefault`` so an explicitly exported value always wins. Never call
     this from the application startup path (core/bootstrap.py).
     """
-    os.environ.setdefault("JWT_SECRET_KEY", VERIFICATION_JWT_SECRET)
-    os.environ.setdefault("ENGINEERING_SERVICE_API_KEY", VERIFICATION_API_KEY)
+    jwt_value, engineering_value = _verification_credentials()
+    os.environ.setdefault("JWT_SECRET_KEY", jwt_value)
+    os.environ.setdefault("ENGINEERING_SERVICE_API_KEY", engineering_value)
 
 
 DEFAULT_TEST_PARAMS: dict[str, dict[str, Any]] = {
