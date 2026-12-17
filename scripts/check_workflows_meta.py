@@ -243,6 +243,10 @@ def main() -> int:
         _va_spec = _ilu_va.spec_from_file_location("verify_agents", _va_path)
         _va_module = _ilu_va.module_from_spec(_va_spec)  # type: ignore[arg-type]
         _va_spec.loader.exec_module(_va_module)  # type: ignore[union-attr]
+        # Standalone CI gate: configure a deterministic, non-production environment
+        # for the dynamic reflection path (never applied at module import time,
+        # so the application startup fail-closed guard stays intact).
+        _va_module.configure_verification_environment()
         va_success = _va_module.verify_agent_registry(fail_loudly=False)
         if not va_success:
             violations.append(

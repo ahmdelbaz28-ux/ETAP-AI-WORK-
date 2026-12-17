@@ -84,13 +84,22 @@ COPY --chown=user:user integrations/ /app/integrations/
 COPY --chown=user:user visualization/ /app/visualization/
 COPY --chown=user:user reporting/ /app/reporting/
 COPY --chown=user:user digital_twin/ /app/digital_twin/
+COPY --chown=user:user cad_bim/ /app/cad_bim/
+COPY --chown=user:user scada/ /app/scada/
+# context_fabric/ is imported lazily by api/context_engine.py
+# (context_fabric.fabric / context_fabric.providers). Without it the
+# context-retrieval endpoints fail at request time inside the image.
+COPY --chown=user:user context_fabric/ /app/context_fabric/
 COPY --chown=user:user security/ /app/security/
 COPY --chown=user:user gis_integration/ /app/gis_integration/
 COPY --chown=user:user adms_control/ /app/adms_control/
 COPY --chown=user:user ml/ /app/ml/
 COPY --chown=user:user copilot/ /app/copilot/
 COPY --chown=user:user data/ /app/data/
-COPY --chown=user:user VERSION DEPLOY_SHA* /app/
+# UI_BUILD_FINGERPRINT is required by api/health.py::ui_build_diagnostics
+# (the /api/v1/diagnostics/ui-build endpoint). Without it the endpoint
+# reports a null recorded fingerprint and always fails the sync check.
+COPY --chown=user:user VERSION UI_BUILD_FINGERPRINT DEPLOY_SHA* /app/
 COPY --chown=user:user config/ /app/config/
 COPY --chown=user:user alembic.ini /app/alembic.ini
 COPY --chown=user:user migrations/ /app/migrations/

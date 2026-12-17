@@ -224,7 +224,175 @@ jobs:
         if: always()
         run: docker rmi etap-${{ matrix.name }}:test 2>/dev/null
 
-  # ── 4. SECURITY: scan built images with Trivy ────────────────────────────
+  # ── 4. RUNTIME HEALTH: start each image and probe its real endpoints ────
+  # A successful `docker build` only proves the image assembles. It does NOT
+  # prove the service boots, that its dependencies import, or that the
+  # health/readiness endpoints answer. This job starts each built image with
+  # a deterministic local configuration and probes the documented endpoints.
+  runtime-health:
+    name: 🩺 Runtime Health Probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [hadolint, version-consistency, build-test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # HF Space images — app.py serves on 7860.
+          - name: 'hf-space-main'
+            dockerfile: 'Dockerfile'
+            port: 7860
+            probe_paths: '/healthz /readyz'
+          - name: 'hf-space-alt'
+            dockerfile: 'Dockerfile.hf'
+            port: 7860
+            probe_paths: '/healthz /readyz'
+          # Engineering service — api.routes:app serves on 8000.
+          - name: 'engineering-service'
+            dockerfile: 'Dockerfile.engineering-service'
+            port: 8000
+            probe_paths: '/health /ready'
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: 🧹 Free disk space on runner
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android 2>/dev/null || true
+
+      - name: 📁 Ensure ui-dist directory exists for Docker build context
+        run: mkdir -p ui-dist
+
+      - name: 🐳 Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4
+
+      - name: 🏗️ Build ${{ matrix.name }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: .
+          file: ./${{ matrix.dockerfile }}
+          push: false
+          tags: etap-${{ matrix.name }}:runtime
+          load: true
+          cache-from: type=gha
+
+      - name: 🩺 Start container and probe health endpoints
+        env:
+          # ── Deterministic, non-secret CI configuration ──────────────────
+          # These are throwaway values used only to let the container reach
+          # its health endpoints. They are NOT production credentials and are
+          # never written to a registry or an artifact.
+          ENVIRONMENT: testing
+          ALLOW_SQLITE_IN_PROD: 'true'
+          DATABASE_URL: sqlite+aiosqlite:////tmp/data/etap_runtime_probe.db
+          ENGINEERING_SERVICE_API_KEY: ci-runtime-probe-not-a-real-secret
+          HF_API_KEY: ci-runtime-probe-not-a-real-secret
+          JWT_SECRET_KEY: ci-runtime-probe-jwt-secret-key-not-production
+          ENCRYPTION_KEY: ci-runtime-probe-encryption-key-not-production
+          SESSION_SECRET: ci-runtime-probe-session-secret-not-production
+          FERNET_ENCRYPTION_KEY: ci-runtime-probe-fernet-key-not-production
+          # Master key for the encrypted provider key store (fail-closed when
+          # absent — services/api_key_store.py refuses to persist keys).
+          API_KEY_ENCRYPTION_KEY: ci-runtime-probe-api-key-master-not-production
+          # Log retention — keep the probe's logs short-lived and bounded.
+          R2_RETENTION_DAYS: '1'
+          R2_AUTO_PURGE_ENABLED: 'true'
+          DEPLOYMENT_TOPOLOGY: single_replica
+          REDIS_URL: ''
+          USE_ETAP: 'false'
+          PRIVACY_MODE: 'false'
+        run: |
+          set -euo pipefail
+          CONTAINER="etap-${{ matrix.name }}-runtime"
+          PORT="${{ matrix.port }}"
+          echo "── Starting $CONTAINER on port $PORT ──"
+
+          docker rm -f "$CONTAINER" 2>/dev/null || true
+
+          # The HF Space images use gunicorn as their ENTRYPOINT and run as
+          # UID 1000; the engineering service image uses tini + python. Both
+          # accept the env vars above.
+          docker run -d --name "$CONTAINER" \
+            -p "$PORT:$PORT" \
+            -e ENVIRONMENT \
+            -e ALLOW_SQLITE_IN_PROD \
+            -e DATABASE_URL \
+            -e ENGINEERING_SERVICE_API_KEY \
+            -e HF_API_KEY \
+            -e JWT_SECRET_KEY \
+            -e ENCRYPTION_KEY \
+            -e SESSION_SECRET \
+            -e FERNET_ENCRYPTION_KEY \
+            -e API_KEY_ENCRYPTION_KEY \
+            -e R2_RETENTION_DAYS \
+            -e R2_AUTO_PURGE_ENABLED \
+            -e DEPLOYMENT_TOPOLOGY \
+            -e REDIS_URL \
+            -e USE_ETAP \
+            -e PRIVACY_MODE \
+            "etap-${{ matrix.name }}:runtime"
+
+          # ── Wait for the port to accept connections (longer than the 30s
+          #    job default because the first boot imports the full app graph).
+          echo "── Waiting up to 180s for http://localhost:$PORT/ ──"
+          READY=0
+          for i in $(seq 1 180); do
+            if curl -fsS --max-time 5 "http://localhost:$PORT/" >/dev/null 2>&1 \
+               || curl -fsS --max-time 5 "http://localhost:$PORT/health" >/dev/null 2>&1 \
+               || curl -fsS --max-time 5 "http://localhost:$PORT/healthz" >/dev/null 2>&1; then
+              READY=1
+              echo "  ✅ container accepted connections after ${i}s"
+              break
+            fi
+            if ! docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true; then
+              echo "  ❌ container exited during startup"
+              docker logs "$CONTAINER" 2>&1 | tail -60
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "  ❌ container did not become reachable within 180s"
+            docker logs "$CONTAINER" 2>&1 | tail -60
+            exit 1
+          fi
+
+          # ── Probe every documented endpoint for this service ──────────────
+          FAILED=0
+          for PATHSPEC in ${{ matrix.probe_paths }}; do
+            URL="http://localhost:$PORT$PATHSPEC"
+            echo "── Probing $URL ──"
+            CODE=$(curl -s -o /tmp/probe_body.txt -w '%{http_code}' --max-time 20 "$URL" || echo "000")
+            BODY=$(head -c 400 /tmp/probe_body.txt 2>/dev/null || true)
+            echo "  HTTP $CODE — $BODY"
+            if [ "$CODE" = "000" ]; then
+              echo "  ❌ $PATHSPEC did not respond"
+              FAILED=1
+              continue
+            fi
+            # /ready* legitimately returns 503 when a dependency is degraded.
+            # Treat 503 as a FAILURE here — a probe must return a ready
+            # service, otherwise the deployment is not launch-ready.
+            case "$CODE" in
+              200|204) echo "  ✅ $PATHSPEC OK" ;;
+              503) echo "  ❌ $PATHSPEC reported NOT READY (503)"; FAILED=1 ;;
+              *)   echo "  ❌ $PATHSPEC returned unexpected HTTP $CODE"; FAILED=1 ;;
+            esac
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "── Container logs (tail) ──"
+            docker logs "$CONTAINER" 2>&1 | tail -80
+            exit 1
+          fi
+
+          echo "✅ All runtime health probes passed for ${{ matrix.name }}"
+
+      - name: 🧹 Clean up
+        if: always()
+        run: docker rm -f "etap-${{ matrix.name }}-runtime" 2>/dev/null || true
+
+  # ── 5. SECURITY: scan built images with Trivy ────────────────────────────
   security-scan:
     name: 🔒 Container Security Scan
     runs-on: ubuntu-latest
@@ -314,12 +482,12 @@ jobs:
         if: always()
         run: docker rmi etap-${{ matrix.name }}:scan 2>/dev/null
 
-  # ── 5. SUMMARY ───────────────────────────────────────────────────────────
+  # ── 6. SUMMARY ───────────────────────────────────────────────────────────
   summary:
     name: Docker Validation Summary
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [hadolint, version-consistency, build-test, security-scan]
+    needs: [hadolint, version-consistency, build-test, runtime-health, security-scan]
     if: always()
     steps:
       - name: Generate summary
@@ -332,6 +500,7 @@ jobs:
             echo "| Hadolint lint | ${{ needs.hadolint.result }} |"
             echo "| Version consistency | ${{ needs.version-consistency.result }} |"
             echo "| Build test | ${{ needs.build-test.result }} |"
+            echo "| Runtime health probes | ${{ needs.runtime-health.result }} |"
             echo "| Security scan | ${{ needs.security-scan.result }} |"
             echo ""
             echo "All Dockerfiles must use Python ${{ env.EXPECTED_PYTHON_VERSION }} (matches CI)."
@@ -342,7 +511,8 @@ jobs:
           needs.version-consistency.result == 'failure' ||
           needs.hadolint.result == 'failure' ||
           needs.build-test.result == 'failure' ||
+          needs.runtime-health.result == 'failure' ||
           needs.security-scan.result == 'failure'
         run: |
-          echo "❌ One or more Docker validation checks failed (hadolint, version, build, or security)"
+          echo "❌ One or more Docker validation checks failed (hadolint, version, build, runtime health, or security)"
           exit 1

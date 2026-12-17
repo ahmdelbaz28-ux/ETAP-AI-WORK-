@@ -100,6 +100,20 @@ COPY --chown=engsvc:engsvc skills/ ./skills/
 COPY --chown=engsvc:engsvc reporting/ ./reporting/
 COPY --chown=engsvc:engsvc prompts/ ./prompts/
 COPY --chown=engsvc:engsvc config/ ./config/
+# ── Packages imported by api.routes:app but previously missing ──────────────
+# Without these the container exits instantly with ModuleNotFoundError:
+#   integrations/     ← api/chat_stream.py   (integrations.provider_policy)
+#   cad_bim/          ← api/cad_bim_routes.py (cad_bim.autocad.*, cad_bim.cad_models)
+#   scada/            ← api/scada.py          (scada.control_executor, scada.interlock_engine)
+#   scada_protocols/  ← agents/scada_agent.py  (scada_protocols.iec61850.client)
+#   motor_starting/   ← motor_starting.engine / motor_starting.motor_models
+#   context_fabric/   ← api/context_engine.py  (context_fabric.fabric / .providers)
+COPY --chown=engsvc:engsvc integrations/ ./integrations/
+COPY --chown=engsvc:engsvc cad_bim/ ./cad_bim/
+COPY --chown=engsvc:engsvc scada/ ./scada/
+COPY --chown=engsvc:engsvc scada_protocols/ ./scada_protocols/
+COPY --chown=engsvc:engsvc motor_starting/ ./motor_starting/
+COPY --chown=engsvc:engsvc context_fabric/ ./context_fabric/
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

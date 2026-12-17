@@ -67,11 +67,18 @@ jobs:
             -q \
             -n auto \
             --timeout=60 \
-            --cov=. \
+            --cov \
             --cov-report=term-missing \
             --cov-fail-under=50 \
             --tb=short \
             --junitxml=test-results.xml
+        # NOTE: bare `--cov` (no `=<path>`) is deliberate. It makes the
+        # curated `[tool.coverage.run] source` list in pyproject.toml the
+        # single source of truth for what gets measured. The previous
+        # `--cov=.` overrode that list and measured the ENTIRE repository
+        # (tests/, scripts/, ui/, docs/, ...), which diluted the percentage
+        # against non-product code and made the 50% gate measure the wrong
+        # population. Do not reintroduce `--cov=.` here.
 
       - name: Upload test results
         if: always()
