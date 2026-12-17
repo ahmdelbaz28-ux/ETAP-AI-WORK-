@@ -230,9 +230,31 @@ class TestStagingDockerContract:
         assert "${DEPLOY_SHA:?DEPLOY_SHA must be set to a 40-char git commit SHA}" in raw_text
 
     def test_deploy_sha_file_is_valid_sha(self):
-        """DEPLOY_SHA file in repository must contain a 40-char hex commit SHA or be handled dynamically."""
+        """DEPLOY_SHA must be a valid 40-char hex commit SHA whenever it is materialized.
+
+        DEPLOY_SHA is a gitignored, pipeline-generated artifact: the CD
+        workflows write it into the staged payload
+        (``.github/workflows/cd.yml`` -> ``echo "$sha" > stage/DEPLOY_SHA``)
+        and it is never tracked in git (``.gitignore``: ``DEPLOY_SHA``).
+        It is therefore absent from a fresh checkout and from every CI
+        runner, so its absence must NOT fail the suite. When it IS present
+        it must still be a valid 40-char hex SHA, and the pipeline contract
+        that materializes it must still be in place.
+        """
+        from pathlib import Path
+
         sha_file = Path("DEPLOY_SHA")
-        assert sha_file.exists(), "DEPLOY_SHA file must exist"
+        if not sha_file.exists():
+            # Not materialized outside a deployment checkout — assert the
+            # pipeline contract that creates it instead of failing.
+            cd_yml = Path(".github/workflows/cd.yml")
+            assert cd_yml.exists(), "cd.yml must exist to materialize DEPLOY_SHA"
+            cd_content = cd_yml.read_text(encoding="utf-8")
+            assert "> stage/DEPLOY_SHA" in cd_content, (
+                "cd.yml must materialize DEPLOY_SHA into the staged payload"
+            )
+            return
+
         content = sha_file.read_text(encoding="utf-8").strip()
         assert content not in ("unspecified", "unknown", "")
         assert re.match(r"^[0-9a-fA-F]{40}$", content) is not None, f"Expected 40-char hex SHA, got: {content}"

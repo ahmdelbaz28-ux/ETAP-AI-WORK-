@@ -7,6 +7,13 @@ jobs:
   agent-contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Deterministic, non-production test credentials for the agent contract
+      # reflection gate. api.dependencies enforces a fail-closed JWT guard, so
+      # the registry import requires an explicit key; these values are test
+      # fixtures only and are never accepted in production.
+      JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+      ENGINEERING_SERVICE_API_KEY: ci-runtime-probe-not-a-real-secret
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
