@@ -115,6 +115,9 @@ COPY --chown=engsvc:engsvc scada/ ./scada/
 COPY --chown=engsvc:engsvc scada_protocols/ ./scada_protocols/
 COPY --chown=engsvc:engsvc motor_starting/ ./motor_starting/
 COPY --chown=engsvc:engsvc context_fabric/ ./context_fabric/
+# Round 14 fix: core/bootstrap.py and api/auth.py import helpers from scripts/
+# at runtime; the image must ship the package or startup fails with ModuleNotFoundError.
+COPY --chown=engsvc:engsvc scripts/ ./scripts/
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
