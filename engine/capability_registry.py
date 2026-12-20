@@ -425,6 +425,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             ),
             required_system_data=(),
             agent_key="arc_flash",
+            feature_flag="arc_flash",
             benchmark_status="VERIFIED_BENCHMARK",
             standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps; NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)",
             validation_evidence="Simplified empirical screening regression benchmark based on Annex D Table D.1 parameter ranges (ST-1 through ST-5 regression snapshots; NOT certified for full IEEE 1584-2018 PPE selection)",
