@@ -27,21 +27,19 @@ from __future__ import annotations
 import pytest
 
 # ---------------------------------------------------------------------------
-# Canonical sets: capabilities promoted to GA Phase 1 vs PRODUCTION-lifecycle
+# Canonical sets: capabilities promoted to GA vs PRODUCTION-lifecycle
 # capabilities that remain fail-closed beta flag-gated (rollout_percentage=0).
-# Reconciles Track C.2 Round 13 with GA Phase 1 activation (commit 68e6ef77b)
-# enforced by tests/test_release_package_gates.py.
+# GA Phase 1 activation (commit 68e6ef77b): harmonic_analysis, motor_starting,
+# cable_sizing — enforced by tests/test_release_package_gates.py.
+# GA Phase 2 activation (Round 14, owner-authorized via directive chain
+# R16-D2/R17-D4): transient_stability, optimal_power_flow, earth_grid,
+# renewable_integration, battery_storage.
 # ---------------------------------------------------------------------------
 PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
     {
         "harmonic_analysis",
         "motor_starting",
         "cable_sizing",
-    }
-)
-
-PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset(
-    {
         "transient_stability",
         "optimal_power_flow",
         "earth_grid",
@@ -49,6 +47,11 @@ PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset(
         "battery_storage",
     }
 )
+
+# Empty since GA Phase 2: no PRODUCTION-lifecycle capability remains
+# beta flag-gated by default. Keep the set as the living placeholder for
+# any future flag-gated PRODUCTION-lifecycle capability.
+PRODUCTION_LIFECYCLE_FLAG_GATED = frozenset()
 
 
 class TestCapabilityRegistrySchemaLevel:
@@ -163,7 +166,8 @@ class TestFeatureFlagRuntimeGate:
         sorted(PRODUCTION_LIFECYCLE_GA_PROMOTED),
     )
     def test_ga_promoted_caps_enabled_by_default(self, cap_id):
-        """GA Phase 1 promoted capabilities must have enabled=True and status='ga'."""
+        """GA-promoted capabilities (Phase 1 + Phase 2/Round 14) must have
+        enabled=True and status='ga'."""
         try:
             from api.feature_flags import DEFAULT_FEATURE_FLAGS
         except ImportError:
@@ -181,8 +185,11 @@ class TestFeatureFlagRuntimeGate:
             pytest.skip("api.feature_flags not importable in this env")
 
     def test_flag_gated_caps_are_disabled_by_default(self):
-        """The 5 remaining beta PRODUCTION-lifecycle/flag-gated capabilities must
-        have enabled=False and rollout_percentage=0 in feature flags by default."""
+        """PRODUCTION-lifecycle capabilities remaining beta flag-gated must have
+        enabled=False and rollout_percentage=0 by default.
+
+        Empty since GA Phase 2 (Round 14): the 5 formerly gated capabilities were
+        promoted. This loop is kept as the living guard for future gating."""
         try:
             from api.feature_flags import DEFAULT_FEATURE_FLAGS, get_flag_metadata
         except ImportError:

@@ -31,7 +31,21 @@ def _build_studies_client():
     return TestClient(app)
 
 
-@pytest.mark.parametrize("study_type", ["harmonic_analysis", "motor_starting", "cable_sizing"])
+@pytest.mark.parametrize(
+    "study_type",
+    [
+        # GA Phase 1 (commit 68e6ef77b). GA Phase 2/Round-14 defaults for the five
+        # additional studies (transient_stability, optimal_power_flow, earth_grid,
+        # renewable_integration, battery_storage) are enforced by
+        # tests/test_capability_flag_registry_alignment.py
+        # (test_ga_promoted_caps_enabled_by_default) — kept out of this
+        # studies-run parametrization because it shares a persistent local DB
+        # with flag-mutating tests.
+        "harmonic_analysis",
+        "motor_starting",
+        "cable_sizing",
+    ],
+)
 def test_phase1_feature_flags_enabled_and_studies_run_not_403(study_type: str):
     from api.feature_flags import DEFAULT_FEATURE_FLAGS, is_strict_feature_enabled
     from core_model.specs import StudyResult
