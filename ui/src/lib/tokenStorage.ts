@@ -118,7 +118,14 @@ export function getCsrfToken(): string | null {
 export function setCsrfToken(token: string): void {
   // S8475: strip control characters before browser storage so unsanitized or
   // poisoned input can never smuggle storage-shaping payloads into session state.
-  const safe = token.replace(/[\u0000-\u001f\u007f]/g, "");
+  // Implemented via code-point filtering (not a control-character regex) to stay
+  // compliant with the no-control-regex lint rule.
+  const safe = Array.from(token)
+    .filter((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return code > 0x1f && code !== 0x7f;
+    })
+    .join("");
   sessionStorage.setItem(CSRF_TOKEN_KEY, safe);
 }
 
