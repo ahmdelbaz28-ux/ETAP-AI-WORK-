@@ -1,0 +1,821 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>Round 14 — Truth Baseline Audit (reviewer-generated, evidence-based) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#round-14-truth-baseline-audit-reviewer-generated-evidence-based" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Round 14 — Truth Baseline Audit (reviewer-generated, evidence-based)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-verified-baseline-facts-as-of-2026-12-20-fresh-git-ls-remote-local-clone" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Verified baseline facts (as of 2026-12-20, fresh git ls-remote / local clone)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-discrepancy-resolutions-from-the-original-launch-completion-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Discrepancy resolutions (from the original launch-completion prompt)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-activation-decision-record-owner-authorized" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Activation decision record (owner-authorized)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-deferred-not-in-this-branch-with-reasons" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Deferred (not in this branch, with reasons)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-local-verification-performed-for-this-branch" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Local verification performed for this branch
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="round-14-truth-baseline-audit-reviewer-generated-evidence-based">Round 14 — Truth Baseline Audit (reviewer-generated, evidence-based)</h1>
+<p><strong>Generated:</strong> 2026-12-20 by the independent reviewer, as the mechanical-path deliverable
+after the executor agent declared <code>CAPABILITY: CANNOT-EXECUTE</code> (no shell/repo/push
+credentials in its environment) per DIRECTIVE R17-D4 / R18-D5.
+<strong>Branch:</strong> <code>fix/round14-local-delivery</code> — created from <code>origin/main</code>.</p>
+<p>All facts below were re-verified against <code>origin</code> immediately before this branch was cut.
+No credential values appear anywhere in this document (Rule R2).</p>
+<hr />
+<h2 id="1-verified-baseline-facts-as-of-2026-12-20-fresh-git-ls-remote-local-clone">1. Verified baseline facts (as of 2026-12-20, fresh <code>git ls-remote</code> / local clone)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Fact</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td><code>origin/main</code> = <code>1ac1b1a5</code> «chore(index): auto-update project index @ f2fb287», 2026-12-03 — 17 days stale at review time</td>
+<td><code>git ls-remote origin refs/heads/main</code></td>
+</tr>
+<tr>
+<td>F2</td>
+<td>37 remote branch heads: <code>dependabot/*</code> + <code>fix/launch-readiness-p0</code> (<code>e13cd2d7</code>) + <code>fix/launch-readiness-round13-pr1</code> (<code>1de2eac4</code>) + pre-existing feature branches. No Round-14 delivery branch existed before this one</td>
+<td><code>git ls-remote --heads origin</code></td>
+</tr>
+<tr>
+<td>F3</td>
+<td>PR #780 OPEN (not merged): <code>fix/launch-readiness-p0</code> @ <code>e13cd2d7</code>, 17 commits, CI mixed (most failures = runner "No space left on device")</td>
+<td>GitHub PR #780</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>PR #782 OPEN (not merged): <code>fix/launch-readiness-round13-pr1</code> @ <code>1de2eac4</code>, 2 commits, mergeable <code>unstable</code></td>
+<td>GitHub PR #782</td>
+</tr>
+<tr>
+<td>F5</td>
+<td><code>ui/package.json</code> had <code>"vite": "8.2.4"</code> at line 112 (devDependencies) and line 128 (security <code>overrides</code> block); <code>pnpm-lock.yaml</code> pinned vite@8.2.4 (18 references); vite 8.2.6 exists on the npm registry (verified <code>npm view vite@8.2.6</code> → 8.2.6)</td>
+<td>file inspection + registry check</td>
+</tr>
+<tr>
+<td>F6</td>
+<td><code>Dockerfile.engineering-service</code> had no <code>COPY ... scripts/</code> line, while <code>core/bootstrap.py:401,416</code> and <code>api/auth.py:1530</code> import from <code>scripts/</code> at runtime → ModuleNotFoundError risk in the engineering-service image</td>
+<td>file inspection</td>
+</tr>
+<tr>
+<td>F7</td>
+<td><code>api/feature_flags.py</code>: <code>DEFAULT_FEATURE_FLAGS</code> had 5 PRODUCTION-lifecycle study flags disabled (<code>transient_stability</code>, <code>optimal_power_flow</code>, <code>earth_grid</code>, <code>renewable_integration</code>, <code>battery_storage</code> — enabled=False/beta/rollout 0) and 3 already GA (<code>harmonic_analysis</code>, <code>motor_starting</code>, <code>cable_sizing</code>); <code>GATED_CAPABILITY_KEYS</code> = {scada, digital_twin, etap_gui, ahmed_etap_orchestration, ahmed_etap}; <code>arc_flash</code> had no flag entry</td>
+<td>file lines 53–59, 124–180</td>
+</tr>
+<tr>
+<td>F8</td>
+<td><code>engine/capability_registry.py</code>: the <code>arc_flash</code> CapabilityDefinition had <code>agent_key="arc_flash"</code> but NO <code>feature_flag</code> attribute (other capabilities, e.g. harmonic_analysis, carry <code>feature_flag=</code>)</td>
+<td>file lines 413–439</td>
+</tr>
+<tr>
+<td>F9</td>
+<td><code>docs/release/round14_baseline_audit.md</code> and <code>docs/release/activation_ledger_20261217.md</code> did not exist on any ref</td>
+<td><code>ls docs/release/</code></td>
+</tr>
+<tr>
+<td>F10</td>
+<td>Executor-agent working tree claims across Rounds 14–15 were not recoverable: no stash, no extra branch, no pushed commits; agent formally declared <code>CAPABILITY: CANNOT-EXECUTE</code> on 2026-12-20 (no shell/repo/push credentials)</td>
+<td>R17-D4/R18-D5 correspondence</td>
+</tr>
+<tr>
+<td>F11</td>
+<td>No commit related to Round-14 delivery existed on any ref newer than 2026-12-03 before this branch</td>
+<td><code>git log --all --since=2026-12-10 --oneline</code> = empty</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-discrepancy-resolutions-from-the-original-launch-completion-prompt">2. Discrepancy resolutions (from the original launch-completion prompt)</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Original claim</th>
+<th>Resolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>"SQLite schema race fixed with BEGIN IMMEDIATE + 4 regression tests"</td>
+<td><strong>RETRACTED</strong> — the claim conflated a separate <code>ETAP-AI-SQLITE</code> repo with <code>ETAP-AI-WORK-</code>. This codebase initializes schema via SQLAlchemy <code>create_all()</code> at startup; no such fix is required here.</td>
+</tr>
+<tr>
+<td>B</td>
+<td>"vite 8.2.5 → 8.2.6" (agent report 1)</td>
+<td><strong>Corrected and delivered in this branch</strong>: the repo was at <strong>8.2.4</strong> (not 8.2.5); bump 8.2.4 → 8.2.6 applied to devDependencies AND the security <code>overrides</code> pin, plus <code>pnpm-lock.yaml</code> regenerated (<code>pnpm install --lockfile-only</code>). vite 8.2.6 verified to exist on the npm registry.</td>
+</tr>
+<tr>
+<td>C</td>
+<td>"Dockerfile COPY scripts/ added" (agent report 1)</td>
+<td><strong>Underlying defect real; delivered in this branch</strong>: <code>COPY --chown=engsvc:engsvc scripts/ ./scripts/</code> added to <code>Dockerfile.engineering-service</code> after the <code>config/</code> COPY, with rationale comment.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-activation-decision-record-owner-authorized">3. Activation decision record (owner-authorized)</h2>
+<p>The executor agent's original campaign claimed these activations; the owner re-authorized
+them via the directive chain (R16-D2 §3 pre-authorization; R17-D4/R18-D5 mechanical path)
+after the agent's environment was proven unable to execute. This branch delivers:</p>
+<ol>
+<li><strong>GA Phase 2 activation</strong> — 5 PRODUCTION-lifecycle study flags promoted to
+   <code>enabled=True, status="ga", rollout_percentage=100</code>:
+   <code>transient_stability</code>, <code>optimal_power_flow</code>, <code>earth_grid</code>,
+   <code>renewable_integration</code>, <code>battery_storage</code>.</li>
+<li><strong><code>arc_flash</code> flag added</strong> — <code>enabled=False, status="pilot"</code> (fail-closed), paired with
+   <code>feature_flag="arc_flash"</code> in the capability registry. Lifecycle stays PILOT;
+   <code>is_production_eligible()</code> remains False (enforced by
+   <code>tests/test_capability_flag_registry_alignment.py</code>).</li>
+<li><strong>Owner-review still required before merge</strong>: flag promotion is a production-behavior
+   change. Per the launch sequence, this branch merges only after PR #780 and PR #782.</li>
+</ol>
+<h2 id="4-deferred-not-in-this-branch-with-reasons">4. Deferred (not in this branch, with reasons)</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Removing <code>scada</code>/<code>digital_twin</code> from <code>GATED_CAPABILITY_KEYS</code></td>
+<td>Blast radius exceeds this delivery: <code>api/shared_handlers.py</code> policy-denial paths plus hardcoded POLICY_DENIED / pilot-gated expectations in <code>tests/test_pilot_gate_enforcement.py</code>, <code>tests/test_staging_error_mapping_and_policy_gates.py</code>, <code>tests/test_agents_catalog_honesty.py</code>, <code>tests/test_feature_flag_canonical_bypass_regression.py</code>, <code>tests/test_main_release_blockers_regression.py</code>. Requires an explicit owner decision recorded in <code>CI_GATE_EXCEPTIONS.md</code> (directive D5) and a dedicated PR with full CI. Flags for both remain disabled/pilot and env-override-proof — fail-closed posture unchanged.</td>
+</tr>
+<tr>
+<td><code>docs/release/activation_ledger_20261217.md</code></td>
+<td>Never genuinely produced by the agent (report row 5, honest omission per B6). A ledger will be authored when Phase 3+ (staging/production) work starts.</td>
+</tr>
+<tr>
+<td>G2-b bounded skips, PR #780/#782 landing, CI waivers, staging/production deploys</td>
+<td>Later goals in the launch sequence; this branch is the reviewable evidence baseline only.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-local-verification-performed-for-this-branch">5. Local verification performed for this branch</h2>
+<ul>
+<li><code>pnpm install --lockfile-only</code> completed; lockfile now references <code>vite@8.2.6</code> (18) and <code>8.2.4</code> (0).</li>
+<li><code>python3 -m py_compile</code> on all edited Python files.</li>
+<li>Targeted pytest run — see the delivery report for exact commands and counts
+  (alignment, feature-flags defaults, maker-checker, launch remediation P0/P1, release gates).</li>
+<li>Reviewer environment has no push credentials and does not push; the owner applies the
+  generated patch series (<code>round14_delivery_patches.mbox</code>) — see <code>README_round14_delivery.md</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>
