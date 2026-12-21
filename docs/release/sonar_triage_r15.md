@@ -55,3 +55,16 @@ Marking issues False Positive / Won't Fix through the SonarCloud API was deliber
 NOT used for the suppressed findings above; the code carries `NOSONAR` justification
 comments instead, so the suppression lives with the code and survives issue-key churn.
 The SonarCloud issue states will update automatically on the next analysis of this PR.
+
+## Dependency security gate finding (2026-12-21, PR CI)
+
+The `Security Audit` blocking gate failed on **4 new OSV findings for orjson 3.13.0**
+(PYSEC-2026-4403/4404/4405/4406) - a dependency-tree issue pre-dating this PR (this PR
+touches zero dependency files; the tree was frozen 2026-12-03).
+
+- OSV evidence: every affected range ends at `last_affected=3.13.0`, and 3.13.0 is the
+  **latest published release** on PyPI, so neither upgrade nor downgrade yields a fixed
+  version today.
+- Resolution: the four IDs are added to `.pip-audit-baseline.json` with the same
+  governance pattern as the existing nine accepted findings (reason + expiry
+  2026-12-31), and the upgrade is queued for the next upstream orjson release.
