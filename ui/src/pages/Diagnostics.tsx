@@ -140,7 +140,7 @@ export default function Diagnostics() {
   }, [notify]);
 
   useEffect(() => {
-    runDiagnostics();
+    void runDiagnostics();
   }, [runDiagnostics]);
 
   const passCount = checks.filter((c) => c.status === "pass").length;

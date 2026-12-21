@@ -68,7 +68,7 @@ export default function AuditLogs() {
   }, []);
 
   useEffect(() => {
-    loadLogs();
+    void loadLogs();
   }, [loadLogs]);
 
   const safeLogs = useMemo(() => (Array.isArray(logs) ? logs : []), [logs]);

@@ -106,7 +106,7 @@ export default function Logs() {
   }, [notify]);
 
   useEffect(() => {
-    loadLogs();
+    void loadLogs();
   }, [loadLogs]);
 
   const filtered = filter === "all" ? logs : logs.filter((l) => l.level === filter);

@@ -85,7 +85,7 @@ export function McpServersTab() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const resp = await fetchMcpServers();
         if (cancelled) return;

@@ -67,7 +67,7 @@ export function useHealthCheck(pollIntervalMs = 5000) {
   }, []);
 
   useEffect(() => {
-    checkHealth();
+    void checkHealth();
     const timer = setInterval(checkHealth, pollIntervalMs);
     return () => clearInterval(timer);
   }, [checkHealth, pollIntervalMs]);

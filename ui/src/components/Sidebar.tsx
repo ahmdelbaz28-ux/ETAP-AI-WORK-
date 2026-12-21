@@ -335,7 +335,7 @@ function MobileSidebarDrawer({
     if (to === "/dashboard") {
       e.preventDefault();
       enterChatFirst();
-      navigate("/dashboard");
+      void navigate("/dashboard");
     }
   };
   return (
@@ -494,7 +494,7 @@ export function Sidebar() {
     if (to === "/dashboard") {
       e.preventDefault();
       enterChatFirst();
-      navigate("/dashboard");
+      void navigate("/dashboard");
     }
   };
 

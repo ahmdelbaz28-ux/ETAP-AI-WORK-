@@ -52,7 +52,7 @@ export function useLoginViewModel() {
         appendLog("SEC-AUTH: Credentials validated. JWT token signed successfully.");
         notify("success", i18n.language === "ar" ? "أهلاً بك مجدداً!" : "Welcome back!");
         const from = searchParams.get("from") || "/dashboard";
-        navigate(from, { replace: true });
+        void navigate(from, { replace: true });
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("auth-change"));
         }

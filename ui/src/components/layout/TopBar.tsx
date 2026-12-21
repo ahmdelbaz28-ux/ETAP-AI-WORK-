@@ -44,7 +44,7 @@ export function TopBar({ onHelpOpen }: TopBarProps) {
           aria-label="Go to dashboard"
           onClick={() => navigate("/dashboard")}
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") navigate("/dashboard");
+            if (e.key === "Enter" || e.key === " ") void navigate("/dashboard");
           }}
         >
           <div className="w-7 h-7 bg-gradient-to-br from-orange-500 to-red-600 rounded-lg flex items-center justify-center shadow-lg shadow-orange-500/20">

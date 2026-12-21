@@ -157,7 +157,7 @@ export default function EmailDigestPage() {
   }, []);
 
   useEffect(() => {
-    if (tab === "overview" && config === null) loadConfig();
+    if (tab === "overview" && config === null) void loadConfig();
   }, [tab, config, loadConfig]);
 
   // -------------------------------------------------------------------------
@@ -306,7 +306,7 @@ export default function EmailDigestPage() {
           size="sm"
           onClick={() => {
             setConfig(null);
-            loadConfig();
+            void loadConfig();
           }}
           icon={RefreshCw}
         >

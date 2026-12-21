@@ -37,12 +37,12 @@ export default function AgentMetrics() {
   }, [notify]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleRefresh = () => {
     setRefreshing(true);
-    loadData();
+    void loadData();
   };
 
   const timeSeriesData = useMemo(() => {

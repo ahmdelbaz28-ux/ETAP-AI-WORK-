@@ -69,7 +69,7 @@ export function CadSimReadyCard() {
         ]);
       }
     };
-    fetchPresets();
+    void fetchPresets();
   }, []);
 
   const handleConvert = async () => {

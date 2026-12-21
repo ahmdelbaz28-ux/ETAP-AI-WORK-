@@ -51,7 +51,7 @@ export default function UserApprovals() {
   }, [page, pageSize, notify, t]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleRoleChange = (userId: string, role: "viewer" | "engineer") => {
@@ -87,7 +87,7 @@ export default function UserApprovals() {
       if (users.length <= 1 && page > 1) {
         setPage((p) => p - 1);
       } else {
-        loadData();
+        void loadData();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("userApprovals.reviewError", "Review action failed");

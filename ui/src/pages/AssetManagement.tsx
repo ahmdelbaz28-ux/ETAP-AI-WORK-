@@ -142,7 +142,7 @@ export default function AssetManagement() {
   }, []);
 
   useEffect(() => {
-    fetchAssets();
+    void fetchAssets();
   }, [fetchAssets]);
 
   const handleCreate = useCallback(async () => {

@@ -22,7 +22,7 @@ export function StatusBar() {
         setLatency(null);
       }
     };
-    check();
+    void check();
     const interval = setInterval(check, 15000);
     return () => clearInterval(interval);
   }, []);

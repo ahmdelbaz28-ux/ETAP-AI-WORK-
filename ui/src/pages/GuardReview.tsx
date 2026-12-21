@@ -32,7 +32,7 @@ export default function GuardReview() {
   const { notify } = useNotify();
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const info = await fetchGuardInfo();
         const map: Record<string, { name: string; description: string }> = {};

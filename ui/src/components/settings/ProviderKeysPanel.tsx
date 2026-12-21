@@ -157,7 +157,7 @@ export function ProviderKeysPanel({ notify }: ProviderKeysPanelProps) {
   }, [notify]);
 
   useEffect(() => {
-    loadKeys();
+    void loadKeys();
   }, [loadKeys]);
 
   const startEditing = (providerId: string, existing?: ProviderKeyConfig) => {

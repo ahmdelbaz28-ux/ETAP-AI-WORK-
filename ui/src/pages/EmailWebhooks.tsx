@@ -52,7 +52,7 @@ export default function EmailWebhooks() {
   }, [notify]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleOpenCreate = () => {
@@ -83,7 +83,7 @@ export default function EmailWebhooks() {
       });
       notify("success", "Webhook endpoint registered successfully");
       setIsModalOpen(false);
-      loadData();
+      void loadData();
     } catch (err: unknown) {
       notify("error", err instanceof Error ? err.message : "Failed to register webhook");
     }
@@ -94,7 +94,7 @@ export default function EmailWebhooks() {
     try {
       await request(`/api/v1/email/webhooks/${id}`, { method: "DELETE" });
       notify("success", "Webhook endpoint removed");
-      loadData();
+      void loadData();
     } catch (err: unknown) {
       notify("error", err instanceof Error ? err.message : "Failed to delete webhook");
     }
