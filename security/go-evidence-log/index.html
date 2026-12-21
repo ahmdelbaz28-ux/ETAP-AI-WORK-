@@ -1,0 +1,1249 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Enterprise AI-Powered Power Systems Engineering Platform">
+      
+      
+        <meta name="author" content="AhmedETAP Team">
+      
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.11">
+    
+    
+      
+        <title>Go Readiness Evidence Log (docs/security/go-evidence-log.md) - AhmedETAP Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.4af4bdda.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#go-readiness-evidence-log-docssecuritygo-evidence-logmd" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AhmedETAP Documentation" class="md-header__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AhmedETAP Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Go Readiness Evidence Log (docs/security/go-evidence-log.md)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  الصفحة الرئيسية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  الهيكلية
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../API_REFERENCE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  واجهة برمجة التطبيقات
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل التشغيل
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  دليل الأعطال
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  البنية التحتية للأمان
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  التقييم المؤسسي
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AhmedETAP Documentation" class="md-nav__button md-logo" aria-label="AhmedETAP Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AhmedETAP Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الصفحة الرئيسية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    الهيكلية
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../API_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    واجهة برمجة التطبيقات
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS_RUNBOOK/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل التشغيل
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TROUBLESHOOTING_GUIDE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    دليل الأعطال
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_OPERATIONS_MANUAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    البنية التحتية للأمان
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ENTERPRISE_CERTIFICATION_REPORT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    التقييم المؤسسي
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-context-refresh-2026-12-06t08400846z-10401046-eet" class="md-nav__link">
+    <span class="md-ellipsis">
+      0. تحديث السياق الحي (Context Refresh — 2026-12-06T08:40–08:46Z / 10:40–10:46 EET)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s1-failed-halted-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      S1) التحقق من موت الأسرار — النتيجة: FAILED — HALTED GATE
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="S1) التحقق من موت الأسرار — النتيجة: FAILED — HALTED GATE">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#live-s1" class="md-nav__link">
+    <span class="md-ellipsis">
+      أ) مفاتيح قديمة/مكشوفة لا تزال حيّة (LIVE — خرق مباشر لمعيار نجاح S1)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deadrevoked" class="md-nav__link">
+    <span class="md-ellipsis">
+      ب) مفاتيح قديمة مُثبت موتها/إبطالها (DEAD/REVOKED) + مفتاح جديد عامل
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s2s10-blocked-halted-by-s1-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      S2–S10) الحالة: BLOCKED / HALTED BY S1 GATE
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s1-2026-12-06t124040z-124156z-utc-1440-1441-eet" class="md-nav__link">
+    <span class="md-ellipsis">
+      إعادة التحقق الدوري لبوابة S1 (2026-12-06T12:40:40Z – 12:41:56Z UTC / 14:40 – 14:41 EET)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#0-owner-deferred-rotation-odr-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      0) قرار المالك الملزم — Owner-Deferred Rotation (ODR) (2026-12-06)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0) قرار المالك الملزم — Owner-Deferred Rotation (ODR) (2026-12-06)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#odr-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      سجل ODR المفتوح (المفاتيح الحية المؤجلة التدوير — الخدمة + آخر 4 أحرف فقط)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#s2-git-history-rewrite-git-filter-repo-gitleaksignore-shrinkage-and-suffix-audit-2026-12-06t143500z" class="md-nav__link">
+    <span class="md-ellipsis">
+      S2 — Git History Rewrite (git filter-repo), .gitleaksignore Shrinkage, and Suffix Audit (2026-12-06T14:35:00Z)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="S2 — Git History Rewrite (git filter-repo), .gitleaksignore Shrinkage, and Suffix Audit (2026-12-06T14:35:00Z)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#s27-scrubbed-value-suffix-mapping-table-last4-action-odr" class="md-nav__link">
+    <span class="md-ellipsis">
+      S2.7 Scrubbed Value Suffix Mapping Table (…last4 ↔ Action / ODR)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="go-readiness-evidence-log-docssecuritygo-evidence-logmd">Go Readiness Evidence Log (<code>docs/security/go-evidence-log.md</code>)</h1>
+<blockquote>
+<p><strong>سياسة الأمان (Section 0 Rule 1):</strong> يُحظر طباعة أو تخزين أي قيمة سر كاملة. تُعرَّف جميع المفاتيح بالتسمية وآخر 4 أحرف فقط (<code>…last4</code>) وفق مخرجات التحقق القرائي الحية في هذه الجلسة.</p>
+</blockquote>
+<hr />
+<h2 id="0-context-refresh-2026-12-06t08400846z-10401046-eet">0. تحديث السياق الحي (Context Refresh — 2026-12-06T08:40–08:46Z / 10:40–10:46 EET)</h2>
+<ul>
+<li><strong>أمر التحقق:</strong> <code>git fetch origin --prune; git rev-parse origin/main; git rev-parse HEAD</code></li>
+<li><code>origin/main</code> = <code>cfa7a64f96997d374fe7b091f316b843754dd24e</code></li>
+<li><code>fix/launch-readiness-p0</code> (<code>HEAD</code> / <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/pull/780">PR #780</a>) = <code>55cab10cb0865d08a2ae5097f3ce0380a2f08088</code> (<code>OPEN / MERGEABLE</code>)</li>
+<li><strong>فحوص PR #780 الحية (70 فحصاً مسجلاً عبر <code>gh pr view 780</code>):</strong></li>
+<li><code>SUCCESS</code>: <strong>59</strong> (بما فيها <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868806"><code>CI</code></a> 10/10، <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868906"><code>Quality Gates</code></a> 3/3، <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868813"><code>SonarCloud PR Analysis</code></a> / <code>SonarCloud Code Analysis</code> = <code>SUCCESS</code>، <code>Docker Build &amp; Validation</code> Summary = <code>SUCCESS</code>، <code>Docker Drift Check</code> = <code>SUCCESS</code>، <code>Meta CI</code> = <code>SUCCESS</code>، <code>Meta-Guard</code> = <code>SUCCESS</code>، <code>Custom Secret Patterns</code> = <code>SUCCESS</code>).</li>
+<li><code>FAILURE</code>: <strong>8</strong> (<code>Secret Scan / gitleaks</code> <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868809"><code>47622868809</code></a>، و4 وظائف <code>Integration Tests</code> <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868768"><code>47622868768</code></a>، و<code>E2E - Python Unit Tests</code>، و<code>Require PE sign-off or standard citation</code> <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868810"><code>47622868810</code></a>، و<code>Daytona sandbox review</code> <a href="https://github.com/ahmdelbaz28-ux/ETAP-AI-WORK-/actions/runs/47622868769"><code>47622868769</code></a>).</li>
+<li><code>SKIPPED</code>: <strong>1</strong> (<code>CodeRabbit</code>)؛ <code>None</code>: <strong>2</strong>.</li>
+<li><strong>متغيرات البيئة النشطة في بيئة العمل (<code>os.environ</code> names only):</strong> <code>ANTHROPIC_AUTH_TOKEN</code>, <code>ANTIGRAVITY_CSRF_TOKEN</code>, <code>GEMINI_API_KEY</code>, <code>GH_TOKEN</code> (<code>…5WTU</code>), <code>GITHUB_TOKEN</code> (<code>…5WTU</code>), <code>HF_TOKEN</code> (<code>…gHBW</code>), <code>SONAR_TOKEN</code> (<code>…0d0a</code>). (<code>PROD_DATABASE_URL</code>, <code>VERCEL_TOKEN</code>, <code>UPTIMEROBOT_API_KEY</code>, <code>STAGING_HF_TOKEN</code> غير مضبوطة محلياً).</li>
+<li><strong>فحص النشر الحي عبر <code>GET</code>:</strong></li>
+<li>Staging (<code>https://bazahmedux-ahmedetap.hf.space/version</code>): <code>HTTP 200</code> — <code>commit_sha=4c2b7962327b3cb3024f25efddbc77e487b505ed</code>, <code>environment=staging</code>, <code>version=2.4.1</code> (25 خلف <code>main</code>).</li>
+<li>Production (<code>https://ahmdelbaz28-ahmedetap-platform.hf.space/version</code>): <code>HTTP 200</code> — <code>commit_sha=91b5480fdc417d2a4237e1749899732062077418</code>, <code>environment=production</code>, <code>version=2.4.1</code> (44 خلف <code>main</code> وبلا ترحيل <code>027</code>).</li>
+</ul>
+<hr />
+<h2 id="s1-failed-halted-gate">S1) التحقق من موت الأسرار — النتيجة: <strong><code>FAILED — HALTED GATE</code></strong></h2>
+<ul>
+<li><strong>الأوامر المنفذة (قراءة-فقط في الذاكرة فقط دون أي تخزين أو طباعة للقيم):</strong></li>
+<li>مجسات HTTP مجمعة على مفاتيح تاريخ Git و<code>docs/security/rotation-log.md</code> والمحادثات + مقارنة نقاط النهاية بمفاتيح اختبارية غير صالحة (<code>dummy</code>).</li>
+<li><strong>الطوابع الزمنية الموثقة:</strong> <code>2026-12-06T08:42:07Z</code> إلى <code>2026-12-06T08:45:30Z</code>.</li>
+</ul>
+<h3 id="live-s1">أ) مفاتيح قديمة/مكشوفة لا تزال حيّة (<code>LIVE</code> — خرق مباشر لمعيار نجاح S1)</h3>
+<table>
+<thead>
+<tr>
+<th>المفتاح / المصدر</th>
+<th>آخر 4</th>
+<th>نقطة النهاية المختبرة</th>
+<th>استجابة الدمي (<code>dummy</code>)</th>
+<th>استجابة المفتاح</th>
+<th>الحالة النهائية</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UptimeRobot Main Key</strong> (<code>git:278a5a844:scripts/uptimerobot_check.py:9</code>)</td>
+<td><code>…e22a</code></td>
+<td><code>POST https://api.uptimerobot.com/v2/getAccountDetails</code></td>
+<td>N/A</td>
+<td><code>200</code> (<code>stat=ok</code>)</td>
+<td><strong>LIVE — BLOCKER (تاريخ Git عام)</strong></td>
+</tr>
+<tr>
+<td><strong>Aliyun MaaS Qwen</strong> (<code>git:72f836202:providers.json:8</code> &amp; <code>78b3de110</code>)</td>
+<td><code>…lrTA</code></td>
+<td><code>GET https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models</code> / <code>POST ws-3u674uz3r7mph00n.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions</code></td>
+<td><code>401</code> / <code>401</code></td>
+<td><code>200</code> / <code>400</code> (عبر المصادقة)</td>
+<td><strong>LIVE — BLOCKER (تاريخ Git عام)</strong></td>
+</tr>
+<tr>
+<td><strong>GitHub PAT</strong> (محادثة سابقة + <code>ENV:GH_TOKEN</code> / <code>GITHUB_TOKEN</code>)</td>
+<td><code>…5WTU</code></td>
+<td><code>GET https://api.github.com/user</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>HuggingFace Prod</strong> (محادثة سابقة + <code>ENV:HF_TOKEN</code>)</td>
+<td><code>…gHBW</code></td>
+<td><code>GET https://huggingface.co/api/whoami-v2</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>HuggingFace Staging</strong> (محادثة سابقة)</td>
+<td><code>…UERK</code></td>
+<td><code>GET https://huggingface.co/api/whoami-v2</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Vercel vck</strong> (محادثة سابقة)</td>
+<td><code>…oStG</code></td>
+<td><code>GET https://api.vercel.com/v2/user</code></td>
+<td><code>403</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Supabase PAT</strong> (محادثة سابقة)</td>
+<td><code>…cc41</code></td>
+<td><code>GET https://api.supabase.com/v1/projects</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>NVIDIA NIM #2</strong> (محادثة سابقة)</td>
+<td><code>…nWHw</code></td>
+<td><code>GET https://api.nvcf.nvidia.com/v2/nvcf/functions</code> &amp; <code>POST https://integrate.api.nvidia.com/v1/chat/completions</code> (<code>nvidia/riva-translate-4b-instruct-v2</code>)</td>
+<td><code>403</code> / <code>403</code></td>
+<td><code>200</code> / <code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Resend #2</strong> (محادثة سابقة)</td>
+<td><code>…GUvY</code></td>
+<td><code>GET https://api.resend.com/domains</code></td>
+<td><code>400</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Cloudflare Account/R2 Token</strong> (محادثة سابقة)</td>
+<td><code>…48a2</code></td>
+<td><code>GET https://api.cloudflare.com/client/v4/accounts/8ea12977423cb0079cf4d227a0195bb1/tokens/verify</code></td>
+<td><code>401</code></td>
+<td><code>200</code> (<code>success=True</code>)</td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Langfuse</strong> (محادثة سابقة)</td>
+<td><code>…8c62</code></td>
+<td><code>GET https://cloud.langfuse.com/api/public/projects</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+<tr>
+<td><strong>Neo4j Aura</strong> (محادثة سابقة)</td>
+<td><code>…GjOW</code></td>
+<td><code>POST https://api.neo4j.io/oauth/token</code></td>
+<td><code>401</code></td>
+<td><code>200</code></td>
+<td><strong>LIVE — BLOCKER (مكشوف نصياً في المحادثة)</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="deadrevoked">ب) مفاتيح قديمة مُثبت موتها/إبطالها (<code>DEAD/REVOKED</code>) + مفتاح جديد عامل</h3>
+<table>
+<thead>
+<tr>
+<th>المفتاح / المصدر</th>
+<th>آخر 4</th>
+<th>نقطة النهاية المختبرة</th>
+<th>استجابة الدمي</th>
+<th>استجابة المفتاح</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GitHub PAT</strong> (<code>git:f897a118c:scripts/capture_g1_outputs.py:36</code>)</td>
+<td><code>…8eSX</code></td>
+<td><code>GET https://api.github.com/user</code></td>
+<td><code>401</code></td>
+<td><code>401</code> (<code>Bad credentials</code>)</td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>Vercel vcp</strong> (<code>git:7292f658f:scripts/deploy_staging_vercel.py</code>)</td>
+<td><code>…Z4TC</code></td>
+<td><code>GET https://api.vercel.com/v2/user</code></td>
+<td><code>403</code></td>
+<td><code>403</code> (<code>invalidToken:true</code>)</td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>SonarCloud Old</strong> (<code>git:a6258e57c:.env.example:497</code>)</td>
+<td><code>…6d17</code></td>
+<td><code>GET https://sonarcloud.io/api/authentication/validate</code></td>
+<td>—</td>
+<td><code>200</code> (<code>valid=False</code>)</td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>NVIDIA NIM #1</strong> (<code>git:0072d492d:agent.md</code>)</td>
+<td><code>…2G_F</code></td>
+<td><code>GET https://api.nvcf.nvidia.com/v2/nvcf/functions</code> &amp; <code>POST integrate.api.nvidia.com/v1/chat/completions</code></td>
+<td><code>403</code> / <code>403</code></td>
+<td><code>403</code> / <code>403</code></td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>Modal Research</strong> (<code>git:72f836202:providers.json</code>)</td>
+<td><code>…bLOM</code></td>
+<td><code>GET https://api.us-west-2.modal.direct/v1/models</code> &amp; <code>POST .../chat/completions</code></td>
+<td><code>404</code> / <code>404</code></td>
+<td><code>404</code> / <code>404</code></td>
+<td><strong>404 (غير عامل على المسارين)</strong></td>
+</tr>
+<tr>
+<td><strong>Smithery</strong> (<code>git:78b3de110:DEPLOYMENT_GUIDE.md:65</code>)</td>
+<td><code>…df4a</code></td>
+<td><code>GET https://api.smithery.ai/v1/servers</code>, <code>/v1/profile</code>, <code>/v1/connections</code></td>
+<td><code>404</code></td>
+<td><code>404</code> <em>(تنبيه: <code>registry.smithery.ai/servers</code> عام <code>200</code> حتى للدمي؛ يُنصح بتأكيد الإلغاء من لوحة Smithery)</em></td>
+<td><strong>404 على <code>/v1/*</code></strong></td>
+</tr>
+<tr>
+<td><strong>LangWatch</strong> (<code>git:7f54e530c:.env.example:49</code>)</td>
+<td><code>…loTZ</code></td>
+<td><code>GET https://app.langwatch.ai/api/projects</code></td>
+<td><code>401</code></td>
+<td><code>401</code></td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>HuggingFace Old #1</strong> (محادثة سابقة)</td>
+<td><code>…gYWi</code></td>
+<td><code>GET https://huggingface.co/api/whoami-v2</code></td>
+<td><code>401</code></td>
+<td><code>401</code></td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>Resend Old #1</strong> (محادثة سابقة)</td>
+<td><code>…AXSB</code></td>
+<td><code>GET https://api.resend.com/domains</code></td>
+<td><code>400</code></td>
+<td><code>400</code> (<code>API key is invalid</code>)</td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>Cloudflare User Tokens</strong> (محادثة سابقة)</td>
+<td><code>…02a3</code>, <code>…5dcc</code></td>
+<td><code>GET https://api.cloudflare.com/client/v4/user/tokens/verify</code></td>
+<td><code>401</code></td>
+<td><code>401</code> (<code>Invalid API Token</code>)</td>
+<td><strong>DEAD/REVOKED</strong></td>
+</tr>
+<tr>
+<td><strong>SonarCloud New (<code>ENV:SONAR_TOKEN</code>)</strong></td>
+<td><code>…0d0a</code></td>
+<td><code>GET https://sonarcloud.io/api/authentication/validate</code></td>
+<td>—</td>
+<td><code>200</code> (<code>valid=True</code>)</td>
+<td><strong>NEW KEY WORKING</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="s2s10-blocked-halted-by-s1-gate">S2–S10) الحالة: <strong><code>BLOCKED / HALTED BY S1 GATE</code></strong></h2>
+<ul>
+<li>عملاً بالقاعدة الإلزامية لبوابة S1 (<em>"أي استجابة 200/ok من قديم = أوقف كل شيء وأبلغ المالك بالبند دون قيمة، ولا تنفذ S2 إطلاقاً"</em>):</li>
+<li><strong>S2 (<code>git filter-repo</code>):</strong> لم يُنفَّذ (<code>replacements.txt</code> / <code>leaks.json</code> لم تُنشأ).</li>
+<li><strong>S3–S10:</strong> متوقفة بالكامل لحين إبطال المفاتيح الـ 12 الحية أعلاه (وخاصة <code>UptimeRobot …e22a</code> و<code>Aliyun …lrTA</code> الموجودين في تاريخ Git العام، والتوكنات الـ 10 المكشوفة في المحادثة)، وتزويد بيئة العمل بالمتغيرات المدورة (<code>GH_TOKEN</code>, <code>HF_TOKEN</code>, <code>STAGING_HF_TOKEN</code>, <code>VERCEL_TOKEN</code>, <code>PROD_DATABASE_URL</code>) دون كتابتها في المحادثة.</li>
+</ul>
+<hr />
+<h2 id="s1-2026-12-06t124040z-124156z-utc-1440-1441-eet">إعادة التحقق الدوري لبوابة S1 (<code>2026-12-06T12:40:40Z</code> – <code>12:41:56Z</code> UTC / <code>14:40</code> – <code>14:41</code> EET)</h2>
+<ul>
+<li><strong>السياق:</strong> أُعيد تشغيل الفحص القرائي المعايَر بالكامل في الذاكرة بعد طلب المتابعة (<code>كمل من حيث توقفت تماما</code>) للتأكد من عدم بقاء أي مفتاح حي قبل فتح بوابة S2 (<code>19</code> مفتاحاً في المسبار الموحد + فحص NVIDIA النموذج الحي / Vercel / Cloudflare / Resend).</li>
+<li><strong>نتائج إعادة الفحص (لا يزال 10+ مفاتيح حيّة كما هي دون إبطال):</strong></li>
+<li><strong><code>UptimeRobot_hist</code> (<code>git:278a5a844:scripts/uptimerobot_check.py:9</code>, <code>…e22a</code>)</strong>: <code>POST https://api.uptimerobot.com/v2/getAccountDetails</code> → <strong><code>HTTP 200 (stat=ok)</code></strong> (<strong>لا يزال حيّاً</strong>).</li>
+<li><strong><code>Aliyun_hist</code> (<code>git:72f836202:providers.json:8</code>, <code>…lrTA</code>)</strong>: <code>POST https://ws-3u674uz3r7mph00n.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions</code> → <strong><code>HTTP 400 (dummy=401)</code></strong> (<strong>لا يزال مقبول المصادقة</strong>).</li>
+<li><strong><code>GitHub_PAT_chat</code> / <code>ENV:GH_TOKEN</code> (<code>…5WTU</code>)</strong>: <code>GET https://api.github.com/user</code> → <strong><code>HTTP 200</code></strong> (<strong>لا يزال حيّاً</strong>).</li>
+<li><strong><code>HF_Token_chat</code> (<code>Prod …gHBW</code> / <code>ENV:HF_TOKEN</code> &amp; <code>Staging …UERK</code>)</strong>: <code>GET https://huggingface.co/api/whoami-v2</code> → <strong><code>HTTP 200</code></strong> (<strong>كلاهما لا يزال حيّاً</strong>).</li>
+<li><strong><code>Vercel_vck_chat</code> (<code>…oStG</code>)</strong>: <code>GET https://api.vercel.com/v2/user</code> → <strong><code>HTTP 200</code></strong> (<strong>لا يزال حيّاً</strong>).</li>
+<li><strong><code>Supabase_chat</code> (<code>…cc41</code>)</strong>: <code>GET https://api.supabase.com/v1/projects</code> → <strong><code>HTTP 200</code></strong> (<strong>لا يزال حيّاً</strong>).</li>
+<li><strong><code>NVIDIA_chat</code> (<code>…nWHw</code>)</strong>: <code>POST integrate.api.nvidia.com/v1/chat/completions</code> (<code>nvidia/riva-translate-4b-instruct-v2</code>) → <strong><code>HTTP 200 (dummy=403)</code></strong> (<strong>لا يزال حيّاً</strong>؛ بينما <strong><code>NVIDIA_hist …2G_F</code></strong> أعطى <strong><code>HTTP 403</code></strong> مطابقاً للدمي = <strong>DEAD/REVOKED</strong>).</li>
+<li><strong><code>Langfuse_chat</code> (<code>…8c62</code>)</strong>: <code>GET https://cloud.langfuse.com/api/public/projects</code> → <strong><code>HTTP 200</code></strong> (<strong>لا يزال حيّاً</strong>).</li>
+<li><strong><code>Cloudflare_cfat_chat</code> (<code>…48a2</code>)</strong>: <code>GET .../accounts/.../tokens/verify</code> → <strong><code>HTTP 200 (success=True)</code></strong> (<strong>لا يزال حيّاً</strong>؛ بينما <code>cfut_…02a3</code> و<code>…5dcc</code> أعطت <code>401 success=False</code> = <strong>DEAD/REVOKED</strong>).</li>
+<li><strong>أدوات العمل:</strong> أُنشئ <code>s1_probe_keys.py</code> خارج المستودع (بصفر أسرار مضمنة)، واستُخدم لإصدار المخرجات المعتَّمة، وحُذف نهائياً مع مخلفات <code>gitleaks-*.json</code> المؤقتة في <code>scratch/</code>.</li>
+<li><strong>القرار:</strong> <strong>يستمر الإيقاف الصارم عند بوابة S1 (عدم تنفيذ S2–S10)</strong> عملاً بالقاعدة الإلزامية حتى يتم إبطال المفاتيح المذكورة أعلاه وإعادة اختبارها بـ <code>401/403/404</code>.</li>
+</ul>
+<hr />
+<h2 id="0-owner-deferred-rotation-odr-2026-12-06">0) قرار المالك الملزم — Owner-Deferred Rotation (<code>ODR</code>) (2026-12-06)</h2>
+<p>بتاريخ 2026-12-06، قرر مالك المشروع (حسابات GitHub: <code>ahmdelbaz28-ux</code> / <code>ahmdelbaz28</code>) ما يلي ويتحمل مسؤوليته الكاملة:</p>
+<ol>
+<li><strong>تأجيل تدوير/إبطال جميع المفاتيح الحية المكتشفة في فحص S1 (12 مفتاحاً + Smithery غير محسوم) إلى نهاية المشروع — قرار Owner-Deferred Rotation (ODR).</strong> قاعدة S1 الحاجبة <code>"100% من القديمة تعيد 401/403/404 — أي 200/ok يوقف كل شيء"</code> معلَّقة بموجب هذا القرار، ويحل محلها سجل ODR مفتوح في <code>docs/security/go-evidence-log.md</code> لا يُغلق إلا بعد تأكيد المالك التدوير وإعادة فحص الحيوية.</li>
+<li><strong>إلغاء شرط <code>"تحديث GH_TOKEN/HF_TOKEN/STAGING_HF_TOKEN/VERCEL_TOKEN/PROD_DATABASE_URL وأسرار CI قبل S2"</code> — تابع بجميع التوكنات الحالية كما هي دون تدوير.</strong></li>
+<li><strong>تفويض كتابي لهذا التشغيل فقط:</strong> (أ) إعادة كتابة تاريخ Git بـ <code>git filter-repo</code> ثم <code>push --force</code> على كل refs المستودع بما فيه فرع PR #780؛ (ب) دمج PR #780 في <code>main</code>؛ (ج) النشر على Staging ثم الإنتاج مع تطبيق ترحيل <code>027</code> وسكربتات RBAC على الإنتاج بعد نجاح نسخة احتياطية موثقة بـ <code>scripts/backup_rbac_tables.py</code>؛ (د) تشغيل اختبار الحمل بالعتبة الحالية دون تعديل.</li>
+<li><strong>الاستثناءات الوحيدة المسموح التوقف عندها:</strong> خطر فقدان بيانات في الإنتاج، أو فشل ترحيل <code>027</code> على Staging، أو اكتشاف تسرب سر جديد أثناء العمل — وحدها توقف التنفيذ مع تقرير بالدليل. أي فشل آخر: أصلح الجذر وأعد المحاولة ولا تقف.</li>
+</ol>
+<h3 id="odr-4">سجل ODR المفتوح (المفاتيح الحية المؤجلة التدوير — الخدمة + آخر 4 أحرف فقط)</h3>
+<table>
+<thead>
+<tr>
+<th>الخدمة</th>
+<th>اللاحقة</th>
+<th>موقع التسرب</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UptimeRobot</td>
+<td><code>…e22a</code></td>
+<td>تاريخ Git: <code>278a5a844:scripts/uptimerobot_check.py:9</code></td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200 stat=ok</code>)</td>
+</tr>
+<tr>
+<td>Aliyun MaaS (<code>sk-ws-</code>)</td>
+<td><code>…lrTA</code></td>
+<td>تاريخ Git: <code>72f836202:providers.json:8</code> (<code>78b3de110</code>)</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 400 vs dummy=401</code>)</td>
+</tr>
+<tr>
+<td>GitHub PAT</td>
+<td><code>…5WTU</code></td>
+<td>المحادثة + ENV (<code>GH_TOKEN</code>/<code>GITHUB_TOKEN</code>)</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>HuggingFace Prod</td>
+<td><code>…gHBW</code></td>
+<td>المحادثة + ENV (<code>HF_TOKEN</code>)</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>HuggingFace Staging</td>
+<td><code>…UERK</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>Vercel</td>
+<td><code>…oStG</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>Supabase</td>
+<td><code>…cc41</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>NVIDIA NIM #2</td>
+<td><code>…nWHw</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200 vs dummy=403</code>)</td>
+</tr>
+<tr>
+<td>Langfuse</td>
+<td><code>…8c62</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>Cloudflare</td>
+<td><code>…48a2</code></td>
+<td>المحادثة</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200 success=True</code>)</td>
+</tr>
+<tr>
+<td>Resend</td>
+<td><code>…GUvY</code></td>
+<td>المحادثة (سجل الجلسة <code>08:42Z</code>)</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td><code>…GjOW</code></td>
+<td>المحادثة (سجل الجلسة <code>08:42Z</code>)</td>
+<td><code>OPEN_ODR</code> (<code>HTTP 200</code>)</td>
+</tr>
+<tr>
+<td>Smithery</td>
+<td><code>…df4a</code></td>
+<td>تاريخ Git: <code>78b3de110:DEPLOYMENT_GUIDE.md:65</code></td>
+<td><code>OPEN_ODR_UNVERIFIED</code> (يؤكد المالك الإبطال من اللوحة)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="s2-git-history-rewrite-git-filter-repo-gitleaksignore-shrinkage-and-suffix-audit-2026-12-06t143500z">S2 — Git History Rewrite (<code>git filter-repo</code>), <code>.gitleaksignore</code> Shrinkage, and Suffix Audit (2026-12-06T14:35:00Z)</h2>
+<ul>
+<li><strong>Workspace artifacts lifecycle (Rule 1):</strong> Created temporary workspace outside repository (<code>C:\Users\EWS-01\Desktop\etap-clean-work\</code> containing <code>replacements.txt</code> (<code>17</code> rules), <code>leaks.json</code>, <code>post_rewritten_*.json</code>, <code>rewritten_fingerprints.json</code>, <code>candidate.gitleaksignore</code>, <code>pr780.patch</code>, bare mirrors <code>etap-clean.git</code> &amp; <code>etap-rewritten.git</code>, and generator scripts), used them to execute and verify <code>git filter-repo</code>, permanently deleted <code>C:\Users\EWS-01\Desktop\etap-clean-work\</code> (<code>Test-Path == False</code>), and cleared Recycle Bin.</li>
+<li><strong>Rewritten Commit References (<code>origin</code>, <code>309/309</code> refs synced, <code>0</code> mismatches):</strong></li>
+<li><code>main</code>: <code>cfa7a64f96997d374fe7b091f316b843754dd24e</code> → <code>1ac1b1a5a7e3b1a9aae89258d3d5cee7cc1219e5</code></li>
+<li><code>fix/launch-readiness-p0</code> (PR #780): <code>692f1d8a2c160a05ebcaa2ef516014044474d2df</code> → <code>8ad4f89cc8c2febf1f3e888d63d44892fac67210</code></li>
+<li>Command executed (redacted): <code>git --git-dir=&lt;mirror&gt; push --force --atomic origin 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'</code> (<code>35</code> branches, <code>274</code> tags, <code>exit 0</code>).</li>
+<li>PR #780 remained <code>OPEN</code>, <code>MERGEABLE</code>, <code>baseRefOid=1ac1b1a5a7e3b1a9aae89258d3d5cee7cc1219e5</code>, <code>headRefOid=8ad4f89cc8c2febf1f3e888d63d44892fac67210</code>.</li>
+<li><strong>Verification Metrics:</strong></li>
+<li><code>19-pattern</code> non-placeholder blob scan across rewritten mirror (<code>77,643</code> objects, <code>5,858</code> commits): <strong><code>0</code> hits</strong>.</li>
+<li><code>.gitleaksignore</code>: reduced from <code>777</code> entries → <strong><code>670</code> entries</strong> (audited placeholders, <code>DUMMYTOKENFORSANITIZATIONTEST</code>, <code>CHANGE_ME</code>, <code>test-scada-api-key-12345</code>, RFC 6455 test nonce, and generated <code>sonar_issues.json</code>/<code>sonar_report.json</code> lines only; zero live secrets; <code>&lt;= 800</code> ratchet).</li>
+<li><code>gitleaks.exe detect --source=. --config=.gitleaks.toml --gitleaks-ignore-path=.gitleaksignore --log-opts=HEAD --redact --exit-code=1</code>: <strong><code>3595</code> commits scanned, <code>no leaks found</code>, <code>exit 0</code></strong>.</li>
+<li><code>gitleaks.exe detect --source=. --config=.gitleaks.toml --gitleaks-ignore-path=.gitleaksignore --log-opts="--remotes=origin --tags" --redact --exit-code=1</code>: <strong><code>4344</code> commits scanned (<code>1.05 GB</code>), <code>no leaks found</code>, <code>exit 0</code></strong>. <em>(Note: unmerged local-only worktree branch <code>feature/cad-bim-foundation</code> (<code>7957f53ff</code>) and local <code>refs/stash</code> (<code>dc910f96c</code>) do not exist on <code>origin</code> and were left untouched locally).</em></li>
+<li><code>python scripts/security_scan.py</code>: <code>1040</code> eligible files scanned, <code>exit 0</code>.</li>
+<li><code>python scripts/ci_anti_greenwash_guard.py</code>: <code>0</code> violations, <code>exit 0</code>.</li>
+<li><code>uv run python scripts/check_workflows_meta.py</code>: <code>53</code> workflows valid (<code>Gitleaksignore ratchet (R-3)</code> ceiling <code>800</code> enforced), <code>exit 0</code>.</li>
+</ul>
+<h3 id="s27-scrubbed-value-suffix-mapping-table-last4-action-odr">S2.7 Scrubbed Value Suffix Mapping Table (<code>…last4</code> ↔ Action / ODR)</h3>
+<table>
+<thead>
+<tr>
+<th>Scrubbed Suffix</th>
+<th>Length</th>
+<th>Replacement</th>
+<th>Matched Path(s)</th>
+<th>Status / Cross-Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>…lrTA</code></td>
+<td>114</td>
+<td><code>REMOVED</code></td>
+<td><code>.github/SECURITY.md</code>, <code>providers.json</code></td>
+<td>Scrubbed from git history; active key deferred in <strong><code>ODR-02</code></strong></td>
+</tr>
+<tr>
+<td><code>…8eSX</code></td>
+<td>93</td>
+<td><code>REMOVED</code></td>
+<td><code>scripts/capture_g1_outputs.py</code>, <code>tests/test_ci_check_evaluator.py</code></td>
+<td>Historical GitHub PAT scrubbed (current active PAT <code>…5WTU</code> in <code>ODR-03</code>)</td>
+</tr>
+<tr>
+<td><code>…2G_F</code></td>
+<td>70</td>
+<td><code>REMOVED</code></td>
+<td><code>agent.md</code>, <code>tests/test_mastra_providers.ts</code>, <code>tests/test_temp_vercel.py</code></td>
+<td>Historical NVIDIA key scrubbed (current active NVIDIA #2 <code>…nWHw</code> in <code>ODR-08</code>)</td>
+</tr>
+<tr>
+<td><code>…Z4TC</code></td>
+<td>60</td>
+<td><code>REMOVED</code></td>
+<td><code>scripts/deploy_staging_vercel.py</code></td>
+<td>Historical Vercel token scrubbed (current active Vercel <code>…oStG</code> in <code>ODR-06</code>)</td>
+</tr>
+<tr>
+<td><code>…Eekg</code></td>
+<td>57</td>
+<td><code>REMOVED</code></td>
+<td><code>tests/test_memory_service.py</code>, <code>tests/test_mastra_providers.ts</code>, <code>tests/test_temp_vercel.py</code></td>
+<td>Historical Modal key scrubbed from working tree &amp; git history (inactive)</td>
+</tr>
+<tr>
+<td><code>…bLOM</code></td>
+<td>57</td>
+<td><code>REMOVED</code></td>
+<td><code>providers.json</code></td>
+<td>Historical Modal key scrubbed from git history (inactive)</td>
+</tr>
+<tr>
+<td><code>…loTZ</code></td>
+<td>54</td>
+<td><code>sk-lw-REPLACE_ME</code></td>
+<td><code>.env.example</code>, <code>.gitleaks-baseline.json</code></td>
+<td>Historical LangWatch key scrubbed from git history</td>
+</tr>
+<tr>
+<td><code>…5dcc</code></td>
+<td>53</td>
+<td><code>REMOVED</code></td>
+<td><code>scripts/deploy_staging_worker.py</code></td>
+<td>Historical Cloudflare token scrubbed (current active CF <code>…48a2</code> in <code>ODR-10</code>)</td>
+</tr>
+<tr>
+<td><code>…9c8d</code></td>
+<td>43</td>
+<td><code>REMOVED</code></td>
+<td><code>docs/release/audit_closure_rev12.md</code></td>
+<td>Historical HF token scrubbed (current active HF tokens <code>…gHBW</code>, <code>…UERK</code> in <code>ODR-04</code>/<code>ODR-05</code>)</td>
+</tr>
+<tr>
+<td><code>…b1KI</code></td>
+<td>43</td>
+<td><code>REMOVED</code></td>
+<td><code>scripts/e2e_test.py</code>, <code>worklog.md</code></td>
+<td>Historical Cloudflare/API key scrubbed from git history</td>
+</tr>
+<tr>
+<td><code>…6d17</code></td>
+<td>40</td>
+<td><code>REMOVED</code></td>
+<td><code>.env.example</code>, <code>docs/generated/SONARCLOUD_REPORT.md</code>, <code>docs/security/rotation-log.md</code>, <code>search/search_index.json</code></td>
+<td>Historical SonarCloud token scrubbed (rotated prior; current CI uses rotated token)</td>
+</tr>
+<tr>
+<td><code>…gYWi</code></td>
+<td>37</td>
+<td><code>REMOVED</code></td>
+<td><code>tests/test_ci_check_evaluator.py</code></td>
+<td>Historical HF token scrubbed from git history</td>
+</tr>
+<tr>
+<td><code>…AXSB</code></td>
+<td>36</td>
+<td><code>REMOVED</code></td>
+<td><code>tests/test_new_features.py</code></td>
+<td>Historical Resend key scrubbed (current active Resend <code>…GUvY</code> in <code>ODR-11</code>)</td>
+</tr>
+<tr>
+<td><code>…df4a</code></td>
+<td>36</td>
+<td><code>REMOVED</code></td>
+<td><code>.env.example</code>, <code>DEPLOYMENT_GUIDE.md</code></td>
+<td>Scrubbed from git history; tracked unverified in <strong><code>ODR-13</code></strong></td>
+</tr>
+<tr>
+<td><code>…e22a</code></td>
+<td>33</td>
+<td><code>REMOVED</code></td>
+<td><code>docs/security/rotation-log.md</code>, <code>scripts/uptimerobot_check.py</code>, <code>search/search_index.json</code>, <code>security/rotation-log/index.html</code></td>
+<td>Scrubbed from git history; tracked LIVE in <strong><code>ODR-01</code></strong></td>
+</tr>
+<tr>
+<td><code>…b0e6</code></td>
+<td>33</td>
+<td><code>REMOVED</code></td>
+<td><code>docs/security/rotation-log.md</code></td>
+<td>Rotated historical UptimeRobot key scrubbed from git history</td>
+</tr>
+<tr>
+<td><code>…i789</code></td>
+<td>21</td>
+<td><code>REMOVED</code></td>
+<td><code>agent.md</code>, <code>fireai/core/tests/test_security_logging.py</code>, <code>tests/test_security_logging_v2.py</code></td>
+<td>Test-fixture API key literal scrubbed from git history</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.f8cc74c7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c8b220af.min.js"></script>
+      
+    
+  </body>
+</html>

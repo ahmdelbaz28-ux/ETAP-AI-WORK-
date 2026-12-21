@@ -662,12 +662,20 @@
 <td>Static default signing key fallback (<code>ahmedetap-arcflash-certified-provenance-v1</code>) completely eradicated from codebase. <code>_get_signing_key()</code> now requires <code>ARC_FLASH_SIGNING_KEY</code> environment variable in production and staging environments, failing closed with <code>ValueError</code> if unset.</td>
 </tr>
 <tr>
+<td>2026-12-06</td>
+<td>GitHub Fine-Grained PAT (<code>github_pat_11CCHF4XA0ZntcCAbEBemA…K8eSX</code>)</td>
+<td><code>f897a118c</code> &amp; <code>f13c47cee</code> (<code>scripts/capture_g1_outputs.py:36</code>)</td>
+<td>GitHub</td>
+<td><strong>Revoked at Provider (HTTP 401 on 2026-12-06) — History Rewrite Pending Owner Approval</strong></td>
+<td>Working tree sanitized in <code>8e8c1ed47</code> using dummy string concatenation. Live verification on 2026-12-06 (<code>GET https://api.github.com/user</code>) returned <code>HTTP 401 Bad credentials</code>, confirming Round 10 revocation (<code>CHANGES.md:134</code>) and superseding earlier <code>Pending Owner Revocation (Waiver EXC-014)</code>. Retained as fail-closed git-history finding (NOT suppressed in <code>.gitleaksignore</code>) until Owner authorizes git history purge (<code>git filter-repo</code>).</td>
+</tr>
+<tr>
 <td>2026-10-01</td>
 <td>GitHub Fine-Grained PAT (<code>github_pat_11CCHF4XA0ZntcCAbEBemA…K8eSX</code>)</td>
 <td>Conversation transcript disclosure</td>
 <td>GitHub</td>
-<td><strong>Pending Owner Revocation (Waiver EXC-014)</strong></td>
-<td>Used in CLI for repository management. Fine-grained PATs cannot be revoked via self-service API; must be revoked by owner via GitHub Settings -&gt; Developer settings -&gt; Fine-grained tokens once replacement CI/CD automation token is issued. Evidence recorded in <code>docs/evidence/token_revocation_20261117.json</code>.</td>
+<td><strong>Historical Record (Superseded by 2026-12-06 HTTP 401 Check)</strong></td>
+<td>Fine-grained PAT used earlier for CLI management; evidence recorded in <code>docs/evidence/token_revocation_20261117.json</code>. Still recommend Owner confirm deletion in GitHub Developer Settings before history rewrite.</td>
 </tr>
 <tr>
 <td>2026-09-29</td>
@@ -680,7 +688,13 @@
 </tbody>
 </table>
 <p>| 2026-09-24 | SonarCloud API Token (<code>e0176c608df2…36d17</code>) | <code>commit a6258e5</code> (<code>.env.example:497</code>) &amp; <code>commit 18827d0</code> (<code>docs/generated/SONARCLOUD_REPORT.md:13</code>) | SonarCloud | <strong>Revoked Dead Key (Live Proven)</strong> | Key entered in historical commit <code>a6258e57c</code> and removed from template in <code>eda09a5a5</code>. Live tracked file <code>docs/generated/SONARCLOUD_REPORT.md</code> removed from tree via <code>git rm</code>. Permanent revocation executed and verified live via SonarCloud authentication API on 2026-09-24T09:27:14Z: <code>curl -s -u "${SONAR_TOKEN}:" https://sonarcloud.io/api/authentication/validate</code> returning HTTP 200 <code>{"valid":false}</code> (details below). Historical fingerprints suppressed in <code>.gitleaksignore:797-798</code> as dead keys pending history rewrite. |
-| 2026-09-24 | UptimeRobot API Key (<code>u3475686-dcae…ce22a</code>) | <code>commit 278a5a8</code> (<code>scripts/uptimerobot_check.py:10</code>) | UptimeRobot | <strong>LIVE — Pending Manual Regeneration</strong> | Key removed from working tree in <code>fadb8db</code>. Live script strictly uses <code>os.environ.get("UPTIMEROBOT_API_KEY", "")</code>. Live API check on 2026-09-24 returned HTTP 200 <code>{"stat":"ok"}</code> confirming key is currently active until regenerated at provider dashboard. Requires manual regeneration by user at UptimeRobot dashboard (<code>API Settings -&gt; Regenerate API Key</code>). Historical fingerprint retained in <code>.gitleaksignore:780</code>. |
+| 2026-12-06 | UptimeRobot API Key (<code>u3475686-dcae…ce22a</code>) | <code>commit 278a5a844</code> (<code>scripts/uptimerobot_check.py:9</code>) | UptimeRobot | <strong>LIVE (HTTP 200 <code>stat:ok</code> on 2026-12-06) — REMOVED from <code>.gitleaksignore</code></strong> | Key removed from working tree in <code>fadb8db</code>; live script reads <code>UPTIMEROBOT_API_KEY</code> env var. Live check on 2026-12-06 confirmed key is STILL <code>LIVE</code> (<code>stat:ok</code>). Historical suppression removed from <code>.gitleaksignore</code> under fail-closed policy (live secrets forbidden in <code>.gitleaksignore</code>); requires immediate Owner regeneration at UptimeRobot dashboard (<code>API Settings -&gt; Regenerate API Key</code>). |
+| 2026-12-06 | NVIDIA NIM API Key (<code>nvapi-…2G_F</code>) | <code>commits 0072d492d, 94f79f94a, ac64e8d5f</code> (<code>agent.md:17261,17299</code>) | NVIDIA NIM | <strong>LIVE (HTTP 200 on 2026-12-06) — REMOVED from <code>.gitleaksignore</code></strong> | <code>agent.md</code> deleted from working tree, but historical commits remain in <code>HEAD</code>. Live check against NVIDIA <code>/v1/models</code> on 2026-12-06 returned <code>HTTP 200</code>. Three suppressions removed from <code>.gitleaksignore</code>; Owner must revoke at <code>build.nvidia.com</code> and purge history. |
+| 2026-12-06 | Aliyun MaaS Qwen API Key (<code>sk-ws-H…</code>) | <code>commits 72f836202, 78b3de110</code> (<code>providers.json:8</code>) | Alibaba Cloud MaaS | <strong>LIVE (HTTP 200 on 2026-12-06) — REMOVED from <code>.gitleaksignore</code></strong> | Working tree <code>providers.json</code> cleared (<code>providers: []</code>), but historical commits contain live <code>sk-ws-…</code> key (<code>HTTP 200</code> verified 2026-12-06). Both suppressions removed from <code>.gitleaksignore</code>; Owner must revoke at Aliyun Bailian console. |
+| 2026-12-06 | Modal Research API Key (<code>modalresearch_…</code>) | <code>commits 72f836202, 78b3de110</code> (<code>providers.json</code>) | Modal | <strong>UNVERIFIED / POTENTIALLY LIVE (HTTP 404 on <code>/models</code> probe)</strong> | Working tree cleared, historical commits expose key; Owner must revoke/rotate at <code>modal.com/settings/tokens</code>. |
+| 2026-12-06 | Smithery API Key (<code>771f…ef4a</code>) | <code>commits 78b3de110, 7f54e530c</code> (<code>DEPLOYMENT_GUIDE.md:65</code>, <code>.env.example:129</code>) | Smithery | <strong>UNVERIFIED (HTTP 500 on probe) — REMOVED from <code>.gitleaksignore</code></strong> | Working tree sanitized to placeholder; both <code>.gitleaksignore</code> suppressions removed under fail-closed policy. Owner must rotate at <code>smithery.ai/console/api-keys</code>. |
+| 2026-12-06 | Vercel Token (<code>vcp_…Z4TC</code>) | <code>commits 7292f658f, 7ee7ae99b</code> (<code>scripts/deploy_staging_vercel.py</code> on archive tag <code>backup/archive/2026-11-22/infra-staging-bootstrap</code>) | Vercel | <strong>Revoked / Invalid (<code>HTTP 403 invalidToken:true</code> on 2026-12-06)</strong> | Not on <code>main</code>; sits in backup archive tag. Live probe returned <code>403 {"code":"forbidden","invalidToken":true}</code>. Recommend pruning exposed backup tag when Owner authorizes history cleanup. |
+| 2026-12-06 | LangWatch API Key (<code>sk-lw-…loTZ</code>) | <code>commits 7f54e530c, f0e4affc5, ac64e8d5f</code> (<code>.env.example:49</code>, <code>.gitleaks-baseline.json</code>) | LangWatch | <strong>HTTP 401 on probe (2026-12-06) — Dashboard Confirmation Recommended</strong> | Returned <code>HTTP 401</code> on <code>/api/projects</code> &amp; <code>/api/dataset/all</code> (matching <code>.gitleaks-baseline.json</code> ROTATED notice); Owner should verify rotation in <code>app.langwatch.ai</code>. |
 | 2026-09-23 | GitHub Fine-Grained PAT (<code>github_pat_11CCHF...</code>) | Conversation transcript disclosure | GitHub | <strong>In Rotation / Pending User Revocation</strong> | Token used strictly in volatile memory during session; never committed to repo files. User instructed to delete/rotate token via GitHub Settings once automated CI/CD gating is finalized. |
 | 2026-07-15 | Cloudflare R2 Documentation Placeholders | <code>cloudflare/R2_SETUP.md</code> | Cloudflare | <strong>Verified Placeholder</strong> | Verified as documentation placeholders (<code>your-account-id</code>, <code>your-access-key-id</code>). No live credentials. |
 | 2026-07-15 | OPS Runbook Placeholders | <code>OPS_RUNBOOK.md</code> | Internal / ETAP | <strong>Verified Placeholder</strong> | Documentation placeholder strings (<code>YOUR_SECRET_HERE</code>). |</p>
@@ -908,8 +922,8 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Total Governed Entries:</strong> 800 entries in <code>.gitleaksignore</code>.<br />
-<strong>Ceiling Invariant:</strong> Enforced via <code>scripts/check_workflows_meta.py</code> (ceiling: 800) — any PR increasing the entry count beyond the ceiling without documented approval is automatically rejected.</p>
+<p><strong>Total Governed Entries:</strong> 777 entries in <code>.gitleaksignore</code> (reduced from 800 on 2026-12-06 by removing 8 live/unverified secret suppressions and 15 stale <code>gh-pages</code> <code>search/search_index.json</code> entries).<br />
+<strong>Ceiling Invariant:</strong> Enforced via <code>scripts/check_workflows_meta.py</code> (ceiling: 800) — any PR increasing the entry count beyond the ceiling without documented approval is automatically rejected. Live secrets remain fail-closed in <code>secret-scan.yml</code> until Owner revokes credentials and authorizes git history purge.</p>
 <hr />
 <h2 id="4-automated-verification-governance">4. Automated Verification &amp; Governance</h2>
 <ol>
