@@ -145,6 +145,9 @@ jobs:
             -q \
             --junitxml=test-results.xml \
             tests/test_retry_safety.py \
+            tests/test_verify_agents_r15.py \
+            tests/test_sonar_r15_coverage.py \
+            tests/test_cable_sizing_acceptance.py \
             tests/test_overall_release_acceptance.py \
             tests/test_ci_check_evaluator.py \
             tests/test_capabilities_matrix_acceptance_gate.py \
