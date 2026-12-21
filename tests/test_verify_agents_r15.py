@@ -144,4 +144,5 @@ def test_default_db_url_helper_exists():
     from api import database as dbmod
 
     src = inspect.getsource(dbmod._tmp_data_dir_is_safe)
-    assert "S_IWGRP" in src and "S_IWOTH" in src
+    assert "S_IWGRP" in src
+    assert "S_IWOTH" in src
