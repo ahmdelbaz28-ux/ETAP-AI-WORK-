@@ -118,6 +118,10 @@ COPY --chown=engsvc:engsvc context_fabric/ ./context_fabric/
 # Round 14 fix: core/bootstrap.py and api/auth.py import helpers from scripts/
 # at runtime; the image must ship the package or startup fails with ModuleNotFoundError.
 COPY --chown=engsvc:engsvc scripts/ ./scripts/
+# Round 15 fix: the M1.6/M6.2 startup verifier requires prompts.json at /app
+# (registry invariant #1: prompt handles); .dockerignore explicitly un-ignores it
+# (!prompts.json) because it is runtime data, not a secret.
+COPY --chown=engsvc:engsvc prompts.json ./prompts.json
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
