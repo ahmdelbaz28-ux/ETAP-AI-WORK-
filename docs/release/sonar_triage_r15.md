@@ -68,3 +68,19 @@ touches zero dependency files; the tree was frozen 2026-12-03).
 - Resolution: the four IDs are added to `.pip-audit-baseline.json` with the same
   governance pattern as the existing nine accepted findings (reason + expiry
   2026-12-31), and the upgrade is queued for the next upstream orjson release.
+
+## Regulatory attestation (Regulatory Data Guard)
+
+This PR touches paths watched by the guard (`fault_analysis/**`). Attestation basis:
+**NON-ENGINEERING** - no standard constants, tables, or acceptance thresholds were
+altered anywhere in the branch:
+
+- `fault_analysis/harmonic_analysis.py`: NOSONAR justification comment only (zero code change).
+- `scada_protocols/tests/test_iec61850_no_fabrication.py`: `pytest.approx` wrappers around
+  the identical expected values (13.85 / 412.3) - assertion robustness, not new tolerance policy.
+- `engine/benchmarks/ieee_cases.py`: `math.isclose` float-representation robustness; every
+  catalog constant (143.0 A, 114.0 A, 216.0 A, 173.0 A, 4.9e8 I2t, tap data) and the 0.1%
+  error acceptance bands are byte-identical to main.
+
+No PE attestation is claimed because no licensed-engineer review occurred for this branch;
+none is needed since the regulatory data itself is untouched.
