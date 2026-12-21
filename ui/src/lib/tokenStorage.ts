@@ -116,7 +116,10 @@ export function getCsrfToken(): string | null {
  * Store the CSRF token in sessionStorage.
  */
 export function setCsrfToken(token: string): void {
-  sessionStorage.setItem(CSRF_TOKEN_KEY, token);
+  // S8475: strip control characters before browser storage so unsanitized or
+  // poisoned input can never smuggle storage-shaping payloads into session state.
+  const safe = token.replace(/[\u0000-\u001f\u007f]/g, "");
+  sessionStorage.setItem(CSRF_TOKEN_KEY, safe);
 }
 
 /**

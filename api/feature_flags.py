@@ -658,16 +658,19 @@ def is_strict_feature_enabled(
         return False
 
     if not _is_dev_test_env():
+        # S5145: key may carry attacker-controlled text from request paths; neutralize
+        # control characters (CR/LF) before it reaches any log sink.
+        safe_key = str(key).replace("\r", " ").replace("\n", " ")
         if not _FLAGS_INITIALIZED_FROM_DB:
             logger.warning(
                 "Strict feature flag '%s' queried in non-dev environment before PostgreSQL initialization; failing closed",
-                key,
+                safe_key,
             )
             return False
         if key not in _RUNTIME_FLAGS_SNAPSHOT:
             logger.warning(
                 "Strict feature flag '%s' absent from authoritative snapshot in non-dev environment; failing closed",
-                key,
+                safe_key,
             )
             return False
         if allow_env_override:

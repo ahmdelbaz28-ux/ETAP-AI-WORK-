@@ -48,9 +48,23 @@ logger = logging.getLogger(__name__)
 
 from api.environment import resolve_environment
 
+def _tmp_data_dir_is_safe(path: str = "/tmp/data") -> bool:
+    """S5443 hardening: only use a publicly writable directory if we own it and it is not
+    group/world writable (prevents tampering with the SQLite store by other local users)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    import stat as _stat
+
+    if st.st_uid != os.geteuid():
+        return False
+    return not (st.st_mode & (_stat.S_IWGRP | _stat.S_IWOTH))
+
+
 _DEFAULT_DB_URL = (
     "sqlite+aiosqlite:////tmp/data/etap_platform.db"
-    if os.path.exists("/tmp/data")
+    if _tmp_data_dir_is_safe()  # S5443: ownership + mode verified before use
     else "sqlite+aiosqlite:///./data/etap_platform.db"
 )
 
@@ -644,8 +658,12 @@ async def init_db() -> None:
         safe_url = sanitize_database_url_for_logging(DATABASE_URL)
         exc_category = type(exc).__name__
         safe_exc_msg = re.sub(r"://[^@]+@", r"://[REDACTED]@", str(exc))
-        safe_exc_msg = re.sub(r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
-        safe_exc_msg = re.sub(r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg)
+        safe_exc_msg = re.sub(
+            r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg
+        )  # NOSONAR S2068: credential-redaction pattern, not a credential
+        safe_exc_msg = re.sub(
+            r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg
+        )  # NOSONAR S2068: credential-redaction pattern, not a credential
         logger.error(
             "Database init FAILED for %s: %s: %s. "
             "No silent fallback is available — fix DATABASE_URL and restart. "
