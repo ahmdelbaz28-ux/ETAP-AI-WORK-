@@ -334,11 +334,12 @@ export const CadStudioPage: React.FC = () => {
 
           <div className="space-y-3 text-sm">
             <div>
-              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-project-name" className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 {t("cadStudio.projectName", "Project Name")}
               </label>
               <input
                 type="text"
+                id="cad-project-name"
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -346,11 +347,12 @@ export const CadStudioPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-client-name" className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 {t("cadStudio.clientName", "Client / Facility Name")}
               </label>
               <input
                 type="text"
+                id="cad-client-name"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -358,11 +360,12 @@ export const CadStudioPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-study-run-id" className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 {t("cadStudio.studyRunId", "Verified Study Run ID")}
               </label>
               <input
                 type="text"
+                id="cad-study-run-id"
                 value={studyRunId}
                 onChange={(e) => setStudyRunId(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -561,11 +564,12 @@ export const CadStudioPage: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-3 text-xs">
             <div>
-              <label className="block text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-cable-count" className="block text-[var(--text-muted)] mb-1">
                 {t("cadStudio.cableCount", "Cables Count")}
               </label>
               <input
                 type="number"
+                id="cad-cable-count"
                 min="1"
                 max="24"
                 value={cableCount}
@@ -574,11 +578,12 @@ export const CadStudioPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-cable-od" className="block text-[var(--text-muted)] mb-1">
                 {t("cadStudio.cableDiameter", "OD (mm)")}
               </label>
               <input
                 type="number"
+                id="cad-cable-od"
                 step="0.5"
                 value={cableDiameter}
                 onChange={(e) => setCableDiameter(parseFloat(e.target.value) || 10.0)}
@@ -586,11 +591,12 @@ export const CadStudioPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[var(--text-muted)] mb-1">
+              <label htmlFor="cad-cable-area" className="block text-[var(--text-muted)] mb-1">
                 {t("cadStudio.cableMm2", "Area (mm²)")}
               </label>
               <input
                 type="number"
+                id="cad-cable-area"
                 step="1"
                 value={cableCrossSection}
                 onChange={(e) => setCableCrossSection(parseFloat(e.target.value) || 25.0)}
