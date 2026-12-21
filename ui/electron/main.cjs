@@ -160,9 +160,9 @@ function createWindow() {
 
   // Load the app
   if (isDev) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+    void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
+    void mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   }
 
   createMenu();
@@ -357,7 +357,7 @@ function createTray() {
 }
 
 // ─── App Lifecycle ──────────────────────────────────────────────────
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   createWindow();
 
   app.on("activate", () => {

@@ -201,7 +201,7 @@ export default function DataExport() {
               padding="lg"
               className="cursor-pointer hover:border-brand-500/40 transition-colors"
               onClick={() => {
-                if (!exportingFormat) handleExport(format.id, format.name);
+                if (!exportingFormat) void handleExport(format.id, format.name);
               }}
             >
               <div className={cn("p-3 rounded-lg w-fit mb-4", format.bgColor, format.color)}>
@@ -217,7 +217,7 @@ export default function DataExport() {
                   loading={exportingFormat === format.id}
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleExport(format.id, format.name);
+                    void handleExport(format.id, format.name);
                   }}
                   className="w-full"
                 >

@@ -69,23 +69,23 @@ def _load_schneider_profile_config() -> dict[str, Any]:
             "cim16": {
                 # NOSONAR S5332 x3: IEC TC57 / W3C RDF / ENTSO-E URIs are XML namespace
                 # identifiers (never dereferenced), mandated verbatim by CIM/CGMES standards.
-                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
+                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",  # NOSONAR S5332: standard-mandated CIM XML namespace identifier, never dereferenced
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",  # NOSONAR S5332: W3C RDF namespace URI mandated verbatim by CIM/CGMES standard
                 "schema_version": "16",
             },
             "cim17": {
                 # NOSONAR S5332 x3: standard XML namespace identifiers, not network endpoints.
-                "namespace": "http://iec.ch/TC57/CIM100#",
+                "namespace": "http://iec.ch/TC57/CIM100#",  # NOSONAR S5332: standard-mandated CIM100 XML namespace identifier, never dereferenced
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/2#",
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/2#",  # NOSONAR S5332: W3C RDF namespace URI mandated verbatim by CIM/CGMES standard
                 "schema_version": "17",
             },
             "cgmes_2_4_15": {
                 # NOSONAR S5332 x3: standard XML namespace identifiers, not network endpoints.
-                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
+                "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",  # NOSONAR S5332: standard-mandated CGMES 2.4.15 XML namespace identifier
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
-                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
+                "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",  # NOSONAR S5332: ENTSO-E schema extension namespace URI mandated by standard
                 "schema_version": "2.4.15",
             },
         },
@@ -259,9 +259,9 @@ def build_cim_xml(
     v_info = versions_cfg[norm_version]
     # NOSONAR S5332 x3 below: standard CIM/RDF/ENTSO-E XML namespace identifiers,
     # never dereferenced as network endpoints.
-    cim_ns = v_info.get("namespace", "http://iec.ch/TC57/2013/CIM-schema-cim16#")
+    cim_ns = v_info.get("namespace", "http://iec.ch/TC57/2013/CIM-schema-cim16#")  # NOSONAR S5332: standard-mandated CIM XML namespace identifier, never dereferenced
     rdf_ns = v_info.get("rdf_namespace", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
-    entsoe_ns = v_info.get("entsoe_namespace", "http://entsoe.eu/CIM/SchemaExtension/3/1#")
+    entsoe_ns = v_info.get("entsoe_namespace", "http://entsoe.eu/CIM/SchemaExtension/3/1#")  # NOSONAR S5332: ENTSO-E schema extension namespace URI mandated by standard
 
     schneider_defs = cfg.get("schneider_defaults", {})
     lifecycle_def = schneider_defs.get("Lifecycle_Status", "In_Service")

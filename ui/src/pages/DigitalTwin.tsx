@@ -426,7 +426,7 @@ export default function DigitalTwin() {
   }, []);
 
   useEffect(() => {
-    fetchStatus();
+    void fetchStatus();
   }, [fetchStatus]);
 
   const handleSync = async () => {

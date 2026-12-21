@@ -87,7 +87,7 @@ export default function IntegrationsManager() {
   }, []);
 
   useEffect(() => {
-    fetchStatus();
+    void fetchStatus();
   }, [fetchStatus]);
 
   // Test pipe connection
@@ -113,7 +113,7 @@ export default function IntegrationsManager() {
       }
       const data = await r.json();
       notify("success", data.message ?? "Pipe connection test successful");
-      fetchStatus();
+      void fetchStatus();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";
       notify("error", `Pipe connection test failed: ${msg}`);

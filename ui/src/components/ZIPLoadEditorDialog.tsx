@@ -355,7 +355,7 @@ export default function ZIPLoadEditorDialog({
   }, []);
 
   useEffect(() => {
-    if (open) fetchLoads();
+    if (open) void fetchLoads();
   }, [open, fetchLoads]);
 
   // Preset selection
@@ -393,7 +393,7 @@ export default function ZIPLoadEditorDialog({
         throw new Error(`API ${r.status}: ${text.substring(0, 100)}`);
       }
       notify("success", "ZIP load created successfully");
-      fetchLoads();
+      void fetchLoads();
       onLoadSaved?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";
@@ -427,7 +427,7 @@ export default function ZIPLoadEditorDialog({
       }
       notify("success", "ZIP load updated successfully");
       setActiveLoadId(null);
-      fetchLoads();
+      void fetchLoads();
       onLoadSaved?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";
@@ -451,7 +451,7 @@ export default function ZIPLoadEditorDialog({
         throw new Error(`API ${r.status}: ${text.substring(0, 100)}`);
       }
       notify("success", "ZIP load deleted");
-      fetchLoads();
+      void fetchLoads();
       if (activeLoadId === id) setActiveLoadId(null);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";
@@ -662,7 +662,7 @@ export default function ZIPLoadEditorDialog({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDelete(load.id);
+                        void handleDelete(load.id);
                       }}
                       className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 transition-colors"
                     >

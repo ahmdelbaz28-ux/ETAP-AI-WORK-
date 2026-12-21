@@ -21,7 +21,7 @@ export function TitleBar() {
 
   useEffect(() => {
     if (!isElectron) return;
-    window.electronAPI?.isMaximized().then(setIsMaximized);
+    void window.electronAPI?.isMaximized().then(setIsMaximized);
     const interval = setInterval(async () => {
       if (window.electronAPI) setIsMaximized(await window.electronAPI.isMaximized());
     }, 1000);

@@ -114,7 +114,7 @@ export default function Register() {
             ? `مرحباً بك في أحمد إيتاب، ${name}!`
             : `Welcome to AhmedETAP, ${name}!`,
         );
-        navigate("/dashboard");
+        void navigate("/dashboard");
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("auth-change"));
         }
@@ -208,7 +208,7 @@ function RegisterView({
         <button
           onClick={() => {
             const nextLang = i18n.language === "ar" ? "en" : "ar";
-            i18n.changeLanguage(nextLang);
+            void i18n.changeLanguage(nextLang);
           }}
           className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]/80 hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-[var(--text-primary)] transition-all text-xs font-semibold"
           type="button"

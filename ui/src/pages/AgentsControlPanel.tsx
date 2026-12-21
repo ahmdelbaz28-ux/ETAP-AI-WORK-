@@ -422,18 +422,18 @@ export default function AgentsControlPanelPage() {
   // ─── Initial load + tab-triggered loads ────────────────────────────
   useEffect(() => {
     if (tab === "agents" && agents.length === 0) {
-      loadAgents();
-      loadAgentsInfo();
+      void loadAgents();
+      void loadAgentsInfo();
     }
     if (tab === "cua" && !cuaHealth) {
-      loadCuaHealth();
+      void loadCuaHealth();
     }
     if (tab === "siem") {
-      if (!siemHealth) loadSiemHealth();
-      if (siemEvents.length === 0) loadSiemEvents();
+      if (!siemHealth) void loadSiemHealth();
+      if (siemEvents.length === 0) void loadSiemEvents();
     }
     if (tab === "orchestration" && !ahmedInfo) {
-      loadAhmedInfo();
+      void loadAhmedInfo();
     }
   }, [
     tab,
@@ -454,9 +454,9 @@ export default function AgentsControlPanelPage() {
   useEffect(() => {
     if (!autoRefresh) return;
     const id = setInterval(() => {
-      if (tab === "agents") loadAgents();
-      if (tab === "cua") loadCuaHealth();
-      if (tab === "siem") loadSiemEvents();
+      if (tab === "agents") void loadAgents();
+      if (tab === "cua") void loadCuaHealth();
+      if (tab === "siem") void loadSiemEvents();
     }, 30_000);
     return () => clearInterval(id);
   }, [autoRefresh, tab, loadAgents, loadCuaHealth, loadSiemEvents]);
@@ -715,15 +715,15 @@ export default function AgentsControlPanelPage() {
 
   const refreshCurrent = useCallback(() => {
     if (tab === "agents") {
-      loadAgents();
-      loadAgentsInfo();
+      void loadAgents();
+      void loadAgentsInfo();
     }
-    if (tab === "cua") loadCuaHealth();
+    if (tab === "cua") void loadCuaHealth();
     if (tab === "siem") {
-      loadSiemHealth();
-      loadSiemEvents();
+      void loadSiemHealth();
+      void loadSiemEvents();
     }
-    if (tab === "orchestration") loadAhmedInfo();
+    if (tab === "orchestration") void loadAhmedInfo();
   }, [
     tab,
     loadAgents,

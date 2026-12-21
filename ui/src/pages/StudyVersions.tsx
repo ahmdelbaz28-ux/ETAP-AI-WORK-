@@ -232,7 +232,7 @@ export default function StudyVersionsPage() {
   // user clicks "Load Versions"). We intentionally depend on `versionsBasePath`
   // (a memoised string) so we don't refetch on every keystroke in the inputs.
   useEffect(() => {
-    if (versionsBasePath && tab === "versions") loadVersions();
+    if (versionsBasePath && tab === "versions") void loadVersions();
   }, [versionsBasePath, tab, loadVersions]);
 
   // -------------------------------------------------------------------------

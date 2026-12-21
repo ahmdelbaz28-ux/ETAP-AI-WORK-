@@ -78,7 +78,7 @@ export default function FeatureFlagBoard() {
   }, []);
 
   useEffect(() => {
-    fetchFlags();
+    void fetchFlags();
   }, [fetchFlags]);
 
   // Save all flags
