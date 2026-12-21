@@ -249,7 +249,7 @@ class TestQdrantIntegrationMocked:
     def test_query_returns_answer_from_retrieved_docs(self, monkeypatch):
         """query_vector_memory() must retrieve docs, prompt LLM, and return result."""
         monkeypatch.setenv(
-            "OPENAI_API_KEY", "REMOVED"
+            "OPENAI_API_KEY", "test-modal-api-key"
         )
         monkeypatch.setenv("LLM_MODEL", "zai-org/GLM-5.1-FP8")
 

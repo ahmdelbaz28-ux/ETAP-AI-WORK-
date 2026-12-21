@@ -151,6 +151,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={
                 "system": {
                     "base_mva": 100.0,
@@ -183,6 +184,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": spec},
         )
         res = await orch.execute(req)
@@ -208,6 +210,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": spec},
         )
         res = await orch.execute(req)
@@ -233,6 +236,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": spec},
         )
         res = await orch.execute(req)
@@ -252,6 +256,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": FakeBusesObject()},
         )
         res = await orch.execute(req)
@@ -280,6 +285,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res = await orch.execute(req)
@@ -303,6 +309,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res = await orch.execute(req)
@@ -326,6 +333,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res = await orch.execute(req)
@@ -355,6 +363,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res = await orch.execute(req)
@@ -370,6 +379,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res2 = await orch.execute(req2)
@@ -399,6 +409,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res = await orch.execute(req)
@@ -414,6 +425,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
         res2 = await orch.execute(req2)
@@ -442,6 +454,7 @@ class TestCanonicalExecutionOrchestratorTopologyRejection:
             capability_id="load_flow",
             tenant_id="tenant_topo_test",
             user_id="engineer_1",
+            user_role="engineer",
             input={"system": sys_obj},
         )
 

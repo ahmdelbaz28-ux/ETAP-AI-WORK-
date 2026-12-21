@@ -91,6 +91,8 @@ def test_startup_accepts_auth_disabled_in_development() -> None:
         "import os\n"
         'os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "true"\n'
         'os.environ["ENVIRONMENT"] = "development"\n'
+        'os.environ.pop("ENV", None)\n'
+        'os.environ.pop("APP_ENV", None)\n'
         "import api.routes\n"
     )
     result = subprocess.run(

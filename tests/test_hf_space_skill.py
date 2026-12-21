@@ -167,15 +167,18 @@ def test_hf_space_app_py_imports_cleanly():
     """hf-space/app.py must import without errors."""
     try:
         mod = _load_hf_app_module()
-        # Verify it has the expected attributes
+        from api.shared_handlers import AGENTS, STUDY_TYPES
+
+        # Verify it has the expected FastAPI app, routes, and canonical catalogs
         assert hasattr(mod, "app"), "hf_app must expose 'app' (FastAPI instance)"
-        assert hasattr(mod, "STUDY_TYPES"), "hf_app must expose STUDY_TYPES list"
-        assert hasattr(mod, "AGENTS"), "hf_app must expose AGENTS list"
-        assert "etap_expert" in mod.STUDY_TYPES, (
-            f"STUDY_TYPES must include 'etap_expert', got: {mod.STUDY_TYPES}"
+        route_paths = {getattr(route, "path", None) for route in mod.app.routes}
+        assert "/api/v1/studies/types" in route_paths, "hf_app must expose /api/v1/studies/types"
+        assert "/api/v1/agents" in route_paths, "hf_app must expose /api/v1/agents"
+        assert "etap_expert" in STUDY_TYPES, (
+            f"STUDY_TYPES must include 'etap_expert', got: {STUDY_TYPES}"
         )
         # Verify etap-expert-agent is in AGENTS
-        agent_ids = [a["id"] for a in mod.AGENTS]
+        agent_ids = [a["id"] for a in AGENTS]
         assert "etap-expert-agent" in agent_ids, (
             f"AGENTS must include 'etap-expert-agent', got: {agent_ids}"
         )

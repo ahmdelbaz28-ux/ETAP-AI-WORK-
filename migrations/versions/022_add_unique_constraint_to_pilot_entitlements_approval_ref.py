@@ -26,19 +26,17 @@ COLUMN_NAME = "approval_ref"
 
 def upgrade() -> None:
     conn = op.get_bind()
+    inspector = sa.inspect(conn)
+    existing_tables = inspector.get_table_names()
 
     # 0. Ensure alembic_version.version_num is at least VARCHAR(64) before Alembic stamps this revision.
     # Revision ID '022_add_uq_pilot_entitlements_approval_ref' is 42 chars; default Alembic column is VARCHAR(32).
-    try:
+    # Check table existence first so querying a clean isolated schema without alembic_version does not abort PG tx.
+    if "alembic_version" in existing_tables:
         if conn.dialect.name == "postgresql":
             conn.execute(sa.text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(64)"))
         elif conn.dialect.name != "sqlite":
             conn.execute(sa.text("ALTER TABLE alembic_version MODIFY version_num VARCHAR(64)"))
-    except Exception as exc:
-        logger.debug("Auto-widen alembic_version.version_num in migration 022: %s", exc)
-
-    inspector = sa.inspect(conn)
-    existing_tables = inspector.get_table_names()
 
     if TABLE_NAME not in existing_tables:
         msg = f"MIGRATION_HALTED: Table '{TABLE_NAME}' does not exist. Cannot apply unique constraint '{CONSTRAINT_NAME}'."

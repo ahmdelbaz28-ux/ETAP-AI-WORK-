@@ -16,6 +16,13 @@ import pytest
 from api.config_prod import validate_production_config
 
 
+@pytest.fixture(autouse=True)
+def _isolate_env_vars(monkeypatch):
+    """Clear ENV and APP_ENV so ENVIRONMENT overrides do not conflict with CI runner vars."""
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+
+
 def test_production_no_database_url_raises(monkeypatch):
     """Production without DATABASE_URL must fail closed and raise RuntimeError."""
     monkeypatch.setenv("ENVIRONMENT", "production")
