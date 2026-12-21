@@ -236,8 +236,8 @@ export default function CuaMonitor() {
 
   useEffect(() => {
     const refresh = () => {
-      fetchKillSwitch(setKillSwitch);
-      fetchAuditLog(setLogs, setLoading);
+      void fetchKillSwitch(setKillSwitch);
+      void fetchAuditLog(setLogs, setLoading);
     };
     refresh();
 
@@ -272,7 +272,7 @@ export default function CuaMonitor() {
 
   useEffect(() => {
     if (activeTab !== "siem") return;
-    fetchSiemData();
+    void fetchSiemData();
     const interval = setInterval(fetchSiemData, 5000);
     return () => clearInterval(interval);
   }, [activeTab, fetchSiemData]);

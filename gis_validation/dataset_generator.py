@@ -75,8 +75,8 @@ def generate_synthetic_grid(  # NOSONAR cognitive complexity; scheduled for refa
     # We'll create a chain of substation-to-substation LineStrings.
     for feeder_idx in range(n_feeders):
         # deterministic endpoints
-        a = rng.randrange(0, n_substations)
-        b = rng.randrange(0, n_substations)
+        a = rng.randrange(0, n_substations)  # NOSONAR S2245: seeded deterministic PRNG for synthetic GIS dataset topology; no security context
+        b = rng.randrange(0, n_substations)  # NOSONAR S2245: seeded deterministic PRNG for synthetic GIS dataset topology; no security context
         if b == a:
             b = (b + 1) % n_substations
 
@@ -85,7 +85,7 @@ def generate_synthetic_grid(  # NOSONAR cognitive complexity; scheduled for refa
         # choose intermediate substations (excluding ends where possible)
         chain: list[int] = [a]
         for _ in range(chain_len - 2):
-            mid = rng.randrange(0, n_substations)
+            mid = rng.randrange(0, n_substations)  # NOSONAR S2245: seeded deterministic PRNG for synthetic GIS dataset topology; no security context
             if mid == chain[-1]:
                 mid = (mid + 1) % n_substations
             chain.append(mid)

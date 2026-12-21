@@ -161,7 +161,7 @@ export default function DataImport() {
         notify("error", validation.error ?? "Invalid file");
         return;
       }
-      uploadFile(file);
+      void uploadFile(file);
     },
     [notify, uploadFile],
   );

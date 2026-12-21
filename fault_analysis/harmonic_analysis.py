@@ -689,7 +689,7 @@ class HarmonicAnalysisEngine:
         active_sources = [s for s in self.harmonic_sources if s.harmonic_order > 1 and s.magnitude_pu > 0]
         # NOSONAR S1244: exact-zero is an intentional sentinel (solver-mismatch detector);
         # replacing it with a tolerance would change fail-closed semantics.
-        if active_sources and all(v == 0.0 for v in thd_voltage.values()):
+        if active_sources and all(v == 0.0 for v in thd_voltage.values()):  # NOSONAR S1244: exact-zero is an intentional fail-closed sentinel (solver mismatch)
             violations.append("Harmonic sources active but THD calculated as 0% (solver mismatch; fail-closed).")
             compliance = {str(bus_id): False for bus_id in self.bus_ids}
 

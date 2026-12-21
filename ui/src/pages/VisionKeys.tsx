@@ -52,7 +52,7 @@ export default function VisionKeys() {
   }, []);
 
   useState(() => {
-    loadKeys();
+    void loadKeys();
   });
 
   const handleSave = useCallback(
@@ -365,7 +365,7 @@ export default function VisionKeys() {
             onClick={() => {
               const pid = editing || form.provider;
               if (!pid) return;
-              handleSave(pid);
+              void handleSave(pid);
             }}
             loading={submitting}
             disabled={!editing && !form.provider}

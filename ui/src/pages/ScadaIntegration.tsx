@@ -399,7 +399,7 @@ export default function ScadaIntegration() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only polling interval
   useEffect(() => {
-    fetchPendingApprovals();
+    void fetchPendingApprovals();
     const iv = setInterval(fetchPendingApprovals, 8000);
     return () => clearInterval(iv);
   }, []);

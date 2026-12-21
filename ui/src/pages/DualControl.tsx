@@ -178,7 +178,7 @@ export default function DualControl() {
   const anyModalOpen = showCreateModal || qrForRequestId !== null || rejectingRequestId !== null;
   useEffect(() => {
     if (anyModalOpen) return; // don't start the interval while a modal is open
-    fetchPending();
+    void fetchPending();
     const id = setInterval(fetchPending, REFRESH_INTERVAL_MS);
     return () => clearInterval(id);
   }, [fetchPending, anyModalOpen]);
@@ -747,7 +747,7 @@ export default function DualControl() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(qrSecret);
+                      void navigator.clipboard.writeText(qrSecret);
                       notify("success", "QR secret copied to clipboard");
                     }}
                     className="text-xs text-brand-400 hover:text-brand-300 transition-colors"
@@ -829,7 +829,7 @@ export default function DualControl() {
                 icon={actionInProgress === rejectingRequestId ? Loader2 : X}
                 onClick={() => {
                   const req = pending.find((r) => r.request_id === rejectingRequestId);
-                  if (req) handleReject(req);
+                  if (req) void handleReject(req);
                 }}
                 disabled={actionInProgress === rejectingRequestId || !rejectReason.trim()}
                 className={actionInProgress === rejectingRequestId ? "animate-pulse" : ""}

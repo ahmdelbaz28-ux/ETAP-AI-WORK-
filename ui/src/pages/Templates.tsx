@@ -114,7 +114,7 @@ export default function Templates() {
   }, [notify]);
 
   useEffect(() => {
-    fetchTemplates();
+    void fetchTemplates();
   }, [fetchTemplates]);
 
   const openCreate = () => {
@@ -207,7 +207,7 @@ export default function Templates() {
       setShowCreate(false);
       setFormData(EMPTY_FORM);
       setEditTemplate(null);
-      fetchTemplates();
+      void fetchTemplates();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setFormError(msg);
@@ -223,7 +223,7 @@ export default function Templates() {
         method: "DELETE",
       });
       notify("success", "Template deleted");
-      fetchTemplates();
+      void fetchTemplates();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       notify("error", `Failed to delete template: ${msg}`);

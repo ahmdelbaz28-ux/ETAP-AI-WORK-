@@ -83,7 +83,7 @@ export default function AssetLibrary() {
   }, [notify]);
 
   useEffect(() => {
-    fetchAssets();
+    void fetchAssets();
   }, [fetchAssets]);
 
   const handleCreate = async () => {
@@ -110,7 +110,7 @@ export default function AssetLibrary() {
         status: "active",
         location: "",
       });
-      fetchAssets();
+      void fetchAssets();
     } catch {
       notify("error", "Failed to create asset");
     }
@@ -125,7 +125,7 @@ export default function AssetLibrary() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       notify("success", "Asset deleted");
-      fetchAssets();
+      void fetchAssets();
     } catch {
       notify("error", "Failed to delete asset");
     }

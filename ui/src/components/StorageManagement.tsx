@@ -86,7 +86,7 @@ export default function StorageManagement() {
   }, []);
 
   useEffect(() => {
-    fetchMetrics();
+    void fetchMetrics();
   }, [fetchMetrics]);
 
   // Purge temporary CAD artifacts
@@ -109,7 +109,7 @@ export default function StorageManagement() {
       }
       notify("success", "Temporary CAD artifacts purged successfully");
       setShowPurgeModal(false);
-      fetchMetrics();
+      void fetchMetrics();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Unknown error";
       notify("error", `Failed to purge artifacts: ${msg}`);
