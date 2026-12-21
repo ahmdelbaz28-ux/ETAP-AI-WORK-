@@ -69,6 +69,34 @@
       "severity": "HIGH",
       "reason": "MLflow untrusted model pickle deserialization advisory; mitigated by using MLflow strictly for local SQLite experiment tracking with zero external/untrusted model imports",
       "expires_at": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4403",
+      "package": "orjson",
+      "severity": "MODERATE",
+      "reason": "orjson.loads() hash-collision key substitution; orjson 3.13.0 is the latest published release and OSV lists last_affected=3.13.0 with no fixed event - upgrade queued for the next upstream release",
+      "expires_at": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4404",
+      "package": "orjson",
+      "severity": "HIGH",
+      "reason": "orjson.dumps() heap buffer overflow (strings followed by numbers); no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "expires_at": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4405",
+      "package": "orjson",
+      "severity": "HIGH",
+      "reason": "orjson.loads() use-after-free on released memoryview; no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "expires_at": "2026-12-31"
+    },
+    {
+      "id": "PYSEC-2026-4406",
+      "package": "orjson",
+      "severity": "HIGH",
+      "reason": "orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release",
+      "expires_at": "2026-12-31"
     }
   ]
 }
