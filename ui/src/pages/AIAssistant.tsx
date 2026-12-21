@@ -395,7 +395,7 @@ export default function AIAssistant() {
         "error",
         "No API key configured. Go to Settings → AI Providers to connect a provider.",
       );
-      navigate("/settings");
+      void navigate("/settings");
       return;
     }
 
@@ -452,12 +452,12 @@ export default function AIAssistant() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   };
 
   const handleCopy = (id: string, content: string) => {
-    navigator.clipboard.writeText(content);
+    void navigator.clipboard.writeText(content);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -749,7 +749,7 @@ export default function AIAssistant() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              handleSend();
+              void handleSend();
             }}
             className="relative flex flex-col bg-white dark:bg-[#27272a] border border-gray-300 dark:border-gray-700 rounded-2xl shadow-sm focus-within:border-[#d97706] focus-within:ring-1 focus-within:ring-[#d97706] transition-all overflow-hidden"
           >

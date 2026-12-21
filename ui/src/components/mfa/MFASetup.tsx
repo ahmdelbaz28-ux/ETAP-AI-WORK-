@@ -332,7 +332,7 @@ export function MFASetup({ onComplete, onDismiss, authToken }: MFASetupProps) {
 
   // Auto-initiate setup on mount
   useState(() => {
-    if (step === "idle") initiateSetup();
+    if (step === "idle") void initiateSetup();
   });
 
   return (

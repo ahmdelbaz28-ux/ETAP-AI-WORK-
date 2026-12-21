@@ -97,7 +97,7 @@ export default function Administration() {
   );
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   // Handle both backend metrics formats gracefully.

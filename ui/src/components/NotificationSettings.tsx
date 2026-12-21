@@ -142,7 +142,7 @@ export default function NotificationSettings() {
   }, []);
 
   useEffect(() => {
-    fetchConfig();
+    void fetchConfig();
   }, [fetchConfig]);
 
   // Save config

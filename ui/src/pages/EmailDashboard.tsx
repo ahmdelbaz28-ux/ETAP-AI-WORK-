@@ -296,16 +296,16 @@ export default function EmailDashboardPage() {
 
   // ─── Initial load + auto-refresh ────────────────────────────────────
   useEffect(() => {
-    if (tab === "overview") loadStats();
-    if (tab === "recent") loadRecent();
-    if (tab === "config") loadConfig();
+    if (tab === "overview") void loadStats();
+    if (tab === "recent") void loadRecent();
+    if (tab === "config") void loadConfig();
   }, [tab, loadStats, loadRecent, loadConfig]);
 
   useEffect(() => {
     if (!autoRefresh) return;
     const id = setInterval(() => {
-      if (tab === "overview") loadStats();
-      if (tab === "recent") loadRecent();
+      if (tab === "overview") void loadStats();
+      if (tab === "recent") void loadRecent();
     }, 30_000);
     return () => clearInterval(id);
   }, [autoRefresh, tab, loadStats, loadRecent]);
@@ -389,9 +389,9 @@ export default function EmailDashboardPage() {
             <Button
               variant="secondary"
               onClick={() => {
-                if (tab === "overview") loadStats();
-                if (tab === "recent") loadRecent();
-                if (tab === "config") loadConfig();
+                if (tab === "overview") void loadStats();
+                if (tab === "recent") void loadRecent();
+                if (tab === "config") void loadConfig();
               }}
             >
               <RefreshCw className="mr-1.5 h-4 w-4" />

@@ -56,7 +56,7 @@ export default function Projects() {
   }, []);
 
   useEffect(() => {
-    fetchProjects();
+    void fetchProjects();
   }, [fetchProjects]);
 
   const handleCreate = useCallback(async () => {
@@ -306,7 +306,7 @@ export default function Projects() {
                   disabled={submitting}
                   className="w-full px-3 py-2 bg-[var(--bg-input)] border border-[var(--border-primary)] rounded-lg text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none transition-all disabled:opacity-50"
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !submitting) handleCreate();
+                    if (e.key === "Enter" && !submitting) void handleCreate();
                   }}
                 />
               </div>

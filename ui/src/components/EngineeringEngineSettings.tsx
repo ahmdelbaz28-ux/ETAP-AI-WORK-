@@ -88,7 +88,7 @@ export default function EngineeringEngineSettings() {
   }, []);
 
   useEffect(() => {
-    fetchParams();
+    void fetchParams();
   }, [fetchParams]);
 
   // Save parameters

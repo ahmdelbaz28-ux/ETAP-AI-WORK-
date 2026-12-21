@@ -949,7 +949,7 @@ function AssignmentsTab({ roles }: AssignmentsTabProps) {
               placeholder="Paste a user UUID to look up their role assignments"
               className="w-full px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono text-sm"
               onKeyDown={(e) => {
-                if (e.key === "Enter") fetchUserRoles(userId);
+                if (e.key === "Enter") void fetchUserRoles(userId);
               }}
             />
           </div>
@@ -1150,8 +1150,8 @@ export default function RbacAdmin() {
   useEffect(() => {
     // Load both lists on mount — they're small and the Roles tab needs the
     // permission lookup immediately.
-    fetchRoles();
-    fetchPermissions();
+    void fetchRoles();
+    void fetchPermissions();
   }, [fetchRoles, fetchPermissions]);
 
   const openCreateRole = () => {
@@ -1221,7 +1221,7 @@ export default function RbacAdmin() {
         open={roleModalOpen}
         onClose={() => setRoleModalOpen(false)}
         onSaved={() => {
-          fetchRoles();
+          void fetchRoles();
         }}
         permissions={permissions}
         editingRole={editingRole}

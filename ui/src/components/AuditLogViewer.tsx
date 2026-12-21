@@ -113,7 +113,7 @@ export default function AuditLogViewer() {
   }, [page, severityFilter, actionFilter, userFilter, searchQuery]);
 
   useEffect(() => {
-    fetchLogs();
+    void fetchLogs();
   }, [fetchLogs]);
 
   // CSV export via /api/v1/security/audit-logs/export/csv (with local table fallback)
@@ -161,7 +161,7 @@ export default function AuditLogViewer() {
   // Apply filters
   const applyFilters = () => {
     setPage(1);
-    fetchLogs();
+    void fetchLogs();
   };
 
   // ─── Loading state ────────────────────────────────────────────────

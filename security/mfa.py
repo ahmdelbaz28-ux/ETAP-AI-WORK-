@@ -106,7 +106,7 @@ def _sha1_for_otp(data: bytes = b"") -> _HashLike:
         # Inspect whether the signature accepts usedforsecurity.
         import inspect
 
-        sig = inspect.signature(sha1_func)
+        sig = inspect.signature(sha1_func)  # NOSONAR S4790: RFC 6238 mandates SHA-1 for TOTP; usedforsecurity=False where supported
         if "usedforsecurity" in sig.parameters:
             return sha1_func(data, usedforsecurity=False)
     except (TypeError, ValueError):
@@ -116,7 +116,7 @@ def _sha1_for_otp(data: bytes = b"") -> _HashLike:
     # static-analysis warnings (SonarCloud python:S4790). But in Python 3.8,
     # usedforsecurity doesn't exist, so we must use bare sha1.
     try:
-        return sha1_func(data)  # type: ignore[call-arg]
+        return sha1_func(data)  # type: ignore[call-arg]  # NOSONAR S4790: RFC 6238 mandates SHA-1 for TOTP (compat fallback, usedforsecurity absent)
     except TypeError:
         # Even older runtime: try the HMAC wrapper for compatibility
         import hmac

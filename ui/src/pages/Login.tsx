@@ -154,7 +154,7 @@ export default function Login() {
 
   // Poll health status
   useEffect(() => {
-    checkHealth();
+    void checkHealth();
     const timer = setInterval(checkHealth, 5000);
     return () => clearInterval(timer);
   }, [checkHealth]);
@@ -186,7 +186,7 @@ export default function Login() {
         appendLog("SEC-AUTH: Credentials validated. JWT token signed successfully.");
         notify("success", i18n.language === "ar" ? "أهلاً بك مجدداً!" : "Welcome back!");
         const from = searchParams.get("from") || "/dashboard";
-        navigate(from, { replace: true });
+        void navigate(from, { replace: true });
       } catch (err) {
         // Issue #8: Ignore AbortError — it means the request was cancelled
         // (e.g. user navigated away or re-submitted). Don't show an error.
@@ -246,7 +246,7 @@ export default function Login() {
 
   const toggleLanguage = useCallback(() => {
     const nextLang = i18n.language === "ar" ? "en" : "ar";
-    i18n.changeLanguage(nextLang);
+    void i18n.changeLanguage(nextLang);
   }, [i18n]);
 
   const isRtl = i18n.language === "ar";

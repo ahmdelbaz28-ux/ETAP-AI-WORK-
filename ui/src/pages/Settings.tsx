@@ -1331,7 +1331,7 @@ function VisionApiKeysPanel({
   }, [notify]);
 
   useEffect(() => {
-    loadKeys();
+    void loadKeys();
   }, [loadKeys]);
 
   const handleSave = async (providerId: string) => {

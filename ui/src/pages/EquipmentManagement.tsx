@@ -1344,11 +1344,11 @@ export default function EquipmentManagement() {
   }, []);
 
   useEffect(() => {
-    fetchEquipment();
+    void fetchEquipment();
   }, [fetchEquipment]);
 
   useEffect(() => {
-    fetchCategories();
+    void fetchCategories();
   }, [fetchCategories]);
 
   // Export handler — calls GET /api/v1/equipment/export and triggers a download.
@@ -1392,8 +1392,8 @@ export default function EquipmentManagement() {
       const data = await res.json();
       const imported = (data as { imported?: number }).imported ?? 0;
       notify("success", `Imported ${imported} equipment`);
-      fetchEquipment();
-      fetchCategories();
+      void fetchEquipment();
+      void fetchCategories();
     } catch (err) {
       notify("error", `Import failed: ${err instanceof Error ? err.message : "unknown"}`);
     } finally {
@@ -1500,8 +1500,8 @@ export default function EquipmentManagement() {
         open={equipmentModalOpen}
         onClose={() => setEquipmentModalOpen(false)}
         onSaved={() => {
-          fetchEquipment();
-          fetchCategories();
+          void fetchEquipment();
+          void fetchCategories();
         }}
         categories={categories}
         editingEquipment={editingEquipment}

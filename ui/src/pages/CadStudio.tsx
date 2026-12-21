@@ -96,8 +96,8 @@ export const CadStudioPage: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchArtifacts();
-    fetchConnectedAgents();
+    void fetchArtifacts();
+    void fetchConnectedAgents();
     const interval = setInterval(fetchConnectedAgents, 15000);
     return () => clearInterval(interval);
   }, []);
@@ -143,7 +143,7 @@ export const CadStudioPage: React.FC = () => {
 
       const result = await res.json();
       setExportSuccess(result);
-      fetchArtifacts();
+      void fetchArtifacts();
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred.");
     } finally {
@@ -173,7 +173,7 @@ export const CadStudioPage: React.FC = () => {
         dxf_version: "R2018",
       });
       setExportSuccess(result);
-      fetchArtifacts();
+      void fetchArtifacts();
     } catch (err: any) {
       setError(err?.message || "Failed to export direct SLD DXF.");
     } finally {
@@ -203,7 +203,7 @@ export const CadStudioPage: React.FC = () => {
 
   const handleCopyToken = () => {
     if (pairingToken) {
-      navigator.clipboard.writeText(pairingToken);
+      void navigator.clipboard.writeText(pairingToken);
       setTokenCopied(true);
       setTimeout(() => setTokenCopied(false), 3000);
     }

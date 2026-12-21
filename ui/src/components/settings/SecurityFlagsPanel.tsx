@@ -69,7 +69,7 @@ export function SecurityFlagsPanel({ notify }: SecurityFlagsPanelProps) {
   }, [notify]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   // Backend-authoritative toggle: the resulting state is taken from the
