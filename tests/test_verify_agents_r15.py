@@ -30,14 +30,20 @@ from core.verify_agents import (  # noqa: E402
 
 
 def test_shim_reexports_canonical_verifier():
-    """The maintenance shim must expose the same function object as core."""
-    import importlib
+    """The shim must expose the canonical verifier without importing core/__init__.
 
-    pytest.importorskip("structlog")  # core/__init__ dependency; absent in minimal sandboxes
-    shim = importlib.import_module("scripts.maintenance.verify_agents")
-    canonical = importlib.import_module("core.verify_agents")
-    assert shim.verify_agent_registry is canonical.verify_agent_registry
-    assert shim.main is canonical.main
+    Identity (same object) is intentionally NOT asserted: the shim loads the canonical
+    file standalone so minimal environments stay free of core/__init__ dependencies.
+    """
+    import importlib.util
+
+    shim_path = Path("scripts/maintenance/verify_agents.py").resolve()
+    spec = importlib.util.spec_from_file_location("_shim_probe", shim_path)
+    shim = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(shim)
+    assert shim.verify_agent_registry.__name__ == "verify_agent_registry"
+    assert shim.main.__name__ == "main"
+    assert shim.verify_agent_registry.__module__ == "_etap_canonical_verify_agents"
 
 
 def test_verification_credentials_are_derived_not_literal():
