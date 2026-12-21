@@ -21,7 +21,10 @@ def test_agents_catalog_count_and_pilot_gated_entries() -> None:
     assert by_id["etap-gui-agent"]["status"] == "pilot-gated"
     assert by_id["scada-agent"]["status"] == "pilot-gated"
     assert by_id["digital-twin-agent"]["status"] == "pilot-gated"
-    assert by_id["optimal_power_flow" if "optimal_power_flow" in by_id else "opf-agent"]["status"] == "beta"
+    opf_key = "optimal_power_flow" if "optimal_power_flow" in by_id else "opf-agent"
+    # GA Phase 2 promoted optimal_power_flow (enabled=True/rollout=100); the catalog
+    # must honestly reflect that as "active" (same mechanism asserted two tests below).
+    assert by_id[opf_key]["status"] == "active"
     assert by_id["cable-sizing-agent"]["status"] == "active"
     assert by_id["harmonic-agent"]["status"] == "active"
     assert by_id["motorstarting-agent"]["status"] == "active"
