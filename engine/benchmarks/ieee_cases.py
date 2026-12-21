@@ -10,6 +10,7 @@ Provides standard test case models and analytical reference solutions:
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from core_model.bus import Bus
@@ -265,7 +266,7 @@ def build_ieee_14bus_system() -> System:
     ]
 
     for idx, (fb, tb, r, x, b, tap) in enumerate(branches, start=1):
-        if tap != 1.0:
+        if not math.isclose(tap, 1.0, rel_tol=1e-12):  # S1244: nominal-tap detection via isclose
             system.add_transformer(
                 Transformer(
                     transformer_id=idx,
@@ -692,7 +693,7 @@ def build_ieee_30bus_system() -> System:
     ]
 
     for idx, (fb, tb, r, x, b, tap) in enumerate(branches_data, start=1):
-        if tap != 1.0:
+        if not math.isclose(tap, 1.0, rel_tol=1e-12):  # S1244: nominal-tap detection via isclose
             system.add_transformer(Transformer(transformer_id=idx, from_bus=b_map[fb], to_bus=b_map[tb], z1=complex(r, x), tap_ratio=tap))
         else:
             system.add_line(Line(line_id=idx, from_bus=b_map[fb], to_bus=b_map[tb], z1=complex(r, x), yshunt1=complex(0.0, b)))
@@ -1596,7 +1597,9 @@ def calculate_iec_60364_cable_sizing_benchmark() -> dict[str, Any]:
     calc_vd1_pct = vd1["voltage_drop_percent"]
     err_vd1 = abs(calc_vd1_pct - exp_vd1_pct) / exp_vd1_pct * 100.0
 
-    pass_case1 = bool(err_amp1 < 0.1 and err_vd1 < 0.1 and amp1["base_ampacity_A"] == 143.0)
+    pass_case1 = bool(
+        err_amp1 < 0.1 and err_vd1 < 0.1 and math.isclose(amp1["base_ampacity_A"], 143.0, rel_tol=1e-9)
+    )
 
     # Case 2: 120 kW Main Distribution Feeder
     rec2 = agent.recommend_cable(
@@ -1648,7 +1651,9 @@ def calculate_iec_60364_cable_sizing_benchmark() -> dict[str, Any]:
     calc_vd3_pct = vd3["voltage_drop_percent"]
     err_vd3 = abs(calc_vd3_pct - exp_vd3_pct) / exp_vd3_pct * 100.0
 
-    pass_case3 = bool(err_amp3 < 0.1 and err_vd3 < 0.1 and amp3["base_ampacity_A"] == 114.0)
+    pass_case3 = bool(
+        err_amp3 < 0.1 and err_vd3 < 0.1 and math.isclose(amp3["base_ampacity_A"], 114.0, rel_tol=1e-9)
+    )
 
     # Case 4: Independent External Reference Benchmark (Certifying)
     # 4a. 90 kW Pump Feeder (Cu/XLPE in air, Tamb=40°C, L=85m, pf=0.86)
@@ -1678,7 +1683,9 @@ def calculate_iec_60364_cable_sizing_benchmark() -> dict[str, Any]:
     calc_vd4a_pct = vd4a["voltage_drop_percent"]
     err_vd4a = abs(calc_vd4a_pct - exp_vd4a_pct) / exp_vd4a_pct * 100.0
 
-    pass_case4a = bool(err_amp4a < 0.1 and err_vd4a < 0.1 and amp4a["base_ampacity_A"] == 216.0)
+    pass_case4a = bool(
+        err_amp4a < 0.1 and err_vd4a < 0.1 and math.isclose(amp4a["base_ampacity_A"], 216.0, rel_tol=1e-9)
+    )
 
     # 4b. 200 kW Main Distribution Feeder Sizing (Ik=35kA, t=0.4s)
     # Reference: IEC 60949:1988 Clause 3 & IEC 60724:2000 (Smin >= 154.7 mm² -> standard 185 mm² Cu)
@@ -1701,7 +1708,12 @@ def calculate_iec_60364_cable_sizing_benchmark() -> dict[str, Any]:
     sc_ok4b = rec4b.get("short_circuit_result", {}).get("adequate", False)
     actual_i2t_4b = rec4b.get("short_circuit_result", {}).get("actual_I2t_A2s", 0.0)
     perm_i2t_4b = rec4b.get("short_circuit_result", {}).get("permissible_I2t_A2s", 0.0)
-    pass_case4b = bool(rec_xsec4b == 185 and sc_ok4b and actual_i2t_4b == 490000000.0 and perm_i2t_4b > actual_i2t_4b)
+    pass_case4b = bool(
+        rec_xsec4b == 185
+        and sc_ok4b
+        and math.isclose(actual_i2t_4b, 490000000.0, rel_tol=1e-9)  # S1244: computed I2t vs standard constant
+        and perm_i2t_4b > actual_i2t_4b
+    )
 
     # 4c. 45 kW Al Direct Buried Feeder (Tamb=30°C, rho=1.2 K*m/W, L=90m, pf=0.83)
     # Reference: Nexans Low Voltage Aluminum Cables Table 2.4 & IEC 60364-5-52 Table B.52.4 / Table B.52.15
@@ -1731,7 +1743,9 @@ def calculate_iec_60364_cable_sizing_benchmark() -> dict[str, Any]:
     calc_vd4c_pct = vd4c["voltage_drop_percent"]
     err_vd4c = abs(calc_vd4c_pct - exp_vd4c_pct) / exp_vd4c_pct * 100.0
 
-    pass_case4c = bool(err_amp4c < 0.1 and err_vd4c < 0.1 and amp4c["base_ampacity_A"] == 173.0)
+    pass_case4c = bool(
+        err_amp4c < 0.1 and err_vd4c < 0.1 and math.isclose(amp4c["base_ampacity_A"], 173.0, rel_tol=1e-9)
+    )
 
     pass_case4 = bool(pass_case4a and pass_case4b and pass_case4c)
 

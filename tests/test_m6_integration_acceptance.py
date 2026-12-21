@@ -251,15 +251,18 @@ class TestM6ReachabilityAndRegistry:
             params = DEFAULT_PARAMS.get(study_type, {})
             try:
                 res = executor._dispatch(study_type, built_system, params)
-                assert isinstance(res, dict)
-                executed_studies.add(study_type)
             except SpecializedExecutionUnavailableError as exc:
                 assert exc.code == "SPECIALIZED_EXECUTION_UNAVAILABLE"
                 assert exc.study_type == study_type
                 assert isinstance(exc, ValueError)
                 unavailable_studies.add(study_type)
+                continue
             except Exception as exc:
                 pytest.fail(f"Study '{study_type}' dispatch raised unexpected exception: {exc}")
+            # S5779: assertions live outside the try block so an AssertionError can
+            # never be swallowed by the except Exception handler above.
+            assert isinstance(res, dict)
+            executed_studies.add(study_type)
 
         assert len(executed_studies) + len(unavailable_studies) == 20
         # Production-ungated baseline (arc_flash & etap_gui fail closed as PILOT without grant/flag)

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { z } from 'zod';
 
 import { createTool } from '@mastra/core/tools';
@@ -109,9 +111,11 @@ const request_canonical_execution = createTool({
     }
 
     if (planData.decision === 'auto_approved') {
+      // S2245: idempotency keys require strong uniqueness; use CSPRNG-backed UUID
+      // instead of Math.random() to prevent key collision/poisoning.
       const idempotencyKey =
         context?.requestContext?.get?.('idempotency_key') ||
-        `mastra_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        `mastra_${Date.now()}_${randomUUID()}`;
 
       const execHeaders: Record<string, string> = {
         ...headers,

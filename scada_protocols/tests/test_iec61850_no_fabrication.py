@@ -56,9 +56,9 @@ def test_iec61850_mock_client_reads_real_values_from_connection():
     assert res["measurement_count"] == 2
     meas = {m["element_id"]: m for m in res["measurements"]}
 
-    assert meas["BUS_1"]["value"] == 13.85
+    assert meas["BUS_1"]["value"] == pytest.approx(13.85)
     assert meas["BUS_1"]["quality"] == "good"
-    assert meas["LINE_1"]["value"] == 412.3
+    assert meas["LINE_1"]["value"] == pytest.approx(412.3)
     assert meas["LINE_1"]["quality"] == "questionable"
     assert mock_conn.read_value.call_count == 2
 
@@ -120,9 +120,9 @@ def test_iec61850_bare_scalar_produces_unknown_quality():
     assert res["measurement_count"] == 2
     meas = {m["element_id"]: m for m in res["measurements"]}
 
-    assert meas["BUS_1"]["value"] == 13.85
+    assert meas["BUS_1"]["value"] == pytest.approx(13.85)
     assert meas["BUS_1"]["quality"] == "unknown"
-    assert meas["LINE_1"]["value"] == 412.3
+    assert meas["LINE_1"]["value"] == pytest.approx(412.3)
     assert meas["LINE_1"]["quality"] == "unknown"
 
     # 2. _dispatch_point produces quality "unknown" (never "good")
@@ -131,9 +131,9 @@ def test_iec61850_bare_scalar_produces_unknown_quality():
 
     assert len(emitted) == 2
     dispatched = {e["element_id"]: e for e in emitted}
-    assert dispatched["BUS_1"]["value"] == 13.85
+    assert dispatched["BUS_1"]["value"] == pytest.approx(13.85)
     assert dispatched["BUS_1"]["quality"] == "unknown"
-    assert dispatched["LINE_1"]["value"] == 412.3
+    assert dispatched["LINE_1"]["value"] == pytest.approx(412.3)
     assert dispatched["LINE_1"]["quality"] == "unknown"
 
 
