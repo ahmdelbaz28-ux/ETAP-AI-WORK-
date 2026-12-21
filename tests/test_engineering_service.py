@@ -964,11 +964,12 @@ class TestSupportedStudyTypes:
     async def test_unsupported_study_type_returns_422(self, client, invalid_type):
         """Unsupported names return 422, GA studies missing a system return 422 SYSTEM_MODEL_REQUIRED, and flag-gated studies return 403."""
         resp = await client.post("/api/v1/studies/run", json={"study_type": invalid_type})
-        if invalid_type in ("scada", "earth_grid", "battery_storage"):
-            # Flag/policy-gated capabilities fail closed at execution policy/feature-flag gate (rollout=0% -> 403).
+        if invalid_type == "scada":
+            # Policy-gated capability fails closed at execution policy/feature-flag gate (rollout=0% -> 403).
             assert resp.status_code == 403
-        elif invalid_type == "cable_sizing":
-            # cable_sizing is promoted GA (enabled=True), so omitting `system` rejects at system validation (422),
+        elif invalid_type in ("earth_grid", "battery_storage", "cable_sizing"):
+            # GA Phase 2 promotes earth_grid/battery_storage to enabled=True/rollout=100 (same as
+            # cable_sizing), so omitting `system` rejects at system validation (422 SYSTEM_MODEL_REQUIRED),
             # or fails closed at 403 if locally disabled by operator override.
             assert resp.status_code in (403, 422)
             if resp.status_code == 422:

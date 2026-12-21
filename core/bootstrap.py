@@ -435,7 +435,7 @@ async def lifespan(_app: Any) -> AsyncIterator[None]:
 
     # M1.6: Fail-fast dynamic agent registry verification at startup
     try:
-        from scripts.maintenance.verify_agents import verify_agent_registry
+        from core.verify_agents import verify_agent_registry
 
         verify_agent_registry(fail_loudly=True)
         logger.info(

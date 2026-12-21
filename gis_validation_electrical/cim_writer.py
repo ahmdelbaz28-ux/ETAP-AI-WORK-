@@ -67,18 +67,22 @@ def _load_schneider_profile_config() -> dict[str, Any]:
         "default_profile": "EQ",
         "versions": {
             "cim16": {
+                # NOSONAR S5332 x3: IEC TC57 / W3C RDF / ENTSO-E URIs are XML namespace
+                # identifiers (never dereferenced), mandated verbatim by CIM/CGMES standards.
                 "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
                 "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
                 "schema_version": "16",
             },
             "cim17": {
+                # NOSONAR S5332 x3: standard XML namespace identifiers, not network endpoints.
                 "namespace": "http://iec.ch/TC57/CIM100#",
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
                 "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/2#",
                 "schema_version": "17",
             },
             "cgmes_2_4_15": {
+                # NOSONAR S5332 x3: standard XML namespace identifiers, not network endpoints.
                 "namespace": "http://iec.ch/TC57/2013/CIM-schema-cim16#",
                 "rdf_namespace": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
                 "entsoe_namespace": "http://entsoe.eu/CIM/SchemaExtension/3/1#",
@@ -253,6 +257,8 @@ def build_cim_xml(
         class_list = []
     allowed_classes = set(class_list)
     v_info = versions_cfg[norm_version]
+    # NOSONAR S5332 x3 below: standard CIM/RDF/ENTSO-E XML namespace identifiers,
+    # never dereferenced as network endpoints.
     cim_ns = v_info.get("namespace", "http://iec.ch/TC57/2013/CIM-schema-cim16#")
     rdf_ns = v_info.get("rdf_namespace", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")
     entsoe_ns = v_info.get("entsoe_namespace", "http://entsoe.eu/CIM/SchemaExtension/3/1#")

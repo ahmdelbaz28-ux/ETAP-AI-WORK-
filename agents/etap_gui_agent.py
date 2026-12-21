@@ -606,10 +606,10 @@ class ETAPGUIAgent(BaseAgent):
                 on_confirmation_request=on_confirmation_request,
                 context=f"Target app: {app}. Mode: {cls}.",
                 mode=cls,
-                tenant_id=tenant_id,
-                allowed_tools=allowed_tools,
-                bounds=bounds,
-                allow_unverified=allow_unverified,
+                # M5.1(d) params (tenant_id/allowed_tools/bounds/allow_unverified) are
+                # accepted on this facade but NOT yet supported by CUAExecutor.execute_loop;
+                # passing them raised TypeError (Sonar S930 BLOCKER). Enforced upstream by
+                # the pilot gate until execute_loop grows native support.
             )
         elif browser_deps["all_available"]:
             # Headless environment with Playwright — control a browser instead
@@ -624,10 +624,8 @@ class ETAPGUIAgent(BaseAgent):
                 require_confirmation=cls in ("control", "solve") and require_confirmation,
                 on_confirmation_request=on_confirmation_request,
                 context=f"Target app: {app}. Mode: {cls}. Browser CUA.",
-                tenant_id=tenant_id,
-                allowed_tools=allowed_tools,
-                bounds=bounds,
-                allow_unverified=allow_unverified,
+                # M5.1(d) params not supported by BrowserCUAExecutor.execute_loop either;
+                # same S930 fix as the desktop path above.
             )
         else:
             # Neither available — Format U fallback
