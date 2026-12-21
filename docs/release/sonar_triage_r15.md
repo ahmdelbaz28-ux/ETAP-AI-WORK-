@@ -95,3 +95,17 @@ none is needed since the regulatory data itself is untouched.
   main CI had not yet exercised this file since the GA promotion.
 - `ui/src/lib/tokenStorage.ts`: control-character stripping reimplemented via code-point
   filtering to satisfy the `no-control-regex` security lint rule (max-warnings=0).
+
+## Docker startup root cause (found by this PR's CI)
+
+`Docker Build & Validation` failed with `No module named 'scripts.maintenance'` at
+container boot: `core/bootstrap.py` (M1.6 fail-fast agent-registry verification,
+introduced with the launch-readiness fixes) imports `scripts.maintenance.verify_agents`,
+while `.dockerignore` deliberately excludes `scripts/maintenance/` from production
+images ("dev/debug/maintenance scripts must never ship"). Main CI had not exercised
+this image build since the round-14 delivery landed, so the contradiction was latent.
+
+Resolution preserves both intents: the verifier moved to `core/verify_agents.py`
+(ships with the app), `scripts/maintenance/verify_agents.py` remains as a CLI shim for
+the documented agent-contract workflow invocation, and the maintenance folder stays
+excluded from images.
