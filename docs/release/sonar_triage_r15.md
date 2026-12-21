@@ -84,3 +84,14 @@ altered anywhere in the branch:
 
 No PE attestation is claimed because no licensed-engineer review occurred for this branch;
 none is needed since the regulatory data itself is untouched.
+
+## CI-driven additions to this branch
+
+- `tests/test_engineering_service.py`: two expectations aligned with GA Phase 2 -
+  `earth_grid` / `battery_storage` are now GA-enabled (rollout=100), so requests without
+  a system reject with 422 SYSTEM_MODEL_REQUIRED (identical to the documented
+  `cable_sizing` case in the same test). `scada` remains policy-gated at 403. This is the
+  same latent main breakage class the delivery already fixed in test_feature_flags;
+  main CI had not yet exercised this file since the GA promotion.
+- `ui/src/lib/tokenStorage.ts`: control-character stripping reimplemented via code-point
+  filtering to satisfy the `no-control-regex` security lint rule (max-warnings=0).
