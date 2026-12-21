@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import sys
 from logging.config import fileConfig
 from typing import Any
@@ -107,7 +108,10 @@ def run_migrations_online() -> None:
 
     section = config.get_section(config.config_ini_section, {})
     url = str(section.get("sqlalchemy.url", "")).lower()
-    print(f"MIGRATIONS ONLINE CONNECTING TO: {url}", flush=True)
+    # SECURITY: Space/CI run logs are publicly readable; never echo credentials.
+    # Mask the password component of the connection URL before printing.
+    masked_url = re.sub(r"://([^:/@]+):[^@/]+@", r"://\1:***@", url)
+    print(f"MIGRATIONS ONLINE CONNECTING TO: {masked_url}", flush=True)
     engine_kwargs = {
         "prefix": "sqlalchemy.",
         "poolclass": pool.NullPool,
