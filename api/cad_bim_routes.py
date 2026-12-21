@@ -56,7 +56,7 @@ logger = logging.getLogger(__name__)
 def _log_safe(value: object) -> str:
     """S5145 hardening: neutralize control characters (CR/LF and other C0) in
     user-derived values before they reach log sinks, to prevent log injection."""
-    return str(value).translate({c: " " for c in range(32)})
+    return str(value).translate(dict.fromkeys(range(32), " "))
 
 
 router = APIRouter(prefix="/api/v1/cad-bim", tags=["cad-bim"])
