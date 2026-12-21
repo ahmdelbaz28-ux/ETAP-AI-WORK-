@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 
 from api.environment import resolve_environment
 
+
 def _tmp_data_dir_is_safe(path: str = "/tmp/data") -> bool:
     """S5443 hardening: only use a publicly writable directory if we own it and it is not
     group/world writable (prevents tampering with the SQLite store by other local users)."""
