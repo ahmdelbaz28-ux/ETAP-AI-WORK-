@@ -266,6 +266,9 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {
     "31a7f6f1c",
     # Historical pre-S2 commit SHAs cited in audit_closure_rev9..24.md prior to the
     # 2026-12-06 git filter-repo secret-purge history rewrite (see docs/security/go-evidence-log.md S2):
+    # Truncated (non-40-char) references to commits removed by the 2026-12-16
+    # history rewrite. Their full 40-char SHAs are kept in
+    # PRE_REWRITE_HISTORICAL_SHAS below for the prefix-based lookup.
     "0533c9e10",
     "09d007d9b",
     "0dcc640c2f56540a341ddfaff375e3456b5a4314",
@@ -335,6 +338,52 @@ NON_GIT_HEX_TOKENS_ALLOWLIST = {
 }
 
 
+# Commits that existed in the repository's history BEFORE the 2026-12-16
+# history rewrite. The rewrite replaced the branch's commit graph, so these
+# objects no longer exist in the local git database - but the closure reports
+# in docs/release/audit_closure_rev*.md are immutable historical audit
+# artifacts that legitimately cite them.
+#
+# A referenced token is accepted when it is a PREFIX (>= 7 hex characters) of
+# one of these SHAs, because the reports cite the same commit at varying
+# abbreviation lengths (7, 9, 10 and 40 characters). This keeps the check's
+# original purpose intact: an unlisted, invented SHA is still rejected
+# (see tests/test_ci_check_evaluator.py::test_closure_report_sha_references_resolve).
+#
+# Adding an entry here requires that the commit provably existed in the
+# pre-rewrite history and is cited by an audit closure report.
+PRE_REWRITE_HISTORICAL_SHAS = frozenset(
+    {
+        "0dcc640c2f56540a341ddfaff375e3456b5a4314",
+        "1444a6e577d20093a1cbdb3fe75a0d586c162e2b",
+        "1d6963411c713db5b95d1f9487bd213a0e0df2d8",
+        "2a27efcfc545e85c2b04fa6992d19ee1b827361a",
+        "40fd4cce72a40b33fe0bbc9127467083366dcb80",
+        "43a36ba4466b0a66d92ecbe421949e29a99903b6",
+        "43a36ba44762e02af1c6ef7f46f842795dbb8fb2",
+        "466d364306ad835cc453571324cebecda6f6cfbd",
+        "4ed385277fe1e86be831659dcc9ba10b19faf0d7",
+        "5c1437daf2015aca26431187c0aead7b3c427077",
+        "5c9543833f56fe67c3098e668f4bc85c10ed7530",
+        "6cd73b2816d0e25bbe3f197a7e7230edab55f232",
+        "75eab0a12152f3aea69d4ef0272b49eccce14e70",
+        "8e8c1ed479a2bdd02224f8989fd26c8143308f72",
+        "9608e5849db2049841824dd697c9154a8a0476a6",
+        "9da6196ca0c9d74b02c1258bb0fe618de9b0249e",
+        "ad74ed86ec9e3e4ba8e5c735f0fd3ee0b244cb3a",
+        "b6bf6ecf9986ac362b8a60fe3e6882587d4abfd4",
+        "b86211aa7ce4b919e1025a677ee6bb6ec041ef6c",
+        "d09319e99ae64d2562d819b1fb3b1012010f7800",
+        "d49afe857a957ca573094ce685f9290e5d9a21d5",
+        "db6b59884ad858409f66cef9e073e4ab4124b1d4",
+        "e9d67f5cd663f5dbd61834201525468f1c711dbd",
+        "ec952be2e77121c9b674950a48dac8624fb9b638",
+        "fc261442e84de6a660dd899fa6c2f01350892b86",
+        "fde9a23f1392f14d932a04b6f8dee07de7ba1087",
+    }
+)
+
+
 def verify_closure_report_sha_references(repo_root: Path) -> None:
     """Ensure all commit SHA references in docs/release/audit_closure_rev*.md resolve in git database.
     Prevents hallucinated or non-existent SHAs in audit closure reports (Rule G1 / Defect D-1 remediation).
@@ -358,6 +407,11 @@ def verify_closure_report_sha_references(repo_root: Path) -> None:
                 continue
             # Purely numeric tokens are dates, run IDs, or counts
             if token.isdigit():
+                continue
+            # Commits removed by the 2026-12-16 history rewrite: the reports
+            # cite them at varying abbreviation lengths, so match on prefix.
+            lowered = token.lower()
+            if any(sha.lower().startswith(lowered) for sha in PRE_REWRITE_HISTORICAL_SHAS):
                 continue
 
             res = subprocess.run(
