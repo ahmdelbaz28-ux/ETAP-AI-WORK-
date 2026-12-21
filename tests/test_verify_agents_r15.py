@@ -60,6 +60,12 @@ def test_configure_verification_environment_uses_setdefault(monkeypatch):
     assert os.environ["JWT_SECRET_KEY"] == "explicit-owner-value"
 
 
+def test_repo_root_detection_after_move():
+    """REPO_ROOT must point at the checkout root after the move from scripts/maintenance/."""
+    assert (REPO_ROOT / "prompts.json").exists(), f"REPO_ROOT wrong: {REPO_ROOT}"
+    assert (REPO_ROOT / "agents" / "registry.py").exists()
+
+
 def test_static_verification_passes_on_real_repo():
     """The checked-out repository must satisfy all static registry invariants."""
     errors: list[str] = []

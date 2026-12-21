@@ -26,7 +26,7 @@ logger = logging.getLogger("agents.verify")
 
 EXECUTION_MODE: str = "dynamic"
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent  # core/ -> repo root (moved from scripts/maintenance/)
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 

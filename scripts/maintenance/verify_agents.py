@@ -9,8 +9,15 @@ keeps the documented CLI invocation working:
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-from core.verify_agents import main, verify_agent_registry
+# Running as a script puts scripts/maintenance/ (not the repo root) on sys.path;
+# make the repo root importable so `core` resolves for both CWDs.
+_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from core.verify_agents import main, verify_agent_registry  # noqa: E402
 
 __all__ = ["main", "verify_agent_registry"]
 
