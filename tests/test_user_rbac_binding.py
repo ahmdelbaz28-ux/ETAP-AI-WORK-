@@ -29,7 +29,7 @@ from api.auth import (
 )
 from api.database import Base, get_db
 from api.dependencies import CurrentUser
-from api.projects import Project
+from api.projects import Project, StudyResult
 from api.rbac import Permission, Role, UserRole, require_permission, role_permissions
 from api.tenants import Tenant
 from scripts.seed_rbac import DEFAULT_ACTIONS, DEFAULT_RESOURCES, ensure_default_rbac
@@ -182,6 +182,19 @@ async def test_invited_engineer_passes_export_create_gate(
         description="RBAC export test",
     )
     db_session.add(project)
+    db_session.add(
+        StudyResult(
+            id=str(uuid.uuid4()),
+            tenant_id=_DEFAULT_TENANT_ID,
+            project_id=project.id,
+            study_type="load_flow",
+            status="completed",
+            config={"study_type": "load_flow"},
+            results={"converged": True, "buses": []},
+            created_by=user.id,
+            completed_at=datetime.now(UTC),
+        )
+    )
     await db_session.commit()
 
     token = _create_access_token(user.id, "engineer", _DEFAULT_TENANT_ID)

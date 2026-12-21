@@ -51,36 +51,39 @@ def test_execute_study_logic_invalid_network(sample_3bus_network):
 
 
 def test_execute_study_logic_different_types(sample_3bus_network):
-    """Test study execution with different study types."""
+    """Test study execution with different study types (including fail-closed PILOT arc_flash)."""
     base_request = StudyRequest(
         study_type="load_flow",
         system_spec=SystemSpec(**sample_3bus_network),
         parameters={"tolerance": 1e-6, "max_iterations": 50},
     )
 
-    # Test different study types
-    for study_type in ["load_flow", "fault_analysis", "arc_flash"]:
+    # Production study types succeed via default execution path
+    for study_type in ["load_flow", "fault_analysis", "harmonic_analysis"]:
         base_request.study_type = study_type
-        if study_type == "arc_flash":
-            base_request.parameters = {
-                "voltage_kv": 0.48,
-                "bolted_fault_current_ka": 25.0,
-                "arc_duration_sec": 0.1,
-                "working_distance_mm": 455.0,
-                "arc_gap_mm": 32.0,
-                "electrode_config": "VCB",
-                "enclosure_type": "box",
-                "enclosure_width_mm": 508.0,
-                "enclosure_height_mm": 508.0,
-                "enclosure_depth_mm": 508.0,
-            }
-        else:
-            base_request.parameters = {"tolerance": 1e-6, "max_iterations": 50}
+        base_request.parameters = {"tolerance": 1e-6, "max_iterations": 50}
         result = execute_study_logic(base_request, f"test-trace-{study_type}", 0.0)
-
         assert result.success is True
         assert result.study_type == study_type
         assert result.trace_id == f"test-trace-{study_type}"
+
+    # arc_flash is PILOT-gated: ungranted caller fails closed cleanly
+    base_request.study_type = "arc_flash"
+    base_request.parameters = {
+        "voltage_kv": 0.48,
+        "bolted_fault_current_ka": 25.0,
+        "arc_duration_sec": 0.1,
+        "working_distance_mm": 455.0,
+        "arc_gap_mm": 32.0,
+        "electrode_config": "VCB",
+        "enclosure_type": "box",
+        "enclosure_width_mm": 508.0,
+        "enclosure_height_mm": 508.0,
+        "enclosure_depth_mm": 508.0,
+    }
+    rejected = execute_study_logic(base_request, "test-trace-arc_flash-ungranted", 0.0)
+    assert rejected.success is False
+    assert rejected.status == "rejected"
 
 
 def test_execute_study_logic_with_parameters(sample_3bus_network):

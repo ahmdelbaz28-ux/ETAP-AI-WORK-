@@ -63,26 +63,22 @@ def _iso_or_none(val: Any) -> str | None:
 
 
 async def export_rbac_tables(db_url: str, *, target: str = "local") -> dict[str, Any]:
-    """Read RBAC tables from ``db_url`` and return a sanitized backup dictionary."""
-    from sqlalchemy import select
+    """Read RBAC tables schema-agnostically (works on both pre-028 and post-028 schemas)."""
+    from sqlalchemy import text
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-
-    from api.rbac import Permission, Role, UserRole, role_permissions
 
     engine = create_async_engine(normalize_async_db_url(db_url), future=True)
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     try:
         async with session_factory() as session:
-            perms = (await session.execute(select(Permission).order_by(Permission.resource, Permission.action))).scalars().all()
-            roles = (await session.execute(select(Role).order_by(Role.name))).scalars().all()
+            perms = (await session.execute(text("SELECT * FROM permissions ORDER BY resource, action"))).mappings().all()
+            roles = (await session.execute(text("SELECT * FROM roles ORDER BY name"))).mappings().all()
             rp_rows = (
                 await session.execute(
-                    select(role_permissions.c.role_id, role_permissions.c.permission_id).order_by(
-                        role_permissions.c.role_id, role_permissions.c.permission_id
-                    )
+                    text("SELECT role_id, permission_id FROM role_permissions ORDER BY role_id, permission_id")
                 )
             ).all()
-            ur_rows = (await session.execute(select(UserRole).order_by(UserRole.user_id, UserRole.role_id))).scalars().all()
+            ur_rows = (await session.execute(text("SELECT * FROM user_roles ORDER BY user_id, role_id"))).mappings().all()
 
         payload: dict[str, Any] = {
             "metadata": {
@@ -98,24 +94,24 @@ async def export_rbac_tables(db_url: str, *, target: str = "local") -> dict[str,
             },
             "permissions": [
                 {
-                    "id": p.id,
-                    "tenant_id": p.tenant_id,
-                    "resource": p.resource,
-                    "action": p.action,
-                    "description": p.description,
-                    "created_at": _iso_or_none(p.created_at),
+                    "id": p["id"],
+                    "tenant_id": p.get("tenant_id"),
+                    "resource": p["resource"],
+                    "action": p["action"],
+                    "description": p.get("description"),
+                    "created_at": _iso_or_none(p.get("created_at")),
                 }
                 for p in perms
             ],
             "roles": [
                 {
-                    "id": r.id,
-                    "tenant_id": r.tenant_id,
-                    "name": r.name,
-                    "description": r.description,
-                    "is_system": bool(r.is_system),
-                    "created_at": _iso_or_none(r.created_at),
-                    "updated_at": _iso_or_none(r.updated_at),
+                    "id": r["id"],
+                    "tenant_id": r.get("tenant_id"),
+                    "name": r["name"],
+                    "description": r.get("description"),
+                    "is_system": bool(r.get("is_system", False)),
+                    "created_at": _iso_or_none(r.get("created_at")),
+                    "updated_at": _iso_or_none(r.get("updated_at")),
                 }
                 for r in roles
             ],
@@ -124,12 +120,12 @@ async def export_rbac_tables(db_url: str, *, target: str = "local") -> dict[str,
             ],
             "user_roles": [
                 {
-                    "id": ur.id,
-                    "tenant_id": ur.tenant_id,
-                    "user_id": ur.user_id,
-                    "role_id": ur.role_id,
-                    "assigned_by": ur.assigned_by,
-                    "assigned_at": _iso_or_none(ur.assigned_at),
+                    "id": ur["id"],
+                    "tenant_id": ur.get("tenant_id"),
+                    "user_id": ur["user_id"],
+                    "role_id": ur["role_id"],
+                    "assigned_by": ur.get("assigned_by"),
+                    "assigned_at": _iso_or_none(ur.get("assigned_at")),
                 }
                 for ur in ur_rows
             ],
@@ -151,17 +147,74 @@ def write_backup_file(payload: dict[str, Any], output_path: Path | None, target:
     return dest
 
 
+async def verify_rbac_state(db_url: str, *, target: str = "local") -> dict[str, Any]:
+    """Read-only RBAC structural count, orphan-user, and schema revision summary (zero PII)."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+    engine = create_async_engine(normalize_async_db_url(db_url), future=True)
+    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    try:
+        async with session_factory() as session:
+            roles_count = int((await session.execute(text("SELECT COUNT(*) FROM roles"))).scalar_one())
+            perms_count = int((await session.execute(text("SELECT COUNT(*) FROM permissions"))).scalar_one())
+            rp_count = int((await session.execute(text("SELECT COUNT(*) FROM role_permissions"))).scalar_one())
+            ur_count = int((await session.execute(text("SELECT COUNT(*) FROM user_roles"))).scalar_one())
+            users_total = int((await session.execute(text("SELECT COUNT(*) FROM users"))).scalar_one())
+            orphan_users = int(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT COUNT(*) FROM users u WHERE NOT EXISTS "
+                            "(SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id)"
+                        )
+                    )
+                ).scalar_one()
+            )
+            alembic_version: str | None = None
+            try:
+                ver_res = await session.execute(text("SELECT version_num FROM alembic_version"))
+                alembic_version = ver_res.scalar_one_or_none()
+            except SQLAlchemyError:
+                alembic_version = None
+    finally:
+        await engine.dispose()
+
+    return {
+        "target": target,
+        "alembic_version": alembic_version,
+        "counts": {
+            "roles": roles_count,
+            "permissions": perms_count,
+            "role_permissions": rp_count,
+            "user_roles": ur_count,
+            "users_total": users_total,
+            "orphan_users": orphan_users,
+        },
+    }
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Backup RBAC structural tables to JSON.")
     parser.add_argument("--target", choices=("local", "staging", "production"), default="local")
     parser.add_argument("--database-url", default=None, help="Explicit async SQLAlchemy DB URL")
     parser.add_argument("--output", default=None, help="Explicit output JSON path")
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Print read-only RBAC structural counts, orphan user count, and alembic_version as JSON",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     db_url = resolve_target_db_url(args.target, args.database_url)
+    if args.verify_only:
+        summary = asyncio.run(verify_rbac_state(db_url, target=args.target))
+        print(json.dumps(summary, sort_keys=True))
+        return 0
     payload = asyncio.run(export_rbac_tables(db_url, target=args.target))
     out_path = write_backup_file(
         payload,

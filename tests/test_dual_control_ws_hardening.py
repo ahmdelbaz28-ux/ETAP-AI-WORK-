@@ -26,14 +26,26 @@ from api.dual_control import (
 
 @pytest.fixture(scope="module")
 def hf_app():
+    keys = ("ENVIRONMENT", "ENV", "APP_ENV", "ALLOW_SQLITE_IN_PROD")
+    saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "development"
+    os.environ["ENV"] = "development"
+    os.environ["APP_ENV"] = "development"
     os.environ["ALLOW_SQLITE_IN_PROD"] = "true"
     app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
     spec = importlib.util.spec_from_file_location("hf_space_dual_control_app", app_path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["hf_space_dual_control_app"] = mod
-    spec.loader.exec_module(mod)
-    return mod.app
+    try:
+        spec.loader.exec_module(mod)
+        yield mod.app
+    finally:
+        sys.modules.pop("hf_space_dual_control_app", None)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 @pytest.fixture(autouse=True)

@@ -294,7 +294,7 @@ class TestZenonDataImportIntegration:
         fmt = _detect_format("substation.znx")
         content = json.dumps(valid_zenon_payload).encode("utf-8")
 
-        with patch("api.data_import.is_feature_enabled", return_value=True):
+        with patch("api.data_import.is_strict_feature_enabled", return_value=True):
             buses, branches, meta, warnings, errors = _parse_model_content(fmt, content)
             assert len(errors) == 0
             assert len(buses) == 3

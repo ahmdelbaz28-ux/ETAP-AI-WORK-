@@ -249,6 +249,17 @@ class TestAuditLogsAPI:
 class TestFeatureFlagsAPI:
     """Tests for /api/v1/feature-flags endpoint."""
 
+    @pytest.fixture(autouse=True)
+    def _isolate_feature_flags(self, monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+        import api.feature_flags as ff
+
+        monkeypatch.setenv("FEATURE_FLAGS_PATH", str(tmp_path / ".feature-flags.json"))
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+        ff._RUNTIME_FLAGS_SNAPSHOT = {}
+        yield
+        ff._FLAGS_INITIALIZED_FROM_DB = False
+        ff._RUNTIME_FLAGS_SNAPSHOT = {}
+
     def test_list_feature_flags(self, client: TestClient) -> None:
         """GET /api/v1/feature-flags returns all flags."""
         response = client.get("/api/v1/feature-flags")
@@ -265,22 +276,23 @@ class TestFeatureFlagsAPI:
         assert data["flag_id"] == "harmonic_analysis"
 
     def test_update_feature_flag(self, client: TestClient, admin_headers: dict) -> None:
-        """PUT /api/v1/feature-flags/{flag_id} updates a flag."""
+        """PUT /api/v1/feature-flags/{flag_id} updates a flag and restores canonical GA state."""
         response = client.put(
-            "/api/v1/feature-flags/harmonic_analysis",
-            json={"enabled": True},
-            headers=admin_headers,
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["enabled"] is True
-
-        # Reset
-        client.put(
             "/api/v1/feature-flags/harmonic_analysis",
             json={"enabled": False},
             headers=admin_headers,
         )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["enabled"] is False
+
+        # Restore GA default (enabled=True) so shared DB stays canonical
+        restore = client.put(
+            "/api/v1/feature-flags/harmonic_analysis",
+            json={"enabled": True},
+            headers=admin_headers,
+        )
+        assert restore.status_code == 200
 
     def test_get_nonexistent_feature_flag(self, client: TestClient) -> None:
         """GET /api/v1/feature-flags/{nonexistent} returns 404."""
@@ -317,4 +329,4 @@ class TestChatSessionIdEntropy:
         # Must generate 16 hex chars (128-bit entropy)
         assert "slice(0, 16)" in content, "getChatSessionId must slice 16 hex chars"
         assert "Uint8Array(16)" in content, "generateRandomHex must use 16 random bytes (128 bits)"
-        assert 'replace(/-/g, "")' in content
+        assert 'replace(/-/g, "")' in content or 'replaceAll("-", "")' in content

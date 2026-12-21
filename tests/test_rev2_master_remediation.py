@@ -57,27 +57,43 @@ def test_arc_flash_labels_reject_nan_and_missing_compliance():
     calc_res.ppe_level = "1"
     calc_res.ppe_description = "4 cal/cm²"
 
-    # 1. Missing compliance
-    calc_res.compliance = None
-    with pytest.raises(ValueError, match="missing compliance metadata"):
-        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=calc_res)
+    # 1. Missing/uncertified compliance & immutable simplified compliance guard
+    from types import SimpleNamespace
 
-    # 2. Non-compliant simplified
-    calc_res.compliance = "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"
+    with pytest.raises(ValueError, match="Modification of compliance"):
+        calc_res.compliance = None
+
+    uncertified = SimpleNamespace(compliance=None)
+    with pytest.raises(ValueError, match="Cannot generate certified Arc Flash label"):
+        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=uncertified)
+
+    # 2. Non-compliant simplified result fails closed
     with pytest.raises(ValueError, match="NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL"):
         ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=calc_res)
 
-    # 3. NaN incident energy
-    calc_res.compliance = "COMPLIANT_IEEE_1584_2018"
-    calc_res.incident_energy_cal_cm2 = float("nan")
+    # 3 & 4. Certified result operands must still reject NaN/inf fail-closed
+    from fault_analysis.arc_flash_engine import CertifiedArcFlashResult
+
+    cert_nan = object.__new__(CertifiedArcFlashResult)
+    cert_nan.voltage_kv = calc_res.voltage_kv
+    cert_nan.bolted_fault_current_ka = calc_res.bolted_fault_current_ka
+    cert_nan.arc_duration_sec = calc_res.arc_duration_sec
+    cert_nan.working_distance_mm = calc_res.working_distance_mm
+    cert_nan.arc_flash_boundary_mm = calc_res.arc_flash_boundary_mm
+    cert_nan.ppe_level = calc_res.ppe_level
+    cert_nan.ppe_description = calc_res.ppe_description
+    cert_nan.compliance = "COMPLIANT_IEEE_1584_2018"
+    cert_nan.model_type = "certified_ieee_1584_2018"
+    cert_nan.provenance_hash = ""
+    cert_nan.incident_energy_cal_cm2 = float("nan")
     with pytest.raises(ValueError, match="must be finite"):
-        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=calc_res)
+        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=cert_nan)
 
     # 4. Infinite boundary
-    calc_res.incident_energy_cal_cm2 = 5.0
-    calc_res.arc_flash_boundary_mm = float("inf")
+    cert_nan.incident_energy_cal_cm2 = 5.0
+    cert_nan.arc_flash_boundary_mm = float("inf")
     with pytest.raises(ValueError, match="must be finite"):
-        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=calc_res)
+        ArcFlashLabelSpec.from_calculation_result(equipment_name="Bus-A", result=cert_nan)
 
 
 def test_ws_ticket_preserves_role_and_tenant_id():

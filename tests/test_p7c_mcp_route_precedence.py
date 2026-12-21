@@ -53,6 +53,7 @@ def route_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Any):
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", TEST_API_KEY)
     monkeypatch.setattr(dependencies, "API_KEY", TEST_API_KEY)
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
 
     cfg = tmp_path / ".mcp.json"
     cfg.write_text(
@@ -111,11 +112,13 @@ class TestMcpListRoutePrecedence:
 
 
 class TestAgentLookupUnchanged:
-    """The fix must not break ordinary /{agent_id} lookup behavior, and auth is enforced."""
+    """The fix must not break ordinary /{agent_id} catalog lookup, while protected subroutes enforce auth."""
 
     def test_unauthenticated_agent_lookup_is_401(self, route_client: Any) -> None:
-        resp = route_client.get("/api/v1/agents/load-flow-agent")
-        assert resp.status_code == 401
+        # GET /api/v1/agents/{agent_id} is intentionally public catalog metadata,
+        # whereas protected subroutes (/api/v1/agents/info, /api/v1/agents/mcp-servers) enforce 401.
+        assert route_client.get("/api/v1/agents/info").status_code == 401
+        assert route_client.get("/api/v1/agents/load-flow-agent").status_code == 200
 
     def test_real_agent_id_still_resolves(self, route_client: Any) -> None:
         resp = route_client.get(

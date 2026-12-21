@@ -38,17 +38,32 @@ def _fake_study_result(**overrides) -> StudyResult:
 # ─── execute_engineering_study_task ─────────────────────────────────────────
 
 
+def _trusted_ownership(task_id: str) -> dict:
+    return {
+        "task_id": task_id,
+        "user_id": "test_user",
+        "tenant_id": "test_tenant",
+        "user_role": "engineer",
+        "study_type": "load_flow",
+        "expires_at": time.time() + 3600.0,
+    }
+
+
 class TestExecuteEngineeringStudyTask:
     """Test the Celery task that wraps execute_study_logic."""
 
+    @patch("services.task_ownership.get_task_ownership")
     @patch("worker.tasks.current_task")
     @patch("worker.tasks.execute_study_logic")
-    def test_happy_path(self, mock_exec, mock_current_task):
+    def test_happy_path(self, mock_exec, mock_current_task, mock_get_ownership):
         """Task should call execute_study_logic and return model_dump()."""
         from worker.tasks import execute_engineering_study_task
 
-        mock_exec.return_value = _fake_study_result()
+        task_id = f"unit-task-{uuid.uuid4().hex[:8]}"
+        mock_current_task.request.id = task_id
         mock_current_task.update_state = MagicMock()
+        mock_get_ownership.return_value = _trusted_ownership(task_id)
+        mock_exec.return_value = _fake_study_result()
 
         study_data = {
             "study_type": "load_flow",
@@ -76,14 +91,18 @@ class TestExecuteEngineeringStudyTask:
         assert result["success"] is True
         assert result["study_type"] == "load_flow"
 
+    @patch("services.task_ownership.get_task_ownership")
     @patch("worker.tasks.current_task")
     @patch("worker.tasks.execute_study_logic")
-    def test_failure_propagates(self, mock_exec, mock_current_task):
+    def test_failure_propagates(self, mock_exec, mock_current_task, mock_get_ownership):
         """If execute_study_logic raises, the task should re-raise."""
         from worker.tasks import execute_engineering_study_task
 
-        mock_exec.side_effect = RuntimeError("Engine exploded")
+        task_id = f"unit-task-{uuid.uuid4().hex[:8]}"
+        mock_current_task.request.id = task_id
         mock_current_task.update_state = MagicMock()
+        mock_get_ownership.return_value = _trusted_ownership(task_id)
+        mock_exec.side_effect = RuntimeError("Engine exploded")
 
         study_data = {
             "study_type": "load_flow",
@@ -93,15 +112,19 @@ class TestExecuteEngineeringStudyTask:
         with pytest.raises(RuntimeError, match="Engine exploded"):
             execute_engineering_study_task.run(study_data)
 
+    @patch("services.task_ownership.get_task_ownership")
     @patch("worker.tasks.current_task")
     @patch("worker.tasks.execute_study_logic")
-    def test_payload_dict_parsed_as_study_request(self, mock_exec, mock_current_task):
+    def test_payload_dict_parsed_as_study_request(self, mock_exec, mock_current_task, mock_get_ownership):
         """The 'data' key should be unpacked into a StudyRequest."""
         from services.study_service import StudyRequest
         from worker.tasks import execute_engineering_study_task
 
-        mock_exec.return_value = _fake_study_result()
+        task_id = f"unit-task-{uuid.uuid4().hex[:8]}"
+        mock_current_task.request.id = task_id
         mock_current_task.update_state = MagicMock()
+        mock_get_ownership.return_value = _trusted_ownership(task_id)
+        mock_exec.return_value = _fake_study_result()
 
         study_data = {
             "study_type": "load_flow",

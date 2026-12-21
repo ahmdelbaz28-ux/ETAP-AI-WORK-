@@ -284,8 +284,11 @@ def test_anonymous_requests_rejected_when_auth_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Anonymous requests (client.get('/api/v1/components')) must return 401 or 403 when auth is active."""
+    monkeypatch.delenv("AUTH_DISABLED", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "real-prod-api-key-32-chars-long!")
+    monkeypatch.setattr("api.dependencies.API_KEY", "real-prod-api-key-32-chars-long!")
+    monkeypatch.delitem(client.headers, "x-api-key", raising=False)
 
     res = client.get("/api/v1/components")
     assert res.status_code in (401, 403)
@@ -299,10 +302,26 @@ def test_anonymous_requests_rejected_when_auth_enabled(
     res_single = client.get("/api/v1/components/cable-sample-id")
     assert res_single.status_code in (401, 403)
 
-    # Valid API Key should succeed
-    headers = {"X-API-Key": "real-prod-api-key-32-chars-long!"}
-    res_auth = client.get("/api/v1/components", headers=headers)
-    assert res_auth.status_code == 200
+    # Engineering API key alone is restricted on /api/v1/components by ABAC P0 allowlist (403)
+    res_api_key = client.get(
+        "/api/v1/components",
+        headers={"X-API-Key": "real-prod-api-key-32-chars-long!"},
+    )
+    assert res_api_key.status_code == 403
+    assert res_api_key.json().get("error_code") == "API_KEY_RESTRICTED"
+
+    # Valid human Bearer JWT succeeds (200) on mapped routes while /api/v1/components enforces
+    # P0 ABAC default-deny (403 UNMAPPED_ROUTE_ACCESS_DENIED) until mapped in security/abac.py.
+    from api.auth import _create_access_token
+
+    jwt_token = _create_access_token("test-user-id", role="engineer")
+    jwt_headers = {"Authorization": f"Bearer {jwt_token}"}
+    res_mapped = client.get("/api/v1/agents/info", headers=jwt_headers)
+    assert res_mapped.status_code == 200
+
+    res_unmapped = client.get("/api/v1/components", headers=jwt_headers)
+    assert res_unmapped.status_code == 403
+    assert res_unmapped.json().get("error_code") == "UNMAPPED_ROUTE_ACCESS_DENIED"
 
 
 def test_json_import_ignores_user_supplied_ids(

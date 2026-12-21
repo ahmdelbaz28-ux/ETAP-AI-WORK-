@@ -49,6 +49,12 @@ TEST_PASSWORD_4 = "Wrong6!"  # NOSONAR test credential constant, not a real secr
 TEST_USER_PASSWORD = "S3cureP@ss!"  # NOSONAR test credential constant, not a real secret
 
 
+@pytest.fixture(autouse=True)
+def _allow_public_registration(monkeypatch):
+    """Ensure self-service registration works in E2E security scenarios."""
+    monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
+
+
 # ===========================================================================
 # 1. API key bypass attempt
 # ===========================================================================

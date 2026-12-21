@@ -36,15 +36,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import httpx
 
-try:
-    from dotenv import load_dotenv
-    _repo_root = Path(__file__).resolve().parent.parent
-    if (_repo_root / ".env").is_file():
-        load_dotenv(_repo_root / ".env")
-    elif (_repo_root.parent / ".env").is_file():
-        load_dotenv(_repo_root.parent / ".env")
-except ImportError:
-    pass
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    try:
+        from dotenv import load_dotenv
+        _repo_root = Path(__file__).resolve().parent.parent
+        if (_repo_root / ".env").is_file():
+            load_dotenv(_repo_root / ".env")
+        elif (_repo_root.parent / ".env").is_file():
+            load_dotenv(_repo_root.parent / ".env")
+    except ImportError:
+        pass
 
 try:
     from scripts.ci_check_evaluator import evaluate_ci_checks

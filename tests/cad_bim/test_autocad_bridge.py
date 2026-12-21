@@ -12,6 +12,7 @@ Covers every item in the Stage 1 Verification Table:
 
 from __future__ import annotations
 
+import platform
 import time
 from types import SimpleNamespace
 
@@ -86,11 +87,20 @@ async def test_pipe_server_starts(monkeypatch):
         pipe_name=AUTOCAD_PIPE_NAME,
         dispatcher=dispatcher,
     )
-    server.start_background(wait_ready_timeout=5.0)
+    admin = _admin_principal()
+    use_win32_pipe = platform.system() == "Windows"
+    if use_win32_pipe:
+        server.start_background(wait_ready_timeout=5.0)
     try:
-        assert server.is_running is True
-        bridge = AutoCADBridge(pipe_name=AUTOCAD_PIPE_NAME)
-        admin = _admin_principal()
+        if use_win32_pipe:
+            assert server.is_running is True
+            bridge = AutoCADBridge(pipe_name=AUTOCAD_PIPE_NAME)
+        else:
+            bridge = AutoCADBridge(
+                pipe_name=AUTOCAD_PIPE_NAME,
+                transport_fn=lambda raw, _t: server.handle_raw_line(raw, principal=admin),
+                connect_probe_fn=lambda _p: None,
+            )
         await bridge.connect(principal=admin)
         resp = await bridge.get_info(principal=admin)
         assert resp.success is True
@@ -114,7 +124,9 @@ async def test_acl_enforcement(monkeypatch):
         dispatcher=dispatcher,
         principal_extractor=lambda _handle: non_admin,
     )
-    server.start_background(wait_ready_timeout=5.0)
+    use_win32_pipe = platform.system() == "Windows"
+    if use_win32_pipe:
+        server.start_background(wait_ready_timeout=5.0)
     try:
         # 1. Server direct line rejection
         req = PipeCommandRequest(target_software=PipeTargetSoftware.AUTOCAD, action="get_info")
@@ -126,7 +138,16 @@ async def test_acl_enforcement(monkeypatch):
         assert resp.error.code == "PIPE_ACL_DENIED"
 
         # 2. Live pipe rejection via impersonation hook returning non-admin principal
-        client = AutoCADBridge(pipe_name=r"\\.\pipe\bazspark_autocad_acl_test")
+        if use_win32_pipe:
+            client = AutoCADBridge(pipe_name=r"\\.\pipe\bazspark_autocad_acl_test")
+        else:
+            client = AutoCADBridge(
+                pipe_name=r"\\.\pipe\bazspark_autocad_acl_test",
+                transport_fn=lambda raw_line, _t: server.handle_raw_line(
+                    raw_line, principal=server._principal_extractor(None)
+                ),
+                connect_probe_fn=lambda _p: None,
+            )
         await client.connect(principal=_admin_principal())
         wire_resp = await client.get_info(principal=_admin_principal())
         assert wire_resp.success is False

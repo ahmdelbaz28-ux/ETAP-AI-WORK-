@@ -105,7 +105,9 @@ async def test_dry_run_short_circuit_never_invokes_solver():
     }
 
     study_req = StudyRequest.model_validate(payload)
-    exec_req = ExecutionRequest.from_study_request(study_req, user_id="u1", tenant_id="t1")
+    exec_req = ExecutionRequest.from_study_request(
+        study_req, user_id="u1", tenant_id="t1", user_role="engineer"
+    )
 
     orchestrator = ExecutionOrchestrator()
     result = await orchestrator.execute(exec_req)
@@ -136,7 +138,9 @@ async def test_dry_run_rejects_missing_system_model():
         # system omitted!
     }
     study_req = StudyRequest.model_validate(payload)
-    exec_req = ExecutionRequest.from_study_request(study_req, user_id="u1", tenant_id="t1")
+    exec_req = ExecutionRequest.from_study_request(
+        study_req, user_id="u1", tenant_id="t1", user_role="engineer"
+    )
 
     orchestrator = ExecutionOrchestrator()
     result = await orchestrator.execute(exec_req)

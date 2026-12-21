@@ -620,6 +620,7 @@ class TestMcpHealthEndpointAuthorization:
         monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "p7c-test-api-key-0123456789abcdef")
         monkeypatch.setattr(dependencies, "API_KEY", "p7c-test-api-key-0123456789abcdef")
         monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
 
         cfg = tmp_path / ".mcp.json"
         cfg.write_text(

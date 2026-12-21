@@ -217,12 +217,15 @@ async def _bind_api_database_to_pg(pg_engine, pg_factory):
 
 @pytest.mark.asyncio
 async def test_pg_migrations_head_and_study_results_result_id_column(pg_session_factory) -> None:
-    """Migrations reach head (027) and include study_results.result_id + project unique constraint."""
+    """Migrations reach Alembic script head and include study_results.result_id + project unique constraint."""
+    from api.database_migrations import get_head_revision
+
     engine, _factory = pg_session_factory
+    expected_head = get_head_revision()
     async with engine.connect() as conn:
         rev_row = await conn.execute(text("SELECT version_num FROM alembic_version"))
         versions = [r[0] for r in rev_row.fetchall()]
-        assert "027_study_result_result_id" in versions
+        assert expected_head and expected_head in versions
 
         def _inspect_pg(sync_conn):
             insp = sa.inspect(sync_conn)

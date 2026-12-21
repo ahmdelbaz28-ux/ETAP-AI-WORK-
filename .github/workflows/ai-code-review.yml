@@ -85,8 +85,9 @@ jobs:
           PIP_NO_CACHE_DIR: "1"
         run: |
           python -m pip install --upgrade pip
-          # Prefer the new `daytona` package; fall back to `daytona_sdk` (deprecated alias)
-          pip install "daytona>=0.10.0" || pip install "daytona-sdk>=0.10.0"
+          # Prefer the new `daytona` package (v1.x API compatible with CreateSandboxFromImageParams at root);
+          # fall back to `daytona_sdk` (deprecated alias)
+          pip install "daytona>=0.10.0,<2.0.0" || pip install "daytona-sdk>=0.10.0,<2.0.0"
           pip install PyGithub httpx
 
       - name: Provision Daytona sandbox

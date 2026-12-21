@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -11,7 +12,10 @@ import pytest
 
 import api.chat_stream as chat_stream
 from api.semantic_cache import reset_semantic_cache
-from api.semantic_cache_redis import reset_distributed_semantic_cache
+from api.semantic_cache_redis import (
+    get_distributed_semantic_cache,
+    reset_distributed_semantic_cache,
+)
 
 
 def _parse_sse(events: list[str]) -> list[tuple[str, dict]]:
@@ -27,13 +31,15 @@ def _parse_sse(events: list[str]) -> list[tuple[str, dict]]:
 
 
 @pytest.fixture(autouse=True)
-def _reset_caches(monkeypatch: pytest.MonkeyPatch):
+async def _reset_caches(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("REDIS_SOCKET_CONNECT_TIMEOUT", "0.2")
     monkeypatch.setenv("REDIS_SOCKET_TIMEOUT", "0.2")
     monkeypatch.delenv("CHAT_STUDY_CACHE_TTL_SECONDS", raising=False)
+    await get_distributed_semantic_cache().clear()
     reset_semantic_cache()
     reset_distributed_semantic_cache()
     yield
+    await get_distributed_semantic_cache().clear()
     reset_semantic_cache()
     reset_distributed_semantic_cache()
 
@@ -183,6 +189,7 @@ async def test_exact_match_only_rejects_similar_vectors_even_when_openai_key_pre
     sys_a = _sample_system()
     sys_b = _sample_system()
     sys_b["buses"][1]["load_mw"] = 5.1  # small delta: must NOT reuse sys_a's study result!
+    exact_ctx = _ctx(tenant_id=f"tenant-a06-exact-{uuid.uuid4().hex[:8]}")
 
     with patch("engine.unified_chat_core.dispatch_chat_to_orchestrator", side_effect=fake_dispatch):
         with patch("engine.unified_chat_core.AgentRunStore.save_run", AsyncMock()):
@@ -190,7 +197,7 @@ async def test_exact_match_only_rejects_similar_vectors_even_when_openai_key_pre
                 ev
                 async for ev in chat_stream._study_intent_event_stream(
                     prompt="run load flow",
-                    context=_ctx(),
+                    context=exact_ctx,
                     study_type="load_flow",
                     requires_approval=False,
                     system_data=sys_a,
@@ -200,7 +207,7 @@ async def test_exact_match_only_rejects_similar_vectors_even_when_openai_key_pre
                 ev
                 async for ev in chat_stream._study_intent_event_stream(
                     prompt="run load flow",
-                    context=_ctx(),
+                    context=exact_ctx,
                     study_type="load_flow",
                     requires_approval=False,
                     system_data=sys_b,

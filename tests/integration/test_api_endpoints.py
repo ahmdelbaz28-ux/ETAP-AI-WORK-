@@ -76,11 +76,16 @@ def test_system_validation_endpoint(api_client, sample_3bus_network):
     assert "errors" in data
 
 
-def test_predict_load_endpoint(api_client):
-    """Test the load prediction endpoint."""
+def test_predict_load_endpoint(api_client, monkeypatch):
+    """Test the load prediction endpoint with authorized internal service principal."""
+    monkeypatch.setenv("INTERNAL_SERVICE_KEY", "test-internal-svc-key-integration")
     payload = {"historical_data": [100, 120, 110, 130, 125, 140, 135] * 8, "horizon_hours": 24}
 
-    response = api_client.post("/api/v1/predict/load", json=payload)
+    response = api_client.post(
+        "/api/v1/predict/load",
+        json=payload,
+        headers={"X-Internal-Service-Key": "test-internal-svc-key-integration"},
+    )
     assert response.status_code == 200
     data = response.json()
     assert "success" in data
@@ -88,37 +93,52 @@ def test_predict_load_endpoint(api_client):
     assert "data" in data
 
 
-def test_predict_fault_endpoint(api_client):
-    """Test the fault prediction endpoint."""
+def test_predict_fault_endpoint(api_client, monkeypatch):
+    """Test the fault prediction endpoint with authorized internal service principal."""
+    monkeypatch.setenv("INTERNAL_SERVICE_KEY", "test-internal-svc-key-integration")
     payload = {"features": [0.5, 0.3, 0.8, 0.2]}
 
-    response = api_client.post("/api/v1/predict/fault", json=payload)
+    response = api_client.post(
+        "/api/v1/predict/fault",
+        json=payload,
+        headers={"X-Internal-Service-Key": "test-internal-svc-key-integration"},
+    )
     assert response.status_code == 200
     data = response.json()
     assert "success" in data
     assert data["success"] is True
 
 
-def test_anomaly_detection_endpoint(api_client):
-    """Test the anomaly detection endpoint."""
+def test_anomaly_detection_endpoint(api_client, monkeypatch):
+    """Test the anomaly detection endpoint with authorized internal service principal."""
+    monkeypatch.setenv("INTERNAL_SERVICE_KEY", "test-internal-svc-key-integration")
     payload = {
         "data": [1.0, 1.1, 0.9, 1.2, 5.0, 1.0, 1.1]  # 5.0 is an anomaly
     }
 
-    response = api_client.post("/api/v1/predict/anomaly", json=payload)
+    response = api_client.post(
+        "/api/v1/predict/anomaly",
+        json=payload,
+        headers={"X-Internal-Service-Key": "test-internal-svc-key-integration"},
+    )
     assert response.status_code == 200
     data = response.json()
     assert "success" in data
     assert data["success"] is True
 
 
-def test_rag_query_endpoint(api_client):
-    """Test the RAG query endpoint."""
+def test_rag_query_endpoint(api_client, monkeypatch):
+    """Test the RAG query endpoint offline using local fallback embeddings."""
+    monkeypatch.setattr(
+        "knowledge.rag_engine.EmbeddingModel._load_local_model",
+        lambda self: setattr(self, "model", None),
+    )
     payload = {"query": "What is IEEE 1584-2018 standard?", "top_k": 3}
 
     response = api_client.post("/api/v1/rag/query", json=payload)
-    # May return 500 if knowledge base is not initialized, but should not crash
-    assert response.status_code in [200, 500]
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
 
 
 def test_prometheus_metrics_endpoint(api_client):

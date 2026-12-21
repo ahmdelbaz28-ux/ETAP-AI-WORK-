@@ -13,9 +13,11 @@ Validates:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
 from scripts.deploy_staging_vercel import (
@@ -37,10 +39,13 @@ def test_prepare_staging_deployment_preserves_root_vercel_project_json(tmp_path:
     before_content = root_vercel_file.read_text(encoding="utf-8") if root_vercel_file.is_file() else None
 
     # 2. Execute staging preparation targeting an isolated temporary directory
+    dist_dir = tmp_path / "ui_dist"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    (dist_dir / "index.html").write_text("<html><body>Staging Build</body></html>", encoding="utf-8")
     target_deploy_dir = tmp_path / "staging_isolated_deploy"
     target_deploy_dir.mkdir(parents=True, exist_ok=True)
 
-    result_dir = prepare_staging_deployment(repo_root, target_deploy_dir)
+    result_dir = prepare_staging_deployment(target_deploy_dir, dist_dir)
     assert result_dir == target_deploy_dir
 
     # 3. Verify isolated workspace contains staging configuration
@@ -71,10 +76,16 @@ def test_failed_deployment_preserves_root_project_json(monkeypatch, tmp_path: Pa
     root_vercel_file = repo_root / ".vercel" / "project.json"
     before_content = root_vercel_file.read_text(encoding="utf-8") if root_vercel_file.is_file() else None
 
-    # Set mock environment
-    monkeypatch.setenv("VERCEL_TOKEN", "mock_dummy_token_12345")
+    dist_dir = tmp_path / "ui" / "dist"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    (dist_dir / "index.html").write_text("<html></html>", encoding="utf-8")
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
 
-    # Mock validate_target_project to succeed
+    # Set mock environment & isolate argv/REPO_ROOT/build_fresh_ui
+    monkeypatch.setenv("VERCEL_TOKEN", "mock_dummy_token_12345")
+    monkeypatch.setattr(sys, "argv", ["deploy_staging_vercel.py"])
+    monkeypatch.setattr("scripts.deploy_staging_vercel.REPO_ROOT", tmp_path)
+    monkeypatch.setattr("scripts.deploy_staging_vercel.build_fresh_ui", lambda _sha: {})
     monkeypatch.setattr(
         "scripts.deploy_staging_vercel.validate_target_project",
         lambda *args, **kwargs: {"id": STAGING_PROJECT_ID, "name": "etap-ai-work-staging"},
@@ -90,18 +101,31 @@ def test_failed_deployment_preserves_root_project_json(monkeypatch, tmp_path: Pa
 
     monkeypatch.setattr("subprocess.run", failing_subprocess)
 
-    with pytest.raises(RuntimeError, match="Vercel deployment failed"):
-        main()
+    rc = main()
+    assert rc == 1
 
     after_content = root_vercel_file.read_text(encoding="utf-8") if root_vercel_file.is_file() else None
     assert after_content == before_content, "Root .vercel/project.json was altered on failed deployment!"
 
 
-def test_no_credentials_in_subprocess_args(monkeypatch):
+def test_no_credentials_in_subprocess_args(monkeypatch, tmp_path: Path):
     """Verify credentials are never passed as command-line arguments to subprocess."""
     secret_token = "secret_unique_test_token_abc987xyz"
-    monkeypatch.setenv("VERCEL_TOKEN", secret_token)
+    dist_dir = tmp_path / "ui" / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    (dist_dir / "index.html").write_text('<html><script src="/assets/main.js"></script></html>', encoding="utf-8")
+    (assets_dir / "main.js").write_text("console.log('ok');", encoding="utf-8")
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
 
+    monkeypatch.setenv("VERCEL_TOKEN", secret_token)
+    monkeypatch.setattr(sys, "argv", ["deploy_staging_vercel.py", "--sha", "a" * 40])
+    monkeypatch.setattr("scripts.deploy_staging_vercel.REPO_ROOT", tmp_path)
+    monkeypatch.setattr("scripts.deploy_staging_vercel.build_fresh_ui", lambda _sha: {})
+    monkeypatch.setattr(
+        "scripts.deploy_staging_vercel.verify_live_alias_bundle",
+        lambda _hashes: {"primary_js_asset": "/assets/main.js", "primary_js_matched": True, "alias_serves_fresh_bundle": True},
+    )
     monkeypatch.setattr(
         "scripts.deploy_staging_vercel.validate_target_project",
         lambda *args, **kwargs: {"id": STAGING_PROJECT_ID, "name": "etap-ai-work-staging"},
@@ -118,18 +142,6 @@ def test_no_credentials_in_subprocess_args(monkeypatch):
         return res
 
     monkeypatch.setattr("subprocess.run", mock_subprocess_run)
-
-    # Mock urllib urlopen for verification GET
-    class MockResp:
-        status = 200
-        def read(self):
-            return b"<html>Ahmed ETAP Staging</html>"
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            pass
-
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=15: MockResp())
 
     res = main()
     assert res == 0
@@ -153,10 +165,12 @@ def test_no_hardcoded_token_fallback():
     assert "vck_" not in source, "Found hardcoded Vercel token in deploy_staging_vercel.py"
 
 
-def test_unexpected_or_production_project_identity_blocks_deployment():
+def test_unexpected_or_production_project_identity_blocks_deployment(monkeypatch):
     """Verify validate_target_project strictly rejects production or unexpected project IDs."""
-    with pytest.raises(RuntimeError, match="Production project ID targeted"):
-        validate_target_project("token", PROD_PROJECT_ID)
-
-    with pytest.raises(RuntimeError, match="Unexpected project ID"):
-        validate_target_project("token", "prj_foreign_random_id")
+    for bad_id in (PROD_PROJECT_ID, "prj_foreign_random_id"):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"id": bad_id}
+        monkeypatch.setattr(httpx.Client, "get", lambda _self, _url, resp=mock_resp, **_kw: resp)
+        with pytest.raises(RuntimeError, match="Target project ID mismatch"):
+            validate_target_project("token")

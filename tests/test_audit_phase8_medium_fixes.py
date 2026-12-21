@@ -95,11 +95,16 @@ class TestHFSpaceInputValidation:
         assert 'min(int(body.get("max_steps", 15)), 50)' in hf_source
 
     def test_ssrf_prevention(self, hf_source: str) -> None:
-        """start_url must be validated against SSRF (private IP check)."""
-        assert "is_private" in hf_source
-        assert "is_loopback" in hf_source
-        assert "ipaddress" in hf_source
+        """start_url must be validated against SSRF (private IP check) via _validate_safe_browser_url."""
+        assert "_validate_safe_browser_url" in hf_source
+        assert "_validate_cua_url(start_url)" in hf_source
+        cua_source = _read_file("agents/browser_cua_executor.py")
+        assert "is_private" in cua_source
+        assert "is_loopback" in cua_source
+        assert "ipaddress" in cua_source
 
     def test_url_scheme_validation(self, hf_source: str) -> None:
-        """start_url must be validated for scheme (https/http only)."""
-        assert "scheme not in" in hf_source or "parsed.scheme" in hf_source
+        """start_url must be validated for scheme (https/http only) via _validate_safe_browser_url."""
+        assert "_validate_safe_browser_url" in hf_source
+        cua_source = _read_file("agents/browser_cua_executor.py")
+        assert "scheme not in" in cua_source or "parsed.scheme" in cua_source

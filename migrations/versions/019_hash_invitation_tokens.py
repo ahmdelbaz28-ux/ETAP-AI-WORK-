@@ -45,12 +45,13 @@ def upgrade() -> None:
             # 3. Create unique index on token_hash
             op.create_index("ix_invitations_token_hash", "invitations", ["token_hash"], unique=True)
 
-        # 4. Drop legacy token column & index if present
+        # 4. Drop legacy token column & index if present (batch mode handles SQLite inline UNIQUE)
         if "token" in columns:
             indexes = [idx["name"] for idx in inspector.get_indexes("invitations")]
             if "ix_invitations_token" in indexes:
                 op.drop_index("ix_invitations_token", table_name="invitations")
-            op.drop_column("invitations", "token")
+            with op.batch_alter_table("invitations") as batch_op:
+                batch_op.drop_column("token")
 
 
 def downgrade() -> None:
@@ -67,4 +68,5 @@ def downgrade() -> None:
             indexes = [idx["name"] for idx in inspector.get_indexes("invitations")]
             if "ix_invitations_token_hash" in indexes:
                 op.drop_index("ix_invitations_token_hash", table_name="invitations")
-            op.drop_column("invitations", "token_hash")
+            with op.batch_alter_table("invitations") as batch_op:
+                batch_op.drop_column("token_hash")

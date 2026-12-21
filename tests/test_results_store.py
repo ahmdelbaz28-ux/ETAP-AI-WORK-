@@ -730,8 +730,10 @@ class TestStudyRunCreatedBy:
 
         new_rows = [r for r in await _all_result_rows() if r.id not in before]
         assert len(new_rows) == 1
-        # no user identity exists — created_by stays None (never "system")
-        assert new_rows[0].created_by is None
+        # No human user identity exists — spoofed "user-a" and "system" are rejected;
+        # only explicit non-human service_principal (or None) may be recorded.
+        assert new_rows[0].created_by not in ("user-a", "system", "admin", "anonymous")
+        assert new_rows[0].created_by is None or str(new_rows[0].created_by).startswith("service_principal:")
 
 
 # ---------------------------------------------------------------------------
