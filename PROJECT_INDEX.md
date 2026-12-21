@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-03T11:23:39.689937+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-21T08:49:36.167210+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 430 |
+| Python | Files | 431 |
 | Python | Classes | 1028 |
-| Python | Functions | 1052 |
+| Python | Functions | 1054 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 442 |
-| Total | Tests | 5333 |
+| Test | Files | 444 |
+| Total | Tests | 5346 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -2803,6 +2803,15 @@ Provides CRUD endpoints for:
 - **async def** `update_generator()` (line 577)
 - **async def** `delete_generator()` (line 629)
 
+#### 📄 `api/models/__init__.py` _0.0 KB_
+> API ORM Models package.
+
+
+#### 📄 `api/models/solver_parameters.py` _1.2 KB_
+> ORM model for ProjectSolverParameters.
+
+- **Class** `ProjectSolverParameters` (line 16)
+
 #### 📄 `api/services/__init__.py` _0.0 KB_
 > API Services package.
 
@@ -2853,15 +2862,6 @@ Single source of truth used by BOTH ``api/studies.py`` (``/api/v1/studies/r
 - **async def** `validate_study_project_access()` (line 100)
 - **async def** `persist_canonical_study_result()` (line 119)
 
-#### 📄 `api/models/__init__.py` _0.0 KB_
-> API ORM Models package.
-
-
-#### 📄 `api/models/solver_parameters.py` _1.2 KB_
-> ORM model for ProjectSolverParameters.
-
-- **Class** `ProjectSolverParameters` (line 16)
-
 #### 📄 `api/config/__init__.py` _0.2 KB_
 > Production configuration module for AhmedETAP.
 
@@ -2890,7 +2890,7 @@ Provides:
 - metrics
 
 
-#### 📄 `core/bootstrap.py` _18.1 KB_
+#### 📄 `core/bootstrap.py` _19.0 KB_
 > Bootstrap module for the Engineering Service.
 Handles initialization of logging, metrics, and core services with privacy controls.
 
@@ -2900,8 +2900,8 @@ Handles initialization of logging, metrics, and core services with privacy contr
   - Methods: `labels()`, `inc()`, `dec()`, `observe()`, `set()`, `info()`
 - **Class** `_PromStub` (line 33)
   - Methods: `labels()`, `inc()`, `dec()`, `observe()`, `set()`, `info()`
-- **async def** `lifespan()` (line 375)
-- **def** `get_logger()` (line 539)
+- **async def** `lifespan()` (line 390)
+- **def** `get_logger()` (line 561)
 
 #### 📄 `core/error_tracking.py` _14.3 KB_
 > core/error_tracking.py — Sentry-ready error tracking hooks for AhmedETAP.
@@ -3620,17 +3620,17 @@ Provides proactive alerting for critical infrastructure events:
   - Methods: `should_dispatch()`, `trigger_alert()`
 - **def** `get_alerting_service()` (line 135)
 
-#### 📄 `services/api_key_store.py` _29.3 KB_
+#### 📄 `services/api_key_store.py` _30.6 KB_
 > services/api_key_store.py — Encrypted API key storage for user-supplied keys
 
 Stores user-supplied API keys (OpenAI, Gemini, Anthropic, …) in SQLite w
 
-- **Class** `KeyStorageNotConfiguredError` (line 97)
-- **Class** `APIKeyConfig` (line 251)
+- **Class** `KeyStorageNotConfiguredError` (line 98)
+- **Class** `APIKeyConfig` (line 252)
   - Methods: `to_masked_dict()`
-- **Class** `APIKeyStore` (line 295)
+- **Class** `APIKeyStore` (line 296)
   - Methods: `supported_providers()`, `set_key()`, `get_key()`, `get_all_keys()`, `delete_key()`, `set_active()`, `health_check()`
-- **def** `validate_provider_base_url()` (line 162)
+- **def** `validate_provider_base_url()` (line 163)
 
 #### 📄 `services/cache_service.py` _8.6 KB_
 > Cache Service module for the Engineering Service.
@@ -3841,24 +3841,6 @@ Enforces:
 - **def** `update_task_status()` (line 276)
 - **def** `verify_task_access()` (line 318)
 
-#### 📄 `services/yolo/main.py` _7.0 KB_
-> services/yolo/main.py — YOLO Layout Segmentation Service for ETAP
-
-Standalone FastAPI service that detects layout segments in floor plan images.
-Calle
-
-- **Class** `BoundingBox` (line 73)
-- **Class** `BoundingBoxOutput` (line 80)
-- **Class** `InstanceOutput` (line 87)
-- **Class** `FinalPrediction` (line 94)
-- **def** `download_model()` (line 42)
-- **async def** `lifespan()` (line 57)
-- **def** `map_yolo_class()` (line 115)
-- **async def** `process_image_batch()` (line 122)
-- **async def** `batch_segment()` (line 206)
-- **async def** `root()` (line 220)
-- **async def** `health()` (line 225)
-
 #### 📄 `services/doctr/main.py` _6.8 KB_
 > services/doctr/main.py — DocTR OCR Service for ETAP
 
@@ -3876,6 +3858,24 @@ Called by etap.integration.docu
 - **async def** `batch_ocr()` (line 195)
 - **async def** `root()` (line 212)
 - **async def** `health()` (line 217)
+
+#### 📄 `services/yolo/main.py` _7.0 KB_
+> services/yolo/main.py — YOLO Layout Segmentation Service for ETAP
+
+Standalone FastAPI service that detects layout segments in floor plan images.
+Calle
+
+- **Class** `BoundingBox` (line 73)
+- **Class** `BoundingBoxOutput` (line 80)
+- **Class** `InstanceOutput` (line 87)
+- **Class** `FinalPrediction` (line 94)
+- **def** `download_model()` (line 42)
+- **async def** `lifespan()` (line 57)
+- **def** `map_yolo_class()` (line 115)
+- **async def** `process_image_batch()` (line 122)
+- **async def** `batch_segment()` (line 206)
+- **async def** `root()` (line 220)
+- **async def** `health()` (line 225)
 
 ### 📦 `security/`
 
@@ -4511,40 +4511,6 @@ M
 - **Class** `TestETAPAdapter` (line 506)
   - Methods: `setUp()`, `test_bus_to_unified()`, `test_transformer_to_unified()`, `test_cable_to_unified()`
 
-#### 📄 `copilot/api/__init__.py` _0.2 KB_
-> FastAPI Backend — Engineering Copilot REST API.
-
-
-#### 📄 `copilot/api/routes.py` _15.2 KB_
-> Engineering Copilot — FastAPI Backend
-=====================================
-REST API for the Engineering Copilot that orchestrates ETAP, AutoCAD, Revi
-
-- **Class** `ProcessRequest` (line 72)
-- **Class** `TranslateRequest` (line 85)
-- **Class** `ModelUpdateRequest` (line 91)
-- **Class** `ToolCallRequest` (line 95)
-- **Class** `SyncRequest` (line 99)
-- **Class** `ValidateRequest` (line 105)
-- **Class** `CopilotAPI` (line 115)
-  - Methods: `get_router()`
-- **def** `create_app()` (line 359)
-
-#### 📄 `copilot/translation/__init__.py` _0.2 KB_
-> Translation Engine — Bidirectional engineering data translation.
-
-
-#### 📄 `copilot/translation/engine.py` _23.4 KB_
-> CAD Translation Engine
-======================
-Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
-
-Mapping Arch
-
-- **Class** `MappingDirection` (line 37)
-- **Class** `TranslationEngine` (line 259)
-  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
-
 #### 📄 `copilot/ai/__init__.py` _0.2 KB_
 > AI Drawing Engine — Autonomous CAD generation from natural language.
 
@@ -4595,6 +4561,40 @@ as MCP
 
 - **Class** `CopilotMCPServer` (line 293)
   - Methods: `list_tools()`, `call_tool()`, `health_check()`
+
+#### 📄 `copilot/translation/__init__.py` _0.2 KB_
+> Translation Engine — Bidirectional engineering data translation.
+
+
+#### 📄 `copilot/translation/engine.py` _23.4 KB_
+> CAD Translation Engine
+======================
+Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
+
+Mapping Arch
+
+- **Class** `MappingDirection` (line 37)
+- **Class** `TranslationEngine` (line 259)
+  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
+
+#### 📄 `copilot/api/__init__.py` _0.2 KB_
+> FastAPI Backend — Engineering Copilot REST API.
+
+
+#### 📄 `copilot/api/routes.py` _15.2 KB_
+> Engineering Copilot — FastAPI Backend
+=====================================
+REST API for the Engineering Copilot that orchestrates ETAP, AutoCAD, Revi
+
+- **Class** `ProcessRequest` (line 72)
+- **Class** `TranslateRequest` (line 85)
+- **Class** `ModelUpdateRequest` (line 91)
+- **Class** `ToolCallRequest` (line 95)
+- **Class** `SyncRequest` (line 99)
+- **Class** `ValidateRequest` (line 105)
+- **Class** `CopilotAPI` (line 115)
+  - Methods: `get_router()`
+- **def** `create_app()` (line 359)
 
 ### 📦 `schemas/`
 
@@ -4807,7 +4807,7 @@ Create Date: 2026-11-03 08:30:00.000000
 - **def** `upgrade()` (line 19)
 - **def** `downgrade()` (line 51)
 
-#### 📄 `migrations/versions/019_hash_invitation_tokens.py` _2.7 KB_
+#### 📄 `migrations/versions/019_hash_invitation_tokens.py` _2.8 KB_
 > Hash invitation tokens for secure storage.
 
 Revision ID: 019_hash_invitation_tokens
@@ -4815,7 +4815,7 @@ Revises: 018_invitations_revoked
 Create Date: 2026-11-03 11:45:00.
 
 - **def** `upgrade()` (line 21)
-- **def** `downgrade()` (line 56)
+- **def** `downgrade()` (line 57)
 
 #### 📄 `migrations/versions/020_add_pilot_entitlements_table.py` _2.6 KB_
 > Add pilot_entitlements table for authoritative server-side pilot grants.
@@ -4837,14 +4837,14 @@ Creat
 - **def** `upgrade()` (line 19)
 - **def** `downgrade()` (line 59)
 
-#### 📄 `migrations/versions/022_add_unique_constraint_to_pilot_entitlements_approval_ref.py` _6.5 KB_
+#### 📄 `migrations/versions/022_add_unique_constraint_to_pilot_entitlements_approval_ref.py` _6.6 KB_
 > Add unique constraint to pilot_entitlements.approval_ref for atomic maker-checker guarantee.
 
 Revision ID: 022_add_uq_pilot_entitlements_approval_ref
 
 
 - **def** `upgrade()` (line 27)
-- **def** `downgrade()` (line 139)
+- **def** `downgrade()` (line 137)
 
 #### 📄 `migrations/versions/023_add_dual_control_audit_events_table.py` _2.0 KB_
 > Add dual_control_audit_events table for durable append-only cryptographic audit trail.
@@ -4894,6 +4894,15 @@ Create Date: 2026-
 
 - **def** `upgrade()` (line 19)
 - **def** `downgrade()` (line 36)
+
+#### 📄 `migrations/versions/028_sync_rbac_orm_columns.py` _2.8 KB_
+> Sync missing RBAC ORM columns (roles.is_system, roles.updated_at, permissions.created_at).
+
+Revision ID: 028_sync_rbac_orm_columns
+Revises: 027_study_
+
+- **def** `upgrade()` (line 19)
+- **def** `downgrade()` (line 61)
 
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
@@ -5966,28 +5975,26 @@ Implements Phase 2: Semantic retrieval from ChromaDB + Lexical & Semantic Compre
 
 ### 📦 `autodesk_connector/`
 
-#### 📄 `autodesk_connector/autocad/__init__.py` _0.6 KB_
-> AutoCAD Connector Package
-=========================
-Provides the AutoCAD .NET API integration layer for the Engineering Copilot.
+#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
+> Revit Connector Package
+=======================
+Provides the Revit API integration layer for the Engineering Copilot.
 
 Architecture:
-  Pyth
+  Python service 
 
 
-#### 📄 `autodesk_connector/autocad/connector.py` _24.1 KB_
-> AutoCAD Connector — Python Service Layer
-=========================================
-Orchestrates AutoCAD operations via the C# AutoCAD Plugin.
-Provides
+#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
+> Revit Connector — Python Service Layer
+=======================================
+Orchestrates Revit BIM operations via the C# Revit Plugin.
+Supports rea
 
-- **Class** `AutoCADEntityType` (line 37)
-- **Class** `AutoCADDrawingOperation` (line 54)
-- **Class** `AutoCADDrawingContext` (line 68)
-- **Class** `AutoCADPluginClient` (line 86)
-  - Methods: `is_available()`, `send_command()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `create_layer()`, `create_block()`, `insert_block()`
-- **Class** `AutoCADConnector` (line 393)
-  - Methods: `is_connected()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `close_drawing()`, `draw_bus()`, `draw_transformer()`, `draw_cable()`
+- **Class** `RevitElementType` (line 36)
+- **Class** `RevitPluginClient` (line 68)
+  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
+- **Class** `RevitConnector` (line 241)
+  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
 
 #### 📄 `autodesk_connector/shared/models.py` _18.9 KB_
 > Unified Engineering Model — Python Dataclass Implementation
@@ -6035,26 +6042,28 @@ Pydantic models for the Unifi
 - **Class** `ETAPModelAdapter` (line 540)
   - Methods: `bus_to_unified()`, `transformer_to_unified()`, `cable_to_unified()`
 
-#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
-> Revit Connector Package
-=======================
-Provides the Revit API integration layer for the Engineering Copilot.
+#### 📄 `autodesk_connector/autocad/__init__.py` _0.6 KB_
+> AutoCAD Connector Package
+=========================
+Provides the AutoCAD .NET API integration layer for the Engineering Copilot.
 
 Architecture:
-  Python service 
+  Pyth
 
 
-#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
-> Revit Connector — Python Service Layer
-=======================================
-Orchestrates Revit BIM operations via the C# Revit Plugin.
-Supports rea
+#### 📄 `autodesk_connector/autocad/connector.py` _24.1 KB_
+> AutoCAD Connector — Python Service Layer
+=========================================
+Orchestrates AutoCAD operations via the C# AutoCAD Plugin.
+Provides
 
-- **Class** `RevitElementType` (line 36)
-- **Class** `RevitPluginClient` (line 68)
-  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
-- **Class** `RevitConnector` (line 241)
-  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
+- **Class** `AutoCADEntityType` (line 37)
+- **Class** `AutoCADDrawingOperation` (line 54)
+- **Class** `AutoCADDrawingContext` (line 68)
+- **Class** `AutoCADPluginClient` (line 86)
+  - Methods: `is_available()`, `send_command()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `create_layer()`, `create_block()`, `insert_block()`
+- **Class** `AutoCADConnector` (line 393)
+  - Methods: `is_connected()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `close_drawing()`, `draw_bus()`, `draw_transformer()`, `draw_cable()`
 
 ### 📦 `config/`
 
@@ -6282,30 +6291,21 @@ Supports rea
 - `TitleBar.tsx` → Exports: `TitleBar`
 - `ZIPLoadEditorDialog.tsx` → Exports: `ZIPLoadEditorDialog`
 - `admin-primitives.tsx` → Exports: `StatRow`, `ErrorBanner`, `LoadingRow`, `inputClass`, `labelClass`, `StatCard`, `LoadingInline`, `JsonBlock`
-- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
-- `ResultViewer.tsx` → Exports: `ResultViewer`
-- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
-- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
-- `ActionCard.tsx` → Exports: `ActionCard`
-- `ApprovalCard.tsx` → Exports: `ApprovalCard`
-- `DecisionCard.tsx` → Exports: `DecisionCard`
-- `ResultCard.tsx` → Exports: `ResultCard`
-- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
-- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
-- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
-- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
-- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
-- `ProviderKeysPanel.test.tsx` → Exports: _none_
-- `SecurityFlagsPanel.test.tsx` → Exports: _none_
+- `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
+- `CommandPalette.tsx` → Exports: `CommandPalette`
+- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
 - `OnboardingTour.tsx` → Exports: `OnboardingTour`
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
 - `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
 - `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
+- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
+- `ResultViewer.tsx` → Exports: `ResultViewer`
+- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
+- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
 - `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
 - `index.ts` → Exports: _none_
-- `CommandPalette.tsx` → Exports: `CommandPalette`
-- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
-- `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
+- `ContextPanel.tsx` → Exports: `ContextPanel`
+- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
 - `AISettingsModal.tsx` → Exports: `AISettingsModal`
 - `ActivityDrawer.tsx` → Exports: `ActivityDrawer`
 - `AgentTimeline.tsx` → Exports: `AgentTimeline`
@@ -6321,8 +6321,11 @@ Supports rea
 - `TokenBudgetIndicator.tsx` → Exports: `TokenBudgetIndicator`
 - `VoiceEmergencyConfirmDialog.tsx` → Exports: `VoiceEmergencyConfirmDialog`
 - `QuickActionsBar.test.tsx` → Exports: _none_
-- `ContextPanel.tsx` → Exports: `ContextPanel`
-- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
+- `AppShell.tsx` → Exports: `AppShell`
+- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
+- `Sidebar.tsx` → Exports: `Sidebar`
+- `StatusBar.tsx` → Exports: `StatusBar`
+- `TopBar.tsx` → Exports: `TopBar`
 - `Accordion.tsx` → Exports: `Accordion`
 - `Avatar.tsx` → Exports: `Avatar`
 - `Badge.tsx` → Exports: `Badge`
@@ -6350,11 +6353,17 @@ Supports rea
 - `Tooltip.tsx` → Exports: `Tooltip`
 - `Visual.tsx` → Exports: `GlassPanel`, `AnimatedBackground`, `StatusIndicator`, `PremiumEmptyState`, `PremiumLoading`, `GradientText`, `Sparkline`, `GlowCard`
 - `index.ts` → Exports: _none_
-- `AppShell.tsx` → Exports: `AppShell`
-- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
-- `Sidebar.tsx` → Exports: `Sidebar`
-- `StatusBar.tsx` → Exports: `StatusBar`
-- `TopBar.tsx` → Exports: `TopBar`
+- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
+- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
+- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
+- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
+- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
+- `ProviderKeysPanel.test.tsx` → Exports: _none_
+- `SecurityFlagsPanel.test.tsx` → Exports: _none_
+- `ActionCard.tsx` → Exports: `ActionCard`
+- `ApprovalCard.tsx` → Exports: `ApprovalCard`
+- `DecisionCard.tsx` → Exports: `DecisionCard`
+- `ResultCard.tsx` → Exports: `ResultCard`
 
 ### 🖥️ `components/help/`
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
@@ -6490,10 +6499,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| api-route | 117 |
+| ui-component | 323 |
 | python-module | 41 |
 | ui-page | 63 |
-| ui-component | 323 |
+| api-route | 117 |
 | **TOTAL** | **544** |
 
 ---
@@ -6505,10 +6514,10 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
 | `core` | `agents`, `api`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6533,7 +6542,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6610,6 +6619,7 @@ Supports rea
 | `test_bandit_and_cascade.py` | 7 | 0 | **7** |
 | `test_battery_storage_acceptance.py` | 7 | 0 | **7** |
 | `test_beta_customer_onboarding_and_isolation.py` | 11 | 0 | **11** |
+| `test_bootstrap_rbac_guard.py` | 5 | 0 | **5** |
 | `test_breaker_duty.py` | 0 | 1 | **10** |
 | `test_browser_cua_executor.py` | 14 | 0 | **14** |
 | `test_bus_loads.py` | 2 | 0 | **2** |
@@ -6722,7 +6732,7 @@ Supports rea
 | `test_guards.py` | 50 | 0 | **50** |
 | `test_harmonic_analysis_acceptance.py` | 6 | 0 | **6** |
 | `test_harmonic_analysis_ieee519.py` | 0 | 1 | **4** |
-| `test_hf_space_auth.py` | 0 | 3 | **12** |
+| `test_hf_space_auth.py` | 0 | 3 | **13** |
 | `test_hf_space_data_survival.py` | 2 | 0 | **2** |
 | `test_hf_space_fail_closed.py` | 4 | 0 | **4** |
 | `test_hf_space_production.py` | 12 | 0 | **12** |
@@ -6765,6 +6775,7 @@ Supports rea
 | `test_mfa.py` | 1 | 0 | **1** |
 | `test_mfa_lockout_and_replay.py` | 0 | 3 | **12** |
 | `test_migration_022.py` | 3 | 0 | **3** |
+| `test_migration_028.py` | 4 | 0 | **4** |
 | `test_migrations_remediation_p1.py` | 7 | 0 | **7** |
 | `test_ml.py` | 0 | 3 | **22** |
 | `test_motor_starting_acceptance.py` | 6 | 0 | **6** |
@@ -6833,7 +6844,7 @@ Supports rea
 | `test_rate_limit.py` | 0 | 2 | **12** |
 | `test_rate_limit_retry_after.py` | 1 | 0 | **1** |
 | `test_rbac.py` | 23 | 0 | **23** |
-| `test_rbac_backup_rollback.py` | 2 | 0 | **2** |
+| `test_rbac_backup_rollback.py` | 4 | 0 | **4** |
 | `test_readiness_topology.py` | 4 | 0 | **4** |
 | `test_registration_modes.py` | 2 | 0 | **2** |
 | `test_registry_integrity_gate.py` | 5 | 0 | **5** |
@@ -6890,7 +6901,7 @@ Supports rea
 | `test_stress_tests.py` | 0 | 3 | **11** |
 | `test_structural_anti_bypass_regressions.py` | 0 | 1 | **9** |
 | `test_study_engine_deep.py` | 7 | 0 | **7** |
-| `test_study_executor_deep.py` | 0 | 6 | **34** |
+| `test_study_executor_deep.py` | 0 | 6 | **35** |
 | `test_study_persistence_identity.py` | 8 | 0 | **8** |
 | `test_study_reachability_gate.py` | 0 | 4 | **12** |
 | `test_study_request_contract.py` | 7 | 0 | **7** |
@@ -6932,6 +6943,21 @@ Supports rea
 | `test_zenon_raw_dump_classifier.py` | 0 | 1 | **7** |
 | `test_zenon_scada_and_design_chat_e2e.py` | 4 | 0 | **4** |
 | `test_zero_guessing_guard.py` | 0 | 1 | **7** |
+| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
+| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
+| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
+| `test_state_transition_completeness.py` | 1 | 0 | **1** |
+| `test_retry_behavior.py` | 11 | 0 | **11** |
+| `test_skill_loading.py` | 7 | 0 | **7** |
+| `test_skill_validator.py` | 12 | 0 | **12** |
+| `test_arabic_text.py` | 3 | 0 | **3** |
+| `test_voice_gold_set.py` | 1 | 0 | **1** |
+| `test_optimal_power_flow.py` | 1 | 0 | **1** |
+| `test_api_endpoints.py` | 12 | 0 | **12** |
+| `test_api_values.py` | 26 | 0 | **26** |
+| `test_security_perf.py` | 12 | 0 | **12** |
+| `test_ui_interactive.py` | 11 | 0 | **11** |
+| `test_ui_real.py` | 11 | 0 | **11** |
 | `test_autocad_advanced.py` | 8 | 0 | **8** |
 | `test_autocad_bridge.py` | 7 | 0 | **7** |
 | `test_autocad_commands.py` | 13 | 0 | **13** |
@@ -6953,21 +6979,6 @@ Supports rea
 | `test_revit_sync.py` | 3 | 0 | **3** |
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
-| `test_calculations_regression.py` | 6 | 0 | **6** |
-| `test_retry_behavior.py` | 11 | 0 | **11** |
-| `test_skill_loading.py` | 7 | 0 | **7** |
-| `test_skill_validator.py` | 12 | 0 | **12** |
-| `test_arabic_text.py` | 3 | 0 | **3** |
-| `test_voice_gold_set.py` | 1 | 0 | **1** |
-| `test_api_values.py` | 26 | 0 | **26** |
-| `test_security_perf.py` | 12 | 0 | **12** |
-| `test_ui_interactive.py` | 11 | 0 | **11** |
-| `test_ui_real.py` | 11 | 0 | **11** |
-| `test_api_endpoints.py` | 12 | 0 | **12** |
-| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
-| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
-| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
-| `test_state_transition_completeness.py` | 1 | 0 | **1** |
 | `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
 | `test_arc_flash_scenario.py` | 0 | 1 | **6** |
 | `test_battery_storage_scenario.py` | 0 | 1 | **6** |
@@ -6986,7 +6997,7 @@ Supports rea
 | `test_short_circuit_scenario.py` | 0 | 1 | **6** |
 | `test_stability_scenario.py` | 0 | 1 | **9** |
 | `test_validation_scenario.py` | 0 | 1 | **6** |
-| `test_optimal_power_flow.py` | 1 | 0 | **1** |
+| `test_calculations_regression.py` | 6 | 0 | **6** |
 
 ---
 
@@ -7005,7 +7016,7 @@ Supports rea
 | `scripts/backup-mastra-db.ps1` | ps1 | 1.3 KB |  |
 | `scripts/backup-mastra-db.sh` | sh | 1.1 KB | !/bin/bash |
 | `scripts/backup/postgres_backup.sh` | sh | 8.3 KB | !/usr/bin/env bash |
-| `scripts/backup_rbac_tables.py` | py | 6.9 KB | scripts/backup_rbac_tables.py — Export RBAC structural table |
+| `scripts/backup_rbac_tables.py` | py | 9.4 KB | scripts/backup_rbac_tables.py — Export RBAC structural table |
 | `scripts/bootstrap_initial_admin.py` | py | 6.7 KB | scripts/bootstrap_initial_admin.py — First-Admin Bootstrap T |
 | `scripts/capture-screenshots.cjs` | cjs | 1.9 KB |  |
 | `scripts/capture.mjs` | mjs | 1.6 KB |  |
@@ -7116,7 +7127,7 @@ Supports rea
 | `scripts/rotate-credentials.sh` | sh | 2.7 KB | !/usr/bin/env bash |
 | `scripts/rotate_resend_key.ps1` | ps1 | 2.8 KB |  |
 | `scripts/rotate_resend_key.sh` | sh | 1.2 KB | !/usr/bin/env bash |
-| `scripts/run-load-tests.sh` | sh | 7.3 KB | !/usr/bin/env bash |
+| `scripts/run-load-tests.sh` | sh | 7.4 KB | !/usr/bin/env bash |
 | `scripts/run_arcgis_workflow.ps1` | ps1 | 3.1 KB |  |
 | `scripts/run_button_tests.bat` | bat | 0.7 KB |  |
 | `scripts/run_complete_setup.py` | py | 13.9 KB | AhmedETAP Platform - Complete Setup and Test Script |
@@ -7127,7 +7138,7 @@ Supports rea
 | `scripts/run_ieee_benchmarks.py` | py | 14.6 KB | scripts/run_ieee_benchmarks.py — Standalone Scientific Numer |
 | `scripts/run_live_beta_customer_journey.py` | py | 30.4 KB | scripts/run_live_beta_customer_journey.py — SYNTHETIC TEST-C |
 | `scripts/run_local_static_analysis.py` | py | 12.0 KB | run_local_static_analysis.py — Local proxy for SonarQube sca |
-| `scripts/run_local_substitute_checks.py` | py | 22.1 KB | scripts/run_local_substitute_checks.py — Authoritative Local |
+| `scripts/run_local_substitute_checks.py` | py | 24.1 KB | scripts/run_local_substitute_checks.py — Authoritative Local |
 | `scripts/run_npm_audit_gate.cjs` | cjs | 3.2 KB |  |
 | `scripts/run_sonar_scan.sh` | sh | 4.6 KB | !/usr/bin/env bash |
 | `scripts/run_staging_quick_tunnel.py` | py | 4.6 KB | scripts/run_staging_quick_tunnel.py — Start Quick Tunnel & U |
@@ -7137,10 +7148,10 @@ Supports rea
 | `scripts/scenarios/run_scenario_2.py` | py | 24.2 KB | Scenario 2: GIS → ETAP (Reverse Sync) |
 | `scripts/scenarios/run_scenario_3.py` | py | 10.4 KB | Scenario 3: SCADA ← ETAP → GIS (Live) |
 | `scripts/scenarios/run_scenario_4.py` | py | 25.6 KB | Scenario 4: Bidirectional Full |
-| `scripts/security_scan.py` | py | 8.2 KB | Security scanner to detect hardcoded secrets before commit. |
+| `scripts/security_scan.py` | py | 8.6 KB | Security scanner to detect hardcoded secrets before commit. |
 | `scripts/seed_components_generator.py` | py | 26.7 KB | scripts/seed_components_generator.py — Generate validated se |
 | `scripts/seed_e2e_user.py` | py | 3.0 KB | scripts/seed_e2e_user.py — Seed idempotent E2E test user and |
-| `scripts/seed_rbac.py` | py | 11.2 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
+| `scripts/seed_rbac.py` | py | 11.9 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
 | `scripts/set-engineering-service-url.ps1` | ps1 | 3.6 KB |  |
 | `scripts/set-engineering-service-url.sh` | sh | 4.0 KB | !/usr/bin/env bash |
 | `scripts/set-github-secrets.sh` | sh | 4.1 KB | !/usr/bin/env bash |
@@ -7169,7 +7180,7 @@ Supports rea
 | `scripts/take_screenshot.js` | js | 1.3 KB |  |
 | `scripts/test_agents.py` | py | 7.2 KB | Test script to verify all agents return valid results. |
 | `scripts/test_agents_basic.py` | py | 10.2 KB | Basic test script to verify all agents can be imported and i |
-| `scripts/test_all_engineering_capabilities.py` | py | 203.0 KB | Comprehensive 28-Capability Test Suite & Authoritative Verif |
+| `scripts/test_all_engineering_capabilities.py` | py | 203.1 KB | Comprehensive 28-Capability Test Suite & Authoritative Verif |
 | `scripts/test_cloudflare_connection.py` | py | 11.7 KB | Cloudflare Connection Test Script for AhmedETAP |
 | `scripts/test_complete_user_experience.py` | py | 85.1 KB | scripts/test_complete_user_experience.py — Full End-to-End U |
 | `scripts/test_duckdb_store_init.py` | py | 4.5 KB | DuckDBStore initialization smoke test. |
