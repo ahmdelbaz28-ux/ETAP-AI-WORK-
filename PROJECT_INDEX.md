@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-21T09:24:20.472496+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-21T16:07:00.352374+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 431 |
+| Python | Files | 432 |
 | Python | Classes | 1028 |
-| Python | Functions | 1054 |
+| Python | Functions | 1057 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 445 |
-| Total | Tests | 5397 |
+| Test | Files | 447 |
+| Total | Tests | 5411 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -876,7 +876,7 @@ Implements the ETAP Expert skill as a runtime-active agent that:
 - **Class** `ETAPExpertAgent` (line 128)
   - Methods: `answer()`, `execute()`, `get_agent_info()`
 
-#### 📄 `agents/etap_gui_agent.py` _28.0 KB_
+#### 📄 `agents/etap_gui_agent.py` _28.2 KB_
 > agents/etap_gui_agent.py — ETAP GUI Agent Skill (Computer Use Agent)
 
 Implements the ETAP GUI Agent skill as a runtime-active agent that:
@@ -1468,22 +1468,22 @@ Provides endpoints for monitoring the health status of Autod
 - **async def** `get_timeouts()` (line 401)
 - **async def** `update_timeouts()` (line 417)
 
-#### 📄 `api/cad_bim_routes.py` _32.2 KB_
+#### 📄 `api/cad_bim_routes.py` _32.6 KB_
 > api/cad_bim_routes.py — REST API and WebSocket endpoints for CAD and BIM engine.
 
 Provides endpoints for generating AutoCAD Single-Line Diagrams (DXF)
 
-- **Class** `ExportFromStudyPayload` (line 58)
-- **async def** `export_sld_dxf()` (line 88)
-- **async def** `export_from_study()` (line 185)
-- **async def** `list_artifacts()` (line 203)
-- **async def** `get_local_artifact_file()` (line 243)
-- **async def** `purge_expired_artifacts_endpoint()` (line 273)
-- **async def** `generate_pairing_token()` (line 288)
-- **async def** `get_pairing_tokens()` (line 306)
-- **async def** `revoke_pairing_token()` (line 315)
-- **async def** `list_connected_desktop_agents()` (line 331)
-- **def** `register_desktop_approval()` (line 348)
+- **Class** `ExportFromStudyPayload` (line 65)
+- **async def** `export_sld_dxf()` (line 95)
+- **async def** `export_from_study()` (line 192)
+- **async def** `list_artifacts()` (line 210)
+- **async def** `get_local_artifact_file()` (line 250)
+- **async def** `purge_expired_artifacts_endpoint()` (line 280)
+- **async def** `generate_pairing_token()` (line 295)
+- **async def** `get_pairing_tokens()` (line 313)
+- **async def** `revoke_pairing_token()` (line 322)
+- **async def** `list_connected_desktop_agents()` (line 338)
+- **def** `register_desktop_approval()` (line 355)
 
   **API Routes:**
   - `POST /export/sld-dxf`
@@ -1712,22 +1712,22 @@ model i
 - **async def** `execute_import()` (line 1224)
 - **async def** `upload_file()` (line 1400)
 
-#### 📄 `api/database.py` _26.8 KB_
+#### 📄 `api/database.py` _27.6 KB_
 > api/database.py — Async SQLAlchemy database configuration.
 
 Supports two backends:
   • PostgreSQL (production)  — asyncpg driver, connection pooling
  
 
-- **Class** `Base` (line 430)
-- **def** `get_raw_canonical_database_url()` (line 79)
-- **def** `get_canonical_database_url()` (line 133)
-- **def** `sanitize_database_url_for_logging()` (line 148)
-- **async def** `get_db()` (line 443)
-- **async def** `get_db_context()` (line 461)
-- **async def** `check_db_health()` (line 482)
-- **async def** `init_db()` (line 513)
-- **async def** `close_db()` (line 661)
+- **Class** `Base` (line 445)
+- **def** `get_raw_canonical_database_url()` (line 94)
+- **def** `get_canonical_database_url()` (line 148)
+- **def** `sanitize_database_url_for_logging()` (line 163)
+- **async def** `get_db()` (line 458)
+- **async def** `get_db_context()` (line 476)
+- **async def** `check_db_health()` (line 497)
+- **async def** `init_db()` (line 528)
+- **async def** `close_db()` (line 680)
 
 #### 📄 `api/database_migrations.py` _4.4 KB_
 > api/database_migrations.py — Startup Migration Gate & Schema Health (FIX-27).
@@ -1978,7 +1978,7 @@ Provides:
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _39.7 KB_
+#### 📄 `api/feature_flags.py` _40.0 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
@@ -1986,9 +1986,9 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 769)
-- **Class** `FeatureFlagListOut` (line 780)
-- **Class** `FeatureFlagPatch` (line 788)
+- **Class** `FeatureFlagOut` (line 772)
+- **Class** `FeatureFlagListOut` (line 783)
+- **Class** `FeatureFlagPatch` (line 791)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
 - **async def** `seed_feature_flags_if_needed()` (line 454)
 - **async def** `sync_feature_flags_from_db()` (line 517)
@@ -1996,10 +1996,10 @@ for AhmedETAP modules
 - **def** `is_enabled()` (line 590)
 - **def** `is_feature_enabled()` (line 595)
 - **def** `is_strict_feature_enabled()` (line 642)
-- **def** `get_disabled_studies()` (line 690)
-- **def** `get_flag_metadata()` (line 714)
-- **def** `evaluate_flag_with_rollout()` (line 745)
-- **async def** `list_feature_flags()` (line 891)
+- **def** `get_disabled_studies()` (line 693)
+- **def** `get_flag_metadata()` (line 717)
+- **def** `evaluate_flag_with_rollout()` (line 748)
+- **async def** `list_feature_flags()` (line 894)
 
   **API Routes:**
   - `GET /{key}`
@@ -3066,6 +3066,16 @@ This module consolidates small helper functions that were previously
 
 - **def** `env_truthy()` (line 18)
 
+#### 📄 `core/verify_agents.py` _22.0 KB_
+> scripts/maintenance/verify_agents.py — Authoritative Agent Registry & Reachability Reflection Gate (M6.2).
+
+Verifies at startup and in Meta-CI:
+1. All
+
+- **def** `configure_verification_environment()` (line 61)
+- **def** `verify_agent_registry()` (line 258)
+- **def** `main()` (line 463)
+
 ### 📦 `engine/`
 
 #### 📄 `engine/__init__.py` _4.6 KB_
@@ -3335,22 +3345,22 @@ Provides:
 - **def** `validate_study_inputs_zero_guessing()` (line 560)
 - **def** `next_revision_label()` (line 635)
 
-#### 📄 `engine/benchmarks/ieee_cases.py` _110.2 KB_
+#### 📄 `engine/benchmarks/ieee_cases.py` _110.6 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
 
 Provides standard test case models and analytical reference solutions:
 1. IE
 
-- **def** `build_ieee_9bus_system()` (line 23)
-- **def** `build_ieee_14bus_system()` (line 166)
-- **def** `build_iec60909_benchmark_system()` (line 309)
-- **def** `build_ieee_30bus_system()` (line 577)
-- **def** `calculate_iec_60909_theoretical_fault()` (line 729)
-- **def** `calculate_ieee_1584_incident_energy_benchmark()` (line 736)
-- **def** `build_ieee_13bus_harmonic_system()` (line 761)
-- **def** `build_industrial_4bus_harmonic_system()` (line 794)
-- **def** `build_commercial_480v_harmonic_system()` (line 831)
-- **def** `calculate_ieee_519_harmonic_benchmarks()` (line 866)
+- **def** `build_ieee_9bus_system()` (line 24)
+- **def** `build_ieee_14bus_system()` (line 167)
+- **def** `build_iec60909_benchmark_system()` (line 310)
+- **def** `build_ieee_30bus_system()` (line 578)
+- **def** `calculate_iec_60909_theoretical_fault()` (line 730)
+- **def** `calculate_ieee_1584_incident_energy_benchmark()` (line 737)
+- **def** `build_ieee_13bus_harmonic_system()` (line 762)
+- **def** `build_industrial_4bus_harmonic_system()` (line 795)
+- **def** `build_commercial_480v_harmonic_system()` (line 832)
+- **def** `calculate_ieee_519_harmonic_benchmarks()` (line 867)
 
 #### 📄 `engine/optimizers/__init__.py` _0.4 KB_
 > engine/optimizers — Metaheuristic and numerical optimization package for AhmedETAP.
@@ -3462,7 +3472,7 @@ Generates industrial-grade
 - **Class** `FaultAnalyzer` (line 17)
   - Methods: `three_phase_fault()`, `line_to_ground_fault()`, `line_to_line_fault()`, `double_line_to_ground_fault()`
 
-#### 📄 `fault_analysis/harmonic_analysis.py` _30.4 KB_
+#### 📄 `fault_analysis/harmonic_analysis.py` _30.6 KB_
 > Harmonic Analysis Engine
 =========================
 Implements harmonic power flow analysis per IEEE 519-2022.
@@ -5044,7 +5054,7 @@ worker service (or local engin
 - **def** `verify_bus_results()` (line 56)
 - **async def** `dispatch_load_flow_verification()` (line 220)
 
-#### 📄 `etap_integration/scada_client.py` _13.5 KB_
+#### 📄 `etap_integration/scada_client.py` _13.6 KB_
 > AhmedETAP Platform — SCADA Client (IEC 61850)
 =============================================
 
@@ -5836,16 +5846,16 @@ Supports:
 - **Class** `CIMModel` (line 51)
 - **def** `map_adms_to_cim()` (line 76)
 
-#### 📄 `gis_validation_electrical/cim_writer.py` _20.1 KB_
+#### 📄 `gis_validation_electrical/cim_writer.py` _20.6 KB_
 > gis_validation_electrical/cim_writer.py — Schneider-profile CIM XML Exporter.
 
 Serializes CIMModel (from gis_validation_electrical.cim_mapper) into
 CI
 
 - **Class** `CIMTooLargeError` (line 34)
-- **def** `make_rdf_id()` (line 173)
-- **def** `make_mrid()` (line 193)
-- **def** `build_cim_xml()` (line 198)
+- **def** `make_rdf_id()` (line 177)
+- **def** `make_mrid()` (line 197)
+- **def** `build_cim_xml()` (line 202)
 
 #### 📄 `gis_validation_electrical/electrical_model.py` _5.0 KB_
 - **Class** `ElectricalNode` (line 10)
@@ -6499,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| api-route | 117 |
 | ui-component | 323 |
-| python-module | 41 |
 | ui-page | 63 |
+| python-module | 41 |
+| api-route | 117 |
 | **TOTAL** | **544** |
 
 ---
@@ -6514,12 +6524,12 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
-| `core` | `agents`, `api`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
-| `core_model` | `network_solver`, `services` | `agents`, `api`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
+| `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
+| `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
 | `digital_twin` | `coordination`, `core_model`, `engine`, `fault_analysis`, `gis_integration`, `gis_model`, `load_flow`, `relays`, `scada_model` | `agents`, `copilot`, `core` |
 | `engine` | `agents`, `api`, `coordination`, `core`, `core_model`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `network_solver`, `relays`, `visualization` | `agents`, `api`, `coordination`, `core`, `digital_twin`, `etap_integration`, `integrations`, `load_flow`, `services`, `utils` |
@@ -6542,7 +6552,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6888,6 +6898,7 @@ Provides
 | `test_smithery_mcp_improved.py` | 0 | 10 | **37** |
 | `test_solver_parameter_cleanup.py` | 3 | 0 | **3** |
 | `test_solver_parameter_service.py` | 2 | 0 | **2** |
+| `test_sonar_r15_coverage.py` | 3 | 0 | **3** |
 | `test_sparse_solver.py` | 0 | 1 | **10** |
 | `test_stage4_u01_u02_u03.py` | 3 | 0 | **3** |
 | `test_staging_cloud_gate_zero_requests.py` | 6 | 0 | **6** |
@@ -6928,6 +6939,7 @@ Provides
 | `test_vercel_and_journey_hardening.py` | 2 | 0 | **2** |
 | `test_vercel_asset_verification.py` | 6 | 0 | **6** |
 | `test_vercel_staging_isolation.py` | 5 | 0 | **5** |
+| `test_verify_agents_r15.py` | 11 | 0 | **11** |
 | `test_verify_sse_stream.py` | 9 | 0 | **9** |
 | `test_version_unification.py` | 2 | 0 | **2** |
 | `test_vg03_audio_transcribe.py` | 6 | 0 | **6** |
@@ -7104,7 +7116,7 @@ Provides
 | `scripts/maintenance/start_worker.py` | py | 0.7 KB | Script to start the Celery worker for the Engineering Servic |
 | `scripts/maintenance/validate_syntax.py` | py | 5.9 KB | Syntax and dependency validation script for the entire codeb |
 | `scripts/maintenance/validation_suite.py` | py | 2.8 KB | Validation Suite for the ETAP AI Engineering Platform. |
-| `scripts/maintenance/verify_agents.py` | py | 21.9 KB | scripts/maintenance/verify_agents.py — Authoritative Agent R |
+| `scripts/maintenance/verify_agents.py` | py | 1.5 KB | Compatibility shim: the canonical agent-registry verifier li |
 | `scripts/merge_all_remote_branches.ps1` | ps1 | 6.3 KB |  |
 | `scripts/modify_scada.py` | py | 0.9 KB |  |
 | `scripts/monitor_hf.py` | py | 1.5 KB | Monitor HF Space build status. |
@@ -7230,7 +7242,7 @@ Provides
 | File | Size (KB) | Hash |
 |:---|---:|:---|
 | `Dockerfile` | 6.4 KB | `492811e57c2e` |
-| `Dockerfile.engineering-service` | 5.9 KB | `2181a231c82d` |
+| `Dockerfile.engineering-service` | 6.2 KB | `7e3fd7f6c744` |
 | `Dockerfile.hf` | 6.3 KB | `d4debeaea061` |
 | `Dockerfile.windows-worker` | 4.3 KB | `e4bee753f737` |
 | `docker-compose.yml` | 9.3 KB | `ef0d2c3efccd` |
