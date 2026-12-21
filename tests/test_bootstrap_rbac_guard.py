@@ -72,7 +72,7 @@ async def test_lifespan_skips_rbac_seed_in_production_and_runs_in_staging(
         AsyncMock(return_value=None),
     )
     monkeypatch.setattr(bootstrap_mod, "_initialize_cache_with_retry", AsyncMock(return_value=MagicMock()))
-    monkeypatch.setattr("scripts.maintenance.verify_agents.verify_agent_registry", lambda fail_loudly=True: True)
+    monkeypatch.setattr("core.verify_agents.verify_agent_registry", lambda fail_loudly=True: True)
     monkeypatch.setattr("integrations.aclose_all", AsyncMock(return_value=None))
 
     fake_session = MagicMock()

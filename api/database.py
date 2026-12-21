@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 from api.environment import resolve_environment
 
 
-def _tmp_data_dir_is_safe(path: str = "/tmp/data") -> bool:
+def _tmp_data_dir_is_safe(path: str = "/tmp/data") -> bool:  # NOSONAR S5443: this function IS the safety check; the literal is the path under test, never used for writes
     """S5443 hardening: only use a publicly writable directory if we own it and it is not
     group/world writable (prevents tampering with the SQLite store by other local users)."""
     try:
@@ -660,11 +660,11 @@ async def init_db() -> None:
         exc_category = type(exc).__name__
         safe_exc_msg = re.sub(r"://[^@]+@", r"://[REDACTED]@", str(exc))
         safe_exc_msg = re.sub(
-            r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg
-        )  # NOSONAR S2068: credential-redaction pattern, not a credential
+            r"(password=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg,  # NOSONAR S2068: credential-redaction pattern, not a credential
+        )
         safe_exc_msg = re.sub(
-            r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg
-        )  # NOSONAR S2068: credential-redaction pattern, not a credential
+            r"(pwd=)[^&;\s]+", r"\1[REDACTED]", safe_exc_msg,  # NOSONAR S2068: credential-redaction pattern, not a credential
+        )
         logger.error(
             "Database init FAILED for %s: %s: %s. "
             "No silent fallback is available — fix DATABASE_URL and restart. "
