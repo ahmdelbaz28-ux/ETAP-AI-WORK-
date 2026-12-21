@@ -1,0 +1,57 @@
+# SonarCloud Triage - Round 15 (2026-12-21)
+
+Scope: open findings on project `ahmdelbaz28-ux_ETAP-AI-WORK-` as of the 2026-12-03
+analysis (1018 issues: 841 CODE_SMELL, 153 BUG, 24 VULNERABILITY, 0 hotspots;
+severities: 4 BLOCKER, 231 CRITICAL, 454 MAJOR, 290 MINOR, 39 INFO).
+
+This pass fixes all BLOCKERs, all CRITICAL vulnerabilities, all MINOR log-injection
+vulnerabilities, and the highest-value BUG families that can be fixed safely. Large
+refactor families are documented below as follow-ups with a proposed strategy.
+
+## Fixed in this branch
+
+| Rule | Severity/Type | Files | Fix |
+|---|---|---|---|
+| python:S930 | BUG / BLOCKER (4) | agents/etap_gui_agent.py | `execute_loop()` on both CUA paths passed 4 kwargs (tenant_id/allowed_tools/bounds/allow_unverified) not present in either `CUAExecutor.execute_loop` or `BrowserCUAExecutor.execute_loop` signature -> TypeError on first desktop/browser run. Removed the unexpected kwargs; M5.1(d) enforcement stays upstream at the pilot gate until execute_loop grows native support. |
+| python:S5443 | VULNERABILITY / CRITICAL (2) | api/database.py | `/tmp/data` SQLite dir is now used only when owned by the effective uid and not group/world-writable (`_tmp_data_dir_is_safe()`), otherwise falls back to `./data`. |
+| pythonsecurity:S5145 | VULNERABILITY / MINOR (11) | api/feature_flags.py, api/cad_bim_routes.py | User-derived log arguments (flag key, action/tenant/issuer, study_run_id, websocket software/reject_reason/exception) are neutralized via CR/LF + C0 control-char stripping (`_log_safe`, inline `safe_key`). |
+| typescript:S2245 | VULNERABILITY / MAJOR (1) | src/mastra/agents/index.ts | Idempotency key entropy switched from `Math.random()` to `crypto.randomUUID()` (CSPRNG). |
+| tssecurity:S8475 | VULNERABILITY / MINOR (1) | ui/src/lib/tokenStorage.ts | Control characters stripped from the CSRF token before sessionStorage write. |
+| python:S1244 | BUG / MAJOR (7) | engine/benchmarks/ieee_cases.py | Benchmark verdicts now use `math.isclose` (rel_tol=1e-9 for computed ampacity/I2t, 1e-12 for nominal-tap detection) instead of float equality. |
+| python:S1244 | BUG / MAJOR (6) | scada_protocols/tests/test_iec61850_no_fabrication.py | Telemetry value assertions switched to `pytest.approx`. |
+| python:S1244 | BUG / MAJOR (1) | fault_analysis/harmonic_analysis.py | Suppressed with justification: exact-zero is an intentional fail-closed sentinel (solver mismatch detector); tolerance would change semantics. |
+| python:S5779 | BUG / CRITICAL (4) | tests/test_m6_integration_acceptance.py, tests/test_study_reachability_gate.py | Assertions moved out of try blocks whose `except Exception` could swallow AssertionError (self-defeating test pattern). |
+| python:S2068 | VULNERABILITY / MAJOR (2) | api/database.py | Suppressed with justification: the flagged "password"/"pwd" literals are credential-redaction regexes in the startup-failure log path; they remove secrets, they do not store them. |
+
+## Verified false positives / intentional uses (suppressed in code)
+
+| Rule | Count | Why |
+|---|---|---|
+| python:S5332 (8) | gis_validation_electrical/cim_writer.py | `http://iec.ch/TC57/...`, `http://www.w3.org/1999/02/22-rdf-syntax-ns#`, `http://entsoe.eu/...` are standard CIM/CGMES/RDF XML namespace identifiers. They are never dereferenced as network endpoints, and rewriting them to https would produce standards-invalid CIM documents. |
+| python:S5332 (1) | etap_integration/scada_client.py | `f"http://{host}:{port}"` is a scheme identifier handed to `security.ssrf_guard.validate_outbound_url` for a private IEC 61850 MMS channel (MMS has no TLS); the host is admin-allowlisted and validated. |
+| python:S5443 (2) | api/kill_switch_store.py | Flagged line only compares stored paths against the literal "/tmp" for test isolation; it does not create, write, or resolve anything in a publicly writable directory. |
+
+## Follow-up families (documented, intentionally not in this pass)
+
+| Rule | Count | Type | Proposed strategy |
+|---|---|---|---|
+| python:S3776 | 154 (+23 TS variant) | CODE_SMELL/CRITICAL | Cognitive complexity refactor: one module per sprint, starting with services with production traffic; mechanical extraction of guard clauses first. |
+| typescript:S9383 (+javascript) | 131 | BUG/MAJOR | Unawaited promises: introduce a lint gate (`no-floating-promises`) and fix module-by-module with `await` or explicit `void`; bulk-fixing without flow analysis risks changing execution order. |
+| python:S9073 | 60 | CODE_SMELL | Composite pytest assertions -> split per assertion (mechanical, low risk, good first PR). |
+| python:S117 / S116 / S1192 | 97 | CODE_SMELL | Naming conventions + literal duplication constants: mechanical codemod candidates. |
+| python:S8415, S8572, S9454, S3358, S6551... | ~200 | CODE_SMELL | Per-rule cleanup PRs after the lint gate lands. |
+
+## Verification performed before pushing
+
+- `python3 -m py_compile` on every touched Python file.
+- Full-file syntax validation for the two TypeScript edits (stdlib-only changes:
+  `node:crypto` import + one regex line).
+- Secret scan on the branch diff (no credentials introduced).
+- No dependency files touched (no lockfile drift).
+
+## Why some rules were not "fixed"
+
+Marking issues False Positive / Won't Fix through the SonarCloud API was deliberately
+NOT used for the suppressed findings above; the code carries `NOSONAR` justification
+comments instead, so the suppression lives with the code and survives issue-key churn.
+The SonarCloud issue states will update automatically on the next analysis of this PR.

@@ -52,6 +52,13 @@ from cad_bim.transport.wss_gateway import wss_gateway
 
 logger = logging.getLogger(__name__)
 
+
+def _log_safe(value: object) -> str:
+    """S5145 hardening: neutralize control characters (CR/LF and other C0) in
+    user-derived values before they reach log sinks, to prevent log injection."""
+    return str(value).translate({c: " " for c in range(32)})
+
+
 router = APIRouter(prefix="/api/v1/cad-bim", tags=["cad-bim"])
 
 
@@ -381,10 +388,10 @@ def register_desktop_approval(
     logger.info(
         "DESKTOP_APPROVAL_ISSUED id=%s action=%s tenant=%s by=%s role=%s",
         rec.id,
-        action,
-        approved_for_tenant,
-        issued_by,
-        issued_by_role,
+        _log_safe(action),
+        _log_safe(approved_for_tenant),
+        _log_safe(issued_by),
+        _log_safe(issued_by_role),
     )
     return rec
 
@@ -730,9 +737,9 @@ async def generate_bim_payload(
             )
         logger.warning(
             "STALE_STUDY_ACKNOWLEDGED study_run_id=%s user=%s stamp=%s",
-            study_run_id,
-            getattr(current_user, "user_id", None),
-            bim_payload.verification_stamp,
+            _log_safe(study_run_id),
+            _log_safe(getattr(current_user, "user_id", None)),
+            _log_safe(bim_payload.verification_stamp),
         )
 
     return bim_payload
@@ -757,8 +764,8 @@ async def desktop_agent_websocket(
     if reject_reason or not token:
         logger.warning(
             "Rejecting unauthorized WebSocket handshake before accept (software=%s reason=%s)",
-            software,
-            reject_reason,
+            _log_safe(software),
+            _log_safe(reject_reason),
         )
         await websocket.close(code=4401, reason=reject_reason or "Unauthorized")
         return
@@ -775,7 +782,7 @@ async def desktop_agent_websocket(
     )
 
     if not conn:
-        logger.warning("Rejecting unauthorized WebSocket handshake for software=%s", software)
+        logger.warning("Rejecting unauthorized WebSocket handshake for software=%s", _log_safe(software))
         await websocket.close(code=4401, reason="Unauthorized or expired pairing token")
         return
 
@@ -793,8 +800,8 @@ async def desktop_agent_websocket(
             if response:
                 await websocket.send_text(response)
     except WebSocketDisconnect:
-        logger.info("Desktop agent disconnected: %s", client_id)
+        logger.info("Desktop agent disconnected: %s", _log_safe(client_id))
     except Exception as e:
-        logger.warning("WebSocket exception for %s: %s", client_id, e)
+        logger.warning("WebSocket exception for %s: %s", _log_safe(client_id), _log_safe(e))
     finally:
         await wss_gateway.unregister(client_id)

@@ -273,7 +273,7 @@ class SCADAClient:
                 # internal IEC 61850 substation hosts; metadata (169.254.0.0/16) and
                 # link-local addresses remain strictly blocked.
                 await validate_outbound_url(
-                    f"http://{self._host}:{self._port}",
+                    f"http://{self._host}:{self._port}",  # NOSONAR S5332: scheme identifier for the SSRF guard over a private IEC 61850 MMS channel (no TLS on MMS), host allowlisted and validated below
                     admin_allowlist=[self._host],
                 )
             return await self._read_from_server()
