@@ -16,11 +16,16 @@ async def test_init_db_redacts_credentials_on_failure(monkeypatch):
     """The startup-failure log path redacts password/pwd fragments (S2068 context)."""
     from api import database as dbmod
 
-    def _boom(*args, **kwargs):
-        raise RuntimeError("connect failed postgresql://u:secret@h/db?password=topsecret&pwd=alsotop")
+    class _BoomEngine:
+        """Stub whose engine operations always raise, hitting init_db's failure path."""
 
-    monkeypatch.setattr(dbmod, "_build_postgres_engine", _boom)
-    monkeypatch.setattr(dbmod, "_build_sqlite_engine", _boom)
+        def connect(self):
+            raise RuntimeError("connect failed postgresql://u:secret@h/db?password=topsecret&pwd=alsotop")
+
+        def begin(self):
+            raise RuntimeError("connect failed postgresql://u:secret@h/db?password=topsecret&pwd=alsotop")
+
+    monkeypatch.setattr(dbmod, "engine", _BoomEngine())
     with pytest.raises(RuntimeError, match="connect failed"):
         await dbmod.init_db()
 
