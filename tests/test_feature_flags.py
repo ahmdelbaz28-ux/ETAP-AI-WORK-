@@ -246,7 +246,8 @@ class TestGetSingleFlag:
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["key"] == "transient_stability"
-        assert data["status"] == "beta"
+        # GA Phase 2 (Round 14): transient_stability default lifecycle is now "ga".
+        assert data["status"] == "ga"
 
     def test_unknown_flag_returns_404(self, client: TestClient, auth_headers: dict):
         resp = client.get("/api/v1/feature-flags/nonexistent_flag", headers=auth_headers)
@@ -260,21 +261,23 @@ class TestGetSingleFlag:
 
 class TestPatchFeatureFlag:
     def test_toggle_persists_to_disk(self, client: TestClient, temp_db: Path, auth_headers: dict):
-        # Initially disabled (default for beta flag transient_stability)
+        # GA Phase 2 (Round 14): transient_stability defaults to enabled=True,
+        # so the toggle flips it OFF to exercise a real state change while
+        # still verifying previous-state tracking and disk persistence.
         resp = client.patch(
             "/api/v1/feature-flags/transient_stability",
-            json={"enabled": True},
+            json={"enabled": False},
             headers=auth_headers,
         )
         assert resp.status_code == 200
         data = resp.json()["data"]
-        assert data["enabled"] is True
-        assert data["previous_enabled"] is False
+        assert data["enabled"] is False
+        assert data["previous_enabled"] is True
 
         # File on disk should now reflect the new state
         assert temp_db.exists(), "PATCH did not persist to disk"
         saved = json.loads(temp_db.read_text())
-        assert saved["transient_stability"]["enabled"] is True
+        assert saved["transient_stability"]["enabled"] is False
 
     def test_toggle_survives_reload(self, client: TestClient, temp_db: Path, auth_headers: dict):
         # Toggle ON
