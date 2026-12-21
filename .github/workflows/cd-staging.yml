@@ -379,7 +379,7 @@ jobs:
   verify-staging-backend:
     needs: [guard, validate-staging-environment, deploy-staging-backend]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: staging
     steps:
       - name: Verify Staging Backend Liveness and Readiness
@@ -439,30 +439,40 @@ jobs:
           print("Staging Backend readiness strictly verified: persistent PostgreSQL guunodspzhcxpmdwwyjv confirmed.")
           '
 
+          # HF Spaces rebuild asynchronously after the git push; poll /version
+          # until it reports the deployed SHA (max ~10 min) instead of failing
+          # on the first probe (race condition observed 2026-12-21: verify ran
+          # while the Space was still RUNNING_BUILDING the new image).
           echo "Verifying Staging Backend Deployment Version at $STAGING_API/version..."
-          VER_BODY=$(curl -sf "$STAGING_API/version") || {
-            echo "::error::Staging Backend version endpoint unreachable."
-            exit 1
-          }
-          echo "Version response: $VER_BODY"
-
-          BACKEND_SHA=$(printf '%s' "$VER_BODY" | python3 -c '
-          import json, sys
-          try:
-              data = json.load(sys.stdin)
-              sha = data.get("commit_sha", "")
-              if not sha or sha == "unknown":
-                  sys.stderr.write(f"::error::Staging Backend returned missing or unknown commit_sha: {sha}\n")
-                  sys.exit(1)
-              sys.stdout.write(sha)
-          except Exception as e:
-              sys.stderr.write(f"::error::Failed to parse /version response as JSON: {e}\n")
-              sys.exit(1)
-          ')
-
           EXPECTED_SHA="${{ needs.guard.outputs.sha }}"
+          BACKEND_SHA=""
+          for i in $(seq 1 40); do
+            VER_BODY=$(curl -sf "$STAGING_API/version") || {
+              echo "Version probe attempt $i: endpoint unreachable; waiting 15s..."
+              sleep 15
+              continue
+            }
+            BACKEND_SHA=$(printf '%s' "$VER_BODY" | python3 -c '
+            import json, sys
+            try:
+                data = json.load(sys.stdin)
+                sha = data.get("commit_sha", "")
+                if not sha or sha == "unknown":
+                    sys.stderr.write(f"::error::Staging Backend returned missing or unknown commit_sha: {sha}\n")
+                    sys.exit(1)
+                sys.stdout.write(sha)
+            except Exception as e:
+                sys.stderr.write(f"::error::Failed to parse /version response as JSON: {e}\n")
+                sys.exit(1)
+            ') || { sleep 15; continue; }
+            if [ "$BACKEND_SHA" = "$EXPECTED_SHA" ]; then
+              break
+            fi
+            echo "Version attempt $i: Space reports $BACKEND_SHA, expected $EXPECTED_SHA (rebuild in progress); waiting 15s..."
+            sleep 15
+          done
           if [ "$BACKEND_SHA" != "$EXPECTED_SHA" ]; then
-            echo "::error::Staging Backend commit_sha ($BACKEND_SHA) does not match expected deploy SHA ($EXPECTED_SHA). Aborting (Fail-Closed)!"
+            echo "::error::Staging Backend commit_sha ($BACKEND_SHA) does not match expected deploy SHA ($EXPECTED_SHA) after 10 minutes of retries. Aborting (Fail-Closed)!"
             exit 1
           fi
           echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"
