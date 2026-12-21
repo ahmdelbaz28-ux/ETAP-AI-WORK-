@@ -25,10 +25,16 @@ _spec = _ilu.spec_from_file_location("_etap_canonical_verify_agents", _CANONICAL
 _mod = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 
+# Re-export every public name: Meta-CI (check_workflows_meta.py) calls
+# configure_verification_environment() before verify_agent_registry().
+for _name in dir(_mod):
+    if not _name.startswith("_"):
+        globals()[_name] = getattr(_mod, _name)
+
 main = _mod.main
 verify_agent_registry = _mod.verify_agent_registry
 
-__all__ = ["main", "verify_agent_registry"]
+__all__ = [n for n in dir(_mod) if not n.startswith("_")]
 
 if __name__ == "__main__":
     sys.exit(main())
