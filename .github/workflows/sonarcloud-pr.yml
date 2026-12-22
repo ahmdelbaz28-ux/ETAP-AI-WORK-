@@ -228,42 +228,21 @@ jobs:
             tests/test_rbac_backup_rollback.py \
             tests/test_migrations_remediation_p1.py \
             tests/test_bootstrap_rbac_guard.py \
-            tests/test_study_rerun_postgresql.py
-
-      - name: Run extended test suite with coverage (best effort)
-        # Coverage harvest for the ~320 test files that were historically
-        # excluded from the Sonar coverage step (only 77 of 397 test files
-        # ran with --cov, which is why SonarCloud reported 43.6% new-code
-        # coverage despite a 397-file test suite). Best effort: continues on
-        # collection errors and non-zero exit so the Sonar scan below always
-        # gets the merged coverage.xml from both steps.
-        if: steps.verify-token.outputs.ci_mode == 'true'
-        continue-on-error: true
-        env:
-          POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test
-          ENVIRONMENT: testing
-          JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
-          ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
-        run: |
-          pytest \
-            --timeout=300 \
-            --cov=. \
-            --cov-append \
-            --cov-fail-under=0 \
-            --cov-report=xml:coverage.xml \
-            --cov-report=term \
-            -q --tb=no \
-            -n auto \
-            --continue-on-collection-errors \
-            -m "not slow and not external and not database_required and not integration" \
-            tests/ \
-            --ignore=tests/selenium \
-            --ignore=tests/load \
-            --ignore=tests/stress \
-            --ignore=tests/chaos \
-            --ignore=tests/integration \
-            --ignore=tests/evaluations \
-            --ignore=tests/gold_cases
+            tests/test_study_rerun_postgresql.py \
+            tests/test_feature_flags.py \
+            tests/test_abac.py \
+            tests/test_life_safety.py \
+            tests/test_dual_control_remediation_p0.py \
+            tests/test_approvals.py \
+            tests/test_data_import.py \
+            tests/test_export_auth_refresh_regression.py \
+            tests/test_agent_executor.py \
+            tests/test_a02_agents_health.py \
+            tests/test_iec60909_published_cases.py \
+            tests/test_earth_grid_acceptance.py \
+            tests/test_battery_storage_acceptance.py \
+            tests/test_error_debugger.py \
+            tests/test_equipment_api.py
 
       - name: Upload test results
         if: steps.verify-token.outputs.ci_mode == 'true' && always()

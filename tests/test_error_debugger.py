@@ -30,28 +30,27 @@ import re
 import pytest
 
 from api.error_debugger import (
+    _ERROR_CODE_REGISTRY,
     ERR_AUTH_001,
     ERR_RATE_LIMIT_001,
     ERR_STUDY_001,
     ERR_STUDY_002,
     ERR_SYSTEM_001,
-    ETAPPlatformError,
     ErrorCategory,
     ErrorCode,
     ErrorContextBuilder,
     ErrorReport,
     ErrorReportGenerator,
+    ETAPPlatformError,
     RateLimitError,
     StructuredFormatter,
-    SystemValidationError,
     StudyExecutionError,
-    _ERROR_CODE_REGISTRY,
+    SystemValidationError,
     _redact_secrets,
     get_recovery_suggestions,
     lookup_error_code,
     setup_structured_logging,
 )
-
 
 # ---------------------------------------------------------------------------
 # Error-code registry

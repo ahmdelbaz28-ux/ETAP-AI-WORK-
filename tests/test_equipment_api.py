@@ -28,7 +28,8 @@ from starlette.testclient import TestClient
 import api.equipment as equipment_mod
 from api.database import Base, get_db
 from api.dependencies import CurrentUser, get_api_key, get_current_user_from_header
-from api.equipment import Equipment, EquipmentCategory, router as equipment_router
+from api.equipment import Equipment, EquipmentCategory
+from api.equipment import router as equipment_router
 
 ADMIN = CurrentUser(
     user_id="admin-1",
