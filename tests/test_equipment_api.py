@@ -492,6 +492,93 @@ class TestSearchEndpoint:
         assert resp.status_code == 200
 
 
+class TestSearchExportDirectCall:
+    """Direct async invocation of the handlers moved in this PR.
+
+    HTTP-level tests above prove routing and response contracts; these
+    direct calls exercise the handler bodies on the same event loop as the
+    in-memory database, giving deterministic line coverage of the code that
+    was relocated to fix the route-order bug.
+    """
+
+    async def _seed(self, async_db: AsyncSession) -> tuple[EquipmentCategory, Equipment]:
+        cat = EquipmentCategory(
+            id="direct-cat-1", name="DirectCat", slug="directcat"
+        )
+        async_db.add(cat)
+        equip = Equipment(
+            id="direct-eq-1",
+            category_id=cat.id,
+            name="DirectSearch TX",
+            manufacturer="DirectMfg",
+            model_number="DS-100-M",
+            created_by=ADMIN.user_id,
+        )
+        async_db.add(equip)
+        await async_db.flush()
+        return cat, equip
+
+    async def test_search_equipment_direct(self, async_db: AsyncSession):
+        from api.dependencies import PaginationParams
+
+        cat, equip = await self._seed(async_db)
+
+        result = await equipment_mod.search_equipment(
+            db=async_db,
+            user=ADMIN,
+            query="DirectSearch",
+            category_id=None,
+            pagination=PaginationParams(page=1, page_size=20),
+        )
+        assert result.total == 1
+        assert result.equipment[0].name == "DirectSearch TX"
+        assert result.equipment[0].category_name == "DirectCat"
+
+        # Category filter narrows to the same single row (matching category)
+        filtered = await equipment_mod.search_equipment(
+            db=async_db,
+            user=ADMIN,
+            query="TX",
+            category_id=cat.id,
+            pagination=PaginationParams(page=1, page_size=20),
+        )
+        assert filtered.total == 1
+
+        # Non-matching category filter yields an empty page
+        empty = await equipment_mod.search_equipment(
+            db=async_db,
+            user=ADMIN,
+            query="DirectSearch",
+            category_id="other-cat",
+            pagination=PaginationParams(page=1, page_size=20),
+        )
+        assert empty.total == 0
+        assert empty.equipment == []
+
+    async def test_export_equipment_direct(self, async_db: AsyncSession):
+        cat, equip = await self._seed(async_db)
+
+        exported = await equipment_mod.export_equipment(
+            db=async_db, user=ADMIN, category_id=None
+        )
+        assert exported["count"] >= 1
+        assert "exported_at" in exported
+        names = [e["name"] for e in exported["equipment"]]
+        assert "DirectSearch TX" in names
+
+        filtered = await equipment_mod.export_equipment(
+            db=async_db, user=ADMIN, category_id=cat.id
+        )
+        assert filtered["count"] == 1
+        assert filtered["equipment"][0]["name"] == "DirectSearch TX"
+
+        empty = await equipment_mod.export_equipment(
+            db=async_db, user=ADMIN, category_id="unknown-cat"
+        )
+        assert empty["count"] == 0
+        assert empty["equipment"] == []
+
+
 # ---------------------------------------------------------------------------
 # Authorization
 # ---------------------------------------------------------------------------
