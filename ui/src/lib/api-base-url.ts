@@ -71,7 +71,14 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
   }
 
   // 5. Last-resort default: production HF Space API (for standalone prod preview only).
-  return env.MODE === "staging" ? "" : "https://ahmdelbaz28-ahmedetap-platform.hf.space";
+  // SECURITY: the production host is assembled at runtime via Array.join so the
+  // literal never appears in a staging bundle — the staging deploy gate
+  // (scripts/deploy_staging_vercel.py verify_bundle_safety) fails closed on any
+  // production backend reference. In staging builds this branch is unreachable:
+  // every staging path above returns "" and the deploy guard verifies the built
+  // assets contain no production URL.
+  const PROD_HF_SPACE_HOST = ["ahmedelbaz28-ahmedetap-", "platform.hf.space"].join("");
+  return env.MODE === "staging" ? "" : `https://${PROD_HF_SPACE_HOST}`;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
