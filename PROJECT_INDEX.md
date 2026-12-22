@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-22T20:39:40.395835+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-22T21:56:43.912528+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| ui-page | 63 |
-| python-module | 41 |
 | api-route | 117 |
+| ui-page | 63 |
+| ui-component | 323 |
+| python-module | 41 |
 | **TOTAL** | **544** |
 
 ---
@@ -7205,7 +7205,7 @@ Provides
 | `scripts/test_mcp.bat` | bat | 0.8 KB |  |
 | `scripts/test_mcp_config.js` | js | 1.2 KB |  |
 | `scripts/test_mcp_config.py` | py | 3.1 KB | Test script to verify MCP (Multi-Capability Protocol) server |
-| `scripts/test_staging_e2e_capabilities.py` | py | 33.1 KB | scripts/test_staging_e2e_capabilities.py — Real End-to-End S |
+| `scripts/test_staging_e2e_capabilities.py` | py | 34.4 KB | scripts/test_staging_e2e_capabilities.py — Real End-to-End S |
 | `scripts/test_staging_websocket_acceptance.py` | py | 8.8 KB | scripts/test_staging_websocket_acceptance.py — Authoritative |
 | `scripts/test_zenon_gateway_live.py` | py | 4.3 KB | Live Zenon Process Gateway Verification Runner (P1-2\, Manua |
 | `scripts/ui_api_test.js` | js | 17.8 KB | UI and API Integration Test Report |
