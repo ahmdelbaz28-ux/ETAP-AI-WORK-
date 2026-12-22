@@ -142,7 +142,7 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
         "motor_starting", "network_solver", "services", "api", "utils", "ai_context_engine",
         "integrations", "ml", "curves", "visualization", "reporting", "digital_twin", "cad_bim", "scada",
         "security", "gis_integration", "adms_control", "contracts", "etap_integration",
-        "scripts", "scada_model", "scada_protocols", "copilot", "config", "data", "ui-dist"
+        "scripts", "scada_model", "scada_protocols", "copilot", "config", "context_fabric", "data", "ui-dist"
     ]
 
     _copy_ignore = shutil.ignore_patterns(

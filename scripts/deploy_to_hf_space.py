@@ -290,6 +290,7 @@ def main() -> int:
         "contracts",
         "copilot",
         "config",
+        "context_fabric",
         "docs",
         "etap_integration",
         "scripts",
