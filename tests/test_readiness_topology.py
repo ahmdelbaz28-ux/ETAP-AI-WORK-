@@ -28,12 +28,20 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def mock_db_and_schema():
-    """Ensure database and schema checks report healthy so readiness isolates Redis."""
+    """Ensure database and schema checks report healthy so readiness isolates Redis.
+
+    The readiness gate fails closed on schema revision mismatch, so both the
+    migration head and the database's alembic_version must report the same
+    synchronized revision (the test DB is not alembic-migrated).
+    """
     with patch(
         "api.health._check_db_health",
         return_value=AsyncMock(return_value={"status": "healthy", "backend": "sqlite"}),
     ), patch(
         "api.database_migrations.get_head_revision",
+        return_value="012_test_head",
+    ), patch(
+        "api.database_migrations.get_current_db_revision_async",
         return_value="012_test_head",
     ):
         yield
@@ -41,7 +49,12 @@ def mock_db_and_schema():
 
 def test_readyz_production_single_replica_redis_unconfigured(monkeypatch):
     """Production single_replica without Redis must pass (200 OK) with single_replica tag."""
+    # Keep the coherent production trio: the environment-consistency guard
+    # (api.environment.resolve_environment) fails closed when ENVIRONMENT,
+    # ENV and APP_ENV disagree, so all three must simulate production.
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("DEPLOYMENT_TOPOLOGY", "single_replica")
     monkeypatch.delenv("REDIS_URL", raising=False)
 
@@ -57,6 +70,8 @@ def test_readyz_production_single_replica_redis_unconfigured(monkeypatch):
 def test_readyz_production_default_topology_redis_unconfigured(monkeypatch):
     """Production with unset DEPLOYMENT_TOPOLOGY defaults to single replica and passes."""
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.delenv("DEPLOYMENT_TOPOLOGY", raising=False)
     monkeypatch.delenv("REDIS_URL", raising=False)
 
@@ -72,6 +87,8 @@ def test_readyz_production_default_topology_redis_unconfigured(monkeypatch):
 def test_readyz_production_cluster_topology_redis_unconfigured(monkeypatch):
     """Production cluster/multi_replica without Redis must fail closed (503)."""
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("DEPLOYMENT_TOPOLOGY", "cluster")
     monkeypatch.delenv("REDIS_URL", raising=False)
 
@@ -87,6 +104,8 @@ def test_readyz_production_cluster_topology_redis_unconfigured(monkeypatch):
 def test_readyz_production_unreachable_redis_fails_closed(monkeypatch):
     """When Redis is configured but unreachable, readiness fails closed (503) even in single replica."""
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("DEPLOYMENT_TOPOLOGY", "single_replica")
     monkeypatch.setenv("REDIS_URL", "redis://nonexistent-host:6379/0")
 

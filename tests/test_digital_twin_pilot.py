@@ -8,6 +8,7 @@ Verifies:
 """
 
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -16,6 +17,29 @@ from core_model.specs import BusSpec, LineSpec, SystemSpec
 from digital_twin.time_series_store import TimeSeriesStore
 from digital_twin.topology_store import TopologyStore
 from services.study_executor import StudyExecutor
+
+
+class _FakePilotGrantStore:
+    """Pilot entitlement store stub (same pattern as test_optimization_agent_construct.py).
+
+    PILOT capabilities require an authoritative capability-scoped grant
+    (services/execution_policy.py step 4c); unit tests exercise the drift/stale
+    logic, not the entitlement database, so the grant check is satisfied here.
+    """
+
+    def verify_grant(self, *, user_id: str, tenant_id: str, capability_id: str):
+        return True, "granted_for_test", None
+
+
+def _pilot_execution_context(tenant_id: str = "tenant_alpha") -> SimpleNamespace:
+    """Authorized pilot execution context: role must be admin/lead_engineer/pilot_tester."""
+    return SimpleNamespace(
+        user_id="pilot_tester_user",
+        tenant_id=tenant_id,
+        user_role="pilot_tester",
+        is_public_ingress=False,
+        approval_verified=True,
+    )
 
 
 @pytest.fixture
@@ -33,9 +57,13 @@ def test_system():
     return StudyExecutor()._build_system_from_spec(spec)
 
 
-def test_pilot_drift_thresholds(test_system):
+def test_pilot_drift_thresholds(test_system, monkeypatch):
     """(a) Test drift thresholds in PILOT mode: MDI < 0.05 -> pass, MDI > 0.15 -> drift flag + suggestion."""
     executor = StudyExecutor()
+
+    from services import execution_policy
+
+    monkeypatch.setattr(execution_policy, "get_pilot_store", lambda: _FakePilotGrantStore())
 
     with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
         # Case 1: Minimal deviation (MDI < 0.05 -> pass, no drift flag)
@@ -51,7 +79,9 @@ def test_pilot_drift_thresholds(test_system):
             "tenant_id": "tenant_alpha",
             "trace_id": "trace_pass_001",
         }
-        res_pass = executor._dispatch("digital_twin", test_system, params_pass)
+        res_pass = executor._dispatch(
+            "digital_twin", test_system, params_pass, execution_context=_pilot_execution_context()
+        )
         assert res_pass["success"] is True
         assert res_pass["mdi"] < 0.05
         assert res_pass["drift_flags"] == []
@@ -71,7 +101,9 @@ def test_pilot_drift_thresholds(test_system):
             "tenant_id": "tenant_alpha",
             "trace_id": "trace_drift_002",
         }
-        res_drift = executor._dispatch("digital_twin", test_system, params_drift)
+        res_drift = executor._dispatch(
+            "digital_twin", test_system, params_drift, execution_context=_pilot_execution_context()
+        )
         assert res_drift["success"] is True
         assert res_drift["mdi"] > 0.15
         assert "drift" in res_drift["drift_flags"]
@@ -79,9 +111,13 @@ def test_pilot_drift_thresholds(test_system):
         assert "calibration recommended" in res_drift["calibration_suggestion"].lower()
 
 
-def test_pilot_stale_data(test_system):
+def test_pilot_stale_data(test_system, monkeypatch):
     """(b) Test stale data rejection: timestamp age > 30s OR quality BAD -> {"success": False, "reason": "STALE_DATA"}."""
     executor = StudyExecutor()
+
+    from services import execution_policy
+
+    monkeypatch.setattr(execution_policy, "get_pilot_store", lambda: _FakePilotGrantStore())
 
     with patch("api.feature_flags.is_strict_feature_enabled", return_value=True):
         # Case 1: Stale timestamp (age = 45s > 30s threshold)
@@ -96,7 +132,9 @@ def test_pilot_stale_data(test_system):
             },
             "tenant_id": "tenant_alpha",
         }
-        res_stale = executor._dispatch("digital_twin", test_system, params_stale_ts)
+        res_stale = executor._dispatch(
+            "digital_twin", test_system, params_stale_ts, execution_context=_pilot_execution_context()
+        )
         assert res_stale["success"] is False
         assert res_stale["reason"] == "STALE_DATA"
 
@@ -111,7 +149,9 @@ def test_pilot_stale_data(test_system):
             ],
             "tenant_id": "tenant_alpha",
         }
-        res_bad = executor._dispatch("digital_twin", test_system, params_bad_quality)
+        res_bad = executor._dispatch(
+            "digital_twin", test_system, params_bad_quality, execution_context=_pilot_execution_context()
+        )
         assert res_bad["success"] is False
         assert res_bad["reason"] == "STALE_DATA"
 

@@ -113,11 +113,29 @@ async def test_user_service_distinguishes_unique_conflict():
 
 @pytest.mark.asyncio
 async def test_alembic_schema_health():
-    """Verify that Alembic head revision is discovered and valid."""
+    """Verify that Alembic head revision is discovered and DB wiring reports synchronized."""
     head_rev = get_head_revision()
     assert head_rev is not None, "Alembic head revision must be defined in migrations"
     assert len(head_rev) > 0
 
+    # The test/E2E database is created via metadata create_all (never through
+    # alembic upgrade, which targets PostgreSQL). Seed the alembic_version table
+    # to head so schema health reflects a fully migrated deployment — this
+    # exercises the real wiring: head discovery + alembic_version read + comparison.
+    from sqlalchemy import text
+
+    from api.database import engine
+
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)")
+        )
+        await conn.execute(text("DELETE FROM alembic_version"))
+        await conn.execute(
+            text("INSERT INTO alembic_version (version_num) VALUES (:rev)"), {"rev": head_rev}
+        )
+
     health = await check_schema_health()
     assert health["status"] == "synchronized"
     assert health["head_revision"] == head_rev
+    assert health["current_revision"] == head_rev

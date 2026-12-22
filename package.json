@@ -85,7 +85,9 @@
       "cloudflared"
     ],
     "overrides": {
-      "probe-image-size": "^7.4.0",
+      "probe-image-size": "^7.5.0",
+      "parse5": "^8.1.1",
+      "plist": "^5.0.1",
       "http-cache-semantics": "^4.3.0",
       "qs": "^6.16.1",
       "protobufjs": "^8.6.6",

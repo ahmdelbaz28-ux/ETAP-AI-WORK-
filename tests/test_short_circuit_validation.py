@@ -52,8 +52,23 @@ def test_short_circuit_invalid_fault_type_raises_validation_error():
 
 
 @pytest.mark.asyncio
-async def test_short_circuit_valid_runs_successfully():
+async def test_short_circuit_valid_runs_successfully(monkeypatch):
     """Verify valid short_circuit parameters run cleanly and return fault results."""
+    # short_circuit is a PRODUCTION capability whose default authorization_policy
+    # is 'engineer' (CapabilityDefinition default). Direct executor calls carry no
+    # authenticated identity, so inject a trusted engineer role into the canonical
+    # ExecutionRequest (same pattern as test_optimization_agent_construct.py).
+    from services.execution_request import ExecutionRequest
+
+    orig_from_sr = ExecutionRequest.from_study_request
+    monkeypatch.setattr(
+        ExecutionRequest,
+        "from_study_request",
+        staticmethod(
+            lambda *a, **kw: orig_from_sr(*a, **{**kw, "user_role": kw.get("user_role") or "engineer"})
+        ),
+    )
+
     sys_spec = build_sample_system()
     req = StudyRequest(
         study_type="short_circuit",
