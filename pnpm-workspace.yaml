@@ -11,7 +11,12 @@ packages:
 # =============================================================================
 overrides:
   # HIGH: probe-image-size Quadratic-time DoS in SVG Parser (GHSA-gjj5-9665-rwrc)
-  probe-image-size: ^7.4.0
+  #       + HIGH: EXIF sub-IFD fan-out event-loop DoS (GHSA-gvwc-5hr5-44p8)
+  probe-image-size: ^7.5.0
+  # HIGH: parse5 DoS through incorrect low-surrogate pairing (GHSA-wp8c-jm64-5g84)
+  parse5: ^8.1.1
+  # HIGH: plist uncontrolled recursion in binary property-list parser (GHSA-rwwr-mcmf-whxp)
+  plist: ^5.0.1
   # HIGH: http-cache-semantics cross-user cache disclosure (GHSA-ch52-4w7c-c8xp)
   http-cache-semantics: ^4.3.0
   # HIGH: qs array-limit bypass and DoS (GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw)

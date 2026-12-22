@@ -73,7 +73,10 @@ GHSA-253c-mchw-3w2r
 
 # GHSA-gjj5-9665-rwrc — probe-image-size: Quadratic-time Denial of Service in the SVG Parser
 # Affects: probe-image-size <=7.3.0 (transitive dep of @mastra/memory).
-# Patched in >=7.4.0 (overridden in pnpm-workspace.yaml to ^7.4.0).
+# Patched in >=7.4.0 (overridden in pnpm-workspace.yaml to ^7.5.0, which also
+# fixes the 2026-12-22 EXIF sub-IFD fan-out advisory GHSA-gvwc-5hr5-44p8 —
+# patched in 7.5.0 — and GHSA-rwwr-mcmf-whxp/parse5 sibling bumps in the same
+# override refresh: parse5 ^8.1.1, plist ^5.0.1).
 # Practical exploitability in THIS repo: probe-image-size is only utilized for local
 # asset size inspection in Node memory agent workflows, not user-uploaded SVG parsing.
 # Re-review trigger: Next @mastra/memory major release.
