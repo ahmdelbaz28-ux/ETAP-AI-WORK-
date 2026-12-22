@@ -603,6 +603,11 @@ jobs:
       - name: Verify Staging Endpoints, Frontend Availability, and Real API Comm
         env:
           STAGING_API: "${{ vars.STAGING_BACKEND_URL }}"
+          # Engineering-origin probes: the workers.dev proxy enforces Cloudflare
+          # bot-signature rules (Error 1010) that block machine POSTs from CI,
+          # so authenticated machine-path checks target the staging Space
+          # origin directly (the same backend the proxy forwards to).
+          STAGING_ORIGIN: "${{ vars.STAGING_BACKEND_ORIGIN || 'https://bazahmedux-ahmedetap.hf.space' }}"
           STAGING_UI: "${{ vars.STAGING_UI_URL || 'https://etap-ai-work-staging.vercel.app' }}"
           API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
           STAGING_ENGINEERING_SERVICE_API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
@@ -645,9 +650,9 @@ jobs:
           print("Backend readiness OK (verified persistent PostgreSQL).")
           '
 
-          echo "4. Executing Authenticated Engineering Calculation..."
+          echo "4. Executing Authenticated Engineering Calculation (via staging origin)"
           STUDY_PAYLOAD='{"study_type": "arc_flash", "parameters": {"voltage_kv": 13.8, "bolted_fault_current_ka": 25.0, "arc_duration_sec": 0.1, "working_distance_mm": 914.0, "gap_mm": 152.0, "electrode_config": "VCB", "enclosure_type": "box", "enclosure_width_mm": 508.0, "enclosure_height_mm": 508.0, "enclosure_depth_mm": 508.0}}'
-          CALC_RESP=$(curl -sf -X POST "$STAGING_API/api/v1/studies/run" \
+          CALC_RESP=$(curl -sf -X POST "$STAGING_ORIGIN/api/v1/studies/run" \
             -H "Content-Type: application/json" \
             -H "X-API-Key: $API_KEY" \
             -d "$STUDY_PAYLOAD") || {
@@ -702,9 +707,9 @@ jobs:
           print("Study result validation passed: success=True, all required engineering outputs present, positive, and finite.")
           '
 
-          echo "5. Verifying Chat Stream Authentication Boundary..."
+          echo "5. Verifying Chat Stream Authentication Boundary (via staging origin)..."
           UNAUTH_PAYLOAD='{"session_id": "probe-session-unauth", "messages": [{"role": "user", "content": "ping"}]}'
-          PROBE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$STAGING_API/api/v1/chat/stream" \
+          PROBE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$STAGING_ORIGIN/api/v1/chat/stream" \
             -H "Content-Type: application/json" \
             -d "$UNAUTH_PAYLOAD") || PROBE_STATUS="000"
 
@@ -720,7 +725,7 @@ jobs:
             exit 1
           fi
 
-          CMD_ARGS=(--url "$STAGING_API" --sha "${{ needs.guard.outputs.sha }}" --api-key "$API_KEY")
+          CMD_ARGS=(--url "$STAGING_ORIGIN" --sha "${{ needs.guard.outputs.sha }}" --api-key "$API_KEY")
           if [ -n "${STAGING_TEST_EMAIL:-}" ] && [ -n "${STAGING_TEST_PASSWORD:-}" ]; then
             CMD_ARGS+=(--email "$STAGING_TEST_EMAIL" --password "$STAGING_TEST_PASSWORD")
           fi
