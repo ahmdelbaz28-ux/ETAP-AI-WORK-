@@ -92,6 +92,12 @@ docs/
 *.yml
 *.yaml
 !vercel.json
+# pnpm workspace definition + lockfile are REQUIRED by the install command
+# (pnpm install --frozen-lockfile fails without them: ERR_PNPM_NO_LOCKFILE /
+#  "Headless installation requires a pnpm-lock.yaml file" — caused the
+#  2026-12-22 build failures)
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
 
 # Large binary files
 *.png
@@ -103,11 +109,16 @@ docs/
 *.tar
 *.gz
 *.whl
+# ui/public/ ships favicons and logos with the site — keep them
+!ui/public/
+!ui/public/**
 
 # Project index (large JSON files)
 PROJECT_INDEX.*
 *.json
 !vercel.json
+# root manifest is REQUIRED: pnpm install runs at the workspace root
+!package.json
 !ui/package.json
 !ui/tsconfig.json
 !ui/tsconfig.app.json
@@ -127,4 +138,3 @@ PROJECT_INDEX.*
 Dockerfile*
 docker-compose*
 Makefile
-pnpm-lock.yaml
