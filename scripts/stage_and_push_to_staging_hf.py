@@ -181,6 +181,23 @@ def stage_docker_context(repo_root: Path, stage_dir: Path, candidate_sha: str) -
     for p in stage_dir.rglob("__pycache__"):
         shutil.rmtree(p, ignore_errors=True)
 
+    # Normalize line endings to LF across all text files (Gate 7-C parity).
+    # BUG FIX: without this pass, worktree files carrying CRLF (Windows-origin
+    # scripts such as *.ps1) were committed to the Staging Space with CRLF
+    # blobs while the Production Space (deploy_to_hf_space.py) normalizes to
+    # LF — the two Spaces then permanently failed the F-R7-3 content-parity
+    # gate on every CRLF-origin file.
+    for p in stage_dir.rglob("*"):
+        if p.is_file() and not p.name.endswith(
+            (".tgz", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".db")
+        ):
+            try:
+                data = p.read_bytes()
+                if b"\r\n" in data:
+                    p.write_bytes(data.replace(b"\r\n", b"\n"))
+            except Exception:
+                pass
+
     # 5) Drift check against Dockerfile COPY instructions
     dockerfile_content = (repo_root / "Dockerfile").read_text(encoding="utf-8")
     sources = set()
