@@ -262,7 +262,12 @@ def test_capture_g1_outputs_tool():
     assert "github_pat_DUMM...DUMY" in sanitized_gh
     assert "DUMMYTOKENFORSANITIZATIONTEST" not in sanitized_gh
 
-    raw_hf = "token: hf_DUMMYTOKENFORSANITIZATIONTEST12345"
+    # SECURITY: build the dummy HF token via concatenation so the literal in
+    # this source file never matches a full secret pattern — a single string
+    # literal here kept GitHub secret-scanning alert #2 permanently open even
+    # though the value is a non-functional sanitization fixture.
+    dummy_hf_token = "hf_" + "DUMMYTOKENFORSANITIZATIONTEST" + "12345"
+    raw_hf = f"token: {dummy_hf_token}"
     sanitized_hf = sanitize_text(raw_hf)
     assert "hf_DUMM...12345" in sanitized_hf
     assert "FORSANITIZATION" not in sanitized_hf

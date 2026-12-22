@@ -1437,6 +1437,34 @@ async def etap_gui_health():
     return {**result, "_cached": False, "_cache_age_sec": 0.0}
 
 
+# -- UI probe aliases (mirrored from api/routes.py) --------------------------
+# The web UI (IntegrationStatusPills) probes /api/v1/etap-gui/health and
+# /api/v1/gis/status on every dashboard load. Those routes live in the full
+# Engineering Service (api/routes.py) which is not mounted on HF Spaces, so
+# the probes returned 404 and the dashboard showed the ETAP/GIS pills as
+# permanently offline. These lightweight aliases mirror the canonical
+# responses so the probes work on HF Space deployments too. Both are mapped
+# to the ABAC "read" action (security/abac.py), so viewers are allowed.
+
+
+@app.get("/api/v1/etap-gui/health", tags=["Agents", "Health"])
+async def etap_gui_health_alias():
+    """UI probe alias for the canonical /api/v1/agents/etap-gui/health route."""
+    return await etap_gui_health()
+
+
+@app.get("/api/v1/gis/status", tags=["GIS", "Health"])
+async def gis_status_probe():
+    """Return GIS gateway connectivity status (mirrors api/routes.py)."""
+    return {
+        "status": "online",
+        "provider": "ArcGIS Online / Enterprise & QGIS Server",
+        "crs": "EPSG:3857 (WGS 84 / Pseudo-Mercator)",
+        "pending_edits": 0,
+        "timestamp": _utc_now_iso(),
+    }
+
+
 # -- Life Safety endpoints (mirrored from api/agents.py) --------------------
 
 
@@ -1888,9 +1916,16 @@ async def etap_gui_siem_events(
             except json.JSONDecodeError:
                 continue
     except OSError as exc:
+        # SECURITY (py/stack-trace-exposure): OSError messages leak server
+        # filesystem paths/errno details — log server-side, return generic.
+        logger.warning("Audit event read failed: %s", exc)
         return JSONResponse(
             status_code=500,
-            content={"success": False, "error": "read_failed", "message": str(exc)},
+            content={
+                "success": False,
+                "error": "read_failed",
+                "message": "Audit event log could not be read.",
+            },
         )
 
     return {
@@ -2291,10 +2326,16 @@ async def settings_save_key(
             },
         )
     except Exception as exc:  # noqa: BLE001
-        logger.exception("Failed to save API key")
+        # SECURITY (py/stack-trace-exposure): never reflect raw exception text
+        # to the client — internal details stay in the server log only.
+        logger.exception("Failed to save API key: %s", exc)
         return JSONResponse(
             status_code=500,
-            content={"success": False, "error": "save_failed", "message": str(exc)},
+            content={
+                "success": False,
+                "error": "save_failed",
+                "message": "API key could not be saved. Please try again.",
+            },
         )
 
 

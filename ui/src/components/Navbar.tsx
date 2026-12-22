@@ -291,7 +291,10 @@ export function Navbar() {
       </div>
 
       {/* ─── Center: Brand (hidden on mobile) ──────────────────────── */}
-      <div className="hidden lg:flex items-center gap-2 absolute left-1/2 -translate-x-1/2">
+      {/* pointer-events-none: purely decorative badge — must never intercept
+          clicks on the interactive toolbar controls beneath it (bug fix:
+          the badge was overlapping and blocking the Chat Workspace button). */}
+      <div className="hidden lg:flex items-center gap-2 absolute left-1/2 -translate-x-1/2 pointer-events-none">
         <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-[var(--bg-primary)]/40 border border-[var(--border-primary)]/30">
           <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
           <span className="text-[10px] font-mono text-[var(--text-muted)] uppercase tracking-wider">

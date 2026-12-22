@@ -52,7 +52,14 @@
     "studyVersions": "Study Versions",
     "emailOtp": "Email OTP",
     "magicLinks": "Magic Links",
-    "mfa": "MFA"
+    "mfa": "MFA",
+    "visionKeys": "Vision Keys",
+    "guardReview": "Guard Review",
+    "agentMetrics": "Agent Metrics",
+    "auditLogs": "Audit Logs",
+    "contextEngine": "Context Engine",
+    "templates": "Templates",
+    "assetLibrary": "Asset Library"
   },
   "navbar": {
     "welcome": "Welcome",

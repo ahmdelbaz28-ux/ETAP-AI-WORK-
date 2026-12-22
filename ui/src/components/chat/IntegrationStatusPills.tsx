@@ -340,7 +340,9 @@ export function IntegrationStatusPills() {
                 <div key={key} className="flex justify-between items-center gap-2">
                   <span className="text-[var(--text-tertiary)]">{key}:</span>
                   <bdi dir="ltr" className="text-[var(--text-primary)] truncate">
-                    {String(val)}
+                    {typeof val === "object" && val !== null
+                      ? JSON.stringify(val)
+                      : String(val)}
                   </bdi>
                 </div>
               ))}

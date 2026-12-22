@@ -263,12 +263,22 @@ export default {
         );
       }
 
-      // 2b. Strict Path Validation: Allow ONLY authorized /ws/sessions/ endpoints
-      if (!normalizedPath.startsWith("/ws/sessions/")) {
+      // 2b. Strict Path Validation: Allow ONLY authorized WebSocket endpoints.
+      // /ws/sessions/{id}  — per-session event stream (ticket/JWT auth upstream)
+      // /ws/notifications  — real-time notifications (JWT via subprotocol/
+      //                      Authorization header auth upstream). This path was
+      //                      previously rejected, which permanently broke the
+      //                      UI notification feed ("Real-time notifications
+      //                      offline — retrying") for every staging user.
+      //                      Authentication is still enforced by the backend
+      //                      (_authenticate_notifications_ws) — the worker only
+      //                      widens the path allowlist, never bypasses auth.
+      const WS_ALLOWED_PATH_PREFIXES = ["/ws/sessions/", "/ws/notifications"];
+      if (!WS_ALLOWED_PATH_PREFIXES.some((p) => normalizedPath.startsWith(p))) {
         return new Response(
           JSON.stringify({
             error: "FORBIDDEN_WS_PATH",
-            message: "WebSocket connection is only permitted on authorized /ws/sessions/ endpoints.",
+            message: "WebSocket connection is only permitted on authorized /ws/sessions/ and /ws/notifications endpoints.",
           }),
           {
             status: 403,

@@ -52,7 +52,14 @@
     "studyVersions": "إصدارات الدراسة",
     "emailOtp": "OTP البريد",
     "magicLinks": "الروابط السحرية",
-    "mfa": "المصادقة الثنائية"
+    "mfa": "المصادقة الثنائية",
+    "visionKeys": "مفاتيح الرؤية",
+    "guardReview": "مراجعة الحماية",
+    "agentMetrics": "مقاييس الوكلاء",
+    "auditLogs": "سجلات التدقيق",
+    "contextEngine": "محرك السياق",
+    "templates": "القوالب",
+    "assetLibrary": "مكتبة الأصول"
   },
   "navbar": {
     "welcome": "مرحباً",
