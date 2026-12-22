@@ -672,8 +672,9 @@ jobs:
               print(f"::error::Failed to parse calculation response as JSON: {e}", file=sys.stderr)
               sys.exit(1)
 
+          errs = data.get("errors")
           if data.get("success") is not True:
-              print(f"::error::Study execution did not succeed: {data.get(\"errors\")}", file=sys.stderr)
+              print(f"::error::Study execution did not succeed: {errs}", file=sys.stderr)
               sys.exit(1)
 
           results = data.get("results") or data.get("data")
