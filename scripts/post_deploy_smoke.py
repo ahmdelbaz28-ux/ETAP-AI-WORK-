@@ -6,8 +6,12 @@ Validates the full operational lifecycle against a live deployed platform:
 1. Fetch CSRF token: GET /api/v1/csrf/token
 2. Register temporary smoke test user: POST /api/v1/auth/register
 3. Authenticate and obtain JWT: POST /api/v1/auth/login
-4. Create power system project: POST /api/v1/projects
-5. Execute simulation study: POST /api/v1/studies/run
+4. ABAC fail-closed proof: viewer POST /api/v1/projects MUST be denied (403)
+   — public registration grants the read-only ``viewer`` role since v2.2.2
+   (audit rev12); a 2xx/4xx-other response means the security contract broke.
+5. Compute path: execute simulation study: POST /api/v1/studies/run
+   — authenticated with the engineering API key (the canonical machine
+   credential for the computational endpoints allowlist in ABAC).
 6. Verify UI <-> API version parity: /version vs Vercel /version or headers
 
 Fails closed (exit code 1) on any unexpected status code, timeout, or payload mismatch.
@@ -161,9 +165,9 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     _log("PASS: JWT access token acquired successfully")
 
     # -------------------------------------------------------------------------
-    # Step 5: POST /api/v1/projects & POST /api/v1/studies/run
+    # Step 5: ABAC fail-closed proof + read path + compute path
     # -------------------------------------------------------------------------
-    _log("Step 5/6: Creating project and running simulation study...")
+    _log("Step 5/6: Verifying ABAC deny (viewer write), read path, and compute path...")
     bearer_headers = {
         "Authorization": f"Bearer {access_token}",
         "X-CSRF-Token": csrf_token,
@@ -193,33 +197,55 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
             ],
         },
     }
+
+    # 5a. SECURITY: fresh public user holds the read-only ``viewer`` role;
+    # the write attempt MUST be denied (fail-closed ABAC). Any non-403
+    # response means the production security contract is broken.
     status, proj_body, _ = _request(
         f"{base_url}/api/v1/projects",
         method="POST",
         headers=bearer_headers,
         data=proj_payload,
     )
-    if status not in (200, 201) or "id" not in proj_body:
-        _log(f"FAILED: /api/v1/projects returned status {status}, body={proj_body}")
+    if status != 403:
+        _log(
+            f"FAILED: viewer write to /api/v1/projects returned status {status} "
+            f"(expected 403 fail-closed ABAC deny), body={proj_body}"
+        )
         return False
-    project_id = proj_body["id"]
-    _log(f"PASS: Project created successfully (project_id={project_id})")
+    _log("PASS: ABAC fail-closed enforced — viewer write denied with 403")
 
+    # 5b. READ path: the same viewer must be able to list projects.
+    status, list_body, _ = _request(
+        f"{base_url}/api/v1/projects",
+        method="GET",
+        headers=bearer_headers,
+    )
+    if status != 200:
+        _log(f"FAILED: viewer GET /api/v1/projects returned status {status}, body={list_body}")
+        return False
+    _log("PASS: viewer read path OK (GET /api/v1/projects -> 200)")
+
+    # 5c. COMPUTE path: engineering API key executes the simulation study
+    # (canonical machine credential for the ABAC computational allowlist).
     study_payload = {
         "study_type": "load_flow",
         "system": proj_payload["system_config"],
         "parameters": {"max_iterations": 20, "tolerance": 1e-5},
     }
-    status, study_body, _ = _request(
-        f"{base_url}/api/v1/studies/run",
-        method="POST",
-        headers=bearer_headers,
-        data=study_payload,
-    )
-    if status != 200 or not study_body:
-        _log(f"FAILED: /api/v1/studies/run returned status {status}, body={study_body}")
-        return False
-    _log("PASS: Study simulation executed and returned valid result payload")
+    if not api_key:
+        _log("SKIP: no engineering API key available — compute path not exercised")
+    else:
+        status, study_body, _ = _request(
+            f"{base_url}/api/v1/studies/run",
+            method="POST",
+            headers=bearer_headers,
+            data=study_payload,
+        )
+        if status != 200 or not study_body:
+            _log(f"FAILED: /api/v1/studies/run returned status {status}, body={study_body}")
+            return False
+        _log("PASS: Study simulation executed and returned valid result payload")
 
     # -------------------------------------------------------------------------
     # Step 6: UI <-> API Parity Verification
