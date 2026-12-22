@@ -422,6 +422,77 @@ class TestImportExport:
 
 
 # ---------------------------------------------------------------------------
+# Dedicated /search endpoint (GET /api/v1/equipment/search?query=...)
+# ---------------------------------------------------------------------------
+
+
+class TestSearchEndpoint:
+    @pytest.fixture
+    def seeded(self, client):
+        cat_a = _create_category(client, name="SearchCat", slug="searchcat")
+        cat_b = _create_category(client, name="OtherCat", slug="othercat")
+        _create_equipment(client, cat_a["id"], name="SearchAlpha TX", manufacturer="AlphaMfg")
+        _create_equipment(client, cat_a["id"], name="SearchBeta TX")
+        _create_equipment(client, cat_b["id"], name="Unrelated Relay")
+        return cat_a, cat_b
+
+    def test_search_by_name_substring(self, client, seeded):
+        resp = client.get("/api/v1/equipment/search", params={"query": "SearchAlpha"})
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["total"] == 1
+        assert body["equipment"][0]["name"] == "SearchAlpha TX"
+
+    def test_search_matches_manufacturer(self, client, seeded):
+        resp = client.get("/api/v1/equipment/search", params={"query": "AlphaMfg"})
+        body = resp.json()
+        assert body["total"] == 1
+        assert body["equipment"][0]["name"] == "SearchAlpha TX"
+
+    def test_search_filtered_by_category(self, client, seeded):
+        cat_a, _ = seeded
+        resp = client.get(
+            "/api/v1/equipment/search",
+            params={"query": "TX", "category_id": cat_a["id"]},
+        )
+        body = resp.json()
+        assert body["total"] == 2
+        assert {e["name"] for e in body["equipment"]} == {"SearchAlpha TX", "SearchBeta TX"}
+
+    def test_search_no_match_returns_empty_page(self, client, seeded):
+        resp = client.get("/api/v1/equipment/search", params={"query": "no-such-thing"})
+        body = resp.json()
+        assert body["total"] == 0
+        assert body["equipment"] == []
+
+    def test_search_requires_query_param(self, client, seeded):
+        resp = client.get("/api/v1/equipment/search")
+        assert resp.status_code == 422
+
+    def test_search_pagination(self, client, seeded):
+        # Default _create_equipment model_number is "TX-100-M", so "TX" would
+        # match all three rows via model_number; use "Search" which matches
+        # only the two seeded Search* names.
+        resp = client.get(
+            "/api/v1/equipment/search",
+            params={"query": "Search", "page_size": 1, "page": 1},
+        )
+        body = resp.json()
+        assert body["page_size"] == 1
+        assert body["total"] == 2
+        assert len(body["equipment"]) == 1
+
+    def test_search_get_by_id_still_resolves_real_ids(self, client, seeded):
+        # Guard for the route-order bug this PR fixes: GET /{equipment_id}
+        # must still match real ids, and 'search'/'export' must no longer be
+        # swallowed by the parameterized route.
+        listing = client.get("/api/v1/equipment/").json()
+        equip_id = listing["equipment"][0]["id"]
+        resp = client.get(f"/api/v1/equipment/{equip_id}")
+        assert resp.status_code == 200
+
+
+# ---------------------------------------------------------------------------
 # Authorization
 # ---------------------------------------------------------------------------
 
