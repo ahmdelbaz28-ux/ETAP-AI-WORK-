@@ -97,6 +97,14 @@
       "severity": "HIGH",
       "reason": "orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release",
       "expires_at": "2026-12-31"
+    },
+    {
+      "id": "CVE-2026-137940",
+      "package": "pillow",
+      "severity": "MODERATE",
+      "reason": "Pillow ImageMath integer division/modulo SIGFPE DoS (GHSA-rr9w-vmjp-9cg9, CVSS:4.0 AV:L/AC:H — local-vector availability impact only). No upstream fix released as of 2026-12-22: Pillow 13.0.0 is the latest version on PyPI and is pinned ~=13.0.0 across all requirements files. Re-evaluate and bump on the next upstream release.",
+      "added_at": "2026-12-22",
+      "expires_at": "2026-12-31"
     }
   ]
 }
