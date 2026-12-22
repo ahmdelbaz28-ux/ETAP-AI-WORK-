@@ -12,8 +12,8 @@
 #   3. mkdocs.yml SHOULD exist at docs/mkdocs.yml (the intentional location)
 #
 # Then runs the real build:
-#   1. pnpm --prefix ui install --frozen-lockfile --ignore-scripts
-#   2. pnpm --prefix ui run build:vercel
+#   1. (install already ran via vercel.json installCommand: pnpm install --frozen-lockfile --ignore-scripts)
+#   2. pnpm run build inside ui/ (tsc -b && vite build)
 #   3. verify ui/dist/index.html exists before exiting
 #
 # Exit codes:
@@ -83,7 +83,7 @@ echo "=== Step 1/3: verify node_modules present ==="
 if [[ ! -d ui/node_modules ]]; then
   echo ""
   echo "⚠  ui/node_modules missing — running pnpm install now as fallback..."
-  if ! pnpm --prefix ui install --frozen-lockfile --ignore-scripts; then
+  if ! pnpm install --frozen-lockfile --ignore-scripts; then
     echo ""
     echo "❌ pnpm install failed for ui/"
     exit 2
@@ -97,7 +97,7 @@ fi
 # -----------------------------------------------------------------------------
 echo ""
 echo "=== Step 2/3: vite build (ui/) — tsc -b && vite build ==="
-if ! pnpm --prefix ui run build; then
+if ! (cd ui && pnpm run build); then
   echo ""
   echo "❌ UI build failed (pnpm run build: tsc -b && vite build)"
   exit 3

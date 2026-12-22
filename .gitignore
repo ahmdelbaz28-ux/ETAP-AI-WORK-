@@ -582,3 +582,5 @@ testsprite_tests/tmp/config.json
 cloudflared.exe
 quick_tunnel.log
 
+.vercel
+.env*
