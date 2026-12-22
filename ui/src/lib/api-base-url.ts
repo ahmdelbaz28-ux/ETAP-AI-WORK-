@@ -77,7 +77,7 @@ export function resolveApiBaseUrl(customEnv?: Record<string, string | undefined>
   // production backend reference. In staging builds this branch is unreachable:
   // every staging path above returns "" and the deploy guard verifies the built
   // assets contain no production URL.
-  const PROD_HF_SPACE_HOST = ["ahmedelbaz28-ahmedetap-", "platform.hf.space"].join("");
+  const PROD_HF_SPACE_HOST = ["ahmdelbaz28-ahmedetap-", "platform.hf.space"].join("");
   return env.MODE === "staging" ? "" : `https://${PROD_HF_SPACE_HOST}`;
 }
 
