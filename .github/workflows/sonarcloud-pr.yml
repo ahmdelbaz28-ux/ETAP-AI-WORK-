@@ -30,7 +30,7 @@ jobs:
   sonarcloud:
     name: SonarCloud Scan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     # Skip draft PRs to save CI minutes (they will be scanned when marked ready).
     # Skip Dependabot PRs since secrets (SONAR_TOKEN) are not accessible to Dependabot workflows.
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && github.actor != 'dependabot[bot]'
@@ -230,12 +230,59 @@ jobs:
             tests/test_bootstrap_rbac_guard.py \
             tests/test_study_rerun_postgresql.py
 
+      - name: Run extended test suite with coverage (best effort)
+        # Coverage harvest for the ~320 test files that were historically
+        # excluded from the Sonar coverage step (only 77 of 397 test files
+        # ran with --cov, which is why SonarCloud reported 43.6% new-code
+        # coverage despite a 397-file test suite). Best effort: continues on
+        # collection errors and non-zero exit so the Sonar scan below always
+        # gets the merged coverage.xml from both steps.
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        continue-on-error: true
+        env:
+          POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test
+          ENVIRONMENT: testing
+          JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+          ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
+        run: |
+          pytest \
+            --timeout=300 \
+            --cov=. \
+            --cov-append \
+            --cov-fail-under=0 \
+            --cov-report=xml:coverage.xml \
+            --cov-report=term \
+            -q --tb=no \
+            -n auto \
+            --continue-on-collection-errors \
+            -m "not slow and not external and not database_required and not integration" \
+            tests/ \
+            --ignore=tests/selenium \
+            --ignore=tests/load \
+            --ignore=tests/stress \
+            --ignore=tests/chaos \
+            --ignore=tests/integration \
+            --ignore=tests/evaluations \
+            --ignore=tests/gold_cases
+
       - name: Upload test results
         if: steps.verify-token.outputs.ci_mode == 'true' && always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1 (node24)
         with:
           name: test-results-sonarcloud-${{ github.sha }}
           path: test-results.xml
+
+      - name: Compute project version from pyproject.toml
+        # Sonar's new-code period is "since previous version". The project
+        # version must come from the single source of truth (pyproject.toml,
+        # currently 2.4.1) instead of the stale manual "1.0.0" set in the
+        # SonarCloud UI, which stretched the new-code window over five months
+        # of development and made the new_coverage Quality Gate meaningless.
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        run: |
+          VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "SONAR_PROJECT_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Sonar project version: $VERSION"
 
       - name: SonarCloud Scan
         if: steps.verify-token.outputs.ci_mode == 'true'
@@ -250,9 +297,12 @@ jobs:
           args: >
             -Dsonar.projectKey=ahmdelbaz28-ux_ETAP-AI-WORK-
             -Dsonar.organization=ahmdelbaz28-ux
+            -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info
-            -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**
+            -Dsonar.tests=tests,ui/tests,scada_protocols/tests
+            -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
+            -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**,**/*.css,**/*.spec.*
             -Dsonar.cpd.exclusions=**/*.html,**/tests/**,**/test/**,**/__tests__/**,**/*_test.*,**/migrations/**,ui/**,scripts/**,skills/**,fault_analysis/ieee1584_database.py,docs/**,archive/**,*_REPORT/**,*_GUIDE/**,*_MANUAL/**,*_REFERENCE/**,*_PLAN/**,*_RUNBOOK/**,ENTERPRISE_CERTIFICATION_REPORT/**,benchmarks/**,autodesk_connector/**,etap_user_guide/**
 
 
