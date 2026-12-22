@@ -256,6 +256,16 @@ class TestAudit:
     def test_patch_emits_audit_record(
         self, client: TestClient, auth_headers: dict, caplog: pytest.LogCaptureFixture
     ):
+        # Establish a known pre-state first: GA flags (optimal_power_flow included)
+        # default to enabled=True, so a direct PATCH {enabled: True} would be a
+        # no-op toggle (old=True new=True). Toggling off outside the capture window
+        # guarantees the audited transition below is old=False -> new=True.
+        pre = client.patch(
+            "/api/v1/feature-flags/optimal_power_flow",
+            json={"enabled": False},
+            headers=auth_headers,
+        )
+        assert pre.status_code == 200
         with caplog.at_level(logging.INFO, logger="audit"):
             resp = client.patch(
                 "/api/v1/feature-flags/optimal_power_flow",

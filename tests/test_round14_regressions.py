@@ -200,18 +200,20 @@ class TestRound14Regressions:
         assert err is None, f"Expected None but got: {err}"
 
     def test_clean_environment_feature_flags_fail_closed(self):
-        """All non-GA registry flags must be disabled (fail-closed)."""
-        ga_flags = {
-            "production_hardening",
-            "chat_first_ui",
-            "harmonic_analysis",
-            "motor_starting",
-            "cable_sizing",
-        }
+        """GA lifecycle flags must be enabled; every other lifecycle must fail closed.
+
+        The whitelist is derived from the flag's own ``status`` so future GA
+        activations (e.g. GA Phase 2/3) cannot desynchronise code and test again:
+        a flag may only be enabled when its status declares "ga", and every
+        pilot/beta/alpha/experimental flag must stay disabled with 0% rollout.
+        """
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
-            if key in ga_flags:
-                assert cfg.get("enabled") is True
-                assert cfg.get("status") == "ga"
+            status = str(cfg.get("status", "")).lower()
+            if status == "ga":
+                assert cfg.get("enabled") is True, f"GA flag '{key}' must default to enabled"
+                assert cfg.get("rollout_percentage") == 100, f"GA flag '{key}' rollout_percentage must be 100"
             else:
-                assert cfg.get("enabled") is False, f"Flag '{key}' must default to False (fail-closed)"
+                assert cfg.get("enabled") is False, (
+                    f"Flag '{key}' (status={status or 'missing'}) must default to False (fail-closed)"
+                )
                 assert cfg.get("rollout_percentage") == 0, f"Flag '{key}' rollout_percentage must be 0"
