@@ -30,7 +30,7 @@ jobs:
   sonarcloud:
     name: SonarCloud Scan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     # Skip draft PRs to save CI minutes (they will be scanned when marked ready).
     # Skip Dependabot PRs since secrets (SONAR_TOKEN) are not accessible to Dependabot workflows.
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && github.actor != 'dependabot[bot]'
@@ -228,7 +228,21 @@ jobs:
             tests/test_rbac_backup_rollback.py \
             tests/test_migrations_remediation_p1.py \
             tests/test_bootstrap_rbac_guard.py \
-            tests/test_study_rerun_postgresql.py
+            tests/test_study_rerun_postgresql.py \
+            tests/test_feature_flags.py \
+            tests/test_abac.py \
+            tests/test_life_safety.py \
+            tests/test_dual_control_remediation_p0.py \
+            tests/test_approvals.py \
+            tests/test_data_import.py \
+            tests/test_export_auth_refresh_regression.py \
+            tests/test_agent_executor.py \
+            tests/test_a02_agents_health.py \
+            tests/test_iec60909_published_cases.py \
+            tests/test_earth_grid_acceptance.py \
+            tests/test_battery_storage_acceptance.py \
+            tests/test_error_debugger.py \
+            tests/test_equipment_api.py
 
       - name: Upload test results
         if: steps.verify-token.outputs.ci_mode == 'true' && always()
@@ -236,6 +250,18 @@ jobs:
         with:
           name: test-results-sonarcloud-${{ github.sha }}
           path: test-results.xml
+
+      - name: Compute project version from pyproject.toml
+        # Sonar's new-code period is "since previous version". The project
+        # version must come from the single source of truth (pyproject.toml,
+        # currently 2.4.1) instead of the stale manual "1.0.0" set in the
+        # SonarCloud UI, which stretched the new-code window over five months
+        # of development and made the new_coverage Quality Gate meaningless.
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        run: |
+          VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "SONAR_PROJECT_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Sonar project version: $VERSION"
 
       - name: SonarCloud Scan
         if: steps.verify-token.outputs.ci_mode == 'true'
@@ -250,9 +276,12 @@ jobs:
           args: >
             -Dsonar.projectKey=ahmdelbaz28-ux_ETAP-AI-WORK-
             -Dsonar.organization=ahmdelbaz28-ux
+            -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info
-            -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**
+            -Dsonar.tests=tests,ui/tests,scada_protocols/tests
+            -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
+            -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**,**/*.css,**/*.spec.*
             -Dsonar.cpd.exclusions=**/*.html,**/tests/**,**/test/**,**/__tests__/**,**/*_test.*,**/migrations/**,ui/**,scripts/**,skills/**,fault_analysis/ieee1584_database.py,docs/**,archive/**,*_REPORT/**,*_GUIDE/**,*_MANUAL/**,*_REFERENCE/**,*_PLAN/**,*_RUNBOOK/**,ENTERPRISE_CERTIFICATION_REPORT/**,benchmarks/**,autodesk_connector/**,etap_user_guide/**
 
 

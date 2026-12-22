@@ -654,6 +654,90 @@ async def create_equipment(
     return await _build_equipment_response(db, equipment)
 
 
+# NOTE: /search and /export are registered BEFORE /{equipment_id}. FastAPI
+# matches routes in registration order; the parameterized GET /{equipment_id}
+# route would otherwise swallow GET /search and GET /export (it would treat
+# "search"/"export" as an equipment_id and return 404) - both endpoints were
+# unreachable until this was fixed.
+@router.get(
+    "/search",
+    response_model=EquipmentListResponse,
+    summary="Search equipment by specifications",
+)
+async def search_equipment(
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("equipment", "list")),  # noqa: B008
+    query: str = Query(..., min_length=1, description="Search query"),
+    category_id: str | None = Query(None, description="Filter by category"),
+    pagination: PaginationParams = Depends(pagination_params),  # noqa: B008
+) -> Any:
+    """Search equipment by name, model, manufacturer, or specs."""
+    search_filter = or_(
+        Equipment.name.ilike(f"%{query}%"),
+        Equipment.manufacturer.ilike(f"%{query}%"),
+        Equipment.model_number.ilike(f"%{query}%"),
+        Equipment.notes.ilike(f"%{query}%"),
+    )
+
+    if category_id:
+        search_filter = and_(search_filter, Equipment.category_id == category_id)
+
+    count_result = await db.execute(
+        select(func.count()).select_from(Equipment).where(search_filter)
+    )
+    total = count_result.scalar_one()
+
+    result = await db.execute(
+        select(Equipment)
+        .where(search_filter)
+        .order_by(Equipment.name.asc())
+        .offset(pagination.offset)
+        .limit(pagination.page_size)
+    )
+    equipment_list = result.scalars().all()
+
+    equipment_responses = []
+    for equip in equipment_list:
+        equipment_responses.append(await _build_equipment_response(db, equip))
+
+    return EquipmentListResponse(
+        equipment=equipment_responses,
+        total=total,
+        page=pagination.page,
+        page_size=pagination.page_size,
+    )
+
+
+@router.get(
+    "/export",
+    response_model=Dict[str, Any],
+    summary="Export equipment to JSON",
+)
+async def export_equipment(
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_permission("equipment", "list")),  # noqa: B008
+    category_id: str | None = Query(None, description="Filter by category"),
+) -> Any:
+    """Export all equipment (optionally filtered by category) as JSON."""
+    query = select(Equipment).where(Equipment.is_active == True)  # noqa: E712
+    if category_id:
+        query = query.where(Equipment.category_id == category_id)
+
+    result = await db.execute(query.order_by(Equipment.name.asc()))
+    equipment_list = result.scalars().all()
+
+    export_data = []
+    for equip in equipment_list:
+        equip_response = await _build_equipment_response(db, equip)
+        export_data.append(equip_response.model_dump())
+
+    return {
+        "count": len(export_data),
+        "equipment": export_data,
+        "exported_at": datetime.now(UTC).isoformat(),
+    }
+
+
 @router.get(
     "/{equipment_id}",
     response_model=EquipmentResponse,
@@ -736,57 +820,8 @@ async def delete_equipment(
     return {"message": f"Equipment '{equipment.name}' deleted successfully"}
 
 
-@router.get(
-    "/search",
-    response_model=EquipmentListResponse,
-    summary="Search equipment by specifications",
-)
-async def search_equipment(
-    db: AsyncSession = Depends(get_db),
-    user: CurrentUser = Depends(require_permission("equipment", "list")),  # noqa: B008
-    query: str = Query(..., min_length=1, description="Search query"),
-    category_id: str | None = Query(None, description="Filter by category"),
-    pagination: PaginationParams = Depends(pagination_params),  # noqa: B008
-) -> Any:
-    """Search equipment by name, model, manufacturer, or specs."""
-    search_filter = or_(
-        Equipment.name.ilike(f"%{query}%"),
-        Equipment.manufacturer.ilike(f"%{query}%"),
-        Equipment.model_number.ilike(f"%{query}%"),
-        Equipment.notes.ilike(f"%{query}%"),
-    )
-
-    if category_id:
-        search_filter = and_(search_filter, Equipment.category_id == category_id)
-
-    count_result = await db.execute(
-        select(func.count()).select_from(Equipment).where(search_filter)
-    )
-    total = count_result.scalar_one()
-
-    result = await db.execute(
-        select(Equipment)
-        .where(search_filter)
-        .order_by(Equipment.name.asc())
-        .offset(pagination.offset)
-        .limit(pagination.page_size)
-    )
-    equipment_list = result.scalars().all()
-
-    equipment_responses = []
-    for equip in equipment_list:
-        equipment_responses.append(await _build_equipment_response(db, equip))
-
-    return EquipmentListResponse(
-        equipment=equipment_responses,
-        total=total,
-        page=pagination.page,
-        page_size=pagination.page_size,
-    )
-
-
 # ---------------------------------------------------------------------------
-# Endpoints — Import/Export
+# Endpoints -- Import/Export
 # ---------------------------------------------------------------------------
 
 
@@ -928,34 +963,4 @@ async def import_equipment(
         "imported_count": imported,
         "error_count": len(errors),
         "errors": errors[:20],  # Limit error reporting
-    }
-
-
-@router.get(
-    "/export",
-    response_model=Dict[str, Any],
-    summary="Export equipment to JSON",
-)
-async def export_equipment(
-    db: AsyncSession = Depends(get_db),
-    user: CurrentUser = Depends(require_permission("equipment", "list")),  # noqa: B008
-    category_id: str | None = Query(None, description="Filter by category"),
-) -> Any:
-    """Export all equipment (optionally filtered by category) as JSON."""
-    query = select(Equipment).where(Equipment.is_active == True)
-    if category_id:
-        query = query.where(Equipment.category_id == category_id)
-
-    result = await db.execute(query.order_by(Equipment.name.asc()))
-    equipment_list = result.scalars().all()
-
-    export_data = []
-    for equip in equipment_list:
-        equip_response = await _build_equipment_response(db, equip)
-        export_data.append(equip_response.model_dump())
-
-    return {
-        "count": len(export_data),
-        "equipment": export_data,
-        "exported_at": datetime.now(UTC).isoformat(),
     }
