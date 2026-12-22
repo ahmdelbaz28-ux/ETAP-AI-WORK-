@@ -10,8 +10,10 @@ Validates the full operational lifecycle against a live deployed platform:
    — public registration grants the read-only ``viewer`` role since v2.2.2
    (audit rev12); a 2xx/4xx-other response means the security contract broke.
 5. Compute path: execute simulation study: POST /api/v1/studies/run
-   — authenticated with the engineering API key (the canonical machine
-   credential for the computational endpoints allowlist in ABAC).
+   — authenticated with the engineering API key ONLY (no user JWT):
+   the canonical machine credential for the ABAC computational
+   endpoints allowlist. Human (viewer JWT) requests never carry the
+   machine key, and machine requests never carry a user identity.
 6. Verify UI <-> API version parity: /version vs Vercel /version or headers
 
 Fails closed (exit code 1) on any unexpected status code, timeout, or payload mismatch.
@@ -168,13 +170,15 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     # Step 5: ABAC fail-closed proof + read path + compute path
     # -------------------------------------------------------------------------
     _log("Step 5/6: Verifying ABAC deny (viewer write), read path, and compute path...")
+    # Human path: user JWT only — never mixed with the machine API key.
+    # (ABACMiddleware checks X-API-Key BEFORE the JWT; a valid key would
+    # re-classify these viewer requests as machine traffic and restrict
+    # them to computational endpoints.)
     bearer_headers = {
         "Authorization": f"Bearer {access_token}",
         "X-CSRF-Token": csrf_token,
         "Origin": base_url,
     }
-    if api_key:
-        bearer_headers["X-API-Key"] = api_key
 
     proj_payload = {
         "name": f"Smoke Project {uid}",
@@ -236,10 +240,17 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     if not api_key:
         _log("SKIP: no engineering API key available — compute path not exercised")
     else:
+        # Machine path: engineering API key ONLY (no user JWT) — the
+        # canonical credential for the ABAC computational allowlist.
+        machine_headers = {
+            "X-API-Key": api_key,
+            "X-CSRF-Token": csrf_token,
+            "Origin": base_url,
+        }
         status, study_body, _ = _request(
             f"{base_url}/api/v1/studies/run",
             method="POST",
-            headers=bearer_headers,
+            headers=machine_headers,
             data=study_payload,
         )
         if status != 200 or not study_body:
