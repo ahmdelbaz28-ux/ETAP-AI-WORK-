@@ -30,7 +30,10 @@ overrides:
   # Dependabot suggested fix>=0.6.0, but latest npm release is 0.8.9 — using ^0.8.0.
   langsmith: ^0.8.0
   # HIGH: axios prototype pollution + proxy inheritance + body limit bypass (12 alerts)
-  axios: ^1.20.0
+  # HIGH: prototype-polluted unsubscribe uncaught exception in fetch signal cleanup (GHSA-6746-99mh-37fc)
+  axios: ^1.21.0
+  # HIGH: es-toolkit compat template compiles attacker-controlled options into executable source (GHSA-mc5p-3gj7-h877)
+  es-toolkit: ^1.53.1
   # HIGH/LOW: @grpc/grpc-js certificate validation bypass and error exposure (CVE-2026-101916, CVE-2026-101915)
   '@grpc/grpc-js': ^1.14.5
   # HIGH: brace-expansion DoS via exponential-time expansion & stack exhaustion (GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p)
