@@ -230,6 +230,17 @@ jobs:
             tests/test_bootstrap_rbac_guard.py \
             tests/test_study_rerun_postgresql.py \
             tests/test_feature_flags.py \
+            tests/test_feature_flags_maker_checker.py \
+            tests/test_feature_flags_persistence_guard.py \
+            tests/test_feature_flag_seed_reconciliation.py \
+            tests/test_feature_flags_p7d_security.py \
+            tests/test_agents_catalog_honesty.py \
+            tests/test_capability_flag_registry_alignment.py \
+            tests/test_study_service.py \
+            tests/test_study_reachability_gate.py \
+            tests/test_m6_integration_acceptance.py \
+            tests/test_arc_flash_unification_regression.py \
+            tests/test_p9_data_import_export.py \
             tests/test_abac.py \
             tests/test_life_safety.py \
             tests/test_dual_control_remediation_p0.py \
