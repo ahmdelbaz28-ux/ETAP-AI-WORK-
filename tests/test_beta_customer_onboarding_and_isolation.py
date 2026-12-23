@@ -111,6 +111,7 @@ async def test_first_public_visitor_cannot_become_admin(beta_test_harness, monke
 async def test_uninvited_registration_rejected_under_invite_only(beta_test_harness, monkeypatch):
     """P0: Ensure uninvited registration receives HTTP 403 under INVITE_ONLY mode."""
     monkeypatch.setattr(auth_mod, "REGISTRATION_MODE", "INVITE_ONLY")
+    monkeypatch.setenv("REGISTRATION_MODE", "INVITE_ONLY")
     csrf = beta_test_harness["csrf"]
 
     transport = httpx.ASGITransport(app=app)
@@ -132,6 +133,7 @@ async def test_uninvited_registration_rejected_under_invite_only(beta_test_harne
 async def test_valid_invitation_creates_account_in_authorized_tenant(beta_test_harness, monkeypatch):
     """P0: Valid invite token provisions user in exact pre-authorized tenant and role."""
     monkeypatch.setattr(auth_mod, "REGISTRATION_MODE", "INVITE_ONLY")
+    monkeypatch.setenv("REGISTRATION_MODE", "INVITE_ONLY")
     session_maker = beta_test_harness["session_maker"]
     csrf = beta_test_harness["csrf"]
 
@@ -187,6 +189,7 @@ async def test_valid_invitation_creates_account_in_authorized_tenant(beta_test_h
 async def test_invitation_reuse_or_email_mismatch_rejected(beta_test_harness, monkeypatch):
     """P0: Reuse of invitation or email mismatch is rejected with HTTP 403."""
     monkeypatch.setattr(auth_mod, "REGISTRATION_MODE", "INVITE_ONLY")
+    monkeypatch.setenv("REGISTRATION_MODE", "INVITE_ONLY")
     session_maker = beta_test_harness["session_maker"]
     csrf = beta_test_harness["csrf"]
 
