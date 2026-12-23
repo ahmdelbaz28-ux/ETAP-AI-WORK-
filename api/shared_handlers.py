@@ -291,7 +291,13 @@ _AGENT_TO_CAPABILITY_KEY: dict[str, str] = {
 
 
 def _resolve_agent_catalog_status(base_status: str, cap_key: Optional[str]) -> str:
-    """Resolve truthful agent catalog status from runtime feature flags and gated capability policy."""
+    """Resolve truthful agent catalog status from runtime feature flags and gated capability policy.
+
+    The enabled dimension uses the SAME source of truth as execution gating
+    (``is_strict_feature_enabled`` — PostgreSQL row + env override, fail-closed),
+    so the catalog can never advertise a capability that ``study_executor``
+    would refuse to run, nor hide one that it would accept.
+    """
     if not cap_key:
         return base_status
     try:
@@ -300,6 +306,7 @@ def _resolve_agent_catalog_status(base_status: str, cap_key: Optional[str]) -> s
             _RUNTIME_FLAGS_SNAPSHOT,
             DEFAULT_FEATURE_FLAGS,
             GATED_CAPABILITY_KEYS,
+            is_strict_feature_enabled,
         )
     except Exception:
         return base_status
@@ -316,12 +323,11 @@ def _resolve_agent_catalog_status(base_status: str, cap_key: Optional[str]) -> s
     if flag_cfg is None:
         return base_status
 
-    enabled = bool(flag_cfg.get("enabled", False))
     stage = str(flag_cfg.get("status") or "").strip().lower()
-    if enabled and stage == "ga":
-        return "active"
     if stage in ("pilot", "pilot-gated"):
         return "pilot-gated"
+    if is_strict_feature_enabled(cap_key, default=False) and stage == "ga":
+        return "active"
     return "beta"
 
 

@@ -697,6 +697,9 @@ def get_disabled_studies() -> list[str]:
     In Staging/Production:
     - If PostgreSQL snapshot is unavailable/uninitialized, ALL known capabilities fail closed as disabled.
     - Gated capabilities are ALWAYS included in the disabled list.
+    - Otherwise each capability is evaluated with the same strict resolver used by
+      execution gating (PostgreSQL row + env override), so this list reports the
+      EFFECTIVE state rather than the raw DB row.
     """
     env = _get_current_env()
     if env in ("development", "dev", "test"):
@@ -708,8 +711,10 @@ def get_disabled_studies() -> list[str]:
             disabled_set.add(key)
         return sorted(disabled_set)
 
-    for key, cfg in _RUNTIME_FLAGS_SNAPSHOT.items():
-        if not cfg.get("enabled", False):
+    for key in set(DEFAULT_FEATURE_FLAGS) | set(_RUNTIME_FLAGS_SNAPSHOT):
+        if key in GATED_CAPABILITY_KEYS:
+            continue
+        if not is_strict_feature_enabled(key, default=False):
             disabled_set.add(key)
     return sorted(disabled_set)
 
