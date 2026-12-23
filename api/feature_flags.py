@@ -285,10 +285,13 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "rollout_percentage": 0,
     },
     "use_warm_start": {
-        "enabled": True,
-        "status": "ga",
-        "description": "Enable warm-start voltage memory for Newton-Raphson load flow solver",
-        "rollout_percentage": 100,
+        # ADR-0005: stateful accelerators (warm-start voltage memory) remain
+        # strictly opt-in to preserve deterministic benchmark methodology.
+        # Opt in via FEATURE_FLAG_USE_WARM_START=1 or the runtime API.
+        "enabled": False,
+        "status": "beta",
+        "description": "Enable warm-start voltage memory for Newton-Raphson load flow solver (opt-in per ADR-0005)",
+        "rollout_percentage": 0,
     },
     "use_bandit_router": {
         "enabled": False,
@@ -465,7 +468,8 @@ async def seed_feature_flags_if_needed(session: AsyncSession) -> dict[str, dict[
         dirty = False
 
         for key, def_cfg in DEFAULT_FEATURE_FLAGS.items():
-            if key not in existing_records:
+            record = existing_records.get(key)
+            if record is None:
                 record = FeatureFlagRecord(
                     key=key,
                     enabled=bool(def_cfg.get("enabled", False)),
@@ -479,6 +483,35 @@ async def seed_feature_flags_if_needed(session: AsyncSession) -> dict[str, dict[
                 session.add(record)
                 existing_records[key] = record
                 dirty = True
+                continue
+
+            # Reconcile UNTOUCHED seed rows with owner-approved code defaults.
+            # Code defaults are the product truth approved through CI review;
+            # rows never modified by an administrator (updated_by stays
+            # "system_seed") follow them so the admin UI, the public catalog
+            # and the execution gate can never drift apart. Rows updated by
+            # any other identity are authoritative admin decisions and are
+            # preserved verbatim. Gated keys are forced fail-closed by the
+            # resolver regardless of what any row says.
+            if str(getattr(record, "updated_by", "") or "") == "system_seed":
+                want_enabled = bool(def_cfg.get("enabled", False))
+                want_status = str(def_cfg.get("status", "beta"))
+                want_rollout = int(def_cfg.get("rollout_percentage", 0))
+                have = (
+                    bool(record.enabled),
+                    str(record.status),
+                    int(record.rollout_percentage or 0),
+                )
+                if have != (want_enabled, want_status, want_rollout):
+                    record.enabled = want_enabled
+                    record.status = want_status
+                    record.rollout_percentage = want_rollout
+                    record.description = str(def_cfg.get("description", ""))
+                    record.allow_list = def_cfg.get("allow_list")
+                    record.updated_at = datetime.now(UTC)
+                    # updated_by stays "system_seed" — the row remains a
+                    # seed-managed row, distinguishable from admin decisions.
+                    dirty = True
 
         if dirty:
             await session.commit()

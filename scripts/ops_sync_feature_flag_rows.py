@@ -62,7 +62,12 @@ GATED_CAPABILITY_KEYS = frozenset(
 )
 
 # Target rows: key -> (enabled, status, rollout_percentage).
-# Mirrors DEFAULT_FEATURE_FLAGS after commit 0193a0157 (owner-authorized 2026-12-23).
+# Mirrors DEFAULT_FEATURE_FLAGS after commits 0193a0157 + seed reconciliation:
+# arc_flash GA Phase 3; data_import / data_export / data_export_cim enabled-beta.
+# use_warm_start intentionally stays opt-in (False) per ADR-0005.
+# NOTE: since the seed reconciliation ships, a normal deploy also syncs
+# untouched seed rows automatically; this script remains for explicit,
+# audited, admin-executed alignment (updated_by = admin identity).
 TARGET_FLAG_STATES: Dict[str, Tuple[bool, str, int]] = {
     # GA Phase 3 (owner decision 2026-12-23)
     "arc_flash": (True, "ga", 100),
@@ -75,8 +80,6 @@ TARGET_FLAG_STATES: Dict[str, Tuple[bool, str, int]] = {
     "earth_grid": (True, "ga", 100),
     "renewable_integration": (True, "ga", 100),
     "battery_storage": (True, "ga", 100),
-    # Internal solver performance (owner-authorized 2026-12-23)
-    "use_warm_start": (True, "ga", 100),
     # P9 data pipeline — enabled-beta (persistence verified, RBAC stays enforced)
     "data_import": (True, "beta", 100),
     "data_export": (True, "beta", 100),
