@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-23T07:15:40.108731+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-23T07:29:30.921475+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1978,7 +1978,7 @@ Provides:
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _40.0 KB_
+#### 📄 `api/feature_flags.py` _40.3 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
@@ -1986,9 +1986,9 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 772)
-- **Class** `FeatureFlagListOut` (line 783)
-- **Class** `FeatureFlagPatch` (line 791)
+- **Class** `FeatureFlagOut` (line 777)
+- **Class** `FeatureFlagListOut` (line 788)
+- **Class** `FeatureFlagPatch` (line 796)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
 - **async def** `seed_feature_flags_if_needed()` (line 454)
 - **async def** `sync_feature_flags_from_db()` (line 517)
@@ -1997,9 +1997,9 @@ for AhmedETAP modules
 - **def** `is_feature_enabled()` (line 595)
 - **def** `is_strict_feature_enabled()` (line 642)
 - **def** `get_disabled_studies()` (line 693)
-- **def** `get_flag_metadata()` (line 717)
-- **def** `evaluate_flag_with_rollout()` (line 748)
-- **async def** `list_feature_flags()` (line 894)
+- **def** `get_flag_metadata()` (line 722)
+- **def** `evaluate_flag_with_rollout()` (line 753)
+- **async def** `list_feature_flags()` (line 899)
 
   **API Routes:**
   - `GET /{key}`
@@ -2550,27 +2550,27 @@ Endpoints:
   - `POST /keys/{provider}/test`
   - `GET /health`
 
-#### 📄 `api/shared_handlers.py` _56.7 KB_
+#### 📄 `api/shared_handlers.py` _57.0 KB_
 > Shared Handlers & Utilities for AhmedETAP
 ==========================================
 
 Lightweight, dependency-free implementations of common logic use
 
-- **Class** `SharedStudyRequest` (line 351)
-- **Class** `SharedETAPExpertChatRequest` (line 364)
-- **Class** `SharedETAPGUIChatRequest` (line 373)
-- **Class** `SharedContextRetrieveRequest` (line 382)
-- **Class** `SharedImpactAnalysisRequest` (line 390)
-- **def** `get_agents_catalog()` (line 328)
-- **def** `get_public_paths()` (line 456)
-- **def** `get_auth_public_paths()` (line 467)
-- **def** `verify_api_key()` (line 484)
-- **async def** `verify_api_key_async()` (line 569)
-- **def** `build_health_response()` (line 624)
-- **def** `build_ready_response()` (line 640)
-- **def** `build_metrics_response()` (line 645)
-- **def** `build_platform_info()` (line 659)
-- **def** `build_study_types_catalog()` (line 692)
+- **Class** `SharedStudyRequest` (line 357)
+- **Class** `SharedETAPExpertChatRequest` (line 370)
+- **Class** `SharedETAPGUIChatRequest` (line 379)
+- **Class** `SharedContextRetrieveRequest` (line 388)
+- **Class** `SharedImpactAnalysisRequest` (line 396)
+- **def** `get_agents_catalog()` (line 334)
+- **def** `get_public_paths()` (line 462)
+- **def** `get_auth_public_paths()` (line 473)
+- **def** `verify_api_key()` (line 490)
+- **async def** `verify_api_key_async()` (line 575)
+- **def** `build_health_response()` (line 630)
+- **def** `build_ready_response()` (line 646)
+- **def** `build_metrics_response()` (line 651)
+- **def** `build_platform_info()` (line 665)
+- **def** `build_study_types_catalog()` (line 698)
 
 #### 📄 `api/solver_parameters.py` _8.5 KB_
 > api/solver_parameters.py — Solver Parameters Management API.
@@ -6509,9 +6509,9 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| api-route | 117 |
 | ui-component | 323 |
 | ui-page | 63 |
+| api-route | 117 |
 | python-module | 41 |
 | **TOTAL** | **544** |
 
@@ -6541,7 +6541,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6552,7 +6552,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
