@@ -5,6 +5,11 @@ must bring UNTOUCHED seed rows (updated_by == "system_seed") back in line with
 owner-approved code defaults, while rows modified by any admin identity are
 preserved verbatim. This keeps the admin UI, the public agents catalog and the
 execution gate from drifting apart after code-level GA promotions.
+
+The test resolves every api.feature_flags attribute through the CURRENT module
+object at call time: other suites legitimately `importlib.reload(api.feature_flags)`,
+which orphans collection-time imports (stale ORM class bindings) and would
+otherwise make this test order-dependent.
 """
 
 from __future__ import annotations
@@ -16,16 +21,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+import api.feature_flags as ff
 from api.database import Base
-from api.feature_flags import (
-    DEFAULT_FEATURE_FLAGS,
-    FeatureFlagRecord,
-    seed_feature_flags_if_needed,
-)
 
 
 @pytest.mark.asyncio
 async def test_seed_reconciles_untouched_rows_and_preserves_admin_rows(tmp_path):
+    FeatureFlagRecord = ff.FeatureFlagRecord
+    defaults = ff.DEFAULT_FEATURE_FLAGS
+
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'flags_recon.db'}")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all, tables=[FeatureFlagRecord.__table__])
@@ -54,7 +58,7 @@ async def test_seed_reconciles_untouched_rows_and_preserves_admin_rows(tmp_path)
         key="data_import",
         enabled=True,
         status="beta",
-        description=DEFAULT_FEATURE_FLAGS["data_import"]["description"],
+        description=defaults["data_import"]["description"],
         rollout_percentage=100,
         updated_at=now - timedelta(hours=2),
         updated_by="system_seed",
@@ -63,19 +67,26 @@ async def test_seed_reconciles_untouched_rows_and_preserves_admin_rows(tmp_path)
         session.add_all([stale_seed_row, admin_row, matched_seed_row])
         await session.commit()
 
-        with patch("api.feature_flags._is_dev_test_env", return_value=True):
-            await seed_feature_flags_if_needed(session)
+        # Surface any swallowed exception: in dev/test the seed helper falls back
+        # to _load_flags() on error, which would silently skip reconciliation.
+        # Forcing _load_flags to raise turns that path into a loud failure with
+        # the original exception chained in.
+        with (
+            patch.object(ff, "_is_dev_test_env", return_value=True),
+            patch.object(ff, "_load_flags", side_effect=RuntimeError("no silent fallback in test")),
+        ):
+            await ff.seed_feature_flags_if_needed(session)
 
         rows = {
             r.key: r
             for r in (await session.execute(select(FeatureFlagRecord))).scalars().all()
         }
 
-    # 1. Untouched stale seed row reconciled to the owner-approved GA default.
+    # 1. Untouched stale seed row reconciled to the owner-approved default.
     arc = rows["arc_flash"]
-    assert arc.enabled is True
-    assert arc.status == "ga"
-    assert arc.rollout_percentage == 100
+    assert arc.enabled is bool(defaults["arc_flash"]["enabled"])
+    assert arc.status == defaults["arc_flash"]["status"]
+    assert arc.rollout_percentage == int(defaults["arc_flash"]["rollout_percentage"])
     assert arc.updated_by == "system_seed"  # remains a seed-managed row
 
     # 2. Admin-touched row preserved verbatim (authoritative admin decision).
@@ -91,7 +102,7 @@ async def test_seed_reconciles_untouched_rows_and_preserves_admin_rows(tmp_path)
     assert data_import.rollout_percentage == 100
 
     # 4. Missing default keys were seeded.
-    for key in DEFAULT_FEATURE_FLAGS:
+    for key in defaults:
         assert key in rows
 
     await engine.dispose()

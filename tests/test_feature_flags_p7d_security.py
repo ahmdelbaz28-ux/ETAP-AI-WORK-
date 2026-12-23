@@ -124,12 +124,23 @@ def _production_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestSafeDefaults:
+    # Owner-authorized enabled-beta flags (2026-12-23, commit 0193a0157):
+    # the SQL StudyResult persistence preconditions were verified green
+    # (122 persist/export tests), so runtime availability is enabled WITHIN
+    # their declared BETA stage. Every other non-GA flag must stay fail-closed.
+    OWNER_APPROVED_ENABLED_BETA = frozenset({"data_import", "data_export", "data_export_cim"})
+
     def test_every_registry_flag_fails_closed(self):
-        """All non-GA defaults must be disabled (fail closed)."""
+        """All non-GA defaults must be disabled (fail closed) unless explicitly
+        owner-approved enabled-beta."""
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
             if cfg.get("status") == "ga":
                 # GA flags default to enabled
                 assert cfg.get("enabled") is True
+                continue
+            if key in self.OWNER_APPROVED_ENABLED_BETA:
+                assert cfg.get("enabled") is True
+                assert cfg.get("rollout_percentage") == 100
                 continue
             assert cfg.get("enabled", True) is False, (
                 f"Flag '{key}' must default to disabled (fail closed)"
