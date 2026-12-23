@@ -79,6 +79,13 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
 os.environ.setdefault("ETAP_SECRET_KEY", "test-etap-secret-key-32-chars-long!")
 os.environ.setdefault("AUTH_DISABLED", "true")
 os.environ.setdefault("AUTH_RETURN_RESET_TOKEN", "true")
+# Deterministic registration mode for the suite: api/auth.py resolves the
+# mode at import time into a module constant (fail-closed INVITE_ONLY default
+# for production) AND at request time from the environment. Pinning it here
+# makes registration tests independent of api.auth import ordering inside a
+# long session. Scenarios that need invite-only semantics monkeypatch the
+# mode explicitly (test_registration_modes / beta onboarding tests).
+os.environ.setdefault("REGISTRATION_MODE", "PUBLIC")
 
 @pytest.fixture(scope="session", autouse=True)
 def _ensure_test_development_environment():
