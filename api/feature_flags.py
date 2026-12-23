@@ -169,10 +169,10 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "rollout_percentage": 100,
     },
     "arc_flash": {
-        "enabled": False,
-        "status": "pilot",
-        "description": "Arc flash hazard screening (IEEE 1584-2018 Annex D) - PILOT fail-closed",
-        "rollout_percentage": 0,
+        "enabled": True,
+        "status": "ga",
+        "description": "Arc flash hazard screening (IEEE 1584-2018 Annex D) - GA Phase 3 Activated (educational screening model)",
+        "rollout_percentage": 100,
     },
     "scada": {
         "enabled": False,
@@ -187,26 +187,30 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "rollout_percentage": 0,
     },
     "data_import": {
-        "enabled": False,
+        # Enabled-beta (owner-authorized 2026-12-23): SQL StudyResult persistence for
+        # project-linked runs verified green (122 persist/export tests). Runtime
+        # availability within its declared BETA stage; description kept as the
+        # shipped-default documentation.
+        "enabled": True,
         "status": "beta",
-        "description": "In-chat power system data import (P9) - fail-closed by default",
-        "rollout_percentage": 0,
+        "description": "In-chat power system data import (P9) - enabled-beta (fail-closed validation)",
+        "rollout_percentage": 100,
     },
     "data_export": {
-        # P0.3 — Fail-closed: production requires explicit admin activation.
-        # In dev/test ENV, is_feature_enabled() forces True for all flags, so
-        # developers are unaffected. In production, add to allow_list or set
-        # rollout_percentage > 0 after the export:create RBAC gate is verified.
-        "enabled": False,
+        # Enabled-beta (owner-authorized 2026-12-23): the P0.3 precondition is met —
+        # canonical SQL StudyResult persistence verified (tests/test_results_store.py,
+        # tests/test_study_persistence_identity.py, tests/test_p9_data_import_export.py).
+        # export:create RBAC gate remains enforced at the endpoint layer.
+        "enabled": True,
         "status": "beta",
-        "description": "In-chat and REST power system data export (P9) — fail-closed by default",
-        "rollout_percentage": 0,
+        "description": "In-chat and REST power system data export (P9) — enabled-beta with RBAC gate",
+        "rollout_percentage": 100,
     },
     "data_export_cim": {
-        "enabled": False,
+        "enabled": True,
         "status": "beta",
-        "description": "CIM XML for Schneider ADMS export (P9) — fail-closed by default",
-        "rollout_percentage": 0,
+        "description": "CIM XML for Schneider ADMS export (P9) — enabled-beta with RBAC gate",
+        "rollout_percentage": 100,
     },
     "arcgis_provider": {
         "enabled": False,
@@ -281,10 +285,10 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
         "rollout_percentage": 0,
     },
     "use_warm_start": {
-        "enabled": False,
-        "status": "beta",
+        "enabled": True,
+        "status": "ga",
         "description": "Enable warm-start voltage memory for Newton-Raphson load flow solver",
-        "rollout_percentage": 0,
+        "rollout_percentage": 100,
     },
     "use_bandit_router": {
         "enabled": False,

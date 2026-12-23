@@ -51,7 +51,7 @@ def test_execute_study_logic_invalid_network(sample_3bus_network):
 
 
 def test_execute_study_logic_different_types(sample_3bus_network):
-    """Test study execution with different study types (including fail-closed PILOT arc_flash)."""
+    """Test study execution with different study types (including arc_flash GA Phase 3)."""
     base_request = StudyRequest(
         study_type="load_flow",
         system_spec=SystemSpec(**sample_3bus_network),
@@ -67,7 +67,7 @@ def test_execute_study_logic_different_types(sample_3bus_network):
         assert result.study_type == study_type
         assert result.trace_id == f"test-trace-{study_type}"
 
-    # arc_flash is PILOT-gated: ungranted caller fails closed cleanly
+    # arc_flash is GA Phase 3 (educational screening): executes via the default path
     base_request.study_type = "arc_flash"
     base_request.parameters = {
         "voltage_kv": 0.48,
@@ -81,9 +81,9 @@ def test_execute_study_logic_different_types(sample_3bus_network):
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
     }
-    rejected = execute_study_logic(base_request, "test-trace-arc_flash-ungranted", 0.0)
-    assert rejected.success is False
-    assert rejected.status == "rejected"
+    arc_res = execute_study_logic(base_request, "test-trace-arc_flash-ga", 0.0)
+    assert arc_res.success is True
+    assert arc_res.study_type == "arc_flash"
 
 
 def test_execute_study_logic_with_parameters(sample_3bus_network):

@@ -265,10 +265,17 @@ class TestM6ReachabilityAndRegistry:
             executed_studies.add(study_type)
 
         assert len(executed_studies) + len(unavailable_studies) == 20
-        # Production-ungated baseline (arc_flash & etap_gui fail closed as PILOT without grant/flag)
-        expected_ungated = {"load_flow", "short_circuit", "protection_coordination", "etap_expert"}
+        # Production-ungated baseline (arc_flash GA Phase 3 executes; etap_gui fails
+        # closed as PILOT without grant/flag)
+        expected_ungated = {
+            "load_flow",
+            "short_circuit",
+            "protection_coordination",
+            "etap_expert",
+            "arc_flash",
+        }
         assert executed_studies == expected_ungated
-        assert {"arc_flash", "etap_gui"}.issubset(unavailable_studies)
+        assert {"etap_gui"}.issubset(unavailable_studies)
 
     @pytest.mark.parametrize(
         "study_type",

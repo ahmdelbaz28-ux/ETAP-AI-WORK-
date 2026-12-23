@@ -23,10 +23,40 @@ def ff_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "secret-admin-key")
     ff._async_flag_lock = None
 
+    # Isolation guard: PUT endpoints mutate the module-global runtime snapshot.
+    # Snapshot-and-restore it so leaks cannot flip later tests in the same
+    # process (e.g. agents-catalog honesty assertions).
+    prev_snapshot = {k: dict(v) for k, v in ff._RUNTIME_FLAGS_SNAPSHOT.items()}
+    prev_init = ff._FLAGS_INITIALIZED_FROM_DB
+
     app = FastAPI()
     app.include_router(ff.router)
+
+    # DB isolation guard: the router's get_db dependency resolves the GLOBAL
+    # app engine (which may be a persistent file DB when DATABASE_URL leaks
+    # into the environment). Bind this test app to a throwaway SQLite engine
+    # so toggles can never durably mutate shared state in any environment.
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from api.database import get_db
+
+    test_engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'flags_router.db'}")
+    TestSession = async_sessionmaker(test_engine, expire_on_commit=False)
+
+    async def _override_get_db():
+        async with TestSession() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = _override_get_db
+
     yield app, db_file
+
+    app.dependency_overrides.pop(get_db, None)
     ff._async_flag_lock = None
+    ff._FLAGS_INITIALIZED_FROM_DB = prev_init
+    ff._RUNTIME_FLAGS_SNAPSHOT.clear()
+    ff._RUNTIME_FLAGS_SNAPSHOT.update(prev_snapshot)
+    test_engine.sync_engine.dispose()
 
 
 def test_put_feature_flag_maker_checker_enforcement(ff_app):

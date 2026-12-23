@@ -34,6 +34,7 @@ import pytest
 # GA Phase 2 activation (Round 14, owner-authorized via directive chain
 # R16-D2/R17-D4): transient_stability, optimal_power_flow, earth_grid,
 # renewable_integration, battery_storage.
+# GA Phase 3 activation (owner-authorized 2026-12-23): arc_flash.
 # ---------------------------------------------------------------------------
 PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
     {
@@ -45,6 +46,7 @@ PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
         "earth_grid",
         "renewable_integration",
         "battery_storage",
+        "arc_flash",
     }
 )
 
@@ -64,15 +66,15 @@ class TestCapabilityRegistrySchemaLevel:
             pytest.skip("engine.capability_registry not importable in this env")
 
     def test_production_eligible_stable_for_core_caps(self):
-        """Core PRODUCTION capabilities (load_flow, short_circuit, protection_coordination)
-        must be is_production_eligible() == True; arc_flash is PILOT (M1-A)."""
+        """Core PRODUCTION capabilities (load_flow, short_circuit, protection_coordination,
+        arc_flash) must be is_production_eligible() == True (arc_flash GA Phase 3)."""
         try:
             from engine.capability_registry import LifecycleStatus, get_capability_registry
         except ImportError:
             pytest.skip("engine.capability_registry not importable in this env")
 
         reg = get_capability_registry()
-        core = ["load_flow", "short_circuit", "protection_coordination"]
+        core = ["load_flow", "short_circuit", "protection_coordination", "arc_flash"]
         for cap_id in core:
             cap = reg.get(cap_id)
             if cap is None:
@@ -84,8 +86,8 @@ class TestCapabilityRegistrySchemaLevel:
 
         arc_flash = reg.get("arc_flash")
         if arc_flash is not None:
-            assert arc_flash.lifecycle_status == LifecycleStatus.PILOT
-            assert not arc_flash.is_production_eligible()
+            assert arc_flash.lifecycle_status == LifecycleStatus.PRODUCTION
+            assert arc_flash.is_production_eligible()
 
     def test_production_lifecycle_flag_gated_caps_are_production_eligible(self):
         """The 5 beta-flagged and 3 GA-promoted PRODUCTION-lifecycle capabilities

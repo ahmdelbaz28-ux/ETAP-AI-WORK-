@@ -252,7 +252,7 @@ class TestNativeFourStudiesPreservation:
 
     @pytest.mark.asyncio
     async def test_native_arc_flash(self, built_system):
-        """arc_flash is PILOT (simplified educational screening): canonical dispatch fails closed while direct engine solver remains benchmarkable."""
+        """arc_flash is GA Phase 3 (simplified educational screening): canonical dispatch, service, and direct engine solver all execute; results stay labeled NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL."""
         params = {
             "voltage_kv": 0.48,
             "bolted_fault_current_ka": 20.0,
@@ -263,9 +263,8 @@ class TestNativeFourStudiesPreservation:
             "enclosure_type": "open",
         }
         executor = StudyExecutor(cache=None)
-        with pytest.raises(SpecializedExecutionUnavailableError) as exc_exec:
-            executor._dispatch("arc_flash", built_system, params)
-        assert "PILOT_FEATURE_FLAG_DISABLED" in str(exc_exec.value)
+        res_exec = executor._dispatch("arc_flash", built_system, params)
+        assert isinstance(res_exec, dict)
 
         res_service = _run_native_study("arc_flash", built_system, params)
         assert "incident_energy_cal_per_cm2" in res_service
