@@ -12,7 +12,21 @@ Verifies:
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
+
+# Align the environment BEFORE importing any api module: shared_handlers and
+# the HF Space app resolve and validate the environment at import time and
+# fail closed on contradictory settings (e.g. ENVIRONMENT=staging with
+# ENV/APP_ENV=test left over from a CI job env or conftest defaults). This
+# module exercises the strict-auth PUBLIC catalog behavior, which is
+# environment-profile independent; a single consistent non-production triple
+# is required. Assign (not setdefault) so inherited contradictory values from
+# any CI job env cannot leak in. True staging requires PostgreSQL/Redis
+# (StagingGuard), so the profile here is the deterministic testing profile.
+os.environ["ENVIRONMENT"] = "testing"
+os.environ["ENV"] = "testing"
+os.environ["APP_ENV"] = "testing"
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -29,8 +43,19 @@ app = _mod.app
 
 @pytest.fixture(autouse=True)
 def configure_auth_env(monkeypatch):
-    """Ensure strict auth environment with configured API keys."""
+    """Ensure strict auth environment with configured API keys.
+
+    Per-REQUEST profile is the full consistent STAGING triple: strict API-key
+    enforcement is active (auth_disabled_allowed() is False outside dev/test
+    categories), and the resolver sees a single coherent environment so the
+    fail-closed contradiction check cannot fire mid-request. Import-time stays
+    on the testing triple above because StagingGuard forbids booting the app
+    on SQLite infrastructure.
+    """
     monkeypatch.setenv("ENVIRONMENT", "staging")
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("APP_ENV", "staging")
+    monkeypatch.setenv("AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-secret-platform-api-key-12345")
     monkeypatch.setenv("HF_API_KEY", "test-secret-platform-api-key-12345")
     monkeypatch.setenv("RATE_LIMIT_WINDOW", "60")

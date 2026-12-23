@@ -667,12 +667,16 @@ class TestExportEndpointsAndFormats:
         res = client.get("/api/v1/export/formats")
         assert res.status_code == 200
         formats = res.json()
-        assert len(formats) == 4
+        # data_export_cim is enabled-beta by default since commit 0193a0157
+        # (owner-authorized 2026-12-23), so the endpoint returns the full
+        # pre-declared list including the CIM XML format.
+        assert len(formats) == 5
         ids = [f["id"] for f in formats]
         assert "pdf" in ids
         assert "excel" in ids
         assert "csv" in ids
         assert "json" in ids
+        assert "cim-xml" in ids
 
     def test_export_missing_project_returns_404(self, test_api):
         client = test_api["client"]
