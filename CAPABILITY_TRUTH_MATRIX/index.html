@@ -672,8 +672,8 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <tr>
 <td><code>arc_flash</code></td>
 <td><code>pilot</code></td>
-<td><code>—</code></td>
-<td>N/A (always on)</td>
+<td><code>arc_flash</code></td>
+<td><code>False</code></td>
 <td><code>native</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -691,7 +691,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>battery_storage</code></td>
 <td><code>production</code></td>
 <td><code>battery_storage</code></td>
-<td><code>False</code></td>
+<td><code>True</code></td>
 <td><code>agent</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -754,7 +754,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>earth_grid</code></td>
 <td><code>production</code></td>
 <td><code>earth_grid</code></td>
-<td><code>False</code></td>
+<td><code>True</code></td>
 <td><code>agent</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -835,7 +835,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>optimal_power_flow</code></td>
 <td><code>production</code></td>
 <td><code>optimal_power_flow</code></td>
-<td><code>False</code></td>
+<td><code>True</code></td>
 <td><code>agent</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -871,7 +871,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>renewable_integration</code></td>
 <td><code>production</code></td>
 <td><code>renewable_integration</code></td>
-<td><code>False</code></td>
+<td><code>True</code></td>
 <td><code>agent</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -916,7 +916,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>transient_stability</code></td>
 <td><code>production</code></td>
 <td><code>transient_stability</code></td>
-<td><code>False</code></td>
+<td><code>True</code></td>
 <td><code>agent</code></td>
 <td><code>True</code></td>
 <td><code>VERIFIED_BENCHMARK</code></td>
@@ -968,7 +968,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>arcflash-agent</code></td>
 <td>Arc Flash Agent</td>
 <td>IEEE 1584</td>
-<td><code>beta</code></td>
+<td><code>pilot-gated</code></td>
 </tr>
 <tr>
 <td><code>protection-agent</code></td>
@@ -986,7 +986,7 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>stability-agent</code></td>
 <td>Stability Agent</td>
 <td>IEEE 399</td>
-<td><code>beta</code></td>
+<td><code>active</code></td>
 </tr>
 <tr>
 <td><code>harmonic-agent</code></td>
@@ -1004,25 +1004,25 @@ Verified against commit state via <code>tests/test_capability_matrix_sync.py</co
 <td><code>earth-grid-agent</code></td>
 <td>Earth Grid Agent</td>
 <td>IEEE 80</td>
-<td><code>beta</code></td>
+<td><code>active</code></td>
 </tr>
 <tr>
 <td><code>opf-agent</code></td>
 <td>Optimal Power Flow Agent</td>
 <td>IEEE 3002.7</td>
-<td><code>beta</code></td>
+<td><code>active</code></td>
 </tr>
 <tr>
 <td><code>renewable-agent</code></td>
 <td>Renewable Energy Agent</td>
 <td>IEEE 1547</td>
-<td><code>beta</code></td>
+<td><code>active</code></td>
 </tr>
 <tr>
 <td><code>battery-storage-agent</code></td>
 <td>Battery Storage Agent</td>
 <td>IEC 62933</td>
-<td><code>beta</code></td>
+<td><code>active</code></td>
 </tr>
 <tr>
 <td><code>scada-agent</code></td>
