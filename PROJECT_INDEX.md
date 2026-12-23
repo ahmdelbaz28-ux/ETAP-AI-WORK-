@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-23T09:38:33.263514+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-23T09:46:43.019884+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1028 |
 | Python | Functions | 1057 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 449 |
-| Total | Tests | 5489 |
+| Test | Files | 450 |
+| Total | Tests | 5490 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -1978,7 +1978,7 @@ Provides:
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _40.6 KB_
+#### 📄 `api/feature_flags.py` _42.6 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
@@ -1986,20 +1986,20 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 781)
-- **Class** `FeatureFlagListOut` (line 792)
-- **Class** `FeatureFlagPatch` (line 800)
+- **Class** `FeatureFlagOut` (line 814)
+- **Class** `FeatureFlagListOut` (line 825)
+- **Class** `FeatureFlagPatch` (line 833)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
-- **async def** `seed_feature_flags_if_needed()` (line 458)
-- **async def** `sync_feature_flags_from_db()` (line 521)
-- **def** `is_flags_initialized_from_db()` (line 588)
-- **def** `is_enabled()` (line 594)
-- **def** `is_feature_enabled()` (line 599)
-- **def** `is_strict_feature_enabled()` (line 646)
-- **def** `get_disabled_studies()` (line 697)
-- **def** `get_flag_metadata()` (line 726)
-- **def** `evaluate_flag_with_rollout()` (line 757)
-- **async def** `list_feature_flags()` (line 903)
+- **async def** `seed_feature_flags_if_needed()` (line 461)
+- **async def** `sync_feature_flags_from_db()` (line 554)
+- **def** `is_flags_initialized_from_db()` (line 621)
+- **def** `is_enabled()` (line 627)
+- **def** `is_feature_enabled()` (line 632)
+- **def** `is_strict_feature_enabled()` (line 679)
+- **def** `get_disabled_studies()` (line 730)
+- **def** `get_flag_metadata()` (line 759)
+- **def** `evaluate_flag_with_rollout()` (line 790)
+- **async def** `list_feature_flags()` (line 936)
 
   **API Routes:**
   - `GET /{key}`
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| python-module | 41 |
 | ui-page | 63 |
 | api-route | 117 |
+| python-module | 41 |
+| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
@@ -6524,10 +6524,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6728,6 +6728,7 @@ Provides
 | `test_fail_closed_infra.py` | 7 | 0 | **7** |
 | `test_fault_analysis_deep.py` | 0 | 6 | **28** |
 | `test_feature_flag_canonical_bypass_regression.py` | 6 | 0 | **6** |
+| `test_feature_flag_seed_reconciliation.py` | 1 | 0 | **1** |
 | `test_feature_flags.py` | 0 | 5 | **31** |
 | `test_feature_flags_maker_checker.py` | 2 | 0 | **2** |
 | `test_feature_flags_p7d_security.py` | 0 | 5 | **17** |
@@ -7122,7 +7123,7 @@ Provides
 | `scripts/merge_all_remote_branches.ps1` | ps1 | 6.3 KB |  |
 | `scripts/modify_scada.py` | py | 0.9 KB |  |
 | `scripts/monitor_hf.py` | py | 1.5 KB | Monitor HF Space build status. |
-| `scripts/ops_sync_feature_flag_rows.py` | py | 9.8 KB | scripts/ops_sync_feature_flag_rows.py — Sync production/stag |
+| `scripts/ops_sync_feature_flag_rows.py` | py | 10.0 KB | scripts/ops_sync_feature_flag_rows.py — Sync production/stag |
 | `scripts/patch-mastra.js` | js | 1.9 KB |  |
 | `scripts/pin-versions.mjs` | mjs | 1.6 KB |  |
 | `scripts/pip_audit_gate.py` | py | 5.6 KB | scripts/pip_audit_gate.py — Blocking dependency security aud |
