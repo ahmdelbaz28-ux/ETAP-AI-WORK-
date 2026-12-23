@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-23T07:29:30.921475+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-23T09:05:14.526979+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -19,7 +19,7 @@
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
-| Scripts | | 216 |
+| Scripts | | 217 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
 | UI | Search Index Entries | 544 |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1978,7 +1978,7 @@ Provides:
   - `GET /history`
   - `GET /{project_id}/history`
 
-#### 📄 `api/feature_flags.py` _40.3 KB_
+#### 📄 `api/feature_flags.py` _40.6 KB_
 > api/feature_flags.py — Feature Flags Management API.
 
 Exposes endpoints for listing, viewing, and toggling runtime feature flags
@@ -1986,20 +1986,20 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 777)
-- **Class** `FeatureFlagListOut` (line 788)
-- **Class** `FeatureFlagPatch` (line 796)
+- **Class** `FeatureFlagOut` (line 781)
+- **Class** `FeatureFlagListOut` (line 792)
+- **Class** `FeatureFlagPatch` (line 800)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
-- **async def** `seed_feature_flags_if_needed()` (line 454)
-- **async def** `sync_feature_flags_from_db()` (line 517)
-- **def** `is_flags_initialized_from_db()` (line 584)
-- **def** `is_enabled()` (line 590)
-- **def** `is_feature_enabled()` (line 595)
-- **def** `is_strict_feature_enabled()` (line 642)
-- **def** `get_disabled_studies()` (line 693)
-- **def** `get_flag_metadata()` (line 722)
-- **def** `evaluate_flag_with_rollout()` (line 753)
-- **async def** `list_feature_flags()` (line 899)
+- **async def** `seed_feature_flags_if_needed()` (line 458)
+- **async def** `sync_feature_flags_from_db()` (line 521)
+- **def** `is_flags_initialized_from_db()` (line 588)
+- **def** `is_enabled()` (line 594)
+- **def** `is_feature_enabled()` (line 599)
+- **def** `is_strict_feature_enabled()` (line 646)
+- **def** `get_disabled_studies()` (line 697)
+- **def** `get_flag_metadata()` (line 726)
+- **def** `evaluate_flag_with_rollout()` (line 757)
+- **async def** `list_feature_flags()` (line 903)
 
   **API Routes:**
   - `GET /{key}`
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| ui-page | 63 |
 | api-route | 117 |
+| ui-component | 323 |
 | python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **544** |
 
 ---
@@ -6541,7 +6541,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6552,7 +6552,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7122,6 +7122,7 @@ Provides
 | `scripts/merge_all_remote_branches.ps1` | ps1 | 6.3 KB |  |
 | `scripts/modify_scada.py` | py | 0.9 KB |  |
 | `scripts/monitor_hf.py` | py | 1.5 KB | Monitor HF Space build status. |
+| `scripts/ops_sync_feature_flag_rows.py` | py | 9.8 KB | scripts/ops_sync_feature_flag_rows.py — Sync production/stag |
 | `scripts/patch-mastra.js` | js | 1.9 KB |  |
 | `scripts/pin-versions.mjs` | mjs | 1.6 KB |  |
 | `scripts/pip_audit_gate.py` | py | 5.6 KB | scripts/pip_audit_gate.py — Blocking dependency security aud |
