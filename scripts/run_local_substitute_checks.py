@@ -401,6 +401,13 @@ def verify_closure_report_sha_references(repo_root: Path) -> None:
         except Exception:
             continue
 
+        # Unified-diff headers (pasted evidence) carry BLOB hashes on their
+        # "index <old>..<new> <mode>" lines; those are content hashes, not
+        # commit references, and must not be resolved as commits.
+        content = "\n".join(
+            line for line in content.splitlines() if not line.lstrip().startswith("index ")
+        )
+
         tokens = set(hex_pattern.findall(content))
         for token in sorted(tokens):
             if token in NON_GIT_HEX_TOKENS_ALLOWLIST:

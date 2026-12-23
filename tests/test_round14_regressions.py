@@ -206,12 +206,21 @@ class TestRound14Regressions:
         activations (e.g. GA Phase 2/3) cannot desynchronise code and test again:
         a flag may only be enabled when its status declares "ga", and every
         pilot/beta/alpha/experimental flag must stay disabled with 0% rollout.
+        Exception: the owner-authorized enabled-beta P9 data flags
+        (2026-12-23, commit 0193a0157) ship enabled at 100% inside their
+        declared beta stage.
         """
+        owner_approved_enabled_beta = {"data_import", "data_export", "data_export_cim"}
         for key, cfg in DEFAULT_FEATURE_FLAGS.items():
             status = str(cfg.get("status", "")).lower()
             if status == "ga":
                 assert cfg.get("enabled") is True, f"GA flag '{key}' must default to enabled"
                 assert cfg.get("rollout_percentage") == 100, f"GA flag '{key}' rollout_percentage must be 100"
+            elif key in owner_approved_enabled_beta:
+                assert cfg.get("enabled") is True, (
+                    f"Owner-approved enabled-beta flag '{key}' must default to enabled"
+                )
+                assert cfg.get("rollout_percentage") == 100
             else:
                 assert cfg.get("enabled") is False, (
                     f"Flag '{key}' (status={status or 'missing'}) must default to False (fail-closed)"

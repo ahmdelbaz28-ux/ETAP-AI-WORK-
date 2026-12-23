@@ -25,14 +25,16 @@ EXPECTED_ARC_FLASH_WARNING = (
 )
 
 
-def test_arc_flash_capability_not_production() -> None:
-    """M1-A / M1-D: arc_flash must not be LifecycleStatus.PRODUCTION."""
+def test_arc_flash_capability_production_educational() -> None:
+    """GA Phase 3 (owner-authorized 2026-12-23): arc_flash runs under
+    LifecycleStatus.PRODUCTION while the NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL
+    disclosure stays mandatory in the capability description."""
     reg = get_capability_registry()
     cap = reg.get_capability_definition("arc_flash")
-    assert cap.lifecycle_status != LifecycleStatus.PRODUCTION
-    assert cap.lifecycle_status == LifecycleStatus.PILOT
+    assert cap.lifecycle_status == LifecycleStatus.PRODUCTION
+    assert cap.is_production_eligible() is True
     assert "NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL" in cap.description
-    assert cap.is_production_eligible() is False
+    assert "NOT certified for industrial arc flash labeling or PPE selection" in cap.description
 
 
 def test_no_ppe_fields_in_arc_flash_results() -> None:

@@ -237,15 +237,10 @@ class TestExecutionPipeline:
         with pytest.raises(SpecializedExecutionUnavailableError, match="AUTHORIZATION_DENIED"):
             await executor.execute(req)
 
-    def test_execute_arc_flash(self, executor, monkeypatch, tmp_path):
-        from dataclasses import replace
-        from datetime import datetime, timedelta, timezone
-        from types import SimpleNamespace
-
-        from core.exceptions import SpecializedExecutionUnavailableError
-        from engine.capability_registry import get_capability_definition, get_capability_registry
-        from services.pilot_entitlements import PilotEntitlementStore
-
+    def test_execute_arc_flash(self, executor):
+        """GA Phase 3 (owner-authorized 2026-12-23): arc_flash executes under the
+        PRODUCTION lifecycle — no pilot grant needed — while physical result
+        bounds and the educational compliance labeling stay enforced."""
         req = StudyRequest(
             study_type="arc_flash",
             parameters={
@@ -259,28 +254,6 @@ class TestExecutionPipeline:
             },
         )
         exec_req = self._to_execution_request(req, user_role="lead_engineer")
-        with pytest.raises(SpecializedExecutionUnavailableError, match="PILOT_FEATURE_FLAG_DISABLED"):
-            executor.execute_native(exec_req)
-
-        reg = get_capability_registry()
-        cap = get_capability_definition("arc_flash")
-        monkeypatch.setitem(
-            reg._capabilities,
-            "arc_flash",
-            replace(cap, feature_flag="arc_flash", production_supported=False),
-        )
-        monkeypatch.setenv("FEATURE_FLAG_ARC_FLASH", "true")
-
-        store = PilotEntitlementStore(persistence_path=tmp_path / "arc_flash_grants.db")
-        store.issue_grant(
-            admin_user=SimpleNamespace(role="admin", user_id="admin-deep-test"),
-            user_id="test-user-id",
-            tenant_id="tenant-deep-test",
-            capability_id="arc_flash",
-            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
-        )
-        monkeypatch.setattr("services.execution_policy.get_pilot_store", lambda: store)
-
         res = executor.execute_native(exec_req)
         assert isinstance(res, StudyResult)
         assert res.success is True

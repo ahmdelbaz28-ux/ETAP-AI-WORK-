@@ -16,6 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from core_model.specs import BusSpec, LineSpec, LoadSpec, StudyRequest, SystemSpec
+from services.execution_request import ExecutionRequest
 from services.study_executor import StudyExecutor
 
 
@@ -56,17 +57,24 @@ async def test_bus_loads_vs_separate_loads_equivalence():
     """Verify that both load modeling paths produce identical voltage profiles."""
     executor = StudyExecutor()
 
+    # Trusted engineer identity is required by canonical governance for
+    # PRODUCTION-lifecycle capabilities (no anonymous role fabrication).
+    def _authorized(request: StudyRequest):
+        return ExecutionRequest.from_study_request(
+            request, user_id="load-model-test", tenant_id="default", user_role="engineer"
+        )
+
     # Path 1: loads inside bus fields
     spec_bus_loads = build_3bus_network_with_bus_loads()
     req1 = StudyRequest(study_type="load_flow", system=spec_bus_loads)
-    res1 = await executor.execute(req1)
+    res1 = executor.execute_native(_authorized(req1))
     assert res1.success is True, f"Bus loads run failed: {res1.errors}"
     v1 = res1.result["bus_voltages"]
 
     # Path 2: loads in separate array
     spec_separate_loads = build_3bus_network_with_separate_loads()
     req2 = StudyRequest(study_type="load_flow", system=spec_separate_loads)
-    res2 = await executor.execute(req2)
+    res2 = executor.execute_native(_authorized(req2))
     assert res2.success is True, f"Separate loads run failed: {res2.errors}"
     v2 = res2.result["bus_voltages"]
 

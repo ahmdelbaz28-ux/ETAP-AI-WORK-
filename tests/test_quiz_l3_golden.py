@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 
 from core_model.specs import BusSpec, LineSpec, StudyRequest, SystemSpec
+from services.execution_request import ExecutionRequest
 from services.study_executor import StudyExecutor
 
 
@@ -93,7 +94,10 @@ async def test_quiz_l3_golden_match():
     )
 
     executor = StudyExecutor()
-    res = await executor.execute(req)
+    exec_req = ExecutionRequest.from_study_request(
+        req, user_id="quiz-l3-golden", tenant_id="default", user_role="engineer"
+    )
+    res = executor.execute_native(exec_req)
 
     assert res.success is True, f"Study failed: {res.errors}"
     assert res.result["converged"] is True
@@ -168,7 +172,10 @@ async def test_quiz_l3_degenerate_solution_rejected():
     )
 
     executor = StudyExecutor()
-    res = await executor.execute(req)
+    exec_req = ExecutionRequest.from_study_request(
+        req, user_id="quiz-l3-golden", tenant_id="default", user_role="engineer"
+    )
+    res = executor.execute_native(exec_req)
 
     # Must NOT succeed with false confidence
     assert res.success is False
