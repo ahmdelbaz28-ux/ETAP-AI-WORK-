@@ -333,6 +333,8 @@ def main() -> int:
         "scripts",
         "scada_model",
         "scada_protocols",
+        "templates",
+        "autodesk_connector",
     ]
 
     # 3) Resolve tag/ref provenance (Gate 7-C: deploy from tag git archive)

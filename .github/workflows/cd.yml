@@ -235,6 +235,8 @@ jobs:
           cp -r curves visualization reporting digital_twin cad_bim scada security gis_integration adms_control stage/
           # runtime modules required by Dockerfile
           cp -r contracts etap_integration scripts scada_model scada_protocols copilot config context_fabric stage/
+          # email templates + assertion-layer connector (required by Dockerfile COPY)
+          cp -r templates autodesk_connector stage/
           # 5) data/ minus runtime DBs
           cp -r data stage/
           rm -f stage/data/*.db* 2>/dev/null

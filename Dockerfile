@@ -90,6 +90,13 @@ COPY --chown=user:user security/ /app/security/
 COPY --chown=user:user gis_integration/ /app/gis_integration/
 COPY --chown=user:user adms_control/ /app/adms_control/
 COPY --chown=user:user ml/ /app/ml/
+# Email templates (templates/emails/*.html) — required by services/email_service.py
+# at /app/templates/emails/. Without them every signup attempt logs
+# email_template_missing and the welcome email fails closed.
+COPY --chown=user:user templates/ /app/templates/
+# autodesk_connector — lightweight assertion-layer package (pydantic/requests only).
+# EngineeringAssertionLayer degrades with a warning when it is missing.
+COPY --chown=user:user autodesk_connector/ /app/autodesk_connector/
 # context_fabric/ is imported lazily by api/context_engine.py
 # (context_fabric.fabric / context_fabric.providers). Without it the
 # context-retrieval endpoints fail at request time inside the image.
