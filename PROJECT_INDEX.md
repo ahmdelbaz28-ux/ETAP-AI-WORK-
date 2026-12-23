@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-23T09:46:43.019884+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-23T10:43:09.687792+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1986,20 +1986,20 @@ for AhmedETAP modules
 
 - **Class** `FeatureFlagRecord` (line 62)
   - Methods: `to_dict()`
-- **Class** `FeatureFlagOut` (line 814)
-- **Class** `FeatureFlagListOut` (line 825)
-- **Class** `FeatureFlagPatch` (line 833)
+- **Class** `FeatureFlagOut` (line 784)
+- **Class** `FeatureFlagListOut` (line 795)
+- **Class** `FeatureFlagPatch` (line 803)
   - Methods: `validate_allow_list()`, `validate_at_least_one_field()`
-- **async def** `seed_feature_flags_if_needed()` (line 461)
-- **async def** `sync_feature_flags_from_db()` (line 554)
-- **def** `is_flags_initialized_from_db()` (line 621)
-- **def** `is_enabled()` (line 627)
-- **def** `is_feature_enabled()` (line 632)
-- **def** `is_strict_feature_enabled()` (line 679)
-- **def** `get_disabled_studies()` (line 730)
-- **def** `get_flag_metadata()` (line 759)
-- **def** `evaluate_flag_with_rollout()` (line 790)
-- **async def** `list_feature_flags()` (line 936)
+- **async def** `seed_feature_flags_if_needed()` (line 435)
+- **async def** `sync_feature_flags_from_db()` (line 524)
+- **def** `is_flags_initialized_from_db()` (line 591)
+- **def** `is_enabled()` (line 597)
+- **def** `is_feature_enabled()` (line 602)
+- **def** `is_strict_feature_enabled()` (line 649)
+- **def** `get_disabled_studies()` (line 700)
+- **def** `get_flag_metadata()` (line 729)
+- **def** `evaluate_flag_with_rollout()` (line 760)
+- **async def** `list_feature_flags()` (line 906)
 
   **API Routes:**
   - `GET /{key}`
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
-| api-route | 117 |
-| python-module | 41 |
 | ui-component | 323 |
+| ui-page | 63 |
+| python-module | 41 |
+| api-route | 117 |
 | **TOTAL** | **544** |
 
 ---
@@ -6541,7 +6541,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6552,7 +6552,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
