@@ -1,0 +1,1750 @@
+{
+  "gate": "G11 (Wing F) — standards disclosure audit",
+  "round": "R4",
+  "generated": "2026-12-25",
+  "generator": "protocol/generate_g11_findings.py (deterministic grep -F scan, protocol/ self-excluded)",
+  "pattern": "IEEE 3002.7 (wrong citation for load-flow/OPF; correct = IEEE 3002.2-2018 per IEEE SA)",
+  "total_occurrences": 264,
+  "total_files": 136,
+  "fixed_in_d310b736_clean": true,
+  "remediation_round": "R4.1 (mechanical, category-based sweep + grep barrier test)",
+  "note": "Live surfaces (pe_stamp / export_generator / shared_handlers / hf-space landing / prompts) keep serving the wrong citation until R4.1 lands AND production is redeployed (R7 decision = owner).",
+  "files": {
+    ".git/COMMIT_EDITMSG": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "fix(registry): correct load-flow/OPF standards citation IEEE 3002.7 -> 3002.2 (Round-4 G11)"
+        },
+        {
+          "line": 3,
+          "snippet": "IEEE SA catalog verification: 3002.2-2018 is the Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems ("
+        },
+        {
+          "line": 5,
+          "snippet": "Corrected citation surfaces: engine/capability_registry.py (load_flow, optimal_power_flow, CAD SLD scope, docstring example), core/study_engine.py SUPPORTED_STU"
+        }
+      ]
+    },
+    ".git/logs/HEAD": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 2,
+          "snippet": "ce1966cb7e4b753683a7e85c619f2752804094db d310b736b2962380edce1fbb06aa069587ca9be9 R4 Benchmark Executor <r4-benchmark@users.noreply.github.com> 1798153435 +0000"
+        }
+      ]
+    },
+    ".git/logs/refs/heads/main": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 2,
+          "snippet": "ce1966cb7e4b753683a7e85c619f2752804094db d310b736b2962380edce1fbb06aa069587ca9be9 R4 Benchmark Executor <r4-benchmark@users.noreply.github.com> 1798153435 +0000"
+        }
+      ]
+    },
+    "AGENTS.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 128,
+          "snippet": "- **Standard**: IEEE 3002.7"
+        },
+        {
+          "line": 185,
+          "snippet": "- **Standard**: IEEE 3002.7"
+        }
+      ]
+    },
+    "CHAT_UI_PATTERNS_PROMPT.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 12,
+          "snippet": "- معايير IEC 60909 / IEEE 1584 / IEEE 3002.7 / IEC 60255 / IEEE 399 / IEEE 519"
+        }
+      ]
+    },
+    "PROJECT_INDEX.json": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 11933,
+          "snippet": "\"docstring\": \"Canonical Capability Definition contract (Phase 2 & Phase 3 Production Gate).\\n\\nAttributes\\n----------\\ncapability_id : str\\n    Unique identifie"
+        },
+        {
+          "line": 13058,
+          "snippet": "\"docstring\": \"Execute canonical IEEE 30-bus OPF benchmark (DC-OPF and AC-OPF).\\n\\nPublished Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 300"
+        }
+      ]
+    },
+    "QUICKSTART.ar.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 103,
+          "snippet": "*المعايير المعتمدة:* [IEEE 3002.7](docs/GLOSSARY.md#ieee-30027), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255)."
+        }
+      ]
+    },
+    "QUICKSTART.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 103,
+          "snippet": "*Standards:* [IEEE 3002.7](docs/GLOSSARY.md#ieee-30027), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255)."
+        }
+      ]
+    },
+    "README.ar.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 74,
+          "snippet": "1. **سريان الأحمال (Load Flow):** محرك Newton-Raphson مع الجاكوبي التحليلي ومحرك Fast Decoupled وفق IEEE 3002.7."
+        },
+        {
+          "line": 89,
+          "snippet": "| **IEEE 3002.7** | سريان الأحمال المستقر | Newton-Raphson مع Analytical Jacobian | 🟢 معتمد وموثق |"
+        }
+      ]
+    },
+    "README.hf.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 654,
+          "snippet": "IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, NFPA 70E."
+        }
+      ]
+    },
+    "README.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 179,
+          "snippet": "| **Power System Analysis** | Load Flow (IEEE 3002.7) · Short Circuit (IEC 60909) · Arc Flash (IEEE 1584) · Protection Coordination (IEC 60255) · Motor Starting"
+        },
+        {
+          "line": 195,
+          "snippet": "| **IEEE 3002.7** | Load flow | Newton-Raphson solver in `load_flow/load_flow.py` |"
+        },
+        {
+          "line": 463,
+          "snippet": "├── load_flow/                  # Newton-Raphson IEEE 3002.7 solver"
+        },
+        {
+          "line": 536,
+          "snippet": "IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, IEEE 1547, IEC 61850, IEC 62933, NFPA 70E, IEC 62443/NERC CIP. S"
+        }
+      ]
+    },
+    "README.staging.hf.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 65,
+          "snippet": "1. **Load Flow**: IEEE 3002.7-2018 (Newton-Raphson, WSCC 9-bus benchmark match <= 2.0%)"
+        },
+        {
+          "line": 70,
+          "snippet": "6. **Optimal Power Flow**: IEEE 3002.7-2018 / Alsac-Stott (3-bus economic dispatch merit order)"
+        }
+      ]
+    },
+    "README.staging.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 102,
+          "snippet": "- **Load Flow Analysis** — IEEE 3002.7 Newton-Raphson benchmark solvers"
+        }
+      ]
+    },
+    "agents/ahmed_etap_orchestrator.py": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 169,
+          "snippet": "\"IEEE 3002.7\","
+        }
+      ]
+    },
+    "agents/optimizers/optimization_agent.py": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 39,
+          "snippet": "self.standards = [\"IEEE 1547\", \"IEEE 519\", \"IEC 60255\", \"IEEE 3002.7\"]"
+        }
+      ]
+    },
+    "agents/predictive_agent.py": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 16,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies"
+        },
+        {
+          "line": 208,
+          "snippet": "\"IEEE 3002.7\","
+        }
+      ]
+    },
+    "agents/registry.py": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 724,
+          "snippet": "\"standard\": \"IEEE 3002.7 / IEEE 30-bus\","
+        }
+      ]
+    },
+    "api/ai_ml.py": {
+      "category": "api_surface_live",
+      "occurrences": [
+        {
+          "line": 571,
+          "snippet": "\"IEEE 3002.7\","
+        }
+      ]
+    },
+    "api/pe_stamp.py": {
+      "category": "api_surface_live",
+      "occurrences": [
+        {
+          "line": 38,
+          "snippet": "\"Calculations executed in strict conformance with IEEE Std 3002.7, \""
+        }
+      ]
+    },
+    "api/services/export_generator.py": {
+      "category": "api_surface_live",
+      "occurrences": [
+        {
+          "line": 328,
+          "snippet": "f\"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.7 / IEC 60909 / IEEE 1584\","
+        },
+        {
+          "line": 382,
+          "snippet": "f\"<b>Jurisdiction &amp; Codes:</b> IEEE 3002.7 / IEC 60909<br/>\""
+        },
+        {
+          "line": 473,
+          "snippet": "# 4. IEEE 3002.7 Bus Voltage Results Table (aggregated across all studies)"
+        },
+        {
+          "line": 475,
+          "snippet": "elements.append(Paragraph(\"2. Bus Voltage Profile &amp; Compliance (IEEE Std 3002.7-2018)\", h2_style))"
+        },
+        {
+          "line": 627,
+          "snippet": "[\"Load Flow (IEEE 3002.7)\", \"Full AC Newton-Raphson\", \"All bus voltages verified against ANSI C84.1 Range A/B limits\"],"
+        },
+        {
+          "line": 727,
+          "snippet": "(\"Regulatory Standard:\", \"IEEE Std 3002.7-2018 / IEC 60909 / IEEE 1584-2018\"),"
+        },
+        {
+          "line": 771,
+          "snippet": "ws_lf = wb.create_sheet(title=\"Load Flow (IEEE 3002.7)\")"
+        }
+      ]
+    },
+    "api/shared_handlers.py": {
+      "category": "api_surface_live",
+      "occurrences": [
+        {
+          "line": 75,
+          "snippet": "STD_IEEE_3002_7 = \"IEEE 3002.7\""
+        }
+      ]
+    },
+    "assets/banner.png.svg": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 91,
+          "snippet": "<text x=\"750\" y=\"0\" font-weight=\"600\" fill=\"#e2e8f0\">IEEE 3002.7</text>"
+        }
+      ]
+    },
+    "cad_bim/autocad/sld_translator.py": {
+      "category": "cad_bim",
+      "occurrences": [
+        {
+          "line": 60,
+          "snippet": "solver_type: str = \"Newton-Raphson (IEEE 3002.7)\","
+        }
+      ]
+    },
+    "cad_bim/cad_models.py": {
+      "category": "cad_bim",
+      "occurrences": [
+        {
+          "line": 31,
+          "snippet": "solver_type: str = Field(default=\"Newton-Raphson (IEEE 3002.7)\", description=\"Mathematical solver used for study\")"
+        }
+      ]
+    },
+    "config/voice_intents_lexicon.json": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 69,
+          "snippet": "\"description\": \"Run Newton-Raphson Load Flow (IEEE 3002.7)\""
+        }
+      ]
+    },
+    "copilot/ai/engineering_assertions.py": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 127,
+          "snippet": "# IEEE C84.1 / IEEE 399 / IEEE 3002.7 voltage limits (per-unit)"
+        }
+      ]
+    },
+    "core/prompt_registry.py": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 77,
+          "snippet": "\"You are the Load Flow Specialist for AhmedETAP. You perform Newton-Raphson power flow analysis per IEEE 3002.7.\","
+        }
+      ]
+    },
+    "docs/AR/README.ar.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 40,
+          "snippet": "| **IEEE 3002.7** | دراسات سريان الأحمال الصناعية (نيوتن-رافسون) | `load_flow/load_flow.py` | `tests/test_load_flow_deep.py` (شبكات IEEE القياسية) |"
+        }
+      ]
+    },
+    "docs/ARCHITECTURAL_CONSOLIDATION_REPORT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 123,
+          "snippet": "| `load_flow/load_flow.py` | Numerical Newton-Raphson & Fast-Decoupled solver core per IEEE 3002.7. Pure mathematical library; must remain free of HTTP or orche"
+        },
+        {
+          "line": 270,
+          "snippet": "| Load Flow Analysis | `load_flow` | `native` | `internal_python` | Yes | Yes | IEEE 3002.7 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTI"
+        },
+        {
+          "line": 275,
+          "snippet": "| Optimal Power Flow | `optimal_power_flow` | `agent` | `internal_python` | Yes | Yes | IEEE 3002.7 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **"
+        },
+        {
+          "line": 418,
+          "snippet": "14. **Optimal Power Flow Gated Pilot Suite (IEEE 3002.7 / IEEE 30-bus):**"
+        },
+        {
+          "line": 472,
+          "snippet": "- All core numerical studies (Load Flow per IEEE 3002.7, Short Circuit per IEC 60909, Arc Flash per IEEE 1584, Protection Coordination per IEC 60255) and 13 age"
+        },
+        {
+          "line": 494,
+          "snippet": "| `optimal_power_flow` | `PRODUCTION` | IEEE 3002.7 / Alsac-Stott (1974) IEEE 30-Bus (DC-OPF & AC-OPF dual solver in `engine/benchmarks/ieee_cases.py`) | 0.0001"
+        }
+      ]
+    },
+    "docs/CAPABILITY_TRUTH_MATRIX.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 60,
+          "snippet": "| `load-flow-agent` | Load Flow Agent | IEEE 3002.7 | `active` |"
+        },
+        {
+          "line": 69,
+          "snippet": "| `opf-agent` | Optimal Power Flow Agent | IEEE 3002.7 | `active` |"
+        },
+        {
+          "line": 77,
+          "snippet": "| `report-agent` | Report Generation Agent | IEEE 3002.7 | `active` |"
+        }
+      ]
+    },
+    "docs/COMPLIANCE.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 44,
+          "snippet": "| **IEEE 3002.7-2018 / IEEE 141 / IEEE 399** | AC Newton-Raphson load flow, PV/PQ/Slack buses, admittance matrix, line losses | `load_flow/load_flow.py`, `engin"
+        },
+        {
+          "line": 92,
+          "snippet": "- **Numerical Benchmarks Verified (Exact Match <= Tolerance):** 3 / 16 (IEEE 3002.7 Load Flow, IEC 60909 Short Circuit, IEEE 3002.2 / Alsac-Stott OPF)"
+        }
+      ]
+    },
+    "docs/DEVELOPMENT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 144,
+          "snippet": "Safety Note: This function implements IEEE 141 / IEEE 3002.7 standards"
+        }
+      ]
+    },
+    "docs/GLOSSARY.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 63,
+          "snippet": "#### IEEE 3002.7"
+        }
+      ]
+    },
+    "docs/IMPLEMENTATION_REPORT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 304,
+          "snippet": "| 8 | ReportGenerationAgent | IEEE 3002.7 | Phase 2 | `agents/orchestrator.py` |"
+        }
+      ]
+    },
+    "docs/PUBLIC_BETA_LAUNCH_CHECKLIST.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 27,
+          "snippet": "1. **سريان الحمل (Load Flow):** مطابقة تامة لمعيار IEEE 3002.7 (Newton-Raphson, Fast Decoupled, DC Power Flow)."
+        }
+      ]
+    },
+    "docs/QUICKSTART.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 103,
+          "snippet": "*Standards:* [IEEE 3002.7](GLOSSARY.md#ieee-30027), [IEC 60909](GLOSSARY.md#iec-60909), [IEC 60255](GLOSSARY.md#iec-60255)."
+        }
+      ]
+    },
+    "docs/STAGING_CAPACITY_AND_OPERATING_LIMITS.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 73,
+          "snippet": "| **Load Flow** (`load_flow`) | IEEE 3002.7 | 45.0 seconds | HTTP 504 Gateway Timeout |"
+        },
+        {
+          "line": 83,
+          "snippet": "| **Optimal Power Flow** (`optimal_power_flow`) | IEEE 3002.7 | 120.0 seconds | HTTP 504 Gateway Timeout |"
+        }
+      ]
+    },
+    "docs/STANDARDS_COMPLIANCE_MATRIX.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 40,
+          "snippet": "| **IEEE 3002.7** | Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems | `load_flow/load_flow.py`<br>`core/study_engine.py`<br"
+        }
+      ]
+    },
+    "docs/STATUS.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 55,
+          "snippet": "| **6. 🌐 Standards & Compliance** | 🟢 Complete | Strict adherence to IEEE 1584 / 3002.7 / 399 / 519 / 80 / 1547 and IEC 60909 / 60255 / 60364 / 62933 / 61850. Z"
+        }
+      ]
+    },
+    "docs/TRUST_CHARTER.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 28,
+          "snippet": "2. **Proven Empirical Veracity**: Every engineering claim cited in the platform is backed by deterministic automated tests against published reference benchmark"
+        },
+        {
+          "line": 73,
+          "snippet": "> *\"Calculations executed in strict conformance with IEEE Std 3002.7, IEC 60909:2016, IEEE 1584-2018, and NFPA 70E standards.\"*"
+        }
+      ]
+    },
+    "docs/TUTORIALS/01_load_flow_short_circuit_protection.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 11,
+          "snippet": "1. **Load Flow Analysis** (IEEE 3002.7 / Newton-Raphson) to establish steady-state voltage profiles and nominal currents."
+        },
+        {
+          "line": 67,
+          "snippet": "### Step 2.1: Run Steady-State Load Flow (IEEE 3002.7)"
+        }
+      ]
+    },
+    "docs/TUTORIALS/02_motor_starting_voltage_drop.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 10,
+          "snippet": "This tutorial guides engineers through evaluating the transient impact of large induction motor starting on distribution bus voltages and verifying successful m"
+        },
+        {
+          "line": 114,
+          "snippet": "### Acceptance Criteria (IEEE 399 / IEEE 3002.7):"
+        }
+      ]
+    },
+    "docs/TUTORIALS/README.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 18,
+          "snippet": "| **01** | [**Load-Flow $\\rightarrow$ Short-Circuit $\\rightarrow$ Protection Coordination**](01_load_flow_short_circuit_protection.md) | IEEE 3002.7, IEC 60909,"
+        }
+      ]
+    },
+    "docs/VALIDATION_REPORT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 44,
+          "snippet": "| **IEEE 9-Bus WSCC** | IEEE 3002.7 / Anderson & Fouad | Voltage Profile (p.u.) | Bus 5: 0.9956<br>Bus 9: 1.0324 | Bus 5: 0.9960<br>Bus 9: 1.0320 | **0.04%** | "
+        }
+      ]
+    },
+    "docs/agent-validation-checklist.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 32,
+          "snippet": "- [ ] **Standards:** Reference the relevant IEEE/IEC standard (e.g. IEEE 3002.7 for load flow)"
+        }
+      ]
+    },
+    "docs/ai-integration/P3-report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 12,
+          "snippet": "1. **القضاء التام على التراجع غير المؤصل (Ungrounded Generic Fallback):** تم استبدال البرومبت الارتجالي المقتضب (السطرين السابقين) بآلية تأصيل معمارية تستدعي ال"
+        },
+        {
+          "line": 60,
+          "snippet": "1. التحقق من تأصيل `load-flow-agent` بمعيار IEEE 3002.7 وقواعد نيوتن-رافسون وقيد منع الهلوسة."
+        }
+      ]
+    },
+    "docs/ai-integration/m6-report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 131,
+          "snippet": "- **IEEE 3002.7**: Load flow analysis, convergence tolerances, and line rating enforcement."
+        }
+      ]
+    },
+    "docs/archive/COMPLETION_REPORT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 100,
+          "snippet": "| Load Flow | `LoadFlowAgent` | IEEE 3002.7 | `agents/orchestrator.py` | 52,735 |"
+        }
+      ]
+    },
+    "docs/archive/IMPLEMENTATION_PLAN.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 13,
+          "snippet": "- **Standards Compliance**: IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80"
+        }
+      ]
+    },
+    "docs/archive/mastra_review_report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 307,
+          "snippet": "| **Load Flow** | Voltage drop & power loss calculations | IEEE 3002.7 | `loadFlowAgent` | `'load-flow-agent'` | `run_python` |"
+        }
+      ]
+    },
+    "docs/assets/banner.png.svg": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 91,
+          "snippet": "<text x=\"750\" y=\"0\" font-weight=\"600\" fill=\"#e2e8f0\">IEEE 3002.7</text>"
+        }
+      ]
+    },
+    "docs/complete_user_experience_report.json": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 65,
+          "snippet": "\"IEEE 3002.7\","
+        },
+        {
+          "line": 119,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)\","
+        },
+        {
+          "line": 156,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 / Alsac-Stott\","
+        },
+        {
+          "line": 314,
+          "snippet": "\"IEEE 3002.7\","
+        },
+        {
+          "line": 368,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)\","
+        },
+        {
+          "line": 405,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 / Alsac-Stott\","
+        }
+      ]
+    },
+    "docs/complete_user_experience_report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 32,
+          "snippet": "| - سريان الحمل (Load Flow) | IEEE 3002.7 (Newton-Raphson) | تقارب الجهد والفقد<br>`Benchmark match (err: 1.363%)` | PASS | PASS | **PASS** |"
+        },
+        {
+          "line": 37,
+          "snippet": "| - السريان الأمثل (OPF) | IEEE 3002.7 (Loss Minimization) | التحسين الاقتصادي<br>`Benchmark match (err: 0.0%)` | PASS | PASS | **PASS** |"
+        }
+      ]
+    },
+    "docs/engineering_capabilities_matrix.json": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 138,
+          "snippet": "\"standards_scope\": \"IEEE 3002.7-2018 (AC/DC Newton-Raphson, Fast Decoupled, DC Power Flow)\","
+        },
+        {
+          "line": 139,
+          "snippet": "\"compliance_label\": \"IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)\","
+        },
+        {
+          "line": 172,
+          "snippet": "\"numerical_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 376,
+          "snippet": "\"standards_scope\": \"IEEE 3002.7 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)\","
+        },
+        {
+          "line": 377,
+          "snippet": "\"compliance_label\": \"IEEE 3002.7-2018 / Alsac-Stott\","
+        }
+      ]
+    },
+    "docs/engineering_capabilities_matrix_report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 55,
+          "snippet": "| 1 | `load_flow` | `production_study` | IEEE 3002.7-2018 (AC/DC Newton-Raph (IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)) | `REFERENCE_BENCHMARK_MATCH` | **PA"
+        },
+        {
+          "line": 60,
+          "snippet": "| 6 | `optimal_power_flow` | `production_study` | IEEE 3002.7 & Alsac-Stott IEEE 30-b (IEEE 3002.7-2018 / Alsac-Stott) | `REFERENCE_BENCHMARK_MATCH` | **PASS** "
+        }
+      ]
+    },
+    "docs/index.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 128,
+          "snippet": "| ⚡ **Load Flow** | IEEE 3002.7 | Newton-Raphson Solver |"
+        },
+        {
+          "line": 368,
+          "snippet": "ORCH --> LF([⚡ Load Flow\\nIEEE 3002.7])"
+        },
+        {
+          "line": 393,
+          "snippet": "| ⚡ **Load Flow Agent** | IEEE 3002.7 | Newton-Raphson + voltage profiles |"
+        }
+      ]
+    },
+    "docs/release/controlled_limited_beta_release_acceptance_report.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 131,
+          "snippet": "| `load_flow` | IEEE 3002.7 (Newton-Raphson) | **PASS** | Converged in 4 iterations; max mismatch $1.199 \\times 10^{-5}$ |"
+        }
+      ]
+    },
+    "docs/runbooks/RUNBOOK_01_LOAD_FLOW.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "# RUNBOOK 01 — Load Flow Study (IEEE 3002.7)"
+        },
+        {
+          "line": 3,
+          "snippet": "**Standard:** IEEE Std 3002.7 (Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems)"
+        }
+      ]
+    },
+    "docs/standards_claims_audit_result.json": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 567,
+          "snippet": "\"expected_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 578,
+          "snippet": "\"standard_name\": \"IEEE 3002.7\","
+        },
+        {
+          "line": 613,
+          "snippet": "\"notes\": \"IEEE 3002.7-2018 Newton-Raphson load flow benchmark\","
+        },
+        {
+          "line": 640,
+          "snippet": "\"expected_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        }
+      ]
+    },
+    "docs/status/PHASE_B_REPORT.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 105,
+          "snippet": "IEEE 3002.7          | 4        | 11       | [PASS] VERIFIED"
+        }
+      ]
+    },
+    "docs/validation/load_flow_validation.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "# IEEE 3002.7 Load Flow Validation Report"
+        },
+        {
+          "line": 5,
+          "snippet": "- **Standard**: IEEE 3002.7-2018 (*Recommended Practice for Conducting Load Flow Studies*)"
+        }
+      ]
+    },
+    "docs/validation/motor_starting_validation.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 6,
+          "snippet": "- **Clauses & References**: Chapter 9 Section 9.3 & 9.4 (Dynamic induction motor models & network voltage drop equations), Chapter 10 Section 10.4 Table 10-1 (R"
+        },
+        {
+          "line": 65,
+          "snippet": "4. **IEEE Std 3002.7-2018 Clause 7.2**: Recommended practice for motor dynamic starting voltage profile assessment and inrush calculation."
+        }
+      ]
+    },
+    "docs/validation/optimal_power_flow_validation.md": {
+      "category": "docs_and_readme",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "# IEEE 3002.7 & IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report"
+        },
+        {
+          "line": 5,
+          "snippet": "- **Standard**: IEEE 3002.7-2018 (*IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*) & Canonical IEEE 30-"
+        },
+        {
+          "line": 79,
+          "snippet": "3. **IEEE Std 3002.7-2018**: *IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*, Clause 5.4 & Clause 6.3 ("
+        },
+        {
+          "line": 130,
+          "snippet": "| **IEEE 30-Bus DC-OPF Operating Cost** | $\\$3,486.00/\\text{hr}$ | $\\$3,486.00/\\text{hr}$ | $0.0000\\%$ | $\\pm 0.5\\%$ | Alsac & Stott (1974) Table I/II & IEEE 30"
+        },
+        {
+          "line": 131,
+          "snippet": "| **IEEE 30-Bus DC-OPF Active Generation** | $189.20\\text{ MW}$ | $189.20\\text{ MW}$ | $0.0000\\%$ | $\\pm 0.01\\%$ | Alsac & Stott (1974) Table I & IEEE 3002.7 Cl"
+        },
+        {
+          "line": 150,
+          "snippet": "- `standards_scope = \"IEEE 3002.7 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)\"`"
+        },
+        {
+          "line": 182,
+          "snippet": "\"standard\": \"IEEE 3002.7 / IEEE 30-bus\","
+        },
+        {
+          "line": 225,
+          "snippet": "- **Review Scope:** IEEE 3002.7-2018 Clause 5.4 & 6.3, Alsac & Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood & Wollenberg (1996) PTDF sensit"
+        },
+        {
+          "line": 231,
+          "snippet": "| 1 | IEEE 30-Bus DC-OPF Merit-Order Operating Cost ($\\$3,486.00/\\text{hr}$) | Alsac & Stott (1974) Table I/II & IEEE 3002.7 Cl 5.4 | **PASS** |"
+        },
+        {
+          "line": 232,
+          "snippet": "| 2 | IEEE 30-Bus DC-OPF Active Load Conservation ($189.20\\text{ MW}$) | Alsac & Stott (1974) Table I & IEEE 3002.7 Cl 5.4 | **PASS** |"
+        }
+      ]
+    },
+    "engine/benchmarks/ieee_cases.py": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1012,
+          "snippet": "Published Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 3002.7."
+        },
+        {
+          "line": 1101,
+          "snippet": "# Subcase 3a: Alsac & Stott (1974) IEEE Trans. PAS-93(3) pp. 745-751 Table I & Table II & IEEE Std 3002.7-2018 Clause 5.4"
+        },
+        {
+          "line": 1153,
+          "snippet": "\"IEEE Std 3002.7-2018 Clause 5.4 & Clause 6.3 (Recommended Practice for Power Flow & OPF Studies)\","
+        },
+        {
+          "line": 1157,
+          "snippet": "\"source\": \"Alsac & Stott (1974) IEEE Trans. PAS-93(3) Table I/II & IEEE 3002.7 Clause 5.4\","
+        },
+        {
+          "line": 1202,
+          "snippet": "\"standard\": \"IEEE 3002.7 / Alsac & Stott (1974) IEEE 30-Bus\","
+        },
+        {
+          "line": 1330,
+          "snippet": "\"IEEE Std 3002.7-2018 Clause 7.2 (Motor Dynamic Starting Voltage Profile & Inrush Assessment)\","
+        },
+        {
+          "line": 1348,
+          "snippet": "\"source\": \"IEEE Std 399-1997 Chapter 10 Section 10.4 Table 10-1 & IEEE 3002.7 Cl 7.2\","
+        }
+      ]
+    },
+    "hf-space/README.md": {
+      "category": "hf_space_landing",
+      "occurrences": [
+        {
+          "line": 633,
+          "snippet": "IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, NFPA 70E."
+        }
+      ]
+    },
+    "hf-space/app.py": {
+      "category": "hf_space_landing",
+      "occurrences": [
+        {
+          "line": 253,
+          "snippet": "\"Covers Load Flow (IEEE 3002.7), Short Circuit (IEC 60909), Arc Flash (IEEE 1584), \""
+        },
+        {
+          "line": 922,
+          "snippet": "<span class=\"badge\">IEEE 3002.7</span>"
+        }
+      ]
+    },
+    "integrations/langfuse_evals.py": {
+      "category": "integrations",
+      "occurrences": [
+        {
+          "line": 185,
+          "snippet": "(r\"IEEE\\s*3002\\.7\", \"IEEE 3002.7 (load flow)\"),"
+        }
+      ]
+    },
+    "prompts/README.md": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 13,
+          "snippet": "**Good:** `\"Load flow analysis for electrical power systems. Use when the user requests voltage magnitudes, branch flows, convergence analysis, or IEEE 3002.7 c"
+        },
+        {
+          "line": 25,
+          "snippet": "**Good:** `Flag any bus voltage outside the range [0.95, 1.05] pu as a violation. The range follows IEEE 3002.7 recommended practice for industrial power system"
+        }
+      ]
+    },
+    "prompts/etap_execution_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 21,
+          "snippet": "- Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.7)"
+        }
+      ]
+    },
+    "prompts/load_flow_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 9,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Load-Flow Studies and Analysis of"
+        }
+      ]
+    },
+    "prompts/opf_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 9,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies"
+        }
+      ]
+    },
+    "prompts/optimization_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 11,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies"
+        }
+      ]
+    },
+    "prompts/power_system_coordinator_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 15,
+          "snippet": "| load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.7     |"
+        }
+      ]
+    },
+    "prompts/predictive_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 26,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)"
+        }
+      ]
+    },
+    "prompts/report_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 22,
+          "snippet": "1. LOAD FLOW STUDY REPORT (IEEE 3002.7 format):"
+        }
+      ]
+    },
+    "prompts/validation_agent.prompt.yaml": {
+      "category": "agents_prompts",
+      "occurrences": [
+        {
+          "line": 29,
+          "snippet": "LOAD FLOW (IEEE 3002.7):"
+        }
+      ]
+    },
+    "scripts/claims_audit.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 6,
+          "snippet": "(e.g., IEEE 1584, IEC 60909, IEEE 3002.7, IEC 60255, IEEE 519, IEEE 399,"
+        },
+        {
+          "line": 66,
+          "snippet": "\"expected_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 72,
+          "snippet": "\"IEEE 3002.7\": {"
+        },
+        {
+          "line": 75,
+          "snippet": "\"description\": \"IEEE 3002.7-2018 Newton-Raphson load flow benchmark\","
+        },
+        {
+          "line": 77,
+          "snippet": "\"expected_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        }
+      ]
+    },
+    "scripts/run_engineering_scenarios.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 10,
+          "snippet": "- Load Flow (IEEE 3002.7)"
+        },
+        {
+          "line": 15,
+          "snippet": "- Optimal Power Flow (IEEE 3002.7 / Alsac-Stott)"
+        }
+      ]
+    },
+    "scripts/run_ieee_benchmarks.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 76,
+          "snippet": "\"standard\": \"IEEE 3002.7 / Anderson & Fouad\","
+        },
+        {
+          "line": 201,
+          "snippet": "\"standard\": \"IEEE 3002.7 / Alsac & Stott (1974)\","
+        }
+      ]
+    },
+    "scripts/run_live_beta_customer_journey.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 427,
+          "snippet": "\"Explain the theoretical and computational differences between IEEE 3002.7 Newton-Raphson \""
+        }
+      ]
+    },
+    "scripts/test_all_engineering_capabilities.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 95,
+          "snippet": "# Canonical IEEE 9-Bus WSCC Benchmark System (Anderson & Fouad / IEEE 3002.7)"
+        },
+        {
+          "line": 755,
+          "snippet": "\"numerical_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 793,
+          "snippet": "\"numerical_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 1396,
+          "snippet": "if max_err > 2.0:  # 2.0% tolerance against textbook WSCC 9-bus benchmark per IEEE 3002.7"
+        },
+        {
+          "line": 1403,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)\","
+        },
+        {
+          "line": 1568,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 / Alsac-Stott\","
+        },
+        {
+          "line": 1580,
+          "snippet": "\"compliance\": \"IEEE 3002.7-2018 / Alsac-Stott\","
+        }
+      ]
+    },
+    "scripts/test_complete_user_experience.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 523,
+          "snippet": "(\"load_flow\", \"Newton-Raphson Load Flow (IEEE 3002.7)\"),"
+        },
+        {
+          "line": 1301,
+          "snippet": "(\"load_flow\", \"سريان الحمل (Load Flow)\", \"IEEE 3002.7 (Newton-Raphson)\", \"تقارب الجهد والفقد\"),"
+        },
+        {
+          "line": 1306,
+          "snippet": "(\"optimal_power_flow\", \"السريان الأمثل (OPF)\", \"IEEE 3002.7 (Loss Minimization)\", \"التحسين الاقتصادي\"),"
+        }
+      ]
+    },
+    "scripts/validate_prompts.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 49,
+          "snippet": "\"IEEE 3002.7\","
+        }
+      ]
+    },
+    "scripts/verify_staging_readiness.py": {
+      "category": "scripts",
+      "occurrences": [
+        {
+          "line": 311,
+          "snippet": "\"standard\": \"IEEE 3002.7\","
+        }
+      ]
+    },
+    "skills/ahmed-etap/REFERENCE.md": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 10,
+          "snippet": "standards: [\"IEEE 3002.7\", \"IEC 60909\", ...],"
+        }
+      ]
+    },
+    "tests/selenium/test_ui_interactive.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 153,
+          "snippet": "\"\"\"Verify the standards badges (IEEE 3002.7, IEC 60909, etc.) are displayed.\"\"\""
+        },
+        {
+          "line": 163,
+          "snippet": "expected_standards = [\"IEEE 3002.7\", \"IEC 60909\", \"IEEE 1584\"]"
+        }
+      ]
+    },
+    "tests/test_a05_engineering_assertions_metric.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 59,
+          "snippet": "\"standards_referenced\": [\"IEEE 3002.7\"],"
+        },
+        {
+          "line": 103,
+          "snippet": "\"standards_referenced\": [\"IEEE 3002.7\"],"
+        }
+      ]
+    },
+    "tests/test_ahmed_etap_skill.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 187,
+          "snippet": "assert \"IEEE 3002.7\" in ctx.standards"
+        }
+      ]
+    },
+    "tests/test_canonical_execution.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 1556,
+          "snippet": "standards_scope=\"IEEE 3002.7\","
+        },
+        {
+          "line": 1588,
+          "snippet": "standards_scope=\"IEEE 3002.7-2018\","
+        }
+      ]
+    },
+    "tests/test_certified_reports_and_pe_stamp.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 6,
+          "snippet": "2. Certified IEEE Std 3002.7, IEC 60909, and IEEE 1584 PDF report generation."
+        },
+        {
+          "line": 41,
+          "snippet": "# Mock Study Data matching IEEE 3002.7 / IEC 60909 / IEEE 1584"
+        },
+        {
+          "line": 121,
+          "snippet": "assert \"IEEE Std 3002.7\" in stamp.standards_statement"
+        },
+        {
+          "line": 198,
+          "snippet": "assert \"Load Flow (IEEE 3002.7)\" in sheet_names"
+        },
+        {
+          "line": 212,
+          "snippet": "lf_ws = wb[\"Load Flow (IEEE 3002.7)\"]"
+        },
+        {
+          "line": 299,
+          "snippet": "assert \"Load Flow (IEEE 3002.7)\" in wb.sheetnames"
+        }
+      ]
+    },
+    "tests/test_claims_audit_execution_based.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 43,
+          "snippet": "\"numerical_reference\": \"IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)\","
+        },
+        {
+          "line": 226,
+          "snippet": "assert summary.numerical_benchmarks_verified_count == 3  # IEEE 3002, IEEE 3002.7, IEC 60909"
+        }
+      ]
+    },
+    "tests/test_defect6_sandbox_remediation.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 135,
+          "snippet": "response_text=\"Standard: IEEE 3002.7. Voltage drop calculation: 2.1 %\","
+        },
+        {
+          "line": 144,
+          "snippet": "response_text=\"Standard: IEEE 3002.7. Voltage drop calculation: 2.1 %\","
+        }
+      ]
+    },
+    "tests/test_engineering_validation_rejection_fixtures.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 58,
+          "snippet": "assert res[\"compliance\"] == \"IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)\""
+        }
+      ]
+    },
+    "tests/test_guards.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 525,
+          "snippet": "\"\"\"Check if voltage is within IEEE 3002.7 limits (0.95-1.05 pu).\"\"\""
+        }
+      ]
+    },
+    "tests/test_langfuse_integration.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 69,
+          "snippet": "assert \"IEEE 3002.7\" in prompt  # safety-critical standard"
+        },
+        {
+          "line": 132,
+          "snippet": "assert \"IEEE 3002.7\" in prompt"
+        }
+      ]
+    },
+    "tests/test_load_flow_deep.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 130,
+          "snippet": "# Jacobian dimension must strictly equal 6x6 per IEEE 3002.7 standard Newton-Raphson formulation"
+        }
+      ]
+    },
+    "tests/test_phase_a_rag_and_schema.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 30,
+          "snippet": "(\"What is the Newton-Raphson voltage convergence tolerance in IEEE 3002.7?\", \"IEEE 3002.7\"),"
+        },
+        {
+          "line": 31,
+          "snippet": "(\"Evaluate line loading limits and reactive power losses in load flow.\", \"IEEE 3002.7\"),"
+        },
+        {
+          "line": 46,
+          "snippet": "(\"دراسة سريان الأحمال وتحديد هبوط الجهد وفق معيار IEEE 3002.7.\", \"IEEE 3002.7\"),"
+        },
+        {
+          "line": 47,
+          "snippet": "(\"تقييم تجاوزات سعة الخطوط الكهربائية والقدرة غير الفعالة.\", \"IEEE 3002.7\"),"
+        },
+        {
+          "line": 147,
+          "snippet": "\"IEEE 3002.7 Recommended Practice for Conducting Load-Flow Studies in Industrial and Commercial Power Systems. \""
+        },
+        {
+          "line": 149,
+          "snippet": "\"معيار IEEE 3002.7 لدراسات سريان الأحمال وتوزيع القدرة وهبوط الجهد والتحكم في القدرة غير الفعالة.\","
+        },
+        {
+          "line": 150,
+          "snippet": "\"IEEE 3002.7\","
+        }
+      ]
+    },
+    "tests/test_regression_fixes.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 286,
+          "snippet": "expected = {\"IEEE 3002.7\", \"IEC 60909\", \"IEEE 1584\", \"IEC 60255\", \"IEEE 519\"}"
+        }
+      ]
+    },
+    "tests/test_remediation_regressions.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 430,
+          "snippet": "assert \"Load Flow (IEEE 3002.7)\" in wb.sheetnames"
+        },
+        {
+          "line": 433,
+          "snippet": "lf_names = [row[0] for row in wb[\"Load Flow (IEEE 3002.7)\"].iter_rows(min_row=2, values_only=True)]"
+        }
+      ]
+    },
+    "tests/test_standards_compliance_audit.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 8,
+          "snippet": "- IEEE 3002 / IEEE 3002.7: Recommended practice for load flow & voltage limits"
+        },
+        {
+          "line": 119,
+          "snippet": "\"\"\"Empirical verification of IEEE 3002 / IEEE 3002.7 load flow standards.\"\"\""
+        },
+        {
+          "line": 122,
+          "snippet": "# Per IEEE 3002.7 Section 6.2, steady-state bus voltage tolerance is nominal ±5% (0.95 - 1.05 pu)"
+        }
+      ]
+    },
+    "tests/test_study_executor_deep.py": {
+      "category": "tests_contract_pins",
+      "occurrences": [
+        {
+          "line": 291,
+          "snippet": "# IEEE 3002.7 & ANSI C84.1: Bus voltage magnitudes must lie in 0.90 - 1.10 pu range"
+        },
+        {
+          "line": 295,
+          "snippet": "assert 0.90 <= vmag <= 1.10, f\"Bus {bus_id} voltage {vmag} outside IEEE 3002.7 limits\""
+        }
+      ]
+    },
+    "testsprite_tests/conftest.py": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 29,
+          "snippet": "# Validated IEEE 3-bus test system fixture (IEEE 3002.7 / IEC 60909)"
+        }
+      ]
+    },
+    "ui-dist/assets/CadStudio-D0BqHAjJ.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "import{r as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{i as t,r as n}from\"./animation-vendor-D4Wte9NZ.js\";import{Cn as r,Fn as ee,J as i,Jt as a,Kt as o,Ln a"
+        }
+      ]
+    },
+    "ui-dist/assets/ChatWorkspace-MAhT29QF.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 2,
+          "snippet": "import{r as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{$ as t,$n as n,$t as r,A as i,Bt as a,Cn as o,D as s,Dt as c,Et as l,F as u,Fn as d,Ft as f,H as p,Hn "
+        }
+      ]
+    },
+    "ui-dist/assets/DataExport-DF0SD8i1.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "import{r as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{i as t,r as n,t as r}from\"./animation-vendor-D4Wte9NZ.js\";import{Fn as i,Qt as a,fn as o,gn as s,jn as"
+        }
+      ]
+    },
+    "ui-dist/assets/Login-DSA0RAtY.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 8,
+          "snippet": "`})]}),(0,x.jsxs)(`div`,{className:`absolute bottom-6 left-6 z-30 font-mono text-[9px] tracking-wider text-slate-500/80 bg-slate-950/40 px-3 py-1.5 rounded bord"
+        }
+      ]
+    },
+    "ui-dist/assets/ResultsCharts-D-IWVVQW.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "import{n as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{cr as t,k as n,lr as r,tt as i,z as a}from\"./react-vendor-DrusPI_r.js\";import{a as o,c as s,d as c,f a"
+        }
+      ]
+    },
+    "ui-dist/assets/Settings-Bafwwka8.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 972,
+          "snippet": "- Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.7)"
+        },
+        {
+          "line": 1337,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Load-Flow Studies and Analysis of"
+        },
+        {
+          "line": 1501,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies"
+        },
+        {
+          "line": 1594,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies"
+        },
+        {
+          "line": 1639,
+          "snippet": "| load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.7     |"
+        },
+        {
+          "line": 1764,
+          "snippet": "- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)"
+        },
+        {
+          "line": 2170,
+          "snippet": "1. LOAD FLOW STUDY REPORT (IEEE 3002.7 format):"
+        },
+        {
+          "line": 2569,
+          "snippet": "LOAD FLOW (IEEE 3002.7):"
+        }
+      ]
+    },
+    "ui-dist/assets/chatStore-eebv08Lj.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 6,
+          "snippet": "`;o+=`- **Date**: ${a}\\n`,o+=`- **Session ID**: \\`${n}\\`\\n`,o+=`- **Project ID**: \\`${r||`UNASSIGNED`}\\`\\n`,o+=`- **Completed Studies**: ${i.length}\\n`,o+=`- **"
+        }
+      ]
+    },
+    "ui-dist/assets/index-CK8if1SQ.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 216,
+          "snippet": "1. **Load Flow** — Newton-Raphson power flow analysis (IEEE 3002.7)"
+        },
+        {
+          "line": 242,
+          "snippet": "1. **تدفق الحمل** — تحليل تدفق القدرة بطريقة نيوتن-رافسون (IEEE 3002.7)"
+        },
+        {
+          "line": 266,
+          "snippet": "- استخدم صفحة المشاريع لتنظيم الدراسات حسب المشروع`},tags:[`studies`,`overview`,`all`,`دراسات`,`نظرة عامة`],navigateTo:`/studies`,relatedTopics:[`studies.load-f"
+        },
+        {
+          "line": 1940,
+          "snippet": "`).map(e=>(0,B.jsx)(Gi,{line:e},`line-${e.length}-${e.substring(0,16)}`))})}),(0,B.jsx)(`div`,{className:`px-5 pb-4 space-y-2`,children:e.navigateTo&&(0,B.jsxs)"
+        }
+      ]
+    },
+    "ui-dist/assets/lib-xRwVdXHs.js": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1,
+          "snippet": "import{r as e}from\"./rolldown-runtime-XKyaHtl9.js\";import{i as t,r as n}from\"./animation-vendor-D4Wte9NZ.js\";import{C as r,S as i,T as a,_ as o,a as s,b as c,c "
+        }
+      ]
+    },
+    "ui/src/__tests__/c03-sse-heartbeat.test.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 15,
+          "snippet": "controller.enqueue(encoder.encode(\": ping\\n\\nevent: token\\ndata: {\\\"delta\\\":\\\"3002.7\\\"}\\n\\n\"));"
+        },
+        {
+          "line": 49,
+          "snippet": "expect(chunks.join(\"\")).toBe(\"IEEE 3002.7\");"
+        }
+      ]
+    },
+    "ui/src/__tests__/chat-first-ux/inline-timeline-and-grid.test.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 77,
+          "snippet": "standard: \"IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/__tests__/chat-first-ux/result-no-auto-open.test.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 8,
+          "snippet": "summary: { study_type: \"load_flow\", standard: \"IEEE 3002.7\", converged: true },"
+        },
+        {
+          "line": 67,
+          "snippet": "summary: { study_type: \"load_flow\", standard: \"IEEE 3002.7\", converged: true },"
+        }
+      ]
+    },
+    "ui/src/__tests__/chat-first-ux/standard-consistency.test.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 39,
+          "snippet": "it(\"shows IEEE 3002.7 (never [IEC 60909 / IEEE 1584]) in ResultViewer header for load_flow\", () => {"
+        },
+        {
+          "line": 44,
+          "snippet": "summary: { study_type: \"load_flow\", standard: \"IEEE 3002.7\", converged: true },"
+        },
+        {
+          "line": 55,
+          "snippet": "expect(cardBanner.textContent).toContain(\"IEEE 3002.7\");"
+        },
+        {
+          "line": 58,
+          "snippet": "expect(dialog.textContent).toContain(\"IEEE 3002.7\");"
+        }
+      ]
+    },
+    "ui/src/__tests__/p9/import-export-chat.test.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 93,
+          "snippet": "expect(screen.getByText(/IEEE 3002.7 • Verifiable via claims_audit/i)).toBeInTheDocument();"
+        }
+      ]
+    },
+    "ui/src/app/ChatWorkspace.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 587,
+          "snippet": "IEC 60909 / IEEE 1584 / IEEE 3002.7"
+        }
+      ]
+    },
+    "ui/src/components/chat/MessageInput.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 41,
+          "snippet": "{ cmd: \"/flow F-07\", label: \"/flow <feeder>\", desc: \"Run Newton-Raphson Load Flow (IEEE 3002.7)\" },"
+        }
+      ]
+    },
+    "ui/src/components/chat/MessageList.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 111,
+          "snippet": "prompt: \"تحقق من نسبة تحميل المحولات وهبوط الجهد المسموح به وفق IEEE 3002.7\","
+        },
+        {
+          "line": 112,
+          "snippet": "tag: \"IEEE 3002.7\","
+        },
+        {
+          "line": 553,
+          "snippet": "subtitle: \"تحليل سريان القدرة ومستويات الجهد وفق IEEE 3002.7\","
+        },
+        {
+          "line": 554,
+          "snippet": "prompt: \"شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.7\","
+        },
+        {
+          "line": 556,
+          "snippet": "tag: \"IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/components/chat/ParametersDrawer.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 330,
+          "snippet": "<div>STANDARD: IEEE 3002.7 (Industrial Power Systems Load Flow)</div>"
+        }
+      ]
+    },
+    "ui/src/components/chat/QuickActionsBar.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 34,
+          "snippet": "command: \"شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/components/command/search-index-data.json": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 106,
+          "snippet": "\"en\": \"Newton-Raphson power flow analysis per IEEE 3002.7\","
+        },
+        {
+          "line": 107,
+          "snippet": "\"ar\": \"تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.7\""
+        }
+      ]
+    },
+    "ui/src/components/settings/__tests__/AgentsSkillsPromptsPanel.test.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 40,
+          "snippet": "standard: \"IEEE 3002.7\","
+        },
+        {
+          "line": 211,
+          "snippet": "expect(screen.getByText(/IEEE 3002.7/)).toBeTruthy();"
+        }
+      ]
+    },
+    "ui/src/components/viewer/ResultViewer.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 805,
+          "snippet": "diffSummary: \"Base voltage tuned to 1.01 pu, branch impedance verified via IEEE 3002.7.\","
+        }
+      ]
+    },
+    "ui/src/components/viewer/payload.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 13,
+          "snippet": "load_flow: \"IEEE 3002.7\","
+        },
+        {
+          "line": 14,
+          "snippet": "loadflow: \"IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/help/helpTopics.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 321,
+          "snippet": "1. **Load Flow** — Newton-Raphson power flow analysis (IEEE 3002.7)"
+        },
+        {
+          "line": 348,
+          "snippet": "1. **تدفق الحمل** — تحليل تدفق القدرة بطريقة نيوتن-رافسون (IEEE 3002.7)"
+        },
+        {
+          "line": 383,
+          "snippet": "en: \"Newton-Raphson power flow analysis per IEEE 3002.7\","
+        },
+        {
+          "line": 384,
+          "snippet": "ar: \"تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/lib/canonical-system.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 3,
+          "snippet": "* Conforming to IEEE 3002.7 & canonical test fixtures."
+        }
+      ]
+    },
+    "ui/src/lib/voiceLexicon.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 95,
+          "snippet": "\"description\": \"Run Newton-Raphson Load Flow (IEEE 3002.7)\","
+        }
+      ]
+    },
+    "ui/src/locales/ar.json": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 486,
+          "snippet": "\"loadFlow\": \"شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.7\","
+        },
+        {
+          "line": 532,
+          "snippet": "\"status\": \"المعايير القياسية IEC 60364 و IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/locales/en.json": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 486,
+          "snippet": "\"loadFlow\": \"Run Load Flow analysis on current network per IEEE 3002.7\","
+        },
+        {
+          "line": 532,
+          "snippet": "\"status\": \"Standard IEC 60364 & IEEE 3002.7\","
+        }
+      ]
+    },
+    "ui/src/pages/CadStudio.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 321,
+          "snippet": "{t(\"cadStudio.status\", \"Standard IEC 60364 & IEEE 3002.7\")}"
+        }
+      ]
+    },
+    "ui/src/pages/DataExport.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 33,
+          "snippet": "desc: \"Multi-sheet workbook (IEEE 3002.7 & IEC 60909) for analysis\","
+        }
+      ]
+    },
+    "ui/src/pages/Login.tsx": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 338,
+          "snippet": "{[\"IEEE 3002.7\", \"IEC 60909\", \"IEEE 1584\", \"IEC 60255\", \"IEEE 519\"].map((s, i) => ("
+        }
+      ]
+    },
+    "ui/src/store/chatStore.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 1295,
+          "snippet": "md += `- **Standards**: IEC 60909 / IEEE 1584 / IEEE 3002.7 / IEC 60255\\n\\n`;"
+        }
+      ]
+    },
+    "ui/tests/chat-first-rtl.spec.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 49,
+          "snippet": "standard: \"IEEE 3002.7\","
+        },
+        {
+          "line": 991,
+          "snippet": "expect(await dialog.textContent()).toContain(\"IEEE 3002.7\");"
+        }
+      ]
+    },
+    "ui/tests/customer-journey.spec.ts": {
+      "category": "other",
+      "occurrences": [
+        {
+          "line": 393,
+          "snippet": "// Documented benchmark fixture (IEEE 9-bus WSCC / IEEE 3002.7) defines [0.95, 1.05] pu operating bounds"
+        }
+      ]
+    }
+  }
+}
