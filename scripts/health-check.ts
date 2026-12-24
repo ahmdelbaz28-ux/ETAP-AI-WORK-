@@ -164,6 +164,26 @@ async function httpPost(path: string, config: HealthCheckConfig, payload: unknow
 }
 
 // ---------------------------------------------------------------------------
+// Authenticated metrics helper
+// ---------------------------------------------------------------------------
+
+/**
+ * GET /metrics WITH the runner API key.
+ *
+ * ROOT-CAUSE FIX 2026-12-24 (Operational Health Checks failure 2026-12-23):
+ * the platform's global auth gate protects /metrics, so every unauthenticated
+ * call returned 401. The previous code called /metrics without credentials,
+ * which (a) turned the daily "Metrics endpoint accessible" check into a warn
+ * and failed the CI job (ciMode + warn = exit 1), and (b) made all downstream
+ * metrics-derived checks parse 401 error bodies as if they were real metrics,
+ * silently reporting zero errors / zero latency (false passes).
+ * This helper is the single authenticated entry point for /metrics data.
+ */
+async function fetchMetrics(config: HealthCheckConfig): Promise<ApiResponse> {
+  return httpGet('/metrics', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
+}
+
+// ---------------------------------------------------------------------------
 // Daily checks
 // ---------------------------------------------------------------------------
 
@@ -186,17 +206,23 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
   }
 
   // 2. Review /metrics for API request counts
+  // AUTH FIX 2026-12-24: /metrics sits behind the platform's global auth gate,
+  // so the check MUST present the runner API key. An unauthenticated call
+  // always yields 401 (warn -> CI exit 1) — the 2026-12-23 failure root cause.
   {
-    const res = await httpGet('/metrics', config);
-    const isMetricsOk = res.ok && (res.body?.metrics?.api || res.body?.uptime_seconds !== undefined || res.status === 200);
+    const res = await fetchMetrics(config);
+    const requestsTotal = Number(res.body?.requests_total ?? NaN);
+    const isMetricsOk = res.ok && res.status === 200 && Number.isFinite(requestsTotal);
     const status: CheckResult['status'] = isMetricsOk ? 'pass' : 'warn';
     results.push({
       name: 'Metrics endpoint accessible',
       category: 'daily',
       status,
-      message: status === 'pass' ? `Metrics accessible (${res.latencyMs}ms)` : `Metrics endpoint issue: ${describeHttpError(res)}`,
+      message: status === 'pass'
+        ? `Metrics accessible — ${requestsTotal} requests recorded (${res.latencyMs}ms)`
+        : `Metrics endpoint issue: ${describeHttpError(res)}`,
       latencyMs: res.latencyMs,
-      details: { statusCode: res.status, hasApiMetrics: !!res.body?.metrics?.api },
+      details: { statusCode: res.status, requestsTotal },
     });
   }
 
@@ -281,17 +307,24 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
   }
 
   // 7. Check for any SEV incidents (check if metrics show errors)
+  // SCHEMA FIX 2026-12-24: read the REAL /metrics fields (requests_failed),
+  // not the phantom metrics.api.errors path that silently read 0 from 401
+  // bodies and produced false passes.
   {
-    const res = await httpGet('/metrics', config);
-    const errors = res.body?.metrics?.api?.errors || 0;
-    const status: CheckResult['status'] = errors === 0 ? 'pass' : errors < 5 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
+    const res = await fetchMetrics(config);
+    const errors = Number(res.body?.requests_failed ?? 0);
+    const status: CheckResult['status'] = !res.ok || res.status !== 200
+      ? 'warn'
+      : errors === 0 ? 'pass' : errors < 5 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
     results.push({
       name: 'Error count check',
       category: 'daily',
       status,
-      message: status === 'pass' ? 'No errors in metrics' : `${errors} errors detected in metrics`,
+      message: !res.ok || res.status !== 200
+        ? `Metrics unreadable (${describeHttpError(res)}) — treated as warn, not a silent pass`
+        : status === 'pass' ? 'No failed requests recorded' : `${errors} failed requests detected`,
       latencyMs: res.latencyMs,
-      details: { errorCount: errors },
+      details: { statusCode: res.status, errorCount: errors },
     });
   }
 
@@ -306,52 +339,66 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
   const results: CheckResult[] = [];
 
   // 1. Review API latency trends (p95 from metrics)
+  // SCHEMA FIX 2026-12-24: the real /metrics payload exposes
+  // avg_execution_time_ms — the phantom metrics.providers[] path never
+  // existed and always evaluated to a silent 0ms pass.
   {
-    const res = await httpGet('/metrics', config);
-    const providerMetrics = res.body?.metrics?.providers || [];
-    const avgLatencies = providerMetrics.map((p: any) => p.avgLatencyMs).filter((v: any) => v > 0);
-    const avgLatency = avgLatencies.length > 0 ? Math.round(avgLatencies.reduce((a: number, b: number) => a + b, 0) / avgLatencies.length) : 0;
-    const status: CheckResult['status'] = avgLatency < 2000 ? 'pass' : avgLatency < 5000 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
+    const res = await fetchMetrics(config);
+    const metricsReadable = res.ok && res.status === 200;
+    const avgLatency = metricsReadable ? Math.round(Number(res.body?.avg_execution_time_ms ?? 0)) : 0;
+    const status: CheckResult['status'] = !metricsReadable ? 'warn' : avgLatency < 2000 ? 'pass' : avgLatency < 5000 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
     results.push({
-      name: 'API latency trend (providers avg)',
+      name: 'API latency trend (avg execution)',
       category: 'weekly',
       status,
-      message: `Average provider latency: ${avgLatency}ms`,
+      message: !metricsReadable
+        ? `Metrics unreadable (${describeHttpError(res)}) — treated as warn, not a silent pass`
+        : `Average execution latency: ${avgLatency}ms`,
       latencyMs: res.latencyMs,
-      details: { avgLatencyMs: avgLatency, providerLatencies: providerMetrics.map((p: any) => ({ name: p.name, avgLatencyMs: p.avgLatencyMs })) },
+      details: { statusCode: res.status, avgLatencyMs: avgLatency },
     });
   }
 
   // 2. Review error rate trends
+  // SCHEMA FIX 2026-12-24: real fields requests_failed / requests_total
+  // replace the phantom metrics.api.totalRequests/errors paths.
   {
-    const res = await httpGet('/metrics', config);
-    const totalReqs = res.body?.metrics?.api?.totalRequests || 0;
-    const errors = res.body?.metrics?.api?.errors || 0;
-    const errorRate = totalReqs > 0 ? (errors / totalReqs) * 100 : 0;
-    const status: CheckResult['status'] = errorRate < 1 ? 'pass' : errorRate < 5 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
+    const res = await fetchMetrics(config);
+    const metricsReadable = res.ok && res.status === 200;
+    const totalReqs = Number(res.body?.requests_total ?? 0);
+    const errors = Number(res.body?.requests_failed ?? 0);
+    const errorRate = metricsReadable && totalReqs > 0 ? (errors / totalReqs) * 100 : 0;
+    const status: CheckResult['status'] = !metricsReadable ? 'warn' : errorRate < 1 ? 'pass' : errorRate < 5 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
     results.push({
       name: 'Error rate trend',
       category: 'weekly',
       status,
-      message: `Error rate: ${errorRate.toFixed(2)}% (${errors}/${totalReqs})`,
+      message: !metricsReadable
+        ? `Metrics unreadable (${describeHttpError(res)}) — treated as warn, not a silent pass`
+        : `Error rate: ${errorRate.toFixed(2)}% (${errors}/${totalReqs})`,
       latencyMs: res.latencyMs,
-      details: { errorRate, totalRequests: totalReqs, errors },
+      details: { statusCode: res.status, errorRate, totalRequests: totalReqs, errors },
     });
   }
 
-  // 3. Check LLM provider failover events
+  // 3. Check provider catalog availability
+  // RE-POINT FIX 2026-12-24: the platform does NOT expose provider circuit
+  // metrics; the previous code read a phantom metrics.providers[].circuitOpen
+  // path (always [] from a 401 body = silent false pass). The REAL provider
+  // surface is the authenticated /api/v1/providers/catalog policy endpoint.
   {
-    const res = await httpGet('/metrics', config);
-    const providers = res.body?.metrics?.providers || [];
-    const failovers = providers.filter((p: any) => p.circuitOpen).length;
-    const status: CheckResult['status'] = failovers === 0 ? 'pass' : failovers < 2 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
+    const res = await httpGet('/api/v1/providers/catalog', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
+    const providers = res.body?.data?.providers || [];
+    const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : 'warn';
     results.push({
-      name: 'Provider circuit breaker status',
+      name: 'Provider catalog availability',
       category: 'weekly',
       status,
-      message: failovers === 0 ? 'All provider circuits closed' : `${failovers} provider circuits open`,
+      message: status === 'pass'
+        ? `Provider catalog reachable — ${providers.length} enabled providers (${res.latencyMs}ms)`
+        : `Provider catalog issue: ${describeHttpError(res)}`,
       latencyMs: res.latencyMs,
-      details: { openCircuits: failovers, providers },
+      details: { statusCode: res.status, providerCount: providers.length },
     });
   }
 
@@ -383,20 +430,24 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
     });
   }
 
-  // 5. Capacity plan assumptions (check task store size)
+  // 5. Capacity plan assumptions (task execution profile)
+  // RE-POINT FIX 2026-12-24: the platform does NOT expose task-store size
+  // metrics (the phantom metrics.tasks path always read 0/1000 from a 401
+  // body). The REAL capacity signal is /readyz's async_execution profile.
   {
-    const res = await httpGet('/metrics', config);
-    const taskStoreSize = res.body?.metrics?.tasks?.total || 0;
-    const maxSize = res.body?.metrics?.tasks?.maxSize || 1000;
-    const utilization = maxSize > 0 ? (taskStoreSize / maxSize) * 100 : 0;
-    const status: CheckResult['status'] = utilization < 50 ? 'pass' : utilization < 80 ? 'warn' : 'fail';  // NOSONAR — S3358: nested ternary; refactor to named variable (tech debt)
+    const res = await httpGet('/readyz', config);
+    const asyncProfile = String(res.body?.checks?.async_execution || 'unknown');
+    const isReady = res.ok && res.body?.ready === true;
+    const status: CheckResult['status'] = isReady ? 'pass' : 'warn';
     results.push({
-      name: 'Task store capacity',
+      name: 'Task execution profile',
       category: 'weekly',
       status,
-      message: `Task store: ${taskStoreSize}/${maxSize} (${utilization.toFixed(1)}%)`,
+      message: isReady
+        ? `Ready — async execution profile: ${asyncProfile}`
+        : `Readiness issue: ${describeHttpError(res)}`,
       latencyMs: res.latencyMs,
-      details: { taskStoreSize, maxSize, utilization },
+      details: { statusCode: res.status, asyncProfile },
     });
   }
 
@@ -512,17 +563,22 @@ async function checkStudyExecutionCapacity(config: HealthCheckConfig): Promise<C
 }
 
 async function checkCostOptimization(config: HealthCheckConfig): Promise<CheckResult> {
-  const res = await httpGet('/metrics', config);
-  const providers = res.body?.metrics?.providers || [];
-  const unusedProviders = providers.filter((p: any) => p.calls === 0 && p.configured);
-  const status: CheckResult['status'] = unusedProviders.length === 0 ? 'pass' : 'warn';
+  // RE-POINT FIX 2026-12-24: the platform does NOT expose per-provider call
+  // counters (the phantom metrics.providers[].calls path always evaluated to
+  // "0 unused" from a 401 body). The REAL cost-surface signal is the enabled
+  // BYOK provider catalog, fetched WITH credentials.
+  const res = await httpGet('/api/v1/providers/catalog', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
+  const providers = res.body?.data?.providers || [];
+  const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : 'warn';
   return {
-    name: 'Cost optimization (unused providers)',
+    name: 'Cost optimization (provider catalog)',
     category: 'monthly',
     status,
-    message: unusedProviders.length === 0 ? 'All configured providers have been used' : `${unusedProviders.length} configured providers with 0 calls`,
+    message: status === 'pass'
+      ? `BYOK catalog healthy — ${providers.length} enabled providers`
+      : `Provider catalog issue: ${describeHttpError(res)}`,
     latencyMs: res.latencyMs,
-    details: { unusedProviders: unusedProviders.map((p: any) => p.name) },
+    details: { statusCode: res.status, enabledProviders: providers.map((p: any) => p.id) },
   };
 }
 
