@@ -62,6 +62,8 @@ class StudyType(Enum):
     ETAP_EXPERT = "etap_expert"
     ETAP_GUI = "etap_gui"
     GENERATIVE_DESIGN = "generative_design"
+    # 2026-12-25 (Round-3): native three-phase unbalanced power flow
+    UNBALANCED_LOAD_FLOW = "unbalanced_load_flow"
 
 
 @dataclass

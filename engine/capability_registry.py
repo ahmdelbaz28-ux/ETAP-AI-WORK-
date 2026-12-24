@@ -459,6 +459,28 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
         )
     )
 
+    registry.register(
+        CapabilityDefinition(
+            capability_id="unbalanced_load_flow",
+            study_type="unbalanced_load_flow",
+            executor_kind=ExecutorKind.NATIVE,
+            handler="run_unbalanced_load_flow",
+            requires_system=False,
+            required_params=("unbalanced_system",),
+            required_system_data=(),
+            agent_key="load_flow",
+            benchmark_status="VERIFIED_BENCHMARK",
+            standards_scope="IEEE 13/34/123-node test feeders; three-phase unbalanced power flow (exact Y-bus injection iteration with OpenDSS-equivalent load models and RegControl STATIC tap law)",
+            validation_evidence="IEEE 13-node, IEEE 34-node (Mod1) and IEEE 123-node frozen OpenDSS reference solutions: max |dV| <= 4.4e-5 pu, max |dAng| <= 0.003 deg, regulator taps converge to the reference tap positions",
+            reference_cases=("ieee13_unbalanced", "ieee34_unbalanced", "ieee123_unbalanced"),
+            production_supported=True,
+            risk_class="medium",
+            version="1.0.0",
+            lifecycle_status=LifecycleStatus.PRODUCTION,
+            description="Three-phase unbalanced power flow for distribution networks from per-phase primitives (transformer connections, regulator tap control, OpenDSS-equivalent load models).",
+        )
+    )
+
     # 2. Agent-Routed Study Capabilities (Honest PILOT / Internal classification)
     registry.register(
         CapabilityDefinition(

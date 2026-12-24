@@ -857,6 +857,42 @@ class PowerSystemEngine:
             },
         }
 
+    def run_unbalanced_load_flow(
+        self,
+        unbalanced_system: dict[str, Any] | None = None,
+        tol: float = 1e-8,
+        max_iter: int = 200,
+    ) -> dict[str, Any]:
+        """Three-phase unbalanced power flow over per-phase network primitives.
+
+        2026-12-25 (Round-3 remediation, benchmark priority item 5): native
+        unbalanced capability. The network is supplied as per-phase electrical
+        primitives (element Y-prim matrices, transformer winding/connection
+        data, load models 1/2/4/5, capacitor shunts, regulator controls) and
+        solved by the platform's own independent solver
+        (load_flow.unbalanced_flow.UnbalancedPowerFlow: exact Y-bus assembly +
+        Gauss iteration on V-dependent injection currents, OpenDSS-equivalent
+        RegControl STATIC tap law). Fail-closed: no primitives -> error.
+        """
+        if not isinstance(unbalanced_system, dict) or not unbalanced_system:
+            raise ValueError(
+                "unbalanced_system (per-phase primitives dict) is required for "
+                "the unbalanced_load_flow study; got "
+                f"{type(unbalanced_system).__name__}"
+            )
+        from load_flow.unbalanced_flow import UnbalancedPowerFlow
+
+        pf = UnbalancedPowerFlow(unbalanced_system)
+        res = pf.solve(tol=float(tol), max_iter=int(max_iter))
+        return {
+            "success": bool(res.get("converged")),
+            "converged": bool(res.get("converged")),
+            "buses": res.get("buses", {}),
+            "source_power_kw_mvar": res.get("source_power_kw_mvar", [0.0, 0.0]),
+            "losses_kw_mvar": res.get("losses_kw_mvar", [0.0, 0.0]),
+            "study_type": "unbalanced_load_flow",
+        }
+
     def run_study(self, study_type: str, **kwargs: Any) -> dict[str, Any]:
         """
         Run a study based on study type.
