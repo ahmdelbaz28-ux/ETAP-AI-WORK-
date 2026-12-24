@@ -1,0 +1,20 @@
+{
+  "event": "production redeploy observed mid-round",
+  "observed_at": "2026-12-25",
+  "previous_fingerprint": {
+    "space_sha": "9cb0d341",
+    "build_time": "2026-12-24T20:07:06.307338+00:00"
+  },
+  "new_fingerprint": {
+    "space_sha": "f4616e1c1c1921b53b82757210a022f7ffd29f6c",
+    "build_time": "2026-12-24T23:24:41.047569+00:00",
+    "version": "2.4.1",
+    "commit_sha": "d310b736b2962380edce1fbb06aa069587ca9be9"
+  },
+  "meaning": "Production now runs main at the R4 citation-fix commit (verified via public /version commit_sha). Registry + study_engine citations are live-corrected. Landing badge still carries IEEE 3002.7 (R4.1 residual) — live G11 evidence captured.",
+  "frozen_wing_implication": "Historical R1-R3 evidence refers to the archived pinned build (20:07:06Z). Per protocol R7: a frozen-wing quick-check is required for full re-attestation — DEFERRED pending ENGINEERING_SERVICE_API_KEY (no valid key among the 8 provided tokens).",
+  "g11_live_capture": {
+    "landing_page_badge_3002_7": 1,
+    "source": "GET / on production (public)"
+  }
+}
