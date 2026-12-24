@@ -1888,7 +1888,8 @@ class TestMultiAgentCoordination:
         #  generative_design [commit 7617d30be — scaffold, flag=disabled])
         # were added by subsequent PRs. Assert exact count to detect
         # accidental removals/additions.
-        assert len(StudyType) == 17
+        # 2026-12-25 (Round-3): +1 for UNBALANCED_LOAD_FLOW
+        assert len(StudyType) == 18
 
     def test_engineering_task_creation(self):
         task = EngineeringTask(
