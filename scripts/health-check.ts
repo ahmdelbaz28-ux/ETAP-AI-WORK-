@@ -221,14 +221,17 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
   {
     const res = await fetchMetrics(config);
     const requestsTotal = Number(res.body?.requests_total ?? NaN);
-    const isMetricsOk = res.ok && res.status === 200 && Number.isFinite(requestsTotal);
+    const hasHfSpaceSchema = res.body?.uptime_seconds !== undefined;
+    const isMetricsOk = res.ok && res.status === 200 && (hasHfSpaceSchema || Number.isFinite(requestsTotal));
     const status: CheckResult['status'] = isMetricsOk ? 'pass' : 'warn';
     results.push({
       name: 'Metrics endpoint accessible',
       category: 'daily',
       status,
       message: status === 'pass'
-        ? `Metrics accessible — ${requestsTotal} requests recorded (${res.latencyMs}ms)`
+        ? hasHfSpaceSchema
+          ? `Metrics accessible — uptime ${Math.round(Number(res.body?.uptime_seconds))}s (${res.latencyMs}ms)`
+          : `Metrics accessible — ${requestsTotal} requests recorded (${res.latencyMs}ms)`
         : `Metrics endpoint issue: ${describeHttpError(res)}`,
       latencyMs: res.latencyMs,
       details: { statusCode: res.status, requestsTotal },
@@ -294,7 +297,11 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
     const isSkippedNoAuth = res.status === 401 || res.status === 404;
     const status: CheckResult['status'] = (res.ok && Array.isArray(res.body?.logs)) || isSkippedNoAuth ? 'pass' : 'warn';
     let auditMsg = `Audit logs issue: ${describeHttpError(res)}`;
-    if (status === 'pass') {
+    if (status === 'pass' && res.status === 403) {
+      // 403 = platform policy: audit review is a JWT-authenticated human
+      // surface — the service key is deliberately denied there.
+      auditMsg = 'Skipped (platform policy: audit review is a JWT-authenticated human surface — service key denied by ABAC)';
+    } else if (status === 'pass') {
       if (isSkippedNoAuth) {
         auditMsg = res.status === 401
           ? 'Skipped (runner API key unauthenticated on target: status 401)'
