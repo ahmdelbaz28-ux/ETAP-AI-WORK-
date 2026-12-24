@@ -2734,7 +2734,17 @@ class ExecutionOrchestrator:
                     else (getattr(system, "lines", None) or getattr(system, "branches", None))
                 )
                 if val is None or len(val) == 0:
-                    missing.append(comp)
+                    # 2026-12-24 (remediation P3): a network composed solely of
+                    # transformers (e.g. an IEC 60909 generating station: machine
+                    # → step-up transformer → fault node) is a valid system model.
+                    # "lines" is satisfied when transformers exist.
+                    xf = (
+                        system.get("transformers")
+                        if is_dict
+                        else getattr(system, "transformers", None)
+                    )
+                    if not (xf is not None and len(xf) > 0):
+                        missing.append(comp)
             else:
                 val = system.get(comp) if is_dict else getattr(system, comp, None)
                 if val is None or len(val) == 0:
