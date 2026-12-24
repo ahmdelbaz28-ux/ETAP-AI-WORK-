@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-24T11:03:01.284483+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-24T12:51:23.033666+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1028 |
 | Python | Functions | 1057 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 450 |
-| Total | Tests | 5491 |
+| Test | Files | 451 |
+| Total | Tests | 5508 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -2550,27 +2550,27 @@ Endpoints:
   - `POST /keys/{provider}/test`
   - `GET /health`
 
-#### 📄 `api/shared_handlers.py` _57.0 KB_
+#### 📄 `api/shared_handlers.py` _59.5 KB_
 > Shared Handlers & Utilities for AhmedETAP
 ==========================================
 
 Lightweight, dependency-free implementations of common logic use
 
 - **Class** `SharedStudyRequest` (line 357)
-- **Class** `SharedETAPExpertChatRequest` (line 370)
-- **Class** `SharedETAPGUIChatRequest` (line 379)
-- **Class** `SharedContextRetrieveRequest` (line 388)
-- **Class** `SharedImpactAnalysisRequest` (line 396)
+- **Class** `SharedETAPExpertChatRequest` (line 373)
+- **Class** `SharedETAPGUIChatRequest` (line 382)
+- **Class** `SharedContextRetrieveRequest` (line 391)
+- **Class** `SharedImpactAnalysisRequest` (line 399)
 - **def** `get_agents_catalog()` (line 334)
-- **def** `get_public_paths()` (line 462)
-- **def** `get_auth_public_paths()` (line 473)
-- **def** `verify_api_key()` (line 490)
-- **async def** `verify_api_key_async()` (line 575)
-- **def** `build_health_response()` (line 630)
-- **def** `build_ready_response()` (line 646)
-- **def** `build_metrics_response()` (line 651)
-- **def** `build_platform_info()` (line 665)
-- **def** `build_study_types_catalog()` (line 698)
+- **def** `get_public_paths()` (line 465)
+- **def** `get_auth_public_paths()` (line 476)
+- **def** `verify_api_key()` (line 493)
+- **async def** `verify_api_key_async()` (line 578)
+- **def** `build_health_response()` (line 633)
+- **def** `build_ready_response()` (line 649)
+- **def** `build_metrics_response()` (line 654)
+- **def** `build_platform_info()` (line 668)
+- **def** `build_study_types_catalog()` (line 701)
 
 #### 📄 `api/solver_parameters.py` _8.5 KB_
 > api/solver_parameters.py — Solver Parameters Management API.
@@ -3187,7 +3187,7 @@ Authoritative projection and adapter over Canonical CapabilityRegistry (ADR-0002
 
 - **Class** `StudyRegistration` (line 38)
 
-#### 📄 `engine/engine.py` _35.6 KB_
+#### 📄 `engine/engine.py` _41.3 KB_
 - **Class** `PowerSystemEngine` (line 92)
   - Methods: `run_load_flow()`, `run_fault_analysis()`, `run_arc_flash()`, `run_protection_coordination()`, `run_study()`, `visualize_tcc()`, `visualize_coordination()`
 
@@ -3821,12 +3821,12 @@ Separates real SCADA bridge communication (ETAPScadaBridge / IEC 61
 - **def** `generate_simulated_scada()` (line 36)
 - **def** `get_scada_telemetry()` (line 115)
 
-#### 📄 `services/study_executor.py` _88.8 KB_
+#### 📄 `services/study_executor.py` _96.0 KB_
 > Study Executor — native engineering executor behind Canonical Execution Orchestrator (Phase 7).
 
 Owns the native engineering execution pipeline behind
 
-- **Class** `StudyExecutor` (line 200)
+- **Class** `StudyExecutor` (line 230)
   - Methods: `execute_native()`, `execute()`
 
 #### 📄 `services/study_service.py` _16.7 KB_
@@ -5118,8 +5118,8 @@ a SystemSpec, dict specification, or pyd
 
 - **def** `build_system_from_spec()` (line 17)
 
-#### 📄 `core_model/bus.py` _2.5 KB_
-- **Class** `Bus` (line 4)
+#### 📄 `core_model/bus.py` _3.1 KB_
+- **Class** `Bus` (line 6)
   - Methods: `voltage()`, `voltage()`
 
 #### 📄 `core_model/generator.py` _2.9 KB_
@@ -5147,7 +5147,7 @@ Supports:
 - **Class** `MotorModel` (line 62)
   - Methods: `full_load_current()`, `starting_current()`, `starting_current_pu()`, `locked_rotor_current_pu()`, `running_current_pu()`, `acceleration_time()`, `voltage_dip_contribution()`, `calculate_starting_voltage_drop()`
 
-#### 📄 `core_model/specs.py` _28.8 KB_
+#### 📄 `core_model/specs.py` _31.0 KB_
 > Shared Pydantic spec models for power-system studies.
 
 These are the canonical request/response schemas for study execution.
@@ -5163,17 +5163,17 @@ Both `api/studies.py` (HT
   - Methods: `validate_reactance_positive()`, `validate_tap_ratio()`, `validate_phase_shift()`, `validate_no_self_loop()`
 - **Class** `GeneratorSpec` (line 241)
   - Methods: `validate_reactance_positive()`, `validate_voltage_magnitude()`
-- **Class** `LoadSpec` (line 297)
+- **Class** `LoadSpec` (line 302)
   - Methods: `validate_power_finite_and_bounded()`
-- **Class** `SystemSpec` (line 328)
+- **Class** `SystemSpec` (line 333)
   - Methods: `validate_buses_count()`, `validate_base_mva()`, `validate_references()`, `validate_no_duplicate_loads()`
-- **Class** `StudyRequest` (line 455)
+- **Class** `StudyRequest` (line 497)
   - Methods: `normalize_study_request_input()`, `validate_parameters_count()`, `validate_etap_project_path()`, `validate_study_type()`, `validate_study_request_parameters()`
-- **Class** `StudyResult` (line 615)
+- **Class** `StudyResult` (line 657)
   - Methods: `sync_data_and_results()`, `to_canonical_dict()`
 
-#### 📄 `core_model/system.py` _8.7 KB_
-- **Class** `System` (line 6)
+#### 📄 `core_model/system.py` _10.8 KB_
+- **Class** `System` (line 9)
   - Methods: `add_bus()`, `add_line()`, `add_transformer()`, `add_generator()`, `add_load()`, `convert_impedance_to_pu()`, `build_ybus()`, `get_ybus()`
 
 #### 📄 `core_model/transformer.py` _3.1 KB_
@@ -6510,9 +6510,9 @@ Provides
 | Type | Count |
 |:---|---:|
 | ui-component | 323 |
-| ui-page | 63 |
 | api-route | 117 |
 | python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **544** |
 
 ---
@@ -6628,6 +6628,7 @@ Provides
 | `test_backward_compatibility.py` | 7 | 0 | **7** |
 | `test_bandit_and_cascade.py` | 7 | 0 | **7** |
 | `test_battery_storage_acceptance.py` | 7 | 0 | **7** |
+| `test_benchmark_remediation_round2.py` | 17 | 0 | **17** |
 | `test_beta_customer_onboarding_and_isolation.py` | 11 | 0 | **11** |
 | `test_bootstrap_rbac_guard.py` | 5 | 0 | **5** |
 | `test_breaker_duty.py` | 0 | 1 | **10** |
@@ -7270,7 +7271,7 @@ Provides
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
 | `ruff.toml` | 10.4 KB | `9d3108097a05` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
-| `hf-space/app.py` | 103.1 KB | `f212cfafe2cd` |
+| `hf-space/app.py` | 103.2 KB | `e803158e21ff` |
 | `ui/package.json` | 4.1 KB | `60f444b0190e` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
