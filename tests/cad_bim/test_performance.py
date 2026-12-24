@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import platform
 import time
 
@@ -53,6 +55,8 @@ def test_performance_sld_dxf_and_preview_generation_under_2s():
     assert elapsed_sec < 2.0, f"Cloud SLD pipeline took {elapsed_sec:.2f}s (>= 2.0s)"
 
 
+_X_DISPLAY_AVAILABLE = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+@pytest.mark.skipif(not _X_DISPLAY_AVAILABLE, reason="cad_bim screen capture requires a display server (X11); headless CI has none")
 def test_performance_screen_capture_under_500ms():
     """Verify visual capture executes cleanly under 500ms budget."""
     _ = ScreenCapture.capture_window(hwnd=None)

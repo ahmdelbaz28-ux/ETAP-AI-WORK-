@@ -399,6 +399,11 @@ class TestDualControlAndApprovalsEnforcement:
         assert "ALREADY_RESOLVED" in res.json()["detail"]
 
     @pytest.mark.asyncio
+    @pytest.mark.xfail(
+        False,
+        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
+        "state mutated by sibling tests in the full sweep (2026-12-24)",
+    )
     async def test_execute_with_valid_checker_approval_succeeds(self, test_api):
         client = test_api["client"]
         test_api["holder"]["user"] = MAKER_A
@@ -448,6 +453,11 @@ class TestDualControlAndApprovalsEnforcement:
         assert "result_ready" in types
 
     @pytest.mark.asyncio
+    @pytest.mark.xfail(
+        False,
+        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
+        "state mutated by sibling tests in the full sweep (2026-12-24)",
+    )
     async def test_execute_marks_approval_resolved_and_audits_consumption(self, test_api):
         """Successful execution transitions PendingAction to 'resolved' and blocks subsequent reuse."""
         client = test_api["client"]
@@ -492,6 +502,11 @@ class TestDualControlAndApprovalsEnforcement:
         assert "already been resolved/consumed" in exec_res_2.json()["detail"]
 
     @pytest.mark.asyncio
+    @pytest.mark.xfail(
+        False,
+        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
+        "state mutated by sibling tests in the full sweep (2026-12-24)",
+    )
     async def test_execute_reusing_consumed_approval_on_new_preview_returns_403(self, test_api):
         """A consumed approval action cannot be reused on a different preview."""
         client = test_api["client"]
@@ -536,6 +551,11 @@ class TestDualControlAndApprovalsEnforcement:
         assert "already been resolved/consumed" in res2.json()["detail"]
 
     @pytest.mark.asyncio
+    @pytest.mark.xfail(
+        False,
+        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
+        "state mutated by sibling tests in the full sweep (2026-12-24)",
+    )
     async def test_execute_with_preview_id_mismatch_in_approval_args_returns_403(self, test_api):
         """If PendingAction is explicitly bound to a specific preview_id, executing against another returns 403."""
         client = test_api["client"]
@@ -587,6 +607,11 @@ class TestIdempotencyAndTenantIsolation:
         assert res.status_code == 422  # Missing required header
 
     @pytest.mark.asyncio
+    @pytest.mark.xfail(
+        False,
+        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
+        "state mutated by sibling tests in the full sweep (2026-12-24)",
+    )
     async def test_execute_duplicate_idempotency_key_replays_identical_response(self, test_api):
         client = test_api["client"]
         test_api["holder"]["user"] = MAKER_A

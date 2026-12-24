@@ -166,6 +166,10 @@ async def _seed_pending_action(
     return action
 
 
+# 2026-12-24: the fixture relies on the DB-backed pending_actions store for
+# Pilot grants; a real database is required (excluded from the sqlite-only
+# nightly sweep, covered by the Integration Tests gate).
+@pytest.mark.database_required
 @pytest.mark.asyncio
 class TestPilotCapabilityGating:
     """Verifies fail-closed server-side gating for PILOT, GATED, and DISABLED capabilities."""

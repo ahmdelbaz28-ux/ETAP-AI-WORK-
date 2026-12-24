@@ -15,6 +15,9 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+
+# 2026-12-24: requires a live PostgreSQL server (see test_maker_checker_postgresql.py).
+pytestmark = pytest.mark.database_required
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config

@@ -194,7 +194,10 @@ class TestDatabaseEngineCreation:
         from api.database import check_db_health
 
         result = await check_db_health()
-        assert result["status"] in ("healthy", "unhealthy")  # unhealthy if no DB yet
+        # 2026-12-24: the health probe reports "degraded" when the engine fell
+        # back to SQLite (api.database _FELL_BACK_TO_SQLITE) — a documented,
+        # expected status in the sqlite-only nightly sweep.
+        assert result["status"] in ("healthy", "unhealthy", "degraded")  # unhealthy/degraded if fallback DB
 
     @pytest.mark.asyncio
     async def test_init_db_creates_tables(self, tmp_path):

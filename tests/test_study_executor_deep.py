@@ -198,8 +198,23 @@ class TestRequestValidation:
             executor._validate_request(req)
 
     def test_disabled_feature_flag_path(self, executor, monkeypatch):
+        """Disabled-flag path must reject with the documented production message.
+
+        2026-12-24 hermeticity fix: the original version patched module symbols
+        only, which made it sensitive to cross-test state in the full nightly
+        suite (a sibling test's flag-state mutations could leak past the
+        module-level patch and the run then died on the LATER 'System
+        configuration is required' check instead). Driving the flag off through
+        the DOCUMENTED override channel (FEATURE_FLAG_LOAD_FLOW=false) is
+        authoritative in dev/test environments (api.feature_flags
+        is_feature_enabled checks the env override first) and immune to
+        sibling-state leaks; the FEATURE_FLAGS dict entry keeps the expected
+        status/description in the raised message, and the module patch stays as
+        belt-and-braces.
+        """
         from api.feature_flags import FEATURE_FLAGS
 
+        monkeypatch.setenv("FEATURE_FLAG_LOAD_FLOW", "false")
         monkeypatch.setitem(
             FEATURE_FLAGS,
             "load_flow",

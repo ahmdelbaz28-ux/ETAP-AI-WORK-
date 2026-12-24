@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -29,6 +31,10 @@ def _mock_acad_api() -> AcadApi:
     return AcadApi(app_instance=MagicMock(ActiveDocument=doc, Version="24.0"))
 
 
+_X_DISPLAY_AVAILABLE = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+@pytest.mark.skipif(not _X_DISPLAY_AVAILABLE, reason="cad_bim SLD workflow renders via screen capture; requires a display server")
 @pytest.mark.asyncio
 async def test_e2e_load_flow_to_cad_sld_workflow(monkeypatch, sample_3bus_network):
     """Run real Newton-Raphson LoadFlowAgent then synthesize verified SLD + desktop draw."""

@@ -22,6 +22,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import sqlalchemy as sa
+
+# 2026-12-24: these tests require a live PostgreSQL server (workflow contract:
+# nightly excludes `database_required`; coverage runs in the Integration Tests
+# gate which provisions a real Postgres service container).
+pytestmark = pytest.mark.database_required
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import select, text

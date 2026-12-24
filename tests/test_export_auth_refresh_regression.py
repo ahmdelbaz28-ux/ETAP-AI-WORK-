@@ -24,7 +24,7 @@ from api.export import ExportHistory
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 # Matches seeded admin user in tests/conftest.py (# NOSONAR test credential constant, not a real secret)
-_SEEDED_ADMIN_USER = "admin"
+_SEEDED_ADMIN_USER = "export_reg_admin"  # 2026-12-24: dedicated user — see hermetic seed below
 _SEEDED_TEST_PASSWORD = "Str0ngP@ss!"  # NOSONAR test credential constant, not a real secret
 
 
@@ -47,6 +47,51 @@ def _load_hf_space_module():
     return mod
 
 
+def _seed_hermetic_admin() -> None:
+    """2026-12-24 hermeticity fix.
+
+    The original test relied on the global conftest-seeded 'admin' user, which
+    sibling tests in the full nightly suite can delete/deactivate/re-hash
+    (shared per-worker SQLite), yielding flaky 'Invalid credentials'. The
+    fixture now owns a dedicated admin account and re-asserts its credential
+    state right before use.
+    """
+    import asyncio
+
+    from sqlalchemy import select
+
+    from api.auth import User, _hash_password
+    from api.database import async_session, init_db
+
+    async def _seed() -> None:
+        await init_db()
+        async with async_session() as session:
+            res = await session.execute(select(User).where(User.username == _SEEDED_ADMIN_USER))
+            user = res.scalar_one_or_none()
+            if user is None:
+                from api.auth import _DEFAULT_TENANT_ID
+
+                session.add(
+                    User(
+                        id="export-reg-admin-id",
+                        tenant_id=_DEFAULT_TENANT_ID,
+                        username=_SEEDED_ADMIN_USER,
+                        email="export-reg-admin@example.com",
+                        password_hash=_hash_password(_SEEDED_TEST_PASSWORD),
+                        role="admin",
+                        is_active=True,
+                    )
+                )
+                await session.commit()
+            else:
+                user.password_hash = _hash_password(_SEEDED_TEST_PASSWORD)
+                user.is_active = True
+                user.role = "admin"
+                await session.commit()
+
+    asyncio.run(_seed())
+
+
 @pytest.fixture
 def hf_export_client(monkeypatch: pytest.MonkeyPatch):
     """Build a TestClient backed by hf-space/app.py with auth, CSRF, and data_export enabled."""
@@ -56,6 +101,8 @@ def hf_export_client(monkeypatch: pytest.MonkeyPatch):
 
     mod = _load_hf_space_module()
     hf_app = mod.app
+
+    _seed_hermetic_admin()
 
     monkeypatch.setattr(deps, "JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
     monkeypatch.setattr(auth_mod, "JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")

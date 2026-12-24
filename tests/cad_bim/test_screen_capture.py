@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import base64
 import ctypes
 import platform
@@ -14,7 +16,13 @@ from cad_bim.autocad.command_dispatcher import AutoCADCommandDispatcher
 from cad_bim.transport.named_pipe_protocol import PipeCommandRequest, PipeTargetSoftware
 from cad_bim.transport.screen_capture import ScreenCapture, ScreenCaptureError
 
+_X_DISPLAY_AVAILABLE = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+_needs_display = pytest.mark.skipif(
+    not _X_DISPLAY_AVAILABLE,
+    reason="cad_bim screen capture requires a display server (X11); headless CI has none",
+)
 
+@_needs_display
 def test_fullscreen_fallback():
     """Verify ScreenCapture captures primary monitor when hwnd is None."""
     b64 = ScreenCapture.capture_window(hwnd=None)
@@ -24,6 +32,7 @@ def test_fullscreen_fallback():
     assert height > 0
 
 
+@_needs_display
 def test_base64_validity():
     """Verify ScreenCapture emits strictly valid PNG bytes inside base64 ASCII and rejects invalid inputs."""
     b64 = ScreenCapture.capture_window(hwnd=None)
@@ -61,6 +70,7 @@ def test_capture_revit_fail_closed_and_hwnd_capture(monkeypatch):
     assert w > 0 and h > 0
 
 
+@_needs_display
 def test_performance_under_500ms():
     """Verify visual capture executes in < 500ms."""
     # Warm up display driver once
