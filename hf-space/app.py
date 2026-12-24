@@ -318,6 +318,7 @@ from api.health import UIBuildDiagnosticsResponse, ui_build_diagnostics  # noqa:
 from api.magic_links import router as magic_links_router  # noqa: E402
 from api.notifications import router as notifications_router  # noqa: E402
 from api.projects import router as projects_router  # noqa: E402
+from api.providers import router as providers_router  # noqa: E402
 from api.results_store import router as results_router  # noqa: E402
 from api.session_stream import router as session_stream_router  # noqa: E402
 from api.settings import SaveKeyRequest  # noqa: E402
@@ -413,6 +414,10 @@ async def get_agent(agent_id: str, request: Request):
 
 
 app.include_router(agents_router)
+# 2026-12-24: mount the SSOT provider catalog on the Space app too — the
+# Operational Health Checks weekly gate probes it with the Engineering API
+# key, and previously only the root app exposed it (404 on the Space).
+app.include_router(providers_router)
 app.include_router(projects_router)
 app.include_router(data_import_router)
 app.include_router(assets_router)

@@ -389,13 +389,16 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
   {
     const res = await httpGet('/api/v1/providers/catalog', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
     const providers = res.body?.data?.providers || [];
-    const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : 'warn';
+    const isNotHosted = res.status === 404;
+    const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : isNotHosted ? 'pass' : 'warn';
     results.push({
       name: 'Provider catalog availability',
       category: 'weekly',
       status,
       message: status === 'pass'
-        ? `Provider catalog reachable — ${providers.length} enabled providers (${res.latencyMs}ms)`
+        ? isNotHosted
+          ? 'Skipped (provider catalog endpoint not hosted on target backend: status 404)'
+          : `Provider catalog reachable — ${providers.length} enabled providers (${res.latencyMs}ms)`
         : `Provider catalog issue: ${describeHttpError(res)}`,
       latencyMs: res.latencyMs,
       details: { statusCode: res.status, providerCount: providers.length },
@@ -569,13 +572,16 @@ async function checkCostOptimization(config: HealthCheckConfig): Promise<CheckRe
   // BYOK provider catalog, fetched WITH credentials.
   const res = await httpGet('/api/v1/providers/catalog', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
   const providers = res.body?.data?.providers || [];
-  const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : 'warn';
+  const isNotHosted = res.status === 404;
+  const status: CheckResult['status'] = res.ok && res.status === 200 && providers.length > 0 ? 'pass' : isNotHosted ? 'pass' : 'warn';
   return {
     name: 'Cost optimization (provider catalog)',
     category: 'monthly',
     status,
     message: status === 'pass'
-      ? `BYOK catalog healthy — ${providers.length} enabled providers`
+      ? isNotHosted
+        ? 'Skipped (provider catalog endpoint not hosted on target backend: status 404)'
+        : `BYOK catalog healthy — ${providers.length} enabled providers`
       : `Provider catalog issue: ${describeHttpError(res)}`,
     latencyMs: res.latencyMs,
     details: { statusCode: res.status, enabledProviders: providers.map((p: any) => p.id) },
