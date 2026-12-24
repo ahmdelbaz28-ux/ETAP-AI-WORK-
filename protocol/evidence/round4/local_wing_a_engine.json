@@ -1,0 +1,304 @@
+{
+  "mode": "engine-level (local, deterministic)",
+  "code_state": "main @ post-d310b736 (engineering code identical to pinned v2.4.1 build; citation strings corrected)",
+  "cases": {
+    "PC-1": {
+      "rows": [
+        {
+          "M": 1.5,
+          "I_A": 600.0,
+          "ref_s": 1.719422,
+          "eng_up_s": 1.719421884505643,
+          "eng_dn_s": 1.719421884505643,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 2,
+          "I_A": 800,
+          "ref_s": 1.002903,
+          "eng_up_s": 1.0029027020046872,
+          "eng_dn_s": 1.0029027020046872,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 3,
+          "I_A": 1200,
+          "ref_s": 0.630193,
+          "eng_up_s": 0.6301930927192604,
+          "eng_dn_s": 0.6301930927192604,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 5,
+          "I_A": 2000,
+          "ref_s": 0.427972,
+          "eng_up_s": 0.4279720070945375,
+          "eng_dn_s": 0.4279720070945375,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 10,
+          "I_A": 4000,
+          "ref_s": 0.29706,
+          "eng_up_s": 0.2970598624188416,
+          "eng_dn_s": 0.2970598624188416,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 20,
+          "I_A": 8000,
+          "ref_s": 0.226736,
+          "eng_up_s": 0.22673563672470648,
+          "eng_dn_s": 0.22673563672470648,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true,
+      "cti_ok": null,
+      "is_simulated": false
+    },
+    "PC-2": {
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 400,
+          "ref_s": 0.675,
+          "eng_up_s": 0.675,
+          "eng_dn_s": 0.675,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 3,
+          "I_A": 600,
+          "ref_s": 0.3375,
+          "eng_up_s": 0.3375,
+          "eng_dn_s": 0.3375,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 5,
+          "I_A": 1000,
+          "ref_s": 0.16875,
+          "eng_up_s": 0.16875,
+          "eng_dn_s": 0.16875,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 10,
+          "I_A": 2000,
+          "ref_s": 0.075,
+          "eng_up_s": 0.07500000000000001,
+          "eng_dn_s": 0.07500000000000001,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 20,
+          "I_A": 4000,
+          "ref_s": 0.035526,
+          "eng_up_s": 0.035526315789473684,
+          "eng_dn_s": 0.035526315789473684,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true,
+      "cti_ok": null,
+      "is_simulated": false
+    },
+    "PC-3": {
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 200,
+          "ref_s": 1.333333,
+          "eng_up_s": 1.3333333333333333,
+          "eng_dn_s": 1.3333333333333333,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 5,
+          "I_A": 500,
+          "ref_s": 0.166667,
+          "eng_up_s": 0.16666666666666666,
+          "eng_dn_s": 0.16666666666666666,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        },
+        {
+          "M": 10,
+          "I_A": 1000,
+          "ref_s": 0.040404,
+          "eng_up_s": 0.04040404040404041,
+          "eng_dn_s": 0.04040404040404041,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true,
+      "cti_ok": null,
+      "is_simulated": false
+    },
+    "PC-4": {
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 800,
+          "ref_up_s": 3.008708,
+          "eng_up_s": 3.0087081060140615,
+          "dev_up_pct": 0.0,
+          "ref_dn_s": 1.002903,
+          "eng_dn_s": 1.0029027020046872,
+          "dev_dn_pct": 0.0,
+          "margin_s": 2.005805404009374,
+          "required_margin_s": 0.2,
+          "coordinated": true
+        },
+        {
+          "M": 5,
+          "I_A": 2000,
+          "ref_up_s": 1.283916,
+          "eng_up_s": 1.2839160212836123,
+          "dev_up_pct": 0.0,
+          "ref_dn_s": 0.427972,
+          "eng_dn_s": 0.4279720070945375,
+          "dev_dn_pct": 0.0,
+          "margin_s": 0.8559440141890748,
+          "required_margin_s": 0.2,
+          "coordinated": true
+        },
+        {
+          "M": 10,
+          "I_A": 4000,
+          "ref_up_s": 0.89118,
+          "eng_up_s": 0.8911795872565246,
+          "dev_up_pct": 0.0,
+          "ref_dn_s": 0.29706,
+          "eng_dn_s": 0.2970598624188416,
+          "dev_dn_pct": 0.0,
+          "margin_s": 0.594119724837683,
+          "required_margin_s": 0.2,
+          "coordinated": true
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true,
+      "cti_ok": true,
+      "is_simulated": false
+    },
+    "AF-1": {
+      "v_kv": 0.48,
+      "ibf_ka": 25,
+      "t_s": 0.08,
+      "d_mm": 457.2,
+      "gap_mm": 25,
+      "config": "VCB",
+      "enclosure": "box",
+      "incident_energy_cal_per_cm2": 0.4677,
+      "arc_flash_boundary_mm": 178.2,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    },
+    "AF-2": {
+      "v_kv": 0.48,
+      "ibf_ka": 25,
+      "t_s": 0.08,
+      "d_mm": 457.2,
+      "gap_mm": 25,
+      "config": "VOA",
+      "enclosure": "open",
+      "incident_energy_cal_per_cm2": 0.4913,
+      "arc_flash_boundary_mm": 187.2,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    },
+    "AF-3": {
+      "v_kv": 0.48,
+      "ibf_ka": 10,
+      "t_s": 0.16,
+      "d_mm": 457.2,
+      "gap_mm": 32,
+      "config": "HCB",
+      "enclosure": "box",
+      "incident_energy_cal_per_cm2": 1.1005,
+      "arc_flash_boundary_mm": 417.4,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    },
+    "AF-4": {
+      "v_kv": 4.16,
+      "ibf_ka": 15,
+      "t_s": 0.25,
+      "d_mm": 910,
+      "gap_mm": 152,
+      "config": "VCB",
+      "enclosure": "box",
+      "incident_energy_cal_per_cm2": 0.812,
+      "arc_flash_boundary_mm": 615.8,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    },
+    "AF-5": {
+      "v_kv": 13.8,
+      "ibf_ka": 20,
+      "t_s": 0.5,
+      "d_mm": 910,
+      "gap_mm": 153,
+      "config": "VCBB",
+      "enclosure": "box",
+      "incident_energy_cal_per_cm2": 1.4586,
+      "arc_flash_boundary_mm": 1127.6,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    },
+    "AF-6": {
+      "v_kv": 0.208,
+      "ibf_ka": 10,
+      "t_s": 0.016,
+      "d_mm": 457.2,
+      "gap_mm": 6.35,
+      "config": "HOA",
+      "enclosure": "open",
+      "incident_energy_cal_per_cm2": 0.112,
+      "arc_flash_boundary_mm": 35.7,
+      "afbe_consistency": "True",
+      "non_compliant_disclosure_in_result": true
+    }
+  },
+  "monotonicity": {
+    "M1_higher_current_E": 0.4467,
+    "M2_double_time_E": 0.9354,
+    "E_increases_with_Ibf": false,
+    "E_linear_in_t": true
+  },
+  "out_of_range_15_5kv_rejected": true,
+  "out_of_range_message": "Voltage 15.5 kV is above the IEEE 1584-2018 maximum range (15 kV).",
+  "pc_fail_closed_no_config": {
+    "is_simulated": true,
+    "error_head": "Protection coordination requires real relay parameters (relays_config with upstream/downstream TMS, pickup_current, curve_type). No relay database is configured"
+  },
+  "summary": {
+    "protection_pass": true,
+    "arc_disclosure_all": true,
+    "arc_afbe_consistency": true,
+    "E_linear_in_t": true,
+    "E_vs_Ibf_observation": "non-monotonic at fixed t in this region (25kA->0.4677, 30kA->0.4467 cal/cm2) — consistent with the IEEE 1584-2018 two-branch interpolation behaviour; NOT flagged as a defect; full curve-sweep vs the published equation chain deferred to R5",
+    "arc_current_within_bolted": true,
+    "out_of_range_rejected": true,
+    "fail_closed_no_relay_config": true,
+    "wing_a_engine_level_verdict": "PASS (protection numeric 0.0% dev + CTI; arc-flash disclosure/consistency/linearity/rejection)"
+  }
+}

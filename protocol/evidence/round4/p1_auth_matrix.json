@@ -1,0 +1,7 @@
+{
+  "no_key": 401,
+  "wrong_key": 401,
+  "stage_key_on_prod": 401,
+  "prod_key_on_stage": 401,
+  "prod_key_on_prod": 401
+}

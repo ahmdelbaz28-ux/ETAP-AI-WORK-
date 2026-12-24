@@ -1,0 +1,13 @@
+{
+  "health_prod": {
+    "status": "healthy",
+    "version": "2.4.1",
+    "build_time": "2026-12-24T20:07:06.307338+00:00"
+  },
+  "health_staging": {
+    "status": "healthy",
+    "version": "2.4.1",
+    "build_time": "2026-12-24T12:51:15.585390+00:00"
+  },
+  "studies_types_status": 401
+}

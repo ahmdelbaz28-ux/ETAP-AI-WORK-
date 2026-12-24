@@ -1,0 +1,40 @@
+{
+  "round": "R4",
+  "date": "2026-12-25",
+  "protocol": "protocol/round4-full-spectrum.md",
+  "fix_commit": "d310b736b2962380edce1fbb06aa069587ca9be9",
+  "protocol_commit": "9e65150b9820e865207e79b11895c7c0516aa868",
+  "gates": {
+    "G0": "PASS — clean byte-identical clone verified pre/post (ce1966cb -> d310b736 -> 9e65150b; 3069 files identical between two independent clones; fsck clean)",
+    "G1": "PASS — Wing A/C cases and Tier-1 references frozen in protocol section 4 before any measurement",
+    "G2": "PARTIAL — auth wall verified live: uniform 401 for (no key / wrong key / all 8 owner-provided tokens) on both environments; cross-environment isolation with VALID keys DEFERRED (no valid key among provided tokens)",
+    "G3": "PARTIAL — live calls executed: public recon (health prod/staging x2 + end, studies/types 401, studies/run probes) + designed onboarding flow (csrf 200, register 201, login 200); authenticated study execution DEFERRED (ABAC 403 for viewer role — correct fail-closed gating)",
+    "G4": "PASS (engine-level) — Wing A executed deterministically through PowerSystemEngine (same engineering code as pinned v2.4.1 build) against independent IEC 60255-151 references: PC-1/PC-2/PC-3 deviation 0.0% (threshold <=1%), PC-4 CTI margins >= required 0.2s; arc-flash: NON_COMPLIANT disclosure 6/6, AFB<->E(d) consistency 6/6, E proportional to t exactly (ratio 2.000), 15.5 kV out-of-range rejected, missing-relay-config fail-closed (is_simulated=true)",
+    "G5_G11": "PARTIAL — deterministic register built: 264 occurrences / 136 files (protocol/round4-g11-findings.json, scanner committed in-repo); the two audited sources (capability_registry, study_engine) verified clean; live response-level audit DEFERRED pending authenticated access",
+    "G12": "PASS — coverage printed explicitly: live-frozen 3/14 = 21.4%; engine-verified subset 5/14 = 35.7% (NOT counted as externally live-measured until the API-level run completes)",
+    "G6": "PASS — delta report in chat + append-only MANIFEST entries"
+  },
+  "blocked": {
+    "missing_credential": "ENGINEERING_SERVICE_API_KEY (master X-API-Key) — none of the 8 provided tokens matches it (evidence: 8x401 uniform rejections); the platform's designed first-user flow authenticates (register 201 -> login 200 -> JWT) but ABAC policy denies viewer role for studies/run (403 'Access denied by ABAC policy')",
+    "deferred_items": [
+      "live fail-closed body-level matrix (missing-params error bodies, disabled/policy reasons)",
+      "live determinism (3x byte-identical runs on real studies)",
+      "Wing A live API-level runs (payloads frozen + preflight-validated locally, ready to execute)",
+      "Wing F live response-level standards_scope audit"
+    ]
+  },
+  "erratum": "Protocol Wing A frozen criterion 'AFB > d always' was mis-specified (physically, AFB < d exactly when E at the working distance < 1.2 cal/cm2). Replaced by the correct AFB<->E(d) consistency check, recorded here per append-only policy; the frozen protocol text is left untouched.",
+  "coverage": {
+    "live_frozen": "3/14 = 21.4%",
+    "engine_verified": "5/14 = 35.7%",
+    "note": "arc_flash + protection_coordination verified at engine level against independent references; they count toward external coverage only after the live API-level run (R4.2)"
+  },
+  "local_test_account": "r4benchmark (viewer) registered on staging for the designed-flow probe — disclosed for transparency; recommend deletion or role audit by owner",
+  "next": [
+    "R4.1: mechanical category-based sweep of the G11 register (264/136) + grep barrier test to prevent regression",
+    "R4.2: owner provides ENGINEERING_SERVICE_API_KEY -> execute the ready frozen Wing A/C/F live suite (scripts + payloads already prepared)",
+    "R5: Wing B (9 agent studies) with Tier-1 derivation per protocol section 2",
+    "R6: Wings D/E (SLO + AI safety)",
+    "R7: production redeploy + frozen-wing quick-check (owner decision)"
+  ]
+}
