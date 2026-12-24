@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-24T13:47:06.364200+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-24T14:34:18.242925+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -3684,7 +3684,7 @@ Layered on top o
 - **async def** `send_study_failed_email()` (line 425)
 - **async def** `send_role_change_email()` (line 463)
 
-#### 📄 `services/execution_orchestrator.py` _121.7 KB_
+#### 📄 `services/execution_orchestrator.py` _122.3 KB_
 > services/execution_orchestrator.py — Canonical Execution Orchestrator (Phase 6).
 
 Promoted to the single production engineering execution gateway.
@@ -3711,7 +3711,7 @@ Coo
   - Methods: `register_executor()`, `get_executor()`, `register_event_listener()`, `verify_server_approval()`, `execute()`
 - **def** `get_execution_state_store()` (line 257)
 - **def** `set_execution_state_store()` (line 276)
-- **def** `get_execution_orchestrator()` (line 2819)
+- **def** `get_execution_orchestrator()` (line 2829)
 
 #### 📄 `services/execution_policy.py` _8.2 KB_
 > services/execution_policy.py — Central Authoritative Execution Policy Engine.
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
+| ui-component | 323 |
 | python-module | 41 |
 | ui-page | 63 |
 | api-route | 117 |
-| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
