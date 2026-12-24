@@ -391,8 +391,8 @@ IEC_60909_4BUS_BENCHMARK_FAULTS = {
         "Bus 4 (0.4 kV LV switchboard via 10.5/0.4 kV step-down transformer)"
     ),
     "assumptions": {
-        "voltage_factor_c": 1.0,
         "prefault_voltage_pu": 1.0,
+        "voltage_factor_c": "IEC 60909-0:2016 Table 1 (2026-12-24 remediation P3): c_max = 1.1 for Un > 1 kV, c_max = 1.05 for LV (+6% tolerance systems); overridable via the validated voltage_factor parameter",
         "frequency_hz": 50.0,
         "thermal_decay_included": False,
         "dc_component_included": False,
@@ -410,21 +410,26 @@ IEC_60909_4BUS_BENCHMARK_FAULTS = {
         2: {
             "bus_name": "10.5 kV MV Substation Main Bus",
             "base_kv": 10.5,
-            "three_phase_ik_ka": 12.6073,
-            "line_to_ground_ik_ka": 12.6073,
-            "line_to_line_ik_ka": 10.9182,
+            # 2026-12-24 (remediation P3): IEC Table-1 voltage factor c = 1.1 now
+            # applied by the engine (Un = 10.5 kV > 1 kV). Values = analytic
+            # Thevenin result at V_pre = 1.0 pu scaled by c (all fault types are
+            # linear in the driving voltage): 12.6073 × 1.1 = 13.8680,
+            # 10.9182 × 1.1 = 12.0100.
+            "three_phase_ik_ka": 13.8680,
+            "line_to_ground_ik_ka": 13.8680,
+            "line_to_line_ik_ka": 12.0100,
             "tolerance_ka": 0.05,
         },
         3: {
             "bus_name": "10.5 kV Industrial Load Bus",
             "base_kv": 10.5,
-            "three_phase_ik_ka": 8.3392,
+            "three_phase_ik_ka": 9.1731,  # 8.3392 × 1.1 (IEC Table 1, Un > 1 kV)
             "tolerance_ka": 0.05,
         },
         4: {
             "bus_name": "0.4 kV Low Voltage Switchboard Bus",
             "base_kv": 0.4,
-            "three_phase_ik_ka": 33.9802,
+            "three_phase_ik_ka": 35.6792,  # 33.9802 × 1.05 (IEC Table 1, LV +6%)
             "tolerance_ka": 0.10,
         },
     },
