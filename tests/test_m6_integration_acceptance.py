@@ -212,6 +212,32 @@ DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
     },
     "etap_expert": {"question": "What is IEEE 1584 standard for arc flash?"},
     "etap_gui": {"question": "How to create a bus in ETAP?"},
+    # 2026-12-25 (Round-3): minimal per-phase primitives for the native
+    # unbalanced_load_flow reachability probe (2-bus wye-wye + small load).
+    "unbalanced_load_flow": {
+        "unbalanced_system": {
+            "kind": "unbalanced_primitives",
+            "buses": {
+                "s": {"nodes": [1, 2, 3], "kv_base_ln": 6.6},
+                "l": {"nodes": [1, 2, 3], "kv_base_ln": 0.4},
+            },
+            "source": {"bus": "s", "nodes": [1, 2, 3], "base_kv_ll": 11.4,
+                       "pu": 1.0, "angle_deg": 0.0, "r1_ohm": 0.01,
+                       "x1_ohm": 0.04, "conn": "wye"},
+            "lines": [],
+            "transformers": [{"id": "T", "type": "transformer", "xhl_pct": 4.0,
+                "windings": [
+                    {"bus": "s", "nodes": [1, 2, 3], "conn": "wye", "kv_ll": 11.4,
+                     "kva": 1000.0, "r_pct": 0.5, "tap": 1.0},
+                    {"bus": "l", "nodes": [1, 2, 3], "conn": "wye", "kv_ll": 0.6928,
+                     "kva": 1000.0, "r_pct": 0.5, "tap": 1.0}]}],
+            "regcontrols": [],
+            "loads": [{"id": "L1", "bus": "l", "nodes": [1, 2, 3], "conn": "wye",
+                       "model": 1, "kv": 0.6928, "kw": 100.0, "kvar": 40.0,
+                       "vminpu": 0.95, "vmaxpu": 1.05, "phases": 3}],
+            "capacitors": [],
+        },
+    },
 }
 
 
@@ -221,10 +247,10 @@ DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
 
 
 class TestM6ReachabilityAndRegistry:
-    """Gate 1: Verify all 20 entries in STUDY_DISPATCH across dual ports with zero silent drift."""
+    """Gate 1: Verify all 21 entries in STUDY_DISPATCH across dual ports with zero silent drift."""
 
     def test_study_dispatch_has_exactly_20_entries(self):
-        assert len(STUDY_DISPATCH) == 20, f"Expected 20 entries in STUDY_DISPATCH, found {len(STUDY_DISPATCH)}"
+        assert len(STUDY_DISPATCH) == 21, f"Expected 21 entries in STUDY_DISPATCH, found {len(STUDY_DISPATCH)}"
 
     def test_canonical_agent_registry_coverage(self):
         agents = create_agent_registry()
@@ -264,7 +290,7 @@ class TestM6ReachabilityAndRegistry:
             assert isinstance(res, dict)
             executed_studies.add(study_type)
 
-        assert len(executed_studies) + len(unavailable_studies) == 20
+        assert len(executed_studies) + len(unavailable_studies) == 21
         # Production-ungated baseline (arc_flash GA Phase 3 executes; etap_gui fails
         # closed as PILOT without grant/flag)
         expected_ungated = {
@@ -273,6 +299,8 @@ class TestM6ReachabilityAndRegistry:
             "protection_coordination",
             "etap_expert",
             "arc_flash",
+            # 2026-12-25 (Round-3): native unbalanced capability executes ungated
+            "unbalanced_load_flow",
         }
         assert executed_studies == expected_ungated
         assert {"etap_gui"}.issubset(unavailable_studies)

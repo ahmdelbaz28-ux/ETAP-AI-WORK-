@@ -92,6 +92,32 @@ DEFAULT_TEST_PARAMS: dict[str, dict[str, Any]] = {
     },
     "etap_expert": {"question": "What is IEEE 1584 standard for arc flash?"},
     "etap_gui": {"question": "How to create a bus in ETAP?"},
+    # 2026-12-25 (Round-3): minimal per-phase primitives for the native
+    # unbalanced_load_flow reachability probe (2-bus wye-wye + small load).
+    "unbalanced_load_flow": {
+        "unbalanced_system": {
+            "kind": "unbalanced_primitives",
+            "buses": {
+                "s": {"nodes": [1, 2, 3], "kv_base_ln": 6.6},
+                "l": {"nodes": [1, 2, 3], "kv_base_ln": 0.4},
+            },
+            "source": {"bus": "s", "nodes": [1, 2, 3], "base_kv_ll": 11.4,
+                       "pu": 1.0, "angle_deg": 0.0, "r1_ohm": 0.01,
+                       "x1_ohm": 0.04, "conn": "wye"},
+            "lines": [],
+            "transformers": [{"id": "T", "type": "transformer", "xhl_pct": 4.0,
+                "windings": [
+                    {"bus": "s", "nodes": [1, 2, 3], "conn": "wye", "kv_ll": 11.4,
+                     "kva": 1000.0, "r_pct": 0.5, "tap": 1.0},
+                    {"bus": "l", "nodes": [1, 2, 3], "conn": "wye", "kv_ll": 0.6928,
+                     "kva": 1000.0, "r_pct": 0.5, "tap": 1.0}]}],
+            "regcontrols": [],
+            "loads": [{"id": "L1", "bus": "l", "nodes": [1, 2, 3], "conn": "wye",
+                       "model": 1, "kv": 0.6928, "kw": 100.0, "kvar": 40.0,
+                       "vminpu": 0.95, "vmaxpu": 1.05, "phases": 3}],
+            "capacitors": [],
+        },
+    },
 }
 
 
@@ -356,7 +382,7 @@ def verify_agent_registry(fail_loudly: bool = False) -> bool:
         from services.study_service import _run_native_study
 
         if len(STUDY_DISPATCH) != 20:
-            errors.append(f"STUDY_DISPATCH must have exactly 20 entries, found {len(STUDY_DISPATCH)}")
+            errors.append(f"STUDY_DISPATCH must have exactly 21 entries, found {len(STUDY_DISPATCH)}")
 
         executor = StudyExecutor(cache=None)
         built_system = _build_minimal_system()
