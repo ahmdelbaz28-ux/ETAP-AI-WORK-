@@ -6,7 +6,7 @@ Verifies at startup and in Meta-CI:
 1. All canonical agents in agents.registry are dynamically importable and constructible.
 2. Every agent inherits from BaseAgent and exposes a valid prompt_handle matching prompts.json.
 3. Every agent implements required interfaces (__init__, execute).
-4. All 20 entries in STUDY_DISPATCH (engine.dispatch) are dynamically inspected and verified.
+4. All 21 entries in STUDY_DISPATCH (engine.dispatch) are dynamically inspected and verified.
 5. Dual-port reachability reflection: confirms that every study dispatch target either
    executes safely or fails closed with SpecializedExecutionUnavailableError.
 6. Zero silent registration drift: no study falls back to load_flow or bypasses safety.
@@ -257,8 +257,8 @@ def _verify_agent_registry_static(repo_root: Path, errors: list[str]) -> bool:
             errors.append(f"Failed to parse agents/models.py StudyType: {exc}")
 
     all_study_types = study_types | {"ahmed_etap_orchestration", "optimization", "breaker_duty"}
-    if len(all_study_types) != 20:
-        errors.append(f"Expected 20 canonical study types, found {len(all_study_types)}")
+    if len(all_study_types) != 21:
+        errors.append(f"Expected 21 canonical study types, found {len(all_study_types)}")
 
     # 4. Check TS registry parity
     ts_path = repo_root / "src" / "core" / "agents.ts"
@@ -381,7 +381,7 @@ def verify_agent_registry(fail_loudly: bool = False) -> bool:
         from services.study_executor import StudyExecutor
         from services.study_service import _run_native_study
 
-        if len(STUDY_DISPATCH) != 20:
+        if len(STUDY_DISPATCH) != 21:
             errors.append(f"STUDY_DISPATCH must have exactly 21 entries, found {len(STUDY_DISPATCH)}")
 
         executor = StudyExecutor(cache=None)
@@ -501,12 +501,12 @@ def main() -> int:
         if success:
             if EXECUTION_MODE == "dynamic":
                 sys.stdout.write(
-                    "\n[SUCCESS - DYNAMIC REFLECTION] All 27 canonical agents (+3 aliases) and all 20 STUDY_DISPATCH "
+                    "\n[SUCCESS - DYNAMIC REFLECTION] All 27 canonical agents (+3 aliases) and all 21 STUDY_DISPATCH "
                     "entries dynamically reflected and verified across dual execution ports.\n"
                 )  # nosemgrep: etap.logging.secret-in-log
             else:
                 sys.stdout.write(
-                    "\n[SUCCESS - STATIC AST FALLBACK] All 27 canonical agents (+3 aliases) and all 20 STUDY_DISPATCH "
+                    "\n[SUCCESS - STATIC AST FALLBACK] All 27 canonical agents (+3 aliases) and all 21 STUDY_DISPATCH "
                     "entries verified via static AST inspection in minimal environment.\n"
                 )  # nosemgrep: etap.logging.secret-in-log
             return 0
