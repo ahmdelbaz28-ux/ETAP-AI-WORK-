@@ -294,7 +294,8 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
   // 6. Check audit logs endpoint
   {
     const res = await httpGet('/api/v1/audit/logs', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
-    const isSkippedNoAuth = res.status === 401 || res.status === 404;
+    // 403 = platform policy: audit review is a JWT-authenticated human surface.
+    const isSkippedNoAuth = res.status === 401 || res.status === 403 || res.status === 404;
     const status: CheckResult['status'] = (res.ok && Array.isArray(res.body?.logs)) || isSkippedNoAuth ? 'pass' : 'warn';
     let auditMsg = `Audit logs issue: ${describeHttpError(res)}`;
     if (status === 'pass' && res.status === 403) {
