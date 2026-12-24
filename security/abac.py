@@ -108,6 +108,20 @@ ENGINEERING_API_KEY_ALLOWLIST: tuple[str, ...] = (
     "/api/v1/reports",
     "/admin/cua/kill-switch",
     "/api/v1/admin/cua/kill-switch",
+    # ── Machine observability surfaces (2026-12-24) ──
+    # These READ-ONLY endpoints are the intended consumers of the Engineering
+    # API key: the in-repo Operational Health Checks workflow and the owner
+    # feature-flag row sync script run against them with the service key.
+    # Blocking them forced the health checker to parse 401/403 error bodies as
+    # metrics (silent false passes) and left the ops gate red. Human-only
+    # surfaces (dual-control, settings, approvals, users, audit, kill-switch
+    # status, etap-gui) remain hard-denied below; audit log review stays a
+    # JWT-authenticated human surface (the health checker treats its 401/404
+    # as an explicit, reported skip).
+    "/metrics",
+    "/prometheus/metrics",
+    "/api/v1/providers/catalog",
+    "/api/v1/feature-flags",
 )
 
 

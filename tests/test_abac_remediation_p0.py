@@ -181,3 +181,26 @@ def test_etap_draw_and_cad_bim_abac_mappings():
     assert resolve_action("GET", "/api/v1/cad-bim/artifacts") == "read"
     assert resolve_action("POST", "/api/v1/cad-bim/export/sld-dxf") == "execute"
     assert is_api_key_allowed("/api/v1/cad-bim/export/sld-dxf") is False
+
+
+def test_machine_observability_paths_allowed_for_engineering_api_key():
+    """2026-12-24: machine observability surfaces are readable with the service key.
+
+    Root cause context: the Operational Health Checks workflow authenticates
+    with the Engineering API key; /metrics, /prometheus/metrics,
+    /api/v1/providers/catalog and GET /api/v1/feature-flags are its intended
+    consumers. They must pass the ABAC API-key allowlist, while sensitive
+    human surfaces stay hard-denied.
+    """
+    assert is_api_key_allowed("/metrics") is True
+    assert is_api_key_allowed("/prometheus/metrics") is True
+    assert is_api_key_allowed("/api/v1/providers/catalog") is True
+    assert is_api_key_allowed("/api/v1/feature-flags") is True
+    assert is_api_key_allowed("/api/v1/feature-flags/arc_flash") is True
+
+    # Human-only surfaces remain hard-denied (guard precedes allowlist).
+    assert is_api_key_allowed("/api/v1/dual-control/request") is False
+    assert is_api_key_allowed("/api/v1/settings/keys/provider") is False
+    assert is_api_key_allowed("/api/v1/audit/export") is False
+    assert is_api_key_allowed("/api/v1/users/admin_privileges") is False
+    assert is_api_key_allowed("/api/v1/agents/etap-gui/kill-switch/activate") is False
