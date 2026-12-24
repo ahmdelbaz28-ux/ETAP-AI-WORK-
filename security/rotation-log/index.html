@@ -646,6 +646,14 @@
 </thead>
 <tbody>
 <tr>
+<td>2026-12-24</td>
+<td>Engineering Service API Key (<code>ENGINEERING_SERVICE_API_KEY</code> + <code>HF_API_KEY</code> mirror)</td>
+<td>Not in git history — runtime secret only (HF Space secrets + GitHub Actions secrets)</td>
+<td>Platform (HF Spaces / GitHub Actions)</td>
+<td><strong>Rotated (Owner-authorized operations run)</strong></td>
+<td>Root cause of <code>Operational Health Checks</code> failure (run 51368158574, 2026-12-23): the <code>HEALTH_CHECK_API_KEY</code> Actions secret did not match the deployed Space service key, so every authenticated ops probe (<code>/metrics</code>, <code>/api/v1/providers</code>, <code>/api/v1/audit/logs</code>) returned 401; <code>/metrics</code> checks also parsed phantom schema fields. Fix in <code>265a8d60b</code> (authenticated <code>fetchMetrics</code>, real response schemas) + full key rotation executed 2026-12-24: fresh independent 256-bit CSPRNG values applied to prod Space (<code>ENGINEERING_SERVICE_API_KEY</code>, <code>HF_API_KEY</code>), staging Space (same pair, independent value), and Actions secrets (<code>HEALTH_CHECK_API_KEY</code>, <code>ENGINEERING_SERVICE_API_KEY</code> = prod value; <code>STAGING_ENGINEERING_SERVICE_API_KEY</code> = staging value). Values never printed, logged, or committed; rotation applied via <code>huggingface_hub.add_space_secret</code> + GitHub Actions Secrets API (libsodium sealed box). Spaces restart automatically on secret mutation; Cloudflare Workers unaffected (no service key stored server-side).</td>
+</tr>
+<tr>
 <td>2026-11-17</td>
 <td><code>main</code> Branch Protection Restoration Attempt</td>
 <td>GitHub Branch Configuration API</td>
