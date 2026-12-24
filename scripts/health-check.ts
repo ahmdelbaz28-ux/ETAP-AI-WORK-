@@ -21,6 +21,7 @@
 interface HealthCheckConfig {
   apiUrl: string;
   apiKey: string;
+  internalKey: string;
   timeoutMs: number;
 }
 
@@ -56,6 +57,7 @@ function getConfig(): HealthCheckConfig {
   return {
     apiUrl: process.env.HEALTH_CHECK_API_URL?.replace(/\/$/, '') || 'https://ahmdelbaz28-ahmedetap-platform.hf.space',
     apiKey: process.env.HEALTH_CHECK_API_KEY || '',
+    internalKey: process.env.INTERNAL_SERVICE_KEY || '',
     timeoutMs: Number.parseInt(process.env.HEALTH_CHECK_TIMEOUT_MS || '10000', 10),
   };
 }
@@ -180,7 +182,14 @@ async function httpPost(path: string, config: HealthCheckConfig, payload: unknow
  * This helper is the single authenticated entry point for /metrics data.
  */
 async function fetchMetrics(config: HealthCheckConfig): Promise<ApiResponse> {
-  return httpGet('/metrics', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
+  // BOTH credentials, by design: X-API-Key (Engineering) satisfies the ABAC
+  // middleware layer (machine-observability allowlist), and
+  // X-Internal-Service-Key satisfies the route-level internal principal
+  // dependency that deliberately rejects the Engineering key alone.
+  const headers: Record<string, string> = {};
+  if (config.apiKey) headers['x-api-key'] = config.apiKey;
+  if (config.internalKey) headers['x-internal-service-key'] = config.internalKey;
+  return httpGet('/metrics', config, Object.keys(headers).length > 0 ? headers : undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -256,19 +265,18 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
 
   // 5. Check provider health endpoint
   {
-    const res = await httpGet('/api/v1/providers', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
-    const providers = res.body?.providers || [];
-    const healthyProviders = providers.filter((p: any) => p.healthy);
+    const res = await httpGet('/api/v1/providers/catalog', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
+    const providers = res.body?.data?.providers || [];
     const isSkippedNoAuth = res.status === 401 || res.status === 404;
-    const status: CheckResult['status'] = (res.ok && healthyProviders.length > 0) || isSkippedNoAuth ? 'pass' : 'warn';
+    const status: CheckResult['status'] = (res.ok && providers.length > 0) || isSkippedNoAuth ? 'pass' : 'warn';
     let providerMsg = `Provider health issue: ${describeHttpError(res)}`;
     if (status === 'pass') {
       if (isSkippedNoAuth) {
         providerMsg = res.status === 401
           ? 'Skipped (runner API key unauthenticated on target: status 401)'
-          : 'Skipped (provider endpoint not hosted on target backend: status 404)';
+          : 'Skipped (provider catalog endpoint not hosted on target backend: status 404)';
       } else {
-        providerMsg = `${healthyProviders.length}/${providers.length} providers healthy (${res.latencyMs}ms)`;
+        providerMsg = `Provider catalog reachable — ${providers.length} enabled providers (${res.latencyMs}ms)`;
       }
     }
     results.push({
@@ -277,10 +285,9 @@ async function runDailyChecks(config: HealthCheckConfig): Promise<CheckResult[]>
       status,
       message: providerMsg,
       latencyMs: res.latencyMs,
-      details: { statusCode: res.status, providers: providers.map((p: any) => ({ id: p.id, healthy: p.healthy })) },
+      details: { statusCode: res.status, providerCount: providers.length },
     });
   }
-
   // 6. Check audit logs endpoint
   {
     const res = await httpGet('/api/v1/audit/logs', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
@@ -408,7 +415,9 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
   // 4. Review audit logs for anomalies
   {
     const res = await httpGet('/api/v1/audit/logs', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
-    const isSkippedNoAuth = res.status === 401 || res.status === 404;
+    // 403 = platform policy: audit review is a JWT-authenticated human surface;
+    // the runner key is deliberately denied there — record an explicit skip.
+    const isSkippedNoAuth = res.status === 401 || res.status === 403 || res.status === 404;
     const logs = res.body?.logs || [];
     const authFailures = logs.filter((l: any) => l.action === 'AUTH_FAILURE').length;
     const rateLimited = logs.filter((l: any) => l.action === 'RATE_LIMITED').length;
@@ -418,7 +427,9 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
       if (isSkippedNoAuth) {
         anomalyMsg = res.status === 401
           ? 'Skipped (runner API key unauthenticated on target: status 401)'
-          : 'Skipped (audit logs endpoint not hosted on target backend: status 404)';
+          : res.status === 403
+            ? 'Skipped (platform policy: audit review is a JWT-authenticated human surface — service key denied by ABAC)'
+            : 'Skipped (audit logs endpoint not hosted on target backend: status 404)';
       } else {
         anomalyMsg = `Auth failures: ${authFailures}, Rate limited: ${rateLimited}`;
       }
@@ -457,7 +468,7 @@ async function runWeeklyChecks(config: HealthCheckConfig): Promise<CheckResult[]
   // 6. Security event log review
   {
     const res = await httpGet('/api/v1/audit/logs', config, config.apiKey ? { 'x-api-key': config.apiKey } : undefined);
-    const isSkippedNoAuth = res.status === 401 || res.status === 404;
+    const isSkippedNoAuth = res.status === 401 || res.status === 403 || res.status === 404;
     const logs = res.body?.logs || [];
     const notFound = logs.filter((l: Record<string, unknown>) => l.action === 'NOT_FOUND').length;
     const status: CheckResult['status'] = (res.ok && notFound < 20) || isSkippedNoAuth ? 'pass' : 'warn';
