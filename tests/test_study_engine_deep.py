@@ -27,7 +27,7 @@ async def test_dry_run_execution(engine):
     assert isinstance(res, StudyResult)
     assert res.status == StudyStatus.DRY_RUN
     assert res.success is True
-    assert "IEEE 3002.7" in res.standards_compliance
+    assert "IEEE 3002.2" in res.standards_compliance
 
 
 @pytest.mark.asyncio

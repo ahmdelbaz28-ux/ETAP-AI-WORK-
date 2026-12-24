@@ -5,7 +5,7 @@ Validates:
 2. Parameter validation: Rejection when empty parameters provided to native dispatch.
 3. System requirement: Rejection when system model is missing.
 4. Positive execution: Economic merit-order dispatch and DC-OPF calculation when flag is enabled,
-   returning IEEE 3002.7 metrics and production provenance.
+   returning IEEE 3002.2 metrics and production provenance.
 5. Production eligibility: Deterministic verification of is_production_eligible().
 6. Benchmark verification: Canonical IEEE 30-bus DC-OPF and AC-OPF dual-solver execution <= 0.5% tolerance.
 """
@@ -135,7 +135,7 @@ def test_optimal_power_flow_is_production_eligible():
     assert cap.lifecycle_status == LifecycleStatus.PRODUCTION
     assert cap.production_supported is True
     assert cap.benchmark_status == "VERIFIED_BENCHMARK"
-    assert "IEEE 3002.7" in cap.standards_scope
+    assert "IEEE 3002.2" in cap.standards_scope
     assert "benchmark suite" in cap.validation_evidence
     assert cap.is_production_eligible() is True
 

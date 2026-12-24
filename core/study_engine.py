@@ -6,7 +6,7 @@ Deep domain engine orchestrating power system computational studies.
 Capabilities:
 - Encapsulates parameter validation, unit normalization, physics solvers,
   convergence validation, and standards compliance checking behind a single seam.
-- Supports IEEE 3002.7 (Load Flow), IEC 60909 (Short Circuit), IEEE 1584 (Arc Flash),
+- Supports IEEE 3002.2 (Load Flow), IEC 60909 (Short Circuit), IEEE 1584 (Arc Flash),
   IEEE 519 (Harmonics), IEEE 399 (Motor Starting), IEC 60364 (Cable Sizing),
   IEEE 80 (Earth Grid), and ETAP Expert Skills.
 - Zero boilerplate caller interface.
@@ -76,14 +76,14 @@ class StudyEngine:
     """
 
     SUPPORTED_STUDIES = {
-        "load_flow": "IEEE 3002.7",
+        "load_flow": "IEEE 3002.2",
         "short_circuit": "IEC 60909",
         "arc_flash": "IEEE 1584",
         "harmonic_analysis": "IEEE 519",
         "motor_starting": "IEEE 399",
         "cable_sizing": "IEC 60364",
         "earth_grid": "IEEE 80",
-        "optimal_power_flow": "IEEE 3002.7",
+        "optimal_power_flow": "IEEE 3002.2",
         "etap_expert": "ETAP Standard Suite",
     }
 

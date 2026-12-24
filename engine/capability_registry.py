@@ -91,7 +91,7 @@ class CapabilityDefinition:
     benchmark_status : str
         Benchmark validation status ('VERIFIED_BENCHMARK', 'VERIFIED_EXPERT_KB', 'VERIFIED_CANONICAL', 'PENDING', 'NONE').
     standards_scope : str
-        Explicit standard edition/version and clause scope (e.g. 'IEEE 3002.7-2018', 'IEC 60909-0:2016').
+        Explicit standard edition/version and clause scope (e.g. 'IEEE 3002.2-2018', 'IEC 60909-0:2016').
     validation_evidence : str
         Documentation of independent reference evidence, benchmark suites, and test coverage.
     reference_cases : tuple[str, ...]
@@ -379,14 +379,14 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_system_data=("buses", "lines", "base_mva"),
             agent_key="load_flow",
             benchmark_status="VERIFIED_BENCHMARK",
-            standards_scope="IEEE 3002.7-2018 (AC/DC Newton-Raphson, Fast Decoupled, DC Power Flow)",
+            standards_scope="IEEE 3002.2-2018 (AC/DC Newton-Raphson, Fast Decoupled, DC Power Flow)",
             validation_evidence="IEEE 9-bus WSCC, IEEE 14-bus, IEEE 30-bus, IEEE 39-bus gold standard test suites",
             reference_cases=("ieee_9_bus", "ieee_14_bus", "ieee_30_bus", "ieee_39_bus"),
             production_supported=True,
             risk_class="low",
             version="1.0.0",
             lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Newton-Raphson / Fast Decoupled AC/DC power flow analysis per IEEE 3002.7.",
+            description="Newton-Raphson / Fast Decoupled AC/DC power flow analysis per IEEE 3002.2.",
         )
     )
     registry.register(
@@ -513,13 +513,13 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             agent_key="optimal_power_flow",
             feature_flag="optimal_power_flow",
             benchmark_status="VERIFIED_BENCHMARK",
-            standards_scope="IEEE 3002.7 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)",
+            standards_scope="IEEE 3002.2 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)",
             validation_evidence="IEEE 30-bus OPF benchmark suite (DC-OPF merit order and AC-OPF quadratic dispatch) in engine/benchmarks/ieee_cases.py and docs/validation/optimal_power_flow_validation.md",
             production_supported=True,
             risk_class="medium",
             version="1.0.0",
             lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Optimal power flow economic dispatch and voltage optimization per IEEE 3002.7 (Production validated).",
+            description="Optimal power flow economic dispatch and voltage optimization per IEEE 3002.2 (Production validated).",
         )
     )
     registry.register(
@@ -982,7 +982,7 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             required_params=(),
             agent_key=None,
             benchmark_status="VERIFIED_CANONICAL",
-            standards_scope="IEEE 3002.7-2018 / IEC 60909 / AutoCAD DXF R2018",
+            standards_scope="IEEE 3002.2-2018 / IEC 60909 / AutoCAD DXF R2018",
             validation_evidence="ezdxf drawing integrity audit, Title Block study_run_id binding",
             reference_cases=("cad_bim_sld_feeder_case",),
             production_supported=True,
