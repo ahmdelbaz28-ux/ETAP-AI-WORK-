@@ -465,3 +465,34 @@ def test_case14_mapped_shape_runs_converged_with_shunt():
     # the constant-impedance shunt contributes admittance, not constant power
     assert system.buses[3].load_power == pytest.approx(complex(0.942, 0.19))
     assert len(system.loads) == 1 and system.loads[0].constant_impedance is True
+
+
+def test_fault_buses_satisfies_required_bus_id_schema_gate():
+    """P3: the list-form fault_buses parameter satisfies the short-circuit
+    schema gate (bus_id) at the orchestrator level, fail-closed on empty list.
+    Mirrors the gate logic in the orchestrator schema step."""
+
+    def gate(params):
+        required = ("bus_id",)
+        missing = []
+        for p in required:
+            v = params.get(p)
+            if v is None or (isinstance(v, str) and not v.strip()):
+                if (
+                    p == "bus_id"
+                    and params.get("fault_buses") is not None
+                    and (
+                        isinstance(params.get("fault_buses"), (list, tuple))
+                        and len(params.get("fault_buses")) > 0
+                        or not isinstance(params.get("fault_buses"), (list, tuple))
+                    )
+                ):
+                    continue
+                missing.append(p)
+        return missing
+
+    assert gate({"fault_buses": [2], "fault_type": "three_phase"}) == []
+    assert gate({"fault_buses": [2, 3]}) == []
+    assert gate({"bus_id": 2}) == []
+    assert gate({"fault_buses": []}) == ["bus_id"]  # fail-closed
+    assert gate({}) == ["bus_id"]

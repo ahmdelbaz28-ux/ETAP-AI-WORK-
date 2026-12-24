@@ -2052,12 +2052,25 @@ class ExecutionOrchestrator:
         # ── 7. Validate Request Schema & Topology ────────────────────────────
         params = request.get_parameters()
         if cap.required_params:
-            missing_params = [
-                p
-                for p in cap.required_params
-                if params.get(p) is None
-                or (isinstance(params.get(p), str) and not params.get(p).strip())
-            ]
+            missing_params = []
+            for p in cap.required_params:
+                v = params.get(p)
+                if v is None or (isinstance(v, str) and not v.strip()):
+                    # 2026-12-24 (remediation P3): the list-form "fault_buses"
+                    # parameter satisfies the faulted-node requirement for
+                    # short-circuit studies (one IEC 60909 computation per
+                    # listed node; fail-closed when the list is empty).
+                    if (
+                        p == "bus_id"
+                        and params.get("fault_buses") is not None
+                        and (
+                            isinstance(params.get("fault_buses"), (list, tuple))
+                            and len(params.get("fault_buses")) > 0
+                            or not isinstance(params.get("fault_buses"), (list, tuple))
+                        )
+                    ):
+                        continue
+                    missing_params.append(p)
             if missing_params:
                 return self._build_rejection(
                     request,
