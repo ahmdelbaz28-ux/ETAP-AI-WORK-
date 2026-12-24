@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-24T08:59:35.356304+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-24T09:05:38.778421+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -15,7 +15,7 @@
 | Python | Functions | 1057 |
 | UI | Files (TSX/TS) | 260 |
 | Test | Files | 450 |
-| Total | Tests | 5490 |
+| Total | Tests | 5491 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -3891,28 +3891,28 @@ Calle
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _46.0 KB_
+#### 📄 `security/abac.py` _46.8 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
 
-- **Class** `RuleType` (line 283)
-- **Class** `ABACRule` (line 294)
-- **Class** `ABACPolicy` (line 320)
-- **Class** `ABACPolicyEngine` (line 372)
+- **Class** `RuleType` (line 297)
+- **Class** `ABACRule` (line 308)
+- **Class** `ABACPolicy` (line 334)
+- **Class** `ABACPolicyEngine` (line 386)
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
-- **Class** `ABACMiddleware` (line 654)
+- **Class** `ABACMiddleware` (line 668)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 968)
+- **Class** `ABACMiddleware` (line 982)
 - **def** `method_to_canonical_action()` (line 74)
-- **def** `is_api_key_allowed()` (line 114)
-- **def** `resolve_action()` (line 132)
-- **def** `ip_in_ranges()` (line 612)
-- **def** `make_role_policy()` (line 980)
-- **def** `make_business_hours_policy()` (line 1026)
-- **def** `make_ip_allowlist_policy()` (line 1084)
-- **def** `make_clearance_policy()` (line 1121)
-- **def** `create_default_etap_abac_engine()` (line 1160)
+- **def** `is_api_key_allowed()` (line 128)
+- **def** `resolve_action()` (line 146)
+- **def** `ip_in_ranges()` (line 626)
+- **def** `make_role_policy()` (line 994)
+- **def** `make_business_hours_policy()` (line 1040)
+- **def** `make_ip_allowlist_policy()` (line 1098)
+- **def** `make_clearance_policy()` (line 1135)
+- **def** `create_default_etap_abac_engine()` (line 1174)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -6509,10 +6509,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| python-module | 41 |
-| api-route | 117 |
-| ui-page | 63 |
 | ui-component | 323 |
+| api-route | 117 |
+| python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **544** |
 
 ---
@@ -6541,7 +6541,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6552,7 +6552,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6573,7 +6573,7 @@ Provides
 | `test_a08_etap21_terminology_alignment.py` | 3 | 0 | **3** |
 | `test_abac.py` | 1 | 8 | **36** |
 | `test_abac_cors_integration.py` | 6 | 0 | **6** |
-| `test_abac_remediation_p0.py` | 6 | 0 | **6** |
+| `test_abac_remediation_p0.py` | 7 | 0 | **7** |
 | `test_active_alerting.py` | 2 | 0 | **2** |
 | `test_admin_bootstrap.py` | 2 | 0 | **2** |
 | `test_advanced_reports.py` | 3 | 0 | **3** |
