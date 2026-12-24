@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-24T14:34:18.242925+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-24T18:51:53.018472+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 432 |
-| Python | Classes | 1028 |
-| Python | Functions | 1057 |
+| Python | Files | 433 |
+| Python | Classes | 1030 |
+| Python | Functions | 1058 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 451 |
-| Total | Tests | 5509 |
+| Test | Files | 452 |
+| Total | Tests | 5526 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 562 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEEE 242, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -918,7 +918,7 @@ THE PROBLEM:
 - **def** `is_session_killed()` (line 465)
 - **def** `default_production_rollback_handler()` (line 634)
 
-#### 📄 `agents/models.py` _4.5 KB_
+#### 📄 `agents/models.py` _4.6 KB_
 > Data models for the multi-agent engineering orchestration system.
 
 Contains the core data structures used across all agents and the
@@ -926,10 +926,10 @@ ChiefEngineeringOr
 
 - **Class** `AgentStatus` (line 30)
 - **Class** `StudyType` (line 42)
-- **Class** `AgentResult` (line 68)
-- **Class** `EngineeringTask` (line 86)
-- **Class** `PlanningIntent` (line 103)
-- **Class** `PlanningPlan` (line 121)
+- **Class** `AgentResult` (line 70)
+- **Class** `EngineeringTask` (line 88)
+- **Class** `PlanningIntent` (line 105)
+- **Class** `PlanningPlan` (line 123)
 
 #### 📄 `agents/motor_starting_agent.py` _37.1 KB_
 > AhmedETAP - Motor Starting Analysis Agent
@@ -3147,7 +3147,7 @@ Provides an async Redis-backed caching layer for repeated study
   - Methods: `get()`, `set()`, `invalidate()`, `invalidate_study_type()`, `get_stats()`, `clear()`, `close()`
 - **def** `get_study_cache()` (line 529)
 
-#### 📄 `engine/capability_registry.py` _48.2 KB_
+#### 📄 `engine/capability_registry.py` _49.5 KB_
 > engine/capability_registry.py — Canonical Capability Contract & Unified Registry.
 
 Phase 2 & Phase 3 authoritative implementation.
@@ -3159,9 +3159,9 @@ Single source of tr
   - Methods: `is_production_eligible()`
 - **Class** `CapabilityRegistry` (line 169)
   - Methods: `register()`, `unregister()`, `get_capability_definition()`, `get()`, `get_by_study_type()`, `get_by_agent_key()`, `list_capabilities()`, `all_capabilities()`
-- **def** `get_capability_registry()` (line 1043)
-- **def** `reset_capability_registry()` (line 1053)
-- **def** `get_capability_definition()` (line 1065)
+- **def** `get_capability_registry()` (line 1065)
+- **def** `reset_capability_registry()` (line 1075)
+- **def** `get_capability_definition()` (line 1087)
 
 #### 📄 `engine/data_optimizer.py` _31.2 KB_
 > Memory-efficient data structures and optimization for large power system models.
@@ -3187,9 +3187,9 @@ Authoritative projection and adapter over Canonical CapabilityRegistry (ADR-0002
 
 - **Class** `StudyRegistration` (line 38)
 
-#### 📄 `engine/engine.py` _41.3 KB_
+#### 📄 `engine/engine.py` _43.0 KB_
 - **Class** `PowerSystemEngine` (line 92)
-  - Methods: `run_load_flow()`, `run_fault_analysis()`, `run_arc_flash()`, `run_protection_coordination()`, `run_study()`, `visualize_tcc()`, `visualize_coordination()`
+  - Methods: `run_load_flow()`, `run_fault_analysis()`, `run_arc_flash()`, `run_protection_coordination()`, `run_unbalanced_load_flow()`, `run_study()`, `visualize_tcc()`, `visualize_coordination()`
 
 #### 📄 `engine/error_handler.py` _26.1 KB_
 > Error handling and alerting infrastructure for the AhmedETAP Engineering Platform.
@@ -3594,6 +3594,18 @@ This module provides the primary load-flow solver interface with both
 dense (existing) and s
 
 - **def** `solve_load_flow_sparse()` (line 173)
+
+#### 📄 `load_flow/unbalanced_flow.py` _25.9 KB_
+> Independent three-phase unbalanced power-flow solver (forward-backward
+sweep) for radial distribution networks.
+
+2026-12-25 (Round-3 remediation, benc
+
+- **Class** `_NodeFrame` (line 34)
+  - Methods: `idx()`
+- **Class** `UnbalancedPowerFlow` (line 48)
+  - Methods: `solve()`, `results()`
+- **def** `coil_vr_of()` (line 624)
 
 #### 📄 `load_flow/optimizers/__init__.py` _0.2 KB_
 > load_flow/optimizers — Metaheuristic and Advanced Solvers for Load Flow & OPF.
@@ -6509,10 +6521,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
 | python-module | 41 |
 | ui-page | 63 |
 | api-route | 117 |
+| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
@@ -6541,7 +6553,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6552,7 +6564,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6935,6 +6947,7 @@ Provides
 | `test_tool_policy.py` | 0 | 4 | **20** |
 | `test_transient_stability_acceptance.py` | 7 | 0 | **7** |
 | `test_ui_coverage_api.py` | 0 | 9 | **27** |
+| `test_unbalanced_flow.py` | 0 | 5 | **17** |
 | `test_unified_load_flow_solvers.py` | 0 | 1 | **6** |
 | `test_units_dimensions.py` | 12 | 0 | **12** |
 | `test_user_approvals.py` | 7 | 0 | **7** |
