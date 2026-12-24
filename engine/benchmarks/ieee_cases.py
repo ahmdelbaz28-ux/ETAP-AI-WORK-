@@ -891,7 +891,7 @@ def calculate_ieee_519_harmonic_benchmarks() -> dict:
         for s in sources:
             engine.add_harmonic_source(HarmonicSource(**s))
 
-        fund_curr = {b: 1.0 for b in engine.branch_data}
+        fund_curr = dict.fromkeys(engine.branch_data, 1.0)
         res = engine.run_full_analysis(voltage_kv=13.8, fundamental_currents=fund_curr)
         results_by_case[case_id] = (res, exp)
         pcc = exp["pcc_bus"]
