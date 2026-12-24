@@ -1,6 +1,9 @@
+import logging
 import math
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 class System:
@@ -14,6 +17,7 @@ class System:
         "loads",
         "Ybus_seq",
         "_include_gen_impedance_pos",
+        "_fault_gen_kg",
     )
 
     def __init__(self, base_mva=100.0, base_kv=None):
@@ -33,6 +37,10 @@ class System:
         self.loads = []  # list of Load
         self.Ybus_seq = {}  # NOSONAR IEEE/IEC notation for sequence-component Y-bus matrix  # sequence -> Ybus matrix
         self._include_gen_impedance_pos = False  # True for fault analysis, False for load flow
+        # IEC 60909 clause 3.6 generator correction factor applied to the
+        # positive-sequence generator impedance in FAULT mode only. Default 1.0
+        # (no correction — deterministic when rated machine data is absent).
+        self._fault_gen_kg = 1.0
 
     def add_bus(self, bus):
         """Add a bus to the system and invalidate cached Ybus."""
@@ -40,13 +48,27 @@ class System:
         self.Ybus_seq.clear()
 
     def add_line(self, line):
-        """Add a line to the system, validate voltage base compatibility, and invalidate cached Ybus."""
+        """Add a line to the system and invalidate cached Ybus.
+
+        2026-12-24 (benchmark remediation P1): official case files legitimately
+        contain fixed-ratio (ratio = 1.0) transformer connections between
+        different nominal voltage levels that per-unit tooling emits as plain
+        branches (impedances already on the system base — e.g. IEEE 118-bus
+        345/138 kV ties). The per-unit branch model is valid there, so a
+        base_kv mismatch across a line is a logged WARNING, not a rejection.
+        The strict rejection remains available to ohms-based ingestion paths
+        that actually need per-level conversion.
+        """
         if line.from_bus.base_kv is not None and line.to_bus.base_kv is not None:
             if abs(line.from_bus.base_kv - line.to_bus.base_kv) > 1e-4:
-                raise ValueError(
-                    f"Line {line.line_id} connects buses with mismatched base_kv: "
-                    f"{line.from_bus.base_kv} kV vs {line.to_bus.base_kv} kV. "
-                    "Use a Transformer for connections between different voltage levels."
+                logger.warning(
+                    "Line %s connects buses with different nominal voltages "
+                    "(%s kV vs %s kV). Accepted as a per-unit branch (fixed-ratio "
+                    "transformer equivalent); use a Transformer element for "
+                    "variable-tap modeling.",
+                    line.line_id,
+                    line.from_bus.base_kv,
+                    line.to_bus.base_kv,
                 )
         self.lines.append(line)
         self.Ybus_seq.clear()
@@ -62,17 +84,27 @@ class System:
         self.Ybus_seq.clear()
 
     def add_load(self, load):
-        """Add a load to the system, accumulate its power, and invalidate cached Ybus."""
+        """Add a load to the system and invalidate cached Ybus.
+
+        Constant-power loads accumulate into their bus's scheduled load power.
+        Constant-impedance (shunt) loads do NOT: they are admittance elements
+        handled directly in build_ybus (voltage-dependent), so accumulating
+        them as constant power would double-model the element.
+        """
         self.loads.append(load)
-        load.bus.load_power += load.load_power
+        if not load.constant_impedance:
+            load.bus.load_power += load.load_power
         self.Ybus_seq.clear()
 
     def convert_impedance_to_pu(self, z_ohms, bus_id):
         """Convert impedance in ohms to per-unit using the bus base_kv and system base_mva."""
         from network_solver.per_unit import impedance_to_per_unit
+
         bus = self.buses.get(bus_id)
         if bus is None or bus.base_kv is None or bus.base_kv <= 0:
-            raise ValueError(f"Cannot convert ohms to per-unit: bus {bus_id} has invalid or missing base_kv.")
+            raise ValueError(
+                f"Cannot convert ohms to per-unit: bus {bus_id} has invalid or missing base_kv."
+            )
         return impedance_to_per_unit(z_ohms, bus.base_kv, self.base_mva)
 
     def build_ybus(self, seq="1"):  # NOSONAR cognitive complexity; refactoring sprint
@@ -145,28 +177,39 @@ class System:
 
         # Add generator impedance contributions to Ybus diagonal
         # For positive sequence with include_gen_impedance=True (fault analysis),
-        # generator impedance IS included.
+        # generator impedance IS included (with the IEC 60909 clause 3.6
+        # correction factor KG when one was configured).
         # For positive sequence with include_gen_impedance=False (load flow),
         # the generator is modeled as a voltage source, so impedance is NOT added.
         if seq != "1" or self._include_gen_impedance_pos:
             for gen in self.generators:
                 i = bus_index[gen.bus.bus_id]
                 zg = gen.get_impedance(seq)
+                if seq == "1" and self._include_gen_impedance_pos and self._fault_gen_kg != 1.0:
+                    zg = zg * self._fault_gen_kg
                 if abs(zg) > 1e-12:
                     yg = 1.0 / zg
                     ybus[i, i] += yg
 
-        # Add load contributions to Ybus for constant-impedance loads
-        # For constant power loads (default), no Ybus modification is needed
-        # as they are handled via power mismatch in the load flow solver.
-        # For constant-impedance loads, add their admittance to Ybus diagonal.
+        # Add load contributions to Ybus for constant-impedance loads.
+        # 2026-12-24 (benchmark remediation P1): the frozen engineering convention
+        # (assumptions.md §A8) is that a mapped constant-impedance element carries
+        # its ADMITTANCE components directly: y_pu = (p_mw + j·q_mvar) / base_mva
+        # — MATPOWER bus Gs/Bs semantics. Elements left with the open-circuit
+        # default impedance dict follow that convention. Elements carrying an
+        # explicit impedance dict keep the legacy 1/z modeling.
         for load in self.loads:
+            if not load.constant_impedance:
+                continue
             i = bus_index[load.bus.bus_id]
-            if load.constant_impedance:
-                z_load = load.get_impedance(seq)
-                if abs(z_load) > 1e-12 and abs(z_load) < 1e8:
-                    y_load = 1.0 / z_load
-                    ybus[i, i] += y_load
+            z_load = load.get_impedance(seq)
+            if abs(z_load) < 1e8:
+                # Legacy path: explicit impedance dict → conventional admittance.
+                if abs(z_load) > 1e-12:
+                    ybus[i, i] += 1.0 / z_load
+            else:
+                # Frozen convention: (p + j·q)/base used directly as admittance.
+                ybus[i, i] += complex(load.load_power)
 
         self.Ybus_seq[seq] = ybus
         return ybus

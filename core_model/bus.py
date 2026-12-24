@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 
@@ -46,9 +48,21 @@ class Bus:
         self.load_power = load_power
         self.generation_power = generation_power
         if base_kv is not None:
-            if not isinstance(base_kv, (int, float)) or base_kv <= 0:
-                raise ValueError(f"Bus base_kv must be positive float, got {base_kv}")
-            self.base_kv = float(base_kv)
+            if (
+                not isinstance(base_kv, (int, float))
+                or not math.isfinite(float(base_kv))
+                or base_kv < 0
+            ):
+                raise ValueError(f"Bus base_kv must be a non-negative finite float, got {base_kv}")
+            if float(base_kv) == 0.0:
+                # 2026-12-24 (benchmark remediation P1): official case files
+                # (MATPOWER mpc.bus baseKV column) commonly carry 0 when the
+                # per-unit data is complete. Treat 0 as "unknown nominal kV"
+                # instead of crashing: per-unit calculations are unaffected and
+                # kV-based quantities remain fail-closed where they need base_kv.
+                self.base_kv = None
+            else:
+                self.base_kv = float(base_kv)
         else:
             self.base_kv = None
         self.bus_type = bus_type  # 'slack', 'pv', 'pq'

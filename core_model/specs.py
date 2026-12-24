@@ -241,7 +241,12 @@ class TransformerSpec(_BaseSpecModel):
 class GeneratorSpec(_BaseSpecModel):
     """Generator specification."""
 
-    generator_id: int
+    # 2026-12-24 (benchmark remediation P1): generator_id is optional.
+    # Official case-file formats (MATPOWER mpc.gen, OpenDSS, CIGRE tables) carry
+    # NO generator identifier — the deterministic mapping (assumptions.md §A3)
+    # emits generators without ids. SystemSpec auto-assigns sequential ids for
+    # any generator left with None (documented normalization, input order).
+    generator_id: int | None = None
     bus_id: int
     r1: float = 0.0
     x1: float = Field(default=0.2, validation_alias=AliasChoices("x1", "xd_pu", "xdash"))
@@ -382,28 +387,65 @@ class SystemSpec(_BaseSpecModel):
                 )
         for g in self.generators:
             if g.bus_id not in known_bus_ids:
-                raise ValueError(
-                    f"Generator {g.generator_id} references unknown bus {g.bus_id}"
-                )
+                raise ValueError(f"Generator {g.generator_id} references unknown bus {g.bus_id}")
         for ld in self.loads:
             if ld.bus_id not in known_bus_ids:
-                raise ValueError(
-                    f"Load {ld.load_id} references unknown bus {ld.bus_id}"
-                )
+                raise ValueError(f"Load {ld.load_id} references unknown bus {ld.bus_id}")
+
+    @model_validator(mode="after")
+    def _assign_missing_generator_ids(self) -> SystemSpec:
+        """Deterministically auto-assign ids to generators that arrive without one.
+
+        Official case files (MATPOWER mpc.gen, CIGRE tables) have no generator
+        ids. Assignment is sequential (1..N) over input order, skipping ids
+        already present, so the normalization is fully deterministic (R6).
+        """
+        used = {g.generator_id for g in self.generators if g.generator_id is not None}
+        next_id = max(used) if used else 0
+        for g in self.generators:
+            if g.generator_id is None:
+                next_id += 1
+                while next_id in used:
+                    next_id += 1
+                g.generator_id = next_id
+                used.add(next_id)
+        return self
 
     @model_validator(mode="after")
     def validate_no_duplicate_loads(self) -> SystemSpec:
-        """Reject if load is specified both on bus fields and in loads list for the same bus."""
-        bus_loads = set()
+        """Validate bus-field vs loads-array load definitions.
+
+        2026-12-24 (benchmark remediation P1/P2):
+        * ``constant_impedance=True`` LoadSpec entries are SHUNT elements (mapped
+          from MATPOWER bus Gs/Bs columns per assumptions.md §A8) — they are a
+          different physical element from the constant-power bus loads and are
+          always accepted alongside them.
+        * A constant-power LoadSpec on a bus that already carries bus-field load
+          is accepted ONLY when the values are identical (idempotent duplicate —
+          counted once); conflicting values remain rejected as ambiguous.
+        """
+        bus_loads: dict[int, tuple[float, float]] = {}
         for b in self.buses:
-            if getattr(b, "load_power_real", 0.0) != 0.0 or getattr(b, "load_power_imag", 0.0) != 0.0:
-                bus_loads.add(b.bus_id)
+            p = float(getattr(b, "load_power_real", 0.0) or 0.0)
+            q = float(getattr(b, "load_power_imag", 0.0) or 0.0)
+            if p != 0.0 or q != 0.0:
+                bus_loads[b.bus_id] = (p, q)
 
         for ld in self.loads:
-            if ld.bus_id in bus_loads:
+            if ld.bus_id not in bus_loads:
+                continue
+            if ld.constant_impedance:
+                # Shunt element (mapped Gs/Bs) — coexists with constant-power
+                # bus loads by definition (frozen assumption A8).
+                continue
+            p_field, q_field = bus_loads[ld.bus_id]
+            tol = 1e-9 * max(1.0, abs(p_field), abs(q_field))
+            same = abs(float(ld.p_mw) - p_field) <= tol and abs(float(ld.q_mvar) - q_field) <= tol
+            if not same:
                 raise ValueError(
-                    f"Bus {ld.bus_id} has load defined both in bus fields (load_power_real/imag) "
-                    f"and in separate loads array (load_id {ld.load_id}). Duplicate load definition is rejected."
+                    f"Bus {ld.bus_id} has conflicting load definitions: bus fields "
+                    f"({p_field}, {q_field}) vs loads array (load_id {ld.load_id}: "
+                    f"{ld.p_mw}, {ld.q_mvar}). Ambiguous duplicate load definition is rejected."
                 )
         return self
 

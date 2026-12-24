@@ -2125,6 +2125,7 @@ async def run_study(
         request.parameters,
         user=user,
         api_key=api_key,
+        dry_run=bool(getattr(request, "dry_run", False)),
     )
     status = result.pop("_status", None)
     headers = result.pop("_headers", None)

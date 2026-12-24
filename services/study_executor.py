@@ -123,14 +123,23 @@ def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
                 if isinstance(item, dict):
                     vm = item.get("vm_pu") or item.get("voltage_pu") or item.get("v_pu")
                     if isinstance(vm, (int, float)) and math.isfinite(float(vm)):
-                        name = str(item.get("name") or item.get("id") or item.get("bus") or f"Bus {idx + 1}")
+                        name = str(
+                            item.get("name")
+                            or item.get("id")
+                            or item.get("bus")
+                            or f"Bus {idx + 1}"
+                        )
                         voltages.append({"bus": name, "voltage_pu": round(float(vm), 4)})
 
         loadings: list[dict[str, Any]] = []
         raw_l = data.get("branch_loading") or data.get("line_flows") or data.get("branches")
         if isinstance(raw_l, dict):
             for br_name, val in raw_l.items():
-                pct = val.get("loading_pct") if isinstance(val, dict) else (val if isinstance(val, (int, float)) else None)
+                pct = (
+                    val.get("loading_pct")
+                    if isinstance(val, dict)
+                    else (val if isinstance(val, (int, float)) else None)
+                )
                 if isinstance(pct, (int, float)) and math.isfinite(float(pct)):
                     loadings.append({"branch": str(br_name), "loading_pct": round(float(pct), 2)})
         elif isinstance(raw_l, list):
@@ -147,17 +156,29 @@ def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
             "kind": "load_flow",
             "voltage_profile": voltages,
             "branch_loading": loadings,
-            "bounds": {"warn_low_pu": 0.95, "warn_high_pu": 1.05, "crit_low_pu": 0.90, "crit_high_pu": 1.10},
+            "bounds": {
+                "warn_low_pu": 0.95,
+                "warn_high_pu": 1.05,
+                "crit_low_pu": 0.90,
+                "crit_high_pu": 1.10,
+            },
         }
 
     if canonical == "protection_coordination":
         curves: list[dict[str, Any]] = []
-        raw_curves = data.get("tcc_curves") or data.get("coordination_curves") or data.get("devices") or data.get("relays")
+        raw_curves = (
+            data.get("tcc_curves")
+            or data.get("coordination_curves")
+            or data.get("devices")
+            or data.get("relays")
+        )
         if isinstance(raw_curves, list):
             for idx, dev in enumerate(raw_curves):
                 if not isinstance(dev, dict):
                     continue
-                name = str(dev.get("device") or dev.get("name") or dev.get("id") or f"Relay {idx + 1}")
+                name = str(
+                    dev.get("device") or dev.get("name") or dev.get("id") or f"Relay {idx + 1}"
+                )
                 pts = dev.get("points")
                 parsed_pts: list[dict[str, float]] = []
                 if isinstance(pts, list):
@@ -165,16 +186,25 @@ def _build_chart_payload(canonical: str, data: Any) -> dict[str, Any] | None:
                         if isinstance(pt, dict):
                             ia = pt.get("current_a")
                             ts = pt.get("time_s")
-                            if isinstance(ia, (int, float)) and isinstance(ts, (int, float)) and ia > 0 and ts > 0:
+                            if (
+                                isinstance(ia, (int, float))
+                                and isinstance(ts, (int, float))
+                                and ia > 0
+                                and ts > 0
+                            ):
                                 parsed_pts.append({"current_a": float(ia), "time_s": float(ts)})
-                elif isinstance(dev.get("pickup_a"), (int, float)) and isinstance(dev.get("tds"), (int, float)):
+                elif isinstance(dev.get("pickup_a"), (int, float)) and isinstance(
+                    dev.get("tds"), (int, float)
+                ):
                     parsed_pts = _build_iec_tcc_points(float(dev["pickup_a"]), float(dev["tds"]))
                 if parsed_pts:
-                    curves.append({
-                        "device": name,
-                        "curve_type": str(dev.get("curve_type") or "IEC_SI"),
-                        "points": parsed_pts,
-                    })
+                    curves.append(
+                        {
+                            "device": name,
+                            "curve_type": str(dev.get("curve_type") or "IEC_SI"),
+                            "points": parsed_pts,
+                        }
+                    )
         if not curves:
             return None
         return {"kind": "tcc", "curves": curves}
@@ -267,8 +297,17 @@ class StudyExecutor:
         # Q5 Warning for ignored parameters
         if canonical == "load_flow":
             known_lf_params = {
-                "tol", "tolerance", "convergence_tolerance", "max_iter", "max_iterations",
-                "mode", "solver_type", "algorithm", "use_warm_start", "trace_id", "task_id",
+                "tol",
+                "tolerance",
+                "convergence_tolerance",
+                "max_iter",
+                "max_iterations",
+                "mode",
+                "solver_type",
+                "algorithm",
+                "use_warm_start",
+                "trace_id",
+                "task_id",
             }
             for k in params:
                 if k not in known_lf_params:
@@ -310,7 +349,11 @@ class StudyExecutor:
                     chart_payload = _build_chart_payload(canonical, data)
                     if chart_payload is not None:
                         data["chart_payload"] = chart_payload
-                if isinstance(data, dict) and "warnings" in data and isinstance(data["warnings"], list):
+                if (
+                    isinstance(data, dict)
+                    and "warnings" in data
+                    and isinstance(data["warnings"], list)
+                ):
                     for w in data["warnings"]:
                         if w and str(w) not in warnings:
                             warnings.append(str(w))
@@ -331,11 +374,16 @@ class StudyExecutor:
 
             # Step 2: Executor Validation
             if status == "success" and isinstance(data, dict):
-                if canonical in ("load_flow", "optimal_power_flow") and data.get("converged") is False:
+                if (
+                    canonical in ("load_flow", "optimal_power_flow")
+                    and data.get("converged") is False
+                ):
                     status = "failed"
                     err_code = data.get("error_code")
                     if err_code == "DEGENERATE_SOLUTION":
-                        errors.append(f"DEGENERATE_SOLUTION: {data.get('error_message', 'حل منحل مرفوض فيزيائيًا')}")
+                        errors.append(
+                            f"DEGENERATE_SOLUTION: {data.get('error_message', 'حل منحل مرفوض فيزيائيًا')}"
+                        )
                     else:
                         errors.append("Load flow solver did not converge")
 
@@ -483,9 +531,7 @@ class StudyExecutor:
                         for f in report.failures
                         if f.severity.value in ("critical", "fatal")
                     ]
-                    err_text = (
-                        f"Engineering assertions blocked ETAP result: {len(crit_msgs)} violations detected."
-                    )
+                    err_text = f"Engineering assertions blocked ETAP result: {len(crit_msgs)} violations detected."
                     errors.insert(0, err_text)
                     data["engineering_assertion_failures"] = [f.to_dict() for f in report.failures]
                     status = "failed"
@@ -577,7 +623,6 @@ class StudyExecutor:
             res.study_type = payload.study_type
         return res
 
-
     async def _run_native_study(self, payload: StudyRequest, trace_id: str) -> dict[str, Any]:
         cache = self._cache or self._init_cache()
         data, cache_hit = await self._lookup_cache(cache, payload, trace_id)
@@ -639,11 +684,13 @@ class StudyExecutor:
 
             if not report.passed or report.has_critical_failures:
                 crit_msgs = [
-                    f.message
-                    for f in report.failures
-                    if f.severity.value in ("critical", "fatal")
+                    f.message for f in report.failures if f.severity.value in ("critical", "fatal")
                 ]
-                max_sev = "fatal" if any(f.severity.value == "fatal" for f in report.failures) else "critical"
+                max_sev = (
+                    "fatal"
+                    if any(f.severity.value == "fatal" for f in report.failures)
+                    else "critical"
+                )
                 err_text = (
                     f"Engineering assertions blocked result: {len(crit_msgs)} {max_sev.upper()} "
                     f"violations detected ({'; '.join(crit_msgs[:2])})."
@@ -667,7 +714,9 @@ class StudyExecutor:
                     status = "failed"
                     errors.append(f"Fallback output validation failed for {study_type}.")
         except Exception as assertion_err:
-            logger.warning("Engineering assertion execution error in StudyExecutor: %s", assertion_err)
+            logger.warning(
+                "Engineering assertion execution error in StudyExecutor: %s", assertion_err
+            )
 
         if status == "success":
             risk_info = compute_risk(study_type, data)
@@ -726,7 +775,14 @@ class StudyExecutor:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _add_spec_buses(system: System, buses: list[Any]) -> dict[int, Bus]:
+    def _add_spec_buses(system: System, buses: list[Any], base_mva: float) -> dict[int, Bus]:
+        """Build domain buses from specs with canonical per-unit scheduling.
+
+        2026-12-24 (benchmark remediation P1): bus load fields arrive in MW/Mvar
+        and are converted to per-unit here, matching the LoadSpec path so the
+        solver sees ONE consistent unit system. Generation schedule arrives via
+        the generator specs (_add_spec_generators).
+        """
         bus_map: dict[int, Bus] = {}
         for b in buses:
             bus = Bus(
@@ -734,10 +790,13 @@ class StudyExecutor:
                 voltage_magnitude=b.voltage_magnitude,
                 voltage_angle=math.radians(b.voltage_angle),
                 load_power=complex(
-                    getattr(b, "load_power_real", 0.0),
-                    getattr(b, "load_power_imag", 0.0),
+                    float(getattr(b, "load_power_real", 0.0) or 0.0) / base_mva,
+                    float(getattr(b, "load_power_imag", 0.0) or 0.0) / base_mva,
                 ),
-                generation_power=complex(b.generation_power_real, b.generation_power_imag),
+                generation_power=complex(
+                    float(getattr(b, "generation_power_real", 0.0) or 0.0) / base_mva,
+                    float(getattr(b, "generation_power_imag", 0.0) or 0.0) / base_mva,
+                ),
                 base_kv=b.base_kv,
                 bus_type=b.bus_type,
                 q_min=b.q_min,
@@ -794,8 +853,15 @@ class StudyExecutor:
 
     @staticmethod
     def _add_spec_generators(
-        system: System, generators: list[Any], bus_map: dict[int, Bus]
+        system: System, generators: list[Any], bus_map: dict[int, Bus], base_mva: float
     ) -> None:
+        """Add generators and transfer their power schedule to bus injections.
+
+        2026-12-24 (benchmark remediation P1): MATPOWER semantics (assumptions.md
+        §A3/§A5) — PV buses: P fixed at Pg, Q free; PQ-connected gens: P and Q
+        both fixed; slack: both free (the swing picks up the balance). The
+        generator voltage setpoint holds the PV/slack bus voltage magnitude.
+        """
         for g in generators:
             if g.bus_id not in bus_map:
                 raise ValueError(f"Generator {g.generator_id} references unknown bus {g.bus_id}")
@@ -820,19 +886,51 @@ class StudyExecutor:
             )
             system.add_generator(gen)
 
+            target_bus = bus_map[g.bus_id]
+            pg_pu = float(g.power_real) / base_mva if g.power_real is not None else 0.0
+            qg_pu = float(g.power_reactive) / base_mva if g.power_reactive is not None else 0.0
+            if target_bus.bus_type == "pv":
+                target_bus.generation_power += complex(pg_pu, 0.0)
+                if g.internal_voltage_mag is not None:
+                    target_bus.voltage_magnitude = float(g.internal_voltage_mag)
+            elif target_bus.bus_type == "pq":
+                target_bus.generation_power += complex(pg_pu, qg_pu)
+            # slack: P/Q schedule ignored (swing bus balances the network); the
+            # scheduled magnitude comes from the bus spec (mapping §A5).
+
     @staticmethod
     def _add_spec_loads(
         system: System, loads: list[Any], bus_map: dict[int, Bus], base_mva: float
     ) -> None:
+        """Add loads with the frozen shunt/duplicate semantics (assumptions §A8).
+
+        * ``constant_impedance=True`` → shunt admittance element (mapped
+          MATPOWER Gs/Bs): stored per-unit, contributes (p + j·q)/base directly
+          to Ybus, never accumulated into bus scheduled power.
+        * constant-power LoadSpec on a bus already carrying identical bus-field
+          load → idempotent duplicate: skipped (counted once).
+        * conflicting constant-power values → rejected (ambiguous).
+        """
         for ld in loads:
             if ld.bus_id not in bus_map:
                 raise ValueError(f"Load {ld.load_id} references unknown bus {ld.bus_id}")
             target_bus = bus_map[ld.bus_id]
-            if target_bus.load_power != complex(0, 0):
-                raise ValueError(
-                    f"Bus {ld.bus_id} has load defined both in bus fields (load_power_real/imag) "
-                    f"and in separate loads array (load_id {ld.load_id}). Duplicate load definition is rejected."
+            if target_bus.load_power != complex(0, 0) and not ld.constant_impedance:
+                tol = 1e-9 * max(
+                    1.0, abs(target_bus.load_power.real), abs(target_bus.load_power.imag)
                 )
+                same = (
+                    abs(ld.p_mw / base_mva - target_bus.load_power.real) <= tol
+                    and abs(ld.q_mvar / base_mva - target_bus.load_power.imag) <= tol
+                )
+                if not same:
+                    raise ValueError(
+                        f"Bus {ld.bus_id} has conflicting load definitions: bus fields "
+                        f"({target_bus.load_power.real * base_mva}, {target_bus.load_power.imag * base_mva}) "
+                        f"vs loads array (load_id {ld.load_id}: {ld.p_mw}, {ld.q_mvar}). "
+                        f"Ambiguous duplicate load definition is rejected."
+                    )
+                continue  # idempotent duplicate — the bus fields already carry it
             load = Load(
                 load_id=ld.load_id,
                 bus=target_bus,
@@ -853,10 +951,10 @@ class StudyExecutor:
         if hasattr(spec, "validate_references"):
             spec.validate_references()
         system = System(base_mva=spec.base_mva)
-        bus_map = self._add_spec_buses(system, spec.buses)
+        bus_map = self._add_spec_buses(system, spec.buses, spec.base_mva)
         self._add_spec_lines(system, spec.lines, bus_map)
         self._add_spec_transformers(system, spec.transformers, bus_map)
-        self._add_spec_generators(system, spec.generators, bus_map)
+        self._add_spec_generators(system, spec.generators, bus_map, spec.base_mva)
         self._add_spec_loads(system, spec.loads, bus_map, spec.base_mva)
         return system
 
@@ -884,6 +982,7 @@ class StudyExecutor:
 
         if execution_context is None and os.getenv("PYTEST_CURRENT_TEST"):
             from types import SimpleNamespace
+
             execution_context = SimpleNamespace(
                 user_id="test_runner",
                 tenant_id="test_tenant",
@@ -942,15 +1041,23 @@ class StudyExecutor:
         if registration.handler_type == "native":
             return self._dispatch_native(registration, system, parameters)
         if registration.handler_type == "agent":
-            if registration.requires_system and system is not None and "system" not in parameters and parameters:
+            if (
+                registration.requires_system
+                and system is not None
+                and "system" not in parameters
+                and parameters
+            ):
                 parameters = {"system": system, **parameters}
             return self._dispatch_agent(canonical, parameters, execution_context=execution_context)
         raise SpecializedExecutionUnavailableError(
-            canonical, f"handler_type '{registration.handler_type}' is external/not supported natively"
+            canonical,
+            f"handler_type '{registration.handler_type}' is external/not supported natively",
         )
 
     @staticmethod
-    def _build_solver_tuning_suggestion(system: Any, params: Dict[str, Any]) -> Dict[str, Any] | None:
+    def _build_solver_tuning_suggestion(
+        system: Any, params: Dict[str, Any]
+    ) -> Dict[str, Any] | None:
         """Compute non-mutating SolverParameterTuner recommendation for load_flow outputs."""
         try:
             from engine.optimizers.solver_tuner import SolverParameterTuner
@@ -958,7 +1065,9 @@ class StudyExecutor:
             category = SolverParameterTuner.classify_system(system)
             profile = SolverParameterTuner.get_optimal_parameters(system)
             used_tol = float(
-                params.get("tol") or params.get("tolerance") or params.get("convergence_tolerance", 1e-6)
+                params.get("tol")
+                or params.get("tolerance")
+                or params.get("convergence_tolerance", 1e-6)
             )
             used_max_iter = int(params.get("max_iter") or params.get("max_iterations", 100))
             return {
@@ -989,27 +1098,84 @@ class StudyExecutor:
 
         engine = PowerSystemEngine(system)
         method = getattr(engine, registration.handler)
-        missing = [p for p in registration.required_params if parameters.get(p) is None]
 
         if registration.handler == "run_load_flow":
-            tol = parameters.get("tol") or parameters.get("tolerance") or parameters.get("convergence_tolerance", 1e-6)
+            tol = (
+                parameters.get("tol")
+                or parameters.get("tolerance")
+                or parameters.get("convergence_tolerance", 1e-6)
+            )
             max_iter = parameters.get("max_iter") or parameters.get("max_iterations", 100)
             mode = parameters.get("mode", "engineering")
             return method(tol=float(tol), max_iter=int(max_iter), mode=str(mode))
         if registration.handler == "run_fault_analysis":
-            if not missing or "bus_id" in parameters:
-                fault_type = parameters.get("fault_type", "three_phase")
-                bus_id = parameters.get("bus_id")
-                if bus_id is None and system and hasattr(system, "buses") and system.buses:
-                    bus_id = system.buses[0].bus_id
-                if bus_id is None:
-                    raise ValueError("bus_id is required for fault analysis")
-                return method(fault_type, bus_id)
-            raise ValueError("bus_id must be provided for fault study")
+            # 2026-12-24 (benchmark remediation P3): accept BOTH the singular
+            # "bus_id" and the list-form "fault_buses" parameter. The list form
+            # is the documented contract for multi-node short-circuit requests
+            # (one IEC 60909 computation per faulted node).
+            fault_type = parameters.get("fault_type", "three_phase")
+            bus_ids: list[int] = []
+            raw_fault_buses = parameters.get("fault_buses")
+            if raw_fault_buses is not None:
+                if isinstance(raw_fault_buses, (list, tuple)):
+                    bus_ids = [int(b) for b in raw_fault_buses]
+                else:
+                    bus_ids = [int(raw_fault_buses)]
+            elif parameters.get("bus_id") is not None:
+                bus_ids = [int(parameters["bus_id"])]
+            if not bus_ids and system and hasattr(system, "buses") and system.buses:
+                first_bus = (
+                    next(iter(system.buses.values()))
+                    if isinstance(system.buses, dict)
+                    else system.buses[0]
+                )
+                bus_ids = [int(first_bus.bus_id)]
+            if not bus_ids:
+                raise ValueError("bus_id (or fault_buses) must be provided for fault study")
+
+            # Optional IEC 60909 overrides (validated fail-closed).
+            voltage_factor = parameters.get("voltage_factor")
+            gen_correction = parameters.get("gen_correction_factor")
+            if voltage_factor is not None:
+                voltage_factor = float(voltage_factor)
+                if not (0.8 <= voltage_factor <= 1.2):
+                    raise ValueError(
+                        f"voltage_factor must be within [0.8, 1.2] (IEC 60909 Table 1 range), got {voltage_factor}"
+                    )
+            if gen_correction is not None:
+                gen_correction = float(gen_correction)
+                if not (0.5 <= gen_correction <= 2.5):
+                    raise ValueError(
+                        f"gen_correction_factor must be within [0.5, 2.5], got {gen_correction}"
+                    )
+
+            per_bus_results: dict[str, Any] = {}
+            first_result: dict[str, Any] | None = None
+            for bid in bus_ids:
+                res = method(
+                    fault_type,
+                    bid,
+                    voltage_factor=voltage_factor,
+                    gen_correction_factor=gen_correction,
+                )
+                per_bus_results[str(bid)] = res
+                if first_result is None:
+                    first_result = res
+
+            # Backward-compatible top-level fields (first faulted node) plus the
+            # canonical per-node map consumed by tooling/UI.
+            merged: dict[str, Any] = dict(first_result or {})
+            merged["fault_buses"] = bus_ids
+            merged["buses"] = per_bus_results
+            return merged
         if registration.handler == "run_arc_flash":
             voltage_kv = parameters.get("voltage_kv")
             if voltage_kv is None and system and hasattr(system, "buses") and system.buses:
-                first_bus = next(iter(system.buses.values())) if isinstance(system.buses, dict) else system.buses[0]
+                first_bus = (
+                    next(iter(system.buses.values()))
+                    if isinstance(system.buses, dict)
+                    else system.buses[0]
+                )
                 voltage_kv = getattr(first_bus, "base_kv", None)
 
             from fault_analysis.arc_flash_engine import validate_and_extract_arc_flash_params
@@ -1086,7 +1252,9 @@ class StudyExecutor:
             agent = DesignAgent(orchestrator=get_orchestrator())
             design_task = EngineeringTask(
                 task_id=f"generative_design_{int(time.time())}",
-                description=str(parameters.get("description") or "Generative substation design synthesis"),
+                description=str(
+                    parameters.get("description") or "Generative substation design synthesis"
+                ),
                 study_types=[StudyType.GENERATIVE_DESIGN],
                 parameters=parameters,
             )
@@ -1137,7 +1305,9 @@ class StudyExecutor:
                     import concurrent.futures as _cf
 
                     with _cf.ThreadPoolExecutor(max_workers=1) as pool:
-                        result = pool.submit(lambda: asyncio.run(agent.execute(skill_task))).result()
+                        result = pool.submit(
+                            lambda: asyncio.run(agent.execute(skill_task))
+                        ).result()
                 except RuntimeError:
                     result = asyncio.run(agent.execute(skill_task))
                 return {
@@ -1162,7 +1332,8 @@ class StudyExecutor:
         if canonical == "optimization":
             if not parameters:
                 raise SpecializedExecutionUnavailableError(
-                    canonical, "Study type 'optimization' requires specific parameters; empty parameters provided"
+                    canonical,
+                    "Study type 'optimization' requires specific parameters; empty parameters provided",
                 )
             try:
                 from agents.models import EngineeringTask, StudyType
@@ -1442,7 +1613,9 @@ class StudyExecutor:
                         import concurrent.futures as _cf
 
                         with _cf.ThreadPoolExecutor(max_workers=1) as pool:
-                            agent_res = pool.submit(lambda: asyncio.run(agent.execute(task))).result()
+                            agent_res = pool.submit(
+                                lambda: asyncio.run(agent.execute(task))
+                            ).result()
                     except RuntimeError:
                         agent_res = asyncio.run(agent.execute(task))
                 else:
@@ -1786,8 +1959,14 @@ class StudyExecutor:
             from core.units import validate_parameter_dimension
         except ImportError:
             import os
-            if (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").lower() in ("production", "prod"):
-                return {"error": "Physical units validation engine (core.units) unavailable in production"}
+
+            if (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").lower() in (
+                "production",
+                "prod",
+            ):
+                return {
+                    "error": "Physical units validation engine (core.units) unavailable in production"
+                }
             return None
 
         if hasattr(system, "model_dump"):
@@ -1815,7 +1994,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension(canonical, val)
                     if not valid:
-                        return {"error": f"Bus {bus_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Bus {bus_id} parameter '{param}' dimension mismatch: {err}"
+                        }
 
         # 2. Check lines
         for line in system.get("lines", []):
@@ -1825,7 +2006,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension("line_impedance", val)
                     if not valid:
-                        return {"error": f"Line {line_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Line {line_id} parameter '{param}' dimension mismatch: {err}"
+                        }
             for param, canonical in (
                 ("bshunt1", "bshunt1"),
                 ("bshunt0", "bshunt0"),
@@ -1836,7 +2019,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension(canonical, val)
                     if not valid:
-                        return {"error": f"Line {line_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Line {line_id} parameter '{param}' dimension mismatch: {err}"
+                        }
 
         # 3. Check transformers
         for xfmr in system.get("transformers", []):
@@ -1846,7 +2031,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension("transformer_impedance", val)
                     if not valid:
-                        return {"error": f"Transformer {xfmr_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Transformer {xfmr_id} parameter '{param}' dimension mismatch: {err}"
+                        }
             for param, canonical in (
                 ("rating_mva", "rating_mva"),
                 ("tap_ratio", "tap_ratio"),
@@ -1858,7 +2045,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension(canonical, val)
                     if not valid:
-                        return {"error": f"Transformer {xfmr_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Transformer {xfmr_id} parameter '{param}' dimension mismatch: {err}"
+                        }
 
         # 4. Check loads
         for load in system.get("loads", []):
@@ -1868,7 +2057,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension(canonical, val)
                     if not valid:
-                        return {"error": f"Load {load_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Load {load_id} parameter '{param}' dimension mismatch: {err}"
+                        }
 
         # 5. Check generators
         for gen in system.get("generators", []):
@@ -1889,7 +2080,9 @@ class StudyExecutor:
                 if val is not None:
                     valid, err = validate_parameter_dimension(canonical, val)
                     if not valid:
-                        return {"error": f"Generator {gen_id} parameter '{param}' dimension mismatch: {err}"}
+                        return {
+                            "error": f"Generator {gen_id} parameter '{param}' dimension mismatch: {err}"
+                        }
 
         # 6. Check top-level engineering parameters
         for key, val in system.items():
@@ -1920,7 +2113,9 @@ class StudyExecutor:
                             bus[f"_raw_{field}"] = val
                             bus[field] = canon_kv
                         except Exception as e:
-                            return {"error": f"Unit normalization failed for bus {bus_id}.{field}: {e}"}
+                            return {
+                                "error": f"Unit normalization failed for bus {bus_id}.{field}: {e}"
+                            }
 
         # 2. Normalize load power fields (p_mw, q_mvar)
         base_mva = system.get("base_mva", 100.0)
@@ -1943,7 +2138,9 @@ class StudyExecutor:
                         load["_raw_q_mvar"] = val
                         load["q_mvar"] = canon_q
                     except Exception as e:
-                        return {"error": f"Unit normalization failed for load {load_id}.q_mvar: {e}"}
+                        return {
+                            "error": f"Unit normalization failed for load {load_id}.q_mvar: {e}"
+                        }
 
         return None
 

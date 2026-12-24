@@ -365,6 +365,9 @@ class SharedStudyRequest(BaseModel):
     parameters: dict[str, Any] = {}
     project_id: Optional[str] = None
     use_etap: bool = False
+    # 2026-12-24 (benchmark remediation P4): first-class dry-run flag — validates
+    # preconditions WITHOUT invoking any engineering solver.
+    dry_run: bool = False
 
 
 class SharedETAPExpertChatRequest(BaseModel):
@@ -720,23 +723,29 @@ def build_study_types_catalog() -> dict[str, Any]:
         cap = cap_reg.get(study) or cap_reg.get(study_lower)
 
         # 1. Policy Gate (Permanent Deny)
-        if study_lower in GATED_CAPABILITY_KEYS or (cap and (cap.agent_key or "").lower() in GATED_CAPABILITY_KEYS):
-            disabled_studies.append({
-                "study_type": study,
-                "status": "policy_gated",
-                "reason": "POLICY_DENIED",
-                "description": f"Capability '{study}' is permanently restricted by policy and cannot be executed.",
-            })
+        if study_lower in GATED_CAPABILITY_KEYS or (
+            cap and (cap.agent_key or "").lower() in GATED_CAPABILITY_KEYS
+        ):
+            disabled_studies.append(
+                {
+                    "study_type": study,
+                    "status": "policy_gated",
+                    "reason": "POLICY_DENIED",
+                    "description": f"Capability '{study}' is permanently restricted by policy and cannot be executed.",
+                }
+            )
             continue
 
         # 2. Capability registered in canonical registry
         if cap is None:
-            disabled_studies.append({
-                "study_type": study,
-                "status": "unavailable",
-                "reason": "CAPABILITY_NOT_FOUND",
-                "description": f"Capability '{study}' is not registered in canonical capability registry.",
-            })
+            disabled_studies.append(
+                {
+                    "study_type": study,
+                    "status": "unavailable",
+                    "reason": "CAPABILITY_NOT_FOUND",
+                    "description": f"Capability '{study}' is not registered in canonical capability registry.",
+                }
+            )
             continue
 
         cap_status = (
@@ -745,12 +754,14 @@ def build_study_types_catalog() -> dict[str, Any]:
             else str(cap.lifecycle_status).lower()
         )
         if cap_status in ("disabled", "unavailable"):
-            disabled_studies.append({
-                "study_type": study,
-                "status": "disabled",
-                "reason": "CAPABILITY_DISABLED",
-                "description": f"Capability '{study}' is marked as {cap_status.upper()}.",
-            })
+            disabled_studies.append(
+                {
+                    "study_type": study,
+                    "status": "disabled",
+                    "reason": "CAPABILITY_DISABLED",
+                    "description": f"Capability '{study}' is marked as {cap_status.upper()}.",
+                }
+            )
             continue
 
         # 3. Feature Flag Gate: check if flag exists and is enabled
@@ -760,13 +771,19 @@ def build_study_types_catalog() -> dict[str, Any]:
             if not effective_enabled:
                 flag_meta = get_flag_metadata(flag_key) or {}
                 desc = flag_meta.get("description") or f"Feature flag '{flag_key}' is disabled."
-                reason = "PILOT_FEATURE_FLAG_DISABLED" if cap_status == "pilot" else "FEATURE_FLAG_DISABLED"
-                disabled_studies.append({
-                    "study_type": study,
-                    "status": cap_status if cap_status != "production" else "disabled",
-                    "reason": reason,
-                    "description": desc,
-                })
+                reason = (
+                    "PILOT_FEATURE_FLAG_DISABLED"
+                    if cap_status == "pilot"
+                    else "FEATURE_FLAG_DISABLED"
+                )
+                disabled_studies.append(
+                    {
+                        "study_type": study,
+                        "status": cap_status if cap_status != "production" else "disabled",
+                        "reason": reason,
+                        "description": desc,
+                    }
+                )
                 continue
 
         # Passes all gates -> Available
@@ -923,7 +940,7 @@ _TENANT_STUDY_LOCK = asyncio.Lock()
 _TENANT_ACTIVE_STUDIES: dict[str, int] = defaultdict(int)
 
 _SENSITIVE_PATTERNS = re.compile(
-    r"(/[^ \n\r\t\"':]+\.py|/[^ \n\r\t\"':]+\.txt|[A-Za-z]:\\[^ \n\r\t\"':]+|"
+    r"(/[^ \n\r\t\"':]+\.py(?![A-Za-z0-9_])|/[^ \n\r\t\"':]+\.txt(?![A-Za-z0-9_])|[A-Za-z]:\\[^ \n\r\t\"':]+|"
     r"SELECT\s+.*?\s+FROM|INSERT\s+INTO|UPDATE\s+.*?SET|"
     r"password|secret|token|credential|socket|connection lost|psycopg|asyncpg|sqlalchemy|traceback|postgresql://[^\s]+)",
     re.IGNORECASE,
@@ -935,27 +952,57 @@ def _sanitize_error_message(msg: str) -> str:
     if not msg:
         return ""
     # Redact DB URLs
-    msg = re.sub(r"(?:postgresql|postgres|mysql|sqlite)://[^\s\"']+", "[REDACTED_DATABASE_URL]", msg, flags=re.IGNORECASE)
+    msg = re.sub(
+        r"(?:postgresql|postgres|mysql|sqlite)://[^\s\"']+",
+        "[REDACTED_DATABASE_URL]",
+        msg,
+        flags=re.IGNORECASE,
+    )
     # Redact Bearer tokens & JWTs
     msg = re.sub(r"Bearer\s+[A-Za-z0-9_\-\.]+", "Bearer [REDACTED_TOKEN]", msg, flags=re.IGNORECASE)
-    msg = re.sub(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", "[REDACTED_JWT]", msg)
+    msg = re.sub(
+        r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}", "[REDACTED_JWT]", msg
+    )
     # Redact Windows file paths
     msg = re.sub(r"[A-Za-z]:\\[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
     # Redact Unix file paths
-    msg = re.sub(r"/(?:var|tmp|app|etc|home|root|secrets|usr|opt|proc|sys)/[^ \n\r\t\"']+", "[REDACTED_FILEPATH]", msg)
+    msg = re.sub(
+        r"/(?:var|tmp|app|etc|home|root|secrets|usr|opt|proc|sys)/[^ \n\r\t\"']+",
+        "[REDACTED_FILEPATH]",
+        msg,
+    )
     msg = re.sub(r"[^\s\"']+\.py(?::\d+)?", "[REDACTED_FILEPATH]", msg)
     # Redact SQL
-    msg = re.sub(r"(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE|CREATE\s+TABLE)\s+.*", "[REDACTED_QUERY]", msg, flags=re.IGNORECASE)
+    msg = re.sub(
+        r"(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE|CREATE\s+TABLE)\s+.*",
+        "[REDACTED_QUERY]",
+        msg,
+        flags=re.IGNORECASE,
+    )
     # Redact passwords/tokens/keys
-    msg = re.sub(r"(password|secret|token|api_key|credential|private_key)\s*[:=]\s*[^\s,;]+", r"\1=[REDACTED]", msg, flags=re.IGNORECASE)
+    msg = re.sub(
+        r"(password|secret|token|api_key|credential|private_key)\s*[:=]\s*[^\s,;]+",
+        r"\1=[REDACTED]",
+        msg,
+        flags=re.IGNORECASE,
+    )
     # Redact internal Python traceback indicators
-    msg = re.sub(r"Traceback\s+\(most\s+recent\s+call\s+last\):.*", "[REDACTED_TRACEBACK]", msg, flags=re.DOTALL)
+    msg = re.sub(
+        r"Traceback\s+\(most\s+recent\s+call\s+last\):.*",
+        "[REDACTED_TRACEBACK]",
+        msg,
+        flags=re.DOTALL,
+    )
     return msg
 
 
 def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dict[str, Any]:
     """Format canonical ExecutionResult into the standardized public API response dictionary with strict error sanitization."""
-    ref_prefix = "ETAP-EXPERT" if study_type == "etap_expert" else ("ETAP-GUI" if study_type == "etap_gui" else "STUDY")
+    ref_prefix = (
+        "ETAP-EXPERT"
+        if study_type == "etap_expert"
+        else ("ETAP-GUI" if study_type == "etap_gui" else "STUDY")
+    )
     response: dict[str, Any] = {
         "study_type": study_type,
         "reference": f"{ref_prefix}-{int(time.time())}",
@@ -1007,7 +1054,17 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
 
     # Classification at API boundary with strict error sanitization:
     is_client_validation_error = (
-        rejection_reason in ("MISSING_REQUIRED_SYSTEM_DATA", "SYSTEM_MODEL_REQUIRED", "VALIDATION_FAILED")
+        rejection_reason
+        in (
+            "MISSING_REQUIRED_SYSTEM_DATA",
+            "SYSTEM_MODEL_REQUIRED",
+            "VALIDATION_FAILED",
+            # 2026-12-24 (benchmark remediation P1/P3): topology/schema
+            # rejections are client-caused request problems — honest 422,
+            # never a 500 that reads like a platform defect.
+            "TOPOLOGY_VALIDATION_FAILED",
+            "SCHEMA_VALIDATION_FAILED",
+        )
         or "validation error" in err_lower
         or "value error" in err_lower
         or "duplicate load" in err_lower
@@ -1030,25 +1087,62 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
     if "authentication" in rej_lower or "authentication_required" in err_lower:
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = "Authentication required: valid JWT user session or trusted API-key service identity mandatory"
+        response["error"] = (
+            "Authentication required: valid JWT user session or trusted API-key service identity mandatory"
+        )
         response["_status"] = 401
-    elif (
-        any(k in rej_lower for k in ("authorization", "approval", "maker_checker", "pilot", "disabled", "feature_flag", "policy"))
-        or any(k in err_lower for k in ("authorization_denied", "approval_required", "maker_checker_violation", "pilot_feature_flag_disabled", "capability_disabled", "feature_flag_disabled", "policy_denied"))
+    elif any(
+        k in rej_lower
+        for k in (
+            "authorization",
+            "approval",
+            "maker_checker",
+            "pilot",
+            "disabled",
+            "feature_flag",
+            "policy",
+        )
+    ) or any(
+        k in err_lower
+        for k in (
+            "authorization_denied",
+            "approval_required",
+            "maker_checker_violation",
+            "pilot_feature_flag_disabled",
+            "capability_disabled",
+            "feature_flag_disabled",
+            "policy_denied",
+        )
     ):
         response["status"] = "failed"
         response["success"] = False
         if "maker_checker" in rej_lower or "maker_checker" in err_lower:
-            response["error"] = "MAKER_CHECKER_VIOLATION: Dual-control server-side approval mandatory."
+            response["error"] = (
+                "MAKER_CHECKER_VIOLATION: Dual-control server-side approval mandatory."
+            )
         elif "pilot" in rej_lower or "pilot" in err_lower:
-            response["error"] = f"PILOT_FEATURE_FLAG_DISABLED: Capability '{study_type}' is in pilot status and currently disabled."
+            response["error"] = (
+                f"PILOT_FEATURE_FLAG_DISABLED: Capability '{study_type}' is in pilot status and currently disabled."
+            )
         else:
-            response["error"] = f"POLICY_DENIED: Execution of capability '{study_type}' is prohibited by security policy."
+            response["error"] = (
+                f"POLICY_DENIED: Execution of capability '{study_type}' is prohibited by security policy."
+            )
         response["_status"] = 403
     elif canonical_res.status == "unavailable" or "specialized_execution_unavailable" in rej_lower:
         response["status"] = "unavailable"
-        response["error"] = f"Capability '{study_type}' is temporarily unavailable. Please retry shortly."
+        response["error"] = (
+            f"Capability '{study_type}' is temporarily unavailable. Please retry shortly."
+        )
         response["_status"] = 503
+    elif canonical_res.status == "rejected":
+        # 2026-12-24 (benchmark remediation): a REJECTED execution is caused by
+        # the request (schema, topology, parameters) — it is a client error, not
+        # an internal platform failure. Honest 422 with the sanitized reason.
+        response["status"] = "failed"
+        response["success"] = False
+        response["error"] = _sanitize_error_message(err_msg)
+        response["_status"] = 422
     else:
         error_id = f"err_{uuid.uuid4().hex[:12]}"
         logger.error(
@@ -1059,7 +1153,9 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         )
         response["status"] = "failed"
         response["success"] = False
-        response["error"] = f"Calculation failed during '{study_type}' execution. Reference error ID: {error_id}"
+        response["error"] = (
+            f"Calculation failed during '{study_type}' execution. Reference error ID: {error_id}"
+        )
         response["error_id"] = error_id
         response["_status"] = 500
 
@@ -1107,6 +1203,7 @@ async def run_study_lightweight_async(
     parameters: dict[str, Any],
     user: Optional[CurrentUser] = None,
     api_key: Optional[str] = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Execute an engineering study asynchronously with non-blocking event-loop dispatch and bounded worker slots."""
     if study_type == "ahmed_etap":
@@ -1141,7 +1238,9 @@ async def run_study_lightweight_async(
         }
 
     if api_key and not (user and getattr(user, "user_id", None)):
-        expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get("HF_API_KEY", "")
+        expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY") or os.environ.get(
+            "HF_API_KEY", ""
+        )
         if not expected_key or not hmac.compare_digest(str(api_key), expected_key):
             if not auth_disabled_allowed():
                 return {
@@ -1158,8 +1257,19 @@ async def run_study_lightweight_async(
         tenant_id=eff_tenant,
         user_id=eff_user,
         user_role=eff_role,
-        input={"system": system, "parameters": parameters},
-        metadata={"deployment": "hf_space", "caller": "run_study_lightweight_async"},
+        input={
+            "system": system,
+            "parameters": parameters,
+            # 2026-12-24 (benchmark remediation P4): plumb the request-level
+            # dry-run flag into the execution input so the orchestrator's
+            # guaranteed zero-solver dry-run gate actually engages.
+            "dry_run": bool(dry_run),
+        },
+        metadata={
+            "deployment": "hf_space",
+            "caller": "run_study_lightweight_async",
+            "dry_run": bool(dry_run),
+        },
     )
     orchestrator = get_execution_orchestrator()
 
@@ -1207,7 +1317,9 @@ async def run_study_lightweight_async(
                 _TENANT_ACTIVE_STUDIES[eff_tenant] = max(0, _TENANT_ACTIVE_STUDIES[eff_tenant] - 1)
                 if _TENANT_ACTIVE_STUDIES[eff_tenant] == 0:
                     del _TENANT_ACTIVE_STUDIES[eff_tenant]
-        logger.info("Study request cancelled by client during queue acquisition for '%s'", study_type)
+        logger.info(
+            "Study request cancelled by client during queue acquisition for '%s'", study_type
+        )
         raise
 
     # 2. Worker slot acquired: ensure slot is held until computation actually finishes
@@ -1243,7 +1355,12 @@ async def run_study_lightweight_async(
         }
     except Exception as exc:
         error_id = f"err_{uuid.uuid4().hex[:12]}"
-        logger.exception("HF Space canonical execution failed for %s [error_id=%s]: %s", study_type, error_id, exc)
+        logger.exception(
+            "HF Space canonical execution failed for %s [error_id=%s]: %s",
+            study_type,
+            error_id,
+            exc,
+        )
         return {
             "error": f"Internal execution failure during '{study_type}' calculation. Reference error ID: {error_id}",
             "error_id": error_id,
@@ -1261,9 +1378,12 @@ def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
     parameters: dict[str, Any],
     user: Optional[CurrentUser] = None,
     api_key: Optional[str] = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Execute an engineering study with **no** external service dependencies (synchronous interface)."""
-    coro = run_study_lightweight_async(study_type, system, parameters, user=user, api_key=api_key)
+    coro = run_study_lightweight_async(
+        study_type, system, parameters, user=user, api_key=api_key, dry_run=dry_run
+    )
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -1271,6 +1391,7 @@ def run_study_lightweight(  # NOSONAR cognitive complexity; refactoring sprint
 
     if loop and loop.is_running():
         import concurrent.futures
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(asyncio.run, coro)
             return future.result()

@@ -164,6 +164,7 @@ class PowerSystemEngine:
         stype = str(solver_type).lower().strip()
         if stype in ("fast_decoupled", "fdlf"):
             from load_flow.fast_decoupled import FastDecoupledSolver, FDLFFormulation
+
             solver = FastDecoupledSolver(self.system, formulation=FDLFFormulation.XB)
             converged = solver.solve(max_iter=max_iter, tol=tol)
             res = solver.get_results()
@@ -172,6 +173,7 @@ class PowerSystemEngine:
 
         elif stype in ("dc_flow", "dc", "dc_load_flow"):
             from load_flow.dc_flow import DCLoadFlowSolver
+
             solver = DCLoadFlowSolver(self.system)
             converged = solver.solve()
             res = solver.get_results()
@@ -184,13 +186,48 @@ class PowerSystemEngine:
 
         base_mva = float(getattr(self.system, "base_mva", 100.0) or 100.0)
         converged = self.load_flow_solver.solve(max_iter=max_iter, tol=tol, mode=mode)
-        bus_voltages = {}
-        for bid in self.load_flow_solver.bus_ids:
-            bus_voltages[bid] = self.load_flow_solver.V[self.load_flow_solver.bus_index[bid]]
 
-        if not converged or getattr(self.load_flow_solver, "error_code", None) == "DEGENERATE_SOLUTION":
+        # Canonical bus-voltage shape (2026-12-24 remediation P1):
+        # {bus_id: {"vm_pu": float, "va_degree": float}} with angles referenced
+        # to the swing bus (swing = 0°), matching the documented convention.
+        slack_bid = next(
+            (
+                bid
+                for bid in self.load_flow_solver.bus_ids
+                if self.system.buses[bid].bus_type == "slack"
+            ),
+            None,
+        )
+        slack_angle = 0.0
+        if slack_bid is not None:
+            slack_angle = float(
+                np.angle(self.load_flow_solver.V[self.load_flow_solver.bus_index[slack_bid]])
+            )
+
+        def _canonical_voltages(vvec) -> dict[str, Any]:
+            out: dict[str, Any] = {}
+            for bid in self.load_flow_solver.bus_ids:
+                v_val = complex(vvec[self.load_flow_solver.bus_index[bid]])
+                out[bid] = {
+                    "vm_pu": float(abs(v_val)),
+                    "va_degree": float(math.degrees(np.angle(v_val) - slack_angle)),
+                }
+            return out
+
+        bus_voltages = _canonical_voltages(self.load_flow_solver.V)
+        v_complex = {
+            bid: complex(self.load_flow_solver.V[self.load_flow_solver.bus_index[bid]])
+            for bid in self.load_flow_solver.bus_ids
+        }
+
+        if (
+            not converged
+            or getattr(self.load_flow_solver, "error_code", None) == "DEGENERATE_SOLUTION"
+        ):
             err_code = getattr(self.load_flow_solver, "error_code", None)
-            err_msg = getattr(self.load_flow_solver, "error_message", "Load flow solver did not converge")
+            err_msg = getattr(
+                self.load_flow_solver, "error_message", "Load flow solver did not converge"
+            )
             return {
                 "converged": False,
                 "error_code": err_code,
@@ -207,7 +244,7 @@ class PowerSystemEngine:
         ybus = self.load_flow_solver.Ybus
         zbus = zbus_full(ybus)
 
-        # Injections
+        # Injections (compute BEFORE overwriting bus_voltages shape)
         p_inj, q_inj = self.load_flow_solver._calculate_power(self.load_flow_solver.V)
         bus_injections = {}
         for i, bid in enumerate(self.load_flow_solver.bus_ids):
@@ -228,7 +265,7 @@ class PowerSystemEngine:
                 "p_load_mw": float(bus_obj.load_power.real * base_mva),
                 "q_load_mvar": float(bus_obj.load_power.imag * base_mva),
                 "voltage_magnitude": float(abs(v_val)),
-                "voltage_angle_deg": float(math.degrees(np.angle(v_val))),
+                "voltage_angle_deg": float(math.degrees(np.angle(v_val) - slack_angle)),
             }
 
         # Line flows
@@ -236,8 +273,8 @@ class PowerSystemEngine:
         for line in getattr(self.system, "lines", []):
             fb = line.from_bus.bus_id
             tb = line.to_bus.bus_id
-            v_f = bus_voltages[fb]
-            v_t = bus_voltages[tb]
+            v_f = v_complex[fb]
+            v_t = v_complex[tb]
             z = line.z1
             y = 1.0 / z if abs(z) > 1e-12 else 0.0
             y_sh = line.yshunt1 / 2.0
@@ -272,8 +309,8 @@ class PowerSystemEngine:
         for xf in getattr(self.system, "transformers", []):
             fb = xf.from_bus.bus_id
             tb = xf.to_bus.bus_id
-            v_f = bus_voltages[fb]
-            v_t = bus_voltages[tb]
+            v_f = v_complex[fb]
+            v_t = v_complex[tb]
             z = xf.z1
             y = 1.0 / z if abs(z) > 1e-12 else 0.0
             tap = xf.tap_ratio
@@ -302,6 +339,37 @@ class PowerSystemEngine:
                 "q_loss_mvar": float((s_ft + s_tf).imag * base_mva),
             }
 
+        # Canonical merged branch flows (2026-12-24 remediation P1):
+        # lines keyed "from-to", transformers keyed "T<id>"; from-side P/Q in MW.
+        branch_flows: dict[str, Any] = {}
+        total_losses_mw = 0.0
+        for line in getattr(self.system, "lines", []):
+            key = f"{line.from_bus.bus_id}-{line.to_bus.bus_id}"
+            src = line_flows[line.line_id]
+            branch_flows[key] = {
+                "p_from_mw": src["p_from_mw"],
+                "q_from_mvar": src["q_from_mvar"],
+                "p_to_mw": src["p_to_mw"],
+                "q_to_mvar": src["q_to_mvar"],
+            }
+            total_losses_mw += src["p_loss_mw"]
+        for xf in getattr(self.system, "transformers", []):
+            # Reference-tool convention (pypower/MATPOWER): branches are keyed
+            # "from-to" regardless of element kind. A transformer whose
+            # from-to pair collides with a line gets a deterministic
+            # disambiguated key "from-to@T<id>".
+            key = f"{xf.from_bus.bus_id}-{xf.to_bus.bus_id}"
+            if key in branch_flows:
+                key = f"{key}@T{xf.transformer_id}"
+            src = transformer_flows[xf.transformer_id]
+            branch_flows[key] = {
+                "p_from_mw": src["p_from_mw"],
+                "q_from_mvar": src["q_from_mvar"],
+                "p_to_mw": src["p_to_mw"],
+                "q_to_mvar": src["q_to_mvar"],
+            }
+            total_losses_mw += src["p_loss_mw"]
+
         iterations = (
             len(self.load_flow_solver.iteration_log)
             if hasattr(self.load_flow_solver, "iteration_log")
@@ -322,23 +390,43 @@ class PowerSystemEngine:
             "Zbus": zbus,
             "line_flows": line_flows,
             "transformer_flows": transformer_flows,
+            "branch_flows": branch_flows,
+            "total_losses_mw": float(total_losses_mw),
             "bus_injections": bus_injections,
             "base_mva": base_mva,
             "iterations": iterations,
             "max_mismatch": last_mismatch,
+            "solver": "newton_raphson",
             "warnings": [],
         }
 
-    def run_fault_analysis(self, fault_type: str, bus_id: int) -> dict[str, Any]:
+    def run_fault_analysis(
+        self,
+        fault_type: str,
+        bus_id: int,
+        voltage_factor: float | None = None,
+        gen_correction_factor: float | None = None,
+    ) -> dict[str, Any]:
         """
         Run fault analysis for a given fault type and bus.
+
+        2026-12-24 (benchmark remediation P3): the driving voltage now defaults
+        to the IEC 60909-0:2016 Table 1 voltage factor c (c_max = 1.1 for
+        Un > 1 kV, 1.05 for LV networks with +6% tolerance) instead of a flat
+        1.0 pu pre-fault voltage, and the optional clause 3.6 generator
+        correction factor KG can be supplied for rotating-machine sources.
+        Both remain explicitly overridable (validated fail-closed in the
+        dispatcher) for studies that require non-standard assumptions.
 
         Parameters:
         fault_type (str): Type of fault: 'three_phase', 'line_to_ground', 'line_to_line', 'double_line_to_ground'.
         bus_id (int): Bus ID where fault occurs.
+        voltage_factor (float | None): IEC voltage factor c override; None → standard default by Un.
+        gen_correction_factor (float | None): IEC clause 3.6 KG override; None → 1.0 (no rated machine data assumed).
 
         Returns:
-        dict: Fault analysis results.
+        dict: Fault analysis results (including 'ikss_ka' for the symmetrical
+        short-circuit current, alias of 'fault_current_ka').
         """
         # Normalize and validate fault type fail-closed before expensive matrix operations
         ft = str(fault_type).lower().strip()
@@ -350,7 +438,12 @@ class PowerSystemEngine:
             "3p": "three_phase",
         }
         fault_type = alias_ft.get(ft, ft)
-        valid_fault_types = {"three_phase", "line_to_ground", "line_to_line", "double_line_to_ground"}
+        valid_fault_types = {
+            "three_phase",
+            "line_to_ground",
+            "line_to_line",
+            "double_line_to_ground",
+        }
         if fault_type not in valid_fault_types:
             raise ValueError(f"Unsupported fault type: {fault_type}")
 
@@ -361,8 +454,15 @@ class PowerSystemEngine:
                 raise RuntimeError("No system model loaded — cannot run fault analysis")
 
         # Validate bus_id exists in system buses fail-closed before expensive matrix/sequence operations
-        if not hasattr(self.load_flow_solver, "bus_index") or bus_id not in self.load_flow_solver.bus_index:
-            valid_buses = sorted(self.load_flow_solver.bus_index.keys()) if hasattr(self.load_flow_solver, "bus_index") else []
+        if (
+            not hasattr(self.load_flow_solver, "bus_index")
+            or bus_id not in self.load_flow_solver.bus_index
+        ):
+            valid_buses = (
+                sorted(self.load_flow_solver.bus_index.keys())
+                if hasattr(self.load_flow_solver, "bus_index")
+                else []
+            )
             raise ValueError(
                 f"bus_id {bus_id} not found in system buses {valid_buses} for fault analysis"
             )
@@ -370,7 +470,8 @@ class PowerSystemEngine:
 
         # Determine and validate slack bus strictly per IEC 60909 / IEEE standards
         slack_buses = [
-            bid for bid, b in getattr(self.system, "buses", {}).items()
+            bid
+            for bid, b in getattr(self.system, "buses", {}).items()
             if getattr(b, "bus_type", "") == "slack"
         ]
         if len(slack_buses) == 0:
@@ -383,12 +484,17 @@ class PowerSystemEngine:
             )
         slack_bid = slack_buses[0]
         if slack_bid not in self.load_flow_solver.bus_index:
-            raise ValueError(
-                f"Slack bus '{slack_bid}' not found in load flow bus index"
-            )
+            raise ValueError(f"Slack bus '{slack_bid}' not found in load flow bus index")
         slack_index = self.load_flow_solver.bus_index[slack_bid]
 
-        # Build sequence networks with generator impedances for fault analysis
+        # Build sequence networks with generator impedances for fault analysis.
+        # Apply the optional IEC 60909 clause 3.6 generator correction (KG) to
+        # the positive-sequence machine impedance for this computation only.
+        kg_val = 1.0 if gen_correction_factor is None else float(gen_correction_factor)
+        if not (0.5 <= kg_val <= 2.5):
+            raise ValueError(f"gen_correction_factor must be within [0.5, 2.5], got {kg_val}")
+        previous_kg = getattr(self.system, "_fault_gen_kg", 1.0)
+        self.system._fault_gen_kg = kg_val
         self.system.build_sequence_networks(for_fault=True)
         ybus_pos = self.system.get_ybus(
             seq="1"
@@ -414,7 +520,16 @@ class PowerSystemEngine:
                 f"base_kv missing for bus '{bus_id}' and system (fail-closed: no default base voltage permitted per IEC 60909)"
             )
 
-        # Create fault analyzer
+        # Create fault analyzer with the IEC 60909 Table 1 voltage factor:
+        # c_max = 1.1 for Un > 1 kV, c_max = 1.05 for LV (+6% tolerance systems).
+        if voltage_factor is not None:
+            c_iec = float(voltage_factor)
+            if not (0.8 <= c_iec <= 1.2):
+                raise ValueError(
+                    f"voltage_factor must be within [0.8, 1.2] (IEC 60909 Table 1 range), got {c_iec}"
+                )
+        else:
+            c_iec = 1.1 if base_kv > 1.0 else 1.05
         fault_analyzer = FaultAnalyzer(
             ybus_pos,
             ybus_neg,
@@ -422,6 +537,7 @@ class PowerSystemEngine:
             base_mva=base_mva,
             base_kv=base_kv,
             slack_bus_index=slack_index,
+            c_factor=c_iec,
         )
 
         # Calculate fault
@@ -445,12 +561,14 @@ class PowerSystemEngine:
                 fb = self.load_flow_solver.bus_index.get(fb_id)
                 tb = self.load_flow_solver.bus_index.get(tb_id)
                 if fb is not None and tb is not None:
-                    branches.append({
-                        "from_bus": fb,
-                        "to_bus": tb,
-                        "z1": line.z1,
-                        "is_transformer": False,
-                    })
+                    branches.append(
+                        {
+                            "from_bus": fb,
+                            "to_bus": tb,
+                            "z1": line.z1,
+                            "is_transformer": False,
+                        }
+                    )
         if hasattr(self.system, "transformers"):
             for xf in self.system.transformers:
                 fb_id = getattr(xf.from_bus, "bus_id", xf.from_bus)
@@ -458,13 +576,15 @@ class PowerSystemEngine:
                 fb = self.load_flow_solver.bus_index.get(fb_id)
                 tb = self.load_flow_solver.bus_index.get(tb_id)
                 if fb is not None and tb is not None:
-                    branches.append({
-                        "from_bus": fb,
-                        "to_bus": tb,
-                        "z1": xf.z1,
-                        "is_transformer": True,
-                        "xt": float(abs(xf.z1.imag)),
-                    })
+                    branches.append(
+                        {
+                            "from_bus": fb,
+                            "to_bus": tb,
+                            "z1": xf.z1,
+                            "is_transformer": True,
+                            "xt": float(abs(xf.z1.imag)),
+                        }
+                    )
 
         generators = []
         if hasattr(self.system, "generators"):
@@ -481,14 +601,20 @@ class PowerSystemEngine:
                     elif hasattr(g, "xd_pp"):
                         xd_val = float(g.xd_pp)
                     gid = getattr(g, "generator_id", f"gen_{gbus_idx}")
-                    generators.append(type("GenProxy", (), {
-                        "bus_index": gbus_idx,
-                        "generator_id": str(gid),
-                        "xd_pp": xd_val,
-                        "rg": rg_val,
-                        "urg_kv": base_kv,
-                        "cos_phi": 0.8,
-                    })())
+                    generators.append(
+                        type(
+                            "GenProxy",
+                            (),
+                            {
+                                "bus_index": gbus_idx,
+                                "generator_id": str(gid),
+                                "xd_pp": xd_val,
+                                "rg": rg_val,
+                                "urg_kv": base_kv,
+                                "cos_phi": 0.8,
+                            },
+                        )()
+                    )
 
         if branches or generators:
             iec_engine = IEC60909Engine(
@@ -511,6 +637,17 @@ class PowerSystemEngine:
         else:
             result["branch_contributions"] = []
             result["generator_contributions"] = []
+
+        # Canonical aliases + provenance for short-circuit studies:
+        # ikss_ka is the IEC 60909 symmetrical short-circuit breaking current Ik''.
+        if "fault_current_ka" in result and "ikss_ka" not in result:
+            result["ikss_ka"] = result["fault_current_ka"]
+        result["voltage_factor_c"] = c_iec
+        result["gen_correction_kg"] = kg_val
+
+        # Restore the pre-fault KG state so unrelated subsystems are unaffected.
+        self.system._fault_gen_kg = previous_kg
+        self.system.Ybus_seq.clear()
 
         return result
 
