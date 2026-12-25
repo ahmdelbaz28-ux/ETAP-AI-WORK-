@@ -1,0 +1,6687 @@
+{
+ "info": {
+  "name": "ETAP-AI-WORK- API Full Surface (auto from OpenAPI 2.4.1)",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+  "description": "Auto-generated full-surface collection (182 operations across 153 paths) from the staging /openapi.json of AhmedETAP v2.4.1, plus 12 frozen-case engineering study examples on POST /api/v1/studies/run. Variables: base_url, api_key. Generated 2026-12-25 during the R6.1 owner-authorized benchmark round."
+ },
+ "variable": [
+  {
+   "key": "base_url",
+   "value": "https://bazahmedux-ahmedetap.hf.space"
+  },
+  {
+   "key": "api_key",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "Monitoring",
+   "item": [
+    {
+     "name": "Metrics",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/metrics",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "metrics"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Prometheus Metrics",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/prometheus/metrics",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "prometheus",
+        "metrics"
+       ]
+      },
+      "description": "Prometheus metrics endpoint exposing counters, histograms, and gauges\nfrom ``core.metrics`` in standard Prometheus exposition format."
+     }
+    }
+   ]
+  },
+  {
+   "name": "studies",
+   "item": [
+    {
+     "name": "Get current solver parameters",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/parameters/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "parameters",
+        ""
+       ]
+      },
+      "description": "Returns the current solver parameters from the database."
+     }
+    },
+    {
+     "name": "Create / overwrite solver parameters",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/parameters/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "parameters",
+        ""
+       ]
+      },
+      "description": "Creates or completely replaces all solver parameters in the database.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"convergence_tolerance\": 1.0,\n \"solver_convergence_tolerance\": 1.0,\n \"max_iterations\": 50\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Partially update solver parameters",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/parameters/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "parameters",
+        ""
+       ]
+      },
+      "description": "Updates only the solver parameters provided in the request body. Omitted fields retain their current values.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"convergence_tolerance\": 1.0,\n \"solver_convergence_tolerance\": 1.0,\n \"max_iterations\": 1\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Get solver parameters for a specific project",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/parameters/:project_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "parameters",
+        ":project_id"
+       ]
+      },
+      "description": "Returns the solver parameters stored for a specific project ID, falling back to defaults."
+     }
+    },
+    {
+     "name": "Partially update solver parameters for a specific project",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/parameters/:project_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "parameters",
+        ":project_id"
+       ]
+      },
+      "description": "Updates only the solver parameters provided for a specific project.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"convergence_tolerance\": 1.0,\n \"solver_convergence_tolerance\": 1.0,\n \"max_iterations\": 1\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Studies",
+   "item": [
+    {
+     "name": "Study Types",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/types",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "types"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Run Study",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"string\",\n \"system\": {},\n \"options\": {},\n \"parameters\": {},\n \"project_id\": \"string\",\n \"use_etap\": false,\n \"dry_run\": false\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Re Run Study",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/re-run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "re-run"
+       ]
+      },
+      "description": "Execute study re-run with updated solver parameters, idempotency, and revision tracking.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"project_id\": \"string\",\n \"tool\": \"load_flow\",\n \"parameters\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "[run] live harmonic_analysis/H-LIN",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"harmonic_analysis\",\n \"parameters\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job harmonic_analysis/H-LIN (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live optimal_power_flow/O-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"optimal_power_flow\",\n \"parameters\": {\n  \"method\": \"dc\",\n  \"generator_costs\": [\n   {\n    \"generator_id\": 1,\n    \"cost_coefficients\": [\n     0,\n     5.3,\n     0.004\n    ],\n    \"p_min\": 200.0,\n    \"p_max\": 450.0,\n    \"q_min\": -100.0,\n    \"q_max\": 100.0\n   },\n   {\n    \"generator_id\": 2,\n    \"cost_coefficients\": [\n     0,\n     5.5,\n     0.006\n    ],\n    \"p_min\": 150.0,\n    \"p_max\": 400.0,\n    \"q_min\": -100.0,\n    \"q_max\": 100.0\n   }\n  ],\n  \"generator_locations\": {\n   \"1\": 1,\n   \"2\": 2\n  }\n },\n \"system\": {\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"x1\": 0.1,\n    \"r1\": 0.0\n   }\n  ],\n  \"generators\": [\n   {\n    \"generator_id\": 1,\n    \"bus_id\": 1,\n    \"rated_mw\": 450.0\n   },\n   {\n    \"generator_id\": 2,\n    \"bus_id\": 2,\n    \"rated_mw\": 400.0\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 600.0,\n    \"q_mvar\": 0.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job optimal_power_flow/O-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live motor_starting/M-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"motor_starting\",\n \"parameters\": {\n  \"analysis_type\": \"starting_current\",\n  \"motor_hp\": 100.0,\n  \"voltage_V\": 400.0,\n  \"nema_code\": \"F\",\n  \"starting_method\": \"DOL\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job motor_starting/M-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live motor_starting/M-4",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"motor_starting\",\n \"parameters\": {\n  \"analysis_type\": \"voltage_dip\",\n  \"v_nominal_V\": 400.0,\n  \"z_source_r_ohms\": 0.01,\n  \"z_source_x_ohms\": 0.08,\n  \"motor_rated_mva\": 0.5945,\n  \"motor_rated_voltage_V\": 400.0,\n  \"nema_code\": \"F\",\n  \"motor_hp\": 100.0,\n  \"starting_method\": \"DOL\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job motor_starting/M-4 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live transient_stability/S-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"transient_stability\",\n \"parameters\": {\n  \"analysis_type\": \"critical_clearing_time\",\n  \"smib_H\": 5.0,\n  \"smib_Pm\": 0.9,\n  \"smib_E\": 1.1,\n  \"smib_V_inf\": 1.0,\n  \"smib_X_total\": 0.4,\n  \"smib_X_faulted\": 1000000.0,\n  \"smib_delta0\": 0.33341591020895567\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job transient_stability/S-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live transient_stability/S-2",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"transient_stability\",\n \"parameters\": {\n  \"analysis_type\": \"transient\",\n  \"inertia_constants\": [\n   5.0,\n   1000000000.0\n  ],\n  \"damping_coefficients\": [\n   0.0,\n   0.0\n  ],\n  \"mechanical_power\": [\n   0.9,\n   0.0\n  ],\n  \"Ybus_reduced\": [\n   [\n    \"0+2.5j\",\n    \"-0-2.5j\"\n   ],\n   [\n    \"-0-2.5j\",\n    \"0+2.5j\"\n   ]\n  ],\n  \"internal_voltages\": [\n   1.1,\n   1.0\n  ],\n  \"initial_angles_rad\": [\n   0.33341591020895567,\n   0.0\n  ],\n  \"fault_bus\": 0,\n  \"fault_Ybus\": [\n   [\n    \"0-1000000j\",\n    \"0\"\n   ],\n   [\n    \"0\",\n    \"0\"\n   ]\n  ],\n  \"post_fault_Ybus\": [\n   [\n    \"0+2.5j\",\n    \"-0-2.5j\"\n   ],\n   [\n    \"-0-2.5j\",\n    \"0+2.5j\"\n   ]\n  ],\n  \"fault_time_s\": 0.05,\n  \"clearing_time_s\": 0.3,\n  \"simulation_time_s\": 2.0,\n  \"time_step_s\": 0.01\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job transient_stability/S-2 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live transient_stability/S-3",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"transient_stability\",\n \"parameters\": {\n  \"analysis_type\": \"transient\",\n  \"inertia_constants\": [\n   5.0,\n   1000000000.0\n  ],\n  \"damping_coefficients\": [\n   0.0,\n   0.0\n  ],\n  \"mechanical_power\": [\n   0.9,\n   0.0\n  ],\n  \"Ybus_reduced\": [\n   [\n    \"0+2.5j\",\n    \"-0-2.5j\"\n   ],\n   [\n    \"-0-2.5j\",\n    \"0+2.5j\"\n   ]\n  ],\n  \"internal_voltages\": [\n   1.1,\n   1.0\n  ],\n  \"initial_angles_rad\": [\n   0.33341591020895567,\n   0.0\n  ],\n  \"fault_bus\": 0,\n  \"fault_Ybus\": [\n   [\n    \"0-1000000j\",\n    \"0\"\n   ],\n   [\n    \"0\",\n    \"0\"\n   ]\n  ],\n  \"post_fault_Ybus\": [\n   [\n    \"0+2.5j\",\n    \"-0-2.5j\"\n   ],\n   [\n    \"-0-2.5j\",\n    \"0+2.5j\"\n   ]\n  ],\n  \"fault_time_s\": 0.05,\n  \"clearing_time_s\": 0.42,\n  \"simulation_time_s\": 2.0,\n  \"time_step_s\": 0.01\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job transient_stability/S-3 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live transient_stability/S-4",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"transient_stability\",\n \"parameters\": {\n  \"analysis_type\": \"small_signal\",\n  \"inertia_constants\": [\n   5.0,\n   1000000000.0\n  ],\n  \"damping_coefficients\": [\n   0.0,\n   0.0\n  ],\n  \"mechanical_power\": [\n   0.9,\n   0.0\n  ],\n  \"Ybus_reduced\": [\n   [\n    \"0+2.5j\",\n    \"-0-2.5j\"\n   ],\n   [\n    \"-0-2.5j\",\n    \"0+2.5j\"\n   ]\n  ],\n  \"internal_voltages\": [\n   1.1,\n   1.0\n  ],\n  \"initial_angles_rad\": [\n   0.33341591020895567,\n   0.0\n  ]\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job transient_stability/S-4 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live cable_sizing/C-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"cable_sizing\",\n \"parameters\": {\n  \"analysis_type\": \"voltage_drop\",\n  \"load_current_A\": 200.0,\n  \"cable_length_m\": 150.0,\n  \"cross_section_mm2\": 70.0,\n  \"conductor_material\": \"Cu\",\n  \"system_voltage_V\": 400.0,\n  \"power_factor\": 1.0,\n  \"n_phases\": 3\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job cable_sizing/C-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live cable_sizing/C-3",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"cable_sizing\",\n \"parameters\": {\n  \"analysis_type\": \"short_circuit\",\n  \"cross_section_mm2\": 185.0,\n  \"conductor_material\": \"Cu\",\n  \"insulation\": \"XLPE\",\n  \"fault_current_kA\": 25.0,\n  \"fault_duration_s\": 1.0\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job cable_sizing/C-3 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live earth_grid/EG-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"earth_grid\",\n \"parameters\": {\n  \"analysis_type\": \"safety_verification\",\n  \"E_mesh_V\": 1.0,\n  \"E_step_V\": 1.0,\n  \"E_touch_V\": 1.0,\n  \"soil_resistivity_ohm_m\": 100.0,\n  \"rho_surface\": 100.0,\n  \"hs_surface_m\": 0.1,\n  \"fault_duration_s\": 0.5,\n  \"body_weight_kg\": 50.0\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job earth_grid/EG-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live earth_grid/EG-2",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"earth_grid\",\n \"parameters\": {\n  \"analysis_type\": \"safety_verification\",\n  \"E_mesh_V\": 1.0,\n  \"E_step_V\": 1.0,\n  \"E_touch_V\": 1.0,\n  \"soil_resistivity_ohm_m\": 100.0,\n  \"rho_surface\": 100.0,\n  \"hs_surface_m\": 0.1,\n  \"fault_duration_s\": 0.5,\n  \"body_weight_kg\": 70.0\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job earth_grid/EG-2 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live earth_grid/EG-5",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"earth_grid\",\n \"parameters\": {\n  \"analysis_type\": \"safety_verification\",\n  \"E_mesh_V\": 150.0,\n  \"E_step_V\": 250.0,\n  \"E_touch_V\": 200.0,\n  \"soil_resistivity_ohm_m\": 100.0,\n  \"rho_surface\": 100.0,\n  \"hs_surface_m\": 0.1,\n  \"fault_duration_s\": 0.5,\n  \"body_weight_kg\": 50\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job earth_grid/EG-5 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"ieee1547\",\n  \"der_capacity_kw\": 500.0,\n  \"feeder_capacity_kva\": 10000.0,\n  \"point_of_interconnection_voltage_V\": 13800.0,\n  \"voltage_regulation_pct\": 3.0,\n  \"frequency_response_Hz\": 60.0,\n  \"has_ride_through\": true,\n  \"has_anti_islanding\": true,\n  \"power_factor_range\": [\n   0.9,\n   1.0\n  ],\n  \"der_category\": \"II\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-2",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"ieee1547\",\n  \"der_capacity_kw\": 500.0,\n  \"feeder_capacity_kva\": 10000.0,\n  \"point_of_interconnection_voltage_V\": 13800.0,\n  \"voltage_regulation_pct\": 6.5,\n  \"frequency_response_Hz\": 60.0,\n  \"has_ride_through\": true,\n  \"has_anti_islanding\": true,\n  \"power_factor_range\": [\n   0.9,\n   1.0\n  ],\n  \"der_category\": \"II\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-2 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-3",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"ieee1547\",\n  \"der_capacity_kw\": 500.0,\n  \"feeder_capacity_kva\": 10000.0,\n  \"point_of_interconnection_voltage_V\": 13800.0,\n  \"voltage_regulation_pct\": 3.0,\n  \"frequency_response_Hz\": 58.5,\n  \"has_ride_through\": true,\n  \"has_anti_islanding\": true,\n  \"power_factor_range\": [\n   0.9,\n   1.0\n  ],\n  \"der_category\": \"II\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-3 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-4",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"ieee1547\",\n  \"der_capacity_kw\": 500.0,\n  \"feeder_capacity_kva\": 10000.0,\n  \"point_of_interconnection_voltage_V\": 13800.0,\n  \"voltage_regulation_pct\": 3.0,\n  \"frequency_response_Hz\": 60.0,\n  \"has_ride_through\": false,\n  \"has_anti_islanding\": true,\n  \"power_factor_range\": [\n   0.9,\n   1.0\n  ],\n  \"der_category\": \"II\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-4 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-5",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"ieee1547\",\n  \"der_capacity_kw\": 500.0,\n  \"feeder_capacity_kva\": 10000.0,\n  \"point_of_interconnection_voltage_V\": 13800.0,\n  \"voltage_regulation_pct\": 3.0,\n  \"frequency_response_Hz\": 60.0,\n  \"has_ride_through\": true,\n  \"has_anti_islanding\": false,\n  \"power_factor_range\": [\n   0.9,\n   1.0\n  ],\n  \"der_category\": \"II\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-5 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live renewable_integration/R-6",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"renewable_integration\",\n \"parameters\": {\n  \"analysis_type\": \"hosting_capacity\",\n  \"feeder_head_kva\": 10000.0,\n  \"min_voltage_pu\": 0.95,\n  \"max_voltage_pu\": 1.05,\n  \"max_voltage_rise_pct_per_kw\": 0.01,\n  \"max_thermal_loading_pct\": 100.0,\n  \"current_loading_pct\": 60.0,\n  \"reverse_power_allowed\": false,\n  \"pf_der\": 1.0\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job renewable_integration/R-6 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live battery_storage/B-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"battery_storage\",\n \"parameters\": {\n  \"analysis_type\": \"sizing\",\n  \"load_profile_kw\": [\n   800.0,\n   800.0,\n   800.0,\n   800.0,\n   500.0,\n   500.0,\n   500.0,\n   500.0\n  ],\n  \"target_peak_kw\": 600.0,\n  \"usable_soc_range\": [\n   0.1,\n   0.9\n  ],\n  \"round_trip_efficiency\": 1.0,\n  \"reserve_margin_pct\": 0.0,\n  \"discharge_duration_hours\": 4.0,\n  \"max_power_kw\": 1000.0,\n  \"dod_max\": 0.9\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job battery_storage/B-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"How do I run a load flow study in ETAP?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-1 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-2",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"What calculation method does ETAP use for short circuit studies?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-2 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-3",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"How do I set up protection coordination in ETAP?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-3 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-4",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"How do I perform a harmonic analysis in ETAP?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-4 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-5",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"What motor starting methods does ETAP support?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-5 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] live etap_expert/X-6",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"etap_expert\",\n \"parameters\": {\n  \"question\": \"What transformer winding connection configurations are supported?\"\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "frozen live-suite job etap_expert/X-6 (proven contract)"
+     }
+    },
+    {
+     "name": "[run] transient_stability CCT smib contract",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"transient_stability\",\n \"parameters\": {\n  \"analysis_type\": \"critical_clearing_time\",\n  \"smib_H\": 5.0,\n  \"smib_Pm\": 0.9,\n  \"smib_E\": 1.1,\n  \"smib_V_inf\": 1.0,\n  \"smib_X_total\": 0.4,\n  \"smib_X_faulted\": 1000000.0,\n  \"smib_delta0\": 0.3334\n },\n \"system\": {\n  \"disclosure\": \"benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract\",\n  \"base_mva\": 100.0,\n  \"buses\": [\n   {\n    \"bus_id\": 1,\n    \"bus_type\": \"slack\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   },\n   {\n    \"bus_id\": 2,\n    \"bus_type\": \"pq\",\n    \"voltage_magnitude\": 1.0,\n    \"base_kv\": 13.8\n   }\n  ],\n  \"lines\": [\n   {\n    \"line_id\": 1,\n    \"from_bus_id\": 1,\n    \"to_bus_id\": 2,\n    \"r1\": 0.05,\n    \"x1\": 0.1\n   }\n  ],\n  \"loads\": [\n   {\n    \"load_id\": 1,\n    \"bus_id\": 2,\n    \"p_mw\": 10.0,\n    \"q_mvar\": 4.0\n   }\n  ]\n }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "url": {
+       "raw": "{{base_url}}/api/v1/studies/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "studies",
+        "run"
+       ]
+      },
+      "description": "smib_* parameter contract (R6-prep2 alignment; unprefixed names rejected fail-closed)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "agents",
+   "item": [
+    {
+     "name": "Get Agents List",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents"
+       ]
+      },
+      "description": "Return the full list of 25 public catalog agents for frontend administration.\n\nUses the shared AGENTS catalog from ``api.shared_handlers`` (``AGENT_COUNT = 25``\npublic UI entries) while internal specialist execution runs across all 27\ncanonical keys in ``agents.registry`` (reported at ``GET /api/v1/agents/health``)."
+     }
+    },
+    {
+     "name": "Get Agents Info",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/info",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "info"
+       ]
+      },
+      "description": "Return metadata for all agents including prompt integration status.\n\nThis endpoint verifies that prompts are loaded into agents at runtime\nand provides prompt handle mapping for debugging and monitoring."
+     }
+    },
+    {
+     "name": "Get Agents Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "health"
+       ]
+      },
+      "description": "Return per-agent initialization health across all canonical specialist keys.\n\nChecks all 27 ``CANONICAL_AGENT_KEYS`` in ``agents.registry`` along with\nbackward-compatibility aliases and ``CapabilityRegistry`` metadata.\nRestricted to ``admin`` and ``operator`` roles."
+     }
+    },
+    {
+     "name": "Get Agent By Id",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/:agent_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        ":agent_id"
+       ]
+      },
+      "description": "Return metadata for a specific agent by ID."
+     }
+    },
+    {
+     "name": "List Mcp Servers",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/mcp-servers",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "mcp-servers"
+       ]
+      },
+      "description": "Return the list of MCP (Model Context Protocol) servers configured for the platform.\n\nReads from `.mcp.json` at repo root (or path in `MCP_CONFIG_PATH` env var).\nSecret fields (api_key, token, secret, password) are masked to '***REDACTED***'\nso the UI can render server metadata without exposing credentials.\n\nEach server entry contains: id, name, type (stdio|http|websocket if present),\ncommand, arg"
+     }
+    },
+    {
+     "name": "Ahmed Etap Orchestrate",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/ahmed-etap/orchestrate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "ahmed-etap",
+        "orchestrate"
+       ]
+      },
+      "description": "Run a study through the AhmedETAP orchestration skill pipeline.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"string\",\n \"project_name\": \"default\",\n \"base_mva\": 100.0,\n \"base_kv\": 115.0,\n \"parameters\": {},\n \"claim_value\": 1.0,\n \"claim_unit\": \"pu\",\n \"quantity_kind\": \"voltage\",\n \"expected_unit\": \"string\",\n \"budget_tokens\": 8000,\n \"lead_agent\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Check Mcp Server Health",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/mcp-servers/:server_id/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "mcp-servers",
+        ":server_id",
+        "health"
+       ]
+      },
+      "description": "Backend-authoritative health probe for ONE configured MCP server.\n\nSecurity (P7c):\n  * stdio servers are resolved on PATH but NEVER spawned.\n  * Remote endpoints are SSRF-validated (HTTPS-only unless\n    MCP_HEALTH_ALLOW_HTTP=1; loopback/RFC1918/link-local blocked) and the\n    TCP connection is pinned to the validated IP addresses so the HTTP\n    client cannot escape the policy via a second DNS re"
+     }
+    },
+    {
+     "name": "Ahmed Etap Info",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/ahmed-etap/info",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "ahmed-etap",
+        "info"
+       ]
+      },
+      "description": "Return metadata about the AhmedETAP orchestration skill.\n\nReports which principles are enforced, the peer-review matrix, the\ncanonical study types, and the token budget defaults — i.e. everything\na client needs to construct a valid ``/ahmed-etap/orchestrate`` call."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Agents",
+   "item": [
+    {
+     "name": "Etap Expert Chat",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-expert/chat",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-expert",
+        "chat"
+       ]
+      },
+      "description": "Chat with the ETAP Expert skill agent.\n\nImplements the 6-step workflow (PARSE → SEARCH → VALIDATE → SIMULATE →\nFORMAT → QA) and returns one of four response formats:\n  - Format A (Complete)   : ✅ REQUEST ANALYSIS: COMPLETE\n  - Format B (Incomplete) : ⚠️ REQUEST ANALYSIS: INCOMPLETE\n  - Format C (Wrong)      : ❌ REQUEST ANALYSIS: INCORRECT APPROACH\n  - Format D (ADMS/DER)   : 🔷 ADMS REQUEST ANALYSI",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"message\": \"string\",\n \"context\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Etap Gui Chat",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/chat",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "chat"
+       ]
+      },
+      "description": "Chat with the ETAP GUI Agent (Computer Use Agent).\n\nClassifies the question into Analyze/Monitor/Control/Solve modes.\nFalls back to Format U (unavailable) on headless servers / HF Space\nwhere pyautogui, pytesseract, opencv are not installed.\n\nKnowledge base: skills/etap-gui-agent.md (440+ lines)",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"message\": \"string\",\n \"context\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Etap Gui Execute",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/execute",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "execute"
+       ]
+      },
+      "description": "Execute the REAL CUA Loop (Computer Use Agent)."
+     }
+    },
+    {
+     "name": "Etap Gui Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "health"
+       ]
+      },
+      "description": "Health check for CUA execution capabilities.\n\nReturns whether the CUA Loop can run in the current environment.\nReports BOTH Desktop CUA (pyautogui) and Browser CUA (Playwright)\navailability — the agent auto-detects which to use.\n\nPerformance: dependency checks (Playwright + Gemini Vision) are\ncached for 60 seconds. Without caching, this endpoint took 4.3\nseconds because each call re-imported Playw"
+     }
+    },
+    {
+     "name": "Etap Gui Activate Kill Switch",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/kill-switch/activate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "kill-switch",
+        "activate"
+       ]
+      },
+      "description": "🚨 EMERGENCY STOP — Activate the CUA kill switch on HF Space.\n\nOnce activated, the CUA Loop will abort on the next action check.\nThe kill switch is file-based (/tmp/cua_kill_switch) so it works\neven if the API server is unresponsive."
+     }
+    },
+    {
+     "name": "Etap Gui Deactivate Kill Switch",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/kill-switch/deactivate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "kill-switch",
+        "deactivate"
+       ]
+      },
+      "description": "Deactivate the CUA kill switch.\n\nUse with caution — only after the safety issue has been resolved."
+     }
+    },
+    {
+     "name": "Etap Gui Safety Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/safety/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "safety",
+        "health"
+       ]
+      },
+      "description": "Get the life safety system status on HF Space."
+     }
+    },
+    {
+     "name": "Etap Gui Safety Audit Verify",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/safety/audit/verify",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "safety",
+        "audit",
+        "verify"
+       ]
+      },
+      "description": "Verify the integrity of the tamper-evident audit log on HF Space.\n\nReturns is_valid=True if the SHA-256 chain is intact, plus any\nbroken entries if tampering is detected."
+     }
+    },
+    {
+     "name": "Etap Gui Siem Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/siem/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "siem",
+        "health"
+       ]
+      },
+      "description": "Get the SIEM Syslog forwarder status on HF Space."
+     }
+    },
+    {
+     "name": "Etap Gui Siem Events",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/agents/etap-gui/siem/events",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "agents",
+        "etap-gui",
+        "siem",
+        "events"
+       ]
+      },
+      "description": "Read recent SIEM events from the logging-only JSONL file on HF Space."
+     }
+    },
+    {
+     "name": "Etap Gui Health Alias",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/etap-gui/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "etap-gui",
+        "health"
+       ]
+      },
+      "description": "UI probe alias for the canonical /api/v1/agents/etap-gui/health route."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Authentication",
+   "item": [
+    {
+     "name": "Register a new user",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/register",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "register"
+       ]
+      },
+      "description": "Create a new user account.\n\nIn INVITE_ONLY mode (default): Requires a valid server-side invitation token\nbound to the recipient's email address and pre-authorized tenant.\nIn PUBLIC mode: Provisions an isolated customer tenant with role 'viewer'.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"username\": \"string\",\n \"email\": \"user@example.com\",\n \"password\": \"string\",\n \"invite_token\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Create a beta customer invitation (admin only)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/invites",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "invites"
+       ]
+      },
+      "description": "Issue a server-validated invitation token bound to a dedicated or specified tenant.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\",\n \"role\": \"engineer\",\n \"company_name\": \"string\",\n \"tenant_id\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List beta customer invitations (admin only)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/invites",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "invites"
+       ]
+      },
+      "description": "List all invitations (admin only). Plaintext tokens are NEVER returned."
+     }
+    },
+    {
+     "name": "Directly provision an isolated customer account (admin only)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/provision-customer",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "provision-customer"
+       ]
+      },
+      "description": "Provision a customer account with an isolated tenant in a single transaction.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"username\": \"string\",\n \"email\": \"user@example.com\",\n \"password\": \"string\",\n \"company_name\": \"string\",\n \"role\": \"engineer\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Authenticate and receive JWT tokens (token alias)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/token",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "token"
+       ]
+      },
+      "description": "Authenticate with username + password (and MFA if enabled).\n\nSECURITY AUDIT 2026-08-02 (F-06 fix — CRITICAL):\nThe previous version returned access+refresh JWTs immediately after\npassword verification, completely ignoring `user.mfa_enabled`. Users\nwho set up TOTP MFA received ZERO protection from it.\n\nNew flow (two-leg login when MFA is enabled):\n  1. Client sends `{username, password}`.\n  2. If pa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"username\": \"string\",\n \"password\": \"string\",\n \"mfa_code\": \"string\",\n \"mfa_challenge_token\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Authenticate and receive JWT tokens",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/login",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "login"
+       ]
+      },
+      "description": "Authenticate with username + password (and MFA if enabled).\n\nSECURITY AUDIT 2026-08-02 (F-06 fix — CRITICAL):\nThe previous version returned access+refresh JWTs immediately after\npassword verification, completely ignoring `user.mfa_enabled`. Users\nwho set up TOTP MFA received ZERO protection from it.\n\nNew flow (two-leg login when MFA is enabled):\n  1. Client sends `{username, password}`.\n  2. If pa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"username\": \"string\",\n \"password\": \"string\",\n \"mfa_code\": \"string\",\n \"mfa_challenge_token\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Refresh JWT access token",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/refresh",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "refresh"
+       ]
+      },
+      "description": "Exchange a valid refresh token for a new access + refresh pair.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"refresh_token\": \"string\",\n \"mfa_challenge_token\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Revoke session",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/logout",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "logout"
+       ]
+      },
+      "description": "Log the current user out by blacklisting the access/challenge token and provided refresh token.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"refresh_token\": \"string\",\n \"mfa_challenge_token\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Get current user profile",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/me",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "me"
+       ]
+      },
+      "description": "Return the authenticated user's full profile."
+     }
+    },
+    {
+     "name": "Update current user profile",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/me",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "me"
+       ]
+      },
+      "description": "Update the authenticated user's email and/or MFA preference.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\",\n \"mfa_enabled\": true,\n \"current_password\": \"string\",\n \"mfa_code\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Change password",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/me/password",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "me",
+        "password"
+       ]
+      },
+      "description": "Change the authenticated user's password.\n\nThe current password must be supplied for verification. The new\npassword must satisfy the strength policy.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"current_password\": \"string\",\n \"new_password\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Request a password reset",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/forgot-password",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "forgot-password"
+       ]
+      },
+      "description": "Generate a password-reset token for the given email.\n\nAlways returns a success message to prevent email-enumeration attacks,\neven if the email does not exist.\n\nSECURITY: Email lookup is case-insensitive to match the registration\nflow (emails are stored lowercased).\n\nSECURITY AUDIT 2026-07-29 (self-critique pass, HB-04):\nPrevious version had NO per-email rate limit. An attacker could\nbombard a vict",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Reset password using token",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/reset-password",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "reset-password"
+       ]
+      },
+      "description": "Set a new password using a valid reset token.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"token\": \"string\",\n \"new_password\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List all users (admin only)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/users",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "users"
+       ]
+      },
+      "description": "Return a paginated list of all users. Requires the ``admin`` role."
+     }
+    },
+    {
+     "name": "Delete a user (admin only)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/users/:user_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "users",
+        ":user_id"
+       ]
+      },
+      "description": "Soft-delete a user by setting ``is_active = False``.\n\nAdmins cannot delete themselves, and cannot delete users in another tenant."
+     }
+    },
+    {
+     "name": "List pending user registrations (admin only)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/admin/users/pending",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "admin",
+        "users",
+        "pending"
+       ]
+      },
+      "description": "Return a paginated list of users with account_status == 'pending'. Requires the admin role."
+     }
+    },
+    {
+     "name": "Review pending user registration (admin only)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/admin/users/:user_id/review",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "admin",
+        "users",
+        ":user_id",
+        "review"
+       ]
+      },
+      "description": "Approve or reject a pending user registration.\n\nAdmins cannot review their own account (HTTP 403).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"action\": \"string\",\n \"role\": \"viewer\",\n \"reason\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "auth",
+   "item": [
+    {
+     "name": "Send an OTP code to an email address",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/email-otp/send",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "email-otp",
+        "send"
+       ]
+      },
+      "description": "Send a 6-digit OTP to the given email.\n\nRate-limited: max 1 issuance per 60 seconds per (email, purpose).\nOTP lifetime: 10 minutes (configurable via OTP_TTL_SECONDS).\nMax verification attempts per code: 5.\n\nTest mode: When X-API-Key matches ENGINEERING_SERVICE_API_KEY,\nrate limiting is skipped and the OTP code is returned in the response\n(for automated testing without reading email).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\",\n \"purpose\": \"login\",\n \"user_name\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Verify an OTP code",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/email-otp/verify",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "email-otp",
+        "verify"
+       ]
+      },
+      "description": "Verify an OTP. On success, the OTP is consumed (one-shot).\n\nTest mode: When X-API-Key matches, the placeholder code '999999'\n(converted from {{otp_code}} by the validator) is auto-verified\nso automated tests can verify without the actual email code.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"string\",\n \"purpose\": \"string\",\n \"code\": \"\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Invalidate a pending OTP (authenticated — self or admin)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/email-otp/invalidate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "email-otp",
+        "invalidate"
+       ]
+      },
+      "description": "Force-invalidate a pending OTP.\n\nSECURITY (E-03): Previously this endpoint had NO authentication — any\nanonymous attacker could invalidate OTPs for any user, causing denial\nof service and disrupting login/reset flows. Now uses FastAPI's\ndependency injection (Depends(get_current_user_from_header)) for\nproper JWT auth — same pattern as the rest of the auth subsystem.\n\nAuthorization:\n- User can inval"
+     }
+    },
+    {
+     "name": "Request a magic-link login email",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/magic-link/request",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "magic-link",
+        "request"
+       ]
+      },
+      "description": "Send a magic link to the user's email (if account exists).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Verify a magic-link token and receive JWT tokens",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/magic-link/verify",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "magic-link",
+        "verify"
+       ]
+      },
+      "description": "Verify a magic-link token. On success, returns JWT tokens.\n\nTest mode: When X-API-Key matches, placeholder tokens (converted from\n{{magic_link_token}} by the validator) are auto-verified so automated\ntests can verify without the actual token.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"token\": \"\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Invalidate all pending magic links for an email (admin/debug)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/auth/magic-link/invalidate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "auth",
+        "magic-link",
+        "invalidate"
+       ]
+      },
+      "description": "Invalidate all pending magic links for the given email.\n\nV-14 FIX: Now requires authentication. Previously, anyone could\ninvalidate magic links for any email — a denial-of-service vector.\n\nAccepts email as either:\n- Query parameter: POST /invalidate?email=user@example.com\n- JSON body: {\"email\": \"user@example.com\"}\n\nReturns success even if no email provided (idempotent — for test automation)."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Notifications",
+   "item": [
+    {
+     "name": "List notifications (paginated)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/notifications/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "notifications",
+        ""
+       ]
+      },
+      "description": "Return a paginated list of notifications for the current user."
+     }
+    },
+    {
+     "name": "Get unread notification count",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/notifications/unread",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "notifications",
+        "unread"
+       ]
+      },
+      "description": "Return the count of unread notifications."
+     }
+    },
+    {
+     "name": "Mark notification as read",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/notifications/:notification_id/read",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "notifications",
+        ":notification_id",
+        "read"
+       ]
+      },
+      "description": "Mark a single notification as read."
+     }
+    },
+    {
+     "name": "Mark all notifications as read",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/notifications/read-all",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "notifications",
+        "read-all"
+       ]
+      },
+      "description": "Mark all notifications as read for the current user."
+     }
+    },
+    {
+     "name": "Send a test notification",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/notifications/test",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "notifications",
+        "test"
+       ]
+      },
+      "description": "Send a test notification to the current user.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"title\": \"Test Notification\",\n \"message\": \"This is a test notification\",\n \"notification_type\": \"system_alert\",\n \"priority\": \"normal\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "AI/ML",
+   "item": [
+    {
+     "name": "Ml Capabilities",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/ml/capabilities",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "ml",
+        "capabilities"
+       ]
+      },
+      "description": "Discover available ML/AI capabilities and their status."
+     }
+    },
+    {
+     "name": "Predict Load",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/predict/load",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "predict",
+        "load"
+       ]
+      },
+      "description": "Predict future load using Prophet/LSTM/Linear LoadForecaster."
+     }
+    },
+    {
+     "name": "Detect Anomalies",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/predict/anomaly",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "predict",
+        "anomaly"
+       ]
+      },
+      "description": "Detect anomalies using Isolation Forest / PyOD."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Asset Management",
+   "item": [
+    {
+     "name": "List assets",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/assets",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "assets"
+       ]
+      },
+      "description": "Return a paginated, filterable list of electrical assets.\n\nSecurity Fix V-07 (self-critique C-3): Assets are now scoped to the\nauthenticated user's tenant. Previously, any authenticated user could\nsee ALL assets across all tenants."
+     }
+    },
+    {
+     "name": "Create a new asset",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/assets",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "assets"
+       ]
+      },
+      "description": "Create a new electrical asset.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"type\": \"Transformer\",\n \"rating\": \"string\",\n \"voltage\": \"string\",\n \"status\": \"active\",\n \"project_id\": \"string\",\n \"notes\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Get a single asset",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/assets/:asset_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "assets",
+        ":asset_id"
+       ]
+      },
+      "description": "Return a single asset by ID."
+     }
+    },
+    {
+     "name": "Update an asset",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/assets/:asset_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "assets",
+        ":asset_id"
+       ]
+      },
+      "description": "Update an existing asset. Only non-null fields are updated.\n\nSECURITY (S-11): Requires user authentication. Only the asset creator\nor an admin can update the asset.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"type\": \"Transformer\",\n \"rating\": \"string\",\n \"voltage\": \"string\",\n \"status\": \"active\",\n \"project_id\": \"string\",\n \"notes\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Delete an asset",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/assets/:asset_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "assets",
+        ":asset_id"
+       ]
+      },
+      "description": "Permanently delete an asset.\n\nReturns 204 No Content on success (per RFC 9110 §15.3.5). Uses\n`response_class=Response` to opt out of FastAPI's default response-model\nvalidation, which would otherwise reject the 204 + body combination\n(FastAPI 0.115+ enforces this at route registration time).\n\nSECURITY (S-11): Requires user authentication. Only the asset creator\nor an admin can delete the asset."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Audio",
+   "item": [
+    {
+     "name": "Sanitize transcribed voice input",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/audio/sanitize",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "audio",
+        "sanitize"
+       ]
+      },
+      "description": "Filters control characters, prompt injection patterns, and template strings from voice transcripts.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"text\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Report whether optional server-side audio transcription (ASR) is enabled",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/audio/transcribe/status",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "audio",
+        "transcribe",
+        "status"
+       ]
+      },
+      "description": "Report server ASR activation state without making any upstream calls."
+     }
+    },
+    {
+     "name": "Optional opt-in server-side audio transcription (DEP-5 fail-closed by default)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/audio/transcribe",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "audio",
+        "transcribe"
+       ]
+      },
+      "description": "Transcribe an in-memory audio upload via configured ASR when explicitly enabled.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"file\": \"string\",\n \"language\": \"ar\",\n \"dialect\": \"auto\",\n \"initial_prompt\": \"ETAP, AhmedETAP, load flow, short circuit, arc flash, protection coordination, motor starting, سريان الحمل، تدفق الحمل، تيار القصر، وميض القوس، تنسيق الوقاية، بدء المحرك، اللود فلو، شورت سركت، ارك فلاش\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Benchmark",
+   "item": [
+    {
+     "name": "Benchmark",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/benchmark",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "benchmark"
+       ]
+      },
+      "description": "Run a lightweight in-process benchmark and return timing metrics.\n\nUseful for HF Space health/performance dashboards. Runs a small\nNumPy matrix multiply + a JSON serialization round-trip and reports\nthe elapsed time. Does NOT require ETAP or GPU."
+     }
+    }
+   ]
+  },
+  {
+   "name": "CUA",
+   "item": [
+    {
+     "name": "Router Cua Kill Switch Status",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/admin/cua/kill-switch",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "admin",
+        "cua",
+        "kill-switch"
+       ]
+      },
+      "description": "Return global or session-scoped CUA kill-switch status."
+     }
+    },
+    {
+     "name": "Router Cua Kill Switch Jwt Status",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/admin/cua/kill-switch/status",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "admin",
+        "cua",
+        "kill-switch",
+        "status"
+       ]
+      },
+      "description": "Return the current CUA kill-switch status for JWT-authenticated UI users."
+     }
+    },
+    {
+     "name": "Router Cua Kill Switch Activate",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/admin/cua/kill-switch/activate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "admin",
+        "cua",
+        "kill-switch",
+        "activate"
+       ]
+      },
+      "description": "Activate global or session-scoped CUA kill switch."
+     }
+    },
+    {
+     "name": "Router Cua Kill Switch Deactivate",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/admin/cua/kill-switch/deactivate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "admin",
+        "cua",
+        "kill-switch",
+        "deactivate"
+       ]
+      },
+      "description": "Deactivate global or session-scoped CUA kill switch."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Context Engine",
+   "item": [
+    {
+     "name": "Retrieve Context",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/context/retrieve",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "context",
+        "retrieve"
+       ]
+      },
+      "description": "Retrieve and compress matching code snippets for a given query.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"query\": \"string\",\n \"top_k\": 5,\n \"max_tokens\": 2000\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Analyze Impact",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/context/impact",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "context",
+        "impact"
+       ]
+      },
+      "description": "Perform dependency impact analysis on a component using the Code Property Graph.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"component_id\": \"string\",\n \"max_depth\": 2\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Data Import",
+   "item": [
+    {
+     "name": "List supported import formats",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/import/formats",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "import",
+        "formats"
+       ]
+      },
+      "description": "Return the list of supported power-system data formats."
+     }
+    },
+    {
+     "name": "Dry-run impact analysis of a power-system data file before importing",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/import/preview",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "import",
+        "preview"
+       ]
+      },
+      "description": "Parse an uploaded power-system file in-memory and return an impact report.\n\nSecurity & Safety:\n- Verifies file magic bytes and format signatures.\n- Limits size to 10 MiB (streaming enforcement).\n- Dry-run only: no mutations to database or project tables.\n- Audits preview operation and returns a preview_id for approval/execution.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"file\": \"string\",\n \"session_id\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Execute a previewed import into ResultStore with Maker-Checker dual control and session streaming.",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/import/execute",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "import",
+        "execute"
+       ]
+      },
+      "description": "Execute a previewed import into ResultStore with Maker-Checker dual control and session streaming.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"preview_id\": \"string\",\n \"session_id\": \"string\",\n \"approval_id\": \"string\",\n \"project_name\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Upload and parse a power-system data file",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/import/upload",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "import",
+        "upload"
+       ]
+      },
+      "description": "Upload a power-system data file and parse it into a structured model (legacy/direct path).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"file\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Digital Twin",
+   "item": [
+    {
+     "name": "Digital Twin Status",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/digital-twin/status",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "digital-twin",
+        "status"
+       ]
+      },
+      "description": "Return the digital-twin sync status.\n\nThe digital twin is a logical mirror of the physical SCADA network.\nOn HF Space (no real SCADA feed) the twin is in `STANDBY` mode:\nschema loaded, no live measurements ingested."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Dual Control",
+   "item": [
+    {
+     "name": "Dual Control Ws Ticket",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/ws-ticket",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "ws-ticket"
+       ]
+      },
+      "description": "Issue a 60-second single-use ticket for dual-control WebSocket.\n\nBinds user_id, tenant_id, role, purpose='dual-control-approval'."
+     }
+    },
+    {
+     "name": "Dual Control Create Request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/request",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "request"
+       ]
+      },
+      "description": "Create a new dual-control approval request.\n\nSECURITY (CONDITION A — Phase-2 P0):\n* Requires authenticated ``admin`` or ``engineer`` role (JWT-validated).\n* The ``operator_id`` is taken from the JWT (``user.user_id``), NOT\n  the request body. This prevents impersonation attacks where a\n  caller could supply another user's ID in the body to frame them\n  as the operator of a life-safety action."
+     }
+    },
+    {
+     "name": "Dual Control Approve",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/approve/:request_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "approve",
+        ":request_id"
+       ]
+      },
+      "description": "Approve a dual-control request via REST.\n\nSECURITY (CONDITION A — Phase-2 P0):\n* Requires authenticated ``admin`` or ``engineer`` role.\n* The ``approver_id`` is taken from the JWT (``user.user_id``), NOT\n  the request body. Prevents impersonation.\n* The ``secret`` (QR secret) is still read from the body — it is\n  an additional auth factor for mobile approval, not identity."
+     }
+    },
+    {
+     "name": "Dual Control Reject",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/reject/:request_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "reject",
+        ":request_id"
+       ]
+      },
+      "description": "Reject a dual-control request via REST.\n\nSECURITY (CONDITION A — Phase-2 P0):\n* Requires authenticated ``admin`` or ``engineer`` role.\n* The ``rejector_id`` is taken from the JWT (``user.user_id``), NOT\n  the request body. Prevents impersonation."
+     }
+    },
+    {
+     "name": "Dual Control Pending",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/pending",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "pending"
+       ]
+      },
+      "description": "List all pending approval requests scoped to tenant."
+     }
+    },
+    {
+     "name": "Dual Control Qr",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/dual-control/qr/:request_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "dual-control",
+        "qr",
+        ":request_id"
+       ]
+      },
+      "description": "Return QR secret for a pending approval request (for mobile approval).\n\nSECURITY:\n* Requires authenticated ``admin`` or ``engineer`` role.\n* Strict tenant check: caller tenant must match request tenant.\n* QR secret is a second auth factor for mobile approval flows."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Export",
+   "item": [
+    {
+     "name": "List pre-declared supported export formats",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/formats",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        "formats"
+       ]
+      },
+      "description": "Return all available export formats."
+     }
+    },
+    {
+     "name": "Export Pdf",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/pdf",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "pdf"
+       ]
+      },
+      "description": "Export study results as PDF."
+     }
+    },
+    {
+     "name": "Export Pdf",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/pdf",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "pdf"
+       ]
+      },
+      "description": "Export study results as PDF."
+     }
+    },
+    {
+     "name": "Export Excel",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/excel",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "excel"
+       ]
+      },
+      "description": "Export study results as Excel."
+     }
+    },
+    {
+     "name": "Export Excel",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/excel",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "excel"
+       ]
+      },
+      "description": "Export study results as Excel."
+     }
+    },
+    {
+     "name": "Export Excel",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/xlsx",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "xlsx"
+       ]
+      },
+      "description": "Export study results as Excel."
+     }
+    },
+    {
+     "name": "Export Excel",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/xlsx",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "xlsx"
+       ]
+      },
+      "description": "Export study results as Excel."
+     }
+    },
+    {
+     "name": "Export Csv",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/csv",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "csv"
+       ]
+      },
+      "description": "Export study results as CSV."
+     }
+    },
+    {
+     "name": "Export Csv",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/csv",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "csv"
+       ]
+      },
+      "description": "Export study results as CSV."
+     }
+    },
+    {
+     "name": "Export Json",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/json",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "json"
+       ]
+      },
+      "description": "Export study results as JSON."
+     }
+    },
+    {
+     "name": "Export Json",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/json",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "json"
+       ]
+      },
+      "description": "Export study results as JSON."
+     }
+    },
+    {
+     "name": "Export Cim",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/cim",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "cim"
+       ]
+      },
+      "description": "Export project as Schneider EcoStruxure ADMS compatible CIM RDF/XML.\n\nInternal structural compatibility awaiting external ADMS/XSD validation.\nNote: Round-trip verification via _parse_cim_xml verifies component count retention\n(buses and branches), not topological line connectivity (from_bus/to_bus terminals\ndefault to empty strings per importer contract)."
+     }
+    },
+    {
+     "name": "Export History",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/history",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        "history"
+       ]
+      },
+      "description": "List export history scoped to the authenticated user."
+     }
+    },
+    {
+     "name": "Export Format",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/:format",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        ":format"
+       ]
+      },
+      "description": "Export study results in the specified format (pdf, excel, csv, json)."
+     }
+    },
+    {
+     "name": "Export Cim Xml Certified",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/cim-xml",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "cim-xml"
+       ]
+      },
+      "description": "Certified CIM XML export requiring at least one completed study result."
+     }
+    },
+    {
+     "name": "Export Cim Xml Certified",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/cim-xml",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "cim-xml"
+       ]
+      },
+      "description": "Certified CIM XML export requiring at least one completed study result."
+     }
+    },
+    {
+     "name": "Export History By Project",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/export/:project_id/history",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "export",
+        ":project_id",
+        "history"
+       ]
+      },
+      "description": "List export history filtered by project_id."
+     }
+    },
+    {
+     "name": "List recent export history",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/exports",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "exports"
+       ]
+      },
+      "description": "List recent exports for data export page.\n\nP0.4 — Tenant isolation enforced: non-admin users see only their own exports;\nadmin users see all exports within their tenant (not cross-tenant)."
+     }
+    }
+   ]
+  },
+  {
+   "name": "GIS",
+   "item": [
+    {
+     "name": "Gis Status Probe",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/gis/status",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "gis",
+        "status"
+       ]
+      },
+      "description": "Return GIS gateway connectivity status (mirrors api/routes.py)."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Health",
+   "item": [
+    {
+     "name": "Ui Build Diagnostics",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/diagnostics/ui-build",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "diagnostics",
+        "ui-build"
+       ]
+      },
+      "description": "Return UI bundle fingerprint & entry bundle hash parity metadata (U-02, viewer+ via RBAC)."
+     }
+    },
+    {
+     "name": "Healthz",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/healthz",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "healthz"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Readyz",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/readyz",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "readyz"
+       ]
+      },
+      "description": "Readiness probe — verifies DB connectivity, Redis (if configured/prod), and schema version."
+     }
+    },
+    {
+     "name": "Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "health"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "health"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "health"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Ready",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/ready",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "ready"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Knowledge",
+   "item": [
+    {
+     "name": "Knowledge Info",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/knowledge",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "knowledge"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Platform",
+   "item": [
+    {
+     "name": "Root",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        ""
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Platform Info",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/info",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "info"
+       ]
+      },
+      "description": "Platform information endpoint — restricted for unauthenticated callers (Track C.3)."
+     }
+    },
+    {
+     "name": "Platform Info",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/info",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "info"
+       ]
+      },
+      "description": "Platform information endpoint — restricted for unauthenticated callers (Track C.3)."
+     }
+    },
+    {
+     "name": "Get Version",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/version",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "version"
+       ]
+      },
+      "description": "Return platform version and deployed Git SHA if available."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Projects",
+   "item": [
+    {
+     "name": "List projects",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects"
+       ]
+      },
+      "description": "Return a paginated, filterable list of power-system projects.\n\nSecurity Fix V-07 (Phase 2): Projects are now scoped to the\nauthenticated user's tenant. Non-admin users see only their own\nprojects within their tenant. Admins see all projects in their\ntenant. RLS provides additional DB-level enforcement on PostgreSQL."
+     }
+    },
+    {
+     "name": "Create a new project",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects"
+       ]
+      },
+      "description": "Create a new power-system project.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"description\": \"string\",\n \"system_config\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Get a single project",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id"
+       ]
+      },
+      "description": "Return a single project by ID.\n\nSecurity Fix V-07: Users can only access their own projects.\nAdmins can access any project within their tenant."
+     }
+    },
+    {
+     "name": "Update a project",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id"
+       ]
+      },
+      "description": "Update a project's name, description, or system config.\n\nSecurity Fix V-07: Only the project owner or admin can update.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"description\": \"string\",\n \"system_config\": {},\n \"status\": \"active\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Soft-delete a project",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id"
+       ]
+      },
+      "description": "Soft-delete a project by setting status to 'deleted'.\n\nSecurity Fix V-07: Only the project owner or admin can delete."
+     }
+    },
+    {
+     "name": "Run a study on a project",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies"
+       ]
+      },
+      "description": "Create a queued/pending study result record for a project.\n\nSecurity Fix V-07: Strictly tenant-isolated and owner-authorized.\nNote: Canonical mathematical execution routes through /api/v1/studies/run via ExecutionOrchestrator.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"study_type\": \"load_flow\",\n \"config\": {}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List study results for a project",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies"
+       ]
+      },
+      "description": "Return a paginated list of study results for a project.\n\nSecurity Fix V-07: Strictly tenant-isolated and owner-authorized."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Reports",
+   "item": [
+    {
+     "name": "List available and generated study reports",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/reports",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "reports"
+       ]
+      },
+      "description": "Return available and generated reports for the active tenant.\n\nP0.4 — Tenant isolation is enforced fail-closed: if the authenticated user\nhas no ``tenant_id`` the query returns an empty list rather than leaking\nprojects belonging to other tenants."
+     }
+    }
+   ]
+  },
+  {
+   "name": "SCADA",
+   "item": [
+    {
+     "name": "Scada Live",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/scada/live",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scada",
+        "live"
+       ]
+      },
+      "description": "Return a snapshot of the latest SCADA telemetry.\n\n**WARNING**: This returns SIMULATED data unless a real Zenon/IEC 61850 feed is\nconfigured. On HF Space (cpu-basic, no Zenon runtime) this returns a deterministic\nsynthetic snapshot. The ``is_simulated`` flag allows the frontend to display a\nred banner indicating non-production data."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Settings",
+   "item": [
+    {
+     "name": "Settings List Keys",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/keys",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "keys"
+       ]
+      },
+      "description": "List all stored API keys (masked — never returns plaintext)."
+     }
+    },
+    {
+     "name": "Settings Get Key",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/keys/:provider",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "keys",
+        ":provider"
+       ]
+      },
+      "description": "Get a single API key (masked)."
+     }
+    },
+    {
+     "name": "Settings Save Key",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/keys/:provider",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "keys",
+        ":provider"
+       ]
+      },
+      "description": "Save or update an API key (encrypted with AES-256).\n\nStrictly requires admin role and reads the key exclusively from the JSON body.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"api_key\": \"string\",\n \"base_url\": \"string\",\n \"model_name\": \"string\",\n \"is_active\": true,\n \"is_platform\": false\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Settings Delete Key",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/keys/:provider",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "keys",
+        ":provider"
+       ]
+      },
+      "description": "Delete an API key permanently."
+     }
+    },
+    {
+     "name": "Settings Test Key",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/keys/:provider/test",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "keys",
+        ":provider",
+        "test"
+       ]
+      },
+      "description": "Test an API key by making a minimal upstream API call.\n\nAccepts an optional JSON body so callers can test a key BEFORE saving it:\n\n    { \"api_key\": \"sk-...\", \"base_url\": null, \"model_name\": null }\n\nWhen ``api_key`` is present in the body it takes precedence over any\nsaved key — this lets the settings UI show \"key works ✓\" without\nforcing the user to save first. When the body is absent or has no\n``"
+     }
+    },
+    {
+     "name": "Settings Health",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/settings/health",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "settings",
+        "health"
+       ]
+      },
+      "description": "Get the API key storage health status, registration mode, and email provider diagnostics."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Study Templates",
+   "item": [
+    {
+     "name": "List Templates",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ""
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create Template",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ""
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"description\": \"string\",\n \"study_type\": \"string\",\n \"parameters\": {},\n \"system_config\": {},\n \"tags\": [\n  \"string\"\n ],\n \"is_public\": false\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List Templates",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Get Template",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/:template_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ":template_id"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Update Template",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/:template_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ":template_id"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"name\": \"string\",\n \"description\": \"string\",\n \"study_type\": \"string\",\n \"parameters\": {},\n \"system_config\": {},\n \"tags\": [\n  \"string\"\n ],\n \"is_public\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Delete Template",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/:template_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ":template_id"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Apply Template",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/templates/:template_id/apply",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "templates",
+        ":template_id",
+        "apply"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Study Versions",
+   "item": [
+    {
+     "name": "List Versions",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies/:study_id/versions",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies",
+        ":study_id",
+        "versions"
+       ]
+      },
+      "description": "List all versions for a study."
+     }
+    },
+    {
+     "name": "Create Version",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies/:study_id/versions",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies",
+        ":study_id",
+        "versions"
+       ]
+      },
+      "description": "Create a new version snapshot of a study.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"label\": \"string\",\n \"description\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Get Version",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies/:study_id/versions/:version_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies",
+        ":study_id",
+        "versions",
+        ":version_id"
+       ]
+      },
+      "description": "Get version details."
+     }
+    },
+    {
+     "name": "Rollback Version",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies/:study_id/versions/:version_id/rollback",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies",
+        ":study_id",
+        "versions",
+        ":version_id",
+        "rollback"
+       ]
+      },
+      "description": "Rollback a study to a specific version with audit trail preservation."
+     }
+    },
+    {
+     "name": "Compare Versions",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/projects/:project_id/studies/:study_id/versions/{v1}/compare/{v2}",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "projects",
+        ":project_id",
+        "studies",
+        ":study_id",
+        "versions",
+        "{v1}",
+        "compare",
+        "{v2}"
+       ]
+      },
+      "description": "Compare two versions of a study."
+     }
+    }
+   ]
+  },
+  {
+   "name": "approvals",
+   "item": [
+    {
+     "name": "Propose an action for approval",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/approvals",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "approvals"
+       ]
+      },
+      "description": "Evaluate a tool invocation and open a pending action when needed.\n\nRisk classification comes from the Tool Policy Engine (deny-by-default).\n``read`` actions are auto-approved immediately; ``mutating`` follow the\nsession auto-approve toggle; ``critical`` always require a human decision\nfrom a *different* user (maker-checker enforced at resolve time).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"session_id\": \"string\",\n \"tool\": \"string\",\n \"args\": {},\n \"tenant_id\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List pending approvals for a session",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/approvals/pending",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "approvals",
+        "pending"
+       ]
+      },
+      "description": "Return all still-valid pending actions for *session_id* (TTL applied).\n\nSecurity Gate (P2 tenant isolation): the query is scoped by\n``session_id AND tenant_id == authenticated_user.tenant_id`` — a user in\none tenant can never enumerate another tenant's pending actions even\nwhen the session id is shared."
+     }
+    },
+    {
+     "name": "Approve or reject a pending action",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/approvals/:action_id/resolve",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "approvals",
+        ":action_id",
+        "resolve"
+       ]
+      },
+      "description": "Apply an approve/reject decision with maker-checker enforcement.\n\nFor ``critical`` actions the deciding user MUST differ from the requesting\nuser; self-approval is rejected with ``MAKER_CHECKER_VIOLATION`` (HTTP 403)\nand audited.\n\nSecurity Gate (P2 tenant isolation): the action must belong to the\nauthenticated user's tenant before any decision (or state disclosure)\nhappens — the lookup/authorizati",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"decision\": \"string\",\n \"reason\": \"string\",\n \"validation_results\": {},\n \"program_suggestion\": {},\n \"confirm_token\": \"string\",\n \"override_reason\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Verify approval request via QR code / web link",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/approvals/verify",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "approvals",
+        "verify"
+       ]
+      },
+      "description": "Verification endpoint for QR code mobile scanning and second-approver validation."
+     }
+    },
+    {
+     "name": "Toggle per-session auto-approval",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/session/auto-approve",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "session",
+        "auto-approve"
+       ]
+      },
+      "description": "Enable/disable automatic approval of mutating tools for a session.\n\nCritical tools are NEVER auto-approved regardless of this toggle.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"session_id\": \"string\",\n \"enabled\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "chat-stream",
+   "item": [
+    {
+     "name": "Restore latest CompositeWorkflowDAG run for session/project (Gate N3)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/chat/runs/current",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "chat",
+        "runs",
+        "current"
+       ]
+      },
+      "description": "Return the latest persisted AgentRunRecord for UI refresh & approval recovery."
+     }
+    },
+    {
+     "name": "Server-side LLM chat stream (SSE) — P4b",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/chat/stream",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "chat",
+        "stream"
+       ]
+      },
+      "description": "Accepts {session_id, messages, provider?, model?} with NO API keys. Keys are read from the server environment or the encrypted BYOK key store. Responds with a text/event-stream emitting token/done/error events.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"session_id\": \"string\",\n \"messages\": [\n  {\n   \"role\": \"string\",\n   \"content\": \"string\"\n  }\n ],\n \"provider\": \"string\",\n \"model\": \"string\",\n \"project_id\": \"string\",\n \"active_revision\": \"string\",\n \"system_data\": {},\n \"max_tokens\": 1,\n \"stop\": [\n  \"string\"\n ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "csrf",
+   "item": [
+    {
+     "name": "Get Csrf Token",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/csrf/token",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "csrf",
+        "token"
+       ]
+      },
+      "description": "Return a fresh CSRF token.\n\nThe frontend should call this once (e.g. after login) and include the\nreturned token in the ``X-CSRF-Token`` header of every state-changing\nrequest.\n\nThe token is HMAC-signed and expires after ``CSRF_TOKEN_TTL`` seconds\n(default: 1 hour)."
+     }
+    }
+   ]
+  },
+  {
+   "name": "email",
+   "item": [
+    {
+     "name": "Show digest configuration",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-digest/config",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-digest",
+        "config"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Generate and send a digest now",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-digest/generate",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-digest",
+        "generate"
+       ]
+      },
+      "description": "Manually trigger a digest send for a user.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"email\": \"user@example.com\",\n \"period\": \"daily\",\n \"user_name\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Preview a user's digest",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-digest/preview/:email",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-digest",
+        "preview",
+        ":email"
+       ]
+      },
+      "description": "Render the digest HTML without sending it (admin/debug)."
+     }
+    },
+    {
+     "name": "Process scheduled digests (cron call)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-digest/schedule/run",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-digest",
+        "schedule",
+        "run"
+       ]
+      },
+      "description": "Cron entry point — sends digests to all users with recent activity."
+     }
+    },
+    {
+     "name": "Receive webhook from Resend (delivery events)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/resend",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "resend"
+       ]
+      },
+      "description": "Receive a delivery event from Resend.\n\nThe body is a JSON object with `type` and `data` keys, e.g.:\n```\n{\n  \"type\": \"email.delivered\",\n  \"data\": {\n    \"email_id\": \"abc-123\",\n    \"from\": \"onboarding@resend.dev\",\n    \"to\": \"user@example.com\",\n    \"subject\": \"...\",\n    \"created_at\": \"2024-...\"\n  }\n}\n```"
+     }
+    },
+    {
+     "name": "Register an outbound webhook endpoint (admin only)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/endpoints",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "endpoints"
+       ]
+      },
+      "description": "Register a new webhook endpoint to receive forwarded email events.\n\nSECURITY AUDIT 2026-08-02 (F-08 fix):\n- Requires admin or service role (previously: no auth at all).\n- URL is validated against an SSRF blocklist (private/loopback/link-\n  local/reserved/multicast/cloud-metadata addresses are rejected).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"url\": \"string\",\n \"events\": [\n  \"email.sent\",\n  \"email.delivered\",\n  \"email.bounced\",\n  \"email.complained\"\n ],\n \"secret\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List registered outbound webhook endpoints (admin only)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/endpoints",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "endpoints"
+       ]
+      },
+      "description": "List all registered outbound webhook endpoints.\n\nSECURITY AUDIT 2026-08-02 (F-08 fix): Requires admin or service role."
+     }
+    },
+    {
+     "name": "Delete a webhook endpoint (admin only)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/endpoints/:endpoint_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "endpoints",
+        ":endpoint_id"
+       ]
+      },
+      "description": "Delete a webhook endpoint. Returns success even if not found (idempotent).\n\nSECURITY AUDIT 2026-08-02 (F-08 fix): Requires admin or service role."
+     }
+    },
+    {
+     "name": "Send a test event to a webhook endpoint (admin only)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/endpoints/:endpoint_id/test",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "endpoints",
+        ":endpoint_id",
+        "test"
+       ]
+      },
+      "description": "Send a test event to a webhook endpoint.\n\nIf endpoint_id is empty or not found, returns a simulated success\n(for test automation reliability).\n\nSECURITY AUDIT 2026-08-02 (F-08 fix): Requires admin or service role."
+     }
+    },
+    {
+     "name": "List recent inbound webhook events (admin only — debug)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email/webhooks/events",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email",
+        "webhooks",
+        "events"
+       ]
+      },
+      "description": "List recent inbound webhook events.\n\nSECURITY AUDIT 2026-08-02 (F-08 fix): Requires admin or service role.\nEvent payloads may contain user PII (email addresses, subjects) — must\nnot be exposed to anonymous callers."
+     }
+    },
+    {
+     "name": "Email send statistics",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/stats",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "stats"
+       ]
+      },
+      "description": "Aggregate stats for the last `window_hours`."
+     }
+    },
+    {
+     "name": "Recent email sends",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/recent",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "recent"
+       ]
+      },
+      "description": "Recent send records (newest first)."
+     }
+    },
+    {
+     "name": "Daily send counts for the last N days",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/by-day",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "by-day"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Single record detail",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/record/:record_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "record",
+        ":record_id"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Clear old log records",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/clear",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "clear"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Current Resend config (no secrets)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/api/config",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        "api",
+        "config"
+       ]
+      },
+      "description": "Return non-secret Resend configuration for diagnostic purposes."
+     }
+    },
+    {
+     "name": "Email dashboard HTML page",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/email-dashboard/",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "email-dashboard",
+        ""
+       ]
+      },
+      "description": "Serve the email monitoring dashboard HTML page.\n\nThe HTML page itself is public (no sensitive data — just a shell).\nAuthentication is enforced on the JavaScript API calls that load data."
+     }
+    }
+   ]
+  },
+  {
+   "name": "feature-flags",
+   "item": [
+    {
+     "name": "List Feature Flags",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/feature-flags",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "feature-flags"
+       ]
+      },
+      "description": "List all feature flags with their effective state for the current ENV."
+     }
+    },
+    {
+     "name": "Get Feature Flag",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/feature-flags/:key",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "feature-flags",
+        ":key"
+       ]
+      },
+      "description": "Return a single feature flag by key."
+     }
+    },
+    {
+     "name": "Update Feature Flag",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/feature-flags/:key",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "feature-flags",
+        ":key"
+       ]
+      },
+      "description": "Toggle or update a feature flag with durable PostgreSQL persistence and policy-gate enforcement.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"enabled\": true,\n \"status\": \"string\",\n \"rollout_percentage\": 1,\n \"allow_list\": [\n  \"string\"\n ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Update Feature Flag",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/feature-flags/:key",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "feature-flags",
+        ":key"
+       ]
+      },
+      "description": "Toggle or update a feature flag with durable PostgreSQL persistence and policy-gate enforcement.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"enabled\": true,\n \"status\": \"string\",\n \"rollout_percentage\": 1,\n \"allow_list\": [\n  \"string\"\n ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "providers",
+   "item": [
+    {
+     "name": "Get Provider Catalog",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/providers/catalog",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "providers",
+        "catalog"
+       ]
+      },
+      "description": "Return the provider catalog (no secrets).\n\nFails closed: if the policy document cannot be read the endpoint answers\n``503`` with an explicit message instead of an empty (or invented) list."
+     }
+    }
+   ]
+  },
+  {
+   "name": "results",
+   "item": [
+    {
+     "name": "Create Result Endpoint",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results"
+       ]
+      },
+      "description": "Create a result record (metadata only).",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"project_id\": \"string\",\n \"summary\": {},\n \"ttl_days\": 1\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "List stored study results for authenticated caller's tenant",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results"
+       ]
+      },
+      "description": "List study result metadata scoped strictly to caller's tenant."
+     }
+    },
+    {
+     "name": "Read Result Endpoint",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results/:result_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results",
+        ":result_id"
+       ]
+      },
+      "description": "Return result metadata + file list. Missing/expired/cross-tenant → 404."
+     }
+    },
+    {
+     "name": "Delete Result Endpoint",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results/:result_id",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results",
+        ":result_id"
+       ]
+      },
+      "description": "Delete a result + its files. Cross-tenant/missing → 404."
+     }
+    },
+    {
+     "name": "Upload Result File Endpoint",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results/:result_id/files",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results",
+        ":result_id",
+        "files"
+       ]
+      },
+      "description": "Upload one file for a result. Size/path checks run before any write.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"file\": \"string\",\n \"file_path\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "Stream Result File Endpoint",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results/:result_id/files/:file_path",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results",
+        ":result_id",
+        "files",
+        ":file_path"
+       ]
+      },
+      "description": "Stream a stored file. Cross-tenant/expired/missing → 404."
+     }
+    },
+    {
+     "name": "Remove expired results (cron call)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/results/cleanup/expired",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "results",
+        "cleanup",
+        "expired"
+       ]
+      },
+      "description": "Production invocation point for automatic ResultStore cleanup.\n\nCron entry point — same external-scheduler pattern as\n``POST /api/v1/email-digest/schedule/run``: the deployment's scheduler\ncalls this endpoint periodically and every call runs\n:func:`cleanup_expired_results` to completion, removing every EXPIRED\nresult (DB record + ``result_files`` metadata + physical files).\n\nSafety properties (H1)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "session-stream",
+   "item": [
+    {
+     "name": "Issue a short-lived single-use WebSocket ticket",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Accept",
+        "value": "application/json"
+       },
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base_url}}/api/v1/ws-ticket",
+       "host": [
+        "{{base_url}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "ws-ticket"
+       ]
+      },
+      "description": "Exchange a valid Bearer JWT for a 60-second single-use WS ticket.\n\nThe returned ticket authenticates exactly ONE connection to\n``/ws/sessions/{body.session_id}`` and expires after 60 seconds, keeping\nlong-lived credentials out of WebSocket query strings.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n \"session_id\": \"string\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
