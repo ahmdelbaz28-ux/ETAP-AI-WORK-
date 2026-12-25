@@ -100,7 +100,7 @@ The Coordinator Agent will parse your request, route it to the Load Flow Agent, 
 For deep-dive, industry-grade workflows with full sample input payloads and troubleshooting steps, explore our dedicated tutorials in [`docs/TUTORIALS/`](docs/TUTORIALS/):
 
 1. **[Tutorial 01: Load-Flow $\rightarrow$ Short-Circuit $\rightarrow$ Protection Coordination](docs/TUTORIALS/01_load_flow_short_circuit_protection.md)**  
-   *Standards:* [IEEE 3002.7](docs/GLOSSARY.md#ieee-30027), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255).  
+   *Standards:* [IEEE 3002.2](docs/GLOSSARY.md#ieee-30022), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255).  
    *Scope:* Complete power flow simulation, symmetrical/asymmetrical fault current calculation ($I_k''$, $I_p$, $I_b$), and TCC relay grading with coordination time interval (CTI) verification.
 
 2. **[Tutorial 02: Motor-Starting Voltage-Drop Analysis](docs/TUTORIALS/02_motor_starting_voltage_drop.md)**  

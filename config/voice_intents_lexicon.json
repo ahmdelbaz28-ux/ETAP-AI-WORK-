@@ -66,7 +66,7 @@
       "ui_command": {
         "type": "LOAD_FLOW",
         "commandText": "/flow",
-        "description": "Run Newton-Raphson Load Flow (IEEE 3002.7)"
+        "description": "Run Newton-Raphson Load Flow (IEEE 3002.2)"
       },
       "phrases": [
         { "text": "run load flow", "dialect": "en" },

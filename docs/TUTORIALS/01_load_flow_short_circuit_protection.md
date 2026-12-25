@@ -8,7 +8,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Team"
 # 튜 Tutorial 01: Load-Flow $\rightarrow$ Short-Circuit $\rightarrow$ Protection Coordination
 
 This tutorial walks through an end-to-end industrial power engineering study workflow across three chained modules:
-1. **Load Flow Analysis** (IEEE 3002.7 / Newton-Raphson) to establish steady-state voltage profiles and nominal currents.
+1. **Load Flow Analysis** (IEEE 3002.2 / Newton-Raphson) to establish steady-state voltage profiles and nominal currents.
 2. **Short-Circuit Calculation** (IEC 60909) to compute maximum and minimum prospective fault currents across all busbars.
 3. **Protection Coordination** (IEC 60255 / IEEE 242) to configure time-current characteristic (TCC) relay curves and guarantee selective tripping.
 
@@ -64,7 +64,7 @@ Save the following file as `tests/data/substation_tutorial.json`:
 
 ## 2. Step-by-Step Execution Sequence
 
-### Step 2.1: Run Steady-State Load Flow (IEEE 3002.7)
+### Step 2.1: Run Steady-State Load Flow (IEEE 3002.2)
 
 Execute the study via the REST API or Python orchestrator:
 

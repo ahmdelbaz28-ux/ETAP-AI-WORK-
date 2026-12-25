@@ -125,7 +125,7 @@ messages:
 - **File**: `src/mastra/agents/loadflow-agent.ts`
 - **Prompt**: `load_flow_agent` (manifest) / `load_flow_agent.prompt.yaml` (local)
 - **Tools**: `run_python`
-- **Standard**: IEEE 3002.7
+- **Standard**: IEEE 3002.2
 - **Purpose**: Newton-Raphson load flow analysis, voltage profile assessment, power loss calculation.
 - **Key Constraint**: Flags overloaded lines and out-of-range voltages. Never guesses impedance values.
 
@@ -182,7 +182,7 @@ All Python agents inherit from `BaseAgent` in `agents/orchestrator.py`.
 ### 10. Load Flow Agent (`LoadFlowAgent`)
 - **File**: `agents/orchestrator.py`
 - **StudyType**: `LOAD_FLOW`
-- **Standard**: IEEE 3002.7
+- **Standard**: IEEE 3002.2
 - **Engine**: Newton-Raphson solver (`load_flow/load_flow.py`)
 
 ### 11. Short Circuit Agent (`ShortCircuitAgent`)

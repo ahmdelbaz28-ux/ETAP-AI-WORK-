@@ -72,7 +72,7 @@ ZENON_GUIDE_COUNT: int = 4
 # string literals should not be duplicated) and aggregated into
 # SUPPORTED_STANDARDS below. Importing code should reference these
 # constants rather than re-typing the string.
-STD_IEEE_3002_7 = "IEEE 3002.7"
+STD_IEEE_3002_2 = "IEEE 3002.2"
 STD_IEC_60909 = "IEC 60909"
 STD_IEEE_1584 = "IEEE 1584"
 STD_IEC_60255 = "IEC 60255"
@@ -84,7 +84,7 @@ STD_IEEE_399 = "IEEE 399"
 STD_IEC_62933 = "IEC 62933"
 
 SUPPORTED_STANDARDS: list[str] = [
-    STD_IEEE_3002_7,
+    STD_IEEE_3002_2,
     STD_IEC_60909,
     STD_IEEE_1584,
     STD_IEC_60255,
@@ -120,7 +120,7 @@ _BASE_AGENTS: list[dict[str, str]] = [
     {
         "id": "load-flow-agent",
         "name": "Load Flow Agent",
-        "standard": STD_IEEE_3002_7,
+        "standard": STD_IEEE_3002_2,
         "status": "active",
     },
     {
@@ -174,7 +174,7 @@ _BASE_AGENTS: list[dict[str, str]] = [
     {
         "id": "opf-agent",
         "name": "Optimal Power Flow Agent",
-        "standard": STD_IEEE_3002_7,
+        "standard": STD_IEEE_3002_2,
         "status": "active",
     },
     {
@@ -217,7 +217,7 @@ _BASE_AGENTS: list[dict[str, str]] = [
     {
         "id": "report-agent",
         "name": "Report Generation Agent",
-        "standard": STD_IEEE_3002_7,
+        "standard": STD_IEEE_3002_2,
         "status": "active",
     },
     {
@@ -838,7 +838,7 @@ def build_knowledge_info() -> dict[str, Any]:
                 "eTrax Rail",
             ],
             "standards": [
-                STD_IEEE_3002_7,
+                STD_IEEE_3002_2,
                 STD_IEC_60909,
                 STD_IEEE_1584,
                 STD_IEC_60255,

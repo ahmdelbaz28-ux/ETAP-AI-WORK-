@@ -7,7 +7,7 @@ SharedContext = {
   project: ProjectRef,
   budget: { max_tokens, spent, remaining },
   tasks: [{ agent, status, result, math_guard_passed }],
-  standards: ["IEEE 3002.7", "IEC 60909", ...],
+  standards: ["IEEE 3002.2", "IEC 60909", ...],
   glossary: { /* canonical terms from CONTEXT.md */ },
   errors: [],
   review: { reviewer, verdict, notes }

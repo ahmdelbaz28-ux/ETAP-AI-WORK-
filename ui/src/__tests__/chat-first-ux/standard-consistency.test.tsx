@@ -36,12 +36,12 @@ describe("UX-09: Single authoritative engineering standard across ResultCard and
     useChatStore.setState({ selectedResultId: null, results: [], projectId: "SUB-01" });
   });
 
-  it("shows IEEE 3002.7 (never [IEC 60909 / IEEE 1584]) in ResultViewer header for load_flow", () => {
+  it("shows IEEE 3002.2 (never [IEC 60909 / IEEE 1584]) in ResultViewer header for load_flow", () => {
     const entry: ResultEntry = {
       resultId: "res-lf-std-1",
       tool: "load_flow",
       loaded: true,
-      summary: { study_type: "load_flow", standard: "IEEE 3002.7", converged: true },
+      summary: { study_type: "load_flow", standard: "IEEE 3002.2", converged: true },
     };
 
     render(
@@ -52,10 +52,10 @@ describe("UX-09: Single authoritative engineering standard across ResultCard and
     );
 
     const cardBanner = screen.getByTestId("validation-banner-res-lf-std-1");
-    expect(cardBanner.textContent).toContain("IEEE 3002.7");
+    expect(cardBanner.textContent).toContain("IEEE 3002.2");
 
     const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("IEEE 3002.7");
+    expect(dialog.textContent).toContain("IEEE 3002.2");
     expect(dialog.textContent).not.toContain("IEC 60909 / IEEE 1584");
   });
 

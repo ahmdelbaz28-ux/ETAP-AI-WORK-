@@ -520,7 +520,7 @@ def run_user_experience_audit(
         auth_headers["X-CSRF-Token"] = csrf_token
 
     studies_to_run = [
-        ("load_flow", "Newton-Raphson Load Flow (IEEE 3002.7)"),
+        ("load_flow", "Newton-Raphson Load Flow (IEEE 3002.2)"),
         ("short_circuit", "Initial Symmetrical Fault Analysis (IEC 60909)"),
         ("arc_flash", "Parametric Arc Flash Hazard Assessment (Simplified Model)"),
         ("protection_coordination", "Relay Operating Time & Selectivity (IEC 60255)"),
@@ -1298,12 +1298,12 @@ def generate_markdown_report_from_json(results: Dict[str, Any]) -> str:
 
     # 3. Engineering Studies Stage
     study_catalog = [
-        ("load_flow", "سريان الحمل (Load Flow)", "IEEE 3002.7 (Newton-Raphson)", "تقارب الجهد والفقد"),
+        ("load_flow", "سريان الحمل (Load Flow)", "IEEE 3002.2 (Newton-Raphson)", "تقارب الجهد والفقد"),
         ("short_circuit", "القصر المتماثل (Short Circuit)", "IEC 60909 (Ik'' & Ip)", "حساب تيارات العطل بدقة"),
         ("arc_flash", "الوميض القوسي (Arc Flash)", "IEEE 1584 Annex D (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)", "نموذج تعليمي مبسط — غير معتمد للسلامة الصناعية"),
         ("protection_coordination", "تنسيق الوقاية (Protection)", "IEC 60255 (Inverse Relay)", "زمن الفصل والانتقائية"),
         ("harmonic_analysis", "التحليل التوافقي (Harmonics)", "IEEE 519 (THD & Orders)", "تشوه الجهد التوافقي"),
-        ("optimal_power_flow", "السريان الأمثل (OPF)", "IEEE 3002.7 (Loss Minimization)", "التحسين الاقتصادي"),
+        ("optimal_power_flow", "السريان الأمثل (OPF)", "IEEE 3002.2 (Loss Minimization)", "التحسين الاقتصادي"),
         ("motor_starting", "بدء تشغيل المحركات (Motor Start)", "IEEE 399 (Voltage Dip)", "هبوط الجهد وتيار البدء"),
         ("transient_stability", "الاستقرار العابر (Transient Stability)", "IEEE 399 (Dynamic Simulation)", "محاكاة الاستقرار الديناميكي"),
         ("cable_sizing", "تحديد مقاطع الكابلات (Cable Sizing)", "IEC 60364 (Ampacity & Drop)", "التحقق من سعة التيار وهبوط الجهد"),

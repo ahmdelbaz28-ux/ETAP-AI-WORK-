@@ -166,7 +166,7 @@ class SharedContext:
     }
 
     DEFAULT_STANDARDS: list[str] = [
-        "IEEE 3002.7",
+        "IEEE 3002.2",
         "IEC 60909",
         "IEEE 1584",
         "IEEE 519",

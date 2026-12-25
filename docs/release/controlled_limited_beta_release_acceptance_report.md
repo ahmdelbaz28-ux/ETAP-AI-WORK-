@@ -128,7 +128,7 @@ All 13 production capabilities were executed locally against the canonical IEEE 
 
 | Capability | Standard / Solver Reference | Execution Status | Benchmark Validation |
 |------------|----------------------------|------------------|----------------------|
-| `load_flow` | IEEE 3002.7 (Newton-Raphson) | **PASS** | Converged in 4 iterations; max mismatch $1.199 \times 10^{-5}$ |
+| `load_flow` | IEEE 3002.2 (Newton-Raphson) | **PASS** | Converged in 4 iterations; max mismatch $1.199 \times 10^{-5}$ |
 | `short_circuit` | IEC 60909 (Symmetrical Components) | **PASS** | $I_k''$, $i_p$, $I_b$ calculated across all buses |
 | `arc_flash` | IEEE 1584-2018 (Box/Enclosure) | **PASS** | Arcing current clamped to physical boundary; incident energy finite |
 | `protection_coordination` | IEC 60255 (TCC Selectivity) | **PASS** | Coordination margin verified between relay pairs |

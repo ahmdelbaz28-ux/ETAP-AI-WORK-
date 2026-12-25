@@ -176,7 +176,7 @@ Live drawing into ETAP DataHub etapAPI directly from existing SCADA/ADMS source 
 
 | Domain | Agents |
 |:---|:---|
-| **Power System Analysis** | Load Flow (IEEE 3002.7) · Short Circuit (IEC 60909) · Arc Flash (IEEE 1584) · Protection Coordination (IEC 60255) · Motor Starting (IEEE 399) · Harmonic Analysis (IEEE 519) · Transient Stability |
+| **Power System Analysis** | Load Flow (IEEE 3002.2) · Short Circuit (IEC 60909) · Arc Flash (IEEE 1584) · Protection Coordination (IEC 60255) · Motor Starting (IEEE 399) · Harmonic Analysis (IEEE 519) · Transient Stability |
 | **ETAP Automation** | ETAP Engineer Agent · ETAP GUI (Computer-Use via Gemini Vision) · ETAP Expert Skill (4,400+ line knowledge base) · Generative Design Agent · ETAP Execution Agent |
 | **Infrastructure & GIS** | QGIS/ArcGIS Connector · SCADA Agent (IEC 61850) · Digital Twin · Renewable Energy (IEEE 1547) · BESS Storage (IEC 62933) |
 | **Engineering Ops** | Cable Sizing (IEC 60364) · Earth Grid (IEEE 80) · Optimal Power Flow · Optimization Agent · Anomaly Detection · Predictive Analytics · AhmedETAP Orchestrator |
@@ -192,7 +192,7 @@ Full prompt files and agent specifications: [`AGENTS.md`](AGENTS.md) · [`agents
 
 | Standard | Scope | Implementation |
 |:---|:---|:---|
-| **IEEE 3002.7** | Load flow | Newton-Raphson solver in `load_flow/load_flow.py` |
+| **IEEE 3002.2** | Load flow | Newton-Raphson solver in `load_flow/load_flow.py` |
 | **IEC 60909** | Short circuit / fault currents | Symmetrical-components solver in `fault_analysis/fault.py` |
 | **IEEE 1584-2018** | Arc flash incident energy & PPE | Empirical engine in `fault_analysis/arc_flash.py` |
 | **IEEE 519-2022** | Harmonic distortion limits | FFT-based analysis in `fault_analysis/harmonic_analysis.py` |
@@ -460,7 +460,7 @@ docker-compose -f docker-compose.monitoring.yml up -d
 │   └── workflows/              #   Multi-step agent orchestration workflows
 ├── prompts/                    # Agent prompt YAML files (versioned via Langfuse)
 ├── core/                       # Shared core (auth, redis_state, logging, config)
-├── load_flow/                  # Newton-Raphson IEEE 3002.7 solver
+├── load_flow/                  # Newton-Raphson IEEE 3002.2 solver
 ├── fault_analysis/             # IEC 60909 fault + IEEE 1584 arc flash + harmonics
 ├── coordination/               # IEC 60255 protection coordination engine
 ├── motor_starting/             # IEEE 399 motor starting analysis
@@ -533,7 +533,7 @@ Yes. The native Python solvers (Newton-Raphson, IEC 60909, IEEE 1584, etc.) work
 <details>
 <summary><strong>What engineering standards are implemented?</strong></summary>
 
-IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, IEEE 1547, IEC 61850, IEC 62933, NFPA 70E, IEC 62443/NERC CIP. See the Engineering Standards table for implementation details.
+IEEE 3002.2, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, IEEE 1547, IEC 61850, IEC 62933, NFPA 70E, IEC 62443/NERC CIP. See the Engineering Standards table for implementation details.
 </details>
 
 <details>

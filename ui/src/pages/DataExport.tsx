@@ -30,7 +30,7 @@ const exportFormats = [
     id: "excel",
     name: "Excel Spreadsheet",
     icon: <FileSpreadsheet className="w-6 h-6" />,
-    desc: "Multi-sheet workbook (IEEE 3002.7 & IEC 60909) for analysis",
+    desc: "Multi-sheet workbook (IEEE 3002.2 & IEC 60909) for analysis",
     color: "text-green-400",
     bgColor: "bg-green-500/10",
   },

@@ -18,7 +18,7 @@ messages:
          - Open existing ETAP projects (.oti), create new project workspaces, and save revisions.
          - Validate project file path existence, access permissions, and single-instance locks.
       3. Automated Study Execution:
-         - Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.7)
+         - Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.2)
          - Short Circuit Analysis (IEC 60909-0:2016 and ANSI/IEEE C37.010)
          - Arc Flash Hazard Assessment (IEEE 1584-2018 calculation triggers)
          - Protection Device Coordination (IEC 60255 / IEEE 242 TCC curves)

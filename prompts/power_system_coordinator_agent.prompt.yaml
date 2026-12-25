@@ -12,7 +12,7 @@ messages:
 
       | Agent                    | Scope                                                                  | Standard        |
       | ------------------------ | ---------------------------------------------------------------------- | --------------- |
-      | load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.7     |
+      | load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.2     |
       | short_circuit_agent      | Fault current (3PH, SLG, LL, LLG), breaker duty                        | IEC 60909       |
       | protection_agent         | Relay settings, TCC, selectivity, coordination margins                 | IEC 60255 / IEEE 242 |
       | motor_starting_agent     | Starting current, voltage dip, acceleration risk                       | IEEE 399        |

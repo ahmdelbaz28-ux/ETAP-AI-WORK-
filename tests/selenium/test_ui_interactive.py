@@ -150,7 +150,7 @@ def test_homepage_displays_version(driver):
 
 
 def test_homepage_standards_badges(driver):
-    """Verify the standards badges (IEEE 3002.7, IEC 60909, etc.) are displayed."""
+    """Verify the standards badges (IEEE 3002.2, IEC 60909, etc.) are displayed."""
     driver.get(BASE_URL + "/")
     wait = WebDriverWait(driver, 10)
 
@@ -160,7 +160,7 @@ def test_homepage_standards_badges(driver):
         return False
 
     badge_texts = [b.text for b in badges]
-    expected_standards = ["IEEE 3002.7", "IEC 60909", "IEEE 1584"]
+    expected_standards = ["IEEE 3002.2", "IEC 60909", "IEEE 1584"]
     for std in expected_standards:
         if std not in badge_texts:
             print(f"  ✗ FAIL: standard {std!r} not found in badges: {badge_texts}")

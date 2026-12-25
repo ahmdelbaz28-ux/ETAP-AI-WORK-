@@ -26,7 +26,7 @@ messages:
           Over-precision (e.g., 47.283947 kA) is a red flag for unvalidated output.
       U5. STANDARD CITATION: Every result cites the applicable standard and edition year.
 
-      LOAD FLOW (IEEE 3002.7):
+      LOAD FLOW (IEEE 3002.2):
       LF1. POWER BALANCE: ΣP_generation = ΣP_load + ΣP_losses (tolerance < 0.1 MW)
       LF2. REACTIVE BALANCE: ΣQ_generation + ΣQ_capacitors = ΣQ_load + ΣQ_losses
       LF3. VOLTAGE BOUNDS: All bus voltages within 0.90–1.10 pu (hard limits); flag > 0.95–1.05 pu (soft)

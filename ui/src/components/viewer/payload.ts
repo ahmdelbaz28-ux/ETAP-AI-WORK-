@@ -10,8 +10,8 @@ import { isSecretKey, redactSecrets } from "../../lib/llm-utils";
 export { isSecretKey, redactSecrets };
 
 export const STUDY_STANDARDS_MAP: Record<string, string> = {
-  load_flow: "IEEE 3002.7",
-  loadflow: "IEEE 3002.7",
+  load_flow: "IEEE 3002.2",
+  loadflow: "IEEE 3002.2",
   short_circuit: "IEC 60909",
   shortcircuit: "IEC 60909",
   fault: "IEC 60909",

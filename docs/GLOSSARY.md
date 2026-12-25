@@ -60,8 +60,11 @@ IEEE Guide for Performing Arc-Flash Hazard Calculations (2018 revision). Determi
 #### IEEE 399
 Known as the IEEE "Brown Book" — Recommended Practice for Industrial and Commercial Power Systems Analysis. Standard reference for dynamic motor starting, voltage dip assessment, and transient stability simulation.
 
+#### IEEE 3002.2
+IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems (2018). Specifies Newton-Raphson and Fast-Decoupled convergence tolerances, bus classifications (Slack, PV, PQ), and voltage profile criteria.
+
 #### IEEE 3002.7
-IEEE Recommended Practice for Conducting Load Flow Studies in Industrial and Commercial Power Systems. Specifies Newton-Raphson and Fast-Decoupled convergence tolerances, bus classifications (Slack, PV, PQ), and voltage profile criteria.
+IEEE Recommended Practice for Conducting Motor-Starting Studies and Analysis of Industrial and Commercial Power Systems (2018). Governs motor-starting voltage dip profiles, DOL and reduced-voltage (Star-Delta) starting inrush assessment, and dynamic acceleration analysis (Clause 7.2).
 
 #### IEEE 519
 Standard for Harmonic Control in Electric Power Systems. Sets limits on Total Harmonic Distortion ($THD_V$, $THD_I$) and Total Demand Distortion (TDD) at the Point of Common Coupling (PCC).

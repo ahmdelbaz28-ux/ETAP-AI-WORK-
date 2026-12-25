@@ -57,7 +57,7 @@
 
 | Catalog ID | Name | Standard Scope | Default Catalog Status |
 |------------|------|----------------|------------------------|
-| `load-flow-agent` | Load Flow Agent | IEEE 3002.7 | `active` |
+| `load-flow-agent` | Load Flow Agent | IEEE 3002.2 | `active` |
 | `short-circuit-agent` | Short Circuit Agent | IEC 60909 | `active` |
 | `arcflash-agent` | Arc Flash Agent | IEEE 1584 | `active` |
 | `protection-agent` | Protection Agent | IEC 60255 | `active` |
@@ -66,7 +66,7 @@
 | `harmonic-agent` | Harmonic Analysis Agent | IEEE 519 | `active` |
 | `cable-sizing-agent` | Cable Sizing Agent | IEC 60364 | `active` |
 | `earth-grid-agent` | Earth Grid Agent | IEEE 80 | `active` |
-| `opf-agent` | Optimal Power Flow Agent | IEEE 3002.7 | `active` |
+| `opf-agent` | Optimal Power Flow Agent | IEEE 3002.2 | `active` |
 | `renewable-agent` | Renewable Energy Agent | IEEE 1547 | `active` |
 | `battery-storage-agent` | Battery Storage Agent | IEC 62933 | `active` |
 | `scada-agent` | SCADA Agent | IEC 61850 | `pilot-gated` |
@@ -74,7 +74,7 @@
 | `predictive-agent` | Predictive Maintenance | ISO 13381 | `beta` |
 | `anomaly-agent` | Anomaly Detection Agent | IEEE 1159 | `beta` |
 | `coordination-agent` | Coordination Agent | IEC 60255 | `beta` |
-| `report-agent` | Report Generation Agent | IEEE 3002.7 | `active` |
+| `report-agent` | Report Generation Agent | IEEE 3002.2 | `active` |
 | `validation-agent` | Validation Agent | IEC 60038 | `active` |
 | `etap-engineer-agent` | ETAP Engineer Agent | ETAP Manual | `active` |
 | `goal-planner-agent` | Goal Planner Agent | Internal | `beta` |

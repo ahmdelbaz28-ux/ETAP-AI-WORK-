@@ -70,7 +70,7 @@ To prevent runaway iterative solvers (e.g. non-convergent Newton-Raphson or stif
 
 | Capability / Study Type | Governing Standard | Timeout Budget | Failure HTTP Code |
 | :--- | :--- | :--- | :--- |
-| **Load Flow** (`load_flow`) | IEEE 3002.7 | 45.0 seconds | HTTP 504 Gateway Timeout |
+| **Load Flow** (`load_flow`) | IEEE 3002.2 | 45.0 seconds | HTTP 504 Gateway Timeout |
 | **Short Circuit** (`short_circuit`) | IEC 60909 | 45.0 seconds | HTTP 504 Gateway Timeout |
 | **Arc Flash** (`arc_flash`) | IEEE 1584 | 30.0 seconds | HTTP 504 Gateway Timeout |
 | **Protection Coordination** (`protection_coordination`) | IEC 60255 | 60.0 seconds | HTTP 504 Gateway Timeout |
@@ -80,7 +80,7 @@ To prevent runaway iterative solvers (e.g. non-convergent Newton-Raphson or stif
 | **Renewable Integration** (`renewable_integration`) | IEEE 1547 | 60.0 seconds | HTTP 504 Gateway Timeout |
 | **Battery Storage** (`battery_storage`) | IEC 62933 | 60.0 seconds | HTTP 504 Gateway Timeout |
 | **Transient Stability** (`transient_stability`) | IEEE 399 | 120.0 seconds | HTTP 504 Gateway Timeout |
-| **Optimal Power Flow** (`optimal_power_flow`) | IEEE 3002.7 | 120.0 seconds | HTTP 504 Gateway Timeout |
+| **Optimal Power Flow** (`optimal_power_flow`) | IEEE 3002.2 | 120.0 seconds | HTTP 504 Gateway Timeout |
 | **Harmonic Analysis** (`harmonic_analysis`) | IEEE 519 | 90.0 seconds | HTTP 504 Gateway Timeout |
 | **ETAP Expert Skill** (`etap_expert`) | Comprehensive | 30.0 seconds | HTTP 504 Gateway Timeout |
 | **Default Fallback** | General | 60.0 seconds | HTTP 504 Gateway Timeout |

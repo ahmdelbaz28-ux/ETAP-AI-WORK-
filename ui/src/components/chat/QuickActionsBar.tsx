@@ -31,7 +31,7 @@ export const QUICK_ACTIONS: QuickActionItem[] = [
     labelKey: "chat.quickActions.loadFlow",
     defaultLabel: "Load Flow",
     icon: Zap,
-    command: "شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.7",
+    command: "شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.2",
     accentClass: "text-amber-400 hover:border-amber-500/50 hover:bg-amber-500/10",
   },
   {

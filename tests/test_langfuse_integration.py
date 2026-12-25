@@ -66,7 +66,7 @@ class TestSyncPromptLoaderSafety:
 
         prompt = get_system_prompt("load_flow_agent")
         assert "Load Flow Analysis Agent" in prompt
-        assert "IEEE 3002.7" in prompt  # safety-critical standard
+        assert "IEEE 3002.2" in prompt  # safety-critical standard
 
     def test_sync_never_calls_langfuse(self, monkeypatch):
         """Sync loader must not invoke any Langfuse API."""
@@ -129,7 +129,7 @@ class TestAsyncPromptLoaderSafety:
 
         prompt = asyncio.run(get_system_prompt_async("load_flow_agent"))
         assert "Load Flow Analysis Agent" in prompt
-        assert "IEEE 3002.7" in prompt
+        assert "IEEE 3002.2" in prompt
 
     def test_async_does_not_call_langfuse_when_override_off(self, monkeypatch):
         """Async loader skips Langfuse entirely when override is off."""

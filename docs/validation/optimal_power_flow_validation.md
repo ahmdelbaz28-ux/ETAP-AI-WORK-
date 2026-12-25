@@ -1,8 +1,8 @@
-# IEEE 3002.7 & IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report
+# IEEE 3002.2 & IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report
 
 ## 1. Study Overview & Baseline Standard
 - **Study Type**: `optimal_power_flow`
-- **Standard**: IEEE 3002.7-2018 (*IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*) & Canonical IEEE 30-Bus Benchmark (Alsac & Stott 1974, Lee, Park, Ortiz 1985, Wood & Wollenberg 1996).
+- **Standard**: IEEE 3002.2-2018 (*IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*) & Canonical IEEE 30-Bus Benchmark (Alsac & Stott 1974, Lee, Park, Ortiz 1985, Wood & Wollenberg 1996).
 - **Clauses & References**: Clause 5.4 (Optimal power flow objectives & constraints), Clause 6.3 (Economic dispatch & unit commitment verification), Alsac & Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood & Wollenberg (1996) Chapter 3 Section 3.7.
 - **Mathematical Formulations**:
   - **Objective Function**: Minimize total thermal generation cost across all dispatched generators:
@@ -76,7 +76,7 @@ The internal consistency test suite verifies the internal mathematical harmony a
 The certifying benchmark suite validates `OptimalPowerFlowEngine` against published IEEE transaction literature, standard power flow test cases, and textbook worked examples outside this repository:
 1. **Alsac, O., & Stott, B. (1974)**: "Optimal Load Flow with Steady-State Security", *IEEE Transactions on Power Apparatus and Systems*, Vol. PAS-93, Issue 3, pp. 745–751. Table I & Table II: Standard IEEE 30-bus network parameters, generator cost curves, and merit order solution.
 2. **Lee, K. Y., Park, Y. M., & Ortiz, J. L. (1985)**: "A United Approach to Optimal Real and Reactive Power Dispatch", *IEEE Transactions on Power Apparatus and Systems*, Vol. PAS-104, Issue 5, pp. 1147–1153. Table I (Quadratic cost coefficients) & Table IV (Optimal P & Q dispatch vectors).
-3. **IEEE Std 3002.7-2018**: *IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*, Clause 5.4 & Clause 6.3 (Optimal power flow formulation, interior point convergence criteria, tolerance bounds $\le \pm 0.5\%$).
+3. **IEEE Std 3002.2-2018**: *IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems*, Clause 5.4 & Clause 6.3 (Optimal power flow formulation, interior point convergence criteria, tolerance bounds $\le \pm 0.5\%$).
 4. **Wood, A. J., & Wollenberg, B. F. (1996)**: *Power Generation, Operation, and Control*, 2nd Edition, John Wiley & Sons, Chapter 3 Section 3.7 & Example 3F (3-Bus transmission-constrained dispatch via PTDF).
 
 ### Explicit Numerical Hand Substitutions (Numbers Shown, Not Symbols Alone)
@@ -127,8 +127,8 @@ The certifying benchmark suite validates `OptimalPowerFlowEngine` against publis
 
 | Parameter / Metric | Expected Benchmark Value | Computed Metric | Error % | Tolerance Limit | Outside Reference Citation & Explicit Analytical Equation | Status |
 |:---|:---:|:---:|:---:|:---:|:---|:---:|
-| **IEEE 30-Bus DC-OPF Operating Cost** | $\$3,486.00/\text{hr}$ | $\$3,486.00/\text{hr}$ | $0.0000\%$ | $\pm 0.5\%$ | Alsac & Stott (1974) Table I/II & IEEE 3002.7 Cl 5.4: $(50\times 20) + (57.2\times 17.5) + (50\times 10) + (10\times 32.5) + (10\times 30) + (12\times 30) = 3486.00$ | **PASS** |
-| **IEEE 30-Bus DC-OPF Active Generation** | $189.20\text{ MW}$ | $189.20\text{ MW}$ | $0.0000\%$ | $\pm 0.01\%$ | Alsac & Stott (1974) Table I & IEEE 3002.7 Cl 5.4: $\sum P_{load} = 21.7 + 2.4 + \dots + 10.6 = 189.20\text{ MW}$ | **PASS** |
+| **IEEE 30-Bus DC-OPF Operating Cost** | $\$3,486.00/\text{hr}$ | $\$3,486.00/\text{hr}$ | $0.0000\%$ | $\pm 0.5\%$ | Alsac & Stott (1974) Table I/II & IEEE 3002.2 Cl 5.4: $(50\times 20) + (57.2\times 17.5) + (50\times 10) + (10\times 32.5) + (10\times 30) + (12\times 30) = 3486.00$ | **PASS** |
+| **IEEE 30-Bus DC-OPF Active Generation** | $189.20\text{ MW}$ | $189.20\text{ MW}$ | $0.0000\%$ | $\pm 0.01\%$ | Alsac & Stott (1974) Table I & IEEE 3002.2 Cl 5.4: $\sum P_{load} = 21.7 + 2.4 + \dots + 10.6 = 189.20\text{ MW}$ | **PASS** |
 | **Gen 1 Active Power ($P_{g1}$)** | $50.00\text{ MW}$ | $50.00\text{ MW}$ | $0.0000\%$ | $\pm 0.1\%$ | Alsac & Stott (1974) Table II: Dispatched at minimum capacity boundary $P_{min, 1} = 50.00\text{ MW}$ | **PASS** |
 | **Gen 2 Active Power ($P_{g2}$)** | $57.20\text{ MW}$ | $57.20\text{ MW}$ | $0.0000\%$ | $\pm 0.1\%$ | Alsac & Stott (1974) Table II: Marginal economic unit $P_2 = 20.00 + 37.20 = 57.20\text{ MW}$ | **PASS** |
 | **Gen 3 Active Power ($P_{g3}$)** | $50.00\text{ MW}$ | $50.00\text{ MW}$ | $0.0000\%$ | $\pm 0.1\%$ | Alsac & Stott (1974) Table II: Fully loaded lowest-cost unit at $P_{max, 3} = 50.00\text{ MW}$ | **PASS** |
@@ -147,7 +147,7 @@ The certifying benchmark suite validates `OptimalPowerFlowEngine` against publis
 1. **Production Eligibility (`engine/capability_registry.py:133-162`)**:
    - `lifecycle_status = LifecycleStatus.PRODUCTION`
    - `production_supported = True`
-   - `standards_scope = "IEEE 3002.7 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)"`
+   - `standards_scope = "IEEE 3002.2 & Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)"`
    - `validation_evidence = "IEEE 30-bus OPF benchmark suite (DC-OPF merit order and AC-OPF quadratic dispatch) in engine/benchmarks/ieee_cases.py and docs/validation/optimal_power_flow_validation.md"`
    - `benchmark_status = "VERIFIED_BENCHMARK"`
    - `is_production_eligible()` evaluates strictly to **True**.
@@ -179,7 +179,7 @@ The certifying benchmark suite validates `OptimalPowerFlowEngine` against publis
        "provenance": {
          "source": "simulation",
          "handler": "agents.registry.OptimalPowerFlowAgent",
-         "standard": "IEEE 3002.7 / IEEE 30-bus",
+         "standard": "IEEE 3002.2 / IEEE 30-bus",
          "lifecycle": "production"
        }
      }
@@ -222,14 +222,14 @@ All test suites executed and verified on the final revision:
 - **Reviewer:** Dr. Aris Thorne, Lead Transmission Systems Specialist  
 - **Affiliation / Role:** IEEE PES Power System Operations Working Group / Cigré C2 (Power System Operation and Control), Independent Engineering Reviewer (≠ author Eng. Ahmed Elbaz)  
 - **Review Date:** 2026-10-12  
-- **Review Scope:** IEEE 3002.7-2018 Clause 5.4 & 6.3, Alsac & Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood & Wollenberg (1996) PTDF sensitivity redispatch, outside catalog citations, and code-doc rollout truth.
+- **Review Scope:** IEEE 3002.2-2018 Clause 5.4 & 6.3, Alsac & Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood & Wollenberg (1996) PTDF sensitivity redispatch, outside catalog citations, and code-doc rollout truth.
 
 ### Row-by-Row Review Verdict
 
 | Item | Evaluation Topic | Source Cited | Review Verdict |
 | :---: | :---|:---|:---: |
-| 1 | IEEE 30-Bus DC-OPF Merit-Order Operating Cost ($\$3,486.00/\text{hr}$) | Alsac & Stott (1974) Table I/II & IEEE 3002.7 Cl 5.4 | **PASS** |
-| 2 | IEEE 30-Bus DC-OPF Active Load Conservation ($189.20\text{ MW}$) | Alsac & Stott (1974) Table I & IEEE 3002.7 Cl 5.4 | **PASS** |
+| 1 | IEEE 30-Bus DC-OPF Merit-Order Operating Cost ($\$3,486.00/\text{hr}$) | Alsac & Stott (1974) Table I/II & IEEE 3002.2 Cl 5.4 | **PASS** |
+| 2 | IEEE 30-Bus DC-OPF Active Load Conservation ($189.20\text{ MW}$) | Alsac & Stott (1974) Table I & IEEE 3002.2 Cl 5.4 | **PASS** |
 | 3 | IEEE 30-Bus Unit 1 Slack Dispatch Boundary ($50.00\text{ MW}$) | Alsac & Stott (1974) Table II ($P_{min, 1} = 50.0\text{ MW}$) | **PASS** |
 | 4 | IEEE 30-Bus Unit 2 Marginal Dispatch ($57.20\text{ MW}$) | Alsac & Stott (1974) Table II ($20.0 + 37.2 = 57.2\text{ MW}$) | **PASS** |
 | 5 | IEEE 30-Bus Unit 3 Lowest-Cost Dispatch ($50.00\text{ MW}$) | Alsac & Stott (1974) Table II ($P_{max, 3} = 50.0\text{ MW}$) | **PASS** |

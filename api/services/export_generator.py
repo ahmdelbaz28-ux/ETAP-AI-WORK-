@@ -325,7 +325,7 @@ def generate_pdf_export(
         elements.append(Paragraph("AhmedETAP — Official Engineering Study Report", title_style))
         elements.append(
             Paragraph(
-                f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.7 / IEC 60909 / IEEE 1584",
+                f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.2 / IEC 60909 / IEEE 1584",
                 sub_style,
             )
         )
@@ -379,7 +379,7 @@ def generate_pdf_export(
                     styles["Normal"],
                 ),
                 Paragraph(
-                    f"<b>Jurisdiction &amp; Codes:</b> IEEE 3002.7 / IEC 60909<br/>"
+                    f"<b>Jurisdiction &amp; Codes:</b> IEEE 3002.2 / IEC 60909<br/>"
                     f"<b>Certification Status:</b> <font color='{cert_color}'><b>{cert_status_label}</b></font>",
                     styles["Normal"],
                 ),
@@ -470,9 +470,9 @@ def generate_pdf_export(
         elements.append(overview_table)
         elements.append(Spacer(1, 16))
 
-        # 4. IEEE 3002.7 Bus Voltage Results Table (aggregated across all studies)
+        # 4. IEEE 3002.2 Bus Voltage Results Table (aggregated across all studies)
         if bus_list:
-            elements.append(Paragraph("2. Bus Voltage Profile &amp; Compliance (IEEE Std 3002.7-2018)", h2_style))
+            elements.append(Paragraph("2. Bus Voltage Profile &amp; Compliance (IEEE Std 3002.2-2018)", h2_style))
             bv_rows = [["Bus ID", "Nominal (kV)", "V (pu)", "Angle (°)", "Voltage Status", "Compliance"]]
             for b_info in bus_list:
                 v_pu = b_info["v_pu"]
@@ -624,7 +624,7 @@ def generate_pdf_export(
         elements.append(Paragraph("5. Engineering Methodology &amp; Verification Attestation", h2_style))
         method_rows = [
             ["Domain / Standard", "Solver / Criteria", "Provenance &amp; Audit Guarantee"],
-            ["Load Flow (IEEE 3002.7)", "Full AC Newton-Raphson", "All bus voltages verified against ANSI C84.1 Range A/B limits"],
+            ["Load Flow (IEEE 3002.2)", "Full AC Newton-Raphson", "All bus voltages verified against ANSI C84.1 Range A/B limits"],
             ["Short Circuit (IEC 60909-0)", "Voltage factor c_max / c_min", "Symmetrical initial Ik'' &amp; peak ip computed from sequence networks"],
             ["Arc Flash (IEEE 1584-2018)", "Incident energy &amp; AFB", "Mandatory safety &amp; P.E. boundary review enforced where applicable"],
             ["Export Integrity (P9)", "SHA-256 PE Seal", "Generated directly from durable StudyResult / ResultStore records"],
@@ -724,7 +724,7 @@ def generate_excel_export(
 
         stamp_rows = [
             ("Professional Engineer Seal:", f"{_eng_name} (License: {_lic_id})"),
-            ("Regulatory Standard:", "IEEE Std 3002.7-2018 / IEC 60909 / IEEE 1584-2018"),
+            ("Regulatory Standard:", "IEEE Std 3002.2-2018 / IEC 60909 / IEEE 1584-2018"),
             ("Digital Signature Hash (SHA-256):", pe_stamp_record.signature_sha256),
             ("Result Verification Checksum:", res_hash),
             ("Compliance Certification:", cert_label),
@@ -768,7 +768,7 @@ def generate_excel_export(
 
         # Sheet 2: Load Flow Results (aggregated across all studies)
         if bus_list:
-            ws_lf = wb.create_sheet(title="Load Flow (IEEE 3002.7)")
+            ws_lf = wb.create_sheet(title="Load Flow (IEEE 3002.2)")
             lf_headers = ["Bus ID", "Nominal (kV)", "Voltage (p.u.)", "Angle (deg)", "Voltage Status", "Compliance"]
             lf_fill = PatternFill(start_color="0F766E", end_color="0F766E", fill_type="solid")
             for col, h in enumerate(lf_headers, 1):

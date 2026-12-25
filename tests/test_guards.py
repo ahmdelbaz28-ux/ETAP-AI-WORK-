@@ -522,7 +522,7 @@ class BusResult:
 
     @property
     def is_within_limits(self) -> bool:
-        """Check if voltage is within IEEE 3002.7 limits (0.95-1.05 pu)."""
+        """Check if voltage is within IEEE 3002.2 limits (0.95-1.05 pu)."""
         return 0.95 <= self.voltage_magnitude <= 1.05
 
 

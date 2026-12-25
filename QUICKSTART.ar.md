@@ -100,7 +100,7 @@ docker compose up -d
 للاطلاع على أدلة هندسية متكاملة مدعومة بأمثلة الإدخال وتحليل الأخطاء، تصفح مجلد الدروس في [`docs/TUTORIALS/`](docs/TUTORIALS/):
 
 1. **[الدرس 01: سريان الأحمال $\rightarrow$ القصر الكهربائي $\rightarrow$ تنسيق الحماية](docs/TUTORIALS/01_load_flow_short_circuit_protection.md)**  
-   *المعايير المعتمدة:* [IEEE 3002.7](docs/GLOSSARY.md#ieee-30027), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255).  
+   *المعايير المعتمدة:* [IEEE 3002.2](docs/GLOSSARY.md#ieee-30022), [IEC 60909](docs/GLOSSARY.md#iec-60909), [IEC 60255](docs/GLOSSARY.md#iec-60255).  
    *النطاق:* المحاكاة الكاملة لسريان القدرة، حساب تيارات العطل المتماثلة وغير المتماثلة ($I_k''$, $I_p$, $I_b$)، وتدقيق فترات التنسيق الزمني (CTI) لمنحنيات TCC.
 
 2. **[الدرس 02: بدء تشغيل المحركات وتحليل هبوط الجهد](docs/TUTORIALS/02_motor_starting_voltage_drop.md)**  

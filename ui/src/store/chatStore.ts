@@ -1292,7 +1292,7 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
     md += `- **Session ID**: \`${ sessionId }\`\n`;
     md += `- **Project ID**: \`${ projectId || "UNASSIGNED" }\`\n`;
     md += `- **Completed Studies**: ${ results.length }\n`;
-    md += `- **Standards**: IEC 60909 / IEEE 1584 / IEEE 3002.7 / IEC 60255\n\n`;
+    md += `- **Standards**: IEC 60909 / IEEE 1584 / IEEE 3002.2 / IEC 60255\n\n`;
     md += `---\n\n## Chat Messages\n\n`;
 
     for (const msg of messages) {

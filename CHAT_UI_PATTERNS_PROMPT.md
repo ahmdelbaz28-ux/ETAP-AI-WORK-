@@ -9,7 +9,7 @@
 
 منصة هندسية **Chat-First v3.0** حرجة للسلامة:
 - ثنائية اللغة (EN/AR) مع RTL سليم
-- معايير IEC 60909 / IEEE 1584 / IEEE 3002.7 / IEC 60255 / IEEE 399 / IEEE 519
+- معايير IEC 60909 / IEEE 1584 / IEEE 3002.2 / IEC 60255 / IEEE 399 / IEEE 519
 - **Maker-Checker** (Dual-Control) على الأفعال الحرجة
 - **EmergencyStop** (Kill-Switch) — أحمر = إيقاف فقط
 - **PE Review Hash** — أي نتيجة هندسية تتطلب مراجعة مهندس محترف

@@ -1,6 +1,6 @@
 /**
  * AhmedETAP Canonical IEEE 9-Bus Benchmark Power System Model
- * Conforming to IEEE 3002.7 & canonical test fixtures.
+ * Conforming to IEEE 3002.2 & canonical test fixtures.
  */
 export const CANONICAL_IEEE_9BUS_SYSTEM = {
   base_mva: 100.0,

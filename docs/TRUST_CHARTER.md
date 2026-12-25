@@ -25,7 +25,7 @@ maintainer: "AhmedETAP Core Architecture Team"
 Power system engineering governs physical infrastructure where errors carry life-safety, equipment damage, and cascading blackout risks. AhmedETAP is constructed around an unyielding engineering philosophy:
 
 1. **Zero Mock Fallbacks / Zero Synthetic Data**: No calculation output shown to an engineer may ever be fabricated or mocked. When a calculation fails, the system fails closed with transparent error reporting rather than presenting plausible-looking synthetic data.
-2. **Proven Empirical Veracity**: Every engineering claim cited in the platform is backed by deterministic automated tests against published reference benchmarks (IEEE 3002.7, IEC 60909, IEEE 1584, etc.).
+2. **Proven Empirical Veracity**: Every engineering claim cited in the platform is backed by deterministic automated tests against published reference benchmarks (IEEE 3002.2, IEC 60909, IEEE 1584, etc.).
 3. **Traceability & Attribution**: Every result links to its computation source, input parameters, timestamp, and standard version.
 
 ---
@@ -70,7 +70,7 @@ Regulated electrical studies (Load Flow, Short Circuit, Arc Flash, Protection Co
 - **Deterministic SHA-256 Digest**: Computes a cryptographic checksum of the complete input topology and numerical results.
 - **Engineer Metadata Binding**: Binds the verification record to reviewing engineer credentials, license ID, jurisdiction, and date.
 - **Compliance Statement**: Attests technical adherence of calculations to governing standards:
-  > *"Calculations executed in strict conformance with IEEE Std 3002.7, IEC 60909:2016, IEEE 1584-2018, and NFPA 70E standards."*
+  > *"Calculations executed in strict conformance with IEEE Std 3002.2, IEC 60909:2016, IEEE 1584-2018, and NFPA 70E standards."*
 - **Tamper Evidence**: Any subsequent modification of calculation parameters or outputs invalidates the digital hash record.
 
 ---

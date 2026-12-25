@@ -721,7 +721,7 @@ class OptimalPowerFlowAgent(BaseAgent):
                     "provenance": {
                         "source": task.parameters.get("source", "simulation"),
                         "handler": "agents.registry.OptimalPowerFlowAgent",
-                        "standard": "IEEE 3002.7 / IEEE 30-bus",
+                        "standard": "IEEE 3002.2 / IEEE 30-bus",
                         "lifecycle": "production",
                     },
                 },

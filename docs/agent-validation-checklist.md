@@ -29,7 +29,7 @@
 - [ ] **Line count:** < 500 lines (Progressive Disclosure — split to references/ if larger)
 - [ ] **Why-first:** Replace `ALWAYS`/`NEVER` rules with reasoning
 - [ ] **Generalized:** No overfitting to specific examples
-- [ ] **Standards:** Reference the relevant IEEE/IEC standard (e.g. IEEE 3002.7 for load flow)
+- [ ] **Standards:** Reference the relevant IEEE/IEC standard (e.g. IEEE 3002.2 for load flow)
 
 ## Tests
 

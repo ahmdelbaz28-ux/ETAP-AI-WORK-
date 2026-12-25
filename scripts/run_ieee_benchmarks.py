@@ -73,7 +73,7 @@ def run_benchmarks() -> dict:
     benchmarks.append(
         {
             "name": "IEEE 9-Bus WSCC Load Flow",
-            "standard": "IEEE 3002.7 / Anderson & Fouad",
+            "standard": "IEEE 3002.2 / Anderson & Fouad",
             "converged": conv9,
             "iterations": len(solver9.iteration_log),
             "execution_time_sec": round(t9, 4),
@@ -198,7 +198,7 @@ def run_benchmarks() -> dict:
     benchmarks.append(
         {
             "name": "IEEE 30-Bus Optimal Power Flow (DC & AC)",
-            "standard": "IEEE 3002.7 / Alsac & Stott (1974)",
+            "standard": "IEEE 3002.2 / Alsac & Stott (1974)",
             "total_load_mw": opf_res["total_load_mw"],
             "max_error_pct": opf_res["max_error_pct"],
             "tolerance_limit_pct": opf_res["tolerance_limit_pct"],

@@ -71,7 +71,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 منصة **AhmedETAP** هي بيئة متكاملة ثنائية المحرك (Dual-Runtime Architecture) تجمع بين بيئة التشغيل الحسابية الصارمة في بايثون لضمان مطابقة قوانين الفيزياء والرياضيات، وبيئة Mastra (TypeScript) لإدارة تدفق المحادثات وتوجيه الوكلاء الأذكياء، وتعتمد على قاعدة بيانات موثوقة Supabase PostgreSQL مع مجمع اتصالات جلسات آمن (Session Pooler على المنفذ 5432).
 
 ### القدرات الهندسية الأساسية
-1. **سريان الأحمال (Load Flow):** محرك Newton-Raphson مع الجاكوبي التحليلي ومحرك Fast Decoupled وفق IEEE 3002.7.
+1. **سريان الأحمال (Load Flow):** محرك Newton-Raphson مع الجاكوبي التحليلي ومحرك Fast Decoupled وفق IEEE 3002.2.
 2. **تحليل القصر الكهربائي (Short-Circuit):** احتساب تيارات القصر المتناظرة وغير المتناظرة ($I_k''$, $I_p$, $I_b$) وفق IEC 60909-0:2016.
 3. **تقييم وميض القوس الكهربائي (Arc Flash):** نموذج IEEE 1584-2018 بجميع التكوينات الهندسية وتحديد درجات الوقاية وفق NFPA 70E-2024.
 4. **تنسيق أجهزة الحماية (Protection Coordination):** منحنيات الزمن والتيار (TCC) وتدقيق هوامش الفصل الانتقائي (CTI) وفق IEC 60255 و IEEE 242.
@@ -86,7 +86,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 | المعيار الهندسي | المجال التطبيقي | طريقة الحساب المتبعة | حالة الاعتماد |
 | :--- | :--- | :--- | :---: |
-| **IEEE 3002.7** | سريان الأحمال المستقر | Newton-Raphson مع Analytical Jacobian | 🟢 معتمد وموثق |
+| **IEEE 3002.2** | سريان الأحمال المستقر | Newton-Raphson مع Analytical Jacobian | 🟢 معتمد وموثق |
 | **IEC 60909-0:2016** | حسابات القصر المتماثل وغير المتماثل | Driving-point Zbus & Sparse LU Factorization | 🟢 معتمد وموثق |
 | **IEEE 1584-2018** | تقييم طاقة الوميض الكهربائي والمسافات | Two-stage empirical model (VCB/VCBB/HCB/VOA/HOA) | 🟢 معتمد وموثق |
 | **NFPA 70E-2024** | مستويات معدات الوقاية الشخصية (PPE) | Table 130.5(G) Category Classification (0 to 4) | 🟢 معتمد وموثق |

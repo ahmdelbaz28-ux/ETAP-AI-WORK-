@@ -92,7 +92,7 @@ CANONICAL_REQUIRED_18_KEYS: List[str] = CANONICAL_PROD_13_KEYS + CANONICAL_POLIC
 # Benchmark & Synthetic Test Fixtures
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Canonical IEEE 9-Bus WSCC Benchmark System (Anderson & Fouad / IEEE 3002.7)
+# Canonical IEEE 9-Bus WSCC Benchmark System (Anderson & Fouad / IEEE 3002.2)
 CANONICAL_IEEE_9BUS_SYSTEM: Dict[str, Any] = {
     "base_mva": 100.0,
     "buses": [
@@ -752,7 +752,7 @@ def _build_validation_record(
                 "units": "pu",
                 "solver_state": "failed",
                 "validation_category": "UNVERIFIED",
-                "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+                "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
                 "expected_tolerance": "<= 2.0%",
                 "measured_deviation": "N/A",
                 "validation_result": "FAIL",
@@ -790,7 +790,7 @@ def _build_validation_record(
             "units": "pu",
             "solver_state": "converged",
             "validation_category": "REFERENCE_BENCHMARK_MATCH",
-            "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+            "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
             "expected_tolerance": "<= 2.0%",
             "measured_deviation": f"max error {err_pct}% across 9 buses",
             "validation_result": "PASS",
@@ -1393,14 +1393,14 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
             err = abs(act_v - exp_v) / exp_v * 100.0
             if err > max_err:
                 max_err = err
-        if max_err > 2.0:  # 2.0% tolerance against textbook WSCC 9-bus benchmark per IEEE 3002.7
+        if max_err > 2.0:  # 2.0% tolerance against textbook WSCC 9-bus benchmark per IEEE 3002.2
             return {
                 "valid": False,
                 "reason": f"IEEE 9-bus tolerance exceeded: max error {max_err:.3f}% > 2.0%",
             }
         return {
             "valid": True,
-            "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+            "compliance": "IEEE 3002.2-2018 (IEEE 9-bus WSCC Benchmark)",
             "evidence_category": "REFERENCE_BENCHMARK_MATCH",
             "benchmark_error_pct": round(max_err, 3),
         }
@@ -1565,7 +1565,7 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 err_pct = abs(cost_f - ref_cost) / ref_cost * 100.0
                 return {
                     "valid": True,
-                    "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+                    "compliance": "IEEE 3002.2-2018 / Alsac-Stott",
                     "evidence_category": "REFERENCE_BENCHMARK_MATCH",
                     "objective_value": round(cost_f, 2),
                     "benchmark_error_pct": round(err_pct, 3),
@@ -1577,7 +1577,7 @@ def _validate_engineering_output_internal(capability: str, data: Any) -> Dict[st
                 }
         return {
             "valid": True,
-            "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+            "compliance": "IEEE 3002.2-2018 / Alsac-Stott",
             "evidence_category": "ENGINEERING_INVARIANTS_PASS",
             "objective_value": round(cost_f, 2),
         }

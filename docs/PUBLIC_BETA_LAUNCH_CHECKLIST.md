@@ -24,7 +24,7 @@
 
 ### أ. الدراسات الهندسية الأساسية المتاحة (Core Production Studies - 13 Studies)
 الدراسات التالية مفعلة ومطابقة للمعايير المعتمدة دولياً، مع وجود قيود تعليمية واضحة للوميض القوسي:
-1. **سريان الحمل (Load Flow):** مطابقة تامة لمعيار IEEE 3002.7 (Newton-Raphson, Fast Decoupled, DC Power Flow).
+1. **سريان الحمل (Load Flow):** مطابقة تامة لمعيار IEEE 3002.2 (Newton-Raphson, Fast Decoupled, DC Power Flow).
 2. **تحليل القصر (Short Circuit):** مطابقة تامة لمعيار IEC 60909 (3-phase, SLG, LL, LLG).
 3. **تنسيق الوقاية (Protection Coordination):** مطابقة لمعيار IEC 60255 (منحنيات الفصل الزمني والانتقائية).
 4. **بدء تشغيل المحركات (Motor Starting):** مطابقة لمعيار IEEE 399 (هبوط الجهد وديناميكية البدء).

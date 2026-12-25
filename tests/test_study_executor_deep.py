@@ -288,11 +288,11 @@ class TestExecutionPipeline:
         assert isinstance(res, StudyResult)
         assert res.success is True
         assert res.data.get("converged") is True
-        # IEEE 3002.7 & ANSI C84.1: Bus voltage magnitudes must lie in 0.90 - 1.10 pu range
+        # IEEE 3002.2 & ANSI C84.1: Bus voltage magnitudes must lie in 0.90 - 1.10 pu range
         voltages = res.data.get("voltages", {})
         for bus_id, v in voltages.items():
             vmag = abs(complex(v["re"], v["im"])) if isinstance(v, dict) else abs(v)
-            assert 0.90 <= vmag <= 1.10, f"Bus {bus_id} voltage {vmag} outside IEEE 3002.7 limits"
+            assert 0.90 <= vmag <= 1.10, f"Bus {bus_id} voltage {vmag} outside IEEE 3002.2 limits"
 
     def test_execute_short_circuit(self, executor, sample_spec):
         req = StudyRequest(

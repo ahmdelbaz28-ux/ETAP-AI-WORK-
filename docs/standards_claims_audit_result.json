@@ -564,7 +564,7 @@
           "9": 1.032
         }
       },
-      "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+      "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
       "units": "pu",
       "tolerance": "<= 2.0%",
       "measured_deviation": "max error 1.363% across 9 buses",
@@ -575,7 +575,7 @@
       "rejection_reason": null
     },
     {
-      "standard_name": "IEEE 3002.7",
+      "standard_name": "IEEE 3002.2",
       "claim_count": 14,
       "test_reference_count": 16,
       "source_files": [
@@ -610,7 +610,7 @@
       "tolerance_pct": 2.0,
       "max_error_pct": 2.0,
       "audit_verdict": "NUMERICAL_BENCHMARK_MATCH",
-      "notes": "IEEE 3002.7-2018 Newton-Raphson load flow benchmark",
+      "notes": "IEEE 3002.2-2018 Newton-Raphson load flow benchmark",
       "actual_output": {
         "bus_voltages": {
           "1": 1.04,
@@ -637,7 +637,7 @@
           "9": 1.032
         }
       },
-      "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+      "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
       "units": "pu",
       "tolerance": "<= 2.0%",
       "measured_deviation": "max error 1.363% across 9 buses",

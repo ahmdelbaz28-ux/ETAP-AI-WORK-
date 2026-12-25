@@ -52,12 +52,12 @@
 
 | # | Capability ID | Category | Standard Scope & Compliance | Evidence Category | Local Engine | Direct Space | Worker Proxy | Result Status |
 |---|---------------|----------|-----------------------------|-------------------|--------------|--------------|--------------|---------------|
-| 1 | `load_flow` | `production_study` | IEEE 3002.7-2018 (AC/DC Newton-Raph (IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 1 | `load_flow` | `production_study` | IEEE 3002.2-2018 (AC/DC Newton-Raph (IEEE 3002.2-2018 (IEEE 9-bus WSCC Benchmark)) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 2 | `short_circuit` | `production_study` | IEC 60909-0:2016 Initial Symmetrica (IEC 60909-0:2016) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 3 | `arc_flash` | `production_study` | IEEE 1584-2018 Annex D Parametric H (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 4 | `protection_coordination` | `production_study` | IEC 60255-151 (Standard Inverse, Ve (IEC 60255-151) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 5 | `harmonic_analysis` | `production_study` | IEEE 519-2022 Table 1 & Table 2 (Ha (IEEE 519-2022) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
-| 6 | `optimal_power_flow` | `production_study` | IEEE 3002.7 & Alsac-Stott IEEE 30-b (IEEE 3002.7-2018 / Alsac-Stott) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
+| 6 | `optimal_power_flow` | `production_study` | IEEE 3002.2 & Alsac-Stott IEEE 30-b (IEEE 3002.2-2018 / Alsac-Stott) | `REFERENCE_BENCHMARK_MATCH` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 7 | `motor_starting` | `production_study` | IEEE 399-1997 Chapter 9 & Chapter 1 (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 8 | `transient_stability` | `production_study` | IEEE 399-1997 Chapter 8 (Transient  (IEEE 399-1997) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |
 | 9 | `cable_sizing` | `production_study` | IEC 60364-5-52:2009 Clause 523 & Ta (IEC 60364-5-52:2009) | `ENGINEERING_INVARIANTS_PASS` | **PASS** | **PASS** (HTTP 200) | **PASS** (HTTP 200) | `PASS` |

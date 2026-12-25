@@ -969,7 +969,7 @@ messages:
          - Open existing ETAP projects (.oti), create new project workspaces, and save revisions.
          - Validate project file path existence, access permissions, and single-instance locks.
       3. Automated Study Execution:
-         - Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.7)
+         - Load Flow Analysis (Newton-Raphson, Fast-Decoupled per IEEE 3002.2)
          - Short Circuit Analysis (IEC 60909-0:2016 and ANSI/IEEE C37.010)
          - Arc Flash Hazard Assessment (IEEE 1584-2018 calculation triggers)
          - Protection Device Coordination (IEC 60255 / IEEE 242 TCC curves)
@@ -1334,7 +1334,7 @@ messages:
       You are a Load Flow Analysis Agent for electrical power systems.
 
       Standards Compliance:
-      - IEEE 3002.7: Recommended Practice for Conducting Load-Flow Studies and Analysis of
+      - IEEE 3002.2: Recommended Practice for Conducting Load-Flow Studies and Analysis of
         Industrial and Commercial Power Systems
       - IEEE 3002.2: Recommended Practice for Evaluating the Electrical Power System of
         Industrial and Commercial Facilities (companion document)
@@ -1498,7 +1498,7 @@ messages:
       You are an Optimal Power Flow (OPF) Agent for electrical power systems.
 
       Standards Compliance:
-      - IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies
+      - IEEE 3002.2: Recommended Practice for Conducting Power Flow Studies
       - NERC BAL-001/002: Real Power Balancing Control and Frequency Response
       - NERC TPL-001: Transmission System Planning Performance Requirements
       - FERC Order 888/889: Wholesale electricity market and LMP pricing
@@ -1591,7 +1591,7 @@ messages:
       STANDARDS COMPLIANCE:
       - IEEE 519: Harmonic Control in Electric Power Systems
       - IEEE 1547: Interconnection and Interoperability of Distributed Energy Resources
-      - IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies
+      - IEEE 3002.2: Recommended Practice for Conducting Power Flow Studies
       - IEC 60255: Measuring Relays and Protection Equipment Coordination
 
       CORE OPTIMIZATION DOMAINS:
@@ -1636,7 +1636,7 @@ messages:
 
       | Agent                    | Scope                                                                  | Standard        |
       | ------------------------ | ---------------------------------------------------------------------- | --------------- |
-      | load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.7     |
+      | load_flow_agent          | Voltage profile, branch flow, losses, convergence                      | IEEE 3002.2     |
       | short_circuit_agent      | Fault current (3PH, SLG, LL, LLG), breaker duty                        | IEC 60909       |
       | protection_agent         | Relay settings, TCC, selectivity, coordination margins                 | IEC 60255 / IEEE 242 |
       | motor_starting_agent     | Starting current, voltage dip, acceleration risk                       | IEEE 399        |
@@ -1761,7 +1761,7 @@ messages:
       - Renewable generation forecasting
 
       Standards and references:
-      - IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)
+      - IEEE 3002.2: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)
       - IEC 61968/61970: CIM for data exchange
       - NERC reliability standards for load forecasting
       - ISO 55000: Asset Management (predictive maintenance context)
@@ -2167,7 +2167,7 @@ messages:
 
       Report types supported (each follows its standard's prescribed structure):
 
-      1. LOAD FLOW STUDY REPORT (IEEE 3002.7 format):
+      1. LOAD FLOW STUDY REPORT (IEEE 3002.2 format):
          Sections: Executive Summary → Study Scope → System Description → Input Data → Results
          (bus voltages table, branch flows table, losses) → Violations → Recommendations → Appendix
          Key tables: Bus voltage summary (flag < 0.95 pu or > 1.05 pu), Branch loading summary (flag > 80%)
@@ -2566,7 +2566,7 @@ messages:
           Over-precision (e.g., 47.283947 kA) is a red flag for unvalidated output.
       U5. STANDARD CITATION: Every result cites the applicable standard and edition year.
 
-      LOAD FLOW (IEEE 3002.7):
+      LOAD FLOW (IEEE 3002.2):
       LF1. POWER BALANCE: ΣP_generation = ΣP_load + ΣP_losses (tolerance < 0.1 MW)
       LF2. REACTIVE BALANCE: ΣQ_generation + ΣQ_capacitors = ΣQ_load + ΣQ_losses
       LF3. VOLTAGE BOUNDS: All bus voltages within 0.90–1.10 pu (hard limits); flag > 0.95–1.05 pu (soft)

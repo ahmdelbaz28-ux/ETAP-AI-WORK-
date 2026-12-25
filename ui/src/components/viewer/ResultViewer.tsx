@@ -802,7 +802,7 @@ function VersionsTab({ result }: { readonly result: ResultEntry }) {
             label: "Current Run (Tolerance 1e-5)",
             timestamp: "Just now",
             author: "MV Protection Engineer",
-            diffSummary: "Base voltage tuned to 1.01 pu, branch impedance verified via IEEE 3002.7.",
+            diffSummary: "Base voltage tuned to 1.01 pu, branch impedance verified via IEEE 3002.2.",
             parameters: { tolerance: 1e-5, max_iterations: 50, slack_v: 1.01 },
           },
           {

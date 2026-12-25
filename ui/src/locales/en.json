@@ -483,7 +483,7 @@
         "inDevelopment": "In Development"
       },
       "suggestions": {
-        "loadFlow": "Run Load Flow analysis on current network per IEEE 3002.7",
+        "loadFlow": "Run Load Flow analysis on current network per IEEE 3002.2",
         "arcFlash": "Calculate Arc Flash incident energy and boundaries per IEEE 1584",
         "shortCircuit": "Calculate 3-phase short-circuit currents per IEC 60909",
         "coordination": "Verify protection coordination time-current curves (TCC)",
@@ -529,7 +529,7 @@
   },
   "cadStudio": {
     "subtitle": "Cloud-native electrical Single-Line Diagram drafting, Title Block stamping, and DXF/BIM delivery",
-    "status": "Standard IEC 60364 & IEEE 3002.7",
+    "status": "Standard IEC 60364 & IEEE 3002.2",
     "drawingParameters": "Drawing & Project Parameters",
     "projectName": "Project Name",
     "clientName": "Client / Facility Name",

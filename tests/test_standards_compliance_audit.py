@@ -5,7 +5,7 @@ Provides direct empirical test assertions for:
 - ANSI Z535.4: Arc flash warning & danger safety labels (headers, signal words, borders)
 - IEEE 141: Voltage drop limits for power distribution (3% branch, 5% feeder)
 - IEEE 242: Protection coordination time margins and grading criteria
-- IEEE 3002 / IEEE 3002.7: Recommended practice for load flow & voltage limits
+- IEEE 3002 / IEEE 3002.2: Recommended practice for load flow & voltage limits
 """
 
 import pytest
@@ -116,10 +116,10 @@ class TestIEEE242Coordination:
 
 
 class TestIEEE3002LoadFlow:
-    """Empirical verification of IEEE 3002 / IEEE 3002.7 load flow standards."""
+    """Empirical verification of IEEE 3002 / IEEE 3002.2 load flow standards."""
 
     def test_ieee3002_bus_voltage_limits(self):
-        # Per IEEE 3002.7 Section 6.2, steady-state bus voltage tolerance is nominal ±5% (0.95 - 1.05 pu)
+        # Per IEEE 3002.2 Section 6.2, steady-state bus voltage tolerance is nominal ±5% (0.95 - 1.05 pu)
         b1 = Bus(bus_id=1, voltage_magnitude=1.02, bus_type="pq")
         b2 = Bus(bus_id=2, voltage_magnitude=0.93, bus_type="pq")  # Undervoltage violation
         b3 = Bus(bus_id=3, voltage_magnitude=1.07, bus_type="pq")  # Overvoltage violation

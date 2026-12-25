@@ -13,7 +13,7 @@ Capabilities:
 - Renewable generation forecasting
 
 Standards:
-- IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies
+- IEEE 3002.2: Recommended Practice for Conducting Power Flow Studies
 - IEC 61968/61970: CIM for data exchange
 - NERC reliability standards for load forecasting
 - ISO 55000: Asset Management (predictive maintenance)
@@ -205,7 +205,7 @@ class PredictiveAgent(BaseAgent):
         self._ml_forecaster = None
         self._ml_fault_predictor = None
         self.standards = [
-            "IEEE 3002.7",
+            "IEEE 3002.2",
             "IEC 61968/61970",
             "NERC Reliability Standards",
             "ISO 55000",

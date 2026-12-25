@@ -103,8 +103,8 @@
         "ar": "دراسة تدفق الحمل"
       },
       "description": {
-        "en": "Newton-Raphson power flow analysis per IEEE 3002.7",
-        "ar": "تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.7"
+        "en": "Newton-Raphson power flow analysis per IEEE 3002.2",
+        "ar": "تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.2"
       },
       "tags": ["load", "flow", "newton", "raphson", "power", "تدفق", "حمل", "قدرة"],
       "navigateTo": null

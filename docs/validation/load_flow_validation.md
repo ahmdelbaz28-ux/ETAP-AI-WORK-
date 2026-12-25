@@ -1,8 +1,8 @@
-# IEEE 3002.7 Load Flow Validation Report
+# IEEE 3002.2 Load Flow Validation Report
 
 ## 1. Study Overview & Baseline Standard
 - **Study Type**: `load_flow`
-- **Standard**: IEEE 3002.7-2018 (*Recommended Practice for Conducting Load Flow Studies*)
+- **Standard**: IEEE 3002.2-2018 (*Recommended Practice for Conducting Load Flow Studies*)
 - **Published Benchmark**: Anderson & Fouad 9-Bus WSCC Benchmark & IEEE PES Power Flow Archive (14-Bus)
 - **Declared Tolerance Limit**: $\le 0.05\%$ maximum voltage magnitude error on transmission buses; $\le 0.8\%$ standard upper bound.
 

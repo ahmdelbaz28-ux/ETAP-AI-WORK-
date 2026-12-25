@@ -1553,7 +1553,7 @@ async def test_unconditional_production_maturity_gate_rejects_ineligible_capabil
         lifecycle_status=LifecycleStatus.PRODUCTION,
         production_supported=True,
         benchmark_status="PENDING",  # PENDING fails eligibility
-        standards_scope="IEEE 3002.7",
+        standards_scope="IEEE 3002.2",
         validation_evidence="tests/test_something.py",
         description="Ineligible production capability",
     )
@@ -1585,7 +1585,7 @@ def test_capability_definition_production_eligibility_semantic_rules():
         lifecycle_status=LifecycleStatus.PRODUCTION,
         production_supported=True,
         benchmark_status="VERIFIED_BENCHMARK",
-        standards_scope="IEEE 3002.7-2018",
+        standards_scope="IEEE 3002.2-2018",
         validation_evidence="tests/test_load_flow.py",
         description="Fully eligible",
     )

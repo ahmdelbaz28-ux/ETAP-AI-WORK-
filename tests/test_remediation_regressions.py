@@ -427,10 +427,10 @@ def test_130_bus_multi_study_pdf_and_excel_semantic_pypdf() -> None:
 
     xlsx_bytes = generate_excel_export("130-Bus Multi-Study Grid", studies)
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
-    assert "Load Flow (IEEE 3002.7)" in wb.sheetnames
+    assert "Load Flow (IEEE 3002.2)" in wb.sheetnames
     assert "Short Circuit (IEC 60909)" in wb.sheetnames
     assert "Arc Flash (IEEE 1584)" in wb.sheetnames
-    lf_names = [row[0] for row in wb["Load Flow (IEEE 3002.7)"].iter_rows(min_row=2, values_only=True)]
+    lf_names = [row[0] for row in wb["Load Flow (IEEE 3002.2)"].iter_rows(min_row=2, values_only=True)]
     assert "BUS-001" in lf_names
     assert "BUS-130" in lf_names
     assert len(lf_names) == 130

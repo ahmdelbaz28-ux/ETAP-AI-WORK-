@@ -533,13 +533,13 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             agent_key="motor_starting",
             feature_flag="motor_starting",
             benchmark_status="VERIFIED_BENCHMARK",
-            standards_scope="IEEE 399-1997 Chapter 9 & Chapter 10 (Induction Motor Dynamic Simulation & Voltage Dip Analysis)",
+            standards_scope="IEEE 3002.7-2018 Clause 7.2 (Motor-Starting Studies RP) + IEEE 399-1997 Ch.9 & Ch.10 (legacy dynamics)",
             validation_evidence="IEEE 399 benchmark suite (DOL and Star-Delta RK4 dynamic simulation) in engine/benchmarks/ieee_cases.py and docs/validation/motor_starting_validation.md",
             production_supported=True,
             risk_class="medium",
             version="1.0.0",
             lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Dynamic and static motor starting voltage dip assessment per IEEE 399-1997 (Production validated).",
+            description="Dynamic and static motor starting voltage dip assessment per IEEE 3002.7-2018 (Motor-Starting Studies RP) with IEEE 399-1997 legacy dynamics (Production validated).",
         )
     )
     registry.register(

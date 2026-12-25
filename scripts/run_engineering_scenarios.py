@@ -7,12 +7,12 @@ and simulation suites (FIX-G compliance).
 
 Covers:
 1. 12 Canonical Core Specialist Scenarios + 4 Platform Scenarios (tests/scenarios/):
-   - Load Flow (IEEE 3002.7)
+   - Load Flow (IEEE 3002.2)
    - Short Circuit (IEC 60909)
    - Arc Flash (IEEE 1584)
    - Protection Coordination (IEC 60255)
    - Harmonic Analysis (IEEE 519)
-   - Optimal Power Flow (IEEE 3002.7 / Alsac-Stott)
+   - Optimal Power Flow (IEEE 3002.2 / Alsac-Stott)
    - Transient Stability (IEEE 399)
    - Cable Sizing (IEC 60364)
    - Earth Grid (IEEE 80)

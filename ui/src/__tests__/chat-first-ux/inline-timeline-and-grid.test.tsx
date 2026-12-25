@@ -74,7 +74,7 @@ describe("UX-11, UX-12, UX-17, UX-18: Inline AgentTimeline, Arabic localization,
       loaded: true,
       summary: {
         study_type: "load_flow",
-        standard: "IEEE 3002.7",
+        standard: "IEEE 3002.2",
         converged: true,
         min_voltage_pu: 0.962,
         max_voltage_pu: 1.031,

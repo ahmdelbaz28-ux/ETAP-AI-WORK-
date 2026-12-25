@@ -132,7 +132,7 @@ def test_prompt_rule_enforcement_accepts_canonical_execution_or_run_python():
     # C. Agent called run_python for advisory calculation with explicit is_advisory=True -> MUST PASS
     res_advisory = validate_agent_response(
         agent_id="load-flow-agent",
-        response_text="Standard: IEEE 3002.7. Voltage drop calculation: 2.1 %",
+        response_text="Standard: IEEE 3002.2. Voltage drop calculation: 2.1 %",
         tool_calls_made=["run_python"],
         is_advisory=True,
     )
@@ -141,7 +141,7 @@ def test_prompt_rule_enforcement_accepts_canonical_execution_or_run_python():
     # C2. Authoritative agent calling run_python WITHOUT explicit is_advisory=True -> MUST FAIL
     res_unauthorized_advisory = validate_agent_response(
         agent_id="load-flow-agent",
-        response_text="Standard: IEEE 3002.7. Voltage drop calculation: 2.1 %",
+        response_text="Standard: IEEE 3002.2. Voltage drop calculation: 2.1 %",
         tool_calls_made=["run_python"],
         is_advisory=False,
     )

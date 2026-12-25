@@ -56,7 +56,7 @@ async def test_chat_stream_emits_assertion_failure_and_increments_metric():
             "study_type": "load_flow",
             "findings": [],
             "parameters": {"bus_voltages": {"Bus1": 0.35}},
-            "standards_referenced": ["IEEE 3002.7"],
+            "standards_referenced": ["IEEE 3002.2"],
             "recommendations": [],
             "confidence": 0.9,
         }
@@ -100,7 +100,7 @@ async def test_chat_stream_emits_assertion_passed_when_parameters_valid():
             "study_type": "load_flow",
             "findings": [],
             "parameters": {"bus_voltages": {"Bus1": 1.01}},
-            "standards_referenced": ["IEEE 3002.7"],
+            "standards_referenced": ["IEEE 3002.2"],
             "recommendations": [],
             "confidence": 0.98,
         }

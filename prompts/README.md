@@ -10,7 +10,7 @@
 The `description` field (if present) is how the system decides whether to use this prompt. Claude is conservative — write it "pushy" with specific trigger keywords.
 
 **Bad:** `"Load flow analysis prompt"`
-**Good:** `"Load flow analysis for electrical power systems. Use when the user requests voltage magnitudes, branch flows, convergence analysis, or IEEE 3002.7 compliance. Triggers on: 'load flow', 'power flow', 'voltage profile', 'convergence'."`
+**Good:** `"Load flow analysis for electrical power systems. Use when the user requests voltage magnitudes, branch flows, convergence analysis, or IEEE 3002.2 compliance. Triggers on: 'load flow', 'power flow', 'voltage profile', 'convergence'."`
 
 ### 2. Why-first, not rule-first
 
@@ -22,7 +22,7 @@ LLMs generalize better from reasoning than from rigid rules.
 ### 3. Generalize — don't overfit
 
 **Bad:** `If the bus voltage is 1.05, flag it as high.`
-**Good:** `Flag any bus voltage outside the range [0.95, 1.05] pu as a violation. The range follows IEEE 3002.7 recommended practice for industrial power systems.`
+**Good:** `Flag any bus voltage outside the range [0.95, 1.05] pu as a violation. The range follows IEEE 3002.2 recommended practice for industrial power systems.`
 
 ### 4. Lean body — context window is a public good
 

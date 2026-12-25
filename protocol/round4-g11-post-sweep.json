@@ -1,0 +1,81 @@
+{
+  "gate": "G11 (Wing F) — post-R4.1 sweep verification",
+  "round": "R4.1",
+  "generator": "protocol/r41_sweep.py (deterministic; fresh scan; protocol/ self-excluded)",
+  "pattern": "3002.7",
+  "occurrences_before": 26,
+  "files_before": 21,
+  "replaced_lines": 20,
+  "motor_legitimate_kept": {
+    "docs/TUTORIALS/02_motor_starting_voltage_drop.md": [
+      10,
+      114
+    ],
+    "docs/validation/motor_starting_validation.md": [
+      6,
+      65
+    ],
+    "engine/benchmarks/ieee_cases.py": [
+      1330,
+      1348
+    ]
+  },
+  "remaining_occurrences": 10,
+  "remaining_files": 6,
+  "violations_non_motor_leftovers": [],
+  "verdict": "PASS — zero non-motor leftovers",
+  "remaining": {
+    "api/ai_ml.py": [
+      {
+        "line": 571,
+        "text": "\"IEEE 3002.7-2018 (motor starting)\","
+      }
+    ],
+    "docs/GLOSSARY.md": [
+      {
+        "line": 66,
+        "text": "#### IEEE 3002.7"
+      }
+    ],
+    "docs/TUTORIALS/02_motor_starting_voltage_drop.md": [
+      {
+        "line": 10,
+        "text": "This tutorial guides engineers through evaluating the transient impact of large induction motor starting on distribution bus voltages and verifying successful mechanical acceleration according to **IE"
+      },
+      {
+        "line": 114,
+        "text": "### Acceptance Criteria (IEEE 399 / IEEE 3002.7):"
+      }
+    ],
+    "docs/validation/motor_starting_validation.md": [
+      {
+        "line": 6,
+        "text": "- **Clauses & References**: Chapter 9 Section 9.3 & 9.4 (Dynamic induction motor models & network voltage drop equations), Chapter 10 Section 10.4 Table 10-1 (Reduced-voltage starting methods & Star-D"
+      },
+      {
+        "line": 65,
+        "text": "4. **IEEE Std 3002.7-2018 Clause 7.2**: Recommended practice for motor dynamic starting voltage profile assessment and inrush calculation."
+      }
+    ],
+    "engine/benchmarks/ieee_cases.py": [
+      {
+        "line": 1330,
+        "text": "\"IEEE Std 3002.7-2018 Clause 7.2 (Motor Dynamic Starting Voltage Profile & Inrush Assessment)\","
+      },
+      {
+        "line": 1348,
+        "text": "\"source\": \"IEEE Std 399-1997 Chapter 10 Section 10.4 Table 10-1 & IEEE 3002.7 Cl 7.2\","
+      }
+    ],
+    "engine/capability_registry.py": [
+      {
+        "line": 536,
+        "text": "standards_scope=\"IEEE 3002.7-2018 Clause 7.2 (Motor-Starting Studies RP) + IEEE 399-1997 Ch.9 & Ch.10 (legacy dynamics)\","
+      },
+      {
+        "line": 542,
+        "text": "description=\"Dynamic and static motor starting voltage dip assessment per IEEE 3002.7-2018 (Motor-Starting Studies RP) with IEEE 399-1997 legacy dynamics (Production validated).\","
+      }
+    ]
+  }
+}

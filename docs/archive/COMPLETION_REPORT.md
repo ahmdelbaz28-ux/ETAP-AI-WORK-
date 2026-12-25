@@ -97,7 +97,7 @@ test_etap_execution_scenario.py   (6 tests)
 
 | Agent | Class | Standard | File | Lines |
 |-------|-------|----------|------|-------|
-| Load Flow | `LoadFlowAgent` | IEEE 3002.7 | `agents/orchestrator.py` | 52,735 |
+| Load Flow | `LoadFlowAgent` | IEEE 3002.2 | `agents/orchestrator.py` | 52,735 |
 | Short Circuit | `ShortCircuitAgent` | IEC 60909 | `agents/orchestrator.py` | — |
 | Harmonic | `HarmonicAnalysisAgent` | IEEE 519 | `agents/orchestrator.py` | — |
 | OPF | `OptimalPowerFlowAgent` | — | `agents/orchestrator.py` | — |

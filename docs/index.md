@@ -125,7 +125,7 @@ app_port: 7860
 
 | الدراسة | المعيار | المحرك |
 |:---|:---:|:---|
-| ⚡ **Load Flow** | IEEE 3002.7 | Newton-Raphson Solver |
+| ⚡ **Load Flow** | IEEE 3002.2 | Newton-Raphson Solver |
 | 💥 **Short Circuit** | IEC 60909 | Symmetrical Components Engine |
 | 🔥 **Arc Flash** | IEEE 1584-2018 | Incident Energy + PPE Calculator |
 | 📊 **Harmonic Analysis** | IEEE 519-2022 | THD + Individual Harmonic Engine |
@@ -365,7 +365,7 @@ flowchart LR
         AGG[تجميع النتائج]
     end
 
-    ORCH --> LF([⚡ Load Flow\nIEEE 3002.7])
+    ORCH --> LF([⚡ Load Flow\nIEEE 3002.2])
     ORCH --> SC([💥 Short Circuit\nIEC 60909])
     ORCH --> ARC([🔥 Arc Flash\nIEEE 1584])
     ORCH --> HARM([📊 Harmonic\nIEEE 519])
@@ -390,7 +390,7 @@ flowchart LR
 | الوكيل | المعيار | الدور |
 |:---|:---:|:---|
 | 🧠 **Chief Orchestrator** | — | تنسيق + توزيع المهام |
-| ⚡ **Load Flow Agent** | IEEE 3002.7 | Newton-Raphson + voltage profiles |
+| ⚡ **Load Flow Agent** | IEEE 3002.2 | Newton-Raphson + voltage profiles |
 | 💥 **Short Circuit Agent** | IEC 60909 | 3-phase, SLG, LL, LLG fault currents |
 | 🔥 **Arc Flash Agent** | IEEE 1584-2018 | Incident energy + PPE category |
 | 📊 **Harmonic Agent** | IEEE 519-2022 | THD + filter design |

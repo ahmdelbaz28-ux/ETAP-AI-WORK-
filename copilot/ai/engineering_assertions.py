@@ -124,7 +124,7 @@ class EngineeringAssertionLayer:
             # Reject or flag the AI output
     """
 
-    # IEEE C84.1 / IEEE 399 / IEEE 3002.7 voltage limits (per-unit)
+    # IEEE C84.1 / IEEE 399 / IEEE 3002.2 voltage limits (per-unit)
     VOLTAGE_PU_MIN_RANGE_A = 0.95
     VOLTAGE_PU_MAX_RANGE_A = 1.05
     VOLTAGE_PU_MIN_RANGE_B = 0.90

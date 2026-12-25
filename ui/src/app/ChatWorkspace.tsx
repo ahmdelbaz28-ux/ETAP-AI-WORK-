@@ -584,7 +584,7 @@ export function ChatWorkspace({ onExitToLegacy }: ChatWorkspaceProps) {
               <div className="hidden lg:block truncate">
                 <span className="text-[var(--text-muted)]">{t("chat.standard", "STANDARD")}:</span>{" "}
                 <bdi dir="ltr" className="text-emerald-500 font-semibold">
-                  IEC 60909 / IEEE 1584 / IEEE 3002.7
+                  IEC 60909 / IEEE 1584 / IEEE 3002.2
                 </bdi>
               </div>
               <div className="h-3 w-px bg-[var(--border-primary)] shrink-0 hidden xl:block" />

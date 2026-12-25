@@ -318,7 +318,7 @@ export const CadStudioPage: React.FC = () => {
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
             <ShieldCheck className="w-3.5 h-3.5" />
-            {t("cadStudio.status", "Standard IEC 60364 & IEEE 3002.7")}
+            {t("cadStudio.status", "Standard IEC 60364 & IEEE 3002.2")}
           </span>
         </div>
       </div>

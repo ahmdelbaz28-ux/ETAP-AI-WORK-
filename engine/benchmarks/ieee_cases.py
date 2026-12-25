@@ -1009,7 +1009,7 @@ def calculate_ieee_519_harmonic_benchmarks() -> dict:
 def calculate_ieee_30bus_opf_benchmark() -> dict:
     """Execute canonical IEEE 30-bus OPF benchmark (DC-OPF and AC-OPF).
 
-    Published Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 3002.7.
+    Published Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 3002.2.
     Evaluates:
     1. DC-OPF merit-order economic dispatch with linear cost objective.
     2. AC-OPF economic dispatch with quadratic cost objective and reactive power balance.
@@ -1098,7 +1098,7 @@ def calculate_ieee_30bus_opf_benchmark() -> dict:
 
     # 3. Case 3 Certifying Independent External Reference Benchmark (Outside Citations)
     # Citations:
-    # Subcase 3a: Alsac & Stott (1974) IEEE Trans. PAS-93(3) pp. 745-751 Table I & Table II & IEEE Std 3002.7-2018 Clause 5.4
+    # Subcase 3a: Alsac & Stott (1974) IEEE Trans. PAS-93(3) pp. 745-751 Table I & Table II & IEEE Std 3002.2-2018 Clause 5.4
     # Subcase 3b: Lee, Park & Ortiz (1985) IEEE Trans. PAS-104(5) pp. 1147-1153 Table I & Table IV & MATPOWER case30
     # Subcase 3c: Wood & Wollenberg (1996) Power Gen, Operation & Control Ch 3 Sec 3.7 Example 3F (PTDF Redispatch)
     exp_out_dc_cost = 3486.00
@@ -1150,11 +1150,11 @@ def calculate_ieee_30bus_opf_benchmark() -> dict:
         "standard_references": [
             "Alsac, O. & Stott, B. (1974) IEEE Trans. PAS-93(3) pp. 745-751 Table I & II (IEEE 30-Bus Merit Order)",
             "Lee, K.Y., Park, Y.M. & Ortiz, J.L. (1985) IEEE Trans. PAS-104(5) pp. 1147-1153 Table I & IV (Quadratic OPF Dispatch)",
-            "IEEE Std 3002.7-2018 Clause 5.4 & Clause 6.3 (Recommended Practice for Power Flow & OPF Studies)",
+            "IEEE Std 3002.2-2018 Clause 5.4 & Clause 6.3 (Recommended Practice for Power Flow & OPF Studies)",
             "Wood, A.J. & Wollenberg, B.F. (1996) Power Gen, Operation & Control 2nd Ed. Ch 3 Sec 3.7 (PTDF Flow Limits)",
         ],
         "subcase_a_alsac_stott_dc_opf": {
-            "source": "Alsac & Stott (1974) IEEE Trans. PAS-93(3) Table I/II & IEEE 3002.7 Clause 5.4",
+            "source": "Alsac & Stott (1974) IEEE Trans. PAS-93(3) Table I/II & IEEE 3002.2 Clause 5.4",
             "bus_count": 30,
             "generator_count": 6,
             "total_demand_mw": exp_out_dc_gen,
@@ -1199,7 +1199,7 @@ def calculate_ieee_30bus_opf_benchmark() -> dict:
     all_passed = bool(passed_dc and passed_ac and case3_certifying["passed"])
 
     return {
-        "standard": "IEEE 3002.7 / Alsac & Stott (1974) IEEE 30-Bus",
+        "standard": "IEEE 3002.2 / Alsac & Stott (1974) IEEE 30-Bus",
         "total_load_mw": exp_dc_gen,
         "dc_opf": {
             "converged": res_dc.success,

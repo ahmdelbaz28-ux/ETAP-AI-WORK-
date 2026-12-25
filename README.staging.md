@@ -99,7 +99,7 @@ The AhmedETAP Staging environment operates under complete perimeter isolation fr
 
 The following computational study modules are active and verified against authoritative numerical benchmarks:
 
-- **Load Flow Analysis** — IEEE 3002.7 Newton-Raphson benchmark solvers
+- **Load Flow Analysis** — IEEE 3002.2 Newton-Raphson benchmark solvers
 - **Short Circuit Analysis** — IEC 60909 fault currents (3-phase, SLG, LL, LLG)
 - **Motor Starting Analysis** — IEEE 399 voltage dip & acceleration analysis
 - **Harmonic Analysis** — IEEE 519 distortion limits and harmonic impedance spectra

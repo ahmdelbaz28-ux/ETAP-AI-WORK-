@@ -250,7 +250,7 @@ app = FastAPI(
     title="AhmedETAP - Enterprise Engineering Intelligence",
     description=(
         "Enterprise-grade autonomous AI engineering platform for power system analysis. "
-        "Covers Load Flow (IEEE 3002.7), Short Circuit (IEC 60909), Arc Flash (IEEE 1584), "
+        "Covers Load Flow (IEEE 3002.2), Short Circuit (IEC 60909), Arc Flash (IEEE 1584), "
         "Protection Coordination (IEC 60255), Motor Starting (IEEE 399), Harmonics (IEEE 519), "
         "Transient Stability, Cable Sizing (IEC 60364), Ground Grid (IEEE 80), OPF, "
         "SCADA (IEC 61850 via Zenon), and more - powered by 25 specialized AI agents."
@@ -919,7 +919,7 @@ async def root(request: Request):
     <h1>AhmedETAP</h1>
     <p class="sub">Enterprise Engineering Intelligence Platform - v{VERSION}</p>
     <div>
-      <span class="badge">IEEE 3002.7</span>
+      <span class="badge">IEEE 3002.2</span>
       <span class="badge">IEC 60909</span>
       <span class="badge">IEEE 1584</span>
       <span class="badge">IEC 60255</span>

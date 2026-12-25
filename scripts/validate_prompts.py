@@ -46,7 +46,7 @@ VALID_MODELS = {
 
 # Standards that should be referenced in engineering prompts
 ENGINEERING_STANDARDS = {
-    "IEEE 3002.7",
+    "IEEE 3002.2",
     "IEC 60909",
     "IEEE 1584",
     "IEC 60255",

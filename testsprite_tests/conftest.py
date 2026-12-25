@@ -26,7 +26,7 @@ E2E_PASSWORD = os.environ.get(
     "E2E_USER_PASSWORD", _DEFAULT_TEST_SECRET
 )  # gitguardian:ignore-secret
 
-# Validated IEEE 3-bus test system fixture (IEEE 3002.7 / IEC 60909)
+# Validated IEEE 3-bus test system fixture (IEEE 3002.2 / IEC 60909)
 MINI_SYSTEM: Dict[str, Any] = {
     "base_mva": 100.0,
     "buses": [

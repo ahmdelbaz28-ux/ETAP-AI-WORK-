@@ -27,8 +27,8 @@ BENCHMARK_QUERIES = [
     ("How to select PPE category based on incident energy cal/cm²?", "NFPA 70E"),
     ("What are the time-current curve TCC grading margins per IEC 60255?", "IEC 60255"),
     ("Calculate standard inverse overcurrent relay operating time.", "IEC 60255"),
-    ("What is the Newton-Raphson voltage convergence tolerance in IEEE 3002.7?", "IEEE 3002.7"),
-    ("Evaluate line loading limits and reactive power losses in load flow.", "IEEE 3002.7"),
+    ("What is the Newton-Raphson voltage convergence tolerance in IEEE 3002.2?", "IEEE 3002.2"),
+    ("Evaluate line loading limits and reactive power losses in load flow.", "IEEE 3002.2"),
     ("Calculate step and touch voltage safety limits per IEEE 80.", "IEEE 80"),
     ("Determine grid resistance and ground potential rise GPR.", "IEEE 80"),
     ("What are the total harmonic distortion THD limits under IEEE 519?", "IEEE 519"),
@@ -43,8 +43,8 @@ BENCHMARK_QUERIES = [
     ("اختيار مهمات الوقاية الشخصية PPE المناسبة لمستوى طاقة الحادث.", "NFPA 70E"),
     ("تنسيق قواطع ومرحلات الحماية ومنحنيات TCC وفق IEC 60255.", "IEC 60255"),
     ("معادلات زمن تشغيل مرحل الحماية ضد زيادة التيار القياسي العكسي.", "IEC 60255"),
-    ("دراسة سريان الأحمال وتحديد هبوط الجهد وفق معيار IEEE 3002.7.", "IEEE 3002.7"),
-    ("تقييم تجاوزات سعة الخطوط الكهربائية والقدرة غير الفعالة.", "IEEE 3002.7"),
+    ("دراسة سريان الأحمال وتحديد هبوط الجهد وفق معيار IEEE 3002.2.", "IEEE 3002.2"),
+    ("تقييم تجاوزات سعة الخطوط الكهربائية والقدرة غير الفعالة.", "IEEE 3002.2"),
     ("حساب جهد الخطوة وجهد اللمس لشبكات التأريض وفق IEEE 80.", "IEEE 80"),
     ("تحديد مقاومة شبكة التأريض وارتفاع جهد الأرض GPR.", "IEEE 80"),
     ("حدود التشويه التوافقي الكلي THD للجهد والتيار وفق IEEE 519.", "IEEE 519"),
@@ -144,10 +144,10 @@ class TestRAGRetrievalBilingual:
             ),
             (
                 "doc_ieee3002",
-                "IEEE 3002.7 Recommended Practice for Conducting Load-Flow Studies in Industrial and Commercial Power Systems. "
+                "IEEE 3002.2 Recommended Practice for Conducting Load-Flow Studies in Industrial and Commercial Power Systems. "
                 "Newton-Raphson power flow equations, voltage limits, line thermal overloading, reactive power dispatch. "
-                "معيار IEEE 3002.7 لدراسات سريان الأحمال وتوزيع القدرة وهبوط الجهد والتحكم في القدرة غير الفعالة.",
-                "IEEE 3002.7",
+                "معيار IEEE 3002.2 لدراسات سريان الأحمال وتوزيع القدرة وهبوط الجهد والتحكم في القدرة غير الفعالة.",
+                "IEEE 3002.2",
             ),
             (
                 "doc_ieee80",

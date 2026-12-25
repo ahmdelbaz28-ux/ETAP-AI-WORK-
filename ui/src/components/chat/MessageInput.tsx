@@ -38,7 +38,7 @@ import {
 } from "../../lib/power-file";
 
 const ENGINEERING_COMMANDS = [
-  { cmd: "/flow F-07", label: "/flow <feeder>", desc: "Run Newton-Raphson Load Flow (IEEE 3002.7)" },
+  { cmd: "/flow F-07", label: "/flow <feeder>", desc: "Run Newton-Raphson Load Flow (IEEE 3002.2)" },
   { cmd: "/fault Bus-1", label: "/fault <bus>", desc: "Calculate 3-Phase short-circuit fault (IEC 60909)" },
   { cmd: "/arc-flash SWG-01", label: "/arc-flash <bus>", desc: "Run IEEE 1584 Arc Flash Incident Energy & PPE assessment" },
   { cmd: "/coordination Relay-51", label: "/coordination <relay>", desc: "Verify relay time-current curve coordination (IEC 60255)" },

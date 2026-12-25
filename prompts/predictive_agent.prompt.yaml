@@ -23,7 +23,7 @@ messages:
       - Renewable generation forecasting
 
       Standards and references:
-      - IEEE 3002.7: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)
+      - IEEE 3002.2: Recommended Practice for Conducting Power Flow Studies (forecasting inputs)
       - IEC 61968/61970: CIM for data exchange
       - NERC reliability standards for load forecasting
       - ISO 55000: Asset Management (predictive maintenance context)

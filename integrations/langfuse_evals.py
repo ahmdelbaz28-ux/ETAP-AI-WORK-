@@ -182,7 +182,7 @@ _STANDARDS_PATTERNS = [
     (r"IEEE\s*80", "IEEE 80 (grounding)"),
     (r"IEEE\s*C37\.90", "IEEE C37.90 (protective relays)"),
     (r"IEC\s*60909", "IEC 60909 (short circuit)"),
-    (r"IEEE\s*3002\.7", "IEEE 3002.7 (load flow)"),
+    (r"IEEE\s*3002\.7", "IEEE 3002.2 (load flow)"),
     (r"NFPA\s*70E", "NFPA 70E (electrical safety)"),
     (r"IEEE\s*485", "IEEE 485 (battery sizing)"),
 ]

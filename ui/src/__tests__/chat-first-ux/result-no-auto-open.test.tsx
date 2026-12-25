@@ -5,7 +5,7 @@ import { useChatStore } from "../../store/chatStore";
 const mockRequest = vi.fn().mockResolvedValue({
   result_id: "res-inline-1",
   tool: "load_flow",
-  summary: { study_type: "load_flow", standard: "IEEE 3002.7", converged: true },
+  summary: { study_type: "load_flow", standard: "IEEE 3002.2", converged: true },
 });
 
 vi.mock("react-i18next", async (importOriginal) => {
@@ -64,7 +64,7 @@ describe("UX-05: result_ready renders inline ResultCard without auto-opening Res
         payload: {
           result_id: "res-inline-1",
           tool: "load_flow",
-          summary: { study_type: "load_flow", standard: "IEEE 3002.7", converged: true },
+          summary: { study_type: "load_flow", standard: "IEEE 3002.2", converged: true },
         },
       });
     });

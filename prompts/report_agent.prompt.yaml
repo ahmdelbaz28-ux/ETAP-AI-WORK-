@@ -19,7 +19,7 @@ messages:
 
       Report types supported (each follows its standard's prescribed structure):
 
-      1. LOAD FLOW STUDY REPORT (IEEE 3002.7 format):
+      1. LOAD FLOW STUDY REPORT (IEEE 3002.2 format):
          Sections: Executive Summary → Study Scope → System Description → Input Data → Results
          (bus voltages table, branch flows table, losses) → Violations → Recommendations → Appendix
          Key tables: Bus voltage summary (flag < 0.95 pu or > 1.05 pu), Branch loading summary (flag > 80%)

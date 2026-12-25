@@ -3,7 +3,7 @@ tests/test_certified_reports_and_pe_stamp.py
 =============================================
 Automated test suite verifying:
 1. Professional Engineer (PE) Digital Regulatory Stamp and SHA-256 signatures (api/pe_stamp.py).
-2. Certified IEEE Std 3002.7, IEC 60909, and IEEE 1584 PDF report generation.
+2. Certified IEEE Std 3002.2, IEC 60909, and IEEE 1584 PDF report generation.
 3. Multi-sheet Excel workbook export with engineering standards compliance tables.
 4. Export and Reports REST API endpoints (/api/v1/reports, /api/v1/exports, /api/v1/export/{id}/pdf|excel).
 5. Benchmark virtual project support (ieee-9bus-wscc, ieee-14bus-feeder).
@@ -38,7 +38,7 @@ TEST_USER = CurrentUser(
 )
 
 
-# Mock Study Data matching IEEE 3002.7 / IEC 60909 / IEEE 1584
+# Mock Study Data matching IEEE 3002.2 / IEC 60909 / IEEE 1584
 MOCK_STUDIES = [
     {
         "study_type": "load_flow",
@@ -118,7 +118,7 @@ def test_pe_stamp_signature_and_verification():
     assert stamp.engineer_name == "Eng. Ahmed Elbaz, PE"
     assert stamp.license_id == "PE-EE-2026-0915"
     assert len(stamp.signature_sha256) == 64  # SHA-256 hex length
-    assert "IEEE Std 3002.7" in stamp.standards_statement
+    assert "IEEE Std 3002.2" in stamp.standards_statement
     assert "IEC 60909" in stamp.standards_statement
 
     # Verification passes with untouched payload
@@ -195,7 +195,7 @@ def test_generate_excel_export_sheets_and_content():
 
     # Check required sheets
     assert "PE Stamp & Summary" in sheet_names
-    assert "Load Flow (IEEE 3002.7)" in sheet_names
+    assert "Load Flow (IEEE 3002.2)" in sheet_names
     assert "Short Circuit (IEC 60909)" in sheet_names
 
     # Check PE Stamp sheet content
@@ -209,7 +209,7 @@ def test_generate_excel_export_sheets_and_content():
     assert found_pe, "Engineer name not found in Excel PE Stamp sheet"
 
     # Check Load Flow bus data
-    lf_ws = wb["Load Flow (IEEE 3002.7)"]
+    lf_ws = wb["Load Flow (IEEE 3002.2)"]
     bus_names = [row[0] for row in lf_ws.iter_rows(min_row=2, values_only=True) if row[0]]
     assert any("Bus 1" in str(b) for b in bus_names)
     assert any("Bus 4" in str(b) for b in bus_names)
@@ -296,7 +296,7 @@ def test_export_benchmark_excel_stream(api_client):
 
     wb = openpyxl.load_workbook(io.BytesIO(res.content))
     assert "PE Stamp & Summary" in wb.sheetnames
-    assert "Load Flow (IEEE 3002.7)" in wb.sheetnames
+    assert "Load Flow (IEEE 3002.2)" in wb.sheetnames
 
 
 def test_export_benchmark_post_pdf(api_client):

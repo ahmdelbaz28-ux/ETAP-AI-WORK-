@@ -568,7 +568,7 @@ async def rag_query(request: Request):
                         "IEC 60909",
                         "IEEE 519-2022",
                         "IEC 60255",
-                        "IEEE 3002.7",
+                        "IEEE 3002.7-2018 (motor starting)",
                         "IEEE 399",
                         "IEEE 80",
                     ],

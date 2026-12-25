@@ -424,7 +424,7 @@ def main() -> int:
     chat_chunks = []
     chunk_timestamps = []
     engineering_question = (
-        "Explain the theoretical and computational differences between IEEE 3002.7 Newton-Raphson "
+        "Explain the theoretical and computational differences between IEEE 3002.2 Newton-Raphson "
         "load flow and IEC 60909 short circuit calculations, including sequence network formulation, "
         "voltage c-factor scaling, and equipment thermal withstand verification."
     )

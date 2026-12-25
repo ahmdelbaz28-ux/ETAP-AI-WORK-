@@ -57,7 +57,7 @@ class SldTranslator:
         study_data: dict[str, Any],
         project_name: str = "AhmedETAP Substation",
         client_name: str = "Industrial Utility",
-        solver_type: str = "Newton-Raphson (IEEE 3002.7)",
+        solver_type: str = "Newton-Raphson (IEEE 3002.2)",
         designed_by: str = "AhmedETAP Engineer",
     ) -> SLDExportRequest:
         """Translate study results dictionary into structured SLD export request."""

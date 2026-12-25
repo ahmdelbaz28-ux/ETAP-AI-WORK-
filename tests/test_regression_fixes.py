@@ -283,7 +283,7 @@ class TestSupportedStandardsConsistency:
     def test_supported_standards_contains_expected_entries(self):
         from api.shared_handlers import SUPPORTED_STANDARDS
 
-        expected = {"IEEE 3002.7", "IEC 60909", "IEEE 1584", "IEC 60255", "IEEE 519"}
+        expected = {"IEEE 3002.2", "IEC 60909", "IEEE 1584", "IEC 60255", "IEEE 519"}
         actual = set(SUPPORTED_STANDARDS)
         missing = expected - actual
         assert not missing, f"Missing standards: {missing}"

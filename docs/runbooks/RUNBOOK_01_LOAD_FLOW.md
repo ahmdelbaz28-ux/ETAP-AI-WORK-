@@ -1,6 +1,6 @@
-# RUNBOOK 01 — Load Flow Study (IEEE 3002.7)
+# RUNBOOK 01 — Load Flow Study (IEEE 3002.2)
 
-**Standard:** IEEE Std 3002.7 (Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems)
+**Standard:** IEEE Std 3002.2 (Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems)
 **Engine:** Newton-Raphson Solver (`load_flow/load_flow.py`) via `LoadFlowAgent`
 
 ---

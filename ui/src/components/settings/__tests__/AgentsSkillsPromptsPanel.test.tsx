@@ -37,7 +37,7 @@ const FAKE_AGENT = {
   id: "load-flow-agent",
   name: "Load Flow Analysis Agent",
   description: "Performs AC load flow analysis using Newton-Raphson.",
-  standard: "IEEE 3002.7",
+  standard: "IEEE 3002.2",
   status: "active",
   capabilities: ["load_flow", "voltage_profile"],
   model: "gpt-5.5",
@@ -208,7 +208,7 @@ describe("AgentsSkillsPromptsPanel — agents", () => {
     expect(
       screen.getByTestId("agent-status-load-flow-agent").textContent,
     ).toBe("active");
-    expect(screen.getByText(/IEEE 3002.7/)).toBeTruthy();
+    expect(screen.getByText(/IEEE 3002.2/)).toBeTruthy();
   });
 
   it("fetches and shows agent detail from GET /agents/{id} on selection", async () => {

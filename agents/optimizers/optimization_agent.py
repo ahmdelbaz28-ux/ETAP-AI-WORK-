@@ -36,7 +36,7 @@ class OptimizationAgent(BaseAgent):
 
     def __init__(self) -> None:
         super().__init__("OptimizationAgent")
-        self.standards = ["IEEE 1547", "IEEE 519", "IEC 60255", "IEEE 3002.7"]
+        self.standards = ["IEEE 1547", "IEEE 519", "IEC 60255", "IEEE 3002.2"]
 
     @property
     def name(self) -> str:

@@ -37,7 +37,7 @@
 | :--- | :--- | :--- | :--- |
 | **IEEE 1584-2018** | دراسات الوميض القوسي وحساب الطاقة الحادثة | `fault_analysis/arc_flash_engine.py` | `tests/test_arcflash_1584_st_cases.py` (حالات قياسية معتمدة) |
 | **IEC 60909** | حساب تيارات القصر المتماثلة وغير المتماثلة | `fault_analysis/fault.py` | `tests/test_fault_analysis_iec60909.py` |
-| **IEEE 3002.7** | دراسات سريان الأحمال الصناعية (نيوتن-رافسون) | `load_flow/load_flow.py` | `tests/test_load_flow_deep.py` (شبكات IEEE القياسية) |
+| **IEEE 3002.2** | دراسات سريان الأحمال الصناعية (نيوتن-رافسون) | `load_flow/load_flow.py` | `tests/test_load_flow_deep.py` (شبكات IEEE القياسية) |
 | **IEEE 3002** | ضوابط الجهد والسعات الحرارية للمغذيات | `engine/optimizers/placement_pso.py` | `tests/test_standards_compliance_audit.py` |
 | **IEC 60255** | تنسيق منحنيات الوقاية المرحلية (TCC) | `coordination/coordination.py` | `tests/test_protection_coordination.py` |
 | **IEEE 519** | دراسة التوافقيات ونسب التشوه التوافقي (THD/TDD) | `fault_analysis/harmonic_analysis.py` | `tests/test_harmonic_analysis_ieee519.py` |

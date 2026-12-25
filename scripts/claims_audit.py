@@ -3,7 +3,7 @@
 scripts/claims_audit.py — Engineering Claims and Standards Test Audit.
 
 Audits engineering standards cited in codebase docstrings and comments
-(e.g., IEEE 1584, IEC 60909, IEEE 3002.7, IEC 60255, IEEE 519, IEEE 399,
+(e.g., IEEE 1584, IEC 60909, IEEE 3002.2, IEC 60255, IEEE 519, IEEE 399,
 NFPA 70E, ANSI Z535, IEEE 80, IEEE 1547, IEC 62933, IEC 60364, IEEE 141, IEEE 242)
 against empirical execution evidence in engineering_capabilities_matrix.json.
 
@@ -63,18 +63,18 @@ NUMERICAL_BENCHMARKS: Dict[str, Dict[str, Any]] = {
         "benchmark_file": "tests/test_overall_release_acceptance.py",
         "description": "IEEE 9-bus WSCC benchmark power flow (Newton-Raphson)",
         "expected_category": "REFERENCE_BENCHMARK_MATCH",
-        "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+        "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
         "units": "pu",
         "tolerance": "<= 2.0%",
         "tolerance_pct": 2.0,
         "max_error_pct": 2.0,
     },
-    "IEEE 3002.7": {
+    "IEEE 3002.2": {
         "capability_id": "load_flow",
         "benchmark_file": "tests/test_overall_release_acceptance.py",
-        "description": "IEEE 3002.7-2018 Newton-Raphson load flow benchmark",
+        "description": "IEEE 3002.2-2018 Newton-Raphson load flow benchmark",
         "expected_category": "REFERENCE_BENCHMARK_MATCH",
-        "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+        "expected_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
         "units": "pu",
         "tolerance": "<= 2.0%",
         "tolerance_pct": 2.0,

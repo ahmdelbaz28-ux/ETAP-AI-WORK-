@@ -28,7 +28,7 @@ class TitleBlockMetadata(BaseModel):
     project_name: str = Field(default="AhmedETAP Electrical Network", description="Project or substation name")
     client_name: str = Field(default="Industrial Utility", description="Client or facility name")
     study_run_id: str = Field(..., description="Unique ID of the verified electrical study (Load Flow / Short Circuit)")
-    solver_type: str = Field(default="Newton-Raphson (IEEE 3002.7)", description="Mathematical solver used for study")
+    solver_type: str = Field(default="Newton-Raphson (IEEE 3002.2)", description="Mathematical solver used for study")
     designed_by: str = Field(default="AhmedETAP Engineer", description="Engineer who generated the study")
     approved_by: str = Field(default="Platform Lead", description="Approving authority or lead")
     revision: str = Field(default="Rev 1.0", description="Revision tag")

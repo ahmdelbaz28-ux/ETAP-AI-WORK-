@@ -184,7 +184,7 @@ def test_shared_context_default_glossary_loaded():
 def test_shared_context_default_standards_loaded():
     """Default standards list is pre-populated."""
     ctx = SharedContext()
-    assert "IEEE 3002.7" in ctx.standards
+    assert "IEEE 3002.2" in ctx.standards
     assert "IEC 60909" in ctx.standards
     assert "IEEE 1584" in ctx.standards
 

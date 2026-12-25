@@ -35,7 +35,7 @@ DEFAULT_LICENSE_ID = "PE-EE-2026-0915"
 DEFAULT_JURISDICTION = "Egypt & North America (NCEES Model Law)"
 DEFAULT_ROLE = "Principal Power Systems Engineer"
 DEFAULT_STANDARDS_STATEMENT = (
-    "Calculations executed in strict conformance with IEEE Std 3002.7, "
+    "Calculations executed in strict conformance with IEEE Std 3002.2, "
     "IEC 60909:2016, IEEE 1584-2018, and NFPA 70E standards."
 )
 

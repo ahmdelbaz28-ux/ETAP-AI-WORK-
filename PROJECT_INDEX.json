@@ -13055,7 +13055,7 @@
               "name": "calculate_ieee_30bus_opf_benchmark",
               "line": 1009,
               "async": false,
-              "docstring": "Execute canonical IEEE 30-bus OPF benchmark (DC-OPF and AC-OPF).\n\nPublished Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 3002.7.\nEvaluates:\n1. DC-OPF merit-order economic dispatch with linear cost objective.\n2. AC-OPF economic dispatch with quadratic cost objective and reactive power balance."
+              "docstring": "Execute canonical IEEE 30-bus OPF benchmark (DC-OPF and AC-OPF).\n\nPublished Reference: Alsac & Stott (1974) / Lee, Park, Ortiz (1985) / IEEE 3002.2.\nEvaluates:\n1. DC-OPF merit-order economic dispatch with linear cost objective.\n2. AC-OPF economic dispatch with quadratic cost objective and reactive power balance."
             },
             {
               "name": "calculate_ieee_399_motor_starting_benchmark",

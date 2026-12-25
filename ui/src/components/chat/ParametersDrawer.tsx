@@ -327,7 +327,7 @@ export function ParametersDrawer({ open, onClose, projectId: propProjectId }: Pa
           {/* Title Block Reference Note */}
           <div className="p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] font-mono">
             <div className="text-[var(--text-tertiary)] font-semibold mb-1">COMPLIANCE SPECIFICATION:</div>
-            <div>STANDARD: IEEE 3002.7 (Industrial Power Systems Load Flow)</div>
+            <div>STANDARD: IEEE 3002.2 (Industrial Power Systems Load Flow)</div>
             <div>FORMULATION: Full Newton-Raphson with Polar Coordinates</div>
           </div>
         </div>

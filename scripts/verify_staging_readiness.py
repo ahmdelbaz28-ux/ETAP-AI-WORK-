@@ -308,7 +308,7 @@ def run_readiness_drill(client: ReadinessClient) -> bool:
             "user_input": "verify_staging_readiness_drill",
             "project_data": {"ref": "staging_smoke_2026"},
             "computed": "task-drill-001",
-            "standard": "IEEE 3002.7",
+            "standard": "IEEE 3002.2",
         },
     }
     study_headers = client.get_auth_headers(include_csrf=True)

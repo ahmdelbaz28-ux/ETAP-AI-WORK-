@@ -120,7 +120,7 @@ To protect validated mathematical models and avoid introducing regressions into 
 
 | File Path | Rationale for Preservation |
 |:---|:---|
-| `load_flow/load_flow.py` | Numerical Newton-Raphson & Fast-Decoupled solver core per IEEE 3002.7. Pure mathematical library; must remain free of HTTP or orchestrator scaffolding. |
+| `load_flow/load_flow.py` | Numerical Newton-Raphson & Fast-Decoupled solver core per IEEE 3002.2. Pure mathematical library; must remain free of HTTP or orchestrator scaffolding. |
 | `fault_analysis/fault.py` | IEC 60909 symmetrical and asymmetrical fault current calculation engine. Validated physics library; kept pure. |
 | `load_flow/optimal_power_flow.py` | SciPy/SLSQP economic dispatch optimization solver. Mathematical core; kept intact. |
 | `etap_integration/etap_com.py` | Windows COM automation interface for physical ETAP installations. Low-level driver; abstraction and fail-closed logic were placed in `etap_provider.py`. |
@@ -267,12 +267,12 @@ A comprehensive codebase audit was conducted to identify and eliminate direct by
 
 | Capability Name | Canonical ID | Executor Kind | Provider Policy | API Reachable | AI Reachable | Validation | Authorization | Approval | Tenant Isolation | Idempotency | Audit | Result Contract | Production Status | Evidence |
 |:---|:---|:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---|
-| Load Flow Analysis | `load_flow` | `native` | `internal_python` | Yes | Yes | IEEE 3002.7 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION** | `test_run_study_behavioral_equivalence.py`, `test_study_reachability_gate.py` |
+| Load Flow Analysis | `load_flow` | `native` | `internal_python` | Yes | Yes | IEEE 3002.2 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION** | `test_run_study_behavioral_equivalence.py`, `test_study_reachability_gate.py` |
 | Short Circuit Analysis | `short_circuit` | `native` | `internal_python` | Yes | Yes | IEC 60909 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION** | `test_run_study_behavioral_equivalence.py`, `test_study_reachability_gate.py` |
 | Arc Flash Hazard | `arc_flash` | `native` | `internal_python` | Yes | Yes | IEEE 1584 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION** | `test_run_study_behavioral_equivalence.py`, `test_run_study_registry.py` |
 | Protection Coordination | `protection_coordination` | `native` | `internal_python` | Yes | Yes | IEC 60255 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION** | `test_run_study_behavioral_equivalence.py`, `test_run_study_registry.py` |
 | Harmonic Analysis | `harmonic_analysis` | `agent` | `internal_python` | Yes | Yes | IEEE 519 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/harmonic_analysis_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
-| Optimal Power Flow | `optimal_power_flow` | `agent` | `internal_python` | Yes | Yes | IEEE 3002.7 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/optimal_power_flow_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
+| Optimal Power Flow | `optimal_power_flow` | `agent` | `internal_python` | Yes | Yes | IEEE 3002.2 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/optimal_power_flow_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
 | Motor Starting | `motor_starting` | `agent` | `internal_python` | Yes | Yes | IEEE 399 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/motor_starting_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
 | Transient Stability | `transient_stability` | `agent` | `internal_python` | Yes | Yes | IEEE 399 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/transient_stability_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
 | Cable Sizing | `cable_sizing` | `agent` | `internal_python` | Yes | Yes | IEC 60364 | Engineer | Standard | Yes | Yes | Yes | `StudyResult` | **PRODUCTION (Beta 100%)** | `docs/validation/cable_sizing_validation.md` (Beta 100% Rollout, 2026-10-12, SHA feeb2e7a0) |
@@ -415,7 +415,7 @@ All relevant test suites were executed with JWT authentication configured. The e
     ```
     *Result:* **8 passed** (Verifies fail-closed gate rejection, parameter validation, positive execution, and IEEE 519-2022 superposition).
 
-14. **Optimal Power Flow Gated Pilot Suite (IEEE 3002.7 / IEEE 30-bus):**
+14. **Optimal Power Flow Gated Pilot Suite (IEEE 3002.2 / IEEE 30-bus):**
     ```powershell
     pytest tests/test_optimal_power_flow_acceptance.py tests/test_opf_correctness.py -v
     ```
@@ -469,7 +469,7 @@ PRODUCTION GATE: PASS — READY FOR CANONICAL PRODUCTION DEPLOYMENT
 ### Supporting Evidence & Rationale:
 
 1. **Deterministic Scientific Solver Validation:**
-   - All core numerical studies (Load Flow per IEEE 3002.7, Short Circuit per IEC 60909, Arc Flash per IEEE 1584, Protection Coordination per IEC 60255) and 13 agent-routed analytical studies are 100% operational and validated against published benchmarks.
+   - All core numerical studies (Load Flow per IEEE 3002.2, Short Circuit per IEC 60909, Arc Flash per IEEE 1584, Protection Coordination per IEC 60255) and 13 agent-routed analytical studies are 100% operational and validated against published benchmarks.
    - Independent verification via `scripts/run_ieee_benchmarks.py` passed 4/4 numerical benchmarks in 0.84s (`scientific_validation_report.json`).
    - Scenario validation test harness passed 27/27 physical scenarios (`harmonic_analysis`, `optimal_power_flow`, `motor_starting`, `transient_stability`, `cable_sizing`, `earth_grid`).
    - Dedicated validation documentation established in `docs/validation/` across all 8 major power system study disciplines.
@@ -491,7 +491,7 @@ The following capability promotions have been certified against deterministic sc
 | Study | Lifecycle Status | Benchmark Evidence | Max Error % | Benchmark SHA | Date | Reviewer | Promotion Verdict |
 |---|---|---|---|---|---|---|---|
 | `harmonic_analysis` | `PRODUCTION` | IEEE 519-2022 (3 Published Networks: IEEE 13-bus feeder, 4-bus industrial ASD plant, 480V commercial SMPS facility in `engine/benchmarks/ieee_cases.py`) | 0.003% | `7f90ced0c` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |
-| `optimal_power_flow` | `PRODUCTION` | IEEE 3002.7 / Alsac-Stott (1974) IEEE 30-Bus (DC-OPF & AC-OPF dual solver in `engine/benchmarks/ieee_cases.py`) | 0.0001% | `00583f6f3` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |
+| `optimal_power_flow` | `PRODUCTION` | IEEE 3002.2 / Alsac-Stott (1974) IEEE 30-Bus (DC-OPF & AC-OPF dual solver in `engine/benchmarks/ieee_cases.py`) | 0.0001% | `00583f6f3` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |
 | `motor_starting` | `PRODUCTION` | IEEE 399-1997 Ch 9 & 10 (DOL & Star-Delta RK4 dynamic simulation in `engine/benchmarks/ieee_cases.py`) | 0.781% | `91ffc1e4b` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |
 | `transient_stability` | `PRODUCTION` | IEEE 399-1997 Ch 8 / Anderson & Fouad (SMIB EAC & 3-Machine RK4 in `engine/benchmarks/ieee_cases.py`) | 0.0025% | `adee85aa9` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |
 | `cable_sizing` | `PRODUCTION` | IEC 60364-5-52:2009 / IEC 60949:1988 (3 Real Feeder Loads: 50kW motor, 120kW MDB, 25kW Al HVAC in `engine/benchmarks/ieee_cases.py`) | 0.000% | `50314b58c` | 2026-10-11 | Eng. Ahmed Elbaz / Platform Core Team | **GO — CERTIFIED PRODUCTION** |

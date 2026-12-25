@@ -318,7 +318,7 @@ Magic Help is an interactive inspector that lets you click on ANY element in the
     content: {
       en: `**Available Study Types:**
 
-1. **Load Flow** — Newton-Raphson power flow analysis (IEEE 3002.7)
+1. **Load Flow** — Newton-Raphson power flow analysis (IEEE 3002.2)
 2. **Short Circuit** — IEC 60909 fault current calculation
 3. **Arc Flash** — IEEE 1584-2018 incident energy analysis
 4. **Harmonic Analysis** — IEEE 519-2022 distortion study
@@ -345,7 +345,7 @@ Magic Help is an interactive inspector that lets you click on ANY element in the
 - Use the projects page to organize studies by project`,
       ar: `**أنواع الدراسات المتاحة:**
 
-1. **تدفق الحمل** — تحليل تدفق القدرة بطريقة نيوتن-رافسون (IEEE 3002.7)
+1. **تدفق الحمل** — تحليل تدفق القدرة بطريقة نيوتن-رافسون (IEEE 3002.2)
 2. **الدائرة القصيرة** — حساب تيار العطل IEC 60909
 3. **شرارة القوس** — تحليل طاقة الحادث IEEE 1584-2018
 4. **تحليل التوافقيات** — دراسة التشوه IEEE 519-2022
@@ -380,8 +380,8 @@ Magic Help is an interactive inspector that lets you click on ANY element in the
     category: "engineering",
     title: { en: "Load Flow Study", ar: "دراسة تدفق الحمل" },
     description: {
-      en: "Newton-Raphson power flow analysis per IEEE 3002.7",
-      ar: "تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.7",
+      en: "Newton-Raphson power flow analysis per IEEE 3002.2",
+      ar: "تحليل تدفق القدرة بطريقة نيوتن-رافسون حسب IEEE 3002.2",
     },
     content: {
       en: `**What it does:**

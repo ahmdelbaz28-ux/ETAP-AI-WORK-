@@ -128,7 +128,7 @@ tests\test_m6_integration_acceptance.py ................................ [ 91%]
 
 ## 5. Engineering Standards & Industrial Criteria Enforced
 
-- **IEEE 3002.7**: Load flow analysis, convergence tolerances, and line rating enforcement.
+- **IEEE 3002.2**: Load flow analysis, convergence tolerances, and line rating enforcement.
 - **IEC 60909**: Calculation of short-circuit currents and initial symmetrical fault powers.
 - **IEEE 1584-2018**: Arc-flash hazard distance, electrode configuration, and incident energy boundaries.
 - **IEC 60255 / IEEE C37.90**: Relay operating curves and minimum grading margin ($t_{margin} \ge 0.20\,\text{s}$).

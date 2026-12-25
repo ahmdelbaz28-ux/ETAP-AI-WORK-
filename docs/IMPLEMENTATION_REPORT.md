@@ -301,7 +301,7 @@ The GIS integration layer connects to ArcGIS and QGIS data sources through a pro
 | 5 | ProtectionCoordinationAgent | IEC 60255 | Phase 2 | `agents/orchestrator.py` |
 | 6 | ETAPExecutionAgent | Windows COM Automation | Phase 2 | `agents/orchestrator.py` |
 | 7 | ValidationAgent | Multi-standard validation | Phase 2 | `agents/orchestrator.py` |
-| 8 | ReportGenerationAgent | IEEE 3002.7 | Phase 2 | `agents/orchestrator.py` |
+| 8 | ReportGenerationAgent | IEEE 3002.2 | Phase 2 | `agents/orchestrator.py` |
 | 9 | StabilityAgent | IEEE 399 | Phase 4 | `agents/stability_agent.py` |
 | 10 | CableSizingAgent | IEC 60364, IEC 60287 | Phase 4 | `agents/cable_sizing_agent.py` |
 | 11 | EarthGridAgent | IEEE 80 | Phase 4 | `agents/earth_grid_agent.py` |

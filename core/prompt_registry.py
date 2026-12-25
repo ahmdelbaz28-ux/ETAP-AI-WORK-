@@ -74,7 +74,7 @@ class PromptRegistry:
 
     DEFAULT_PROMPTS = {
         "load_flow_agent": (
-            "You are the Load Flow Specialist for AhmedETAP. You perform Newton-Raphson power flow analysis per IEEE 3002.7.",
+            "You are the Load Flow Specialist for AhmedETAP. You perform Newton-Raphson power flow analysis per IEEE 3002.2.",
             DEFAULT_USER_TEMPLATE,
         ),
         "short_circuit_agent": (

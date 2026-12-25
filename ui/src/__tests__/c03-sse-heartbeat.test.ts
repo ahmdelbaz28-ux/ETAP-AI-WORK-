@@ -12,7 +12,7 @@ describe("C-03 SSE heartbeat keepalive tolerance", () => {
       start(controller) {
         controller.enqueue(encoder.encode(": ping\n\n"));
         controller.enqueue(encoder.encode("event: token\n: ping\n\ndata: {\"delta\":\"IEEE \"}\n\n"));
-        controller.enqueue(encoder.encode(": ping\n\nevent: token\ndata: {\"delta\":\"3002.7\"}\n\n"));
+        controller.enqueue(encoder.encode(": ping\n\nevent: token\ndata: {\"delta\":\"3002.2\"}\n\n"));
         controller.enqueue(encoder.encode("event: done\ndata: {\"provider\":\"mock\",\"assertion_passed\":true}\n\n"));
         controller.close();
       },
@@ -46,7 +46,7 @@ describe("C-03 SSE heartbeat keepalive tolerance", () => {
       chunks.push(delta);
     }
 
-    expect(chunks.join("")).toBe("IEEE 3002.7");
+    expect(chunks.join("")).toBe("IEEE 3002.2");
     expect(donePayload?.assertion_passed).toBe(true);
     // In production mode timeout is 45s (> 15s backend heartbeat); in Vitest test mode it is 15000ms.
     expect(CHAT_STREAM_TIMEOUT_MS).toBeGreaterThanOrEqual(15000);

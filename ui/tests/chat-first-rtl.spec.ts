@@ -46,7 +46,7 @@ const SAMPLE_RESULT_PAYLOAD = {
   status: "completed",
   summary: {
     study_type: "load_flow",
-    standard: "IEEE 3002.7",
+    standard: "IEEE 3002.2",
     converged: true,
     total_load_mw: 42.5,
     total_losses_mw: 1.12,
@@ -988,7 +988,7 @@ test.describe("UX-10 & UX-08: Typography >= 12px, Touch Targets >= 44x44 & Chart
     await page.getByTestId(`open-result-${SAMPLE_RESULT_PAYLOAD.result_id}`).click({ timeout: 10_000 });
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    expect(await dialog.textContent()).toContain("IEEE 3002.7");
+    expect(await dialog.textContent()).toContain("IEEE 3002.2");
     expect(await dialog.textContent()).not.toContain("IEC 60909 / IEEE 1584");
 
     await dialog.getByTestId("tab-charts").click();

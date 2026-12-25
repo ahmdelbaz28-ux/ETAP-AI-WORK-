@@ -102,7 +102,7 @@ IEEE 1547            | 27       | 3        | [PASS] VERIFIED
 IEEE 1584            | 86       | 22       | [PASS] VERIFIED
 IEEE 242             | 9        | 1        | [PASS] VERIFIED
 IEEE 3002            | 1        | 1        | [PASS] VERIFIED
-IEEE 3002.7          | 4        | 11       | [PASS] VERIFIED
+IEEE 3002.2          | 4        | 11       | [PASS] VERIFIED
 IEEE 399             | 20       | 2        | [PASS] VERIFIED
 IEEE 519             | 33       | 5        | [PASS] VERIFIED
 IEEE 80              | 23       | 3        | [PASS] VERIFIED

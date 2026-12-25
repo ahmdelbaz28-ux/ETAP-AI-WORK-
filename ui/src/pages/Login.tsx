@@ -335,7 +335,7 @@ export default function Login() {
 
           {/* Standards Badges */}
           <div className="flex flex-wrap gap-2 pt-1">
-            {["IEEE 3002.7", "IEC 60909", "IEEE 1584", "IEC 60255", "IEEE 519"].map((s, i) => (
+            {["IEEE 3002.2", "IEC 60909", "IEEE 1584", "IEC 60255", "IEEE 519"].map((s, i) => (
               <motion.span
                 key={s}
                 initial={{ opacity: 0, scale: 0.95 }}

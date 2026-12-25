@@ -40,7 +40,7 @@ def _build_valid_matrix_fixture(
                     "units": "pu",
                     "solver_state": "converged",
                     "validation_category": "REFERENCE_BENCHMARK_MATCH",
-                    "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.7)",
+                    "numerical_reference": "IEEE 9-bus WSCC Benchmark Voltages (Anderson & Fouad / IEEE 3002.2)",
                     "expected_tolerance": "<= 2.0%",
                     "measured_deviation": "1.363%",
                     "validation_result": "PASS",
@@ -223,7 +223,7 @@ def test_claims_audit_passes_when_all_execution_records_valid():
     assert summary.stale_or_mismatched_sha_count == 0
     assert summary.untested_claims_count == 0
 
-    assert summary.numerical_benchmarks_verified_count == 3  # IEEE 3002, IEEE 3002.7, IEC 60909
+    assert summary.numerical_benchmarks_verified_count == 3  # IEEE 3002, IEEE 3002.2, IEC 60909
     assert summary.physical_invariants_verified_count == 8   # IEEE 80, 519, 399, 1547, 1584, IEC 60255, 60364, 62933
     assert summary.textual_references_present_count >= 4    # NFPA 70E, ANSI Z535, IEEE 141, IEEE 242
 

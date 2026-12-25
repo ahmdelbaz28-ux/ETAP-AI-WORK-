@@ -390,7 +390,7 @@ test.describe("Real Customer Journey (Staging Acceptance)", () => {
     ).toBe(true);
 
     // Validate bus voltages against case-specific engineering operating limits
-    // Documented benchmark fixture (IEEE 9-bus WSCC / IEEE 3002.7) defines [0.95, 1.05] pu operating bounds
+    // Documented benchmark fixture (IEEE 9-bus WSCC / IEEE 3002.2) defines [0.95, 1.05] pu operating bounds
     const defaultBenchmarkMinPu = 0.95;
     const defaultBenchmarkMaxPu = 1.05;
     const busVoltages = lfData.bus_voltages || lfData.buses || {};

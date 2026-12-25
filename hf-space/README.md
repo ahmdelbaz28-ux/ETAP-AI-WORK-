@@ -630,7 +630,7 @@ Yes. The native Python solvers work independently. ETAP COM integration is optio
 <details>
 <summary><strong>What standards are supported?</strong></summary>
 
-IEEE 3002.7, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, NFPA 70E.
+IEEE 3002.2, IEC 60909, IEEE 1584-2018, IEEE 519-2022, IEC 60255, IEEE 399, IEEE 80, IEC 60364, NFPA 70E.
 
 </details>
 

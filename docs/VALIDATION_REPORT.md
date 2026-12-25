@@ -41,7 +41,7 @@ All benchmarks are executed via automated testing suites and verified against pu
 
 | Benchmark System | Standard / Reference | Target Metric | Measured Value | Benchmark Ref | Max Error (%) | Tolerance Limit | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **IEEE 9-Bus WSCC** | IEEE 3002.7 / Anderson & Fouad | Voltage Profile (p.u.) | Bus 5: 0.9956<br>Bus 9: 1.0324 | Bus 5: 0.9960<br>Bus 9: 1.0320 | **0.04%** | $\pm 0.05\%$ (Std: $0.8\%$) | **PASS** |
+| **IEEE 9-Bus WSCC** | IEEE 3002.2 / Anderson & Fouad | Voltage Profile (p.u.) | Bus 5: 0.9956<br>Bus 9: 1.0324 | Bus 5: 0.9960<br>Bus 9: 1.0320 | **0.04%** | $\pm 0.05\%$ (Std: $0.8\%$) | **PASS** |
 | **IEEE 14-Bus Feeder** | IEEE PES Archive | Iterative Convergence | 5 Iterations | 5 Iterations | **< 0.5%** | $\pm 0.5\%$ | **PASS** |
 | **IEC 60909 Symmetrical Fault** | IEC 60909-0:2016 | $I_k''$ Fault Current (13.8 kV) | $17.4288\text{ kA}$ | $17.4288\text{ kA}$ | **0.0002%** | $\pm 0.01\%$ | **PASS** |
 | **IEEE 1584 Arc Flash** | IEEE 1584-2018 | Incident Energy & Arc Boundary | $E = 0.4723\text{ cal/cm}^2$<br>AFB: $240.1\text{ mm}$ | ST Cases 1–7 (Annex D) | $I_{arc} \le 5\%$, $E \le 15\%$ | Current $\pm 5\%$, Energy $\pm 15\%$ | **PASS** |

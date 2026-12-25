@@ -108,8 +108,8 @@ function getDeterministicFollowUps(studyType?: string): DeterministicFollowUp[] 
       },
       {
         label: "تحقق من سعة المحولات وهبوط الجهد",
-        prompt: "تحقق من نسبة تحميل المحولات وهبوط الجهد المسموح به وفق IEEE 3002.7",
-        tag: "IEEE 3002.7",
+        prompt: "تحقق من نسبة تحميل المحولات وهبوط الجهد المسموح به وفق IEEE 3002.2",
+        tag: "IEEE 3002.2",
       },
     ];
   }
@@ -550,10 +550,10 @@ export function MessageList({ messages, className }: MessageListProps) {
       {
         id: "load-flow",
         title: "شغل دراسة سريان الأحمال (Load Flow)",
-        subtitle: "تحليل سريان القدرة ومستويات الجهد وفق IEEE 3002.7",
-        prompt: "شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.7",
+        subtitle: "تحليل سريان القدرة ومستويات الجهد وفق IEEE 3002.2",
+        prompt: "شغل دراسة سريان الأحمال (Load Flow) على الشبكة الحالية وفقاً لمعيار IEEE 3002.2",
         icon: Zap,
-        tag: "IEEE 3002.7",
+        tag: "IEEE 3002.2",
         color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
       },
       {

@@ -92,7 +92,7 @@ export const GENERATED_VOICE_COMMANDS: readonly GeneratedVoiceCommandSpec[] = [
   {
     "type": "LOAD_FLOW",
     "commandText": "/flow",
-    "description": "Run Newton-Raphson Load Flow (IEEE 3002.7)",
+    "description": "Run Newton-Raphson Load Flow (IEEE 3002.2)",
     "priority": 20,
     "safetyOverride": false,
     "phrases": [

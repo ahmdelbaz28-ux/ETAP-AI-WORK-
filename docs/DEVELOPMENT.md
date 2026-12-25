@@ -141,7 +141,7 @@ def calculate_bus_voltage_drop(
     """
     Calculate voltage drop percentage for a power system bus per IEEE 141.
 
-    Safety Note: This function implements IEEE 141 / IEEE 3002.7 standards
+    Safety Note: This function implements IEEE 141 / IEEE 3002.2 standards
     for bus voltage regulations (±5% limits). Conservative assumptions
     are made when data is ambiguous to ensure grid safety.
 

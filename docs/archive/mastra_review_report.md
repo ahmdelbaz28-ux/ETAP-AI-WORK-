@@ -304,7 +304,7 @@ Below is a detailed architecture overview of the 11 Mastra TypeScript agents:
 | **ETAP Engineer** | Generic power-system study assistant | General | `etapEngineerAgent` | `'etap-engineer-agent'` | `run_python` |
 | **ETAP Expert** | Specialized ETAP module expert | `skills/etap-expert` | `etapExpertAgent` | `'etap-expert-agent'` | `run_python` |
 | **Goal Planner** | Breaks user objectives into tasks | General | `goalPlannerAgent` | `'goal-planner-agent'` | None |
-| **Load Flow** | Voltage drop & power loss calculations | IEEE 3002.7 | `loadFlowAgent` | `'load-flow-agent'` | `run_python` |
+| **Load Flow** | Voltage drop & power loss calculations | IEEE 3002.2 | `loadFlowAgent` | `'load-flow-agent'` | `run_python` |
 | **Motor Starting** | Inrush current & voltage dip analysis | IEEE 399 | `motorStartingAgent` | `'motorstarting-agent'` | `run_python` |
 | **Power Coordinator** | Router agent coordinating sub-agents | Routing | `powerSystemCoordinatorAgent` | `'power-system-coordinator-agent'` | Sub-agents |
 | **Protection** | Relay coordination & selectivity analysis | IEC 60255 | `protectionAgent` | `'protection-agent'` | `run_python` |
