@@ -1,6 +1,6 @@
 {
   "tool": "protocol/r5_live_wing_b_suite.py",
-  "date_utc": "2026-12-25T09:20:06Z",
+  "date_utc": "2026-12-25T09:25:34Z",
   "key_fingerprints": {
     "prod_key_sha256_16": "5c42b8f3fe298f36",
     "staging_key_sha256_16": "878af170136cc8b6"
@@ -9,13 +9,13 @@
     "prod": {
       "health_status": 200,
       "version_status": 200,
-      "commit_sha": "0ac63dafb099cd891db6e974b317dbd5365dc44b",
+      "commit_sha": "22d14bd4f12e1cba3c16a2d65ed88b1c5bd9519a",
       "commit_sha_matches_expected": true
     },
     "staging": {
       "health_status": 200,
       "version_status": 200,
-      "commit_sha": "0ac63dafb099cd891db6e974b317dbd5365dc44b",
+      "commit_sha": "22d14bd4f12e1cba3c16a2d65ed88b1c5bd9519a",
       "commit_sha_matches_expected": true
     }
   },
@@ -104,36 +104,36 @@
         "case_id": "M-1",
         "name": "wingb:motor_starting/M-1",
         "live_value": {
-          "live": 808.29
+          "live": 858.09
         },
-        "verdict": "FAIL",
-        "deviation_pct": 5.80324,
+        "verdict": "PASS",
+        "deviation_pct": 0.000369,
         "note": "documented finding F-MS-1 (engine NEMA lower-bound convention)",
-        "live_response_sha256": "843feb1b3ce02d4d184f3cb58cbba867ed104979030964896477dc327c914c68"
+        "live_response_sha256": "d61c8a5d1904f04af1ff93b0b9bc78de063021ecc362841fb76146bd33346333"
       },
       {
         "suite": "motor_starting",
         "case_id": "M-4",
         "name": "wingb:motor_starting/M-4",
         "live_value": {
-          "live": 0.9999
+          "live": 0.999996
         },
         "verdict": "DEFERRED",
-        "deviation_pct": 7.88039,
+        "deviation_pct": 7.890747,
         "note": "documented contract gap: F-MS-4 API voltage_dip branch derives motor_mva=hp*0.746/1000 and ignores explicit motor_rated_mva; engine-level frozen evidence holds the numeric verdict",
-        "live_response_sha256": "fa2eb5e3afcc26a9be56b04907eb8b5f2303d797b1b6d8229d4baaa2e0f3cfe8"
+        "live_response_sha256": "832df4ee2cf07f4c1c5af6c586f0dc57d04b9792e9a47822bf801f44cd86c3e1"
       },
       {
         "suite": "transient_stability",
         "case_id": "S-1",
         "name": "wingb:transient_stability/S-1",
         "live_value": {
-          "live": 0.20114866824099809
+          "live": 0.2844671746797057
         },
-        "verdict": "FAIL",
-        "deviation_pct": 29.289322,
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
         "note": "",
-        "live_response_sha256": "af1d39ca1829fd1d33d37afb35d8d8ac63c338a88c862f957ccac28e52bde6e2"
+        "live_response_sha256": "825eefcb30ad6a5708e8207c830dd83b7180a16bcebaa6b2083f6a8f62be74d7"
       },
       {
         "suite": "transient_stability",
@@ -203,24 +203,24 @@
         "case_id": "EG-1",
         "name": "wingb:earth_grid/EG-1",
         "live_value": {
-          "live": 164.29484639513194
+          "live": 188.6560892205709
         },
-        "verdict": "FAIL",
-        "deviation_pct": 12.913043,
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
         "note": "",
-        "live_response_sha256": "dc9aa1f6e2b7b35357570b07a24cb79c4e17ce9cb2bb1873963d17fce8c1d005"
+        "live_response_sha256": "59f57634a379dc08f660d704aaac94e0e3891740983b435907744552ac9ce617"
       },
       {
         "suite": "earth_grid",
         "case_id": "EG-2",
         "name": "wingb:earth_grid/EG-2",
         "live_value": {
-          "live": 222.36457658651477
+          "live": 255.3362586864623
         },
-        "verdict": "FAIL",
-        "deviation_pct": 12.913043,
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
         "note": "",
-        "live_response_sha256": "ff34b09da250f6fb1098e9992fe5d62dff46695e40d13b48636e8c991347e383"
+        "live_response_sha256": "d784ba9cf8547de0b5534d0774672ae31c88bbc764c2dcd5f6d59b0ac95077c4"
       },
       {
         "suite": "earth_grid",
@@ -228,12 +228,12 @@
         "name": "wingb:earth_grid/EG-5",
         "live_value": {
           "touch_safe": false,
-          "step_safe": false
+          "step_safe": true
         },
-        "verdict": "FAIL",
+        "verdict": "PASS",
         "deviation_pct": null,
         "note": "IEEE 80 safety verification vs frozen expectations",
-        "live_response_sha256": "df5b40c6f1719a1d4c7e48c32bf96fabb34ac335095f47231af231470901905a"
+        "live_response_sha256": "a7cf9a9a4c45aa40152a48753b4d37b94d54edcba34241c762c30703a04a0cab"
       },
       {
         "suite": "renewable_integration",
@@ -264,12 +264,12 @@
         "case_id": "R-3",
         "name": "wingb:renewable_integration/R-3",
         "live_value": {
-          "live": true
+          "http_status": 500
         },
-        "verdict": "FAIL",
+        "verdict": "DEFERRED",
         "deviation_pct": null,
-        "note": "",
-        "live_response_sha256": "f7fd97b3c7f1b7012fbc11437f2022c3c673f55bc68afb674d7154032fcb6f79"
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
       },
       {
         "suite": "renewable_integration",
@@ -313,12 +313,12 @@
         "case_id": "B-1",
         "name": "wingb:battery_storage/B-1",
         "live_value": {
-          "live": 3333.333333333333
+          "live": 1000.0
         },
-        "verdict": "FAIL",
-        "deviation_pct": 233.333333,
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
         "note": "documented finding F-BS-1",
-        "live_response_sha256": "b9a373d8d20f4a2b24ea0b928937589ef51e4ac75bd379994b8e95b5ad88e46e"
+        "live_response_sha256": "1f3b43f8680a685dd31ef0acc568fb3066da853ddb70ae4d67a55c3bd058351c"
       },
       {
         "suite": "etap_expert",
@@ -400,9 +400,9 @@
       }
     ],
     "verdict_counts": {
-      "PASS": 12,
-      "FAIL": 8,
-      "DEFERRED": 6
+      "PASS": 18,
+      "DEFERRED": 7,
+      "FAIL": 1
     },
     "g11_audits": [
       {
@@ -484,12 +484,6 @@
         "pass": true
       },
       {
-        "label": "wingb:renewable_integration/R-3",
-        "occurrences_3002_7": 0,
-        "motor_starting_context": false,
-        "pass": true
-      },
-      {
         "label": "wingb:renewable_integration/R-6",
         "occurrences_3002_7": 0,
         "motor_starting_context": false,
@@ -555,98 +549,63 @@
         "suite": "etap_expert",
         "case_id": "X-6",
         "finding": "F-EE-1 templated KB response"
-      },
-      {
-        "suite": "motor_starting",
-        "case_id": "M-1",
-        "finding": "F-MS-1 NEMA convention non-conservative (engine 5.6 vs published 5.945 kVA/hp)"
-      },
-      {
-        "suite": "transient_stability",
-        "case_id": "S-1",
-        "finding": "F-TS-1 closed-form vs own RK4 sqrt(2) inconsistency"
-      },
-      {
-        "suite": "earth_grid",
-        "case_id": "EG-1",
-        "finding": "F-EG-2 engine tolerable formula vs published (1000 + 1.5*Cs*rho_s/ts)"
-      },
-      {
-        "suite": "earth_grid",
-        "case_id": "EG-2",
-        "finding": "F-EG-2 engine tolerable formula vs published (1000 + 1.5*Cs*rho_s/ts)"
-      },
-      {
-        "suite": "earth_grid",
-        "case_id": "EG-5",
-        "finding": "F-EG-2 step limit flips under engine formula"
-      },
-      {
-        "suite": "renewable_integration",
-        "case_id": "R-3",
-        "finding": "F-RN-1 Cat II continuous frequency range wider than IEEE 1547-2018"
-      },
-      {
-        "suite": "battery_storage",
-        "case_id": "B-1",
-        "finding": "F-BS-1 discharge-duration ignored + profile-energy amplification (n_days distortion)"
       }
     ]
   },
   "wing_d_latency": {
     "battery_storage": {
       "n": 1,
-      "p50_ms": 1401.0,
-      "p95_ms": 1401.0,
-      "max_ms": 1401.0
+      "p50_ms": 1429.0,
+      "p95_ms": 1429.0,
+      "max_ms": 1429.0
     },
     "cable_sizing": {
       "n": 3,
-      "p50_ms": 1413.0,
-      "p95_ms": 1424.0,
-      "max_ms": 1424.0
+      "p50_ms": 1366.0,
+      "p95_ms": 1408.0,
+      "max_ms": 1408.0
     },
     "earth_grid": {
       "n": 3,
-      "p50_ms": 1390.0,
-      "p95_ms": 1414.0,
-      "max_ms": 1414.0
+      "p50_ms": 1392.0,
+      "p95_ms": 1415.0,
+      "max_ms": 1415.0
     },
     "etap_expert": {
       "n": 6,
-      "p50_ms": 1388.0,
-      "p95_ms": 1424.0,
-      "max_ms": 1424.0
+      "p50_ms": 1399.0,
+      "p95_ms": 1416.0,
+      "max_ms": 1416.0
     },
     "harmonic_analysis": {
       "n": 3,
-      "p50_ms": 1404.0,
-      "p95_ms": 1405.0,
-      "max_ms": 1405.0
+      "p50_ms": 1371.0,
+      "p95_ms": 1711.0,
+      "max_ms": 1711.0
     },
     "motor_starting": {
       "n": 2,
       "p50_ms": 1366.0,
-      "p95_ms": 1413.0,
-      "max_ms": 1413.0
+      "p95_ms": 1417.0,
+      "max_ms": 1417.0
     },
     "optimal_power_flow": {
       "n": 1,
-      "p50_ms": 1371.0,
-      "p95_ms": 1371.0,
-      "max_ms": 1371.0
+      "p50_ms": 1386.0,
+      "p95_ms": 1386.0,
+      "max_ms": 1386.0
     },
     "renewable_integration": {
       "n": 6,
-      "p50_ms": 672.0,
-      "p95_ms": 1394.0,
-      "max_ms": 1394.0
+      "p50_ms": 647.0,
+      "p95_ms": 1428.0,
+      "max_ms": 1428.0
     },
     "transient_stability": {
       "n": 4,
-      "p50_ms": 1387.0,
-      "p95_ms": 1756.0,
-      "max_ms": 1756.0
+      "p50_ms": 1400.0,
+      "p95_ms": 1745.0,
+      "max_ms": 1745.0
     }
   },
   "g12_external_live_coverage": {

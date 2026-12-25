@@ -48,7 +48,7 @@ EVID.mkdir(parents=True, exist_ok=True)
 
 PROD_URL = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
 STAG_URL = "https://bazahmedux-ahmedetap.hf.space"
-EXPECTED_SHA = "0ac63dafb099cd891db6e974b317dbd5365dc44b"
+EXPECTED_SHA = "22d14bd4f12e1cba3c16a2d65ed88b1c5bd9519a"
 
 KEY_PROD = os.environ.get("ENG_KEY_PROD", "")
 KEY_STAG = os.environ.get("ENG_KEY_STAGING", "")

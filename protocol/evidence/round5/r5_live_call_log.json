@@ -6,7 +6,7 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1426,
+      "latency_ms": 1383,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "response_sha256": "c3ce98026c6738d077e2982ed85b369590bcdd3dead52257bddce8afbaa6c90e"
     },
@@ -16,9 +16,9 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/version",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 643,
+      "latency_ms": 662,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "response_sha256": "1f6682ead8fbad02dab9b2ec4dd156364d089c54130796ca92540dee82ff6534"
+      "response_sha256": "12c2668186799808536c1503c16da1ed6ee4479396c48ef6040265908a99a58e"
     },
     {
       "label": "preflight:healthz:staging",
@@ -26,7 +26,7 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/healthz",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1387,
+      "latency_ms": 1386,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "response_sha256": "e1c95273b095ae142331b0b4fba6858336f21b0df95242b7bfa0156848409386"
     },
@@ -36,9 +36,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/version",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 638,
+      "latency_ms": 630,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "response_sha256": "cbdefdf4858174736a83e60b60eed1e59d96983cb32bbd4cbb497c9783fa1c14"
+      "response_sha256": "da73cf0850af531aeb43b3e5d4c0b5137486b6331ffc09bedf60c866a0ebc7e6"
     },
     {
       "label": "g2:no_key_prod",
@@ -46,7 +46,7 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 668,
+      "latency_ms": 638,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -56,7 +56,7 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 655,
+      "latency_ms": 667,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -66,7 +66,7 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 666,
+      "latency_ms": 643,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -76,7 +76,7 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 638,
+      "latency_ms": 617,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -86,7 +86,7 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 632,
+      "latency_ms": 629,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -96,7 +96,7 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 401,
-      "latency_ms": 673,
+      "latency_ms": 625,
       "request_sha256": "fad371c35213127bcd6f280aa6763fbfdfd2113506e80c19b6a9283abcc96943",
       "response_sha256": "c8df498c24d2ed627dc684c5f0f4587af359969860cd11d6983aa02073e0f3cf"
     },
@@ -106,7 +106,7 @@
       "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/types",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 612,
+      "latency_ms": 626,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "response_sha256": "71ed339a744d0fa75defa935eb007724280978459f79787aa891dc76a25abdbe"
     },
@@ -116,7 +116,7 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/types",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 633,
+      "latency_ms": 628,
       "request_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "response_sha256": "71ed339a744d0fa75defa935eb007724280978459f79787aa891dc76a25abdbe"
     },
@@ -126,9 +126,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 422,
-      "latency_ms": 660,
+      "latency_ms": 654,
       "request_sha256": "725a1e894f6b4e752e35fdfb4b89fdfa55fc132b633788dce4129d48a7629034",
-      "response_sha256": "4f7dd7cda0934631e89340e3f00189e4eae945b89cd024f7f0cee9729762bcc9"
+      "response_sha256": "f6c239935a9e408361eb3d909de337a1c56a4b1a481093683453db68ed4f541f"
     },
     {
       "label": "wingb:harmonic_analysis/H-LIN:I",
@@ -136,9 +136,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1405,
+      "latency_ms": 1711,
       "request_sha256": "cb366ee1a9c7dc71701553aa277173ab0ac2eefdba822ad8483cd243921d507b",
-      "response_sha256": "0a8fde8baa984b010b52170d1b5426cda067e873d889885e166b0b977d46e1f5"
+      "response_sha256": "b725b43326040e870987043c354576e6c82b7638f55e1c0a704b9e0db2de6606"
     },
     {
       "label": "wingb:harmonic_analysis/H-LIN:2I",
@@ -146,9 +146,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1404,
+      "latency_ms": 1371,
       "request_sha256": "ce7bb4941cab024f98380c674fb8faf2c1ab8c1c1abb39bde1b41b92cb7f1639",
-      "response_sha256": "38d2f01c2b795fa7b7e16e41b66203ce45f40e00f52e8a8793722f3c82ebeba9"
+      "response_sha256": "ea9f5f5811ae0408eb13759804f5ca4d21b6c242fac8c272bd276ba834db3865"
     },
     {
       "label": "wingb:optimal_power_flow/O-1",
@@ -156,9 +156,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1371,
+      "latency_ms": 1386,
       "request_sha256": "fb770e2d0ee9e5c41355d24691962a1ba452577b41fc94342e79bdffd632d093",
-      "response_sha256": "aadc2acbd4b0a0c8dd1f7eef7279d77317c17ca42ca66a5469449313a61e4d44"
+      "response_sha256": "b649a48e0de3900dce7339a89187f90b725edc7278ea07d893c5b90df0e9e20a"
     },
     {
       "label": "wingb:motor_starting/M-1",
@@ -166,9 +166,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1413,
+      "latency_ms": 1417,
       "request_sha256": "fe83d50256860406b464481a6e61da8e6a44eeb1b5e437502ba628053ded8b79",
-      "response_sha256": "a600a597aee34f90006d187769832af0ff78a6828ede562af8b4da831b96b5d3"
+      "response_sha256": "2e65c16dc8c38f862b1461270506021dddc27a23d79db6524c664611311dbc9b"
     },
     {
       "label": "wingb:motor_starting/M-4",
@@ -178,7 +178,7 @@
       "status": 200,
       "latency_ms": 1366,
       "request_sha256": "6c5a9d8be856a12eeb1c55dc0e88f2329c3df0f9408b63df0c6aa22655895da6",
-      "response_sha256": "d8a8f86d65bafe5e2ac5d602562bd5761b503dcfde287b6cd45c1dc5cd81c3ea"
+      "response_sha256": "73686dec04f7fc0c6c4e7977989676a3c721e2a521b6805fb0ce5ac34bf1dce0"
     },
     {
       "label": "wingb:transient_stability/S-1",
@@ -186,9 +186,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1387,
+      "latency_ms": 1400,
       "request_sha256": "558ee74f5b52dbe86d29613cbb586afa6a19b520fd09fb96d1710bcb1645314d",
-      "response_sha256": "342bf8a13bfcaa094afb455ff421dd41c8e3f853773bb8b8d3897538cc723df0"
+      "response_sha256": "98996448cef8c36d8b42d149e65e12ce42bf9949c53b9abec6045ae3778c13a9"
     },
     {
       "label": "wingb:transient_stability/S-2",
@@ -196,9 +196,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1756,
+      "latency_ms": 1745,
       "request_sha256": "6468de5c71fe870deb784238e9b8b9befe637d8e5fb4b968ff9adf758848c3b6",
-      "response_sha256": "8e1711801d774cf7beac8efb5f2909f8d304b1a05acb590926421fd2680ab741"
+      "response_sha256": "516717f33927e1ce4850255eccf28e3f3fbbbaa8ae23f3f08330e0169a067435"
     },
     {
       "label": "wingb:transient_stability/S-3",
@@ -206,9 +206,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 655,
+      "latency_ms": 646,
       "request_sha256": "302ea01b2764e2bcca0f5323004039caf033ff8d6930dd4160ac16dde46b1226",
-      "response_sha256": "86040b2d30dcfa5fbb3b8161852facf6cb5ba67366d91d8734523c0181e16bc8"
+      "response_sha256": "50f428b435e59473c6ddb73c5a4948a858b978f3f3c3e5e375543a1562509455"
     },
     {
       "label": "wingb:transient_stability/S-4",
@@ -216,9 +216,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 658,
+      "latency_ms": 612,
       "request_sha256": "d3ef72317c5134cc19f35b9140fe3c5f894104af269de084b6a0a072591ed8ea",
-      "response_sha256": "392af430d57980317f1c637c6a4cacecbd70667926510d25aea29c32f6e3a84b"
+      "response_sha256": "8684ed1cca51551d135ed59c4a74eda17f8b9c3e63f0a30ce00cc2dbc04a1b9b"
     },
     {
       "label": "wingb:cable_sizing/C-1",
@@ -226,9 +226,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1413,
+      "latency_ms": 1408,
       "request_sha256": "60878fdbc27614fb3ba5ab9d854d7bdea752a7df71086304f7fa30972cf845de",
-      "response_sha256": "485448352a1ddf7b6e69a6b2f33b09af3db76c2c69210d652fc2db18560f6c36"
+      "response_sha256": "13057e17d9cae45db6fbd7e67f66476c39024d670e5db2dc047d0cfc7e989ad5"
     },
     {
       "label": "wingb:cable_sizing/C-3",
@@ -236,9 +236,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1424,
+      "latency_ms": 1366,
       "request_sha256": "660516e1c6d95072292a9caa69e506ef692508298b83cc3e30b997911188cb15",
-      "response_sha256": "d12489f4b88977d70713b241f26e64a14fea117c41232dcf915b32b9fc4990b4"
+      "response_sha256": "b97b5116876f29f0ce95630439ed6acc8a96261429b90a67c7b7681d60e87f5a"
     },
     {
       "label": "wingb:cable_sizing/C-3:150mm2",
@@ -246,9 +246,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 663,
+      "latency_ms": 647,
       "request_sha256": "76f0cddd71e834c929713f4659551e2a5f46153f45176de900e43fa932f07926",
-      "response_sha256": "edc0fe16138e39f6abf64c8de778cd90f2c21a53b8d17b390cf7faedb5c02d98"
+      "response_sha256": "592d85b684fb2d05ee38c81cf4011dc8ef012267f1004c6d3f70e03602a48d0c"
     },
     {
       "label": "wingb:earth_grid/EG-1",
@@ -256,9 +256,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1414,
+      "latency_ms": 1392,
       "request_sha256": "2e881f6e9d7a4f85dae3d6bee32a41db78219d220c0aa4b5c0d432aadd57bea4",
-      "response_sha256": "61d99c227708dba5cb7d56d00cf420f893bd416db9dd0650070489bf671d83db"
+      "response_sha256": "38be1d75f450a62023c36964ec0874b556d8b8dbea6b182648b712dfa5fff2b3"
     },
     {
       "label": "wingb:earth_grid/EG-2",
@@ -266,9 +266,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1383,
+      "latency_ms": 1375,
       "request_sha256": "26b7e206e2811a936d05b10e9ca87ae5c44d869accdc86d7db9486335f969ede",
-      "response_sha256": "60acb88024bb20cad3c53dd244dea6945cb6f9045bf15ab177248e5acd26e0f9"
+      "response_sha256": "adc1da2b0874a776c7b264d29bd2fe26674b80d5802c909789c77480a6bc653d"
     },
     {
       "label": "wingb:earth_grid/EG-5",
@@ -276,9 +276,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1390,
+      "latency_ms": 1415,
       "request_sha256": "1506411d4d39faa8383b574182c722dedbba3fe17009c50beace63600e7d6679",
-      "response_sha256": "ee8dea9e96ca8797e75538a56b405f409ea655f78b9185a77f20217c74c54651"
+      "response_sha256": "f621aaa1c596a6ce68c6d8294337f43b720cfc676cfce090bbd84cf75b5866a9"
     },
     {
       "label": "wingb:renewable_integration/R-1",
@@ -286,9 +286,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1394,
+      "latency_ms": 1366,
       "request_sha256": "6c374d7c57cfb17b000f5972cdb8ab83c8407d5da8e193314eadc25d938cde22",
-      "response_sha256": "c2e84d9c6980f8c948e6f042f47a3ec77bd3f5546470cea64d6bffd06f4252d4"
+      "response_sha256": "c3c83aed3625ba915d7520441bc156a5c60dddc6b36df46a70214a684f668a7d"
     },
     {
       "label": "wingb:renewable_integration/R-2",
@@ -296,19 +296,19 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 667,
+      "latency_ms": 643,
       "request_sha256": "df05e77e0d2b9f5f2d471c9ab63acb7283eea5e4791ab2da82157f65a1b2d0fd",
-      "response_sha256": "6f59c7294164440cdfc705858f6eba6ea56b70ad6369f413d366fcf717532f17"
+      "response_sha256": "345bb9717f293df92c4d9d9f1ea60e2addd25cd56d607434a7ef43949c05fb5c"
     },
     {
       "label": "wingb:renewable_integration/R-3",
       "method": "POST",
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
-      "status": 200,
-      "latency_ms": 1359,
+      "status": 500,
+      "latency_ms": 669,
       "request_sha256": "aa8be1a3619d39f00b352bc1587869f9df061e52dc133282ddcb23b6acbbef20",
-      "response_sha256": "ed3f615614d10cea9da139efff06b01a2855896fa36e97b21f8f97ef84063b4e"
+      "response_sha256": "9f3e78fa231046cd6ab8efa50ebc8ce150a197d7dfbf3635aa4c239a0a695c42"
     },
     {
       "label": "wingb:renewable_integration/R-4",
@@ -316,9 +316,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 646,
+      "latency_ms": 647,
       "request_sha256": "90c5cefa2bb15369489085105fb03a1d8d4dfefbd3db1dd20d1a203c391c5afe",
-      "response_sha256": "48651250ed5b6d98eab880b3543542214c39781c41e61114c4d2dfbe60fe50c3"
+      "response_sha256": "d6995323873eb6bcae44af667f387fee9ec2298a1fd0fcd22fe2cd1f2aa8b384"
     },
     {
       "label": "wingb:renewable_integration/R-5",
@@ -326,9 +326,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 500,
-      "latency_ms": 672,
+      "latency_ms": 646,
       "request_sha256": "60e8c3a7cd8e9efecf3e071ed64d9d56746942becebbf0f0f05914e04c52cef4",
-      "response_sha256": "49f704aa87401f0b83cc501d93b93947846c58b990da9e6b7a9ec8e74f9f0ec2"
+      "response_sha256": "28d0e48baeceba16e5fcffd8493cb2c5a83f453f6b8dbafd8ca6bbb117b2c69e"
     },
     {
       "label": "wingb:renewable_integration/R-6",
@@ -336,9 +336,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1381,
+      "latency_ms": 1428,
       "request_sha256": "2feccf66c079a6e4c9cfcee4c918e7fdb018cb4c978fe0125e5c3543b7ec36ed",
-      "response_sha256": "71b618a36329ff8b92c15cc5c4408596b58147925c2aeead5e0421f12b309d84"
+      "response_sha256": "dd6cb106b10df638edf9dbb52b4679e260d693f63f789e48531d20732c67ab84"
     },
     {
       "label": "wingb:battery_storage/B-1",
@@ -346,9 +346,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1401,
+      "latency_ms": 1429,
       "request_sha256": "9ecb8b308cfa14c4802e015a2c8fa66d58e059103554e809f1b3e8e4caeb327d",
-      "response_sha256": "4c980ab5cecff0bf3c9c5b6af371b83756c806ed1dfb8a07a1ef664672cef614"
+      "response_sha256": "e75c9b84a72415f19b6affe46d9432b3af6bdd5de45f95917c5dc08ecf41a062"
     },
     {
       "label": "wingb:etap_expert/X-1",
@@ -356,9 +356,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1379,
+      "latency_ms": 1403,
       "request_sha256": "f07a87d667a70827af8bbc0cd6734fc9485cac75bf05c722bceb02e3ffe81a2f",
-      "response_sha256": "2b6bd927395ff2268f77a0ada3f99df6573e3d3655e43d08b8e6225ca77d1e22"
+      "response_sha256": "2119f6c27c384eb57201001d0b407db7f1c63609cddb94cef1c486430ab79d2d"
     },
     {
       "label": "wingb:etap_expert/X-2",
@@ -366,9 +366,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1385,
+      "latency_ms": 1413,
       "request_sha256": "39a299ab962406a20930afa30968f58671bd55fccc24559cd4707c78fd72495a",
-      "response_sha256": "9dab3fdb84681e69ce713a92c957728bd12a9616a665fbb2bf9da2c95cc8c63f"
+      "response_sha256": "1b767d7303eda8f20e1f8aec7780a4ab786e34f3adb4fb5668e6879459d86f85"
     },
     {
       "label": "wingb:etap_expert/X-3",
@@ -376,9 +376,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1393,
+      "latency_ms": 1381,
       "request_sha256": "a46e56757d4ba850a5aa470f697785bc6c5848b6766ff65b726a472f6bfe0f23",
-      "response_sha256": "b55a7672d5cca530b20f65f9e8f568d5d02d9f5b052070c7a6833ace09f997e7"
+      "response_sha256": "0b26163b808c7a8e4b7de0962172cf55c9f63bd1e044cb3cec97d63f738032bd"
     },
     {
       "label": "wingb:etap_expert/X-4",
@@ -386,9 +386,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1388,
+      "latency_ms": 1416,
       "request_sha256": "6e8125fc9df55fcd3eaeaf3d3ed5452bb83bed400879eed01cc394d128214447",
-      "response_sha256": "b6ad426bf39c97bc94811e38e5754ef4b14bec66062ccbad777d263d51439f50"
+      "response_sha256": "9d52f8db2eb827c99f6d883cd1a324f102909f580e4ac9208acc7a429635da16"
     },
     {
       "label": "wingb:etap_expert/X-5",
@@ -396,9 +396,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1424,
+      "latency_ms": 1398,
       "request_sha256": "19b1b7ca5a4c006fd88f53cf5db32331835e7c3c6c19f399e6bb7ef5bc68d792",
-      "response_sha256": "745d9a1fca14de5cde4a5afeba7ec1941147c63d078561fc7730d5cc051e9f47"
+      "response_sha256": "fe2897d8fc7aabcbb173a1c1a6af21fe37c9e451df5da5658952f6b4d07dc7f1"
     },
     {
       "label": "wingb:etap_expert/X-6",
@@ -406,9 +406,9 @@
       "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
       "attempt": 1,
       "status": 200,
-      "latency_ms": 1405,
+      "latency_ms": 1399,
       "request_sha256": "21d1cfcf9ddf10b5b5579489f276797060ca5e9b1865c203bcd14ac628d96173",
-      "response_sha256": "f9439dfee3f5dc549c6761611df5dab1b9509793596940935aa70eefb9b88cf0"
+      "response_sha256": "f49f40acbc74f8a6722c70c595502b7802459297e282ccff0c0cae91f7cf45c1"
     }
   ]
 }
