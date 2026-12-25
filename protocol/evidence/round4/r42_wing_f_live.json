@@ -1,0 +1,44 @@
+{
+  "landing": {
+    "prod": {
+      "status": 200,
+      "bytes": 3600,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": 200,
+          "bytes": 3600
+        }
+      ],
+      "no_3002_7": true,
+      "has_IEEE_3002_2": true,
+      "pass": true
+    },
+    "staging": {
+      "status": 200,
+      "bytes": 3601,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": 200,
+          "bytes": 3601
+        }
+      ],
+      "no_3002_7": true,
+      "has_IEEE_3002_2": true,
+      "pass": true
+    }
+  },
+  "agents": {
+    "status": 200,
+    "load_flow_cites_3002_2": true,
+    "no_3002_7_in_agents": true,
+    "pass": true
+  },
+  "response_citation_scan": {
+    "wing_a_cases_scanned": 17,
+    "note": "every measured response body is text-scanned for '3002.7'; any occurrence = gate failure",
+    "any_3002_7_in_measured_results": false
+  },
+  "verdict": "PASS"
+}

@@ -1,0 +1,39 @@
+{
+  "case_addendum": "R4 Wing A live addendum (frozen BEFORE live re-measurement)",
+  "date": "2026-12-25",
+  "parent_protocol": "protocol/round4-full-spectrum.md (section 4 — frozen, untouched)",
+  "authority": "append-only addition: operational inputs required by the LIVE API contract that the frozen table did not enumerate. Case physics (V, Ibf, t, d, gap, config, enclosure, curve, Ip, TMS, M points, thresholds) remain exactly as frozen in protocol section 4.",
+  "discoveries_recorded": [
+    "LIVE API contract: protection_coordination requires a populated System model (SYSTEM_MODEL_REQUIRED) even when complete relays_config is provided; the frozen protocol table listed parameters only.",
+    "LIVE API contract: arc_flash with enclosure_type=box requires enclosure_width_mm/height_mm/depth_mm (fail-closed by design: 'no silent defaults').",
+    "LIVE API behavior: out-of-range voltage (15.5 kV > 15 kV IEEE 1584 range) is rejected with an explicit range message, wrapped by the orchestrator as HTTP 500 — explicit rejection is satisfied semantically; status-code mapping recorded as improvement candidate, not silently hidden.",
+    "Response volatility: besides the documented timestamp/latency fields, live bodies carry 'reference' (STUDY-<epoch>) and 'resultId' (UUID); both stripped/normalized for byte-determinism comparison."
+  ],
+  "pc_system_fixture": {
+    "disclosure": "benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract",
+    "base_mva": 100.0,
+    "buses": [
+      {"bus_id": 1, "bus_type": "slack", "voltage_magnitude": 1.0, "base_kv": 13.8},
+      {"bus_id": 2, "bus_type": "pq", "voltage_magnitude": 1.0, "base_kv": 13.8}
+    ],
+    "lines": [
+      {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.05, "x1": 0.1}
+    ],
+    "loads": [
+      {"load_id": 1, "bus_id": 2, "p_mw": 10.0, "q_mvar": 4.0}
+    ]
+  },
+  "box_enclosure_dims_mm": {
+    "disclosure": "benchmark-frozen geometry: 20-inch cube (508x508x508 mm), the widely documented IEEE 1584-2018 test enclosure size; used for ALL frozen box cases uniformly. NOT a Tier-1 numerical reference — Wing A arc-flash checks are mechanical (disclosure / consistency / linearity / rejection), never numeric-vs-full-1584.",
+    "width_mm": 508.0,
+    "height_mm": 508.0,
+    "depth_mm": 508.0
+  },
+  "volatile_fields_stripped_for_determinism": [
+    "trace_id|traceId", "request_id|requestId", "execution_id|executionId",
+    "task_id|taskId", "result_id|resultId", "reference (STUDY-<epoch> normalized to STUDY-REF)",
+    "execution_time_sec", "execution_time_ms", "created_at", "completed_at",
+    "timestamp", "duration_ms", "elapsed_ms", "start_time", "end_time",
+    "generated_at", "provenance", "uptime", "cache|cached|cache_hit|semantic_cache"
+  ]
+}

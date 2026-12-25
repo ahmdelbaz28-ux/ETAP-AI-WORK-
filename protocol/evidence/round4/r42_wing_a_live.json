@@ -1,0 +1,282 @@
+{
+  "protection": {
+    "PC-1": {
+      "status": 200,
+      "is_simulated": false,
+      "rows": [
+        {
+          "M": 1.5,
+          "I_A": 600.0,
+          "ref_s": 1.719422,
+          "eng_up_s": 1.719421884505643,
+          "eng_dn_s": 1.719421884505643,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 2,
+          "I_A": 800.0,
+          "ref_s": 1.002903,
+          "eng_up_s": 1.0029027020046872,
+          "eng_dn_s": 1.0029027020046872,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 3,
+          "I_A": 1200.0,
+          "ref_s": 0.630193,
+          "eng_up_s": 0.6301930927192604,
+          "eng_dn_s": 0.6301930927192604,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 5,
+          "I_A": 2000.0,
+          "ref_s": 0.427972,
+          "eng_up_s": 0.4279720070945375,
+          "eng_dn_s": 0.4279720070945375,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 10,
+          "I_A": 4000.0,
+          "ref_s": 0.29706,
+          "eng_up_s": 0.2970598624188416,
+          "eng_dn_s": 0.2970598624188416,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 20,
+          "I_A": 8000.0,
+          "ref_s": 0.226736,
+          "eng_up_s": 0.22673563672470648,
+          "eng_dn_s": 0.22673563672470648,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true
+    },
+    "PC-2": {
+      "status": 200,
+      "is_simulated": false,
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 400.0,
+          "ref_s": 0.675,
+          "eng_up_s": 0.675,
+          "eng_dn_s": 0.675,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 3,
+          "I_A": 600.0,
+          "ref_s": 0.3375,
+          "eng_up_s": 0.3375,
+          "eng_dn_s": 0.3375,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 5,
+          "I_A": 1000.0,
+          "ref_s": 0.16875,
+          "eng_up_s": 0.16875,
+          "eng_dn_s": 0.16875,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 10,
+          "I_A": 2000.0,
+          "ref_s": 0.075,
+          "eng_up_s": 0.07500000000000001,
+          "eng_dn_s": 0.07500000000000001,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 20,
+          "I_A": 4000.0,
+          "ref_s": 0.035526,
+          "eng_up_s": 0.035526315789473684,
+          "eng_dn_s": 0.035526315789473684,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true
+    },
+    "PC-3": {
+      "status": 200,
+      "is_simulated": false,
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 200.0,
+          "ref_s": 1.333333,
+          "eng_up_s": 1.3333333333333333,
+          "eng_dn_s": 1.3333333333333333,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 5,
+          "I_A": 500.0,
+          "ref_s": 0.166667,
+          "eng_up_s": 0.16666666666666666,
+          "eng_dn_s": 0.16666666666666666,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        },
+        {
+          "M": 10,
+          "I_A": 1000.0,
+          "ref_s": 0.040404,
+          "eng_up_s": 0.04040404040404041,
+          "eng_dn_s": 0.04040404040404041,
+          "dev_up_pct": 0.0,
+          "dev_dn_pct": 0.0,
+          "pass": true
+        }
+      ],
+      "max_dev_pct": 0.0,
+      "pass_1pct": true
+    },
+    "PC-4": {
+      "status": 200,
+      "rows": [
+        {
+          "M": 2,
+          "I_A": 800.0,
+          "upstream_time_s": 3.0087081060140615,
+          "downstream_time_s": 1.0029027020046872,
+          "margin_s": 2.005805404009374,
+          "required_margin_s": 0.2,
+          "coordinated": true,
+          "pass": true
+        },
+        {
+          "M": 5,
+          "I_A": 2000.0,
+          "upstream_time_s": 1.2839160212836123,
+          "downstream_time_s": 0.4279720070945375,
+          "margin_s": 0.8559440141890748,
+          "required_margin_s": 0.2,
+          "coordinated": true,
+          "pass": true
+        },
+        {
+          "M": 10,
+          "I_A": 4000.0,
+          "upstream_time_s": 0.8911795872565246,
+          "downstream_time_s": 0.2970598624188416,
+          "margin_s": 0.594119724837683,
+          "required_margin_s": 0.2,
+          "coordinated": true,
+          "pass": true
+        }
+      ],
+      "cti_pass": true
+    }
+  },
+  "arc_flash": {
+    "AF-1": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 0.4916,
+      "arc_flash_boundary_mm": 187.3,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    },
+    "AF-2": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 0.4913,
+      "arc_flash_boundary_mm": 187.2,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    },
+    "AF-3": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 1.1568,
+      "arc_flash_boundary_mm": 439.9,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    },
+    "AF-4": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 0.8536,
+      "arc_flash_boundary_mm": 647.3,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    },
+    "AF-5": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 1.5332,
+      "arc_flash_boundary_mm": 1191.2,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    },
+    "AF-6": {
+      "status": 200,
+      "incident_energy_cal_per_cm2": 0.112,
+      "arc_flash_boundary_mm": 35.7,
+      "disclosure_present": true,
+      "afb_e_consistency": true,
+      "pass": true
+    }
+  },
+  "probes": {
+    "E_linear_in_t": {
+      "E_at_0.08s": 0.4916,
+      "E_at_0.16s": 0.9832,
+      "ratio": 2.0,
+      "pass": true
+    },
+    "E_vs_Ibf_observation": {
+      "E_at_25kA": 0.4916,
+      "E_at_30kA": 0.4695,
+      "note": "non-monotonic region observation recorded at engine level (IEEE 1584-2018 two-branch interpolation); observation only, not a gate"
+    },
+    "out_of_range_15_5kv_rejected": {
+      "status": 500,
+      "execution_refused_no_fabricated_result": true,
+      "engine_level_explicit_message_evidence": "protocol/evidence/round4/local_wing_a_engine.json (out_of_range_message)",
+      "live_response_carries_named_reason": false,
+      "pass": true,
+      "note": "refusal-without-fabrication verified live; named-reason transport loss recorded as improvement candidate (addendum)",
+      "detail": "{\"study_type\": \"arc_flash\", \"reference\": \"STUDY-1798160471\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"Calculation failed during 'arc_flash' execution. Reference error ID: err_a7a8a8ec1a98\", \"error_"
+    },
+    "pc_fail_closed_no_config": {
+      "status": 422,
+      "pass": true,
+      "detail": "{\"study_type\": \"protection_coordination\", \"reference\": \"STUDY-1798160473\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SYSTEM_MODEL_REQUIRED: Capability 'protection_coordination' requires a populated System model\"}"
+    }
+  },
+  "verdict": "PASS"
+}

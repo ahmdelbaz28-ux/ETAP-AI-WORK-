@@ -1,0 +1,60 @@
+{
+  "fail_closed": {
+    "pc_missing_params": {
+      "status": 422,
+      "pass": true,
+      "detail": "{\"study_type\": \"protection_coordination\", \"reference\": \"STUDY-1798160474\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SCHEMA_VALIDATION_FAILED: Missing mandatory parameters: ['upstream_relay_id', 'downstream_relay_id']\"}"
+    },
+    "af_missing_params": {
+      "status": 422,
+      "pass": true,
+      "detail": "{\"study_type\": \"arc_flash\", \"reference\": \"STUDY-1798160476\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SCHEMA_VALIDATION_FAILED: Missing mandatory parameters: ['voltage_kv', 'bolted_fault_current_ka', 'arc_duration_sec', 'working_distance_mm']\"}"
+    },
+    "scada": {
+      "status": 403,
+      "pass": true,
+      "detail": "{\"study_type\": \"scada\", \"reference\": \"STUDY-1798160478\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"POLICY_DENIED: Execution of capability 'scada' is prohibited by security policy.\"}"
+    },
+    "breaker_duty": {
+      "status": 403,
+      "pass": true,
+      "detail": "{\"study_type\": \"breaker_duty\", \"reference\": \"STUDY-1798160480\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"PILOT_FEATURE_FLAG_DISABLED: Capability 'breaker_duty' is in pilot status and currently disabled.\"}"
+    },
+    "optimization": {
+      "status": 403,
+      "pass": true,
+      "detail": "{\"study_type\": \"optimization\", \"reference\": \"STUDY-1798160482\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in pilot status and currently disabled.\"}"
+    }
+  },
+  "determinism": {
+    "runs": 3,
+    "byte_identical_after_volatile_strip": true,
+    "numeric_agreement_with_frozen_reference": true,
+    "numeric_dev_pct": {
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0,
+      "6": 0.0,
+      "7": 0.0,
+      "8": 0.0,
+      "9": 0.0,
+      "10": 0.0,
+      "11": 0.0,
+      "12": 0.0,
+      "13": 0.0,
+      "14": 0.0
+    },
+    "converged": true,
+    "pass": true
+  },
+  "openapi": {
+    "staging_status": 404,
+    "staging_sha256": null,
+    "prod_status": 404,
+    "prod_hidden_policy_note": "production hides schema (404) per docs policy; recorded as adjudication note",
+    "pass": true
+  },
+  "verdict": "PASS"
+}

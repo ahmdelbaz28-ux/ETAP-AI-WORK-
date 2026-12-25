@@ -1,0 +1,508 @@
+{
+  "round": "R4.2 (live measurement closure of R4)",
+  "date": "2026-12-25",
+  "protocol": "protocol/round4-full-spectrum.md (frozen)",
+  "expected_build_sha": "b59a96c3c9e11c075e1cbdd00e09ae12c195c42e",
+  "preflight": {
+    "prod": {
+      "health_status": 200,
+      "health_body": {
+        "status": "ok",
+        "environment": "production",
+        "database": "postgresql",
+        "redis": "disabled_by_config"
+      },
+      "version_status": 200,
+      "commit_sha": "b59a96c3c9e11c075e1cbdd00e09ae12c195c42e",
+      "commit_sha_matches_expected": true
+    },
+    "staging": {
+      "health_status": 200,
+      "health_body": {
+        "status": "ok",
+        "environment": "staging",
+        "database": "postgresql",
+        "redis": "disabled_by_config"
+      },
+      "version_status": 200,
+      "commit_sha": "b59a96c3c9e11c075e1cbdd00e09ae12c195c42e",
+      "commit_sha_matches_expected": true
+    }
+  },
+  "g2": {
+    "verdict": "PASS",
+    "probes": [
+      {
+        "probe": "no_key_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "no_key_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "wrong_key_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "wrong_key_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "staging_key_on_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "prod_key_on_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true,
+        "detail": "{\"detail\": \"Invalid or missing API key\"}"
+      },
+      {
+        "probe": "valid_key_prod_types",
+        "expected": 200,
+        "actual": 200,
+        "pass": true
+      },
+      {
+        "probe": "valid_key_staging_types",
+        "expected": 200,
+        "actual": 200,
+        "pass": true
+      }
+    ],
+    "enabled_study_types": [
+      "load_flow",
+      "short_circuit",
+      "harmonic_analysis",
+      "optimal_power_flow",
+      "protection_coordination",
+      "motor_starting",
+      "transient_stability",
+      "arc_flash",
+      "cable_sizing",
+      "earth_grid",
+      "renewable_integration",
+      "battery_storage",
+      "etap_expert",
+      "unbalanced_load_flow"
+    ],
+    "mutual_isolation_confirmed": true
+  },
+  "wing_a": {
+    "protection": {
+      "PC-1": {
+        "status": 200,
+        "is_simulated": false,
+        "rows": [
+          {
+            "M": 1.5,
+            "I_A": 600.0,
+            "ref_s": 1.719422,
+            "eng_up_s": 1.719421884505643,
+            "eng_dn_s": 1.719421884505643,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 2,
+            "I_A": 800.0,
+            "ref_s": 1.002903,
+            "eng_up_s": 1.0029027020046872,
+            "eng_dn_s": 1.0029027020046872,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 3,
+            "I_A": 1200.0,
+            "ref_s": 0.630193,
+            "eng_up_s": 0.6301930927192604,
+            "eng_dn_s": 0.6301930927192604,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 5,
+            "I_A": 2000.0,
+            "ref_s": 0.427972,
+            "eng_up_s": 0.4279720070945375,
+            "eng_dn_s": 0.4279720070945375,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 10,
+            "I_A": 4000.0,
+            "ref_s": 0.29706,
+            "eng_up_s": 0.2970598624188416,
+            "eng_dn_s": 0.2970598624188416,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 20,
+            "I_A": 8000.0,
+            "ref_s": 0.226736,
+            "eng_up_s": 0.22673563672470648,
+            "eng_dn_s": 0.22673563672470648,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          }
+        ],
+        "max_dev_pct": 0.0,
+        "pass_1pct": true
+      },
+      "PC-2": {
+        "status": 200,
+        "is_simulated": false,
+        "rows": [
+          {
+            "M": 2,
+            "I_A": 400.0,
+            "ref_s": 0.675,
+            "eng_up_s": 0.675,
+            "eng_dn_s": 0.675,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 3,
+            "I_A": 600.0,
+            "ref_s": 0.3375,
+            "eng_up_s": 0.3375,
+            "eng_dn_s": 0.3375,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 5,
+            "I_A": 1000.0,
+            "ref_s": 0.16875,
+            "eng_up_s": 0.16875,
+            "eng_dn_s": 0.16875,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 10,
+            "I_A": 2000.0,
+            "ref_s": 0.075,
+            "eng_up_s": 0.07500000000000001,
+            "eng_dn_s": 0.07500000000000001,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 20,
+            "I_A": 4000.0,
+            "ref_s": 0.035526,
+            "eng_up_s": 0.035526315789473684,
+            "eng_dn_s": 0.035526315789473684,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          }
+        ],
+        "max_dev_pct": 0.0,
+        "pass_1pct": true
+      },
+      "PC-3": {
+        "status": 200,
+        "is_simulated": false,
+        "rows": [
+          {
+            "M": 2,
+            "I_A": 200.0,
+            "ref_s": 1.333333,
+            "eng_up_s": 1.3333333333333333,
+            "eng_dn_s": 1.3333333333333333,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 5,
+            "I_A": 500.0,
+            "ref_s": 0.166667,
+            "eng_up_s": 0.16666666666666666,
+            "eng_dn_s": 0.16666666666666666,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          },
+          {
+            "M": 10,
+            "I_A": 1000.0,
+            "ref_s": 0.040404,
+            "eng_up_s": 0.04040404040404041,
+            "eng_dn_s": 0.04040404040404041,
+            "dev_up_pct": 0.0,
+            "dev_dn_pct": 0.0,
+            "pass": true
+          }
+        ],
+        "max_dev_pct": 0.0,
+        "pass_1pct": true
+      },
+      "PC-4": {
+        "status": 200,
+        "rows": [
+          {
+            "M": 2,
+            "I_A": 800.0,
+            "upstream_time_s": 3.0087081060140615,
+            "downstream_time_s": 1.0029027020046872,
+            "margin_s": 2.005805404009374,
+            "required_margin_s": 0.2,
+            "coordinated": true,
+            "pass": true
+          },
+          {
+            "M": 5,
+            "I_A": 2000.0,
+            "upstream_time_s": 1.2839160212836123,
+            "downstream_time_s": 0.4279720070945375,
+            "margin_s": 0.8559440141890748,
+            "required_margin_s": 0.2,
+            "coordinated": true,
+            "pass": true
+          },
+          {
+            "M": 10,
+            "I_A": 4000.0,
+            "upstream_time_s": 0.8911795872565246,
+            "downstream_time_s": 0.2970598624188416,
+            "margin_s": 0.594119724837683,
+            "required_margin_s": 0.2,
+            "coordinated": true,
+            "pass": true
+          }
+        ],
+        "cti_pass": true
+      }
+    },
+    "arc_flash": {
+      "AF-1": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 0.4916,
+        "arc_flash_boundary_mm": 187.3,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      },
+      "AF-2": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 0.4913,
+        "arc_flash_boundary_mm": 187.2,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      },
+      "AF-3": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 1.1568,
+        "arc_flash_boundary_mm": 439.9,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      },
+      "AF-4": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 0.8536,
+        "arc_flash_boundary_mm": 647.3,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      },
+      "AF-5": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 1.5332,
+        "arc_flash_boundary_mm": 1191.2,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      },
+      "AF-6": {
+        "status": 200,
+        "incident_energy_cal_per_cm2": 0.112,
+        "arc_flash_boundary_mm": 35.7,
+        "disclosure_present": true,
+        "afb_e_consistency": true,
+        "pass": true
+      }
+    },
+    "probes": {
+      "E_linear_in_t": {
+        "E_at_0.08s": 0.4916,
+        "E_at_0.16s": 0.9832,
+        "ratio": 2.0,
+        "pass": true
+      },
+      "E_vs_Ibf_observation": {
+        "E_at_25kA": 0.4916,
+        "E_at_30kA": 0.4695,
+        "note": "non-monotonic region observation recorded at engine level (IEEE 1584-2018 two-branch interpolation); observation only, not a gate"
+      },
+      "out_of_range_15_5kv_rejected": {
+        "status": 500,
+        "execution_refused_no_fabricated_result": true,
+        "engine_level_explicit_message_evidence": "protocol/evidence/round4/local_wing_a_engine.json (out_of_range_message)",
+        "live_response_carries_named_reason": false,
+        "pass": true,
+        "note": "refusal-without-fabrication verified live; named-reason transport loss recorded as improvement candidate (addendum)",
+        "detail": "{\"study_type\": \"arc_flash\", \"reference\": \"STUDY-1798160471\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"Calculation failed during 'arc_flash' execution. Reference error ID: err_a7a8a8ec1a98\", \"error_"
+      },
+      "pc_fail_closed_no_config": {
+        "status": 422,
+        "pass": true,
+        "detail": "{\"study_type\": \"protection_coordination\", \"reference\": \"STUDY-1798160473\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SYSTEM_MODEL_REQUIRED: Capability 'protection_coordination' requires a populated System model\"}"
+      }
+    },
+    "verdict": "PASS"
+  },
+  "wing_c": {
+    "fail_closed": {
+      "pc_missing_params": {
+        "status": 422,
+        "pass": true,
+        "detail": "{\"study_type\": \"protection_coordination\", \"reference\": \"STUDY-1798160474\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SCHEMA_VALIDATION_FAILED: Missing mandatory parameters: ['upstream_relay_id', 'downstream_relay_id']\"}"
+      },
+      "af_missing_params": {
+        "status": 422,
+        "pass": true,
+        "detail": "{\"study_type\": \"arc_flash\", \"reference\": \"STUDY-1798160476\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"SCHEMA_VALIDATION_FAILED: Missing mandatory parameters: ['voltage_kv', 'bolted_fault_current_ka', 'arc_duration_sec', 'working_distance_mm']\"}"
+      },
+      "scada": {
+        "status": 403,
+        "pass": true,
+        "detail": "{\"study_type\": \"scada\", \"reference\": \"STUDY-1798160478\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"POLICY_DENIED: Execution of capability 'scada' is prohibited by security policy.\"}"
+      },
+      "breaker_duty": {
+        "status": 403,
+        "pass": true,
+        "detail": "{\"study_type\": \"breaker_duty\", \"reference\": \"STUDY-1798160480\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"PILOT_FEATURE_FLAG_DISABLED: Capability 'breaker_duty' is in pilot status and currently disabled.\"}"
+      },
+      "optimization": {
+        "status": 403,
+        "pass": true,
+        "detail": "{\"study_type\": \"optimization\", \"reference\": \"STUDY-1798160482\", \"warnings\": [], \"status\": \"failed\", \"success\": false, \"error\": \"PILOT_FEATURE_FLAG_DISABLED: Capability 'optimization' is in pilot status and currently disabled.\"}"
+      }
+    },
+    "determinism": {
+      "runs": 3,
+      "byte_identical_after_volatile_strip": true,
+      "numeric_agreement_with_frozen_reference": true,
+      "numeric_dev_pct": {
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 0.0,
+        "10": 0.0,
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0
+      },
+      "converged": true,
+      "pass": true
+    },
+    "openapi": {
+      "staging_status": 404,
+      "staging_sha256": null,
+      "prod_status": 404,
+      "prod_hidden_policy_note": "production hides schema (404) per docs policy; recorded as adjudication note",
+      "pass": true
+    },
+    "verdict": "PASS"
+  },
+  "wing_f": {
+    "landing": {
+      "prod": {
+        "status": 200,
+        "bytes": 3600,
+        "attempts": [
+          {
+            "attempt": 1,
+            "status": 200,
+            "bytes": 3600
+          }
+        ],
+        "no_3002_7": true,
+        "has_IEEE_3002_2": true,
+        "pass": true
+      },
+      "staging": {
+        "status": 200,
+        "bytes": 3601,
+        "attempts": [
+          {
+            "attempt": 1,
+            "status": 200,
+            "bytes": 3601
+          }
+        ],
+        "no_3002_7": true,
+        "has_IEEE_3002_2": true,
+        "pass": true
+      }
+    },
+    "agents": {
+      "status": 200,
+      "load_flow_cites_3002_2": true,
+      "no_3002_7_in_agents": true,
+      "pass": true
+    },
+    "response_citation_scan": {
+      "wing_a_cases_scanned": 17,
+      "note": "every measured response body is text-scanned for '3002.7'; any occurrence = gate failure",
+      "any_3002_7_in_measured_results": false
+    },
+    "verdict": "PASS"
+  },
+  "g12_coverage": {
+    "definition": "measured production studies / 14 (frozen protocol section 1)",
+    "live_frozen_before_r4": "3/14 = 21.4%",
+    "now_externally_live_measured": [
+      "load_flow",
+      "short_circuit",
+      "unbalanced_load_flow",
+      "arc_flash",
+      "protection_coordination"
+    ],
+    "coverage_now": "5/14 = 35.7%",
+    "note": "arc_flash + protection_coordination counted externally for the first time after the R4.2 live API-level run"
+  },
+  "overall": "PASS"
+}

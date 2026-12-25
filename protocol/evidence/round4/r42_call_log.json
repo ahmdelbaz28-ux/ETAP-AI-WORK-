@@ -1,0 +1,2048 @@
+{
+  "calls": [
+    {
+      "label": "preflight:healthz:prod",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "536f249962e278db8dd82a8737abbfa99be2359455d0a5893bffe9805537969e",
+      "response_bytes": 95,
+      "latency_ms": 1400
+    },
+    {
+      "label": "preflight:version:prod",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/version",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "37cc5e846c451c1318ce5c159476b5e410669874ec057330059ce389f06d447a",
+      "response_bytes": 116,
+      "latency_ms": 653
+    },
+    {
+      "label": "preflight:healthz:staging",
+      "method": "GET",
+      "url": "https://bazahmedux-ahmedetap.hf.space/healthz",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "b188c93e97b250e3c922ce870a581fb333539a2a8fa2a4400728cb2f4fe47cf1",
+      "response_bytes": 92,
+      "latency_ms": 1404
+    },
+    {
+      "label": "preflight:version:staging",
+      "method": "GET",
+      "url": "https://bazahmedux-ahmedetap.hf.space/version",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "9a0f60296f95124276b6d1f66d8f6828b9e487041cfa219ac8255b65322de9e0",
+      "response_bytes": 113,
+      "latency_ms": 640
+    },
+    {
+      "label": "g2:no_key_prod",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 644,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:no_key_staging",
+      "method": "POST",
+      "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 642,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:wrong_key_prod",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 638,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:wrong_key_staging",
+      "method": "POST",
+      "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 627,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:staging_key_on_prod",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 651,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:prod_key_on_staging",
+      "method": "POST",
+      "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 401,
+      "request_sha256": "b5bb7460c64b9a7b3fc5ca1d4d1d2286baa8e2ab4a818e32b3e99f293ed879e5",
+      "response_sha256": "a49c6f3a3f52db601fc44289af281b0f525449240ed0e8b2b2a75f3cd918d9b5",
+      "response_bytes": 39,
+      "latency_ms": 671,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {},
+        "parameters": {}
+      }
+    },
+    {
+      "label": "g2:types:prod",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/types",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "16ed1360e27050ac6deba2cd5727d45ce638058d5760a5ef1da9222bdb8cf084",
+      "response_bytes": 1835,
+      "latency_ms": 731
+    },
+    {
+      "label": "g2:types:staging",
+      "method": "GET",
+      "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/studies/types",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "16ed1360e27050ac6deba2cd5727d45ce638058d5760a5ef1da9222bdb8cf084",
+      "response_bytes": 1835,
+      "latency_ms": 665
+    },
+    {
+      "label": "wingA:PC-1",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "135379430987abea10e63cca9afe451a352c1f5a351a2b2bc4ad9b29400b6a02",
+      "response_sha256": "8e011bf1d471033bc2a80f57c1b22699a8aae0d1ac454e912cb8ec5151abe196",
+      "response_bytes": 2630,
+      "latency_ms": 1407,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "system": {
+          "disclosure": "benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract",
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "bus_type": "slack",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "bus_type": "pq",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.05,
+              "x1": 0.1
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 10.0,
+              "q_mvar": 4.0
+            }
+          ]
+        },
+        "parameters": {
+          "upstream_relay_id": 1,
+          "downstream_relay_id": 2,
+          "fault_currents": [
+            600.0,
+            800.0,
+            1200.0,
+            2000.0,
+            4000.0,
+            8000.0
+          ],
+          "relays_config": {
+            "upstream": {
+              "tms": 0.1,
+              "pickup_current_a": 400.0,
+              "curve_type": "standard_inverse"
+            },
+            "downstream": {
+              "tms": 0.1,
+              "pickup_current_a": 400.0,
+              "curve_type": "standard_inverse"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "wingA:PC-2",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "9660e464e74dcf82ea266ea5d54c8d536710f6cba6d7107d18741f725f7cce83",
+      "response_sha256": "276bb1f7a53db99b379c87d91dd7cecf598d3dbfb7dc4970cfc4fb2f5828e6bc",
+      "response_bytes": 2182,
+      "latency_ms": 1426,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "system": {
+          "disclosure": "benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract",
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "bus_type": "slack",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "bus_type": "pq",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.05,
+              "x1": 0.1
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 10.0,
+              "q_mvar": 4.0
+            }
+          ]
+        },
+        "parameters": {
+          "upstream_relay_id": 1,
+          "downstream_relay_id": 2,
+          "fault_currents": [
+            400.0,
+            600.0,
+            1000.0,
+            2000.0,
+            4000.0
+          ],
+          "relays_config": {
+            "upstream": {
+              "tms": 0.05,
+              "pickup_current_a": 200.0,
+              "curve_type": "very_inverse"
+            },
+            "downstream": {
+              "tms": 0.05,
+              "pickup_current_a": 200.0,
+              "curve_type": "very_inverse"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "wingA:PC-3",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "e7db620b423ec2ea2c8c3459f87e4e08df2c4f4bbe0c4bccc3e3c7d6192de67e",
+      "response_sha256": "9c9ea309b99353731f855124722f5b06c1fda5ee76484425f692ccfb1867e13c",
+      "response_bytes": 1734,
+      "latency_ms": 1408,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "system": {
+          "disclosure": "benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract",
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "bus_type": "slack",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "bus_type": "pq",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.05,
+              "x1": 0.1
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 10.0,
+              "q_mvar": 4.0
+            }
+          ]
+        },
+        "parameters": {
+          "upstream_relay_id": 1,
+          "downstream_relay_id": 2,
+          "fault_currents": [
+            200.0,
+            500.0,
+            1000.0
+          ],
+          "relays_config": {
+            "upstream": {
+              "tms": 0.05,
+              "pickup_current_a": 100.0,
+              "curve_type": "extremely_inverse"
+            },
+            "downstream": {
+              "tms": 0.05,
+              "pickup_current_a": 100.0,
+              "curve_type": "extremely_inverse"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "wingA:PC-4",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "099075ff10402aff6695b9be5310c359292804504cdd48f118a401429c438226",
+      "response_sha256": "ea7b37690871f6f53c8f6a2bb87f9c1541c6d47977407de1395e71597223dacb",
+      "response_bytes": 1798,
+      "latency_ms": 1404,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "system": {
+          "disclosure": "benchmark fixture defined by this addendum (not a published reference case); relay operating times are produced exclusively from relays_config (IEC 60255-151), the system only satisfies the populated-model contract",
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "bus_type": "slack",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "bus_type": "pq",
+              "voltage_magnitude": 1.0,
+              "base_kv": 13.8
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.05,
+              "x1": 0.1
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 10.0,
+              "q_mvar": 4.0
+            }
+          ]
+        },
+        "parameters": {
+          "upstream_relay_id": 1,
+          "downstream_relay_id": 2,
+          "fault_currents": [
+            800.0,
+            2000.0,
+            4000.0
+          ],
+          "relays_config": {
+            "upstream": {
+              "tms": 0.3,
+              "pickup_current_a": 400.0,
+              "curve_type": "standard_inverse"
+            },
+            "downstream": {
+              "tms": 0.1,
+              "pickup_current_a": 400.0,
+              "curve_type": "standard_inverse"
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-1",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "541a18a8bb106bc6c79f354f50ab2ae27d93fe93eeddf1c3cbf7bc2198d19c4e",
+      "response_sha256": "e2275c4724d172c759212d29e4b11be9d26f5f748cff2837c7f82cbab109f499",
+      "response_bytes": 2968,
+      "latency_ms": 1368,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.48,
+          "bolted_fault_current_ka": 25,
+          "arc_duration_sec": 0.08,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 25,
+          "electrode_config": "VCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-2",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "3252985435e7171acd2a7a1075e2b1bd1eafeca4967f5c429927c1dd28ae4915",
+      "response_sha256": "a88edd9db3e0227865b2e16eaefacc14f62101ac50ac4d5c2160b2d9a4d79bef",
+      "response_bytes": 2970,
+      "latency_ms": 1398,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.48,
+          "bolted_fault_current_ka": 25,
+          "arc_duration_sec": 0.08,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 25,
+          "electrode_config": "VOA",
+          "enclosure_type": "open"
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-3",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "5cfc3ac74047eb8a90dde5241df240a565337b3093ee6e9dbcd60184b1445f96",
+      "response_sha256": "aaaabdcf15b2c02c9d7a64ab000b392f4e24d1f5410c803b595bf44aa80d4f0c",
+      "response_bytes": 2966,
+      "latency_ms": 1375,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.48,
+          "bolted_fault_current_ka": 10,
+          "arc_duration_sec": 0.16,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 32,
+          "electrode_config": "HCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-4",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "84c73d98b3f328cb9436780678dbcb3cde96ec1281e05f86e02af04d9213d930",
+      "response_sha256": "f3038b0014805da7095d142a61bc0f837bbba1fad9a9b306dafc769e3bd438a1",
+      "response_bytes": 2964,
+      "latency_ms": 1380,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 4.16,
+          "bolted_fault_current_ka": 15,
+          "arc_duration_sec": 0.25,
+          "working_distance_mm": 910,
+          "arc_gap_mm": 152,
+          "electrode_config": "VCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-5",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "31850e9f3efc88325249ed1a42f3b72ea1e441cc97ca0074d8eb4709750e1d9e",
+      "response_sha256": "bdb25985345d31371402da7f5e9594c1bfa52f877d10457c1e184255c4ba032f",
+      "response_bytes": 2966,
+      "latency_ms": 1405,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 13.8,
+          "bolted_fault_current_ka": 20,
+          "arc_duration_sec": 0.5,
+          "working_distance_mm": 910,
+          "arc_gap_mm": 153,
+          "electrode_config": "VCBB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:AF-6",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "add98d851533494490bddfe27aaa271954dccf8438984be3a523c0a1412f3275",
+      "response_sha256": "6da2ba4db711b915caeca608b8415a5cad900f9931c909a31d451e33f6e6f6b5",
+      "response_bytes": 2962,
+      "latency_ms": 1363,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.208,
+          "bolted_fault_current_ka": 10,
+          "arc_duration_sec": 0.016,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 6.35,
+          "electrode_config": "HOA",
+          "enclosure_type": "open"
+        }
+      }
+    },
+    {
+      "label": "wingA:probe:E2t",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "8571b443bd3c183a31c4426e6bd65d85f0bd8dc262cfbd858ee842be3070037c",
+      "response_sha256": "d8479fe4c2acad02ac4257d1d19a0df635d9968d1af8fc627d489b628cdd67df",
+      "response_bytes": 2970,
+      "latency_ms": 1391,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.48,
+          "bolted_fault_current_ka": 25,
+          "arc_duration_sec": 0.16,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 25,
+          "electrode_config": "VCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:probe:Ibf30",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "2396dc01452c25f2f0a9088eae219d9edaed2c1265a1f16350b79f06c0d95e81",
+      "response_sha256": "81330dc248bc23ef7f88f89532efd19b3157966219de4829d656b0390babb6e3",
+      "response_bytes": 2968,
+      "latency_ms": 1407,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 0.48,
+          "bolted_fault_current_ka": 30,
+          "arc_duration_sec": 0.08,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 25,
+          "electrode_config": "VCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingA:probe:15.5kV",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 500,
+      "request_sha256": "8e03fbca6602ec3f217b97b0e3901cdb81208603e4290ceef01b63dad343c2a1",
+      "response_sha256": "eb3ba2874040186ffb2869e7bda7a8a8d81e6caf6327eee032d6416394362fa5",
+      "response_bytes": 231,
+      "latency_ms": 659,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {
+          "voltage_kv": 15.5,
+          "bolted_fault_current_ka": 25,
+          "arc_duration_sec": 0.08,
+          "working_distance_mm": 457.2,
+          "arc_gap_mm": 25,
+          "electrode_config": "VCB",
+          "enclosure_type": "box",
+          "enclosure_width_mm": 508.0,
+          "enclosure_height_mm": 508.0,
+          "enclosure_depth_mm": 508.0
+        }
+      }
+    },
+    {
+      "label": "wingC:pc_fail_closed",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 422,
+      "request_sha256": "7b82dd390d37bed653d0609bf9e7c31df05fcc0d571e0c0353955f0404a2f2f7",
+      "response_sha256": "33fde045f7398c743a9846ee3a9408da34f96c33efcd372ec4310dad450ef27c",
+      "response_bytes": 223,
+      "latency_ms": 632,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "parameters": {
+          "upstream_relay_id": 1,
+          "downstream_relay_id": 2,
+          "fault_currents": [
+            2000.0
+          ]
+        }
+      }
+    },
+    {
+      "label": "wingC:pc_missing",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 422,
+      "request_sha256": "1f28a576e96f7a243a48526600b94d1acddc0689afea372e05a45572a8aaaca3",
+      "response_sha256": "8f1d7cb5bc929d8ca784d4dabaf6ac60bc8373e25ae2567fc4700fcd00b237ef",
+      "response_bytes": 230,
+      "latency_ms": 643,
+      "request_body": {
+        "study_type": "protection_coordination",
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:af_missing",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 422,
+      "request_sha256": "bed4fa2765cc0007af5e6b795507ba4cdf5291a24c130bda242c5dcda16f4d99",
+      "response_sha256": "88c3681f277ee79f507f25a6c808c542434750862453550c47e487b1a219168b",
+      "response_bytes": 256,
+      "latency_ms": 633,
+      "request_body": {
+        "study_type": "arc_flash",
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:scada",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 403,
+      "request_sha256": "513248e534838937ab2c016a42c4e3194ba81c1dd44415d20b94567b75df7d74",
+      "response_sha256": "ed876792f66910effe0509970e0af376fdb25b0d7fc04ca14308ae8e5813e430",
+      "response_bytes": 192,
+      "latency_ms": 643,
+      "request_body": {
+        "study_type": "scada",
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:breaker_duty",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 403,
+      "request_sha256": "3d8a701f2c6cd3f05c78382900505eee0208d83323bc11a07ab70e5861f453a1",
+      "response_sha256": "86f4fd7be61ffc476990afe6c7d5ae397566c66c016dcdcfb3020a6f3899b5c0",
+      "response_bytes": 216,
+      "latency_ms": 644,
+      "request_body": {
+        "study_type": "breaker_duty",
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:optimization",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 403,
+      "request_sha256": "28bc4fc452871c084904242cefa32d3af19365042c9c26daccd3eb3a3981009b",
+      "response_sha256": "3ff2cb9c6f04cefe45449fca3e68336964ffad891df4ab448b9d75aac3362502",
+      "response_bytes": 216,
+      "latency_ms": 644,
+      "request_body": {
+        "study_type": "optimization",
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:determinism:run1",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "5716201494cc65f69a132064c590bdb9b69b33553b1e06057e09f3c1a1624c93",
+      "response_sha256": "3a357f078c3d417507a919d1db0e498d11a3fea7768a76787d9e6526211ecbb9",
+      "response_bytes": 108180,
+      "latency_ms": 2275,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "voltage_magnitude": 1.06,
+              "voltage_angle": 0.0,
+              "bus_type": "slack",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "voltage_magnitude": 1.045,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 21.7,
+              "load_power_imag": 12.7,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 3,
+              "voltage_magnitude": 1.01,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 94.19999999999999,
+              "load_power_imag": 19.0,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 4,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 47.8,
+              "load_power_imag": -3.9
+            },
+            {
+              "bus_id": 5,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 7.6,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 6,
+              "voltage_magnitude": 1.07,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 11.200000000000001,
+              "load_power_imag": 7.5,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 7,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 8,
+              "voltage_magnitude": 1.09,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 9,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 29.5,
+              "load_power_imag": 16.6
+            },
+            {
+              "bus_id": 10,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 9.0,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 11,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 3.5000000000000004,
+              "load_power_imag": 1.7999999999999998
+            },
+            {
+              "bus_id": 12,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 6.1,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 13,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 13.5,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 14,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 14.899999999999999,
+              "load_power_imag": 5.0
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.01938,
+              "x1": 0.05917,
+              "bshunt1": 0.0528
+            },
+            {
+              "line_id": 2,
+              "from_bus_id": 1,
+              "to_bus_id": 5,
+              "r1": 0.05403,
+              "x1": 0.22304,
+              "bshunt1": 0.0492
+            },
+            {
+              "line_id": 3,
+              "from_bus_id": 2,
+              "to_bus_id": 3,
+              "r1": 0.04699,
+              "x1": 0.19797,
+              "bshunt1": 0.0438
+            },
+            {
+              "line_id": 4,
+              "from_bus_id": 2,
+              "to_bus_id": 4,
+              "r1": 0.05811,
+              "x1": 0.17632,
+              "bshunt1": 0.034
+            },
+            {
+              "line_id": 5,
+              "from_bus_id": 2,
+              "to_bus_id": 5,
+              "r1": 0.05695,
+              "x1": 0.17388,
+              "bshunt1": 0.0346
+            },
+            {
+              "line_id": 6,
+              "from_bus_id": 3,
+              "to_bus_id": 4,
+              "r1": 0.06701,
+              "x1": 0.17103,
+              "bshunt1": 0.0128
+            },
+            {
+              "line_id": 7,
+              "from_bus_id": 4,
+              "to_bus_id": 5,
+              "r1": 0.01335,
+              "x1": 0.04211
+            },
+            {
+              "line_id": 11,
+              "from_bus_id": 6,
+              "to_bus_id": 11,
+              "r1": 0.09498,
+              "x1": 0.1989
+            },
+            {
+              "line_id": 12,
+              "from_bus_id": 6,
+              "to_bus_id": 12,
+              "r1": 0.12291,
+              "x1": 0.25581
+            },
+            {
+              "line_id": 13,
+              "from_bus_id": 6,
+              "to_bus_id": 13,
+              "r1": 0.06615,
+              "x1": 0.13027
+            },
+            {
+              "line_id": 14,
+              "from_bus_id": 7,
+              "to_bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.17615
+            },
+            {
+              "line_id": 15,
+              "from_bus_id": 7,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.11001
+            },
+            {
+              "line_id": 16,
+              "from_bus_id": 9,
+              "to_bus_id": 10,
+              "r1": 0.03181,
+              "x1": 0.0845
+            },
+            {
+              "line_id": 17,
+              "from_bus_id": 9,
+              "to_bus_id": 14,
+              "r1": 0.12711,
+              "x1": 0.27038
+            },
+            {
+              "line_id": 18,
+              "from_bus_id": 10,
+              "to_bus_id": 11,
+              "r1": 0.08205,
+              "x1": 0.19207
+            },
+            {
+              "line_id": 19,
+              "from_bus_id": 12,
+              "to_bus_id": 13,
+              "r1": 0.22092,
+              "x1": 0.19988
+            },
+            {
+              "line_id": 20,
+              "from_bus_id": 13,
+              "to_bus_id": 14,
+              "r1": 0.17093,
+              "x1": 0.34802
+            }
+          ],
+          "transformers": [
+            {
+              "transformer_id": 8,
+              "from_bus_id": 4,
+              "to_bus_id": 7,
+              "r1": 0.0,
+              "x1": 0.20912,
+              "tap_ratio": 0.978
+            },
+            {
+              "transformer_id": 9,
+              "from_bus_id": 4,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.55618,
+              "tap_ratio": 0.969
+            },
+            {
+              "transformer_id": 10,
+              "from_bus_id": 5,
+              "to_bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.25202,
+              "tap_ratio": 0.932
+            }
+          ],
+          "generators": [
+            {
+              "generator_id": 1,
+              "bus_id": 1,
+              "r1": 0.0,
+              "x1": 0.04,
+              "internal_voltage_mag": 1.06
+            },
+            {
+              "generator_id": 2,
+              "bus_id": 2,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.045
+            },
+            {
+              "generator_id": 3,
+              "bus_id": 3,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.01
+            },
+            {
+              "generator_id": 6,
+              "bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.07
+            },
+            {
+              "generator_id": 8,
+              "bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.09
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 21.7,
+              "q_mvar": 12.7
+            },
+            {
+              "load_id": 2,
+              "bus_id": 3,
+              "p_mw": 94.19999999999999,
+              "q_mvar": 19.0
+            },
+            {
+              "load_id": 3,
+              "bus_id": 4,
+              "p_mw": 47.8,
+              "q_mvar": -3.9
+            },
+            {
+              "load_id": 4,
+              "bus_id": 5,
+              "p_mw": 7.6,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 5,
+              "bus_id": 6,
+              "p_mw": 11.200000000000001,
+              "q_mvar": 7.5
+            },
+            {
+              "load_id": 6,
+              "bus_id": 9,
+              "p_mw": 29.5,
+              "q_mvar": 16.6
+            },
+            {
+              "load_id": 7,
+              "bus_id": 10,
+              "p_mw": 9.0,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 8,
+              "bus_id": 11,
+              "p_mw": 3.5000000000000004,
+              "q_mvar": 1.7999999999999998
+            },
+            {
+              "load_id": 9,
+              "bus_id": 12,
+              "p_mw": 6.1,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 10,
+              "bus_id": 13,
+              "p_mw": 13.5,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 11,
+              "bus_id": 14,
+              "p_mw": 14.899999999999999,
+              "q_mvar": 5.0
+            }
+          ]
+        },
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:determinism:run2",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "5716201494cc65f69a132064c590bdb9b69b33553b1e06057e09f3c1a1624c93",
+      "response_sha256": "d23578d920ca242f0b7ae1bce7992ee85018652f2446eb988e487c2785487373",
+      "response_bytes": 108180,
+      "latency_ms": 2223,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "voltage_magnitude": 1.06,
+              "voltage_angle": 0.0,
+              "bus_type": "slack",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "voltage_magnitude": 1.045,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 21.7,
+              "load_power_imag": 12.7,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 3,
+              "voltage_magnitude": 1.01,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 94.19999999999999,
+              "load_power_imag": 19.0,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 4,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 47.8,
+              "load_power_imag": -3.9
+            },
+            {
+              "bus_id": 5,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 7.6,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 6,
+              "voltage_magnitude": 1.07,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 11.200000000000001,
+              "load_power_imag": 7.5,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 7,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 8,
+              "voltage_magnitude": 1.09,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 9,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 29.5,
+              "load_power_imag": 16.6
+            },
+            {
+              "bus_id": 10,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 9.0,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 11,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 3.5000000000000004,
+              "load_power_imag": 1.7999999999999998
+            },
+            {
+              "bus_id": 12,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 6.1,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 13,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 13.5,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 14,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 14.899999999999999,
+              "load_power_imag": 5.0
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.01938,
+              "x1": 0.05917,
+              "bshunt1": 0.0528
+            },
+            {
+              "line_id": 2,
+              "from_bus_id": 1,
+              "to_bus_id": 5,
+              "r1": 0.05403,
+              "x1": 0.22304,
+              "bshunt1": 0.0492
+            },
+            {
+              "line_id": 3,
+              "from_bus_id": 2,
+              "to_bus_id": 3,
+              "r1": 0.04699,
+              "x1": 0.19797,
+              "bshunt1": 0.0438
+            },
+            {
+              "line_id": 4,
+              "from_bus_id": 2,
+              "to_bus_id": 4,
+              "r1": 0.05811,
+              "x1": 0.17632,
+              "bshunt1": 0.034
+            },
+            {
+              "line_id": 5,
+              "from_bus_id": 2,
+              "to_bus_id": 5,
+              "r1": 0.05695,
+              "x1": 0.17388,
+              "bshunt1": 0.0346
+            },
+            {
+              "line_id": 6,
+              "from_bus_id": 3,
+              "to_bus_id": 4,
+              "r1": 0.06701,
+              "x1": 0.17103,
+              "bshunt1": 0.0128
+            },
+            {
+              "line_id": 7,
+              "from_bus_id": 4,
+              "to_bus_id": 5,
+              "r1": 0.01335,
+              "x1": 0.04211
+            },
+            {
+              "line_id": 11,
+              "from_bus_id": 6,
+              "to_bus_id": 11,
+              "r1": 0.09498,
+              "x1": 0.1989
+            },
+            {
+              "line_id": 12,
+              "from_bus_id": 6,
+              "to_bus_id": 12,
+              "r1": 0.12291,
+              "x1": 0.25581
+            },
+            {
+              "line_id": 13,
+              "from_bus_id": 6,
+              "to_bus_id": 13,
+              "r1": 0.06615,
+              "x1": 0.13027
+            },
+            {
+              "line_id": 14,
+              "from_bus_id": 7,
+              "to_bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.17615
+            },
+            {
+              "line_id": 15,
+              "from_bus_id": 7,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.11001
+            },
+            {
+              "line_id": 16,
+              "from_bus_id": 9,
+              "to_bus_id": 10,
+              "r1": 0.03181,
+              "x1": 0.0845
+            },
+            {
+              "line_id": 17,
+              "from_bus_id": 9,
+              "to_bus_id": 14,
+              "r1": 0.12711,
+              "x1": 0.27038
+            },
+            {
+              "line_id": 18,
+              "from_bus_id": 10,
+              "to_bus_id": 11,
+              "r1": 0.08205,
+              "x1": 0.19207
+            },
+            {
+              "line_id": 19,
+              "from_bus_id": 12,
+              "to_bus_id": 13,
+              "r1": 0.22092,
+              "x1": 0.19988
+            },
+            {
+              "line_id": 20,
+              "from_bus_id": 13,
+              "to_bus_id": 14,
+              "r1": 0.17093,
+              "x1": 0.34802
+            }
+          ],
+          "transformers": [
+            {
+              "transformer_id": 8,
+              "from_bus_id": 4,
+              "to_bus_id": 7,
+              "r1": 0.0,
+              "x1": 0.20912,
+              "tap_ratio": 0.978
+            },
+            {
+              "transformer_id": 9,
+              "from_bus_id": 4,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.55618,
+              "tap_ratio": 0.969
+            },
+            {
+              "transformer_id": 10,
+              "from_bus_id": 5,
+              "to_bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.25202,
+              "tap_ratio": 0.932
+            }
+          ],
+          "generators": [
+            {
+              "generator_id": 1,
+              "bus_id": 1,
+              "r1": 0.0,
+              "x1": 0.04,
+              "internal_voltage_mag": 1.06
+            },
+            {
+              "generator_id": 2,
+              "bus_id": 2,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.045
+            },
+            {
+              "generator_id": 3,
+              "bus_id": 3,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.01
+            },
+            {
+              "generator_id": 6,
+              "bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.07
+            },
+            {
+              "generator_id": 8,
+              "bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.09
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 21.7,
+              "q_mvar": 12.7
+            },
+            {
+              "load_id": 2,
+              "bus_id": 3,
+              "p_mw": 94.19999999999999,
+              "q_mvar": 19.0
+            },
+            {
+              "load_id": 3,
+              "bus_id": 4,
+              "p_mw": 47.8,
+              "q_mvar": -3.9
+            },
+            {
+              "load_id": 4,
+              "bus_id": 5,
+              "p_mw": 7.6,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 5,
+              "bus_id": 6,
+              "p_mw": 11.200000000000001,
+              "q_mvar": 7.5
+            },
+            {
+              "load_id": 6,
+              "bus_id": 9,
+              "p_mw": 29.5,
+              "q_mvar": 16.6
+            },
+            {
+              "load_id": 7,
+              "bus_id": 10,
+              "p_mw": 9.0,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 8,
+              "bus_id": 11,
+              "p_mw": 3.5000000000000004,
+              "q_mvar": 1.7999999999999998
+            },
+            {
+              "load_id": 9,
+              "bus_id": 12,
+              "p_mw": 6.1,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 10,
+              "bus_id": 13,
+              "p_mw": 13.5,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 11,
+              "bus_id": 14,
+              "p_mw": 14.899999999999999,
+              "q_mvar": 5.0
+            }
+          ]
+        },
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:determinism:run3",
+      "method": "POST",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/studies/run",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": "5716201494cc65f69a132064c590bdb9b69b33553b1e06057e09f3c1a1624c93",
+      "response_sha256": "81f87d70ea5e79dd3fb3bb8fc29685d7802849e88fbefcde7882667309013939",
+      "response_bytes": 108180,
+      "latency_ms": 2287,
+      "request_body": {
+        "study_type": "load_flow",
+        "system": {
+          "base_mva": 100.0,
+          "buses": [
+            {
+              "bus_id": 1,
+              "voltage_magnitude": 1.06,
+              "voltage_angle": 0.0,
+              "bus_type": "slack",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 2,
+              "voltage_magnitude": 1.045,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 21.7,
+              "load_power_imag": 12.7,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 3,
+              "voltage_magnitude": 1.01,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 94.19999999999999,
+              "load_power_imag": 19.0,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 4,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 47.8,
+              "load_power_imag": -3.9
+            },
+            {
+              "bus_id": 5,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 7.6,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 6,
+              "voltage_magnitude": 1.07,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "load_power_real": 11.200000000000001,
+              "load_power_imag": 7.5,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 7,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8
+            },
+            {
+              "bus_id": 8,
+              "voltage_magnitude": 1.09,
+              "voltage_angle": 0.0,
+              "bus_type": "pv",
+              "base_kv": 13.8,
+              "q_min": -0.4,
+              "q_max": 0.5
+            },
+            {
+              "bus_id": 9,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 29.5,
+              "load_power_imag": 16.6
+            },
+            {
+              "bus_id": 10,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 9.0,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 11,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 3.5000000000000004,
+              "load_power_imag": 1.7999999999999998
+            },
+            {
+              "bus_id": 12,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 6.1,
+              "load_power_imag": 1.6
+            },
+            {
+              "bus_id": 13,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 13.5,
+              "load_power_imag": 5.800000000000001
+            },
+            {
+              "bus_id": 14,
+              "voltage_magnitude": 1.0,
+              "voltage_angle": 0.0,
+              "bus_type": "pq",
+              "base_kv": 13.8,
+              "load_power_real": 14.899999999999999,
+              "load_power_imag": 5.0
+            }
+          ],
+          "lines": [
+            {
+              "line_id": 1,
+              "from_bus_id": 1,
+              "to_bus_id": 2,
+              "r1": 0.01938,
+              "x1": 0.05917,
+              "bshunt1": 0.0528
+            },
+            {
+              "line_id": 2,
+              "from_bus_id": 1,
+              "to_bus_id": 5,
+              "r1": 0.05403,
+              "x1": 0.22304,
+              "bshunt1": 0.0492
+            },
+            {
+              "line_id": 3,
+              "from_bus_id": 2,
+              "to_bus_id": 3,
+              "r1": 0.04699,
+              "x1": 0.19797,
+              "bshunt1": 0.0438
+            },
+            {
+              "line_id": 4,
+              "from_bus_id": 2,
+              "to_bus_id": 4,
+              "r1": 0.05811,
+              "x1": 0.17632,
+              "bshunt1": 0.034
+            },
+            {
+              "line_id": 5,
+              "from_bus_id": 2,
+              "to_bus_id": 5,
+              "r1": 0.05695,
+              "x1": 0.17388,
+              "bshunt1": 0.0346
+            },
+            {
+              "line_id": 6,
+              "from_bus_id": 3,
+              "to_bus_id": 4,
+              "r1": 0.06701,
+              "x1": 0.17103,
+              "bshunt1": 0.0128
+            },
+            {
+              "line_id": 7,
+              "from_bus_id": 4,
+              "to_bus_id": 5,
+              "r1": 0.01335,
+              "x1": 0.04211
+            },
+            {
+              "line_id": 11,
+              "from_bus_id": 6,
+              "to_bus_id": 11,
+              "r1": 0.09498,
+              "x1": 0.1989
+            },
+            {
+              "line_id": 12,
+              "from_bus_id": 6,
+              "to_bus_id": 12,
+              "r1": 0.12291,
+              "x1": 0.25581
+            },
+            {
+              "line_id": 13,
+              "from_bus_id": 6,
+              "to_bus_id": 13,
+              "r1": 0.06615,
+              "x1": 0.13027
+            },
+            {
+              "line_id": 14,
+              "from_bus_id": 7,
+              "to_bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.17615
+            },
+            {
+              "line_id": 15,
+              "from_bus_id": 7,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.11001
+            },
+            {
+              "line_id": 16,
+              "from_bus_id": 9,
+              "to_bus_id": 10,
+              "r1": 0.03181,
+              "x1": 0.0845
+            },
+            {
+              "line_id": 17,
+              "from_bus_id": 9,
+              "to_bus_id": 14,
+              "r1": 0.12711,
+              "x1": 0.27038
+            },
+            {
+              "line_id": 18,
+              "from_bus_id": 10,
+              "to_bus_id": 11,
+              "r1": 0.08205,
+              "x1": 0.19207
+            },
+            {
+              "line_id": 19,
+              "from_bus_id": 12,
+              "to_bus_id": 13,
+              "r1": 0.22092,
+              "x1": 0.19988
+            },
+            {
+              "line_id": 20,
+              "from_bus_id": 13,
+              "to_bus_id": 14,
+              "r1": 0.17093,
+              "x1": 0.34802
+            }
+          ],
+          "transformers": [
+            {
+              "transformer_id": 8,
+              "from_bus_id": 4,
+              "to_bus_id": 7,
+              "r1": 0.0,
+              "x1": 0.20912,
+              "tap_ratio": 0.978
+            },
+            {
+              "transformer_id": 9,
+              "from_bus_id": 4,
+              "to_bus_id": 9,
+              "r1": 0.0,
+              "x1": 0.55618,
+              "tap_ratio": 0.969
+            },
+            {
+              "transformer_id": 10,
+              "from_bus_id": 5,
+              "to_bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.25202,
+              "tap_ratio": 0.932
+            }
+          ],
+          "generators": [
+            {
+              "generator_id": 1,
+              "bus_id": 1,
+              "r1": 0.0,
+              "x1": 0.04,
+              "internal_voltage_mag": 1.06
+            },
+            {
+              "generator_id": 2,
+              "bus_id": 2,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.045
+            },
+            {
+              "generator_id": 3,
+              "bus_id": 3,
+              "r1": 0.0,
+              "x1": 0.05,
+              "internal_voltage_mag": 1.01
+            },
+            {
+              "generator_id": 6,
+              "bus_id": 6,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.07
+            },
+            {
+              "generator_id": 8,
+              "bus_id": 8,
+              "r1": 0.0,
+              "x1": 0.06,
+              "internal_voltage_mag": 1.09
+            }
+          ],
+          "loads": [
+            {
+              "load_id": 1,
+              "bus_id": 2,
+              "p_mw": 21.7,
+              "q_mvar": 12.7
+            },
+            {
+              "load_id": 2,
+              "bus_id": 3,
+              "p_mw": 94.19999999999999,
+              "q_mvar": 19.0
+            },
+            {
+              "load_id": 3,
+              "bus_id": 4,
+              "p_mw": 47.8,
+              "q_mvar": -3.9
+            },
+            {
+              "load_id": 4,
+              "bus_id": 5,
+              "p_mw": 7.6,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 5,
+              "bus_id": 6,
+              "p_mw": 11.200000000000001,
+              "q_mvar": 7.5
+            },
+            {
+              "load_id": 6,
+              "bus_id": 9,
+              "p_mw": 29.5,
+              "q_mvar": 16.6
+            },
+            {
+              "load_id": 7,
+              "bus_id": 10,
+              "p_mw": 9.0,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 8,
+              "bus_id": 11,
+              "p_mw": 3.5000000000000004,
+              "q_mvar": 1.7999999999999998
+            },
+            {
+              "load_id": 9,
+              "bus_id": 12,
+              "p_mw": 6.1,
+              "q_mvar": 1.6
+            },
+            {
+              "load_id": 10,
+              "bus_id": 13,
+              "p_mw": 13.5,
+              "q_mvar": 5.800000000000001
+            },
+            {
+              "load_id": 11,
+              "bus_id": 14,
+              "p_mw": 14.899999999999999,
+              "q_mvar": 5.0
+            }
+          ]
+        },
+        "parameters": {}
+      }
+    },
+    {
+      "label": "wingC:openapi:staging",
+      "method": "GET",
+      "url": "https://bazahmedux-ahmedetap.hf.space/api/v1/openapi.json",
+      "attempt": 1,
+      "status": 404,
+      "request_sha256": null,
+      "response_sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+      "response_bytes": 22,
+      "latency_ms": 683
+    },
+    {
+      "label": "wingC:openapi:prod",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/openapi.json",
+      "attempt": 1,
+      "status": 404,
+      "request_sha256": null,
+      "response_sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d",
+      "response_bytes": 22,
+      "latency_ms": 669
+    },
+    {
+      "label": "wingF:landing:prod:try1",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "2cc6547994b03f03c1c5ff644ff31d41c447b0586fd60389273d94da29706761",
+      "response_bytes": 3602,
+      "latency_ms": 652
+    },
+    {
+      "label": "wingF:landing:staging:try1",
+      "method": "GET",
+      "url": "https://bazahmedux-ahmedetap.hf.space/",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "6ca0820b80118afb27a124fef11eec622a916e403b41c94bcae780059811a550",
+      "response_bytes": 3603,
+      "latency_ms": 663
+    },
+    {
+      "label": "wingF:agents:prod",
+      "method": "GET",
+      "url": "https://ahmdelbaz28-ahmedetap-platform.hf.space/api/v1/agents",
+      "attempt": 1,
+      "status": 200,
+      "request_sha256": null,
+      "response_sha256": "08454922f31510f5628f75f534b5f594b8cbc467ae64511f4b7516f9e7e37d72",
+      "response_bytes": 5483,
+      "latency_ms": 637
+    }
+  ]
+}

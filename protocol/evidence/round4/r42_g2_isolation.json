@@ -1,0 +1,76 @@
+{
+  "verdict": "PASS",
+  "probes": [
+    {
+      "probe": "no_key_prod",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "no_key_staging",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "wrong_key_prod",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "wrong_key_staging",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "staging_key_on_prod",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "prod_key_on_staging",
+      "expected": 401,
+      "actual": 401,
+      "pass": true,
+      "detail": "{\"detail\": \"Invalid or missing API key\"}"
+    },
+    {
+      "probe": "valid_key_prod_types",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    },
+    {
+      "probe": "valid_key_staging_types",
+      "expected": 200,
+      "actual": 200,
+      "pass": true
+    }
+  ],
+  "enabled_study_types": [
+    "load_flow",
+    "short_circuit",
+    "harmonic_analysis",
+    "optimal_power_flow",
+    "protection_coordination",
+    "motor_starting",
+    "transient_stability",
+    "arc_flash",
+    "cable_sizing",
+    "earth_grid",
+    "renewable_integration",
+    "battery_storage",
+    "etap_expert",
+    "unbalanced_load_flow"
+  ],
+  "mutual_isolation_confirmed": true
+}
