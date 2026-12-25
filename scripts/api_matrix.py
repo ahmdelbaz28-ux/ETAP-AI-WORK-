@@ -32,7 +32,7 @@ def load_env_keys():
         if line.startswith("export ") and "=" in line:
             k, _, v = line[len("export "):].partition("=")
             env[k] = v.strip().strip('"').strip("'")
-    return env.get("ENG_KEY_PROD", ""), env.get("ENG_KEY_STAG", "")
+    return env.get("ENG_KEY_PROD", ""), env.get("ENG_KEY_STAGING", "")
 
 
 KEY_PROD, KEY_STAG = load_env_keys()
@@ -131,9 +131,9 @@ def run_env(env_name, base, key):
     call(f"{env_name} projects WITH-ENG-KEY (expect 403 scope)", base, "/api/v1/projects", key=key, expect=403)
     # computational surface must accept the service key
     call(f"{env_name} benchmark WITH-ENG-KEY", base, "/api/v1/benchmark", key=key, expect=200)
-    # 4) engineering studies (auth)
+    # 4) engineering studies (auth) — proven frozen bodies must return 200
     for name, body in RUN_EXAMPLES:
-        call(f"{env_name} {name}", base, "/api/v1/studies/run", "POST", key=key, body=body)
+        call(f"{env_name} {name}", base, "/api/v1/studies/run", "POST", key=key, body=body, expect=200)
     # 5) CRUD round-trip with cleanup — NOTE: engineering keys are scope-restricted
     # away from business-data endpoints by policy (403), so the CRUD round-trip
     # only runs when the create actually succeeds (JWT-driven clients do this).

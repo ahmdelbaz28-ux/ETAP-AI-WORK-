@@ -1,0 +1,1125 @@
+{
+ "round": "R6.1 API full-surface matrix (Postman phase)",
+ "generated": "2026-12-25T14:18:34Z",
+ "total": 64,
+ "ok": 64,
+ "fail": 0,
+ "results": [
+  {
+   "label": "stag/",
+   "method": "GET",
+   "path": "/",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 651.4,
+   "p95_ms": 639.2,
+   "body_keys": [
+    "service",
+    "status",
+    "version",
+    "uptime_seconds",
+    "agents",
+    "etap_manuals",
+    "zenon_guides",
+    "standards"
+   ]
+  },
+  {
+   "label": "stag/version",
+   "method": "GET",
+   "path": "/version",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 632.2,
+   "p95_ms": 630.5,
+   "body_keys": [
+    "version",
+    "commit_sha",
+    "environment",
+    "status"
+   ]
+  },
+  {
+   "label": "stag/health",
+   "method": "GET",
+   "path": "/health",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 646.7,
+   "p95_ms": 635.5,
+   "body_keys": [
+    "success",
+    "status",
+    "uptime_seconds",
+    "build_time",
+    "version",
+    "platform",
+    "agents",
+    "etap_manuals"
+   ]
+  },
+  {
+   "label": "stag/healthz",
+   "method": "GET",
+   "path": "/healthz",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1376.2,
+   "p95_ms": 1353.9,
+   "body_keys": [
+    "status",
+    "environment",
+    "database",
+    "redis"
+   ]
+  },
+  {
+   "label": "stag/ready",
+   "method": "GET",
+   "path": "/ready",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 663.8,
+   "p95_ms": 657.7,
+   "body_keys": [
+    "status",
+    "uptime"
+   ]
+  },
+  {
+   "label": "stag/readyz",
+   "method": "GET",
+   "path": "/readyz",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 2137.8,
+   "p95_ms": 2136.8,
+   "body_keys": [
+    "ready",
+    "checks"
+   ]
+  },
+  {
+   "label": "stag/info",
+   "method": "GET",
+   "path": "/info",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 636.9,
+   "p95_ms": 609.3,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/health",
+   "method": "GET",
+   "path": "/api/health",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 637.3,
+   "p95_ms": 622.4,
+   "body_keys": [
+    "success",
+    "status",
+    "uptime_seconds",
+    "build_time",
+    "version",
+    "platform",
+    "agents",
+    "etap_manuals"
+   ]
+  },
+  {
+   "label": "stag/api/v1/benchmark",
+   "method": "GET",
+   "path": "/api/v1/benchmark",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 666.5,
+   "p95_ms": 666.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/metrics",
+   "method": "GET",
+   "path": "/metrics",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 642.9,
+   "p95_ms": 641.4,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/prometheus/metrics",
+   "method": "GET",
+   "path": "/prometheus/metrics",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 646.7,
+   "p95_ms": 624.8,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/csrf/token",
+   "method": "GET",
+   "path": "/api/v1/csrf/token",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 629.6,
+   "p95_ms": 604.5,
+   "body_keys": [
+    "token",
+    "csrf_token"
+   ]
+  },
+  {
+   "label": "stag/api/v1/agents",
+   "method": "GET",
+   "path": "/api/v1/agents",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.3,
+   "p95_ms": 639.6,
+   "body_keys": [
+    "success",
+    "count",
+    "total",
+    "agents"
+   ]
+  },
+  {
+   "label": "stag/api/v1/agents/health",
+   "method": "GET",
+   "path": "/api/v1/agents/health",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.8,
+   "p95_ms": 622.9,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/agents/info",
+   "method": "GET",
+   "path": "/api/v1/agents/info",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 623.5,
+   "p95_ms": 608.9,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/agents/mcp-servers",
+   "method": "GET",
+   "path": "/api/v1/agents/mcp-servers",
+   "status": 404,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 619.6,
+   "p95_ms": 618.6,
+   "body_keys": [
+    "success",
+    "error"
+   ]
+  },
+  {
+   "label": "stag/api/v1/feature-flags",
+   "method": "GET",
+   "path": "/api/v1/feature-flags",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 653.1,
+   "p95_ms": 650.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/export/formats",
+   "method": "GET",
+   "path": "/api/v1/export/formats",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 635.7,
+   "p95_ms": 622.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/import/formats",
+   "method": "GET",
+   "path": "/api/v1/import/formats",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.6,
+   "p95_ms": 621.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/ml/capabilities",
+   "method": "GET",
+   "path": "/api/v1/ml/capabilities",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 623.5,
+   "p95_ms": 608.4,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/knowledge",
+   "method": "GET",
+   "path": "/api/v1/knowledge",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.2,
+   "p95_ms": 605.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/studies/types",
+   "method": "GET",
+   "path": "/api/v1/studies/types",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 627.8,
+   "p95_ms": 619.7,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/templates",
+   "method": "GET",
+   "path": "/api/v1/templates",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 637.2,
+   "p95_ms": 613.4,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/providers/catalog",
+   "method": "GET",
+   "path": "/api/v1/providers/catalog",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 624.6,
+   "p95_ms": 610.0,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/gis/status",
+   "method": "GET",
+   "path": "/api/v1/gis/status",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.0,
+   "p95_ms": 627.8,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/digital-twin/status",
+   "method": "GET",
+   "path": "/api/v1/digital-twin/status",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 618.9,
+   "p95_ms": 612.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/settings/health",
+   "method": "GET",
+   "path": "/api/v1/settings/health",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 647.0,
+   "p95_ms": 641.9,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/reports",
+   "method": "GET",
+   "path": "/api/v1/reports",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 656.8,
+   "p95_ms": 640.7,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag/api/v1/exports",
+   "method": "GET",
+   "path": "/api/v1/exports",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 631.4,
+   "p95_ms": 624.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag run NO-KEY",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 640.0,
+   "p95_ms": 636.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag run BAD-KEY",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 629.9,
+   "p95_ms": 625.7,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag admin-ep NO-KEY",
+   "method": "GET",
+   "path": "/api/v1/auth/users",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 663.4,
+   "p95_ms": 656.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "stag info WITH-ENG-KEY (expect 403 scope)",
+   "method": "GET",
+   "path": "/info",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "",
+   "p50_ms": 622.2,
+   "p95_ms": 613.5,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "stag projects WITH-ENG-KEY (expect 403 scope)",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "",
+   "p50_ms": 658.3,
+   "p95_ms": 654.8,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "stag benchmark WITH-ENG-KEY",
+   "method": "GET",
+   "path": "/api/v1/benchmark",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 662.8,
+   "p95_ms": 660.9,
+   "body_keys": [
+    "success",
+    "data"
+   ]
+  },
+  {
+   "label": "stag [run] live harmonic_analysis/H-LIN",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 422,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 634.3,
+   "p95_ms": 628.7,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error"
+   ]
+  },
+  {
+   "label": "stag [run] live optimal_power_flow/O-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1567.2,
+   "p95_ms": 1378.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live motor_starting/M-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1410.1,
+   "p95_ms": 1396.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live motor_starting/M-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1389.5,
+   "p95_ms": 1358.7,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live transient_stability/S-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1374.9,
+   "p95_ms": 1364.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live transient_stability/S-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1725.6,
+   "p95_ms": 1704.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live transient_stability/S-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 656.8,
+   "p95_ms": 631.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live transient_stability/S-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 632.6,
+   "p95_ms": 611.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live cable_sizing/C-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1400.4,
+   "p95_ms": 1390.7,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live cable_sizing/C-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1385.0,
+   "p95_ms": 1364.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live earth_grid/EG-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1384.8,
+   "p95_ms": 1368.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live earth_grid/EG-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1370.6,
+   "p95_ms": 1357.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live earth_grid/EG-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1382.3,
+   "p95_ms": 1379.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1400.2,
+   "p95_ms": 1386.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 660.7,
+   "p95_ms": 659.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.1,
+   "p95_ms": 637.8,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 659.7,
+   "p95_ms": 642.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 500,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 649.3,
+   "p95_ms": 641.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "error",
+    "error_id"
+   ]
+  },
+  {
+   "label": "stag [run] live renewable_integration/R-6",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1363.8,
+   "p95_ms": 1360.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live battery_storage/B-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1379.8,
+   "p95_ms": 1352.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1392.9,
+   "p95_ms": 1369.2,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1386.0,
+   "p95_ms": 1382.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1385.8,
+   "p95_ms": 1355.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1379.0,
+   "p95_ms": 1374.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1374.2,
+   "p95_ms": 1355.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] live etap_expert/X-6",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1377.1,
+   "p95_ms": 1373.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag [run] transient_stability CCT smib contract",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1404.3,
+   "p95_ms": 1399.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "stag projects CREATE",
+   "method": "POST",
+   "path": "/api/v1/projects",
+   "status": 403,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.8,
+   "p95_ms": 639.5,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "stag CRUD (scope-isolated)",
+   "method": "-",
+   "path": "-",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "ENG key correctly refused on business-data endpoint (policy)",
+   "p50_ms": null,
+   "p95_ms": null,
+   "body_keys": null
+  }
+ ]
+}
