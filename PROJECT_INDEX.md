@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-25T01:04:15.198624+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-25T04:55:31.025628+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -19,7 +19,7 @@
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 569 |
-| Scripts | | 218 |
+| Scripts | | 221 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
 | UI | Search Index Entries | 544 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -6528,10 +6528,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| ui-page | 63 |
-| python-module | 41 |
 | api-route | 117 |
+| ui-component | 323 |
+| python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **544** |
 
 ---
@@ -7157,6 +7157,9 @@ Provides
 | `scripts/qa_user_approval_e2e.py` | py | 13.6 KB | scripts/qa_user_approval_e2e.py — Real-User E2E QA Simulatio |
 | `scripts/quickstart.ps1` | ps1 | 3.6 KB |  |
 | `scripts/quickstart.sh` | sh | 3.5 KB | !/bin/bash |
+| `scripts/r5_freeze_references.py` | py | 44.0 KB | R5 Wing B — independent Tier-1 reference computation and cas |
+| `scripts/r5_live_public_probe.py` | py | 5.1 KB | R5 live public probe + Wing E static hygiene (no credentials |
+| `scripts/r5_wing_b_engine_suite.py` | py | 48.4 KB | R5 Wing B — engine-level deterministic measurement suite (fr |
 | `scripts/record_staging_live_verification.py` | py | 11.0 KB | scripts/record_staging_live_verification.py — Automated Gene |
 | `scripts/record_targeted_verification_results.py` | py | 8.5 KB | scripts/record_targeted_verification_results.py |
 | `scripts/refresh_postgresql_persistence_evidence.py` | py | 5.9 KB | scripts/refresh_postgresql_persistence_evidence.py — Refresh |
