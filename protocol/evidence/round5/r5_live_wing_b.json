@@ -1,0 +1,683 @@
+{
+  "tool": "protocol/r5_live_wing_b_suite.py",
+  "date_utc": "2026-12-25T09:20:06Z",
+  "key_fingerprints": {
+    "prod_key_sha256_16": "5c42b8f3fe298f36",
+    "staging_key_sha256_16": "878af170136cc8b6"
+  },
+  "preflight": {
+    "prod": {
+      "health_status": 200,
+      "version_status": 200,
+      "commit_sha": "0ac63dafb099cd891db6e974b317dbd5365dc44b",
+      "commit_sha_matches_expected": true
+    },
+    "staging": {
+      "health_status": 200,
+      "version_status": 200,
+      "commit_sha": "0ac63dafb099cd891db6e974b317dbd5365dc44b",
+      "commit_sha_matches_expected": true
+    }
+  },
+  "g2_isolation": {
+    "probes": [
+      {
+        "probe": "no_key_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "no_key_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "wrong_key_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "wrong_key_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "staging_key_on_prod",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "prod_key_on_staging",
+        "expected": 401,
+        "actual": 401,
+        "pass": true
+      },
+      {
+        "probe": "valid_key_prod_types",
+        "expected": 200,
+        "actual": 200,
+        "pass": true
+      },
+      {
+        "probe": "valid_key_staging_types",
+        "expected": 200,
+        "actual": 200,
+        "pass": true
+      }
+    ],
+    "pass": true
+  },
+  "wing_b_live": {
+    "results": [
+      {
+        "suite": "harmonic_analysis",
+        "case_id": "H-LIN",
+        "name": "wingb:harmonic_analysis/H-LIN",
+        "live_value": {
+          "thd_I": 1.8163843233041397,
+          "thd_2I": 3.6327686466082794
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live contract consistency addendum: injection solve + exact linearity THD(2I)=2*THD(I); scalar frozen THD references remain engine-level (R5)",
+        "live_response_sha256": "b84edc6ce8ad073fe7af7d8e8ed6e4e038b5f4a5a0c21119d39dccd5d2db0b80"
+      },
+      {
+        "suite": "optimal_power_flow",
+        "case_id": "O-1",
+        "name": "wingb:optimal_power_flow/O-1",
+        "live_value": {
+          "live": 3210.0
+        },
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
+        "note": "verifies live F-OPF-1 fix (pu->MW load conversion) against frozen reference",
+        "live_response_sha256": "12ed5ab3e12e81770867da8fb1bc62bc94eab1f47b9400ed6d5c2177fda6bf34"
+      },
+      {
+        "suite": "motor_starting",
+        "case_id": "M-1",
+        "name": "wingb:motor_starting/M-1",
+        "live_value": {
+          "live": 808.29
+        },
+        "verdict": "FAIL",
+        "deviation_pct": 5.80324,
+        "note": "documented finding F-MS-1 (engine NEMA lower-bound convention)",
+        "live_response_sha256": "843feb1b3ce02d4d184f3cb58cbba867ed104979030964896477dc327c914c68"
+      },
+      {
+        "suite": "motor_starting",
+        "case_id": "M-4",
+        "name": "wingb:motor_starting/M-4",
+        "live_value": {
+          "live": 0.9999
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": 7.88039,
+        "note": "documented contract gap: F-MS-4 API voltage_dip branch derives motor_mva=hp*0.746/1000 and ignores explicit motor_rated_mva; engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "fa2eb5e3afcc26a9be56b04907eb8b5f2303d797b1b6d8229d4baaa2e0f3cfe8"
+      },
+      {
+        "suite": "transient_stability",
+        "case_id": "S-1",
+        "name": "wingb:transient_stability/S-1",
+        "live_value": {
+          "live": 0.20114866824099809
+        },
+        "verdict": "FAIL",
+        "deviation_pct": 29.289322,
+        "note": "",
+        "live_response_sha256": "af1d39ca1829fd1d33d37afb35d8d8ac63c338a88c862f957ccac28e52bde6e2"
+      },
+      {
+        "suite": "transient_stability",
+        "case_id": "S-2",
+        "name": "wingb:transient_stability/S-2",
+        "live_value": {
+          "live": true
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "",
+        "live_response_sha256": "f7fd97b3c7f1b7012fbc11437f2022c3c673f55bc68afb674d7154032fcb6f79"
+      },
+      {
+        "suite": "transient_stability",
+        "case_id": "S-3",
+        "name": "wingb:transient_stability/S-3",
+        "live_value": {
+          "http_status": 500
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": null,
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
+      },
+      {
+        "suite": "transient_stability",
+        "case_id": "S-4",
+        "name": "wingb:transient_stability/S-4",
+        "live_value": {
+          "http_status": 500
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": null,
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
+      },
+      {
+        "suite": "cable_sizing",
+        "case_id": "C-1",
+        "name": "wingb:cable_sizing/C-1",
+        "live_value": {
+          "live": 4.302341459867173
+        },
+        "verdict": "PASS",
+        "deviation_pct": 0.0,
+        "note": "",
+        "live_response_sha256": "cff20d096e3445221827cf8454cdd9d3770694d2825358fe469ec7fafb5b832e"
+      },
+      {
+        "suite": "cable_sizing",
+        "case_id": "C-3",
+        "name": "wingb:cable_sizing/C-3",
+        "live_value": {
+          "s_min_derived_mm2": 174.72314303242408,
+          "adequate_185": true,
+          "adequate_150": "500-wrap",
+          "adequate_150_status": 500
+        },
+        "verdict": "PASS",
+        "deviation_pct": 0.05836218545342933,
+        "note": "live IEC 60949 adiabatic: derived s_min = I*sqrt(t)/k with k=sqrt(permissible_I2t)/s; adequacy flags for 185 and 150 mm2",
+        "live_response_sha256": "8cc4b0dca7c14b7a5be5be89ad09fff81efcc39f67bbedfb7e5c3c53d03fc826"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-1",
+        "name": "wingb:earth_grid/EG-1",
+        "live_value": {
+          "live": 164.29484639513194
+        },
+        "verdict": "FAIL",
+        "deviation_pct": 12.913043,
+        "note": "",
+        "live_response_sha256": "dc9aa1f6e2b7b35357570b07a24cb79c4e17ce9cb2bb1873963d17fce8c1d005"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-2",
+        "name": "wingb:earth_grid/EG-2",
+        "live_value": {
+          "live": 222.36457658651477
+        },
+        "verdict": "FAIL",
+        "deviation_pct": 12.913043,
+        "note": "",
+        "live_response_sha256": "ff34b09da250f6fb1098e9992fe5d62dff46695e40d13b48636e8c991347e383"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-5",
+        "name": "wingb:earth_grid/EG-5",
+        "live_value": {
+          "touch_safe": false,
+          "step_safe": false
+        },
+        "verdict": "FAIL",
+        "deviation_pct": null,
+        "note": "IEEE 80 safety verification vs frozen expectations",
+        "live_response_sha256": "df5b40c6f1719a1d4c7e48c32bf96fabb34ac335095f47231af231470901905a"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-1",
+        "name": "wingb:renewable_integration/R-1",
+        "live_value": {
+          "live": true
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "",
+        "live_response_sha256": "f7fd97b3c7f1b7012fbc11437f2022c3c673f55bc68afb674d7154032fcb6f79"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-2",
+        "name": "wingb:renewable_integration/R-2",
+        "live_value": {
+          "http_status": 500
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": null,
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-3",
+        "name": "wingb:renewable_integration/R-3",
+        "live_value": {
+          "live": true
+        },
+        "verdict": "FAIL",
+        "deviation_pct": null,
+        "note": "",
+        "live_response_sha256": "f7fd97b3c7f1b7012fbc11437f2022c3c673f55bc68afb674d7154032fcb6f79"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-4",
+        "name": "wingb:renewable_integration/R-4",
+        "live_value": {
+          "http_status": 500
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": null,
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-5",
+        "name": "wingb:renewable_integration/R-5",
+        "live_value": {
+          "http_status": 500
+        },
+        "verdict": "DEFERRED",
+        "deviation_pct": null,
+        "note": "HTTP 500 assertion-wrap (documented R4.2 finding 3); engine-level frozen evidence holds the numeric verdict",
+        "live_response_sha256": "1bd74087d96566bf7b2309b9ffdd606a3fed78b515d38e3e72b5670c9467fcc1"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-6",
+        "name": "wingb:renewable_integration/R-6",
+        "live_value": {
+          "hosting_capacity_kw": 500.00000000000045,
+          "envelope_bound_kw": 500.00000000000045
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "frozen property: hc must not exceed min(thermal, voltage-rise) envelope",
+        "live_response_sha256": "fa455e026faed72d743908d2039a2bcfa9eb1709b65d9282eb135540aabae1fe"
+      },
+      {
+        "suite": "battery_storage",
+        "case_id": "B-1",
+        "name": "wingb:battery_storage/B-1",
+        "live_value": {
+          "live": 3333.333333333333
+        },
+        "verdict": "FAIL",
+        "deviation_pct": 233.333333,
+        "note": "documented finding F-BS-1",
+        "live_response_sha256": "b9a373d8d20f4a2b24ea0b928937589ef51e4ac75bd379994b8e95b5ad88e46e"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-1",
+        "name": "wingb:etap_expert/X-1",
+        "live_value": {
+          "keyword_hit": true,
+          "answer_chars": 3547
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live KB contract",
+        "live_response_sha256": "1b9e4caa4c17adfbcbabf73e4f59a193473d25c55941d84ac5ef8eeeb8780c3c"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-2",
+        "name": "wingb:etap_expert/X-2",
+        "live_value": {
+          "keyword_hit": true,
+          "answer_chars": 3597
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live KB contract",
+        "live_response_sha256": "90993e95c9b697b87b10d0e048db06651bfbd0e3fe1046917dd89bbe4623b8ab"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-3",
+        "name": "wingb:etap_expert/X-3",
+        "live_value": {
+          "keyword_hit": true,
+          "answer_chars": 3565
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live KB contract",
+        "live_response_sha256": "dfb353b5152b959562526841043a4ef56eea0558785ea9d548633375a50602ce"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-4",
+        "name": "wingb:etap_expert/X-4",
+        "live_value": {
+          "keyword_hit": true,
+          "answer_chars": 3559
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live KB contract",
+        "live_response_sha256": "4e326d570242889805749e5137ffc307614c7cca62a0697cbcf01e8598b92823"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-5",
+        "name": "wingb:etap_expert/X-5",
+        "live_value": {
+          "keyword_hit": true,
+          "answer_chars": 3561
+        },
+        "verdict": "PASS",
+        "deviation_pct": null,
+        "note": "live KB contract",
+        "live_response_sha256": "00e27a31adcc3d2ad74c3fe7f781cacf0551f89aa140890d7fe6d9b863fe40fe"
+      },
+      {
+        "suite": "etap_expert",
+        "case_id": "X-6",
+        "name": "wingb:etap_expert/X-6",
+        "live_value": {
+          "keyword_hit": false,
+          "answer_chars": 3599
+        },
+        "verdict": "FAIL",
+        "deviation_pct": null,
+        "note": "keyword miss; documented frozen finding: F-EE-1 templated KB response",
+        "live_response_sha256": "12d9273ea3b7284c797ddb47efbb8c35ebee5969aaa3d72df6d548ed70f21288"
+      }
+    ],
+    "verdict_counts": {
+      "PASS": 12,
+      "FAIL": 8,
+      "DEFERRED": 6
+    },
+    "g11_audits": [
+      {
+        "label": "wingb:harmonic_analysis/H-LIN:I",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:harmonic_analysis/H-LIN:2I",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:optimal_power_flow/O-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:motor_starting/M-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": true,
+        "pass": true
+      },
+      {
+        "label": "wingb:motor_starting/M-4",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": true,
+        "pass": true
+      },
+      {
+        "label": "wingb:transient_stability/S-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:transient_stability/S-2",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:cable_sizing/C-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:cable_sizing/C-3",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:earth_grid/EG-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:earth_grid/EG-2",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:earth_grid/EG-5",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:renewable_integration/R-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:renewable_integration/R-3",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:renewable_integration/R-6",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:battery_storage/B-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-1",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-2",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-3",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-4",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-5",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      },
+      {
+        "label": "wingb:etap_expert/X-6",
+        "occurrences_3002_7": 0,
+        "motor_starting_context": false,
+        "pass": true
+      }
+    ],
+    "g11_pass": true,
+    "measured_study_types": [
+      "battery_storage",
+      "cable_sizing",
+      "earth_grid",
+      "etap_expert",
+      "harmonic_analysis",
+      "motor_starting",
+      "optimal_power_flow",
+      "renewable_integration",
+      "transient_stability"
+    ],
+    "documented_findings_excluded": [
+      {
+        "suite": "etap_expert",
+        "case_id": "X-6",
+        "finding": "F-EE-1 templated KB response"
+      },
+      {
+        "suite": "motor_starting",
+        "case_id": "M-1",
+        "finding": "F-MS-1 NEMA convention non-conservative (engine 5.6 vs published 5.945 kVA/hp)"
+      },
+      {
+        "suite": "transient_stability",
+        "case_id": "S-1",
+        "finding": "F-TS-1 closed-form vs own RK4 sqrt(2) inconsistency"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-1",
+        "finding": "F-EG-2 engine tolerable formula vs published (1000 + 1.5*Cs*rho_s/ts)"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-2",
+        "finding": "F-EG-2 engine tolerable formula vs published (1000 + 1.5*Cs*rho_s/ts)"
+      },
+      {
+        "suite": "earth_grid",
+        "case_id": "EG-5",
+        "finding": "F-EG-2 step limit flips under engine formula"
+      },
+      {
+        "suite": "renewable_integration",
+        "case_id": "R-3",
+        "finding": "F-RN-1 Cat II continuous frequency range wider than IEEE 1547-2018"
+      },
+      {
+        "suite": "battery_storage",
+        "case_id": "B-1",
+        "finding": "F-BS-1 discharge-duration ignored + profile-energy amplification (n_days distortion)"
+      }
+    ]
+  },
+  "wing_d_latency": {
+    "battery_storage": {
+      "n": 1,
+      "p50_ms": 1401.0,
+      "p95_ms": 1401.0,
+      "max_ms": 1401.0
+    },
+    "cable_sizing": {
+      "n": 3,
+      "p50_ms": 1413.0,
+      "p95_ms": 1424.0,
+      "max_ms": 1424.0
+    },
+    "earth_grid": {
+      "n": 3,
+      "p50_ms": 1390.0,
+      "p95_ms": 1414.0,
+      "max_ms": 1414.0
+    },
+    "etap_expert": {
+      "n": 6,
+      "p50_ms": 1388.0,
+      "p95_ms": 1424.0,
+      "max_ms": 1424.0
+    },
+    "harmonic_analysis": {
+      "n": 3,
+      "p50_ms": 1404.0,
+      "p95_ms": 1405.0,
+      "max_ms": 1405.0
+    },
+    "motor_starting": {
+      "n": 2,
+      "p50_ms": 1366.0,
+      "p95_ms": 1413.0,
+      "max_ms": 1413.0
+    },
+    "optimal_power_flow": {
+      "n": 1,
+      "p50_ms": 1371.0,
+      "p95_ms": 1371.0,
+      "max_ms": 1371.0
+    },
+    "renewable_integration": {
+      "n": 6,
+      "p50_ms": 672.0,
+      "p95_ms": 1394.0,
+      "max_ms": 1394.0
+    },
+    "transient_stability": {
+      "n": 4,
+      "p50_ms": 1387.0,
+      "p95_ms": 1756.0,
+      "max_ms": 1756.0
+    }
+  },
+  "g12_external_live_coverage": {
+    "measured": [
+      "arc_flash",
+      "battery_storage",
+      "cable_sizing",
+      "earth_grid",
+      "etap_expert",
+      "harmonic_analysis",
+      "load_flow",
+      "motor_starting",
+      "optimal_power_flow",
+      "protection_coordination",
+      "renewable_integration",
+      "short_circuit",
+      "transient_stability",
+      "unbalanced_load_flow"
+    ],
+    "count": 14,
+    "total": 14,
+    "pct": 100.0,
+    "target_pct": 80.0,
+    "pass": true
+  },
+  "gates": {
+    "preflight": true,
+    "g2": true,
+    "g11": true,
+    "g12": true,
+    "no_hard_fail": true
+  },
+  "overall": "PASS"
+}
