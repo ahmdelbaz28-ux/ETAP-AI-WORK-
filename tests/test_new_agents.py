@@ -252,6 +252,30 @@ class TestEarthGridAgent:
         )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
         assert 0 < Cs <= 1.0
 
+    def test_surface_derating_factor_direction(self):
+        """R6.1 regression: Cs direction per published IEEE 80-2013 Eq. 27.
+
+        Cs = 1 - 0.09*(1 - rho_s/rho_b)/(2*hs + 0.09):
+        - rho_s == rho_b      -> Cs == 1 exactly (no layer effect)
+        - rho_s <  rho_b      -> Cs < 1 (worse surface must DERATE tolerables)
+        - rho_s >  rho_b      -> Cs >= 1 -> clipped to 1 (favorable surface,
+                                 no penalty credit; conservative)
+        """
+        from agents.earth_grid_agent import EarthGridAgent
+
+        agent = EarthGridAgent()
+
+        cs_equal = agent._surface_derating_factor(rho_s=100, rho_b=100, hs=0.1)
+        assert cs_equal == 1.0, "Cs must be exactly 1 when rho_s == rho_b"
+
+        cs_worse = agent._surface_derating_factor(rho_s=50, rho_b=100, hs=0.1)
+        assert cs_worse < 1.0, "worse-than-soil surface must derate (Cs < 1)"
+        # published value at rho_s/rho_b=0.5, hs=0.1: 1 - 0.09*0.5/0.29 = 0.8448
+        assert abs(cs_worse - (1.0 - 0.09 * 0.5 / 0.29)) < 1e-9
+
+        cs_favorable = agent._surface_derating_factor(rho_s=2000, rho_b=100, hs=0.1)
+        assert cs_favorable == 1.0, "favorable surface clipped to 1 (conservative)"
+
     def test_allowable_voltages_standard(self):
         """Test allowable touch and step voltage calculation."""
         from agents.earth_grid_agent import EarthGridAgent

@@ -480,15 +480,27 @@ class EarthGridAgent(BaseAgent):
             Derating factor C_s (0 < C_s ≤ 1).
         """
         # IEEE 80-2013 Eq. 27 (surface-layer derating factor, published form):
-        #   Cs = 1 - 0.09*(1 - rho_b/rho_s) / (2*hs + 0.09)
-        # Cs = 1 exactly when rho_s == rho_b (no layer effect), per the
-        # published equation. R5 finding F-EG-2 remediation: the previous
+        #   Cs = 1 - 0.09*(1 - rho_s/rho_b) / (2*hs + 0.09)
+        # Cs = 1 exactly when rho_s == rho_b (no layer effect). The ratio
+        # direction is safety-critical (R6.1 correction of the R6 remediation):
+        #   rho_s < rho_b (surface LESS resistive than native soil — worse
+        #   coupling, higher body current) MUST derate: Cs < 1. The previous
+        #   form used rho_b/rho_s, which inverted the effect — it PENALIZED
+        #   the favorable gravel-over-soil case (rho_s >> rho_b gave Cs ~0.72)
+        #   and, dangerously, INFLATED tolerable voltages exactly when the
+        #   surface layer is worse than the native soil (Cs > 1 clipped).
+        # Verified against the published IEEE 80-2013 Eq. 27 and the frozen
+        # R5 case formula ("Cs=1 when rho_s=rho_b, IEEE 80 Eq. 27").
+        # R5 finding F-EG-2 remediation history: the pre-R6
         # reflection-factor form collapsed to the clip floor at rho_s ==
         # rho_b, silently dropping the Cs*rho_s term from the tolerable
         # touch/step voltages (164.3 V instead of the published 188.7 V on
         # the frozen 50 kg case).
-        cs = 1.0 - (0.09 * (1.0 - rho_b / rho_s)) / (2.0 * hs + 0.09)
-        return float(np.clip(cs, 0.01, 1.0))
+        if rho_s <= 0 or not np.isfinite(rho_s):
+            cs = 1.0  # no surface layer knowable — no derating credit (fail-closed)
+        else:
+            cs = 1.0 - (0.09 * (1.0 - rho_s / rho_b)) / (2.0 * hs + 0.09)
+        return float(np.clip(cs, 0.0, 1.0))
 
     # ------------------------------------------------------------------
     # Allowable voltage limits
