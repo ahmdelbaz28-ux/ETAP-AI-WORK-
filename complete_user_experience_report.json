@@ -62,7 +62,7 @@
                 "description": "Enterprise Engineering Intelligence Platform",
                 "author": "Eng. Ahmed Elbaz",
                 "standards": [
-                  "IEEE 3002.7",
+                  "IEEE 3002.2",
                   "IEC 60909",
                   "IEEE 1584",
                   "IEC 60255",
@@ -116,7 +116,7 @@
             "load_flow": {
               "status": "PASS",
               "duration_sec": 4.525,
-              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "compliance": "IEEE 3002.2-2018 (IEEE 9-bus WSCC Benchmark)",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 1.363
             },
@@ -153,7 +153,7 @@
             "optimal_power_flow": {
               "status": "PASS",
               "duration_sec": 4.33,
-              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "compliance": "IEEE 3002.2-2018 / Alsac-Stott",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.0,
               "objective_value": 12.0
@@ -311,7 +311,7 @@
                 "description": "Enterprise Engineering Intelligence Platform",
                 "author": "Eng. Ahmed Elbaz",
                 "standards": [
-                  "IEEE 3002.7",
+                  "IEEE 3002.2",
                   "IEC 60909",
                   "IEEE 1584",
                   "IEC 60255",
@@ -365,7 +365,7 @@
             "load_flow": {
               "status": "PASS",
               "duration_sec": 4.121,
-              "compliance": "IEEE 3002.7-2018 (IEEE 9-bus WSCC Benchmark)",
+              "compliance": "IEEE 3002.2-2018 (IEEE 9-bus WSCC Benchmark)",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 1.363
             },
@@ -402,7 +402,7 @@
             "optimal_power_flow": {
               "status": "PASS",
               "duration_sec": 4.282,
-              "compliance": "IEEE 3002.7-2018 / Alsac-Stott",
+              "compliance": "IEEE 3002.2-2018 / Alsac-Stott",
               "evidence_category": "REFERENCE_BENCHMARK_MATCH",
               "benchmark_error_pct": 0.0,
               "objective_value": 12.0

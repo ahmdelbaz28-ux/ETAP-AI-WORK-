@@ -681,7 +681,7 @@
 <hr />
 <h2 id="1">1. الملخص التنفيذي</h2>
 <p>تم بنجاح إنجاز كافة متطلبات الحزمة <strong>P3 (Architectural Grounding of Fallback &amp; Elimination of Ungrounded Fallbacks)</strong> بدقة هندسية صارمة:
-1. <strong>القضاء التام على التراجع غير المؤصل (Ungrounded Generic Fallback):</strong> تم استبدال البرومبت الارتجالي المقتضب (السطرين السابقين) بآلية تأصيل معمارية تستدعي البرومبت النظامي الحقيقي المعتمد للوكيل من <code>prompts.json</code> وملفات <code>prompts/*.yaml</code> المقيدة بالمعايير الهندسية الدولية (مثل IEEE 3002.7, IEC 60909, IEEE 1584, IEC 60255).
+1. <strong>القضاء التام على التراجع غير المؤصل (Ungrounded Generic Fallback):</strong> تم استبدال البرومبت الارتجالي المقتضب (السطرين السابقين) بآلية تأصيل معمارية تستدعي البرومبت النظامي الحقيقي المعتمد للوكيل من <code>prompts.json</code> وملفات <code>prompts/*.yaml</code> المقيدة بالمعايير الهندسية الدولية (مثل IEEE 3002.2, IEC 60909, IEEE 1584, IEC 60255).
 2. <strong>قيد التأصيل ومنع الهلوسة (Engineering Grounding Directive):</strong> تم تضمين توجيه أمان هندسي غير قابل للتفاوض يمنع النموذج صراحة من اختلاق أي قيم حسابية عددية في حال عدم اتصال محرك حسابي، ويلزمه بتوضيح المعاملات الناقصة.
 3. <strong>تحديد نمط التنفيذ في البيانات الوصفية (Metadata Flag):</strong> تم تمييز استجابة الـ fallback بعلامة صريحة <code>executionMode: "grounded_direct_ai_fallback"</code> لمنع اللبس أو التظاهر باكتمال الحسابات الهندسية.
 4. <strong>الامتثال لمقاييس SonarCloud:</strong> تم عزل بناء البرومبت في دالة مساعدة معيارية على مستوى الوحدة <code>getGroundedSystemPrompt</code> حفاظاً على قيد التعقيد المعرفي (Cognitive Complexity &lt;= 15).
@@ -727,7 +727,7 @@
 <h3 id="33-p3-gate-tests">المهمة 3.3: اختبارات التحقق من التأصيل المعماري (P3 Gate Tests)</h3>
 <ul>
 <li>تم إنشاء ملف اختبارات الوحدة الشامل: <code>tests/unit/routes/agents.test.ts</code> (8 اختبارات تغطي كافة المتطلبات):</li>
-<li>التحقق من تأصيل <code>load-flow-agent</code> بمعيار IEEE 3002.7 وقواعد نيوتن-رافسون وقيد منع الهلوسة.</li>
+<li>التحقق من تأصيل <code>load-flow-agent</code> بمعيار IEEE 3002.2 وقواعد نيوتن-رافسون وقيد منع الهلوسة.</li>
 <li>التحقق من تأصيل <code>short-circuit-agent</code> بمعيار IEC 60909.</li>
 <li>التحقق من تأصيل <code>arcflash-agent</code> بمعايير IEEE 1584 و NFPA 70E.</li>
 <li>التحقق من تأصيل <code>protection-agent</code> بمعيار IEC 60255.</li>

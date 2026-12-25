@@ -980,7 +980,7 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>load_flow/load_flow.py</code></td>
-<td style="text-align: left;">Numerical Newton-Raphson &amp; Fast-Decoupled solver core per IEEE 3002.7. Pure mathematical library; must remain free of HTTP or orchestrator scaffolding.</td>
+<td style="text-align: left;">Numerical Newton-Raphson &amp; Fast-Decoupled solver core per IEEE 3002.2. Pure mathematical library; must remain free of HTTP or orchestrator scaffolding.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>fault_analysis/fault.py</code></td>
@@ -1197,7 +1197,7 @@
 <td style="text-align: left;"><code>internal_python</code></td>
 <td style="text-align: center;">Yes</td>
 <td style="text-align: center;">Yes</td>
-<td style="text-align: center;">IEEE 3002.7</td>
+<td style="text-align: center;">IEEE 3002.2</td>
 <td style="text-align: center;">Engineer</td>
 <td style="text-align: center;">Standard</td>
 <td style="text-align: center;">Yes</td>
@@ -1282,7 +1282,7 @@
 <td style="text-align: left;"><code>internal_python</code></td>
 <td style="text-align: center;">Yes</td>
 <td style="text-align: center;">Yes</td>
-<td style="text-align: center;">IEEE 3002.7</td>
+<td style="text-align: center;">IEEE 3002.2</td>
 <td style="text-align: center;">Engineer</td>
 <td style="text-align: center;">Standard</td>
 <td style="text-align: center;">Yes</td>
@@ -1816,7 +1816,7 @@
     <em>Result:</em> <strong>8 passed</strong> (Verifies fail-closed gate rejection, parameter validation, positive execution, and IEEE 519-2022 superposition).</p>
 </li>
 <li>
-<p><strong>Optimal Power Flow Gated Pilot Suite (IEEE 3002.7 / IEEE 30-bus):</strong>
+<p><strong>Optimal Power Flow Gated Pilot Suite (IEEE 3002.2 / IEEE 30-bus):</strong>
     <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">pytest</span> <span class="n">tests</span><span class="p">/</span><span class="n">test_optimal_power_flow_acceptance</span><span class="p">.</span><span class="n">py</span> <span class="n">tests</span><span class="p">/</span><span class="n">test_opf_correctness</span><span class="p">.</span><span class="n">py</span> <span class="n">-v</span>
 </code></pre></div>
     <em>Result:</em> <strong>7 passed</strong> (Verifies fail-closed gate rejection, parameter validation, positive merit-order dispatch, and PTDF line limits).</p>
@@ -1866,7 +1866,7 @@
 <h3 id="supporting-evidence-rationale">Supporting Evidence &amp; Rationale:</h3>
 <ol>
 <li><strong>Deterministic Scientific Solver Validation:</strong></li>
-<li>All core numerical studies (Load Flow per IEEE 3002.7, Short Circuit per IEC 60909, Arc Flash per IEEE 1584, Protection Coordination per IEC 60255) and 13 agent-routed analytical studies are 100% operational and validated against published benchmarks.</li>
+<li>All core numerical studies (Load Flow per IEEE 3002.2, Short Circuit per IEC 60909, Arc Flash per IEEE 1584, Protection Coordination per IEC 60255) and 13 agent-routed analytical studies are 100% operational and validated against published benchmarks.</li>
 <li>Independent verification via <code>scripts/run_ieee_benchmarks.py</code> passed 4/4 numerical benchmarks in 0.84s (<code>scientific_validation_report.json</code>).</li>
 <li>Scenario validation test harness passed 27/27 physical scenarios (<code>harmonic_analysis</code>, <code>optimal_power_flow</code>, <code>motor_starting</code>, <code>transient_stability</code>, <code>cable_sizing</code>, <code>earth_grid</code>).</li>
 <li>
@@ -1915,7 +1915,7 @@
 <tr>
 <td><code>optimal_power_flow</code></td>
 <td><code>PRODUCTION</code></td>
-<td>IEEE 3002.7 / Alsac-Stott (1974) IEEE 30-Bus (DC-OPF &amp; AC-OPF dual solver in <code>engine/benchmarks/ieee_cases.py</code>)</td>
+<td>IEEE 3002.2 / Alsac-Stott (1974) IEEE 30-Bus (DC-OPF &amp; AC-OPF dual solver in <code>engine/benchmarks/ieee_cases.py</code>)</td>
 <td>0.0001%</td>
 <td><code>00583f6f3</code></td>
 <td>2026-10-11</td>

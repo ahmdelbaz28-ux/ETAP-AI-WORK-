@@ -596,9 +596,9 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#step-21-run-steady-state-load-flow-ieee-30027" class="md-nav__link">
+  <a href="#step-21-run-steady-state-load-flow-ieee-30022" class="md-nav__link">
     <span class="md-ellipsis">
-      Step 2.1: Run Steady-State Load Flow (IEEE 3002.7)
+      Step 2.1: Run Steady-State Load Flow (IEEE 3002.2)
     </span>
   </a>
   
@@ -699,7 +699,7 @@
 
 <h1 id="tutorial-01-load-flow-rightarrow-short-circuit-rightarrow-protection-coordination">튜 Tutorial 01: Load-Flow $\rightarrow$ Short-Circuit $\rightarrow$ Protection Coordination</h1>
 <p>This tutorial walks through an end-to-end industrial power engineering study workflow across three chained modules:
-1. <strong>Load Flow Analysis</strong> (IEEE 3002.7 / Newton-Raphson) to establish steady-state voltage profiles and nominal currents.
+1. <strong>Load Flow Analysis</strong> (IEEE 3002.2 / Newton-Raphson) to establish steady-state voltage profiles and nominal currents.
 2. <strong>Short-Circuit Calculation</strong> (IEC 60909) to compute maximum and minimum prospective fault currents across all busbars.
 3. <strong>Protection Coordination</strong> (IEC 60255 / IEEE 242) to configure time-current characteristic (TCC) relay curves and guarantee selective tripping.</p>
 <hr />
@@ -747,7 +747,7 @@
 </code></pre></div></p>
 <hr />
 <h2 id="2-step-by-step-execution-sequence">2. Step-by-Step Execution Sequence</h2>
-<h3 id="step-21-run-steady-state-load-flow-ieee-30027">Step 2.1: Run Steady-State Load Flow (IEEE 3002.7)</h3>
+<h3 id="step-21-run-steady-state-load-flow-ieee-30022">Step 2.1: Run Steady-State Load Flow (IEEE 3002.2)</h3>
 <p>Execute the study via the REST API or Python orchestrator:</p>
 <p><strong>REST API Call:</strong>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:8000/api/v1/studies/run<span class="w"> </span><span class="se">\</span>

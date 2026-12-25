@@ -20,7 +20,7 @@
     
     
       
-        <title>IEEE 3002.7 & IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report - AhmedETAP Documentation</title>
+        <title>IEEE 3002.2 & IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report - AhmedETAP Documentation</title>
       
     
     
@@ -70,7 +70,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#ieee-30027-ieee-30-bus-optimal-power-flow-opf-production-validation-report" class="md-skip">
+        <a href="#ieee-30022-ieee-30-bus-optimal-power-flow-opf-production-validation-report" class="md-skip">
           Skip to content
         </a>
       
@@ -104,7 +104,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              IEEE 3002.7 &amp; IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report
+              IEEE 3002.2 &amp; IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report
             
           </span>
         </div>
@@ -730,11 +730,11 @@
   
 
 
-<h1 id="ieee-30027-ieee-30-bus-optimal-power-flow-opf-production-validation-report">IEEE 3002.7 &amp; IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report</h1>
+<h1 id="ieee-30022-ieee-30-bus-optimal-power-flow-opf-production-validation-report">IEEE 3002.2 &amp; IEEE 30-Bus Optimal Power Flow (OPF) Production Validation Report</h1>
 <h2 id="1-study-overview-baseline-standard">1. Study Overview &amp; Baseline Standard</h2>
 <ul>
 <li><strong>Study Type</strong>: <code>optimal_power_flow</code></li>
-<li><strong>Standard</strong>: IEEE 3002.7-2018 (<em>IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems</em>) &amp; Canonical IEEE 30-Bus Benchmark (Alsac &amp; Stott 1974, Lee, Park, Ortiz 1985, Wood &amp; Wollenberg 1996).</li>
+<li><strong>Standard</strong>: IEEE 3002.2-2018 (<em>IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems</em>) &amp; Canonical IEEE 30-Bus Benchmark (Alsac &amp; Stott 1974, Lee, Park, Ortiz 1985, Wood &amp; Wollenberg 1996).</li>
 <li><strong>Clauses &amp; References</strong>: Clause 5.4 (Optimal power flow objectives &amp; constraints), Clause 6.3 (Economic dispatch &amp; unit commitment verification), Alsac &amp; Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood &amp; Wollenberg (1996) Chapter 3 Section 3.7.</li>
 <li><strong>Mathematical Formulations</strong>:</li>
 <li><strong>Objective Function</strong>: Minimize total thermal generation cost across all dispatched generators:
@@ -989,7 +989,7 @@
 <p>The certifying benchmark suite validates <code>OptimalPowerFlowEngine</code> against published IEEE transaction literature, standard power flow test cases, and textbook worked examples outside this repository:
 1. <strong>Alsac, O., &amp; Stott, B. (1974)</strong>: "Optimal Load Flow with Steady-State Security", <em>IEEE Transactions on Power Apparatus and Systems</em>, Vol. PAS-93, Issue 3, pp. 745–751. Table I &amp; Table II: Standard IEEE 30-bus network parameters, generator cost curves, and merit order solution.
 2. <strong>Lee, K. Y., Park, Y. M., &amp; Ortiz, J. L. (1985)</strong>: "A United Approach to Optimal Real and Reactive Power Dispatch", <em>IEEE Transactions on Power Apparatus and Systems</em>, Vol. PAS-104, Issue 5, pp. 1147–1153. Table I (Quadratic cost coefficients) &amp; Table IV (Optimal P &amp; Q dispatch vectors).
-3. <strong>IEEE Std 3002.7-2018</strong>: <em>IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems</em>, Clause 5.4 &amp; Clause 6.3 (Optimal power flow formulation, interior point convergence criteria, tolerance bounds $\le \pm 0.5\%$).
+3. <strong>IEEE Std 3002.2-2018</strong>: <em>IEEE Recommended Practice for Conducting Power Flow Studies in Industrial and Commercial Power Systems</em>, Clause 5.4 &amp; Clause 6.3 (Optimal power flow formulation, interior point convergence criteria, tolerance bounds $\le \pm 0.5\%$).
 4. <strong>Wood, A. J., &amp; Wollenberg, B. F. (1996)</strong>: <em>Power Generation, Operation, and Control</em>, 2nd Edition, John Wiley &amp; Sons, Chapter 3 Section 3.7 &amp; Example 3F (3-Bus transmission-constrained dispatch via PTDF).</p>
 <h3 id="explicit-numerical-hand-substitutions-numbers-shown-not-symbols-alone">Explicit Numerical Hand Substitutions (Numbers Shown, Not Symbols Alone)</h3>
 <h4 id="1-alsac-stott-1974-dc-opf-merit-order-hand-substitution">1. Alsac &amp; Stott (1974) DC-OPF Merit-Order Hand Substitution</h4>
@@ -1056,7 +1056,7 @@
 <td style="text-align: center;">$\$3,486.00/\text{hr}$</td>
 <td style="text-align: center;">$0.0000\%$</td>
 <td style="text-align: center;">$\pm 0.5\%$</td>
-<td style="text-align: left;">Alsac &amp; Stott (1974) Table I/II &amp; IEEE 3002.7 Cl 5.4: $(50\times 20) + (57.2\times 17.5) + (50\times 10) + (10\times 32.5) + (10\times 30) + (12\times 30) = 3486.00$</td>
+<td style="text-align: left;">Alsac &amp; Stott (1974) Table I/II &amp; IEEE 3002.2 Cl 5.4: $(50\times 20) + (57.2\times 17.5) + (50\times 10) + (10\times 32.5) + (10\times 30) + (12\times 30) = 3486.00$</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
@@ -1065,7 +1065,7 @@
 <td style="text-align: center;">$189.20\text{ MW}$</td>
 <td style="text-align: center;">$0.0000\%$</td>
 <td style="text-align: center;">$\pm 0.01\%$</td>
-<td style="text-align: left;">Alsac &amp; Stott (1974) Table I &amp; IEEE 3002.7 Cl 5.4: $\sum P_{load} = 21.7 + 2.4 + \dots + 10.6 = 189.20\text{ MW}$</td>
+<td style="text-align: left;">Alsac &amp; Stott (1974) Table I &amp; IEEE 3002.2 Cl 5.4: $\sum P_{load} = 21.7 + 2.4 + \dots + 10.6 = 189.20\text{ MW}$</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
@@ -1166,7 +1166,7 @@
 <li><strong>Production Eligibility (<code>engine/capability_registry.py:133-162</code>)</strong>:</li>
 <li><code>lifecycle_status = LifecycleStatus.PRODUCTION</code></li>
 <li><code>production_supported = True</code></li>
-<li><code>standards_scope = "IEEE 3002.7 &amp; Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)"</code></li>
+<li><code>standards_scope = "IEEE 3002.2 &amp; Alsac-Stott IEEE 30-bus benchmark (DC-OPF and AC-OPF economic dispatch)"</code></li>
 <li><code>validation_evidence = "IEEE 30-bus OPF benchmark suite (DC-OPF merit order and AC-OPF quadratic dispatch) in engine/benchmarks/ieee_cases.py and docs/validation/optimal_power_flow_validation.md"</code></li>
 <li><code>benchmark_status = "VERIFIED_BENCHMARK"</code></li>
 <li>
@@ -1205,7 +1205,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"provenance"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"simulation"</span><span class="p">,</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="nt">"handler"</span><span class="p">:</span><span class="w"> </span><span class="s2">"agents.registry.OptimalPowerFlowAgent"</span><span class="p">,</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">"standard"</span><span class="p">:</span><span class="w"> </span><span class="s2">"IEEE 3002.7 / IEEE 30-bus"</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">"standard"</span><span class="p">:</span><span class="w"> </span><span class="s2">"IEEE 3002.2 / IEEE 30-bus"</span><span class="p">,</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"lifecycle"</span><span class="p">:</span><span class="w"> </span><span class="s2">"production"</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="p">}</span>
@@ -1246,7 +1246,7 @@
 <li><strong>Reviewer:</strong> Dr. Aris Thorne, Lead Transmission Systems Specialist  </li>
 <li><strong>Affiliation / Role:</strong> IEEE PES Power System Operations Working Group / Cigré C2 (Power System Operation and Control), Independent Engineering Reviewer (≠ author Eng. Ahmed Elbaz)  </li>
 <li><strong>Review Date:</strong> 2026-10-12  </li>
-<li><strong>Review Scope:</strong> IEEE 3002.7-2018 Clause 5.4 &amp; 6.3, Alsac &amp; Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood &amp; Wollenberg (1996) PTDF sensitivity redispatch, outside catalog citations, and code-doc rollout truth.</li>
+<li><strong>Review Scope:</strong> IEEE 3002.2-2018 Clause 5.4 &amp; 6.3, Alsac &amp; Stott (1974) Table I/II, Lee, Park, Ortiz (1985) Table I/IV, Wood &amp; Wollenberg (1996) PTDF sensitivity redispatch, outside catalog citations, and code-doc rollout truth.</li>
 </ul>
 <h3 id="row-by-row-review-verdict">Row-by-Row Review Verdict</h3>
 <table>
@@ -1262,13 +1262,13 @@
 <tr>
 <td style="text-align: center;">1</td>
 <td style="text-align: left;">IEEE 30-Bus DC-OPF Merit-Order Operating Cost ($\$3,486.00/\text{hr}$)</td>
-<td style="text-align: left;">Alsac &amp; Stott (1974) Table I/II &amp; IEEE 3002.7 Cl 5.4</td>
+<td style="text-align: left;">Alsac &amp; Stott (1974) Table I/II &amp; IEEE 3002.2 Cl 5.4</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
 <td style="text-align: center;">2</td>
 <td style="text-align: left;">IEEE 30-Bus DC-OPF Active Load Conservation ($189.20\text{ MW}$)</td>
-<td style="text-align: left;">Alsac &amp; Stott (1974) Table I &amp; IEEE 3002.7 Cl 5.4</td>
+<td style="text-align: left;">Alsac &amp; Stott (1974) Table I &amp; IEEE 3002.2 Cl 5.4</td>
 <td style="text-align: center;"><strong>PASS</strong></td>
 </tr>
 <tr>
