@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-25T09:29:09.030565+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-25T15:14:11.438179+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -15,11 +15,11 @@
 | Python | Functions | 1059 |
 | UI | Files (TSX/TS) | 260 |
 | Test | Files | 453 |
-| Total | Tests | 5527 |
+| Total | Tests | 5528 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 569 |
-| Scripts | | 222 |
+| Environment | Variables | 570 |
+| Scripts | | 229 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
 | UI | Search Index Entries | 544 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -121,7 +121,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **569** variables
+Total: **570** variables
 
 ### General
 
@@ -672,6 +672,7 @@ Total: **569** variables
 - `R42_PROD_URL`
 - `R42_STAG_URL`
 - `RAILWAY_GIT_COMMIT_SHA`
+- `REPO`
 - `REVIT_PROJECT_PATH`
 - `SMOKE_BASE_URL`
 - `SMOKE_UI_URL`
@@ -865,7 +866,7 @@ t
 - **Class** `DigitalTwinAgent` (line 37)
   - Methods: `compute_model_deviation_index()`, `compute_data_quality_index()`, `compute_predictive_confidence()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/earth_grid_agent.py` _62.8 KB_
+#### 📄 `agents/earth_grid_agent.py` _63.6 KB_
 > AhmedETAP - Earth Grid Design Agent
 =======================================================
 Substation ground grid design and safety verification per 
@@ -6530,8 +6531,8 @@ Provides
 | Type | Count |
 |:---|---:|
 | python-module | 41 |
-| ui-component | 323 |
 | api-route | 117 |
+| ui-component | 323 |
 | ui-page | 63 |
 | **TOTAL** | **544** |
 
@@ -6544,10 +6545,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6564,7 +6565,7 @@ Provides
 | `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6572,7 +6573,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6821,7 +6822,7 @@ Provides
 | `test_n1_contingency_scanner.py` | 0 | 1 | **3** |
 | `test_network_solver.py` | 0 | 2 | **30** |
 | `test_network_topology_deep.py` | 0 | 2 | **7** |
-| `test_new_agents.py` | 0 | 6 | **26** |
+| `test_new_agents.py` | 0 | 6 | **27** |
 | `test_new_features.py` | 7 | 0 | **7** |
 | `test_no_enumeration.py` | 0 | 4 | **10** |
 | `test_node_sandbox.py` | 0 | 4 | **33** |
@@ -7047,6 +7048,8 @@ Provides
 | `scripts/_fitz_compat.py` | py | 2.9 KB | fitz.py — PyMuPDF compatibility shim. |
 | `scripts/_set_sonar_secret.py` | py | 1.4 KB | Set SONAR_TOKEN as a GitHub Actions repo secret (official li |
 | `scripts/add_prometheus_metrics.py` | py | 2.0 KB |  |
+| `scripts/api_matrix.py` | py | 8.9 KB | Full-surface API matrix runner for both live Spaces. |
+| `scripts/api_probe.py` | py | 3.6 KB | Postman-phase API probe: evidence gathering on both live Spa |
 | `scripts/apply_engineering_patch.py` | py | 2.2 KB |  |
 | `scripts/arcgis_pro_indexing_workflow.py` | py | 10.1 KB |  |
 | `scripts/audit_agent_drift.py` | py | 6.8 KB | Agent drift auditor — detects inconsistencies between agents |
@@ -7058,6 +7061,7 @@ Provides
 | `scripts/backup_rbac_tables.py` | py | 9.4 KB | scripts/backup_rbac_tables.py — Export RBAC structural table |
 | `scripts/bootstrap_initial_admin.py` | py | 6.7 KB | scripts/bootstrap_initial_admin.py — First-Admin Bootstrap T |
 | `scripts/build_ieee14_payload.py` | py | 8.3 KB | scripts/build_ieee14_payload.py — build & verify the frozen  |
+| `scripts/build_postman_collection.py` | py | 8.8 KB | Generate a comprehensive Postman collection (v2.1) for the E |
 | `scripts/capture-screenshots.cjs` | cjs | 1.9 KB |  |
 | `scripts/capture.mjs` | mjs | 1.6 KB |  |
 | `scripts/capture_current_candidate_evidence_table.py` | py | 7.6 KB |  |
@@ -7127,6 +7131,7 @@ Provides
 | `scripts/generate_endpoint_matrix.py` | py | 9.3 KB | Deterministic generator for docs/api/ENDPOINT_MATRIX.md (Sta |
 | `scripts/generate_voice_lexicon.py` | py | 4.6 KB | Generate ``ui/src/lib/voiceLexicon.ts`` from ``config/voice_ |
 | `scripts/hf_build_guard.py` | py | 11.0 KB | HF Space Build Guard |
+| `scripts/hf_window_hunter.sh` | sh | 1.7 KB | !/bin/bash |
 | `scripts/install_dwg_converter_windows.ps1` | ps1 | 7.3 KB |  |
 | `scripts/langfuse_prompt_manager.py` | py | 8.0 KB | Langfuse prompt versioning management for AhmedETAP. |
 | `scripts/load_test_harness.py` | py | 8.1 KB | scripts/load_test_harness.py — Concurrency & Load Test Harne |
@@ -7161,6 +7166,9 @@ Provides
 | `scripts/r5_freeze_references.py` | py | 44.3 KB | R5 Wing B — independent Tier-1 reference computation and cas |
 | `scripts/r5_live_public_probe.py` | py | 5.2 KB | R5 live public probe + Wing E static hygiene (no credentials |
 | `scripts/r5_wing_b_engine_suite.py` | py | 48.5 KB | R5 Wing B — engine-level deterministic measurement suite (fr |
+| `scripts/r61_auth_endpoints_check.py` | py | 0.9 KB | Check auth-required endpoints with the service key (Postman  |
+| `scripts/r61_cs_direction_suite.py` | py | 50.8 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
+| `scripts/r61_repro_ts.py` | py | 1.6 KB | Local reproduction of the live transient_stability 500 (Post |
 | `scripts/r6_remediation_suite.py` | py | 50.8 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
 | `scripts/record_staging_live_verification.py` | py | 11.0 KB | scripts/record_staging_live_verification.py — Automated Gene |
 | `scripts/record_targeted_verification_results.py` | py | 8.5 KB | scripts/record_targeted_verification_results.py |
@@ -7282,7 +7290,7 @@ Provides
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
-| `pyproject.toml` | 11.8 KB | `62cd8f17fc55` |
+| `pyproject.toml` | 11.8 KB | `0a18388f3462` |
 | `requirements.txt` | 11.6 KB | `142b1bf119e1` |
 | `requirements-prod.txt` | 3.2 KB | `b4a7a8419ae1` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
