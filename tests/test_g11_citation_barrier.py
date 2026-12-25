@@ -37,6 +37,22 @@ SCAN_EXCLUDE_DIRS = {
     "__pycache__", ".ruff_cache", ".mypy_cache", "dist", "build",
 }
 
+# R6 (G11 zone clarification): the three R5 protocol measurement tools live in
+# scripts/ but are FROZEN evidence-chain artifacts (SHA-256 pinned in
+# protocol/MANIFEST.md, append-only discipline — their contents must not be
+# edited, moved, or re-annotated). Their "3002.7" mentions are exclusively
+# motor-starting-legitimate (IEEE 3002.7-2018 citations in the frozen Wing B
+# case generator / engine suite audit / public probe docstrings), the same
+# rationale as the protocol/ directory exclusion. They are NOT live citation
+# surfaces (never served by the platform). Removing them from the live zero
+# zone does NOT weaken the barrier for actual live surfaces (api/, hf-space/,
+# ui/, agents/, core/, ...).
+FROZEN_PROTOCOL_TOOLS = {
+    "scripts/r5_freeze_references.py",
+    "scripts/r5_wing_b_engine_suite.py",
+    "scripts/r5_live_public_probe.py",
+}
+
 SKIP_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".pdf", ".zip",
     ".gz", ".tgz", ".woff", ".woff2", ".db", ".pyc", ".so", ".bin",
@@ -68,6 +84,10 @@ def iter_candidate_files():
         rel = path.relative_to(REPO).as_posix()
         # self-exclusion: this barrier file legitimately mentions the pattern
         if rel == "tests/test_g11_citation_barrier.py":
+            continue
+        # frozen protocol measurement tools (SHA-pinned, append-only) — see
+        # FROZEN_PROTOCOL_TOOLS rationale above
+        if rel in FROZEN_PROTOCOL_TOOLS:
             continue
         parts = set(path.relative_to(REPO).parts)
         if parts & SCAN_EXCLUDE_DIRS:

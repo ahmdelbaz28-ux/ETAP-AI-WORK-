@@ -40,8 +40,10 @@ def fixture_opf_system():
     )
     executor = StudyExecutor(cache=None)
     system = executor._build_system_from_spec(spec)
-    # Set load of 80 MW at Bus 3
-    system.buses[3].load_power = complex(80.0, 0.0)
+    # F-OPF-1 (R6): Bus.load_power is per-unit (core_model/bus.py docstring) and
+    # OptimalPowerFlowAgent now converts pu -> MW via system.base_mva before
+    # set_load_data (which expects MW). 80 MW on a 100 MVA base = 0.8 pu.
+    system.buses[3].load_power = complex(80.0 / 100.0, 0.0)
     return system
 
 

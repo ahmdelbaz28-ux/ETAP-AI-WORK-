@@ -687,9 +687,14 @@ class OptimalPowerFlowAgent(BaseAgent):
             opf.set_bus_types(bus_types)
 
             # Set load data
+            # F-OPF-1 (R6): Bus.load_power is per-unit (core_model/bus.py) while
+            # set_load_data expects MW — convert pu -> MW via system base_mva so the
+            # agent path matches the engine contract (fail-closed LP was unreachable
+            # for any spec-driven load).
+            _base_mva = float(getattr(system_data, "base_mva", 100.0) or 100.0)
             load_data = {}
             for bus_id, bus in system_data.buses.items():
-                load_data[bus_id] = bus.load_power
+                load_data[bus_id] = complex(bus.load_power) * _base_mva
             opf.set_load_data(load_data)
 
             # Set generator locations
