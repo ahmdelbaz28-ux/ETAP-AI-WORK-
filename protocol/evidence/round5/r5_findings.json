@@ -1,0 +1,138 @@
+{
+  "round": "R5 (Wing B)",
+  "date": "2026-12-25",
+  "policy": "append-only findings register; every finding carries its frozen-case evidence reference and a concrete remediation recommendation; no finding is re-scored silently",
+  "findings_count": 13,
+  "findings": [
+    {
+      "id": "F-HA-1",
+      "severity": "medium",
+      "suite": "harmonic_analysis",
+      "case": "H-5",
+      "title": "Harmonic impedance sweep on a hand-built Ybus does not peak at the analytic LC resonance order",
+      "evidence": "engine peak |Z| at order 2 (0.876) vs frozen h_res=3.1619 (closed form from published R-X-B scaling)",
+      "recommendation": "audit calculate_harmonic_impedance element-level frequency scaling (R~sqrt(h), X~h, B~h) against the documented model; add a resonance-order regression test",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-HA-2",
+      "severity": "high",
+      "suite": "harmonic_analysis",
+      "case": "H-6 (vector 7)",
+      "title": "check_ieee_519_compliance does not enforce the current TDD limit",
+      "evidence": "TDD=8.5% at Isc/IL=35 (published band limit 8%) returned compliant=True; voltage-only compliance is returned",
+      "recommendation": "enforce IEEE 519-2022 Table 2 TDD bands when tdd_current is provided; return separate voltage/current flags",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-MS-1",
+      "severity": "medium",
+      "suite": "motor_starting",
+      "cases": ["M-1", "M-2"],
+      "title": "NEMA code letter uses range lower bound (5.6 kVA/hp for F) - non-conservative for starting current and dip",
+      "evidence": "engine 808.29 A vs published-range midpoint 858.09 A (dev 5.80%); conservative upper bound would be 6.29 -> 908 A",
+      "recommendation": "document the chosen convention in outputs, or use the conservative bound for current/dip studies; disclose kVA/hp used in every response",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-MS-2",
+      "severity": "high",
+      "suite": "motor_starting",
+      "case": "M-3",
+      "title": "calculate_voltage_dip returns 0% dip - motor starting impedance appears to carry a kVA/MVA unit error (168.2 pu vs 0.168 pu expected)",
+      "evidence": "engine voltage_dip_percent=0.0 with motor_starting_impedance_pu=168.2 on a 100 MVA base; published divider gives 4.14% dip",
+      "recommendation": "fix the impedance base conversion (kVA vs MVA) in calculate_voltage_dip; add regression case M-3",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-MS-3",
+      "severity": "medium",
+      "suite": "motor_starting",
+      "case": "M-4",
+      "title": "Transient voltage drop uses a subtraction form (V - I*|Zs|, mixed line/phase conventions) instead of the published impedance divider",
+      "evidence": "engine v_terminal_pu=0.8371 vs published divider 0.9270 (dev 9.68%)",
+      "recommendation": "use the per-phase divider V_term = Zm/(Zs+Zm) with consistent line/phase units",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-TS-1",
+      "severity": "high",
+      "suite": "transient_stability",
+      "case": "S-1",
+      "title": "Closed-form CCT is inconsistent with the platform's own RK4 integrator by a factor sqrt(2)",
+      "evidence": "engine closed-form CCT=0.2011 s vs published swing-equation value 0.2845 s (from (2H/omega_s)*delta''=Pm-Pe, omega_s=2*pi*60); the platform RK4 (S-2/S-3) brackets the true CCT in (0.30, 0.42) consistent with the published value, not with the closed form; critical clearing ANGLE matches published equal-area to 0.0%",
+      "recommendation": "correct t_cr formula to sqrt(4H(delta_cr-delta0)/(omega_s*Pm)); add a CCT-vs-RK4 consistency regression test",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-EG-1",
+      "severity": "medium",
+      "suite": "earth_grid",
+      "case": "EG-4",
+      "title": "K_i coefficients belong to IEEE 80-2000 (0.656+0.172n) while the file claims IEEE 80-2013",
+      "evidence": "engine K_i=1.516 (n=5) vs published 2013 value 1.384 (0.644+0.148n), dev 9.54%; 2013 coefficients verified from open published reproductions 2026-12-25",
+      "recommendation": "update K_i to the 2013 edition coefficients (or cite the edition actually implemented)",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-EG-2",
+      "severity": "high",
+      "suite": "earth_grid",
+      "cases": ["EG-1", "EG-2", "EG-5"],
+      "title": "Tolerable touch/step voltages drop the published surface-resistivity term when rho_s == rho_b (as if the term were (rho_s - rho_b))",
+      "evidence": "engine E_touch50_allowable=164.29 V vs published (1000 + 1.5*Cs*rho_s)*0.116/sqrt(ts) = 188.66 V (dev 12.91%); E_step50_allowable=165.03 V vs 262.48 V; with rho_s=rho_b the engine collapses to the bare-body limit (1000)*const/sqrt(ts)",
+      "recommendation": "re-implement tolerable voltages per IEEE 80-2013 published forms with the full Cs*rho_s term (Cs per Eq. 27)",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-RN-1",
+      "severity": "medium",
+      "suite": "renewable_integration",
+      "case": "R-3",
+      "title": "Frequency compliance band wider than published IEEE 1547-2018 Category II continuous range",
+      "evidence": "58.5 Hz returned compliant=True; published Cat II continuous operation range is 58.8-61.2 Hz",
+      "recommendation": "align the Cat II continuous frequency window with 1547-2018 Table (58.8-61.2 Hz) or document the implemented band",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-BS-1",
+      "severity": "high",
+      "suite": "battery_storage",
+      "case": "B-1",
+      "title": "size_bess ignores the requested discharge duration (4 h) and oversizes 3.33x vs the closed-form requirement",
+      "evidence": "engine energy_nominal_kwh=3333.3 vs IEC 62933-2-1 closed form 1000.0 kWh (dev 233%); output discharge_duration_h=15.0 contradicting input 4.0; daily_energy_shifted=2400 kWh vs actual shavable 800 kWh",
+      "recommendation": "honour discharge_duration_hours and size from peak reduction * duration / dSoC; disclose sizing basis",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-BS-2",
+      "severity": "high",
+      "suite": "battery_storage",
+      "case": "B-3",
+      "title": "optimize_dispatch reports physically impossible efficiency and 1000x-scaled revenue",
+      "evidence": "actual_efficiency=1.749 (>1) with discharged 300 kWh vs charged 171.5 kWh at RTE 0.87; net_revenue_$=23569 for a 300 kWh day at 20/90 $/MWh (correct magnitude ~27)",
+      "recommendation": "enforce energy balance (discharge <= charged * RTE) and fix revenue units (kWh vs MWh)",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-BS-3",
+      "severity": "medium",
+      "suite": "battery_storage",
+      "case": "B-5",
+      "title": "Usable energy is inversely related to the SoC window (logic inversion)",
+      "evidence": "capacity ratio window(0.8)/window(0.6) = 0.75 vs published 4/3 = 1.3333 (IEC 62933-2-1 usable energy = E_nominal * dSoC)",
+      "recommendation": "make usable capacity directly proportional to the usable SoC window",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    },
+    {
+      "id": "F-EE-1",
+      "severity": "medium",
+      "suite": "etap_expert",
+      "case": "X-6",
+      "title": "etap_expert returns template-shaped generic responses that do not surface KB-canonical content for equipment-configuration questions",
+      "evidence": "1455-char 'complete' response to the transformer-winding question contains neither 'delta' nor 'star' though both exist in the frozen KB (skills/etap-expert.md)",
+      "recommendation": "route configuration questions to the KB retrieval path and include the canonical section content",
+      "evidence_file": "protocol/evidence/round5/r5_wing_b_engine.json"
+    }
+  ]
+}

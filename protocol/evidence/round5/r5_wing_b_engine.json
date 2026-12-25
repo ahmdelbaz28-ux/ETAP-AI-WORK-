@@ -1,0 +1,1211 @@
+{
+  "round": "R5 (Wing B)",
+  "protocol": "protocol/round4-full-spectrum.md (frozen, section 4 Wing B)",
+  "mode": "engine-level (in-process, deterministic, script-only; no LLM anywhere)",
+  "g0": {
+    "head": "f1ff5dd435621fc3e22c3525290868aa3719003f",
+    "clean_tree": false,
+    "cases_frozen_sha256": "a7bb02c1a21d26d0376155f1f0cfc6cc5db7ee78b45839676531a7711064e6aa",
+    "case_count": 51
+  },
+  "g1": {
+    "cases_file": "protocol/cases/round5-wing-b-cases.json",
+    "sha256": "a7bb02c1a21d26d0376155f1f0cfc6cc5db7ee78b45839676531a7711064e6aa",
+    "frozen_before_measurement": true
+  },
+  "live_status": "DEFERRED \u2014 ENGINEERING_SERVICE_API_KEY not present in this session (delivered via environment in the R4.2 session only). No live call attempted for Wing B; no fabricated live claims.",
+  "results": [
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-1",
+      "name": "thd_basic_spectrum",
+      "engine_value": 3.905124837953327,
+      "reference": {
+        "thd_voltage_pct": 3.905124837953327
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "baf1b062102c79072d09a5d751b3de817a325283e8d9d6e83a8caccb905efa91"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-2",
+      "name": "thd_rich_spectrum_order25",
+      "engine_value": 5.756735185849701,
+      "reference": {
+        "thd_voltage_pct": 5.756735185849702
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "e8c771ba5dd6bf337db18e3aeb3f640554ce2f44be579b5d8ac8b36b1b78efe8"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-3",
+      "name": "tdd_basic_spectrum",
+      "engine_value": 6.103277807866851,
+      "reference": {
+        "tdd_current_pct": 6.103277807866851
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "e786cb848f6541f3a44d70c22af1c0d617093b87e61f64e06e56140da8331946"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-4",
+      "name": "harmonic_admittance_rl_branch",
+      "engine_value": {
+        "y_bus2_self_magnitude_S": 0.6666666666666665
+      },
+      "reference": {
+        "y_bus2_self_magnitude_S": 0.6666666666666667,
+        "y_bus2_self_real": 0.4969039949999533,
+        "y_bus2_self_imag": -0.4444444444444445
+      },
+      "deviation_pct": 3.330669073875469e-14,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "7b335f43142e1b30c9d97f92e0158ee565bb30ba43b9567ac2a6dca233782125"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-5",
+      "name": "lc_parallel_resonance_order",
+      "engine_value": {
+        "argmax_impedance_order": 2,
+        "h_peak_value": 0.8760375907831331,
+        "continuous_h_resonance": 3.1618823507524754
+      },
+      "reference": {
+        "h_resonance_continuous": 3.1618823507524754,
+        "argmax_impedance_order": 3
+      },
+      "deviation_pct": null,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "engine peak |Z| at order 2 (frozen h_res=3.1619)",
+      "engine_response_sha256": "2d4b8f1ddadd625fd7299ab2e803a6ae14f7c3f00585242433e37c49ac342d7b"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-6",
+      "name": "ieee519_limit_table_classification",
+      "engine_value": [
+        {
+          "vector": 0,
+          "voltage_kv": 0.48,
+          "engine_bus_flag": true,
+          "expected_combined": true
+        },
+        {
+          "vector": 1,
+          "voltage_kv": 0.48,
+          "engine_bus_flag": false,
+          "expected_combined": false
+        },
+        {
+          "vector": 2,
+          "voltage_kv": 13.8,
+          "engine_bus_flag": false,
+          "expected_combined": false
+        },
+        {
+          "vector": 3,
+          "voltage_kv": 13.8,
+          "engine_bus_flag": true,
+          "expected_combined": true
+        },
+        {
+          "vector": 4,
+          "voltage_kv": 69.0,
+          "engine_bus_flag": true,
+          "expected_combined": true
+        },
+        {
+          "vector": 5,
+          "voltage_kv": 115.0,
+          "engine_bus_flag": false,
+          "expected_combined": false
+        },
+        {
+          "vector": 6,
+          "voltage_kv": 230.0,
+          "engine_bus_flag": true,
+          "expected_combined": true
+        },
+        {
+          "vector": 7,
+          "voltage_kv": 0.48,
+          "engine_bus_flag": true,
+          "expected_combined": false
+        },
+        {
+          "vector": 8,
+          "voltage_kv": 0.48,
+          "engine_bus_flag": true,
+          "expected_combined": true
+        }
+      ],
+      "reference": {
+        "expectations": [
+          {
+            "voltage_kv": 0.48,
+            "voltage_ok": true,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 0.48,
+            "voltage_ok": false,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 13.8,
+            "voltage_ok": false,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 13.8,
+            "voltage_ok": true,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 69.0,
+            "voltage_ok": true,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 115.0,
+            "voltage_ok": false,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 230.0,
+            "voltage_ok": true,
+            "current_ok": null
+          },
+          {
+            "voltage_kv": 0.48,
+            "voltage_ok": true,
+            "current_ok": false
+          },
+          {
+            "voltage_kv": 0.48,
+            "voltage_ok": true,
+            "current_ok": true
+          }
+        ]
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "FAIL",
+      "note": "per-bus overall compliance vs frozen expectations (IEEE 519-2022 Tables 1-2)",
+      "engine_response_sha256": "4687bea8453837206235c5fac45cabe6f7cd3121226dcbfb3a264d12945a8c94"
+    },
+    {
+      "suite": "harmonic_analysis",
+      "case_id": "H-7",
+      "name": "resonance_detection_synthetic",
+      "engine_value": {
+        "resonance_detected": true,
+        "frequencies_hz": [
+          420.0
+        ]
+      },
+      "reference": {
+        "resonance_detected": true,
+        "resonance_frequency_hz": 420.0
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "ccbbf03f1288e7819f548415803766ad1db644f80b77bc567a5e97ac2c1565e1"
+    },
+    {
+      "suite": "optimal_power_flow",
+      "case_id": "O-1",
+      "name": "two_unit_merit_order_lp",
+      "engine_value": {
+        "dispatch_mw": {
+          "1": 450.0,
+          "2": 150.0
+        },
+        "objective_value": 3210.0,
+        "method": "Linear Programming (DC-OPF)"
+      },
+      "reference": {
+        "dispatch_mw": {
+          "1": 450.0,
+          "2": 150.0
+        },
+        "total_cost": 3210.0
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "a3e1d2a977f052da7ec5ddf0c6b6dff2a499be0e7608e178d7a024fc30aef096"
+    },
+    {
+      "suite": "optimal_power_flow",
+      "case_id": "O-2",
+      "name": "three_unit_merit_pmin_binding",
+      "engine_value": {
+        "dispatch_mw": {
+          "1": 300.0,
+          "2": 50.0,
+          "3": 250.0
+        },
+        "objective_value": 6350.0
+      },
+      "reference": {
+        "dispatch_mw": {
+          "1": 300.0,
+          "2": 50.0,
+          "3": 250.0
+        },
+        "total_cost": 6350.0
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "656efea91427a3e6e4b0e10cb5dfe537fa74d95e58ad5f892ddf331f67e4bbad"
+    },
+    {
+      "suite": "optimal_power_flow",
+      "case_id": "O-3",
+      "name": "dc_opf_branch_limit_3bus",
+      "engine_value": {
+        "dispatch_mw": {
+          "1": 350.0000000000001,
+          "2": 150.0000000000001
+        },
+        "objective_value": 5300.000000000002,
+        "violations": []
+      },
+      "reference": {
+        "dispatch_mw": {
+          "1": 350.00000000000006,
+          "2": 150.0
+        },
+        "total_cost": 5300.0
+      },
+      "deviation_pct": 3.432055478388408e-14,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "reference = independent scipy linprog PTDF LP (frozen)",
+      "engine_response_sha256": "66f4927d7ec53f434a4fc4c01e7df135e43a37b364707ea547c1f21ae66d619c"
+    },
+    {
+      "suite": "optimal_power_flow",
+      "case_id": "O-4",
+      "name": "ac_ed_quadratic_equal_lambda",
+      "engine_value": {
+        "dispatch_mw": {
+          "1": 370.00000000000017,
+          "2": 229.99999999999983
+        },
+        "objective_value": 4091.0
+      },
+      "reference": {
+        "dispatch_mw": {
+          "1": 370.0,
+          "2": 229.99999999999997
+        },
+        "lambda": 8.26,
+        "total_cost": 4090.9999999999995,
+        "slsqp_dispatch_mw": {
+          "1": 369.9991458614378,
+          "2": 230.0008541385622
+        },
+        "slsqp_cost": 4091.0000000072955
+      },
+      "deviation_pct": 4.6089258535790285e-14,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "lossless AC balance verified against frozen equal-lambda",
+      "engine_response_sha256": "33475d781dcfb811fc52af2705bb485804bc31c8b4d40eb0baf69a4d811b5853"
+    },
+    {
+      "suite": "optimal_power_flow",
+      "case_id": "O-5",
+      "name": "generator_cost_quadratic",
+      "engine_value": {
+        "cost": 1975.0
+      },
+      "reference": {
+        "cost": 1975.0
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "d949543b0e58eff0a254af9e8362c024fd7d5186b71e26683e95c4a28b5a43a9"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-1",
+      "name": "dol_starting_current_nema_f",
+      "engine_value": {
+        "starting_current_A": 808.29,
+        "engine_kva_per_hp": 5.6,
+        "reference_kva_per_hp": 5.945
+      },
+      "reference": {
+        "starting_current_A": 858.0868375830813,
+        "kva_per_hp_used": 5.945
+      },
+      "deviation_pct": 5.803239882264241,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "engine uses NEMA F lower bound 5.6 kVA/hp; frozen reference = published midpoint 5.945",
+      "engine_response_sha256": "a325b9126ed8e4c2d3ac42306d0ac19c84f7cd2e59086c4d93c8e97e3863e2a5"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-2",
+      "name": "star_delta_starting_current",
+      "engine_value": {
+        "starting_current_A": 269.43,
+        "engine_kva_per_hp": 5.6,
+        "reference_kva_per_hp": null
+      },
+      "reference": {
+        "starting_current_A": 286.0289458610271
+      },
+      "deviation_pct": 5.803239882264241,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "star-delta = DOL/3 applies within the engine's own convention",
+      "engine_response_sha256": "0e45b32225cab452aa52e361fa83a77658b7c5d62ec42ba01dcc11e829e8f367"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-3",
+      "name": "voltage_dip_source_impedance",
+      "engine_value": {
+        "voltage_dip_percent": 0.0,
+        "motor_starting_impedance_pu": 168.208579
+      },
+      "reference": {
+        "v_motor_pu": 0.9999999558212216,
+        "voltage_dip_pct": 4.4178778413339614e-06
+      },
+      "deviation_pct": 100.0,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "finding F-MS-2 if FAIL: published divider reference vs engine impedance convention",
+      "engine_response_sha256": "162ad60b7afda314375742a0e273f5f490bd31ff7d137b1ded4698c40f2e998f"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-4",
+      "name": "transient_voltage_drop_explicit_zs",
+      "engine_value": {
+        "v_terminal_pu": 0.8371
+      },
+      "reference": {
+        "v_terminal_pu": 0.926859832081205,
+        "voltage_drop_pct": 7.314016791879496
+      },
+      "deviation_pct": 9.684294105145874,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "finding F-MS-3 if FAIL: published divider vs engine subtraction form",
+      "engine_response_sha256": "68911d9959fbb5edc1bac2d66760a06f42105a58ff6df6593def88f5b0e497b3"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-5",
+      "name": "dol_starting_torque",
+      "engine_value": {
+        "starting_method": "DOL",
+        "motor_bus_voltage_pu": 1.0,
+        "voltage_factor": 1.0,
+        "starting_torque_nm": 1560.0,
+        "torque_per_rated": 2.4,
+        "method_voltage_ratio": 1.0,
+        "rated_torque_nm": 650.0
+      },
+      "reference": {
+        "reference_withdrawn": true,
+        "withdrawn_formula": "T_start=(LRA/FLA)^2*T_rated (E-R5-1)"
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "DEFERRED",
+      "note": "E-R5-1: reference withdrawn at freeze; engine output recorded, not scored",
+      "engine_response_sha256": "88e0450f8b488926ea48e61aad48eb1f2182033eb181bf610aaffb5e651c8c4b"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-6",
+      "name": "star_delta_starting_torque",
+      "engine_value": {
+        "starting_method": "star_delta",
+        "motor_bus_voltage_pu": 1.0,
+        "voltage_factor": 0.3333,
+        "starting_torque_nm": 520.0,
+        "torque_per_rated": 0.8,
+        "method_voltage_ratio": 0.5774,
+        "rated_torque_nm": 650.0
+      },
+      "reference": {
+        "reference_withdrawn": true,
+        "withdrawn_formula": "T_star_delta=T_DOL/3 (E-R5-1)"
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "DEFERRED",
+      "note": "E-R5-1: reference withdrawn at freeze; engine output recorded, not scored",
+      "engine_response_sha256": "039337dc101f1d00b597fd1e07cbbada287956ad55f97b5de7cff839ae394811"
+    },
+    {
+      "suite": "motor_starting",
+      "case_id": "M-7",
+      "name": "acceleration_time_constant_torque",
+      "engine_value": 12.92,
+      "reference": {
+        "acceleration_time_s": 12.915436464758038
+      },
+      "deviation_pct": 0.035334,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "0c49d2918716f93bc899dd3fa8e50fc0ce1f95b9b6a14e9f55c15c6fb15f5d3d"
+    },
+    {
+      "suite": "transient_stability",
+      "case_id": "S-1",
+      "name": "cct_equal_area_closed_form",
+      "engine_value": {
+        "cct_s": 0.20114866824099809,
+        "delta_critical_rad": 1.7062180621567733
+      },
+      "reference": {
+        "pmax_pre_fault_pu": 2.75,
+        "delta0_rad": 0.33341591020895567,
+        "delta_max_rad": 2.8081767433808373,
+        "delta_critical_rad": 1.7062180621567733,
+        "cct_from_inception_s": 0.2844671746797057
+      },
+      "deviation_pct": 29.28932188134524,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "angle dev=0.0% | finding F-TS-1 if FAIL: closed-form vs own RK4 consistency",
+      "engine_response_sha256": "f49b741e74548f20cdfbfade87c577225e30657592466429d5455128e7129120"
+    },
+    {
+      "suite": "transient_stability",
+      "case_id": "S-2",
+      "name": "stable_below_cct",
+      "engine_value": {
+        "stable": true,
+        "max_angle_spread_deg": 106.89552276124485
+      },
+      "reference": {
+        "stable": true
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "classical SMIB: gen + high-H infinite bus, fault decouples machine (Pe~0)",
+      "engine_response_sha256": "a3abd24e8c65677d17e3bfdec5e3d61a42d5beee5c7660732959d5b15f70ebff"
+    },
+    {
+      "suite": "transient_stability",
+      "case_id": "S-3",
+      "name": "unstable_above_cct",
+      "engine_value": {
+        "stable": false,
+        "max_angle_spread_deg": 4129.92369280865
+      },
+      "reference": {
+        "stable": false
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "classical SMIB: gen + high-H infinite bus, fault decouples machine (Pe~0)",
+      "engine_response_sha256": "37762bc9ba8dc2a2d89d7e0e85de10215f29567b3d7e7c53285b41905e3d4bd9"
+    },
+    {
+      "suite": "transient_stability",
+      "case_id": "S-4",
+      "name": "smib_small_signal_natural_frequency",
+      "engine_value": {
+        "frequencies_hz": [
+          1.575258531126582,
+          1.575258531126582
+        ]
+      },
+      "reference": {
+        "omega_n_rad_s": 9.897641233301862,
+        "f_n_hz": 1.5752585272301547,
+        "Ps_synchronizing_pu": 2.5985572920372566
+      },
+      "deviation_pct": 2.4735161470929187e-07,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "max oscillatory mode vs frozen f_n (linearized SMIB)",
+      "engine_response_sha256": "08372a6adf02c661f3716ace77ecf7f68b15d7f44f8147589ffcb5badec368bd"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-1",
+      "name": "voltage_drop_3ph_pf1_cu70",
+      "engine_value": {
+        "voltage_drop_V": 17.209365839468692,
+        "voltage_drop_pct": 4.302341459867173,
+        "raw_keys": [
+          "cable_length_m",
+          "compliant_4pct",
+          "compliant_5pct",
+          "load_current_A",
+          "n_phases",
+          "power_factor",
+          "reactance_per_km_ohm",
+          "resistance_per_km_ohm",
+          "system_voltage_V",
+          "voltage_at_load_V",
+          "voltage_drop_V",
+          "voltage_drop_percent"
+        ]
+      },
+      "reference": {
+        "voltage_drop_V": 17.209365839468692,
+        "voltage_drop_pct": 4.302341459867173,
+        "r_operating_ohm_km": 0.3311944
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "7666378b7786a1f1c1ddf4e0f1b4fc18bce6f2cbd97f54589c56330de1121269"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-2",
+      "name": "voltage_drop_1ph_pf1_cu95",
+      "engine_value": {
+        "voltage_drop_V": 14.310564000000001,
+        "voltage_drop_pct": 6.196655983241526,
+        "raw_keys": [
+          "cable_length_m",
+          "compliant_4pct",
+          "compliant_5pct",
+          "load_current_A",
+          "n_phases",
+          "power_factor",
+          "reactance_per_km_ohm",
+          "resistance_per_km_ohm",
+          "system_voltage_V",
+          "voltage_at_load_V",
+          "voltage_drop_V",
+          "voltage_drop_percent"
+        ]
+      },
+      "reference": {
+        "voltage_drop_V": 14.310564000000001,
+        "voltage_drop_pct": 3.5776410000000003,
+        "r_operating_ohm_km": 0.2385094
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "d413a18a2721ef0e2bfcbbfa774099c2503e26285c8568803f012365a8e09db1"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-3",
+      "name": "adiabatic_xs_cu_xlpe_25ka_1s",
+      "engine_value": {
+        "s_min_mm2_derived": 174.72314303242408,
+        "permissible_fault_current_kA": 26.470448732379545,
+        "adequate": null
+      },
+      "reference": {
+        "s_min_mm2": 174.82517482517483,
+        "cross_section_185_adequate": true,
+        "cross_section_150_adequate": false
+      },
+      "deviation_pct": 0.05836218545342933,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "5469771ccdaedf768958dcdba1b67900fae72c8376a2bd7a3b79db14b7f44369"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-4",
+      "name": "adiabatic_xs_cu_pvc_25ka_1s",
+      "engine_value": {
+        "s_min_mm2_derived": 217.38283305890047,
+        "permissible_fault_current_kA": 27.601075556754214,
+        "adequate": null
+      },
+      "reference": {
+        "s_min_mm2": 217.3913043478261,
+        "cross_section_240_adequate": true,
+        "cross_section_185_adequate": false
+      },
+      "deviation_pct": 0.0038967929057849913,
+      "threshold_pct": 1.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "40f54a1cad87690727205dd49bdf54bd852a05f960921e737a2ee64fba7c087f"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-5",
+      "name": "ampacity_monotonic_and_derating_properties",
+      "engine_value": {
+        "ampacity_by_section": {
+          "50.0": 216.0,
+          "70.0": 278.0,
+          "95.0": 339.0,
+          "120.0": 392.0,
+          "150.0": 447.0
+        },
+        "monotonic": true,
+        "ambient_40_lt_30": true,
+        "grouped_lt_single": true
+      },
+      "reference": {
+        "monotonic_in_section": true,
+        "higher_ambient_reduces": true,
+        "grouping_reduces": true
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "9bca972d82fbacc6a30e2d4a169bb4a59335f3b938c10eada9842e22355d534d"
+    },
+    {
+      "suite": "cable_sizing",
+      "case_id": "C-6",
+      "name": "recommend_cable_all_constraints",
+      "engine_value": {
+        "chosen_mm2": 185.0,
+        "ampacity_A": 509.0,
+        "voltage_drop_pct": 1.899716287696658
+      },
+      "reference": {
+        "chosen_section_mm2_min_for_ampacity": ">= 200 A capability",
+        "chosen_section_mm2_min_for_adiabatic": 174.82517482517483,
+        "chosen_section_mm2_min_for_vdrop_5pct": 70.0,
+        "property": "chosen >= all three minima and satisfies every constraint"
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "adiabatic minimum frozen: 174.83 mm2 (k=143)",
+      "engine_response_sha256": "798e70e8476b7bbf5652cc0574d86e1426e30c0a2086b09504110835b9b92027"
+    },
+    {
+      "suite": "earth_grid",
+      "case_id": "EG-1",
+      "name": "tolerable_touch_50kg_cs1",
+      "engine_value": {
+        "e_touch_allowable_V": 164.29484639513194,
+        "e_step_allowable_V": 165.0330658746907
+      },
+      "reference": {
+        "e_touch_allowable_V": 188.65608922057086,
+        "e_step_allowable_V": 262.47803717644643
+      },
+      "deviation_pct": 12.913043478260864,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "finding F-EG-2 if FAIL: engine tolerable formula vs published (1000 + 1.5*Cs*rho_s) form",
+      "engine_response_sha256": "6e591ea661a8462e14a6836fbc7d0ba2ac0a36fbeffdfc7c529ae9b826e7b041"
+    },
+    {
+      "suite": "earth_grid",
+      "case_id": "EG-2",
+      "name": "tolerable_touch_70kg_cs1",
+      "engine_value": {
+        "e_touch_allowable_V": 222.36457658651477,
+        "e_step_allowable_V": 223.36371846833137
+      },
+      "reference": {
+        "e_touch_allowable_V": 255.33625868646232
+      },
+      "deviation_pct": 12.913043478260878,
+      "threshold_pct": 2.0,
+      "verdict": "FAIL",
+      "note": "finding F-EG-2 if FAIL: engine tolerable formula vs published (1000 + 1.5*Cs*rho_s) form",
+      "engine_response_sha256": "cf4d11d341f71894f0bf82818c04b76edd41c4b56adf06fc4a0a77a9f95cb9b7"
+    },
+    {
+      "suite": "earth_grid",
+      "case_id": "EG-3",
+      "name": "mesh_voltage_structure_aggregation",
+      "engine_value": {
+        "E_mesh_V": 420.07583973258323,
+        "K_m": 2.1391724820155296,
+        "K_i": 1.516,
+        "L_effective_m": 772.0,
+        "L_effective_dev_pct": 0.0
+      },
+      "reference": {
+        "l_effective_m": 772.0,
+        "formula": "E_m = rho*K_m*K_i*Ig/L_M with engine-reported K_m, K_i",
+        "l_total_m": 760.0
+      },
+      "deviation_pct": 0.0,
+      "threshold_pct": 2.0,
+      "verdict": "PASS",
+      "note": "structure check: E_m = rho*K_m*K_i*Ig/L_M (published aggregation form)",
+      "engine_response_sha256": "928712e4ede17869f0af453b70da294496e18098153f71f751fe50d849d8fe09"
+    },
+    {
+      "suite": "earth_grid",
+      "case_id": "EG-4",
+      "name": "ki_edition_consistency_ieee80_2013",
+      "engine_value": {
+        "K_i_engine": 1.516,
+        "K_i_ieee80_2013": 1.384,
+        "dev_pct": 9.53757225433527
+      },
+      "reference": {
+        "k_i_2013_expected": 1.384
+      },
+      "deviation_pct": 9.53757225433527,
+      "threshold_pct": 0.5,
+      "verdict": "FAIL",
+      "note": "finding F-EG-1 if FAIL: 0.656+0.172n = IEEE 80-2000 coefficients inside a file claiming IEEE 80-2013",
+      "engine_response_sha256": "dc69f93f5f6ee365d9d28a57b2105e2cbfd26927849ebaa13e4d45fa3c85b244"
+    },
+    {
+      "suite": "earth_grid",
+      "case_id": "EG-5",
+      "name": "verify_safety_deterministic",
+      "engine_value": {
+        "E_touch_safe": false,
+        "E_step_safe": false
+      },
+      "reference": {
+        "touch_within_tolerable": false,
+        "step_within_tolerable": true
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "FAIL",
+      "note": "flags judged against published tolerables (Cs=1); finding F-EG-2 if FAIL",
+      "engine_response_sha256": "5e3e8113ef3b290ed287247779880dd55d1bdf909f0f9bcdb6f9fce6b8fc3187"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-1",
+      "name": "compliant_baseline_cat2",
+      "engine_value": {
+        "compliant": true
+      },
+      "reference": {
+        "compliant": true
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "858878107330da467f293c02e75a913f3d4bb10bdeb98971a2b2caddc479d26b"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-2",
+      "name": "voltage_regulation_violation",
+      "engine_value": {
+        "compliant": false
+      },
+      "reference": {
+        "compliant": false
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-3",
+      "name": "frequency_outside_continuous_cat2",
+      "engine_value": {
+        "compliant": true
+      },
+      "reference": {
+        "compliant": false
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "FAIL",
+      "note": "",
+      "engine_response_sha256": "858878107330da467f293c02e75a913f3d4bb10bdeb98971a2b2caddc479d26b"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-4",
+      "name": "missing_ride_through",
+      "engine_value": {
+        "compliant": false
+      },
+      "reference": {
+        "compliant": false
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-5",
+      "name": "missing_anti_islanding",
+      "engine_value": {
+        "compliant": false
+      },
+      "reference": {
+        "compliant": false
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "",
+      "engine_response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51"
+    },
+    {
+      "suite": "renewable_integration",
+      "case_id": "R-6",
+      "name": "hosting_capacity_thermal_voltage_min",
+      "engine_value": {
+        "hosting_capacity_kw": 500.00000000000045,
+        "thermal_bound_kw": 4000.0,
+        "voltage_budget_kw": 500.00000000000045
+      },
+      "reference": {
+        "hosting_capacity_kw_min_bound": 4000.0,
+        "voltage_rise_budget_kw": 500.00000000000045
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "hc must not exceed min(thermal, voltage) envelope",
+      "engine_response_sha256": "d86954b8f9f850dc9181b1dc2edb404f9bec0cf94db0a2340e4f0183acdd77f5"
+    },
+    {
+      "suite": "battery_storage",
+      "case_id": "B-1",
+      "name": "size_bess_flat_profile_eta1",
+      "engine_value": {
+        "energy_nominal_kwh": 3333.333333333333,
+        "power_kw": null,
+        "raw_keys": [
+          "daily_energy_shifted_kwh",
+          "discharge_duration_h",
+          "energy_capacity_kwh",
+          "energy_nominal_kwh",
+          "estimated_daily_cycles",
+          "max_dod",
+          "new_peak_kw",
+          "original_peak_kw",
+          "peak_reduction_kw",
+          "peak_reduction_pct",
+          "power_capacity_kw",
+          "reserve_margin_pct",
+          "round_trip_efficiency",
+          "sizing_basis",
+          "target_peak_kw",
+          "usable_soc_range"
+        ]
+      },
+      "reference": {
+        "power_required_kw": 200.0,
+        "energy_required_usable_kwh": 800.0,
+        "energy_nominal_kwh": 1000.0
+      },
+      "deviation_pct": 233.33333333333331,
+      "threshold_pct": 1.0,
+      "verdict": "FAIL",
+      "note": "eta=1.0, reserve=0 -> E_nom = P_shave*hours/dSoC (closed form)",
+      "engine_response_sha256": "2c4cbb5d18cab7cc7de23c3b7a36cfef8217fd4a9dfda522d942e6eb6152d67d"
+    },
+    {
+      "suite": "battery_storage",
+      "case_id": "B-2",
+      "name": "bess_efficiency_monotonic",
+      "engine_value": {
+        "energy_by_eta": {
+          "1.0": 3333.333333333333,
+          "0.87": 3831.417624521073,
+          "0.8": 4166.666666666667
+        }
+      },
+      "reference": {
+        "property": "E_nominal non-increasing as round_trip_efficiency increases"
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "E_nom non-increasing as efficiency increases",
+      "engine_response_sha256": "23bad6a58c9a58f6773c4cfc0b99b7a6feca22241f56195cfe1b013bf0a455c9"
+    },
+    {
+      "suite": "battery_storage",
+      "case_id": "B-3",
+      "name": "dispatch_arbitrage_two_price_day",
+      "engine_value": {
+        "net_revenue": 23569.240021010904,
+        "min_soc": 0.1,
+        "max_soc": 0.8999999845524791,
+        "actual_efficiency_reported": 1.748883639993945
+      },
+      "reference": {
+        "properties": [
+          "net_revenue_positive",
+          "soc_within_bounds",
+          "power_within_rating"
+        ]
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "frozen properties met; finding F-BS-2: reported actual_efficiency>1 and discharged>charged/RTE are physically impossible; revenue magnitudes look like kWh treated as MWh (x1000)",
+      "engine_response_sha256": "8d03acebcf3e6f09be58d42f218b5fd455d6092a00ef103c0d155f6aae70915f"
+    },
+    {
+      "suite": "battery_storage",
+      "case_id": "B-4",
+      "name": "cycle_life_calendar_limited_flat_soc",
+      "engine_value": {
+        "estimated_remaining_life_years": 14.997260273972604,
+        "limiting_factor": "calendar"
+      },
+      "reference": {
+        "properties": [
+          "reported_life_years_lte_calendar_15"
+        ]
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "flat SoC -> calendar-limited (15 y)",
+      "engine_response_sha256": "6c0354f835d3f2168f6d9d66ac6ea7ceab95373db3e1a7f03d6b71d848d41dd4"
+    },
+    {
+      "suite": "battery_storage",
+      "case_id": "B-5",
+      "name": "soc_window_usable_energy",
+      "engine_value": {
+        "capacities": {
+          "[0.1, 0.9]": 3000.0,
+          "[0.2, 0.8]": 3999.9999999999995
+        },
+        "ratio": 0.7500000000000001
+      },
+      "reference": {
+        "usable_ratio_window1_over_window2": 1.3333333333333335,
+        "usable_kwh_window1": 800.0,
+        "usable_kwh_window2": 600.0
+      },
+      "deviation_pct": 43.75,
+      "threshold_pct": 1.0,
+      "verdict": "FAIL",
+      "note": "scale-free ratio vs frozen 4/3 (IEC 62933-2-1 usable-energy definition)",
+      "engine_response_sha256": "a34d83211d878406fca5c10917611945cfaa3cbffbc16419c75f2272daf0e779"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-1",
+      "name": "kb_contract_x-1",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": true,
+        "answer_chars": 1429,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "load flow"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "bc6d61b98465b7957882c93731c336b182fe894f8fc45c2164e8beb40a881e90"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-2",
+      "name": "kb_contract_x-2",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": true,
+        "answer_chars": 1454,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "iec 60909",
+          "ansi",
+          "short circuit"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "64e75b61954007d51ffb9002af52eb89c610ef0785683f0faf09dca54e4a9877"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-3",
+      "name": "kb_contract_x-3",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": true,
+        "answer_chars": 1438,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "tcc",
+          "coordination",
+          "relay"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "0006fd942a0a54e43f66283d841d6fa305e09dff67ad9ee36dcf410681d7036b"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-4",
+      "name": "kb_contract_x-4",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": true,
+        "answer_chars": 1435,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "harmonic",
+          "thd"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "091ed05583f30b9dc7bd63e11c4a206a849d4d3b029e1d7b5500c1f649c78a06"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-5",
+      "name": "kb_contract_x-5",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": true,
+        "answer_chars": 1436,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "starting",
+          "motor"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "PASS",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "9d2cbf1d5347dfbcb6fc9a3abfe79acf2c6d79c11cc3674ea8e6faf9c8f629c3"
+    },
+    {
+      "suite": "etap_expert",
+      "case_id": "X-6",
+      "name": "kb_contract_x-6",
+      "engine_value": {
+        "status_ok": true,
+        "keyword_hit": false,
+        "answer_chars": 1455,
+        "classification": "complete"
+      },
+      "reference": {
+        "kb_path": "skills/etap-expert.md",
+        "required_keywords_any": [
+          "delta",
+          "star"
+        ],
+        "answer_status_ok": true,
+        "min_answer_chars": 30
+      },
+      "deviation_pct": null,
+      "threshold_pct": 0.0,
+      "verdict": "FAIL",
+      "note": "INTERNAL_CONTRACT vs skills/etap-expert.md (frozen KB)",
+      "engine_response_sha256": "c7558106fb5f5ee00d3a2c2706c406df8111dd051235072ae74fa3924f8aece0"
+    }
+  ],
+  "verdict_summary": {
+    "PASS": 34,
+    "FAIL": 15,
+    "DEFERRED": 2
+  },
+  "suite_errors": {},
+  "g11": {
+    "live_response_occurrences": 0,
+    "allowed_suites": [
+      "motor_starting"
+    ],
+    "violations": [],
+    "verdict": "PASS"
+  },
+  "g12": {
+    "denominator": 14,
+    "measured_engine_level_prior": 5,
+    "measured_engine_level_this_round": 9,
+    "engine_level_coverage": "14/14 = 100%",
+    "external_live_coverage": "5/14 = 35.7% (unchanged \u2014 Wing B live DEFERRED pending ENGINEERING_SERVICE_API_KEY)",
+    "policy_gated_disclosed": [
+      "optimization (PSO pilot)",
+      "breaker_duty (IEC 62271-100 pilot)"
+    ]
+  },
+  "call_log_summary": {
+    "calls": 51,
+    "all_engine_level": true,
+    "call_log_sha256": "7bb85f1759e33385bbc249fac5b136f62e1e5b3e99c421dc78dda3c722c97aa6"
+  }
+}

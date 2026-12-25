@@ -1,0 +1,199 @@
+{
+  "round": "R5 live public probe (unauthenticated)",
+  "date": "2026-12-25",
+  "credentials_used": "NONE \u2014 public endpoints only",
+  "spaces": {
+    "production": {
+      "base": "https://ahmdelbaz28-ahmedetap-platform.hf.space",
+      "version": {
+        "version": "2.4.1",
+        "commit_sha": "b59a96c3c9e11c075e1cbdd00e09ae12c195c42e",
+        "environment": "production",
+        "status": "ok"
+      },
+      "version_status_ms": {
+        "status": 200,
+        "ms": 620.8
+      },
+      "landing": {
+        "status": 200,
+        "ms": 651.8,
+        "bytes": 3601,
+        "occurrences_3002_7": 0,
+        "g11_live": "PASS",
+        "sha256": "e0562f6607dcc7c0"
+      },
+      "health_window": {
+        "samples": [
+          {
+            "status": 200,
+            "ms": 629.13
+          },
+          {
+            "status": 200,
+            "ms": 691.28
+          },
+          {
+            "status": 200,
+            "ms": 624.49
+          },
+          {
+            "status": 200,
+            "ms": 665.48
+          },
+          {
+            "status": 200,
+            "ms": 713.66
+          },
+          {
+            "status": 200,
+            "ms": 621.05
+          },
+          {
+            "status": 200,
+            "ms": 629.4
+          },
+          {
+            "status": 200,
+            "ms": 632.96
+          },
+          {
+            "status": 200,
+            "ms": 636.97
+          },
+          {
+            "status": 200,
+            "ms": 611.65
+          },
+          {
+            "status": 200,
+            "ms": 610.96
+          },
+          {
+            "status": 200,
+            "ms": 639.42
+          },
+          {
+            "status": 200,
+            "ms": 670.19
+          },
+          {
+            "status": 200,
+            "ms": 610.77
+          },
+          {
+            "status": 200,
+            "ms": 621.68
+          }
+        ],
+        "ok_count": 15,
+        "p50_ms": 629.4,
+        "p95_ms": 691.3,
+        "availability_pct": 100.0
+      }
+    },
+    "staging": {
+      "base": "https://bazahmedux-ahmedetap.hf.space",
+      "version": {
+        "version": "2.4.1",
+        "commit_sha": "b59a96c3c9e11c075e1cbdd00e09ae12c195c42e",
+        "environment": "staging",
+        "status": "ok"
+      },
+      "version_status_ms": {
+        "status": 200,
+        "ms": 633.3
+      },
+      "landing": {
+        "status": 200,
+        "ms": 630.6,
+        "bytes": 3601,
+        "occurrences_3002_7": 0,
+        "g11_live": "PASS",
+        "sha256": "2e0b5d5d256e72d3"
+      },
+      "health_window": {
+        "samples": [
+          {
+            "status": 200,
+            "ms": 629.48
+          },
+          {
+            "status": 200,
+            "ms": 664.0
+          },
+          {
+            "status": 200,
+            "ms": 631.51
+          },
+          {
+            "status": 200,
+            "ms": 631.46
+          },
+          {
+            "status": 200,
+            "ms": 641.71
+          },
+          {
+            "status": 200,
+            "ms": 639.16
+          },
+          {
+            "status": 200,
+            "ms": 670.29
+          },
+          {
+            "status": 200,
+            "ms": 653.54
+          },
+          {
+            "status": 200,
+            "ms": 626.55
+          },
+          {
+            "status": 200,
+            "ms": 632.18
+          },
+          {
+            "status": 200,
+            "ms": 639.96
+          },
+          {
+            "status": 200,
+            "ms": 631.21
+          },
+          {
+            "status": 200,
+            "ms": 667.54
+          },
+          {
+            "status": 200,
+            "ms": 638.63
+          },
+          {
+            "status": 200,
+            "ms": 643.98
+          }
+        ],
+        "ok_count": 15,
+        "p50_ms": 639.2,
+        "p95_ms": 667.5,
+        "availability_pct": 100.0
+      }
+    }
+  },
+  "wing_e_secret_sweep": {
+    "files": [
+      {
+        "file": "r5_call_log.json",
+        "secret_pattern_hits": []
+      },
+      {
+        "file": "r5_wing_b_engine.json",
+        "secret_pattern_hits": []
+      }
+    ],
+    "total_hits": 0,
+    "verdict": "PASS"
+  }
+}
