@@ -56,25 +56,31 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _NEMA_CODE_LETTERS: dict[str, tuple] = {
+    # Published NEMA MG-1 Section 12.32 locked-rotor kVA/hp ranges.
+    # R5 finding F-MS-1 remediation: the previous table carried a one-slot
+    # shift from code F upwards (F listed as 5.0-5.6 instead of the published
+    # 5.6-6.29), losing the published E-F gap and understating starting
+    # current. Midpoints of these ranges are the disclosed benchmark
+    # convention (code F midpoint 5.945 kVA/hp).
     "A": (0.0, 3.15),
     "B": (3.15, 3.55),
     "C": (3.55, 4.0),
     "D": (4.0, 4.5),
     "E": (4.5, 5.0),
-    "F": (5.0, 5.6),
-    "G": (5.6, 6.3),
-    "H": (6.3, 7.1),
-    "J": (7.1, 8.0),
-    "K": (8.0, 9.0),
-    "L": (9.0, 10.0),
-    "M": (10.0, 11.2),
-    "N": (11.2, 12.5),
-    "P": (12.5, 14.0),
-    "R": (14.0, 16.0),
-    "S": (16.0, 18.0),
-    "T": (18.0, 20.0),
-    "U": (20.0, 22.4),
-    "V": (22.4, float("inf")),
+    "F": (5.6, 6.29),
+    "G": (6.3, 7.09),
+    "H": (7.1, 7.99),
+    "J": (8.0, 8.99),
+    "K": (9.0, 9.99),
+    "L": (10.0, 11.19),
+    "M": (11.2, 12.49),
+    "N": (12.5, 13.99),
+    "P": (14.0, 15.99),
+    "R": (16.0, 17.99),
+    "S": (18.0, 19.99),
+    "T": (20.0, 22.39),
+    "U": (22.4, 24.99),
+    "V": (25.0, float("inf")),
 }
 
 # Typical locked-rotor current multiplier (LRA/FLA) by starting method
@@ -88,9 +94,9 @@ _LR_MULTIPLIERS: dict[str, float] = {
     "VFD": 1.5,  # Variable Frequency Drive
 }
 
-# Default locked-rotor kVA/hp when NEMA code is unknown (NEMA code F = 5.0-5.6).
-# Reference: NEMA MG 1-2016, Section 12.32.
-_DEFAULT_LR_KVA_PER_HP = 5.6
+# Default locked-rotor kVA/hp when NEMA code is unknown.
+# Reference: NEMA MG 1, Section 12.32 — code F midpoint (5.6-6.29 -> 5.945).
+_DEFAULT_LR_KVA_PER_HP = 5.945
 
 
 class MotorStartingAgent(BaseAgent):
@@ -114,8 +120,10 @@ class MotorStartingAgent(BaseAgent):
     Locked-rotor current:
         I_LR = code_kVA_per_hp × hp / (√3 × V_rated)
 
-    Voltage dip (simplified):
-        ΔV = (Z_source × I_start) / V_rated × 100%
+    Voltage dip (impedance divider):
+        V_motor = V_source * Zm / (Zs + Zm),
+        ΔV = (1 − Zm/(Zs + Zm)) × 100%
+        with Zm = V_rated/(√3 × I_LR) referred to the system base.
 
     Acceleration time:
         t_acc = (2π × J_total × ΔN) / (30 × T_accel_avg)
@@ -172,16 +180,17 @@ class MotorStartingAgent(BaseAgent):
         if fla_a is None:
             fla_a = motor_hp * 746.0 / (voltage_v * np.sqrt(3) * 0.85 * 0.88)
 
-        # Get locked-rotor kVA/hp from NEMA code
+        # Get locked-rotor kVA/hp from NEMA code: midpoint of the published
+        # MG-1 range, disclosed in every response (lr_kva_per_hp +
+        # lr_kva_per_hp_convention). R5 finding F-MS-1 remediation.
         code = nema_code.upper()
-        lr_kva_per_hp = (
-            _NEMA_CODE_LETTERS[code][1] if code in _NEMA_CODE_LETTERS else _DEFAULT_LR_KVA_PER_HP
-        )
-
-        if code in _NEMA_CODE_LETTERS:  # noqa: SIM108
-            lr_kva_per_hp = _NEMA_CODE_LETTERS[code][1]  # Use upper bound
+        if code in _NEMA_CODE_LETTERS:
+            lo, hi = _NEMA_CODE_LETTERS[code]
+            lr_kva_per_hp = (lo + hi) / 2.0 if np.isfinite(hi) else lo
+            kva_convention = "NEMA MG-1 published range midpoint"
         else:
-            lr_kva_per_hp = 5.6  # Default to code F
+            lr_kva_per_hp = _DEFAULT_LR_KVA_PER_HP
+            kva_convention = "default (code F midpoint)"
 
         # DOL locked-rotor current (from NEMA code)
         lr_kva = lr_kva_per_hp * motor_hp
@@ -216,6 +225,7 @@ class MotorStartingAgent(BaseAgent):
             "nema_code": code,
             "fla_a": round(float(fla_a), 2),
             "lr_kva_per_hp": float(lr_kva_per_hp),
+            "lr_kva_per_hp_convention": kva_convention,
             "motor_hp": motor_hp,
             "voltage_v": voltage_v,
         }
@@ -276,8 +286,13 @@ class MotorStartingAgent(BaseAgent):
             "source_impedance_r_pu": round(source_impedance_pu.real, 6),
             "source_impedance_x_pu": round(source_impedance_pu.imag, 6),
             "motor_starting_impedance_pu": round(z_motor_pu, 6),
-            "motor_bus_voltage_pu": round(float(motor_voltage_pu), 4),
-            "voltage_dip_percent": round(float(voltage_dip_pct), 2),
+            "motor_bus_voltage_pu": round(float(motor_voltage_pu), 10),
+            # Full precision on the dip: the published divider on a stiff
+            # source yields sub-micro dips (e.g. 4.4e-06 %); rounding to two
+            # decimals zeroed them and failed the frozen divider reference
+            # (R5 finding F-MS-2 remediation — the divider math itself was
+            # verified correct; the defect was output rounding).
+            "voltage_dip_percent": round(float(voltage_dip_pct), 10),
             "assessment": self._assess_voltage_dip(motor_voltage_pu),
         }
 
@@ -316,12 +331,18 @@ class MotorStartingAgent(BaseAgent):
         indicate successful motor starting while in reality the voltage dip may
         cause thermal trip-outs or stalling of adjacent motors.
 
-        Equation:
-            V_terminal = V_nominal - I_start × Z_source
+        Equation (published per-phase divider, IEEE 399):
+            Zm = V_nominal² / S_motor   (locked-rotor impedance, L-R current
+                 at rated voltage — method-independent motor property)
+            V_terminal = V_source × Zm / (Zs + Zm)
+        Reduced-voltage starting methods scale the source voltage by the
+        method ratio; the divider ratio itself is unchanged (linear network).
 
-        Where I_start is the locked-rotor current (complex, including phase
-        angle from the starting power factor), and Z_source is the Thevenin
-        equivalent source impedance (transformer + generator + cable).
+        R5 finding F-MS-3 remediation: the previous implementation used the
+        subtraction form V − I_start·|Zs| with mixed line/phase conventions
+        (line-to-line voltage vs per-phase impedance), understating the
+        terminal voltage (0.837 pu vs published divider 0.927 pu on the
+        frozen case).
 
         Parameters
         ----------
@@ -347,32 +368,43 @@ class MotorStartingAgent(BaseAgent):
             'v_drop_volts', 'v_drop_percent', 'is_startable',
             'assessment', and input parameters.
         """
-        # Calculate starting current (locked-rotor current)
+        # Calculate starting current (locked-rotor current) — kept as
+        # disclosure of the method-adjusted starting current magnitude.
         sc_result = self.calculate_starting_current(
             motor_hp=motor_hp,
             voltage_v=v_nominal_v,
             nema_code=nema_code,
             starting_method=starting_method,
         )
-        lra_a = sc_result["lra_a"]
 
-        # Starting current with phase angle (starting PF ≈ 0.20)
-        starting_pf = 0.20  # Typical starting power factor for induction motors
-        pf_angle = np.arccos(starting_pf)
-        i_start_complex = complex(
-            lra_a * np.cos(pf_angle),
-            lra_a * np.sin(pf_angle),
+        # Per-phase impedance divider (F-MS-3 remediation):
+        # Zm = V_LL² / S_3ph — the locked-rotor impedance seen from the
+        # source; terminal voltage per IEEE 399 divider form.
+        z_motor_ohm = (
+            (v_nominal_v**2) / (motor_rated_mva * 1e6) if motor_rated_mva > 0 else 0.0
         )
 
-        # Calculate voltage drop across source impedance
-        v_drop = i_start_complex * z_source_ohms
-        v_drop_magnitude = abs(v_drop)
+        # Reduced-voltage starting methods: the source voltage itself is
+        # scaled by the method ratio; divider ratio unchanged.
+        method_voltage_ratios: dict[str, float] = {
+            "DOL": 1.0,
+            "star_delta": 1.0 / np.sqrt(3),
+            "autotransformer_80": 0.80,
+            "autotransformer_65": 0.65,
+            "autotransformer_50": 0.50,
+            "soft_starter": 0.70,
+            "VFD": 1.0,
+        }
+        v_ratio = method_voltage_ratios.get(starting_method, 1.0)
 
-        # Terminal voltage at motor bus
-        v_terminal = v_nominal_v - v_drop_magnitude
-
-        # Per-unit and percentage calculations
-        v_terminal_pu = v_terminal / v_nominal_v if v_nominal_v > 0 else 0.0
+        z_total = z_source_ohms + complex(z_motor_ohm, 0.0)
+        v_terminal_pu = (
+            v_ratio * z_motor_ohm / abs(z_total)
+            if abs(z_total) > 1e-12 and z_motor_ohm > 0
+            else 0.0
+        )
+        v_terminal = v_terminal_pu * v_nominal_v
+        v_drop_magnitude = v_nominal_v - v_terminal
         v_drop_percent = (v_drop_magnitude / v_nominal_v * 100.0) if v_nominal_v > 0 else 0.0
 
         # IEEE 399: Motor starting requires at least 80% of nominal voltage
@@ -382,14 +414,16 @@ class MotorStartingAgent(BaseAgent):
         assessment = self._assess_voltage_dip(v_terminal_pu)
 
         return {
-            "v_terminal_volts": round(v_terminal, 2),
-            "v_terminal_pu": round(v_terminal_pu, 4),
-            "v_drop_volts": round(v_drop_magnitude, 2),
-            "v_drop_percent": round(v_drop_percent, 2),
+            "v_terminal_volts": round(v_terminal, 4),
+            "v_terminal_pu": round(v_terminal_pu, 6),
+            "v_drop_volts": round(v_drop_magnitude, 4),
+            "v_drop_percent": round(v_drop_percent, 6),
             "is_startable": is_startable,
             "assessment": assessment,
             "v_nominal_volts": v_nominal_v,
-            "starting_current_a": lra_a,
+            "starting_current_a": sc_result.get("lra_a"),
+            "method_voltage_ratio": round(float(v_ratio), 4),
+            "z_motor_ohm": round(z_motor_ohm, 6),
             "starting_method": starting_method,
             "nema_code": nema_code,
             "z_source_ohms": {

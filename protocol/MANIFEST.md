@@ -84,6 +84,31 @@
 | Coverage (G12) بعد R5 | — | **محرك: 14/14 = 100%** (3 مجمدة R1–R3 + 2 Wing A حي R4.2 + 9 Wing B هذه الجولة)؛ **خارجي حي: 5/14 = 35.7%** (Wing B حي مؤجل بلا `ENGINEERING_SERVICE_API_KEY` — إفصاح صادق؛ الحالات والسكربتات جاهزة للتنفيذ الفوري عند توفيره) |
 | الخطوة التالية الموصى بها | — | R5-live (عند توفر المفتاح): تشغيل `protocol/r42_live_suite.py` النمط على Wing B عبر `POST /api/v1/studies/run`؛ ثم معالجة النتائج الـ13 بترتيب الشدة (high أولًا: F-HA-2، F-MS-2، F-TS-1، F-EG-2، F-BS-1، F-BS-2) مع إعادة قياس حالاتها فقط |
 
+## R6 — معالجة نتائج R5 الثلاث عشرة على نفس الحالات المجمدة — 2026-12-25 (إلحاق)
+
+| الأصل | SHA-256 (أول 16) | ملاحظة |
+|---|---|---|
+| `protocol/round6-remediation.md` | be51469765089d13 | تقرير الجولة: الإصلاحات الثلاثة عشر + حاجز G11 + البوابات |
+| `scripts/r6_remediation_suite.py` | 226744d372a7c581 | عدّة إعادة القياس (نسخة مطابقة منطقيًا لعدّة R5 + مقارنة R5↔R6)، مخرجاتها إلى evidence/round6 فقط |
+| `protocol/evidence/round6/r6_remediation_engine.json` | 22bb7c00c7b3e697 | **49 PASS / 2 DEFERRED / 0 FAIL — تحويلات 15/15، صفر انحدارات، تحديدية بايت-لبايت في تشغيلين، G11 PASS، G12 = 14/14 = 100% محرك** |
+| `protocol/evidence/round6/r6_remediation_call_log.json` | dfe7f4f1f8d59094 | سجل النداءات الكامل (51/51) ببصمات SHA-256 |
+| `protocol/evidence/round6/r6_remediation_record.json` | 53982f3e4fd4b2e0 | سجل المعالجة append-only: كل finding → الملف → جوهر الإصلاح → التحويل المتحقق + سرد تصحيح F-MS-2 (الخلل الفعلي: تقريب الإخراج لا الوحدات) + 218 اختبار انحدار ناجح |
+| `agents/stability_agent.py` | 6df375017a46ba73 | F-TS-1: صيغة CCT بدمج مضاعف 4H |
+| `engine/benchmarks/ieee_cases.py` | a97ae42f51a7e778 | تصحيح تثبيت المعيار المؤسِّس: 0.19757→0.27941 s (كان محسوبًا بالصيغة المشوبة نفسها) |
+| `fault_analysis/harmonic_analysis.py` | 3da21fea5a32fdda | F-HA-1 (مسار المصفوفة الصريحة) + F-HA-2 (فرض حد TDD ودمجه في راية الباص) |
+| `agents/motor_starting_agent.py` | d0ceb131b96a5338 | F-MS-1 (جدول NEMA MG-1 الصحيح + الوسط المفصح)، F-MS-2 (دقة 10 خانات)، F-MS-3 (الفاصل المنشور) |
+| `agents/earth_grid_agent.py` | 3c151916c51e1df3 | F-EG-1 (K_i 2013) + F-EG-2 (Cs وفق Eq. 27 المنشورة) |
+| `agents/renewable_agent.py` | 974bd8678b05efbf | F-RN-1 (نافذة التشغيل المستمر 1547-2018) |
+| `agents/battery_storage_agent.py` | 78e0db6f7710b7ae | F-BS-1/F-BS-2/F-BS-3 (المدة، توازن الطاقة والوحدات، طردية النافذة) |
+| `agents/etap_expert_agent.py` | 912c61efe395f358 | F-EE-1 (استرجاع KB حتمي بلا LLM مع تسمية المصادر) |
+| `tests/test_g11_citation_barrier.py` | b55490c441678997 | حاجز G11 الساكن: PASS بعد تعليق 14 موضعًا بالصيغة المعتمدة (بلا تغيير السلاسل المجمدة) |
+| نتيجة إعادة القياس | — | **49 PASS / 2 DEFERRED (M-5/M-6 بأمانة E-R5-1) / 0 FAIL**؛ التحويلات 15/15 (H-5، H-6، M-1..M-4، S-1، EG-1/2/4/5، R-3، B-1، B-5، X-6)؛ صفر انحدار على 34 PASS + 2 DEFERRED |
+| اختبارات الانحدار | — | 218 اختبار ناجح عبر 10 ملفات (ieee519، earth/battery/stability scenarios، g11 barrier، TS acceptance، new_agents، unit_tests، validation fixtures، canonical) + معيار IEEE-399: all_passed=True (أقصى خطأ 0.0011%) |
+| التحديدية | — | تشغيلان متتاليان بمخرجات مطابقة بايت-لبايت (SHA متطابق) |
+| بوابات الجولة | — | G0/G1/G3/G4/G5/G6 PASS (G1: الحالات لم تُمس؛ G2 ساري من R4.2) |
+| الحي | — | البيئتان RUNNING (prod bc6df8c5، staging b95c7a87 — التزاما Spaces)؛ القياس الحي مؤجل بلا مفتاح الخدمة (إفصاح) |
+| الخطوة التالية | — | R6/R5-live عند توفير المفتاح → خارجي 14/14؛ ثم R7 (Wings D/E كاملة) ومراجعة 18 تنبيه Dependabot |
+
 
 ## R6 — القياس الحي الخارجي الكامل (Wing B عبر العقد العام) + إصلاحان جذريان — 2026-12-25 (إلحاق)
 

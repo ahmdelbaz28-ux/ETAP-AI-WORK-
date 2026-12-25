@@ -119,34 +119,32 @@ class BatteryStorageAgent(BaseAgent):
         p_required = float(np.max(load_above_target))  # NOSONAR
         p_bess = min(p_required, max_power_kw)  # NOSONAR
 
-        # Energy capacity: total energy above target per day
-        # Average daily energy to shift
-        n_days = len(load_profile_kw) / 24.0
-        energy_above_target = float(np.sum(load_above_target)) / n_days if n_days > 0 else 0.0
-
-        # Account for efficiency: need more stored energy to deliver required energy
-        E_deliverable = (  # NOSONAR
-            energy_above_target / round_trip_efficiency
+        # Energy sizing basis (IEC 62933-2-1 usable-energy definition).
+        # R5 findings F-BS-1 / F-BS-3 remediation: the requirement is the
+        # peak reduction sustained for the requested discharge duration
+        # (P_shave * hours) — the previous profile-integral basis ignored
+        # discharge_duration_hours and oversized 3.33x on the frozen case.
+        # Nameplate (nominal) energy is sized on the standard usable window
+        # (0.10-0.90 -> dSoC = 0.80); the usable capacity of the specified
+        # window is E_nominal * dSoC, directly proportional to the window
+        # (fixing the previous inverse relationship).
+        e_deliver_required = p_bess * discharge_duration_hours
+        dsoc_standard = 0.80  # standard usable window (0.10, 0.90)
+        reserve_factor = 1.0 - (reserve_margin_pct / 100.0)
+        if reserve_factor <= 0:
+            reserve_factor = 1e-6  # fail-closed against degenerate reserve
+        e_grid = (
+            e_deliver_required / round_trip_efficiency
             if round_trip_efficiency > 0
-            else energy_above_target
+            else e_deliver_required
         )
+        e_nominal = e_grid / (dsoc_standard * reserve_factor)
 
-        # Also consider duration-based sizing
-        e_duration = p_bess * discharge_duration_hours  # NOSONAR
-
-        # Take the larger of the two energy requirements
-        e_required = max(E_deliverable, e_duration)  # NOSONAR
-
-        # Apply SOC limits and reserve
+        # Usable capacity within the specified SoC window (IEC 62933-2-1:
+        # usable energy = nominal energy x usable SoC window).
         soc_range = usable_soc_range[1] - usable_soc_range[0]
-        E_total = (  # NOSONAR
-            e_required / (soc_range * (1.0 - reserve_margin_pct / 100.0))
-            if soc_range > 0
-            else e_required
-        )
-
-        # Energy rating at nominal conditions (accounting for DoD)
-        e_nominal = E_total / dod_max if dod_max > 0 else E_total  # NOSONAR
+        E_total = e_nominal * soc_range if soc_range > 0 else e_nominal
+        discharge_duration_effective = (E_total / p_bess) if p_bess > 0 else 0.0
 
         # Peak shaving result simulation
         shaved_profile = np.maximum(load_profile_kw - p_bess, target_peak_kw)
@@ -158,14 +156,27 @@ class BatteryStorageAgent(BaseAgent):
         peak_reduction_pct = (peak_reduction / original_peak * 100.0) if original_peak > 0 else 0.0
 
         # Storage utilization
-        daily_energy_shifted = float(np.sum(load_above_target)) / n_days if n_days > 0 else 0.0
+        daily_energy_shifted = float(np.sum(load_above_target)) if len(load_profile_kw) else 0.0
         daily_cycles = daily_energy_shifted / E_total if E_total > 0 else 0.0
 
         return {
             "power_capacity_kw": p_bess,
+            "power_kw": p_bess,
+            # Usable energy within the specified SoC window (IEC 62933-2-1).
             "energy_capacity_kwh": E_total,
+            # Nameplate energy, sized on the standard 0.10-0.90 usable window.
             "energy_nominal_kwh": e_nominal,
-            "discharge_duration_h": (E_total / p_bess) if p_bess > 0 else 0.0,
+            "sizing_basis": "peak_shaving_duration",
+            "sizing_note": (
+                "nameplate sized on standard usable window (0.10-0.90, dSoC=0.80); "
+                "usable capacity = E_nominal x dSoC(specified window) per IEC 62933-2-1 "
+                "(R5 F-BS-1/F-BS-3 remediation)"
+            ),
+            "required_deliverable_energy_kwh": e_deliver_required,
+            "discharge_duration_h": discharge_duration_effective,
+            "requested_discharge_duration_h": discharge_duration_hours,
+            "usable_soc_window": list(usable_soc_range),
+            "dsoc_used_for_nominal": dsoc_standard,
             "round_trip_efficiency": round_trip_efficiency,
             "usable_soc_range": list(usable_soc_range),
             "max_dod": dod_max,
@@ -177,7 +188,6 @@ class BatteryStorageAgent(BaseAgent):
             "peak_reduction_pct": peak_reduction_pct,
             "daily_energy_shifted_kwh": daily_energy_shifted,
             "estimated_daily_cycles": daily_cycles,
-            "sizing_basis": "peak_shaving",
         }
 
     # ------------------------------------------------------------------
@@ -213,7 +223,8 @@ class BatteryStorageAgent(BaseAgent):
         load_profile_kw : np.ndarray
             Load profile in kW.
         energy_prices : np.ndarray
-            Energy price profile in $/kWh (same length as load).
+            Energy price profile in $/MWh (same length as load). Revenue
+            and cost are reported in $ (kWh x $/MWh / 1000).
         bess_power_kw : float
             BESS power rating in kW.
         bess_energy_kwh : float
@@ -251,6 +262,16 @@ class BatteryStorageAgent(BaseAgent):
         _max_energy_throughput = max_daily_cycles * bess_energy_kwh * (n_periods / 24.0)
         cumulative_throughput = 0.0
 
+        # Energy-balance bookkeeping (R5 finding F-BS-2 remediation):
+        # - charge: storage gain = P_ch*dt*sqrt_eta; limit P_ch so the gain
+        #   never exceeds the usable headroom (no phantom energy destroyed
+        #   by post-hoc clipping);
+        # - discharge: storage draw = P_dis*dt/sqrt_eta; grid-side delivery
+        #   is additionally capped by the AC-equivalent credit accumulated
+        #   from charging (cumulative discharged <= charged * RTE), so the
+        #   dispatch can never report an efficiency above the physical RTE.
+        energy_credit = 0.0  # AC-kWh deliverable from charged energy
+
         if strategy == "arbitrage":
             # Sort periods by price: charge at lowest, discharge at highest (stable sort guarantees deterministic tie-breaking)
             _price_ranks = np.argsort(np.argsort(energy_prices, kind="stable"), kind="stable")
@@ -265,18 +286,30 @@ class BatteryStorageAgent(BaseAgent):
                 available_capacity = (max_soc - current_soc) * bess_energy_kwh
 
                 if t in discharge_periods and available_energy > 0:
-                    # Discharge
-                    P = min(bess_power_kw, available_energy / dt)
-                    p_discharge[t] = P
-                    soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
-                    cumulative_throughput += P * dt
+                    # Discharge: storage draw = P*dt/sqrt_eta; cap by AC credit
+                    P = min(
+                        bess_power_kw,
+                        available_energy * sqrt_efficiency / dt,
+                        energy_credit / dt,
+                    )
+                    if P > 0:
+                        p_discharge[t] = P
+                        soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
+                        cumulative_throughput += P * dt
+                        energy_credit -= P * dt
+                    else:
+                        soc[t + 1] = current_soc
 
                 elif t in charge_periods and available_capacity > 0:
-                    # Charge
-                    P = min(bess_power_kw, available_capacity / dt)
-                    p_charge[t] = P
-                    soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
-                    cumulative_throughput += P * dt
+                    # Charge: storage gain = P*dt*sqrt_eta; cap by headroom
+                    P = min(bess_power_kw, available_capacity / (dt * sqrt_efficiency))
+                    if P > 0:
+                        p_charge[t] = P
+                        soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
+                        cumulative_throughput += P * dt
+                        energy_credit += P * dt * round_trip_efficiency
+                    else:
+                        soc[t + 1] = current_soc
                 else:
                     soc[t + 1] = current_soc
 
@@ -292,21 +325,30 @@ class BatteryStorageAgent(BaseAgent):
                 available_capacity = (max_soc - current_soc) * bess_energy_kwh
 
                 if load_profile_kw[t] > peak_threshold and available_energy > 0:
-                    # Discharge to reduce peak
+                    # Discharge to reduce peak (capped by AC credit)
                     P = min(
                         bess_power_kw,
                         load_profile_kw[t] - peak_threshold,
-                        available_energy / dt,
+                        available_energy * sqrt_efficiency / dt,
+                        energy_credit / dt,
                     )
-                    p_discharge[t] = P
-                    soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
-                    cumulative_throughput += P * dt
+                    if P > 0:
+                        p_discharge[t] = P
+                        soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
+                        cumulative_throughput += P * dt
+                        energy_credit -= P * dt
+                    else:
+                        soc[t + 1] = current_soc
                 elif load_profile_kw[t] < peak_threshold * 0.6 and available_capacity > 0:
-                    # Charge during low-load periods
-                    P = min(bess_power_kw, available_capacity / dt)
-                    p_charge[t] = P
-                    soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
-                    cumulative_throughput += P * dt
+                    # Charge during low-load periods (capped by headroom)
+                    P = min(bess_power_kw, available_capacity / (dt * sqrt_efficiency))
+                    if P > 0:
+                        p_charge[t] = P
+                        soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
+                        cumulative_throughput += P * dt
+                        energy_credit += P * dt * round_trip_efficiency
+                    else:
+                        soc[t + 1] = current_soc
                 else:
                     soc[t + 1] = current_soc
 
@@ -333,26 +375,44 @@ class BatteryStorageAgent(BaseAgent):
                 signal = agc_signal[t]
 
                 if signal > 0 and available_energy > 0:
-                    # Regulation up (discharge)
-                    P = min(bess_power_kw * signal, available_energy / dt)
-                    p_discharge[t] = P
-                    soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
-                    cumulative_throughput += P * dt
+                    # Regulation up (discharge, capped by AC credit)
+                    P = min(
+                        bess_power_kw * signal,
+                        available_energy * sqrt_efficiency / dt,
+                        energy_credit / dt,
+                    )
+                    if P > 0:
+                        p_discharge[t] = P
+                        soc[t + 1] = current_soc - (P * dt) / (bess_energy_kwh * sqrt_efficiency)
+                        cumulative_throughput += P * dt
+                        energy_credit -= P * dt
+                    else:
+                        soc[t + 1] = current_soc
                 elif signal < 0 and available_capacity > 0:
-                    # Regulation down (charge)
-                    P = min(bess_power_kw * abs(signal), available_capacity / dt)
-                    p_charge[t] = P
-                    soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
-                    cumulative_throughput += P * dt
+                    # Regulation down (charge, capped by headroom)
+                    P = min(
+                        bess_power_kw * abs(signal),
+                        available_capacity / (dt * sqrt_efficiency),
+                    )
+                    if P > 0:
+                        p_charge[t] = P
+                        soc[t + 1] = current_soc + (P * dt * sqrt_efficiency) / bess_energy_kwh
+                        cumulative_throughput += P * dt
+                        energy_credit += P * dt * round_trip_efficiency
+                    else:
+                        soc[t + 1] = current_soc
                 else:
                     soc[t + 1] = current_soc
 
                 soc[t + 1] = np.clip(soc[t + 1], min_soc, max_soc)
                 soc_history[t] = soc[t]
 
-        # Financial analysis
-        revenue_discharge = np.sum(p_discharge * dt * energy_prices)
-        cost_charge = np.sum(p_charge * dt * energy_prices)
+        # Financial analysis — prices are $/MWh, profile powers kW with 1-hour
+        # steps (kWh per period): $ = kWh x $/MWh / 1000. R5 finding F-BS-2
+        # remediation: the previous kWh-as-MWh multiplication inflated the
+        # revenue by 1000x.
+        revenue_discharge = float(np.sum(p_discharge * dt * energy_prices) / 1000.0)
+        cost_charge = float(np.sum(p_charge * dt * energy_prices) / 1000.0)
         net_revenue = revenue_discharge - cost_charge
 
         total_charged = float(np.sum(p_charge * dt))
@@ -371,6 +431,7 @@ class BatteryStorageAgent(BaseAgent):
                 "cost_charge_$": cost_charge,
                 "net_revenue_$": net_revenue,
                 "daily_net_revenue_$": (net_revenue / (n_periods / 24.0)) if n_periods > 0 else 0.0,
+                "price_units": "$/MWh",
             },
             "performance": {
                 "total_charged_kwh": total_charged,
@@ -379,10 +440,16 @@ class BatteryStorageAgent(BaseAgent):
                 "average_soc": float(np.mean(soc_history)),
                 "min_soc": float(np.min(soc_history)),
                 "max_soc": float(np.max(soc_history)),
-                "round_trip_efficiency": round_trip_efficiency,
+                # Under the energy-balance credit model, discharged energy can
+                # never exceed charged energy x RTE, so this ratio is bounded
+                # by the physical round-trip efficiency (F-BS-2 remediation).
                 "actual_efficiency": (total_discharged / total_charged)
                 if total_charged > 0
                 else 0.0,
+                "round_trip_efficiency": round_trip_efficiency,
+                "energy_balance_residual_kwh": (
+                    total_charged * round_trip_efficiency - total_discharged
+                ),
             },
         }
 

@@ -888,12 +888,12 @@ def run_etap_expert(cases: dict) -> None:
 
 # ===========================================================================
 def g11_audit() -> dict:
-    """Every response body: '3002.7' must appear ONLY in motor_starting context."""
+    """Every response body: '3002.7' only in motor_starting context — sanctioned citation form "IEEE 3002.7-2018 (motor starting)"."""
     allowed = {"motor_starting"}
     violations, appearances = [], 0
     for r in RESULTS:
         txt = json.dumps(r.get("engine_value", ""), default=str)
-        n = txt.count("3002.7")
+        n = txt.count("3002.7")  # audit probe: "IEEE 3002.7-2018 (motor starting)"
         if n:
             appearances += n
             if r["suite"] not in allowed:

@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-25T01:04:15.198624+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-25T05:36:30.994193+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -12,14 +12,14 @@
 | Python | Packages | 41 |
 | Python | Files | 433 |
 | Python | Classes | 1030 |
-| Python | Functions | 1058 |
+| Python | Functions | 1059 |
 | UI | Files (TSX/TS) | 260 |
 | Test | Files | 453 |
 | Total | Tests | 5527 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 569 |
-| Scripts | | 218 |
+| Scripts | | 222 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
 | UI | Search Index Entries | 544 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,12 +53,12 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -768,7 +768,7 @@ in
 - **Class** `BaseAgent` (line 25)
   - Methods: `system_prompt()`, `prompt_model()`, `prompt_temperature()`, `get_agent_info()`, `execute()`, `validate_result()`, `log_execution()`
 
-#### 📄 `agents/battery_storage_agent.py` _44.3 KB_
+#### 📄 `agents/battery_storage_agent.py` _48.3 KB_
 > AhmedETAP - Battery Storage Agent
 =====================================================
 Battery Energy Storage System (BESS) analysis per IEC 62933.
@@ -865,7 +865,7 @@ t
 - **Class** `DigitalTwinAgent` (line 37)
   - Methods: `compute_model_deviation_index()`, `compute_data_quality_index()`, `compute_predictive_confidence()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/earth_grid_agent.py` _62.3 KB_
+#### 📄 `agents/earth_grid_agent.py` _62.8 KB_
 > AhmedETAP - Earth Grid Design Agent
 =======================================================
 Substation ground grid design and safety verification per 
@@ -874,14 +874,15 @@ Substation ground grid design and safety verification per
   - Methods: `calculate_mesh_voltage()`, `calculate_step_voltage()`, `calculate_touch_voltage()`, `design_ground_grid()`, `analyze_soil_resistivity()`, `verify_safety()`, `execute()`, `validate_result()`
 - **def** `evaluate_earth_grid_safety()` (line 33)
 
-#### 📄 `agents/etap_expert_agent.py` _8.6 KB_
+#### 📄 `agents/etap_expert_agent.py` _15.2 KB_
 > agents/etap_expert_agent.py — ETAP Expert Skill Agent
 
 Implements the ETAP Expert skill as a runtime-active agent that:
   1. Loads its knowledge base 
 
-- **Class** `ETAPExpertAgent` (line 128)
+- **Class** `ETAPExpertAgent` (line 292)
   - Methods: `answer()`, `execute()`, `get_agent_info()`
+- **def** `retrieve_kb_passages()` (line 132)
 
 #### 📄 `agents/etap_gui_agent.py` _28.2 KB_
 > agents/etap_gui_agent.py — ETAP GUI Agent Skill (Computer Use Agent)
@@ -938,12 +939,12 @@ ChiefEngineeringOr
 - **Class** `PlanningIntent` (line 105)
 - **Class** `PlanningPlan` (line 123)
 
-#### 📄 `agents/motor_starting_agent.py` _37.1 KB_
+#### 📄 `agents/motor_starting_agent.py` _39.3 KB_
 > AhmedETAP - Motor Starting Analysis Agent
 =============================================================
 Motor starting current, voltage dip, torque, a
 
-- **Class** `MotorStartingAgent` (line 96)
+- **Class** `MotorStartingAgent` (line 102)
   - Methods: `calculate_starting_current()`, `calculate_voltage_dip()`, `calculate_transient_voltage_drop()`, `calculate_starting_torque()`, `calculate_acceleration_time()`, `execute()`, `validate_result()`
 
 #### 📄 `agents/orchestrator.py` _29.8 KB_
@@ -1028,7 +1029,7 @@ Encapsulates registration, life-cycle management, and c
 - **def** `get_agent_for_study()` (line 1631)
 - **def** `create_agent_registry()` (line 1642)
 
-#### 📄 `agents/renewable_agent.py` _39.6 KB_
+#### 📄 `agents/renewable_agent.py` _40.1 KB_
 > AhmedETAP - Renewable Integration Agent
 ===========================================================
 Solar PV and wind turbine integration analysis per
@@ -1067,7 +1068,7 @@ IEC 61850 data model mapping and real-time measurement pro
 - **Class** `SCADAAgent` (line 438)
   - Methods: `connect_scada()`, `read_measurements()`, `map_to_bus_data()`, `process_realtime_data()`, `get_iec61850_model()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/stability_agent.py` _32.4 KB_
+#### 📄 `agents/stability_agent.py` _32.9 KB_
 > AhmedETAP - Stability Analysis Agent
 ========================================================
 Transient and small-signal stability analysis per IEEE 3
@@ -3352,7 +3353,7 @@ Provides:
 - **def** `validate_study_inputs_zero_guessing()` (line 560)
 - **def** `next_revision_label()` (line 635)
 
-#### 📄 `engine/benchmarks/ieee_cases.py` _111.2 KB_
+#### 📄 `engine/benchmarks/ieee_cases.py` _111.6 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
 
 Provides standard test case models and analytical reference solutions:
@@ -3479,7 +3480,7 @@ Generates industrial-grade
 - **Class** `FaultAnalyzer` (line 17)
   - Methods: `three_phase_fault()`, `line_to_ground_fault()`, `line_to_line_fault()`, `double_line_to_ground_fault()`
 
-#### 📄 `fault_analysis/harmonic_analysis.py` _30.7 KB_
+#### 📄 `fault_analysis/harmonic_analysis.py` _33.1 KB_
 > Harmonic Analysis Engine
 =========================
 Implements harmonic power flow analysis per IEEE 519-2022.
@@ -6528,9 +6529,9 @@ Provides
 
 | Type | Count |
 |:---|---:|
+| python-module | 41 |
 | ui-component | 323 |
 | ui-page | 63 |
-| python-module | 41 |
 | api-route | 117 |
 | **TOTAL** | **544** |
 
@@ -6560,7 +6561,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6571,7 +6572,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7157,6 +7158,10 @@ Provides
 | `scripts/qa_user_approval_e2e.py` | py | 13.6 KB | scripts/qa_user_approval_e2e.py — Real-User E2E QA Simulatio |
 | `scripts/quickstart.ps1` | ps1 | 3.6 KB |  |
 | `scripts/quickstart.sh` | sh | 3.5 KB | !/bin/bash |
+| `scripts/r5_freeze_references.py` | py | 44.3 KB | R5 Wing B — independent Tier-1 reference computation and cas |
+| `scripts/r5_live_public_probe.py` | py | 5.2 KB | R5 live public probe + Wing E static hygiene (no credentials |
+| `scripts/r5_wing_b_engine_suite.py` | py | 48.5 KB | R5 Wing B — engine-level deterministic measurement suite (fr |
+| `scripts/r6_remediation_suite.py` | py | 50.8 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
 | `scripts/record_staging_live_verification.py` | py | 11.0 KB | scripts/record_staging_live_verification.py — Automated Gene |
 | `scripts/record_targeted_verification_results.py` | py | 8.5 KB | scripts/record_targeted_verification_results.py |
 | `scripts/refresh_postgresql_persistence_evidence.py` | py | 5.9 KB | scripts/refresh_postgresql_persistence_evidence.py — Refresh |

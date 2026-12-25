@@ -1406,7 +1406,11 @@ def calculate_ieee_399_transient_stability_benchmark() -> dict[str, Any]:
 
     Case 1: SMIB Critical Clearing Time (Equal Area Criterion vs Analytical Reference)
         H = 5.0 s, Pm = 0.80 pu, E_gen = 1.10 pu, V_inf = 1.00 pu, X_total = 0.50 pu, delta0 = 0.50 rad.
-        Analytical: delta_cr = 1.6773 rad (96.10 deg), t_cr = 0.1976 s.
+        Analytical: delta_cr = 1.6773 rad (96.10 deg), t_cr = 0.2794 s.
+        (R5 finding F-TS-1 remediation: the previously pinned 0.1976 s was
+        computed with the same 2H-formula defect as the engine — the swing
+        equation with Pe=0 during fault integrates to
+        t_cr = sqrt(4H*(delta_cr-delta0)/(omega_s*Pm)); 0.1976 -> 0.2794 s.)
 
     Case 2: 3-Machine Dynamic Swing Integration (RK4 swing curve trajectory)
         H = [5.0, 4.0, 3.5], D = [2.0, 2.0, 2.0], Pm = [0.8, 0.6, 0.5]
@@ -1430,7 +1434,7 @@ def calculate_ieee_399_transient_stability_benchmark() -> dict[str, Any]:
     )
 
     exp_delta_cr_deg = 96.1018
-    exp_t_cr_s = 0.19757
+    exp_t_cr_s = 0.27941  # 4H swing-equation form (F-TS-1 remediation; was 0.19757 with the 2H defect)
     calc_delta_cr_deg = cct_res["critical_clearing_angle_deg"]
     calc_t_cr_s = cct_res["critical_clearing_time_s"]
 
@@ -1478,7 +1482,7 @@ def calculate_ieee_399_transient_stability_benchmark() -> dict[str, Any]:
     # Subcase 3b: Anderson, P.M. & Fouad, A.A. (2003) Eq (2.24) & IEEE Std 399-1997 Ch 8 Sec 8.4 Eq (8-4) (Critical Clearing Time)
     # Subcase 3c: Kundur, P. (1994) Power System Stability & Control Ch 13 Sec 13.2 & IEEE 399 Ch 8 (RK4 Swing Integration)
     exp_out_delta_cr_deg = 96.1018
-    exp_out_t_cr_s = 0.19757
+    exp_out_t_cr_s = 0.27941  # 4H swing-equation form (F-TS-1 remediation; was 0.19757 with the 2H defect)
     err_out_delta_cr = abs(calc_delta_cr_deg - exp_out_delta_cr_deg) / exp_out_delta_cr_deg * 100.0
     err_out_t_cr = abs(calc_t_cr_s - exp_out_t_cr_s) / exp_out_t_cr_s * 100.0
 

@@ -32,6 +32,7 @@ References:
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -78,6 +79,169 @@ def _load_skill() -> str:
             _skill_cache = _SKILL_PATH.read_text(encoding="utf-8")
             logger.info("ETAP Expert skill loaded: %d chars", len(_skill_cache))
     return _skill_cache
+
+
+# ---------------------------------------------------------------------------
+# Deterministic KB retrieval (R5 finding F-EE-1 remediation)
+# ---------------------------------------------------------------------------
+
+# Question tokens that carry no retrieval signal.
+_RETRIEVAL_STOPWORDS = {
+    "what", "which", "when", "where", "does", "are", "the", "and", "for",
+    "with", "how", "can", "should", "have", "has", "was", "were", "into",
+    "from", "that", "this", "there", "their", "about", "please", "tell",
+}
+
+# Small curated related-term expansion so configuration/capability questions
+# also surface the KB content that uses related vocabulary (e.g. winding
+# connection configurations -> the KB's Star-Delta connection content).
+# Strong terms are content-bearing equipment semantics and outrank the
+# weak structural terms in retrieval ranking.
+_RELATED_TERMS: dict[str, tuple[str, ...]] = {
+    "winding": ("star-delta", "delta", "wye", "2-winding", "3-winding"),
+    "connection": ("star-delta", "delta", "wye", "vector group"),
+    "configuration": ("parameter", "setting", "model"),
+    "supported": ("available", "element", "study type", "capability"),
+    "transformer": ("inrush", "impedance", "tap", "mva", "%z", "xfmr"),
+}
+# Content-bearing related terms (weight 1.0); all others score 0.25.
+_RELATED_STRONG = {
+    "star-delta", "delta", "wye", "2-winding", "3-winding", "vector group",
+    "inrush", "impedance",
+}
+
+
+def _token_matches(token: str, line_lower: str) -> bool:
+    """Substring match with naive singular/plural tolerance."""
+    if token in line_lower:
+        return True
+    if token.endswith("s") and token[:-1] in line_lower:
+        return True
+    return False
+
+
+def _nearest_section_heading(lines: list[str], idx: int) -> str:
+    """Nearest markdown heading above the given line (for provenance labels)."""
+    for j in range(idx, -1, -1):
+        stripped = lines[j].strip()
+        if stripped.startswith("#"):
+            return stripped.lstrip("# ").strip()
+    return "knowledge base"
+
+
+def retrieve_kb_passages(question: str, max_passages: int = 6) -> list[dict[str, str]]:
+    """Deterministic keyword retrieval over the frozen KB (skills/etap-expert.md).
+
+    Scores every KB line by question-token overlap (weight 1.0) plus curated
+    related-term overlap (weight 0.5); returns the top token-scored passages
+    and the top related-term passages, each labeled with its nearest KB
+    section heading. Pure substring scoring — no randomness, no network, no
+    LLM (deterministic per the frozen no-LLM-judge policy).
+    """
+    skill = _load_skill()
+    if not skill:
+        return []
+    raw_tokens = [
+        t
+        for t in re.findall(r"[a-z0-9%]+", question.lower())
+        if len(t) >= 4 and t not in _RETRIEVAL_STOPWORDS
+    ]
+    if not raw_tokens:
+        return []
+    # Deduplicate tokens preserving order; also key the related-term lookup
+    # by the singular form so plurals hit the map.
+    tokens: list[str] = []
+    for t in raw_tokens:
+        if t not in tokens:
+            tokens.append(t)
+    related: list[str] = []
+    for t in tokens:
+        key = t[:-1] if t.endswith("s") and t[:-1] in _RELATED_TERMS else t
+        for rel in _RELATED_TERMS.get(key, ()):
+            if rel not in related:
+                related.append(rel)
+
+    lines = skill.splitlines()
+    token_hits: list[tuple[float, int, str]] = []
+    # Per-strong-term best representative: guarantees semantic diversity so a
+    # vocabulary-dense line (e.g. an impedance table) cannot crowd out the
+    # line that actually carries another term (e.g. the Star-Delta row).
+    term_best: dict[str, tuple[float, int, str]] = {}
+    weak_hits: list[tuple[float, int, str]] = []
+    related_sorted = sorted(related, key=len, reverse=True)
+    for idx, line in enumerate(lines):
+        low = line.lower().strip()
+        if len(low) < 8:
+            continue
+        t_score = 0.0
+        for t in tokens:
+            if _token_matches(t, low):
+                t_score += 1.0
+        if t_score > 0:
+            token_hits.append((t_score, idx, line.rstrip()))
+        matched_strong: list[str] = []
+        weak_score = 0.0
+        for rel in related_sorted:
+            if rel in low and not any(rel in m or m in rel for m in matched_strong):
+                if rel in _RELATED_STRONG:
+                    matched_strong.append(rel)
+                else:
+                    weak_score += 0.25
+        for rel in matched_strong:
+            cand = (1.0 + weak_score, idx, line.rstrip())
+            if rel not in term_best or (cand[0] > term_best[rel][0]) or (
+                cand[0] == term_best[rel][0] and cand[1] < term_best[rel][1]
+            ):
+                term_best[rel] = cand
+        if not matched_strong and weak_score > 0:
+            weak_hits.append((weak_score, idx, line.rstrip()))
+
+    token_hits.sort(key=lambda x: (-x[0], x[1]))
+    term_reps = sorted(term_best.items(), key=lambda kv: (-kv[1][0], kv[0]))
+    weak_hits.sort(key=lambda x: (-x[0], x[1]))
+
+    picked: list[tuple[int, str]] = []
+    seen: set[int] = set()
+    n_token = max_passages - 2 if (term_reps and max_passages >= 3) else max_passages
+    for _s, idx, line in token_hits[: max(n_token, 0)]:
+        if idx not in seen:
+            picked.append((idx, line))
+            seen.add(idx)
+    for _term, (s, idx, line) in term_reps:
+        if len(picked) >= max_passages:
+            break
+        if idx not in seen:
+            picked.append((idx, line))
+            seen.add(idx)
+    for _s, idx, line in weak_hits:
+        if len(picked) >= max_passages:
+            break
+        if idx not in seen:
+            picked.append((idx, line))
+            seen.add(idx)
+
+    picked.sort(key=lambda x: x[0])
+    passages = [
+        {
+            "heading": _nearest_section_heading(lines, idx),
+            "line": line.strip(),
+            "kb_line": idx + 1,
+        }
+        for idx, line in picked
+    ]
+    return passages
+
+
+def _format_kb_block(question: str) -> str:
+    """Render retrieved KB passages as a provenance-labeled excerpt block."""
+    passages = retrieve_kb_passages(question)
+    if not passages:
+        return ""
+    rows = [
+        f"  - [{p['heading']} | skills/etap-expert.md line {p['kb_line']}] {p['line']}"
+        for p in passages
+    ]
+    return "KB-retrieved canonical content (skills/etap-expert.md):\n" + "\n".join(rows)
 
 
 def _load_system_prompt() -> str:
@@ -167,6 +331,12 @@ class ETAPExpertAgent(BaseAgent):
         else:  # complete
             sim = try_cable_sizing_simulation(question) or generic_complete_response(question)
             response = format_complete(question, sim)
+            # R5 finding F-EE-1 remediation: route configuration/capability
+            # questions through the KB retrieval path so canonical KB content
+            # (not a generic template) reaches the response.
+            kb_block = _format_kb_block(question)
+            if kb_block:
+                response = response + "\n\n" + kb_block
 
         return {
             "classification": cls,
