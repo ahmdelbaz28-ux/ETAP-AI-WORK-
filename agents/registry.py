@@ -699,6 +699,14 @@ class OptimalPowerFlowAgent(BaseAgent):
 
             # Set generator locations
             gen_buses = task.parameters.get("generator_locations", {})
+            # F-OPF-1b (R6): JSON object keys are always strings on the wire; the
+            # OPF engine keys generator costs by integer generator_id. Coerce
+            # numeric keys defensively so the live API contract cannot silently
+            # orphan a generator from its cost curve (fail-closed LP otherwise).
+            gen_buses = {
+                (int(k) if isinstance(k, str) and str(k).strip().lstrip("-").isdigit() else k): v
+                for k, v in (gen_buses or {}).items()
+            }
             opf.set_generator_locations(gen_buses)
 
             # Solve OPF
