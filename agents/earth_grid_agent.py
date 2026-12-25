@@ -479,27 +479,58 @@ class EarthGridAgent(BaseAgent):
         float
             Derating factor C_s (0 < C_s ≤ 1).
         """
-        # IEEE 80-2013 Eq. 27 (surface-layer derating factor, published form):
-        #   Cs = 1 - 0.09*(1 - rho_s/rho_b) / (2*hs + 0.09)
-        # Cs = 1 exactly when rho_s == rho_b (no layer effect). The ratio
-        # direction is safety-critical (R6.1 correction of the R6 remediation):
-        #   rho_s < rho_b (surface LESS resistive than native soil — worse
-        #   coupling, higher body current) MUST derate: Cs < 1. The previous
-        #   form used rho_b/rho_s, which inverted the effect — it PENALIZED
-        #   the favorable gravel-over-soil case (rho_s >> rho_b gave Cs ~0.72)
-        #   and, dangerously, INFLATED tolerable voltages exactly when the
-        #   surface layer is worse than the native soil (Cs > 1 clipped).
-        # Verified against the published IEEE 80-2013 Eq. 27 and the frozen
-        # R5 case formula ("Cs=1 when rho_s=rho_b, IEEE 80 Eq. 27").
+        # IEEE 80 Eq. 27 (surface-layer derating factor, published form):
+        #   Cs = 1 - 0.09*(1 - rho_b/rho_s) / (2*hs + 0.09)
+        # rho_s = surface-layer material resistivity, rho_b = native soil
+        # resistivity beneath the layer, hs = layer thickness (m), b = 0.09 m
+        # foot-radius constant. The ratio direction is safety-critical
+        # (R6.2 restoration — R6 had it right; the R6.1 commit inverted it):
+        #   - rho_s > rho_b (crushed rock over conductive soil — the standard
+        #     substation case) MUST earn PARTIAL credit: 2500/100 @ hs=0.15
+        #     -> Cs = 0.7785; 3000/100 @ hs=0.1 -> Cs = 0.700. Granting full
+        #     Cs=1 credit for any layer thickness (the R6.1 inversion, via
+        #     the rho_s/rho_b ratio clipping to 1) inflated tolerable
+        #     touch/step voltages ~40% on standard gravel designs —
+        #     non-conservative, unsafe.
+        #   - rho_s == rho_b -> Cs = 1 exactly (no layer effect).
+        #   - rho_s < rho_b (surface more conductive than the native soil):
+        #     the published term (1 - rho_b/rho_s) goes negative -> Cs > 1
+        #     -> clipped to 1; safe because the tolerable-voltage credit is
+        #     proportional to Cs*rho_s <= rho_s (bare-soil behaviour).
+        # Verified against published reproductions of IEEE 80 Eq. 27:
+        #   rho=75, rho_s=4000, hs=0.2 -> Cs = 0.8198 (windfarmbop worked
+        #   example prints ~0.82); rho=50, rho_s=3000, hs=0.2 -> Cs = 0.8194
+        #   (Farooq & Farooq 2021 prints 0.819); the repo's own R5
+        #   frozen-reference note (scripts/r5_freeze_references.py) records
+        #   the same published form. These anchors are asserted numerically
+        #   in engine/benchmarks/ieee_cases.py Case 4 (published
+        #   reproductions).
         # R5 finding F-EG-2 remediation history: the pre-R6
-        # reflection-factor form collapsed to the clip floor at rho_s ==
-        # rho_b, silently dropping the Cs*rho_s term from the tolerable
-        # touch/step voltages (164.3 V instead of the published 188.7 V on
-        # the frozen 50 kg case).
-        if rho_s <= 0 or not np.isfinite(rho_s):
-            cs = 1.0  # no surface layer knowable — no derating credit (fail-closed)
+        # reflection-factor form (Cs = 1 - ((1-0.09)/(2hs+0.09))*(1-K),
+        # K=(rho_s-rho_b)/(rho_s+rho_b)) collapsed to the clip floor at
+        # rho_s == rho_b, silently dropping the Cs*rho_s term from the
+        # tolerable touch/step voltages (164.3 V instead of the published
+        # 188.7 V on the frozen 50 kg case); the retired form is also what
+        # generated the stale "analytical" Cs constants in
+        # engine/benchmarks/ieee_cases.py (0.82051282 / 0.75862069).
+        if (
+            rho_s is None
+            or rho_b is None
+            or hs is None
+            or not np.isfinite(float(rho_s))
+            or not np.isfinite(float(rho_b))
+            or not np.isfinite(float(hs))
+            or float(rho_s) <= 0
+            or float(rho_b) <= 0
+            or float(hs) < 0
+        ):
+            # invalid inputs — deny surface-layer credit entirely
+            # (fail-closed: tolerables fall back to the bare-soil floor)
+            cs = 0.0
         else:
-            cs = 1.0 - (0.09 * (1.0 - rho_s / rho_b)) / (2.0 * hs + 0.09)
+            cs = 1.0 - (0.09 * (1.0 - float(rho_b) / float(rho_s))) / (
+                2.0 * float(hs) + 0.09
+            )
         return float(np.clip(cs, 0.0, 1.0))
 
     # ------------------------------------------------------------------

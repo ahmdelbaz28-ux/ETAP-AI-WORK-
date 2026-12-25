@@ -253,13 +253,18 @@ class TestEarthGridAgent:
         assert 0 < Cs <= 1.0
 
     def test_surface_derating_factor_direction(self):
-        """R6.1 regression: Cs direction per published IEEE 80-2013 Eq. 27.
+        """R6.2 regression: Cs direction per published IEEE 80 Eq. 27.
 
-        Cs = 1 - 0.09*(1 - rho_s/rho_b)/(2*hs + 0.09):
+        Cs = 1 - 0.09*(1 - rho_b/rho_s)/(2*hs + 0.09)  (rho_b = native soil
+        beneath the layer, rho_s = surface material):
         - rho_s == rho_b      -> Cs == 1 exactly (no layer effect)
-        - rho_s <  rho_b      -> Cs < 1 (worse surface must DERATE tolerables)
-        - rho_s >  rho_b      -> Cs >= 1 -> clipped to 1 (favorable surface,
-                                 no penalty credit; conservative)
+        - rho_s >  rho_b      -> PARTIAL credit 0 < Cs < 1 (standard gravel
+                                 case; e.g. 3000/100 @ hs=0.1 -> 0.700)
+        - rho_s <  rho_b      -> published term negative -> clipped to 1;
+                                 safe because credit is Cs*rho_s <= rho_s
+        The R6.1 commit inverted the ratio (rho_s/rho_b), granting full
+        Cs=1 credit to any layer thickness and inflating tolerable
+        touch/step voltages ~40% on the standard gravel design.
         """
         from agents.earth_grid_agent import EarthGridAgent
 
@@ -268,13 +273,38 @@ class TestEarthGridAgent:
         cs_equal = agent._surface_derating_factor(rho_s=100, rho_b=100, hs=0.1)
         assert cs_equal == 1.0, "Cs must be exactly 1 when rho_s == rho_b"
 
-        cs_worse = agent._surface_derating_factor(rho_s=50, rho_b=100, hs=0.1)
-        assert cs_worse < 1.0, "worse-than-soil surface must derate (Cs < 1)"
-        # published value at rho_s/rho_b=0.5, hs=0.1: 1 - 0.09*0.5/0.29 = 0.8448
-        assert abs(cs_worse - (1.0 - 0.09 * 0.5 / 0.29)) < 1e-9
+        # Published form: Cs = 1 - 0.09*(1 - rho_b/rho_s)/(2*hs + 0.09).
+        # R6.2 regression guard against the R6.1 inversion (rho_s/rho_b),
+        # which granted full Cs=1 credit to ANY surface layer and inflated
+        # tolerable touch/step voltages ~40% on standard gravel designs.
+        cs_gravel = agent._surface_derating_factor(rho_s=2500, rho_b=100, hs=0.15)
+        exp_gravel = 1.0 - 0.09 * (1.0 - 100.0 / 2500.0) / (2.0 * 0.15 + 0.09)
+        assert abs(cs_gravel - exp_gravel) < 1e-9, (
+            "crushed rock over conductive soil must match the published Eq. 27 value"
+        )
+        assert cs_gravel < 1.0, (
+            "crushed rock over soil earns only PARTIAL credit (Cs < 1); "
+            "full credit inflates tolerable voltages non-conservatively"
+        )
+        assert cs_gravel > 0.5, "typical gravel credit must stay in the published 0.6-0.8 band"
 
-        cs_favorable = agent._surface_derating_factor(rho_s=2000, rho_b=100, hs=0.1)
-        assert cs_favorable == 1.0, "favorable surface clipped to 1 (conservative)"
+        cs_thin_layer = agent._surface_derating_factor(rho_s=3000, rho_b=100, hs=0.1)
+        exp_thin = 1.0 - 0.09 * (1.0 - 100.0 / 3000.0) / (2.0 * 0.1 + 0.09)
+        assert abs(cs_thin_layer - exp_thin) < 1e-9
+        assert abs(exp_thin - 0.700000) < 1e-9, (
+            "canonical textbook case 3000/100 @ hs=0.1 must give Cs = 0.700"
+        )
+
+        # rho_s < rho_b: published term (1 - rho_b/rho_s) goes negative ->
+        # Cs > 1 -> clipped to 1. Safe: the credit term is Cs*rho_s <= rho_s.
+        cs_worse = agent._surface_derating_factor(rho_s=50, rho_b=100, hs=0.1)
+        assert cs_worse == 1.0, (
+            "worse-than-soil surface clips to 1; credit stays bounded by Cs*rho_s <= rho_s"
+        )
+
+        # Invalid inputs must deny surface credit entirely (fail-closed).
+        assert agent._surface_derating_factor(rho_s=0, rho_b=100, hs=0.1) == 0.0
+        assert agent._surface_derating_factor(rho_s=-5, rho_b=100, hs=0.1) == 0.0
 
     def test_allowable_voltages_standard(self):
         """Test allowable touch and step voltage calculation."""
