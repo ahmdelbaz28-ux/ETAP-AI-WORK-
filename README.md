@@ -34,7 +34,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
-[![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge&logo=open-source-initiative&logoColor=white)](LICENSE)
+[![License](https://img.shields.io/badge/License-Proprietary%E2%80%94All_Rights_Reserved-d64545?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -602,10 +602,11 @@ AhmedETAP maintains two intentionally distinct artifact layouts (`C-04`):
 
 ## 📜 License
 
-MIT — see [`LICENSE`](LICENSE) for details.
+**Proprietary — All Rights Reserved.** Viewing is permitted for evaluation only; copying, downloading, reuse, redistribution, and AI/ML training on this content are strictly prohibited without prior written permission from the owner. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). (الرخصة: ملكية خاصة — جميع الحقوق محفوظة)
 
 ```
-MIT License — Copyright © 2026 Eng. Ahmed Elbaz
+Proprietary — All Rights Reserved — Copyright © 2026 Eng. Ahmed Elbaz
+جميع الحقوق محفوظة © 2026 المهندس أحمد الباز
 ```
 
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fahmdelbaz28-ux%2FETAP-AI-WORK-.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fahmdelbaz28-ux%2FETAP-AI-WORK-?ref=badge_large)

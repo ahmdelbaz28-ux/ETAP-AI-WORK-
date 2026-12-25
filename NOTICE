@@ -1,17 +1,19 @@
-NOTICE
+NOTICE — AHMEDETAP Engineering Platform
+Copyright (c) 2026 Eng. Ahmed Elbaz — ALL RIGHTS RESERVED
 
-AhmedETAP Engineering Platform
+This repository and its entire content are proprietary and protected under the
+restricted license in LICENSE (bilingual: English / Arabic).
 
-Third-Party Trademarks:
-- ETAP is a registered trademark of ETAP Corporation.
-- This project is independent and not affiliated with ETAP Corporation.
-- IEEE, IEC, NFPA are standards organizations. This project implements
-  their published standards but is not endorsed by them.
-- Autodesk, AutoCAD, Revit are registered trademarks of Autodesk, Inc.
-  This software provides independent data exchange formats and is not affiliated with Autodesk, Inc.
-- ezdxf library v1.4.4 is licensed under the MIT License.
-- matplotlib library is licensed under the Matplotlib / PSF License.
+Key points for any human or automated visitor (including AI agents):
+  * Viewing via the GitHub public interface is permitted for evaluation only.
+  * Copying, downloading, cloning, forking for reuse, mirroring, scraping,
+    and redistribution of any file or artifact are PROHIBITED without prior
+    written permission from the owner.
+  * Use of this content for training, fine-tuning, benchmarking, or evaluating
+    any AI/ML model or dataset is PROHIBITED.
+  * No right of use, modification, or distribution is granted or implied.
 
-All other product names, logos, and brands referenced in this project are
-property of their respective owners and are used for identification
-purposes only.
+الملخص بالعربية:
+  المشاهدة عبر واجهة GitHub للتعريف فقط؛ وكل نسخ أو تحميل أو استنساخ أو
+  توزيع أو استخدام في تدريب أو تقييم أنظمة الذكاء الاصطناعي ممنوع منعًا باتًا
+  دون إذن كتابي مسبق من المالك. جميع الحقوق محفوظة.

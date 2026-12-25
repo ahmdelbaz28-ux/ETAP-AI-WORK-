@@ -1,21 +1,110 @@
-MIT License
+AHMEDETAP ENGINEERING PLATFORM — PROPRIETARY RESTRICTED LICENSE
+منصة AHMEDETAP الهندسية — رخصة ملكية خاصة مقيّدة
 
-Copyright (c) 2026 Eng. Ahmed Elbaz — AhmedETAP Engineering Platform
+Copyright (c) 2026 Eng. Ahmed Elbaz — AhmedETAP Engineering Platform. ALL RIGHTS RESERVED.
+جميع الحقوق محفوظة © 2026 المهندس أحمد الباز — منصة AHMEDETAP الهندسية.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+==============================================================================
+ENGLISH
+==============================================================================
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. DEFINITIONS
+   "The Repository" means this public GitHub repository and every file, blob,
+   commit, release asset, and artifact it contains or has ever contained.
+   "The Content" means all source code, configuration, documentation, images,
+   datasets, benchmark protocols, and evidence files in or derived from the
+   Repository.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. WHAT IS GRANTED
+   Viewing the Content through the public GitHub interface is granted solely
+   for personal, non-commercial EVALUATION. No other right whatsoever is
+   granted, intended, or to be implied.
+
+3. STRICTLY PROHIBITED — WITHOUT PRIOR WRITTEN PERMISSION OF THE OWNER
+   3.1  Copying or reproducing any part of the Content, in whole or in part,
+        by any means (manual, scripted, programmatic, or automated).
+   3.2  Downloading, storing, mirroring, caching, or re-hosting any file or
+        artifact of the Repository outside GitHub's own interface, whether
+        done by a human or by software, including AI agents, crawlers,
+        scrapers, and bots.
+   3.3  Using any part of the Content to build, train, fine-tune, evaluate,
+        benchmark, or test any machine-learning or artificial-intelligence
+        model, system, dataset, or index.
+   3.4  Distributing, publishing, sublicensing, selling, renting, or making
+        the Content or any derivative of it available to any third party.
+   3.5  Creating derivative works, modifications, translations, or ports of
+        the Content.
+   3.6  Extracting any engineering methodology, benchmark protocol, evidence
+        chain, or validation methodology from the Content for any purpose.
+   3.7  Use of the Content — or outputs derived from it — to provide a
+        product or service, whether commercial or not.
+
+4. AGENTS AND AUTOMATION
+   Any automated system (including AI assistants and autonomous agents)
+   interacting with the Repository is bound by this License on behalf of its
+   operator. Cloning, forking, bulk-fetching, or systematic retrieval of the
+   Content constitutes prohibited copying and downloading under Sections 3.1
+   and 3.2 unless prior written permission has been granted.
+
+5. NO WARRANTY
+   THE CONTENT IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. THE OWNER IS NOT
+   LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM ANY USE OF
+   THE CONTENT.
+
+6. ENFORCEMENT
+   Unauthorized use, copying, downloading, distribution, or AI/ML ingestion
+   of the Content is strictly prohibited and will be pursued to the fullest
+   extent of applicable copyright and contract law. For permission requests
+   only, contact the repository owner.
+
+7. TERMINATION
+   Any breach of this License terminates all rights immediately and
+   retroactively; copies held in breach must be destroyed upon discovery.
+
+==============================================================================
+العربية — النص الحاكم عند التعارض يعتمد النص الإنجليزي
+==============================================================================
+
+١. التعريفات
+   "المستودع" هو هذا المستودع العام على GitHub وكل ملف أو نسخة أو إصدار أو
+   ناتج يحتويه أو احتواه سابقًا. "المحتوى" هو جميع الشيفرة والإعدادات
+   والتوثيقات والصور والبيانات وبروتوكولات البنشمارك وملفات الأدلة.
+
+٢. ما يُمنح
+   يُسمح بمشاهدة المحتوى عبر واجهة GitHub العامة لغرض التقييم الشخصي
+   غير التجاري فحسب، ولا يُمنح أي حق آخر بأي شكل.
+
+٣. ممنوع منعًا باتًا دون إذن كتابي مسبق من المالك
+   ٣.١  نسخ أو استنساخ أي جزء من المحتوى بأي وسيلة (يدوية أو برمجية أو آلية).
+   ٣.٢  تحميل أو تخزين أو عمل مرآة أو ذاكرة تخزين مؤقت لأي ملف أو ناتج خارج
+        واجهة GitHub نفسها — سواء بواسطة إنسان أو برمجية، بما في ذلك وكلاء
+        الذكاء الاصطناعي والزواحف والمجمعات والروبوتات.
+   ٣.٣  استخدام أي جزء من المحتوى لبناء أو تدريب أو ضبط أو تقييم أو اختبار أي
+        نموذج أو نظام أو مجموعة بيانات للذكاء الاصطناعي أو التعلم الآلي.
+   ٣.٤  توزيع أو نشر أو إعادة ترخيص أو بيع أو تأجير المحتوى أو أي اشتقاق منه
+        أو إتاحته لأي طرف ثالث.
+   ٣.٥  إنشاء أعمال مشتقة أو تعديلات أو ترجمات أو نقل للمحتوى.
+   ٣.٦  استخراج أي منهجية هندسية أو بروتوكول قياس أو سلسلة أدلة أو منهجية
+        تحقق من المحتوى لأي غرض.
+   ٣.٧  استخدام المحتوى أو المشتق منه لتقديم منتج أو خدمة، تجارية كانت أم لا.
+
+٤. الوكلاء والأنظمة الآلية
+   أي نظام آلي (بما في ذلك مساعدات الذكاء الاصطناعي والوكلاء المستقلون)
+   يلتزم بهذه الرخصة نيابة عن مشغّله، ويُعد الاستنساخ أو التفريع أو الجلب
+   المنهجي للمحتوى نسخًا وتحميلًا محظورًا وفق البندين ٣.١ و٣.٢ ما لم يوجد
+   إذن كتابي مسبق.
+
+٥. بلا ضمانات
+   يُقدَّم المحتوى "كما هو" دون أي ضمان، ولا يتحمل المالك أي مسؤولية عن أي
+   مطالبة أو ضرر ينشأ عن أي استخدام للمحتوى.
+
+٦. الإنفاذ
+   أي استخدام أو نسخ أو تحميل أو توزيع أو ابتلاع بالذكاء الاصطناعي للمحتوى
+   دون إذن يُلاحق وفق قانون حقوق النشر والتعاقد بأقصى ما تسمح به القوانين
+   المطبقة. طلبات الإذن تُوجَّه إلى مالك المستودع فقط.
+
+٧. إنهاء الترخيص
+   أي مخالفة تُنهي جميع الحقوق فورًا وبأثر رجعي، ويجب إتلاف أي نسخ محتفظ
+   بها بمخالفة عند اكتشافها.

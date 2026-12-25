@@ -31,7 +31,8 @@
     "ai-agent"
   ],
   "author": "Power Systems Engineering Team",
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "private": true,
   "devEngines": {},
   "type": "module",
   "dependencies": {

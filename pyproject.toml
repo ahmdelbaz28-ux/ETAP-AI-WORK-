@@ -10,7 +10,7 @@ version = "2.4.1"
 description = "Enterprise-grade autonomous engineering intelligence for validated power-system studies, ETAP automation, GIS enrichment, AI workflows, and production operations."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
-license = { text = "MIT" }
+license = { text = "Proprietary — All Rights Reserved (see LICENSE / NOTICE)" }
 keywords = ["power-system", "etap", "gis", "engineering", "ai", "load-flow", "short-circuit", "arc-flash"]
 
 authors = [
