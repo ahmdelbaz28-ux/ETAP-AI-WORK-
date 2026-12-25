@@ -383,9 +383,11 @@ class StabilityAgent(BaseAgent):
             Pe = (E * V / X) * sin(delta)
 
         The critical clearing angle δ_cr is found from the equal area
-        criterion, then the critical clearing time is:
+        criterion, then the critical clearing time is obtained by direct
+        integration of the swing equation with Pe = 0 during the fault
+        (d²δ/dt² = ωs·Pm/(2H) => δ(t) − δ0 = ωs·Pm·t²/(4H)):
 
-            t_cr = sqrt(2H / (ωs * Pm)) * sqrt(δ_cr - δ0)
+            t_cr = sqrt(4H * (δ_cr - δ0) / (ωs * Pm))
 
         Parameters
         ----------
@@ -456,9 +458,14 @@ class StabilityAgent(BaseAgent):
 
         # Critical clearing time
         # From the swing equation with Pmax_fault = 0 during fault:
-        # t_cr = sqrt(2H * (delta_cr - delta0) / (omega_s * Pm))
+        #   d²δ/dt² = (ωs/(2H))·Pm  =>  δ(t) − δ0 = (ωs·Pm/(4H))·t²
+        #   t_cr = sqrt(4H * (delta_cr - delta0) / (omega_s * Pm))
+        # R5 finding F-TS-1 remediation: the previous 2H numerator omitted
+        # the second integration constant and understated t_cr by √2,
+        # contradicting the platform's own RK4 integrator (frozen cases
+        # S-2/S-3 bracket the true CCT consistent with the 4H form).
         if delta_cr > delta0 and Pm > 0:
-            t_cr = np.sqrt(2.0 * H * (delta_cr - delta0) / (omega_s * Pm))
+            t_cr = np.sqrt(4.0 * H * (delta_cr - delta0) / (omega_s * Pm))
         else:
             t_cr = 0.0
 

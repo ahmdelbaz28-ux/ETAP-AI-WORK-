@@ -547,7 +547,10 @@ class RenewableAgent(BaseAgent):
             },
         )
 
-        # 3. Frequency response (IEEE 1547 Table 15)
+        # 3. Frequency continuous operation (IEEE 1547-2018 Table 3).
+        # R5 finding F-RN-1 remediation: the previous check accepted any
+        # frequency >= 0.5 Hz deviation, letting 58.5 Hz pass although the
+        # published Category II continuous operation range is 58.8-61.2 Hz.
         freq_trip_limits = {
             "I": {"under_freq_Hz": 57.0, "over_freq_Hz": 60.5, "clear_time_s": 0.3},
             "II": {"under_freq_Hz": 57.0, "over_freq_Hz": 62.0, "clear_time_s": 0.16},
@@ -555,16 +558,21 @@ class RenewableAgent(BaseAgent):
         }
         cat = der_category.upper()
         freq_limits = freq_trip_limits.get(cat, freq_trip_limits["II"])
-
-        freq_ok = frequency_response_Hz >= 0.5  # Must respond to ≥0.5 Hz deviation
+        freq_continuous = {
+            "I": (58.8, 61.2),
+            "II": (58.8, 61.2),
+            "III": (57.0, 61.2),
+        }
+        f_lo, f_hi = freq_continuous.get(cat, (58.8, 61.2))
+        freq_ok = f_lo <= frequency_response_Hz <= f_hi
         checks.append(
             {
-                "requirement": "Frequency Response",
-                "value": f"±{frequency_response_Hz:.1f} Hz",
-                "limit": f"Category {cat}: UF≤{freq_limits['under_freq_Hz']} Hz, "
-                f"OF≤{freq_limits['over_freq_Hz']} Hz",
+                "requirement": "Frequency Continuous Operation",
+                "value": f"{frequency_response_Hz:.1f} Hz",
+                "limit": f"Category {cat} continuous: {f_lo}-{f_hi} Hz (IEEE 1547-2018 Table 3)",
                 "compliant": freq_ok,
-                "note": f"Clearing time ≤{freq_limits['clear_time_s']}s",
+                "note": f"Mandatory trip settings: UF<={freq_limits['under_freq_Hz']} Hz, "
+                f"OF<={freq_limits['over_freq_Hz']} Hz, clearing <= {freq_limits['clear_time_s']}s",
             },
         )
 

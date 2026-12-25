@@ -479,9 +479,15 @@ class EarthGridAgent(BaseAgent):
         float
             Derating factor C_s (0 < C_s ≤ 1).
         """
-        K = (rho_s - rho_b) / (rho_s + rho_b)
-        # IEEE 80 Eq. 27:
-        cs = 1.0 - ((1.0 - 0.09) / (2.0 * hs + 0.09)) * (1.0 - K)  # NOSONAR
+        # IEEE 80-2013 Eq. 27 (surface-layer derating factor, published form):
+        #   Cs = 1 - 0.09*(1 - rho_b/rho_s) / (2*hs + 0.09)
+        # Cs = 1 exactly when rho_s == rho_b (no layer effect), per the
+        # published equation. R5 finding F-EG-2 remediation: the previous
+        # reflection-factor form collapsed to the clip floor at rho_s ==
+        # rho_b, silently dropping the Cs*rho_s term from the tolerable
+        # touch/step voltages (164.3 V instead of the published 188.7 V on
+        # the frozen 50 kg case).
+        cs = 1.0 - (0.09 * (1.0 - rho_b / rho_s)) / (2.0 * hs + 0.09)
         return float(np.clip(cs, 0.01, 1.0))
 
     # ------------------------------------------------------------------
@@ -622,7 +628,7 @@ class EarthGridAgent(BaseAgent):
         )
 
         # Irregularity factor K_i (IEEE 80 Eq. 68)
-        k_i = 0.656 + 0.172 * n_parallel  # NOSONAR
+        k_i = 0.644 + 0.148 * n_parallel  # IEEE 80-2013 Eq. (68) coefficients (R5 F-EG-1 remediation)
 
         # Mesh voltage
         e_mesh = rho * k_m * k_i * Ig / L_M if L_M > 0 else 0.0  # NOSONAR
@@ -710,7 +716,7 @@ class EarthGridAgent(BaseAgent):
             )
 
         # Irregularity factor (same as mesh voltage)
-        k_i = 0.656 + 0.172 * n_parallel  # NOSONAR
+        k_i = 0.644 + 0.148 * n_parallel  # IEEE 80-2013 Eq. (68) coefficients (R5 F-EG-1 remediation)
 
         e_step = rho * K_s * k_i * Ig / L_S if L_S > 0 else 0.0  # NOSONAR
 

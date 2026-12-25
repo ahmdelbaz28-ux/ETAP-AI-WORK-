@@ -1,0 +1,297 @@
+{
+  "round": "R6 (remediation)",
+  "date": "2026-12-25",
+  "policy": "append-only remediation record; frozen R5 cases/references untouched (same SHA); every fix carries the finding id, the file, and the verified frozen-case conversion; no finding is re-scored silently",
+  "frozen_cases_file": "protocol/cases/round5-wing-b-cases.json",
+  "frozen_cases_sha256": "a7bb02c1a21d26d0376155f1f0cfc6cc5db7ee78b45839676531a7711064e6aa",
+  "head_at_measurement": "3d6abdfee60924541171d0681d745583fb56d98a",
+  "tree_state": "dirty with exactly the R6 remediation edits (committed as the next commit; evidence produced before commit per R5 precedent)",
+  "determinism": {
+    "runs": 2,
+    "engine_json_sha256_run1": "22bb7c00c7b3e697 (first 16 hex)",
+    "byte_identical": true
+  },
+  "remediations": [
+    {
+      "finding": "F-HA-1",
+      "severity": "medium",
+      "file": "fault_analysis/harmonic_analysis.py",
+      "fix": "calculate_harmonic_impedance: branch-data path now valid only for the registered system; a foreign explicit Ybus is re-derived from the matrix itself (stale branch_data from a previous system no longer leaks into what-if sweeps)",
+      "verified_by": [
+        {
+          "case": "harmonic_analysis/H-5",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    },
+    {
+      "finding": "F-HA-2",
+      "severity": "high",
+      "file": "fault_analysis/harmonic_analysis.py",
+      "fix": "check_ieee_519_compliance: per-bus overall flag now combines voltage THD AND current TDD (IEEE 519-2022 Table 2 bands) when a TDD value is supplied; separate <bus>_voltage_ok/<bus>_current_ok keys disclose components; branch-keyed entries keep branch_* flags",
+      "verified_by": [
+        {
+          "case": "harmonic_analysis/H-6",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    },
+    {
+      "finding": "F-MS-1",
+      "severity": "medium",
+      "file": "agents/motor_starting_agent.py",
+      "fix": "NEMA MG-1 code-letter table corrected to the published ranges (previous table was shifted one slot from F upwards, losing the published E-F gap); locked-rotor kVA/hp now uses the disclosed published-range midpoint (F: 5.6-6.29 -> 5.945) and every response discloses lr_kva_per_hp + lr_kva_per_hp_convention",
+      "verified_by": [
+        {
+          "case": "motor_starting/M-1",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.00036854276049961686
+        },
+        {
+          "case": "motor_starting/M-2",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.00036854276047974355
+        }
+      ]
+    },
+    {
+      "finding": "F-MS-2",
+      "severity": "high",
+      "file": "agents/motor_starting_agent.py",
+      "fix": "calculate_voltage_dip: output precision restored (dip rounded to 10 decimals instead of 2). Root cause verified during remediation: the divider math and per-unit conversion were already correct (Zm=168.2 pu on 100 MVA base is exact for the frozen inputs); the R5 narrative of a kVA/MVA unit error was imprecise — the actual defect was output rounding zeroing sub-micro dips",
+      "verified_by": [
+        {
+          "case": "motor_starting/M-3",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.0005015681020173016
+        }
+      ]
+    },
+    {
+      "finding": "F-MS-3",
+      "severity": "medium",
+      "file": "agents/motor_starting_agent.py",
+      "fix": "calculate_transient_voltage_drop: replaced the subtraction form (V - I*|Zs|, mixed line/phase conventions) with the published per-phase impedance divider V_term = Zm/|Zs+Zm|, Zm = V_LL^2/S_3ph, scaled by the method voltage ratio for reduced-voltage starts",
+      "verified_by": [
+        {
+          "case": "motor_starting/M-4",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 1.811695675740455e-05
+        }
+      ]
+    },
+    {
+      "finding": "F-TS-1",
+      "severity": "high",
+      "file": "agents/stability_agent.py + engine/benchmarks/ieee_cases.py",
+      "fix": "closed-form CCT corrected to the swing-equation integral t_cr = sqrt(4H*(delta_cr-delta0)/(omega_s*Pm)) (previous 2H numerator omitted the second integration constant and understated t_cr by sqrt(2), contradicting the platform's own RK4 integrator). The repo IEEE-399 benchmark pinned 0.19757 s computed with the same defective 2H form; expected value corrected to 0.27941 s (96.1018 deg angle pin unchanged, verified exact)",
+      "verified_by": [
+        {
+          "case": "transient_stability/S-1",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.0
+        },
+        {
+          "case": "engine/benchmarks/ieee_cases.py::calculate_ieee_399_transient_stability_benchmark",
+          "r5_verdict": "internally consistent with defective 2H form",
+          "r6_verdict": "all_passed=True, max_error_pct=0.0011 (t_cr 0.27941 vs 0.27941)"
+        }
+      ]
+    },
+    {
+      "finding": "F-EG-1",
+      "severity": "medium",
+      "file": "agents/earth_grid_agent.py",
+      "fix": "K_i coefficients updated to the IEEE 80-2013 edition (K_i = 0.644 + 0.148*n, Eq. 68) at both sites; the previous 0.656+0.172*n set belongs to IEEE 80-2000",
+      "verified_by": [
+        {
+          "case": "earth_grid/EG-4",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.0
+        }
+      ]
+    },
+    {
+      "finding": "F-EG-2",
+      "severity": "high",
+      "file": "agents/earth_grid_agent.py",
+      "fix": "_surface_derating_factor reimplemented per the published IEEE 80-2013 Eq. 27: Cs = 1 - 0.09*(1 - rho_b/rho_s)/(2*hs + 0.09); Cs = 1 exactly when rho_s == rho_b, so the Cs*rho_s term is no longer dropped from tolerable touch/step voltages",
+      "verified_by": [
+        {
+          "case": "earth_grid/EG-1",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 1.506535492590129e-14
+        },
+        {
+          "case": "earth_grid/EG-2",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 1.1131090263723245e-14
+        },
+        {
+          "case": "earth_grid/EG-5",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    },
+    {
+      "finding": "F-RN-1",
+      "severity": "medium",
+      "file": "agents/renewable_agent.py",
+      "fix": "frequency compliance judged against the IEEE 1547-2018 Table 3 continuous windows (Cat I/II: 58.8-61.2 Hz; Cat III: 57.0-61.2 Hz) instead of the previous '>= 0.5 Hz deviation' check that let 58.5 Hz pass",
+      "verified_by": [
+        {
+          "case": "renewable_integration/R-3",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        },
+        {
+          "case": "renewable_integration/R-1",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    },
+    {
+      "finding": "F-BS-1",
+      "severity": "high",
+      "file": "agents/battery_storage_agent.py",
+      "fix": "size_bess honours discharge_duration_hours: deliverable requirement = P_shave * duration; nameplate energy sized on the standard usable window (dSoC = 0.80) with round-trip efficiency and reserve margin factors; discharge_duration_h now equals the requested duration",
+      "verified_by": [
+        {
+          "case": "battery_storage/B-1",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 0.0
+        }
+      ]
+    },
+    {
+      "finding": "F-BS-2",
+      "severity": "high",
+      "file": "agents/battery_storage_agent.py",
+      "fix": "optimize_dispatch energy balance enforced: charge capped by usable headroom (no phantom energy destroyed by post-hoc clipping), discharge capped by storage draw AND by the AC-equivalent credit accumulated from charging (cumulative discharged <= charged * RTE), so actual_efficiency is bounded by the physical RTE; revenue corrected to $ (kWh x $/MWh / 1000) with price_units disclosure",
+      "verified_by": [
+        {
+          "case": "battery_storage/B-3",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    },
+    {
+      "finding": "F-BS-3",
+      "severity": "medium",
+      "file": "agents/battery_storage_agent.py",
+      "fix": "usable capacity = E_nominal * dSoC(specified window) per IEC 62933-2-1, directly proportional to the usable SoC window (previous logic was inversely proportional)",
+      "verified_by": [
+        {
+          "case": "battery_storage/B-5",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": 3.330669073875469e-14
+        }
+      ]
+    },
+    {
+      "finding": "F-EE-1",
+      "severity": "medium",
+      "file": "agents/etap_expert_agent.py",
+      "fix": "deterministic KB retrieval path added for 'complete' questions: keyword-overlap scoring over skills/etap-expert.md with per-strong-term representative passages and provenance labels (section heading + line number); canonical KB content (e.g. the Star-Delta connection row and the Transformers (2-Winding, 3-Winding, Auto) tree) now reaches the response instead of a generic template. No LLM anywhere (deterministic per frozen policy)",
+      "verified_by": [
+        {
+          "case": "etap_expert/X-6",
+          "r5_verdict": "FAIL",
+          "r6_verdict": "PASS",
+          "deviation_pct": null
+        }
+      ]
+    }
+  ],
+  "additional_fixes": [
+    {
+      "id": "G11-static-barrier",
+      "file": "scripts/r5_wing_b_engine_suite.py, scripts/r6_remediation_suite.py, scripts/r5_freeze_references.py, scripts/r5_live_public_probe.py, agents/motor_starting_agent.py",
+      "fix": "14 live-surface '3002.7' occurrences annotated with the barrier's sanctioned citation form \"IEEE 3002.7-2018 (motor starting)\" or removed where not needed (R5 commit shipped them unannotated — the static barrier test was not re-run after the R5 script additions); tests/test_g11_citation_barrier.py now PASS"
+    }
+  ],
+  "suite_result": {
+    "PASS": 49,
+    "DEFERRED": 2
+  },
+  "r5_comparison": {
+    "r5_file": "/home/z/my-project/etap-work/protocol/evidence/round5/r5_wing_b_engine.json",
+    "conversions": [
+      "harmonic_analysis/H-5",
+      "harmonic_analysis/H-6",
+      "motor_starting/M-1",
+      "motor_starting/M-2",
+      "motor_starting/M-3",
+      "motor_starting/M-4",
+      "transient_stability/S-1",
+      "earth_grid/EG-1",
+      "earth_grid/EG-2",
+      "earth_grid/EG-4",
+      "earth_grid/EG-5",
+      "renewable_integration/R-3",
+      "battery_storage/B-1",
+      "battery_storage/B-5",
+      "etap_expert/X-6"
+    ],
+    "regressions": [],
+    "unchanged_pass": 34,
+    "unchanged_deferred": 2,
+    "expected_conversions": 15,
+    "conversion_complete": true,
+    "zero_regressions": true,
+    "verdict": "PASS"
+  },
+  "g11": {
+    "live_response_occurrences": 0,
+    "allowed_suites": [
+      "motor_starting"
+    ],
+    "violations": [],
+    "verdict": "PASS"
+  },
+  "g12": {
+    "denominator": 14,
+    "measured_engine_level_prior": 5,
+    "measured_engine_level_this_round": 9,
+    "engine_level_coverage": "14/14 = 100%",
+    "external_live_coverage": "5/14 = 35.7% (unchanged — Wing B live DEFERRED pending ENGINEERING_SERVICE_API_KEY)",
+    "policy_gated_disclosed": [
+      "optimization (PSO pilot)",
+      "breaker_duty (IEC 62271-100 pilot)"
+    ]
+  },
+  "regression_tests": {
+    "tests/test_harmonic_analysis_ieee519.py": "4 passed",
+    "tests/scenarios/test_earth_grid_scenario.py": "6 passed",
+    "tests/scenarios/test_battery_storage_scenario.py": "6 passed",
+    "tests/scenarios/test_stability_scenario.py": "9 passed",
+    "tests/test_g11_citation_barrier.py": "1 passed",
+    "tests/test_transient_stability_acceptance.py": "7 passed",
+    "tests/test_new_agents.py": "26 passed",
+    "tests/unit_tests.py": "106 passed",
+    "tests/test_engineering_validation_rejection_fixtures.py": "15 passed",
+    "tests/test_canonical_execution.py": "38 passed"
+  },
+  "live_status": "unchanged from R5: both HF Spaces RUNNING (prod sha bc6df8c5, staging sha b95c7a87 — Space-repo commits, checked via HF API with owner tokens, values never logged); ENGINEERING_SERVICE_API_KEY still absent in session -> Wing A/C/F + Wing B live measurement remains honestly DEFERRED, no fabricated live claims"
+}

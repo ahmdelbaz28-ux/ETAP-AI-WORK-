@@ -196,8 +196,23 @@ class HarmonicAnalysisEngine:
         n = ybus_fundamental.shape[0]
         ybus_h = np.zeros((n, n), dtype=complex)
 
-        # 1. If explicit branch data is provided, assemble Ybus(h) directly from branches
-        if self.branch_data and len(self.branch_data) > 0 and self.bus_ids:
+        # 1. Explicit branch data is valid ONLY for the registered system.
+        # When the caller passes a different explicit Ybus (what-if sweep,
+        # hand-built network), series branches must be re-derived from that
+        # matrix: stale self.branch_data from a previously registered system
+        # would silently corrupt the sweep. R5 finding F-HA-1 root cause
+        # (H-5 peaked at the wrong order because H-4's branch data leaked
+        # into an explicit-matrix sweep); remediation R6.
+        explicit_foreign_matrix = ybus_fundamental is not None and (
+            self.Ybus_fundamental is None
+            or not np.array_equal(ybus_fundamental, self.Ybus_fundamental)
+        )
+        if (
+            self.branch_data
+            and len(self.branch_data) > 0
+            and self.bus_ids
+            and not explicit_foreign_matrix
+        ):
             bus_idx_map = {str(bid): idx for idx, bid in enumerate(self.bus_ids)}
             shunt_admittance = np.zeros(n, dtype=complex)
 
@@ -537,7 +552,11 @@ class HarmonicAnalysisEngine:
         isc_il_ratio: Ratio of short-circuit current to maximum demand load current
 
         Returns:
-        Dictionary of element_id -> compliant (True/False)
+        Dictionary of element_id -> compliant (True/False). Per bus: the
+        overall flag combines voltage THD AND current TDD (when a TDD value
+        is provided for that bus) per IEEE 519-2022; separate
+        '<bus>_voltage_ok' / '<bus>_current_ok' keys disclose each component.
+        Non-bus (branch-keyed) entries keep the 'branch_<id>' flag.
         """
         # 1. Voltage THD limit per IEEE 519-2022 Table 1
         if voltage_kv <= 1.0:
@@ -568,20 +587,47 @@ class HarmonicAnalysisEngine:
         else:
             itdd_limit = itdd_base * 0.25
 
-        compliance = {}
+        compliance: dict[str, bool] = {}
+        bus_keys = {str(b) for b in thd_voltage}
         for bus_id, thd in thd_voltage.items():
-            compliant = thd <= vthd_limit
-            compliance[str(bus_id)] = compliant
-            if not compliant:
-                logger.warning(
-                    "IEEE 519 voltage THD violation at bus %s: THD=%.2f%% exceeds limit %.1f%%",
-                    bus_id,
-                    thd,
-                    vthd_limit,
-                )
+            voltage_ok = bool(thd <= vthd_limit)
+            # Current TDD assessed only when a TDD value is supplied for
+            # this element (bus-coupled measurement). R5 finding F-HA-2
+            # remediation: the previous implementation returned the
+            # voltage-only verdict on the bus flag and parked TDD under a
+            # separate branch_* key, so an 8.5% TDD at Isc/IL=35 (limit 8%)
+            # passed unnoticed.
+            current_ok: bool | None = None
+            if tdd_current:
+                for key, tdd_value in tdd_current.items():
+                    if str(key) == str(bus_id):
+                        current_ok = bool(float(tdd_value) <= itdd_limit)
+                        break
+            overall = voltage_ok if current_ok is None else bool(voltage_ok and current_ok)
+            compliance[str(bus_id)] = overall
+            compliance[f"{bus_id}_voltage_ok"] = voltage_ok
+            if current_ok is not None:
+                compliance[f"{bus_id}_current_ok"] = current_ok
+            if not overall:
+                if not voltage_ok:
+                    logger.warning(
+                        "IEEE 519 voltage THD violation at bus %s: THD=%.2f%% exceeds limit %.1f%%",
+                        bus_id,
+                        thd,
+                        vthd_limit,
+                    )
+                if current_ok is False:
+                    logger.warning(
+                        "IEEE 519 current TDD violation at bus %s: TDD exceeds limit %.1f%% (Isc/IL=%.1f)",
+                        bus_id,
+                        itdd_limit,
+                        isc_il_ratio,
+                    )
 
         if tdd_current:
             for branch_id, tdd in tdd_current.items():
+                if str(branch_id) in bus_keys:
+                    continue  # bus-coupled TDD already combined into the bus flag
                 compliant = tdd <= itdd_limit
                 compliance[f"branch_{branch_id}"] = compliant
                 if not compliant:

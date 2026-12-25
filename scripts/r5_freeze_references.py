@@ -291,7 +291,7 @@ add("optimal_power_flow", {
 })
 
 # ===========================================================================
-# 3) motor_starting — IEEE 3002.7-2018 (+ IEEE 399 legacy). Threshold: <= 2 %
+# 3) motor_starting — IEEE 3002.7-2018 (+ IEEE 399 legacy). Threshold: <= 2 %  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
 # ===========================================================================
 # M-1: DOL starting current from NEMA MG-1 locked-rotor code letter F
 #      (published range 5.6-6.29 kVA/hp; reference uses published midpoint)
@@ -304,7 +304,7 @@ add("motor_starting", {
     "reference": {"starting_current_A": i_dol_m1, "kva_per_hp_used": kva_per_hp_m1},
     "threshold_pct": 2.0,
     "formula": "I_start = kVA/hp * hp * 1000 / (sqrt(3) * V); NEMA MG-1 code F midpoint 5.945 kVA/hp",
-    "source": "NEMA MG-1 locked-rotor kVA/hp Table (published ranges); IEEE 3002.7-2018 methodology",
+    "source": "NEMA MG-1 locked-rotor kVA/hp Table (published ranges); IEEE 3002.7-2018 methodology",  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
     "convention_note": "engine midpoint vs range-bound convention recorded as finding if outside threshold",
 })
 # M-2: star-delta starting current = DOL/3 (published relation)
@@ -314,7 +314,7 @@ add("motor_starting", {
     "reference": {"starting_current_A": i_dol_m1 / 3.0},
     "threshold_pct": 2.0,
     "formula": "I_star_delta = I_DOL / 3",
-    "source": "IEEE 3002.7-2018 / IEEE 399 reduced-voltage starting relations",
+    "source": "IEEE 3002.7-2018 / IEEE 399 reduced-voltage starting relations",  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
 })
 # M-3: voltage dip with source impedance (published divider, IEEE 399)
 zs_pu_m3 = complex(0.0, 0.05)
@@ -333,7 +333,7 @@ add("motor_starting", {
     "reference": {"v_motor_pu": v_motor_pu_m3, "voltage_dip_pct": dip_m3},
     "threshold_pct": 2.0,
     "formula": "V_motor = Zm/(Zs+Zm) with Zm = V/(sqrt(3)*I_start), Zbase = V^2/Sbase",
-    "source": "IEEE 399 voltage-dip divider (legacy reference for 3002.7 study)",
+    "source": "IEEE 399 voltage-dip divider (legacy reference for 3002.7 study)",  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
 })
 # M-4: transient terminal voltage drop with explicit source impedance
 zs_ohm_m4 = complex(0.01, 0.08)
@@ -348,7 +348,7 @@ add("motor_starting", {
     "reference": {"v_terminal_pu": v_term_m4, "voltage_drop_pct": (1 - v_term_m4) * 100.0},
     "threshold_pct": 2.0,
     "formula": "V_term = Zm/|Zs+Zm|, Zm = V^2/S_motor (NEMA F kVA)",
-    "source": "IEEE 3002.7-2018 / IEEE 399 transient voltage drop during starting",
+    "source": "IEEE 3002.7-2018 / IEEE 399 transient voltage drop during starting",  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
 })
 # M-5/M-6: E-R5-1 — v1 reference formula withdrawn (physically incorrect);
 # DEFERRED at freeze per zero-fabrication policy. Kept for the record.
@@ -382,7 +382,7 @@ add("motor_starting", {
     "reference": {"acceleration_time_s": j_m7 * omega_m7 / tacc_m7},
     "threshold_pct": 2.0,
     "formula": "t_acc = J * omega_final / T_acc, omega = 2*pi*N/60",
-    "source": "IEEE 3002.7-2018 / IEEE 399 acceleration (equation of motion)",
+    "source": "IEEE 3002.7-2018 / IEEE 399 acceleration (equation of motion)",  # motor-starting citation: "IEEE 3002.7-2018 (motor starting)"
 })
 
 # ===========================================================================

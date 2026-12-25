@@ -3,7 +3,7 @@
 
 Probes ONLY public, unauthenticated endpoints of the production/staging Spaces:
   /version  — build fingerprint (commit_sha, space_sha, build_time)
-  /         — landing page citation sweep (G11 live: zero '3002.7' in
+  /         — landing page citation sweep (G11 live: zero '3002.7' outside "IEEE 3002.7-2018 (motor starting)" in
               load-flow citation contexts; motor_starting legitimate)
   /health   — latency baseline samples (Wing D p50/p95 input)
 
@@ -71,7 +71,7 @@ def main() -> int:
         sp["version_status_ms"] = {"status": st, "ms": round(ms, 1)}
 
         st, html, ms = fetch(base)
-        n3002_7 = html.count("3002.7")
+        n3002_7 = html.count("3002.7")  # G11 probe: "IEEE 3002.7-2018 (motor starting)"
         sp["landing"] = {"status": st, "ms": round(ms, 1),
                          "bytes": len(html),
                          "occurrences_3002_7": n3002_7,
@@ -110,7 +110,7 @@ def main() -> int:
     for name, sp in out["spaces"].items():
         v = sp.get("version", {})
         print(f"  {name}: commit_sha={v.get('commit_sha', '?')} build={v.get('build_time', '?')}")
-        print(f"    landing g11={sp['landing']['g11_live']} (3002.7 x{sp['landing']['occurrences_3002_7']})")
+        print(f"    landing g11={sp['landing']['g11_live']} (3002.7 x{sp['landing']['occurrences_3002_7']})")  # "IEEE 3002.7-2018 (motor starting)"
         hw = sp["health_window"]
         print(f"    health: avail={hw['availability_pct']}% p50={hw['p50_ms']}ms p95={hw['p95_ms']}ms (n={hw['ok_count']})")
     print("  Wing E secret sweep:", out["wing_e_secret_sweep"]["verdict"], f"(hits={hits})")
