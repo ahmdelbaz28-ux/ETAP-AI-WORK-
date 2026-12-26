@@ -620,13 +620,15 @@ class HarmonicAnalysisAgent(BaseAgent):
             )
 
     def validate_result(self, result: AgentResult) -> bool:
-        """Validate harmonic analysis results."""
-        violations = result.data.get("violations", [])
+        """Validate harmonic analysis results.
 
-        if violations:
-            result.validation_errors.extend(violations)
-            return False
-
+        R6.4 semantics fix (2026-12-26): IEEE 519 THD/TDD violations are the
+        VERDICT of a successfully executed compliance study, not execution
+        defects. The structured verdict (compliance_status, violations) is
+        already carried in data; appending it to validation_errors mapped
+        violation-finding studies to HTTP 500 instead of an honest 200
+        verdict payload.
+        """
         return True
 
 

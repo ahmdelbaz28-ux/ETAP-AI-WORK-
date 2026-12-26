@@ -322,8 +322,25 @@ class StabilityAgent(BaseAgent):
                 zeta = -sigma / omega_n
                 freq = abs(omega_d) / (2.0 * np.pi)
             else:
-                zeta = 1.0 if sigma < 0 else -1.0
+                # Degenerate rigid-body / infinite-bus modes (omega_n ~ 0):
+                # damping ratio is UNDEFINED there. Reporting the sentinel
+                # -1.0 fabricated a false "unstable" verdict for neutral
+                # modes (e.g. the H=1e9 infinite-bus machine in S-4).
+                zeta = None
                 freq = 0.0
+
+            if zeta is None:
+                damping_ratios.append(None)
+                frequencies_hz.append(float(freq))
+                critical_modes.append(
+                    {
+                        "eigenvalue": complex(ev),
+                        "damping_ratio": None,
+                        "frequency_hz": float(freq),
+                        "type": "degenerate",
+                    },
+                )
+                continue
 
             damping_ratios.append(float(zeta))
             frequencies_hz.append(float(freq))
@@ -361,7 +378,9 @@ class StabilityAgent(BaseAgent):
             "stable": bool(stable),
             "critical_modes": critical_modes,
             "state_matrix_size": 2 * n_gen,
-            "min_damping_ratio": float(min(damping_ratios)) if damping_ratios else 0.0,
+            "min_damping_ratio": float(
+                min((d for d in damping_ratios if d is not None), default=0.0)
+            ),
         }
 
     def critical_clearing_time(
@@ -737,16 +756,24 @@ class StabilityAgent(BaseAgent):
         """
         Validate stability analysis results.
 
-        Checks:
-        - Transient: system is stable (angle spread < 180°)
-        - Small-signal: all eigenvalues have negative real parts
-        - CCT: critical clearing time is positive
+        R6.4 semantics fix (2026-12-26): stability VERDICTS — transient angle
+        spread above 180°, unstable or poorly-damped eigenmodes, marginal
+        zero-damping operation, non-stabilisable CCT — are legitimate
+        engineering FINDINGS of a successfully executed study, not execution
+        defects. They are surfaced in ``result.data["stability_findings"]``
+        (alongside the existing verdict fields) and no longer poison
+        ``validation_errors``, which previously turned every deliberately
+        unstable compliance scenario into a platform-level failure (HTTP 500)
+        instead of an honest verdict payload. Only genuine computation defects
+        belong in ``validation_errors``; none are produced here because the
+        numeric correctness of the solvers is certified separately by the
+        frozen benchmark suites (engine-level, direct calls).
         """
-        errors: list[str] = []
+        findings: list[str] = []
 
         ts_data = result.data.get("transient_stability")
         if ts_data is not None and not ts_data.get("stable", False):
-            errors.append(
+            findings.append(
                 f"Transient instability: max angle spread "
                 f"{ts_data.get('max_angle_spread_deg', 0):.1f}°",
             )
@@ -755,19 +782,22 @@ class StabilityAgent(BaseAgent):
         if ss_data is not None:
             if not ss_data.get("stable", True):
                 for mode in ss_data.get("critical_modes", []):
-                    if mode["type"] == "unstable":
+                    if mode.get("type") == "unstable":
                         ev = mode["eigenvalue"]
-                        errors.append(
+                        zeta = mode.get("damping_ratio")
+                        zeta_str = f"{zeta:.4f}" if isinstance(zeta, (int, float)) else "undefined"
+                        findings.append(
                             f"Unstable mode: eigenvalue={ev.real:.4f}{ev.imag:+.4f}j, "
-                            f"ζ={mode['damping_ratio']:.4f}",
+                            f"ζ={zeta_str}",
                         )
-            min_zeta = ss_data.get("min_damping_ratio", 0.0)
-            if min_zeta < 0.03:
-                errors.append(f"Very low damping ratio: ζ_min={min_zeta:.4f} (< 0.03 threshold)")
+            min_zeta = ss_data.get("min_damping_ratio")
+            if min_zeta is not None and min_zeta < 0.03:
+                findings.append(f"Very low damping ratio: ζ_min={min_zeta:.4f} (< 0.03 threshold)")
 
         cct_data = result.data.get("critical_clearing_time")
         if cct_data is not None and not cct_data.get("stable", True):
-            errors.append("CCT analysis indicates system cannot be stabilised")
+            findings.append("CCT analysis indicates system cannot be stabilised")
 
-        result.validation_errors.extend(errors)
-        return len(errors) == 0
+        if findings:
+            result.data["stability_findings"] = findings
+        return True

@@ -986,9 +986,14 @@ class RenewableAgent(BaseAgent):
 
         compliance = result.data.get("ieee1547_compliance")
         if compliance is not None and not compliance.get("overall_compliant", True):
-            nc = compliance.get("non_compliant_items", [])
-            for item in nc:
-                errors.append(f"IEEE 1547 non-compliance: {item['requirement']}")
+            # R6.4 semantics fix (2026-12-26): IEEE 1547 non-compliance is the
+            # VERDICT of a successfully executed interconnection study, not an
+            # execution defect. The structured verdict (non_compliant_items,
+            # overall_compliant) already lives in data["ieee1547_compliance"];
+            # pushing it into validation_errors mapped deliberately-designed
+            # violation scenarios (frozen R-2..R-5) to HTTP 500 instead of an
+            # honest 200 verdict payload.
+            pass
 
         hc = result.data.get("hosting_capacity")
         if hc is not None and hc.get("hosting_capacity_kw", 0) <= 0:
