@@ -53,6 +53,15 @@ _VIEWER_USER = CurrentUser(
     is_active=True,
 )
 
+def _bind_auto_approve(session_id: str) -> None:
+    """Bind the session auto-approve flag to (tenant, owner, session) — the
+    production key format (security-audit 2026-12 fail-closed binding).
+    Bare-string keys are ignored by is_auto_approve reads."""
+    key = (_ENGINEER_USER.tenant_id, _ENGINEER_USER.user_id, session_id)
+    _session_auto_approve[key] = True
+    _session_flags[key] = True
+
+
 
 def _make_auth_header(user: CurrentUser) -> dict:
     now = time.time()
@@ -107,8 +116,7 @@ def test_k1_canonical_capability_registered():
 def test_k3_k4_chat_execution_arabic():
     """Simulate Arabic user chat request: 'ارسم مخطط أوتوكاد أحادي الخط للدراسة study_demo_ar_01'."""
     session_id = "sess_chat_ar_001"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    _bind_auto_approve(session_id)
     app.dependency_overrides[get_current_user_from_header] = lambda: _ENGINEER_USER
 
     with TestClient(app) as client:
@@ -179,8 +187,7 @@ def test_k3_k4_chat_execution_arabic():
 def test_k3_k4_chat_execution_english():
     """Simulate English user chat request: 'draw AutoCAD single line diagram for study study_demo_en_01'."""
     session_id = "sess_chat_en_002"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    _bind_auto_approve(session_id)
     app.dependency_overrides[get_current_user_from_header] = lambda: _ENGINEER_USER
 
     with TestClient(app) as client:
@@ -249,8 +256,7 @@ def test_k3_k4_chat_execution_english():
 def test_canonical_orchestrator_routes_cad_export():
     """Verify routing through canonical_orchestrator with capability_id='CAD_SLD_DXF_EXPORT'."""
     session_id = "sess_canonical_router_003"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    _bind_auto_approve(session_id)
     app.dependency_overrides[get_current_user_from_header] = lambda: _ENGINEER_USER
 
     with TestClient(app) as client:
