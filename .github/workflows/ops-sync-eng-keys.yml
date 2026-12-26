@@ -1,0 +1,51 @@
+# =============================================================================
+# Ops — Sync Engineering Service API Keys to Hugging Face Space Secrets
+# One-off ops tool: pushes the repo-level ENGINEERING_SERVICE_API_KEY and
+# STAGING_ENGINEERING_SERVICE_API_KEY values to the matching Space secrets.
+# No secret value is printed; only masked success indicators.
+# =============================================================================
+name: Ops - Sync ENG Keys to HF Spaces
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install huggingface_hub
+        run: pip install --quiet huggingface_hub
+
+      - name: Push secrets to both Spaces
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+          ENG_KEY_PROD: ${{ secrets.ENGINEERING_SERVICE_API_KEY }}
+          ENG_KEY_STAGING: ${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}
+        run: |
+          python - <<'PYEOF'
+          import os
+          from huggingface_hub import HfApi
+
+          targets = [
+              ("ahmdelbaz28/AhmedETAP-Platform", os.environ["HF_TOKEN"],
+               os.environ["ENG_KEY_PROD"], "ENGINEERING_SERVICE_API_KEY"),
+              ("bazahmedux/AHMEDETAP", os.environ["STAGING_HF_TOKEN"],
+               os.environ["ENG_KEY_STAGING"], "ENGINEERING_SERVICE_API_KEY"),
+          ]
+          for repo_id, token, value, secret_name in targets:
+              if not token or not value:
+                  raise SystemExit(f"missing credential for {repo_id} (empty env)")
+              api = HfApi(token=token)
+              api.add_space_secret(repo_id=repo_id, key=secret_name, value=value)
+              print(f"synced {secret_name} -> {repo_id} OK (value len={len(value)}, masked)")
+          print("ALL_SYNCED")
+          PYEOF
