@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-25T19:32:19.236375+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-26T00:22:57.483959+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1030,7 +1030,7 @@ Encapsulates registration, life-cycle management, and c
 - **def** `get_agent_for_study()` (line 1644)
 - **def** `create_agent_registry()` (line 1655)
 
-#### 📄 `agents/renewable_agent.py` _40.1 KB_
+#### 📄 `agents/renewable_agent.py` _40.4 KB_
 > AhmedETAP - Renewable Integration Agent
 ===========================================================
 Solar PV and wind turbine integration analysis per
@@ -3354,7 +3354,7 @@ Provides:
 - **def** `validate_study_inputs_zero_guessing()` (line 560)
 - **def** `next_revision_label()` (line 635)
 
-#### 📄 `engine/benchmarks/ieee_cases.py` _117.0 KB_
+#### 📄 `engine/benchmarks/ieee_cases.py` _119.9 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
 
 Provides standard test case models and analytical reference solutions:
@@ -6530,10 +6530,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
 | ui-page | 63 |
-| python-module | 41 |
 | api-route | 117 |
+| ui-component | 323 |
+| python-module | 41 |
 | **TOTAL** | **544** |
 
 ---
@@ -7188,7 +7188,7 @@ Provides
 | `scripts/run_cov.bat` | bat | 0.3 KB |  |
 | `scripts/run_engineering_scenarios.py` | py | 8.6 KB | scripts/run_engineering_scenarios.py |
 | `scripts/run_git.py` | py | 0.0 KB |  |
-| `scripts/run_ieee_benchmarks.py` | py | 14.6 KB | scripts/run_ieee_benchmarks.py — Standalone Scientific Numer |
+| `scripts/run_ieee_benchmarks.py` | py | 14.8 KB | scripts/run_ieee_benchmarks.py — Standalone Scientific Numer |
 | `scripts/run_live_beta_customer_journey.py` | py | 30.4 KB | scripts/run_live_beta_customer_journey.py — SYNTHETIC TEST-C |
 | `scripts/run_local_static_analysis.py` | py | 12.0 KB | run_local_static_analysis.py — Local proxy for SonarQube sca |
 | `scripts/run_local_substitute_checks.py` | py | 27.2 KB | scripts/run_local_substitute_checks.py — Authoritative Local |
