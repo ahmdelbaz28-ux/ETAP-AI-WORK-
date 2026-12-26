@@ -1643,6 +1643,7 @@ class ReportGenerationAgent(BaseAgent):
 
 STUDY_TYPE_MAPPING: dict[str, str] = {
     "load_flow": "load_flow",
+    "unbalanced_load_flow": "unbalanced_load_flow",
     "short_circuit": "short_circuit",
     "harmonic_analysis": "harmonic_analysis",
     "optimal_power_flow": "optimal_power_flow",

@@ -44,6 +44,9 @@ STUDY_PRIORITY: dict[StudyType, int] = {
     StudyType.GENERATIVE_DESIGN: 15,
     StudyType.ETAP_EXPERT: 16,
     StudyType.ETAP_GUI: 17,
+    # Round-3 P5: native three-phase unbalanced power flow joins the canonical
+    # priority order last — it depends only on the network model, like load flow.
+    StudyType.UNBALANCED_LOAD_FLOW: 18,
 }
 
 # Canonical keyword dictionary for heuristic goal analysis
@@ -65,6 +68,8 @@ KEYWORD_RULES: list[tuple[list[str], StudyType]] = [
     (["etap expert", "expert advice", "etap rule", "format a", "format b"], StudyType.ETAP_EXPERT),
     (["etap gui", "gui guide", "one-line diagram step", "user interface guide"], StudyType.ETAP_GUI),
     (["generative design", "substation design", "sld synthesis", "topology synthesis"], StudyType.GENERATIVE_DESIGN),
+    # Round-3 P5 routing coverage: native unbalanced three-phase load flow
+    (["unbalanced", "negative sequence", "three-phase unbalanced", "phase unbalance"], StudyType.UNBALANCED_LOAD_FLOW),
 ]
 
 DEFAULT_STUDIES: list[StudyType] = [

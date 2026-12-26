@@ -3,12 +3,13 @@ AhmedETAP - Router Completeness Gate Test Suite (Package P4)
 ============================================================
 Comprehensive gate tests verifying 100% completeness of goal routing,
 dependency scheduling, keyword rules, and registry mappings across
-all 17 canonical StudyType members per AGENTS.md and ADR-0001.
+all 18 canonical StudyType members (17 + UNBALANCED_LOAD_FLOW, Round-3 P5)
+per AGENTS.md and ADR-0001.
 
 Acceptance Gates:
-1. 100% coverage of all 17 StudyType members in STUDY_PRIORITY (ranks 1..17).
-2. 100% coverage of all 17 StudyType members as targets in KEYWORD_RULES.
-3. 100% coverage of all 17 StudyType string values in STUDY_TYPE_MAPPING.
+1. 100% coverage of all 18 StudyType members in STUDY_PRIORITY (ranks 1..18).
+2. 100% coverage of all 18 StudyType members as targets in KEYWORD_RULES.
+3. 100% coverage of all 18 StudyType string values in STUDY_TYPE_MAPPING.
 4. Precision routing for newly added types (DIGITAL_TWIN, ETAP_EXPERT, ETAP_GUI, GENERATIVE_DESIGN).
 5. Immutable default baseline fallback (LOAD_FLOW, SHORT_CIRCUIT, HARMONIC_ANALYSIS).
 6. Dependency-safe execution ordering for mixed traditional and new study workflows.
@@ -51,6 +52,7 @@ EXPECTED_PRIORITY_ORDER: list[tuple[StudyType, int]] = [
     (StudyType.GENERATIVE_DESIGN, 15),
     (StudyType.ETAP_EXPERT, 16),
     (StudyType.ETAP_GUI, 17),
+    (StudyType.UNBALANCED_LOAD_FLOW, 18),
 ]
 
 
@@ -66,15 +68,15 @@ def orchestrator() -> ChiefEngineeringOrchestrator:
 def test_all_17_study_types_in_study_priority() -> None:
     """Verify that every member of StudyType is present in STUDY_PRIORITY with valid ranks."""
     all_study_types = list(StudyType)
-    assert len(all_study_types) == 17, f"Expected 17 StudyType members, found {len(all_study_types)}"
-    assert len(STUDY_PRIORITY) == 17, f"Expected 17 entries in STUDY_PRIORITY, found {len(STUDY_PRIORITY)}"
+    assert len(all_study_types) == 18, f"Expected 18 StudyType members, found {len(all_study_types)}"
+    assert len(STUDY_PRIORITY) == 18, f"Expected 18 entries in STUDY_PRIORITY, found {len(STUDY_PRIORITY)}"
 
     for st in all_study_types:
         assert st in STUDY_PRIORITY, f"StudyType.{st.name} ({st.value}) missing from STUDY_PRIORITY"
 
-    # Verify priorities are unique integers strictly from 1 to 17
+    # Verify priorities are unique integers strictly from 1 to 18
     ranks = list(STUDY_PRIORITY.values())
-    assert sorted(ranks) == list(range(1, 18)), f"Priorities must span exactly 1..17, got {sorted(ranks)}"
+    assert sorted(ranks) == list(range(1, 19)), f"Priorities must span exactly 1..18, got {sorted(ranks)}"
 
     # Verify exact canonical priority mapping
     for st, expected_rank in EXPECTED_PRIORITY_ORDER:
@@ -94,7 +96,7 @@ def test_all_17_study_types_covered_in_keyword_rules() -> None:
 
     missing_types = all_study_types - covered_study_types
     assert not missing_types, f"StudyType members missing from KEYWORD_RULES: {missing_types}"
-    assert len(covered_study_types) == 17, f"Expected 17 covered types, got {len(covered_study_types)}"
+    assert len(covered_study_types) == 18, f"Expected 18 covered types, got {len(covered_study_types)}"
 
     # Validate rule keywords integrity
     for keywords, target in KEYWORD_RULES:
@@ -231,7 +233,7 @@ def test_default_baseline_fallback_immutability(orchestrator: ChiefEngineeringOr
 # ==============================================================================
 
 def test_determine_execution_order_sorting_all_17() -> None:
-    """Sorting all 17 study types in reverse or random order must yield canonical 1..17 order."""
+    """Sorting all 18 study types in reverse or random order must yield canonical 1..18 order."""
     all_studies = [st for st, _ in EXPECTED_PRIORITY_ORDER]
 
     # Test reverse order

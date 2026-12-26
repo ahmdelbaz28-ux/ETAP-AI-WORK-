@@ -158,6 +158,21 @@ def build_system(config: dict):
     return system
 
 
+
+
+def _vm_pu(bus_voltages: dict, bus_id) -> float:
+    """Read the voltage-magnitude (pu) from the canonical result shape.
+
+    The load-flow result standardised bus_voltages entries to
+    ``{"vm_pu": float, "va_degree": float}`` (Phase-B result schema); the
+    benchmark assertions must read ``vm_pu`` explicitly.
+    """
+    entry = bus_voltages.get(bus_id, {})
+    if isinstance(entry, dict):
+        return float(entry.get("vm_pu", 0.0))
+    return abs(complex(entry))
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # Tests
 # ═══════════════════════════════════════════════════════════════════════════
@@ -178,17 +193,17 @@ class TestIEEE4Bus:
     def test_slack_voltage_maintained(self, engine):
         result = engine.run_load_flow()
         bv = result.get("bus_voltages", {})
-        slack_v = abs(bv.get(1, 0j))
+        slack_v = _vm_pu(bv, 1)
         assert abs(slack_v - 1.05) < 0.01, f"Slack bus voltage {slack_v} != 1.05"
 
     def test_voltage_drop_along_feeder(self, engine):
         """Voltage should decrease along the radial feeder."""
         result = engine.run_load_flow()
         bv = result.get("bus_voltages", {})
-        v1 = abs(bv.get(1, 0j))
-        v2 = abs(bv.get(2, 0j))
-        v3 = abs(bv.get(3, 0j))
-        v4 = abs(bv.get(4, 0j))
+        v1 = _vm_pu(bv, 1)
+        v2 = _vm_pu(bv, 2)
+        v3 = _vm_pu(bv, 3)
+        v4 = _vm_pu(bv, 4)
         assert v1 >= v2 >= v3 >= v4, (
             f"Voltage should decrease along feeder: {v1:.4f} >= {v2:.4f} >= {v3:.4f} >= {v4:.4f}"
         )
@@ -199,7 +214,7 @@ class TestIEEE4Bus:
         assert result["converged"], "Load flow must converge"
         # Check voltage at slack bus is positive
         bv = result.get("bus_voltages", {})
-        slack_v = abs(bv.get(1, 0j))
+        slack_v = _vm_pu(bv, 1)
         assert slack_v > 0, "Slack bus voltage should be positive"
 
     def test_short_circuit_currents(self, engine):
@@ -237,7 +252,7 @@ class TestIEEE14Bus:
         """Bus 5 voltage should be approximately 1.02 pu per IEEE reference."""
         result = engine.run_load_flow()
         bv = result.get("bus_voltages", {})
-        v5 = abs(bv.get(5, 0j))
+        v5 = _vm_pu(bv, 5)
         assert 0.95 <= v5 <= 1.08, f"Bus 5 voltage {v5:.4f} outside expected range [0.95, 1.08]"
 
 
@@ -257,8 +272,8 @@ class TestIEEE30Bus:
         """All bus voltages should be within 0.90-1.10 pu."""
         result = engine.run_load_flow()
         bv = result.get("bus_voltages", {})
-        for bus_id, v_complex in bv.items():
-            v = abs(v_complex)
+        for bus_id, bus_res in bv.items():
+            v = _vm_pu(bv, bus_id)
             assert 0.90 <= v <= 1.10, f"Bus {bus_id} voltage {v:.4f} outside range [0.90, 1.10]"
 
     def test_generator_buses_maintain_voltage(self, engine):
@@ -266,7 +281,7 @@ class TestIEEE30Bus:
         result = engine.run_load_flow()
         bv = result.get("bus_voltages", {})
         # Bus 2 setpoint is 1.043
-        v2 = abs(bv.get(2, 0j))
+        v2 = _vm_pu(bv, 2)
         assert abs(v2 - 1.043) < 0.02, f"Bus 2 (PV) voltage {v2:.4f} != setpoint 1.043"
 
 

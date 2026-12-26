@@ -34,6 +34,7 @@ import json
 import logging
 import os
 import sys
+from pathlib import Path
 
 # `resource` is a POSIX-only module (not available on Windows).
 # The memory-limit functionality in the sandbox wrapper already handles
@@ -617,16 +618,27 @@ def _handle_subprocess_result(stdout: str, stderr: str) -> None:
         print(json.dumps({"success": True, "output": output, "error": None}))
 
 
-def _sandbox_env() -> dict:
+def _sandbox_env(sandbox_home: str) -> dict:
     """C-1: Build a minimal environment for the sandbox subprocess.
 
     The child process must NOT inherit the host environment: it contains
     secrets (DATABASE_URL, BYOK provider keys, AUDIT_HMAC_KEY, ...). Even if
     an escape payload reached os.environ, it finds nothing. Allowed keys are
     strictly what Python needs to run numerical code.
+
+    ``sandbox_home`` is the per-run private scratch directory (mkdtemp, 0700,
+    removed with the run) — never a shared publicly-writable location such as
+    a flat "/tmp" constant (S5443). HOME/TMPDIR/MPLCONFIGDIR point at it so
+    tooling inside the sandbox writes only where it already owns files.
+
+    Legacy-sandbox harnesses (pytest-only, see _allow_legacy_sandbox) may
+    import the canonical engine packages through the _safe_import gate; the
+    project root is exposed via PYTHONPATH ONLY in that mode so the child can
+    resolve them (scratch cwd + sanitized env would otherwise hide them).
+    Strict/production mode exposes no project path at all — the import gate
+    AND the path absence are two independent layers of the same control.
     """
-    sandbox_home = "/tmp"
-    return {
+    env = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "HOME": sandbox_home,
         "TMPDIR": sandbox_home,
@@ -639,6 +651,9 @@ def _sandbox_env() -> dict:
         # matplotlib inside sandboxed code needs a writable config dir
         "MPLCONFIGDIR": sandbox_home,
     }
+    if _allow_legacy_sandbox:
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
+    return env
 
 
 def _sandbox_preexec() -> None:  # pragma: no cover - runs in forked child
@@ -708,7 +723,10 @@ def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
         with open(wrapper_path, "w", encoding="utf-8") as f:
             f.write(wrapper_code)
 
-        # C-1: dedicated scratch working directory (scratch-only, no repo cwd)
+        # C-1: dedicated scratch working directory (scratch-only, no repo cwd).
+        # S5443: this per-run private directory (mkdtemp → 0700, removed in the
+        # finally below) is ALSO the sandbox's HOME/TMPDIR/MPLCONFIGDIR — the
+        # child never relies on a shared publicly-writable /tmp location.
         sandbox_cwd = tempfile.mkdtemp(prefix="etap_sandbox_cwd_")
 
         preexec = _sandbox_preexec if os.name == "posix" else None
@@ -721,7 +739,7 @@ def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
                 capture_output=True,
                 text=True,
                 timeout=MAX_EXECUTION_TIME_SECONDS,
-                env=_sandbox_env(),
+                env=_sandbox_env(sandbox_cwd),
                 cwd=sandbox_cwd,
                 start_new_session=(os.name == "posix"),
                 preexec_fn=preexec,

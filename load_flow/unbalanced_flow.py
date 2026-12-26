@@ -574,7 +574,7 @@ class UnbalancedPowerFlow:
             return 0
         boost_needed = (vreg - vactual) * rc["ptratio"] / coil_vr_of(w2, 0)
         pending = round(boost_needed / rc["step"]) * rc["step"]
-        if pending == 0.0:
+        if abs(pending) < 1e-12:  # S1244: exact float equality is unsafe here
             return 0
         num = int(0.7 * abs(pending) / rc["step"])
         if num == 0:

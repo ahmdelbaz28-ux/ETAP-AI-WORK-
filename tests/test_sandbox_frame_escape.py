@@ -220,11 +220,16 @@ def test_safe_scientific_code_still_passes():
 def test_sandbox_child_env_is_sanitized():
     """The sandbox subprocess env builder must never carry host secrets.
 
-    The executor passes env=_sandbox_env() to subprocess.run, so verifying
+    The executor passes env=_sandbox_env(home) to subprocess.run, so verifying
     the builder directly is the deterministic end-to-end proof: any env var
     present in the host (secrets included) that is not on the explicit
-    allowlist must be absent from the child environment.
+    allowlist must be absent from the child environment. HOME/TMPDIR/
+    MPLCONFIGDIR point at the per-run private scratch dir (S5443), and the
+    project-root PYTHONPATH is exposed ONLY in the pytest legacy-sandbox
+    harness — never in this strict/default mode.
     """
+    import tempfile as _tempfile
+
     from security.secure_executor import _sandbox_env
 
     _SANDBOX_ENV_ALLOWLIST = {
@@ -238,12 +243,19 @@ def test_sandbox_child_env_is_sanitized():
         "PYTHONHASHSEED",
         "MPLCONFIGDIR",
     }
-    sandbox_env = _sandbox_env()
+    private_home = _tempfile.mkdtemp(prefix="etap_probe_home_")
+    sandbox_env = _sandbox_env(private_home)
     # Nothing outside the explicit allowlist may leak through
     assert set(sandbox_env.keys()) <= _SANDBOX_ENV_ALLOWLIST, (
         f"Sandbox env contains non-allowlisted keys: "
         f"{set(sandbox_env.keys()) - _SANDBOX_ENV_ALLOWLIST}"
     )
+    # Strict/default mode: the project root must NOT be importable via env
+    assert "PYTHONPATH" not in sandbox_env, (
+        "Strict-mode sandbox env must not expose the project root via PYTHONPATH"
+    )
+    # HOME/TMPDIR must be the private per-run dir, not a shared public one
+    assert sandbox_env["HOME"] == private_home and sandbox_env["TMPDIR"] == private_home
     # Host secret-named vars must not appear, whatever their value
     for secret_name in (
         "ETAP_SECRET_TEST_DB_URL",
