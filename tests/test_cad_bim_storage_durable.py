@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from api.dependencies import CurrentUser, get_current_user_from_header
 from api.routes import app
 from cad_bim.storage_service import CadStorageService
 
@@ -102,6 +103,19 @@ async def test_api_download_resolves_through_durable_storage():
     assert not local_cached_file.exists()
 
     # Call endpoint GET /api/v1/cad-bim/artifacts/file/{file_key}
+    # SECURITY (audit 2026-12 HIGH): the download route now requires an
+    # authenticated engineering role AND a caller-tenant namespace match, so
+    # the request must carry the artifact owner's identity (stubbed via the
+    # auth dependency override, mirroring the app's DI boundary).
+    _OWNER_USER = CurrentUser(
+        user_id="durable-owner-01",
+        username="durable_owner",
+        email="durable.owner@ahmedetap.test",
+        role="engineer",
+        tenant_id=tenant_id,
+        is_active=True,
+    )
+    app.dependency_overrides[get_current_user_from_header] = lambda: _OWNER_USER
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.get(f"/api/v1/cad-bim/artifacts/file/{file_key}")
@@ -112,6 +126,7 @@ async def test_api_download_resolves_through_durable_storage():
         # Verify path traversal rejection (either 400 from handler or 403 from RASP defense-in-depth)
         bad_resp = await client.get("/api/v1/cad-bim/artifacts/file/../../../etc/passwd")
         assert bad_resp.status_code in (400, 403)
+    app.dependency_overrides.pop(get_current_user_from_header, None)
 
 
 @pytest.mark.asyncio
