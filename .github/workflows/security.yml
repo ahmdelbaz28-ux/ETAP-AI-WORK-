@@ -322,13 +322,17 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/etap_test
       REDIS_URL: redis://localhost:6379/0
       ENVIRONMENT: testing
-      # HIGH #11: 32+ byte test key (RFC 7518 §3.2)
-      JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+      # HIGH #11 + security-audit 2026-12: the signing key is generated fresh
+      # per run and exported via $GITHUB_ENV — the fail-closed JWT guard in
+      # api/dependencies.py refuses committed sample values.
       ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
 
     steps:
       - name: Checkout code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Generate ephemeral JWT signing key (never committed)
+        run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0

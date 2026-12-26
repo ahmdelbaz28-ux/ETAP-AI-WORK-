@@ -151,6 +151,10 @@ jobs:
         env:
           HEALTH_CHECK_API_URL: ${{ env.HEALTH_CHECK_API_URL }}
           HEALTH_CHECK_API_KEY: ${{ env.HEALTH_CHECK_API_KEY }}
+          # fetchMetrics() sends both headers by design: x-api-key satisfies
+          # ABAC and x-internal-service-key satisfies the route-level internal
+          # principal dependency. Missing either yields 401 → warn → CI fail.
+          INTERNAL_SERVICE_KEY: ${{ env.INTERNAL_SERVICE_KEY }}
           HEALTH_CHECK_TIMEOUT_MS: ${{ env.HEALTH_CHECK_TIMEOUT_MS }}
 
       - name: Upload health check report
@@ -203,6 +207,8 @@ jobs:
         env:
           HEALTH_CHECK_API_URL: ${{ env.HEALTH_CHECK_API_URL }}
           HEALTH_CHECK_API_KEY: ${{ env.HEALTH_CHECK_API_KEY }}
+          # Same dual-header requirement as the daily metrics check.
+          INTERNAL_SERVICE_KEY: ${{ env.INTERNAL_SERVICE_KEY }}
           HEALTH_CHECK_TIMEOUT_MS: ${{ env.HEALTH_CHECK_TIMEOUT_MS }}
 
       - name: Upload health check report
@@ -255,6 +261,8 @@ jobs:
         env:
           HEALTH_CHECK_API_URL: ${{ env.HEALTH_CHECK_API_URL }}
           HEALTH_CHECK_API_KEY: ${{ env.HEALTH_CHECK_API_KEY }}
+          # Same dual-header requirement as the daily metrics check.
+          INTERNAL_SERVICE_KEY: ${{ env.INTERNAL_SERVICE_KEY }}
           HEALTH_CHECK_TIMEOUT_MS: ${{ env.HEALTH_CHECK_TIMEOUT_MS }}
 
       - name: Upload health check report

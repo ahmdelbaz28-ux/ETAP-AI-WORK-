@@ -80,7 +80,10 @@ jobs:
           os.environ['ENVIRONMENT'] = 'testing'
           os.environ['SKIP_LIVE_SCENARIO_TESTS'] = 'true'
           os.environ['DATABASE_URL'] = 'sqlite+aiosqlite:///./test_schema.db'
-          os.environ['JWT_SECRET_KEY'] = 'schema-generation-test-key-not-for-production'
+          # Fail-closed JWT guard refuses committed sample values — generate
+          # a fresh strong key for this schema-generation run.
+          import secrets
+          os.environ['JWT_SECRET_KEY'] = secrets.token_hex(32)
 
           try:
               # Try importing the HF Space app (lighter than engineering_service).

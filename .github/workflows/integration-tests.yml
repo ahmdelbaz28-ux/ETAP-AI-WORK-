@@ -100,12 +100,16 @@ jobs:
       ENVIRONMENT: testing
       ENV: testing
       APP_ENV: testing
-      # HIGH #11: 32+ byte test key (RFC 7518 §3.2)
-      JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+      # HIGH #11 + security-audit 2026-12: the signing key is generated fresh
+      # per run and exported via $GITHUB_ENV — the fail-closed JWT guard in
+      # api/dependencies.py refuses committed sample values.
       ENCRYPTION_KEY: integration-test-encryption-key-not-for-production-32b
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Generate ephemeral JWT signing key (never committed)
+        run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"
 
       - name: Set up Python '3.13'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -198,9 +202,8 @@ jobs:
       ENVIRONMENT: testing
       ENV: testing
       APP_ENV: testing
-      # HIGH #11 (AhmedETAP_Error_Report_AR.pdf): use a 32+ byte test key
-      # (RFC 7518 §3.2) instead of the short 'integration-test-jwt-secret'.
-      JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+      # HIGH #11 (AhmedETAP_Error_Report_AR.pdf): signing key generated fresh
+      # per run via $GITHUB_ENV (fail-closed guard refuses committed samples).
       ENCRYPTION_KEY: integration-test-encryption-key-not-for-production-32b
       ENGINEERING_SERVICE_API_KEY: test-key
       ENGINEERING_SERVICE_AUTH_DISABLED: 'false'
@@ -208,6 +211,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Generate ephemeral JWT signing key (never committed)
+        run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"
 
       - name: Set up Python '3.13'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -310,7 +316,8 @@ jobs:
       APP_ENV: testing
       DATABASE_URL: sqlite+aiosqlite:///./test_agents.db
       REDIS_URL: redis://localhost:6379/0
-      JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+      # Signing key generated fresh per run via $GITHUB_ENV below
+      # (fail-closed JWT guard refuses committed sample values).
       SKIP_LIVE_SCENARIO_TESTS: 'true'
 
     services:
@@ -326,6 +333,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Generate ephemeral JWT signing key (never committed)
+        run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"
 
       - name: Set up Python '3.13'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0

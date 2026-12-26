@@ -120,12 +120,17 @@ jobs:
             --requirement requirements.txt \
             pytest pytest-cov pytest-asyncio hypothesis pytest-xdist pytest-timeout respx
 
+      - name: Generate ephemeral JWT signing key (never committed)
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"
+
       - name: Run tests with coverage
         if: steps.verify-token.outputs.ci_mode == 'true'
         env:
           POSTGRES_TEST_URL: postgresql+asyncpg://postgres:postgres@localhost:54329/etap_test
           ENVIRONMENT: testing
-          JWT_SECRET_KEY: ci-test-jwt-secret-key-for-github-actions-32-bytes-min
+          # Signing key generated fresh per run (fail-closed JWT guard refuses
+          # committed sample values) — exported by the generate step above.
           ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
         run: |
           pytest \
