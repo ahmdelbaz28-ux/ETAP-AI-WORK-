@@ -24,7 +24,7 @@ overrides:
   # CRITICAL: protobufjs 8.0.1 had Arbitrary Code Execution (CVE) — 25 alerts.
   # Was pinned to 8.0.1 via the old `overrides` block in package.json, which
   # is exactly the vulnerable version. Bumping to 8.6.6 fixes all 25 alerts.
-  protobufjs: ^8.6.6
+  protobufjs: ^8.8.0
   # HIGH: langsmith SDK SSRF + prototype pollution + redaction bypass (8 alerts).
   # The langwatch package transitively pulls langsmith 0.3.87 (vulnerable).
   # Dependabot suggested fix>=0.6.0, but latest npm release is 0.8.9 — using ^0.8.0.
@@ -45,9 +45,9 @@ overrides:
   # MEDIUM: @xmldom/xmldom XML fragment injection (Alert #429)
   '@xmldom/xmldom': ^0.8.15
   # HIGH: hono (Dependabot alert #1565412111)
-  hono: ^4.13.16
+  hono: ^4.13.26
   glob: ^14.0.2
-  minimatch: ^11.0.1
+  minimatch: ^11.0.10
   # HIGH: js-yaml maxTotalMergeKeys CPU consumption (GHSA-2883-xcg3-v3hh)
   js-yaml: ^4.3.2
   # HIGH: linkify-it quadratic DoS in mailto validator (1 alert)
