@@ -238,7 +238,7 @@ uvicorn>=0.24.0
 #   CVE-2025-55197, CVE-2026-22690, CVE-2026-49461, CVE-2026-54531 (ReDoS / XML parsing)
 #   CVE-2026-59935, CVE-2026-59936, GHSA-4v4c-8547-f2jp
 # Note: project switched from PyPDF2 → pypdf (PyPDF2 is deprecated since 2022).
-pypdf>=6.17.0
+pypdf>=7.2.0
 pdfplumber>=0.10,<0.12
 
 # Document processing
