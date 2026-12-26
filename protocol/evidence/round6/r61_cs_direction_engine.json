@@ -3,7 +3,7 @@
   "protocol": "protocol/round4-full-spectrum.md (frozen, section 4 Wing B)",
   "mode": "engine-level (in-process, deterministic, script-only; no LLM anywhere)",
   "g0": {
-    "head": "8990de08308d1d2e2ec1d0fed83c3308fe11fd8c",
+    "head": "31264a974ab0492b882b6ef197b0e6546016db8a",
     "clean_tree": false,
     "cases_frozen_sha256": "a7bb02c1a21d26d0376155f1f0cfc6cc5db7ee78b45839676531a7711064e6aa",
     "case_count": 51
@@ -311,8 +311,8 @@
       "name": "ac_ed_quadratic_equal_lambda",
       "engine_value": {
         "dispatch_mw": {
-          "1": 370.00000000000017,
-          "2": 229.99999999999983
+          "1": 370.0,
+          "2": 230.00000000000003
         },
         "objective_value": 4091.0
       },
@@ -329,11 +329,11 @@
         },
         "slsqp_cost": 4091.0000000072955
       },
-      "deviation_pct": 4.6089258535790285e-14,
+      "deviation_pct": 0.0,
       "threshold_pct": 1.0,
       "verdict": "PASS",
       "note": "lossless AC balance verified against frozen equal-lambda",
-      "engine_response_sha256": "33475d781dcfb811fc52af2705bb485804bc31c8b4d40eb0baf69a4d811b5853"
+      "engine_response_sha256": "35409dc76ebdf694600e4d307ca2fd5fbe6fdcb9d941993c937c4435892bc4c6"
     },
     {
       "suite": "optimal_power_flow",
@@ -1238,6 +1238,6 @@
   "call_log_summary": {
     "calls": 51,
     "all_engine_level": true,
-    "call_log_sha256": "e5a3c6267a7f203e0760848b6378308abc0421cc0afea4d9571722fcf5f1fac2"
+    "call_log_sha256": "94b31b760d150123e8af34b8948cdca5db828efcf5c3c24b83dd60dd0c58ef61"
   }
 }
