@@ -22,7 +22,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 <h3>Enterprise AI-Powered Power Systems Engineering Intelligence</h3>
 
 <p>
-  An autonomous engineering-intelligence platform that fuses <strong>27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)</strong>
+  An autonomous engineering-intelligence platform that fuses <strong>27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)</strong>
   with rigorous IEC / IEEE computational engines — taking engineers from a natural-language
   question to a validated, standards-compliant, auditable engineering report in seconds.
 </p>
@@ -89,7 +89,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 **AhmedETAP** is a production-grade, autonomous engineering-intelligence platform that wraps ETAP-style power-systems analysis in a conversational, agent-driven interface. It combines:
 
-- A **FastAPI backend** running 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog) with native IEEE/IEC computational engines
+- A **FastAPI backend** running 27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog) with native IEEE/IEC computational engines
 - A **React 19 + Vite 6** single-page application served from a global edge CDN
 - A **dual-runtime agent orchestration** layer: Python for computation, TypeScript (Mastra) for LLM orchestration
 - **Enterprise-grade observability**: Langfuse prompt versioning, LangWatch evaluations, Prometheus/Grafana metrics
@@ -172,7 +172,7 @@ Live drawing into ETAP DataHub etapAPI directly from existing SCADA/ADMS source 
 
 ## 🤖 AI Agent Inventory
 
-27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)[^1], each governed by Langfuse prompt-versioning and safety alerts:
+27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)[^1], each governed by Langfuse prompt-versioning and safety alerts:
 
 | Domain | Agents |
 |:---|:---|

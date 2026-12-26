@@ -15,7 +15,7 @@ app_port: 7860
 <h3>Enterprise AI-Powered Power Systems Engineering</h3>
 
 <p>
-  An autonomous engineering-intelligence system that fuses 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)
+  An autonomous engineering-intelligence system that fuses 27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)
   with rigorous IEC / IEEE computational engines — taking engineers from a natural-language
   question to a validated, auditable engineering report in seconds.
 </p>
@@ -538,7 +538,7 @@ git push origin feat/my-feature
 
 ## 🤖 AI Agent Inventory
 
-27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog), each backed by an IEEE/IEC computational core and
+27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog), each backed by an IEEE/IEC computational core and
 governed by Langfuse prompt-versioning + safety alerts. Highlights:
 
 | Domain | Agents |

@@ -1,4 +1,4 @@
-"""Consistency gate ensuring code and docs reconcile 27/30/25 agent counts cleanly."""
+"""Consistency gate ensuring code and docs reconcile 27/31/25 agent counts cleanly."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CANONICAL_DISCLOSURE = (
     "27 canonical specialist agents "
-    "(30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)"
+    "(31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)"
 )
 
 SURFACES = [
@@ -44,10 +44,10 @@ BARE_25_SPECIALIST_RE = re.compile(
 
 
 def test_code_agent_counts_match_canonical_truth() -> None:
-    """Verify 27 canonical keys + 3 aliases = 30 registered, and 25 in public AGENTS catalog."""
+    """Verify 27 canonical keys + 4 aliases = 31 registered, and 25 in public AGENTS catalog."""
     assert len(CANONICAL_AGENT_KEYS) == 27
-    assert len(AGENT_KEY_ALIASES) == 3
-    assert len(all_registered_keys()) == 30
+    assert len(AGENT_KEY_ALIASES) == 4
+    assert len(all_registered_keys()) == 31
     assert len(AGENTS) == 25
     assert AGENT_COUNT == 25
 

@@ -26,7 +26,7 @@ The **AhmedETAP** is a production-ready, multi-agent autonomous engineering syst
 
 ### Core Capabilities
 
-✅ **Autonomous Multi-Agent System** - 27 canonical specialist agents (30 registered keys incl. 3 backward-compat aliases; 25 in the public AGENTS catalog)[^1]  
+✅ **Autonomous Multi-Agent System** - 27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)[^1]  
 ✅ **Complete Power System Studies** - Load Flow, Fault, Harmonics, OPF, Protection  
 ✅ **ETAP COM Automation** - Direct integration with ETAP software  
 ✅ **RAG-Based Knowledge Base** - IEEE/IEC/NFPA standards compliance  

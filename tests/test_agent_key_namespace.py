@@ -32,10 +32,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # ── 1. Namespace shape ───────────────────────────────────────────────────────
 
 def test_canonical_and_alias_counts():
-    """Live fact: 27 canonical + 3 aliases = 30 registered keys."""
+    """Live fact: 27 canonical + 4 aliases = 31 registered keys."""
     assert len(CANONICAL_AGENT_KEYS) == 27
-    assert len(AGENT_KEY_ALIASES) == 3
-    assert len(all_registered_keys()) == 30
+    assert len(AGENT_KEY_ALIASES) == 4
+    assert len(all_registered_keys()) == 31
     assert len(MANDATORY_AGENT_KEYS) == 8
 
 

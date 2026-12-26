@@ -96,7 +96,7 @@ async def test_agents_health_rbac_matrix(strict_auth_env):
         op_body = r_op.json()
         assert op_body["success"] is True
         assert op_body["canonical_count"] == 27
-        assert op_body["alias_count"] == 3
+        assert op_body["alias_count"] == 4
 
         r_admin = client.get(
             "/api/v1/agents/health",
@@ -106,14 +106,15 @@ async def test_agents_health_rbac_matrix(strict_auth_env):
         body = r_admin.json()
         assert body["status"] == "healthy"
         assert body["canonical_count"] == 27
-        assert body["alias_count"] == 3
-        assert body["registry_count"] == 30
+        assert body["alias_count"] == 4
+        assert body["registry_count"] == 31
         assert body["healthy_count"] == 27
         assert body["unhealthy_count"] == 0
         assert body["aliases"] == {
             "harmonic": "harmonic_analysis",
             "opf": "optimal_power_flow",
             "protection": "protection_coordination",
+            "unbalanced_load_flow": "load_flow",
         }
         assert len(body["agents"]) == 27
         for entry in body["agents"]:
@@ -165,10 +166,10 @@ def test_all_27_canonical_agents_contract_and_async_execute():
     )
 
     assert len(CANONICAL_AGENT_KEYS) == 27
-    assert len(AGENT_KEY_ALIASES) == 3
+    assert len(AGENT_KEY_ALIASES) == 4
 
     registry = create_agent_registry()
-    assert len(registry) == 30
+    assert len(registry) == 31
 
     for key in sorted(CANONICAL_AGENT_KEYS):
         agent = registry[key]
