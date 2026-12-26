@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-26T04:10:39.163145+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-26T14:09:45.271531+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,15 +10,15 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 433 |
+| Python | Files | 434 |
 | Python | Classes | 1030 |
-| Python | Functions | 1059 |
+| Python | Functions | 1061 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 453 |
-| Total | Tests | 5528 |
+| Test | Files | 458 |
+| Total | Tests | 5565 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 570 |
+| Environment | Variables | 573 |
 | Scripts | | 229 |
 | AI | Agents | 31 |
 | Integrations | | 22 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEEE 242, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -121,7 +121,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **570** variables
+Total: **573** variables
 
 ### General
 
@@ -642,6 +642,8 @@ Total: **570** variables
 - `ETAP_REST_ALLOWLIST`
 - `ETAP_REST_TOKEN`
 - `ETAP_REST_URL`
+- `ETAP_SANDBOX_GID`
+- `ETAP_SANDBOX_UID`
 - `GH_TOKEN`
 - `GITHUB_ACTIONS`
 - `GIT_SHA`
@@ -660,6 +662,7 @@ Total: **570** variables
 - `MAX_CAD_ARTIFACT_BYTES`
 - `MODAL_API_KEY`
 - `OPENMODEL_API_KEY`
+- `PE_STAMP_HMAC_KEY`
 - `PLAYWRIGHT_BROWSERS_PATH`
 - `POSTGRES_TEST_URL`
 - `PRODUCTION_URL`
@@ -1001,7 +1004,7 @@ This module loa
 - **def** `get_prompt_cache_info()` (line 686)
 - **def** `list_available_prompts()` (line 706)
 
-#### 📄 `agents/registry.py` _68.1 KB_
+#### 📄 `agents/registry.py` _69.7 KB_
 > AhmedETAP - Agent Registry & Specialist Agents
 ===============================================
 Encapsulates registration, life-cycle management, and c
@@ -1021,14 +1024,14 @@ Encapsulates registration, life-cycle management, and c
   - Methods: `execute()`, `validate_result()`
 - **Class** `ValidationAgent` (line 1005)
   - Methods: `execute()`
-- **Class** `ReportGenerationAgent` (line 1338)
+- **Class** `ReportGenerationAgent` (line 1371)
   - Methods: `execute()`
 - **def** `all_registered_keys()` (line 129)
 - **def** `resolve_agent_key()` (line 134)
 - **def** `validate_agent_keys()` (line 139)
-- **def** `get_study_type_mapping()` (line 1641)
-- **def** `get_agent_for_study()` (line 1646)
-- **def** `create_agent_registry()` (line 1657)
+- **def** `get_study_type_mapping()` (line 1674)
+- **def** `get_agent_for_study()` (line 1679)
+- **def** `create_agent_registry()` (line 1690)
 
 #### 📄 `agents/renewable_agent.py` _40.8 KB_
 > AhmedETAP - Renewable Integration Agent
@@ -1215,7 +1218,7 @@ Extracts the repeated patt
 - **def** `normalize_template_var()` (line 142)
 - **def** `get_api_key_auth()` (line 171)
 
-#### 📄 `api/agent_executor.py` _52.3 KB_
+#### 📄 `api/agent_executor.py` _53.5 KB_
 > api/agent_executor.py — Secure Agent Execution Path (P4a).
 
 The narrow gateway through which an autonomous agent may turn a *tool plan*
@@ -1235,14 +1238,14 @@ into real work
 - **def** `register_executor()` (line 345)
 - **def** `reset_agent_exec_state()` (line 350)
 - **def** `get_plan()` (line 366)
-- **async def** `submit_plan()` (line 641)
-- **async def** `execute_plan()` (line 800)
+- **async def** `submit_plan()` (line 650)
+- **async def** `execute_plan()` (line 809)
 
   **API Routes:**
   - `POST /plan`
   - `POST /execute`
 
-#### 📄 `api/agents.py` _53.6 KB_
+#### 📄 `api/agents.py` _53.9 KB_
 > Agent Information API Router
 ===========================
 Handles all AI agent information endpoints.
@@ -1252,7 +1255,7 @@ Separated from main engineering service for bette
 - **Class** `ETAPExpertChatRequest` (line 528)
 - **Class** `ETAPGUIChatRequest` (line 599)
 - **Class** `ETAPGUIExecuteRequest` (line 665)
-- **Class** `AhmedETAPOrchestrateRequest` (line 1120)
+- **Class** `AhmedETAPOrchestrateRequest` (line 1124)
 - **async def** `get_agents_list()` (line 193)
 - **async def** `list_mcp_servers()` (line 251)
 - **async def** `get_agents_info()` (line 340)
@@ -1261,8 +1264,8 @@ Separated from main engineering service for bette
 - **async def** `etap_expert_chat()` (line 547)
 - **async def** `etap_gui_chat()` (line 617)
 - **async def** `etap_gui_execute()` (line 722)
-- **async def** `etap_gui_health()` (line 878)
-- **async def** `etap_gui_activate_kill_switch()` (line 927)
+- **async def** `etap_gui_health()` (line 882)
+- **async def** `etap_gui_activate_kill_switch()` (line 931)
 
   **API Routes:**
   - `GET /`
@@ -1326,7 +1329,7 @@ This module verifies that incoming requests reached the origin (HF Space)
 - **Class** `EngineeringMetric` (line 25)
 - **Class** `EngineerAnswer` (line 37)
 
-#### 📄 `api/approvals.py` _52.7 KB_
+#### 📄 `api/approvals.py` _53.4 KB_
 > api/approvals.py — Approval Gateway (P2).
 
 Central gate through which every mutating / critical tool invocation must
@@ -1347,9 +1350,9 @@ pass before execution. Provides:
 - **def** `validate_server_control_action()` (line 310)
 - **def** `set_session_auto_approve()` (line 703)
 - **def** `get_session_auto_approve()` (line 708)
-- **async def** `expire_stale_actions()` (line 797)
-- **async def** `transition_status()` (line 824)
-- **async def** `create_approval()` (line 882)
+- **async def** `expire_stale_actions()` (line 802)
+- **async def** `transition_status()` (line 829)
+- **async def** `create_approval()` (line 887)
 
   **API Routes:**
   - `GET /pending`
@@ -1413,7 +1416,7 @@ log entries generated
   - `GET /`
   - `GET /stats`
 
-#### 📄 `api/auth.py` _107.7 KB_
+#### 📄 `api/auth.py` _111.1 KB_
 > api/auth.py — Authentication & user-management router.
 
 Exposes the following endpoints under the ``/api/v1/auth`` prefix:
@@ -1421,43 +1424,43 @@ Exposes the following endpoints under the ``/api/v1/auth`` prefix:
 * ``POST /register``      
 
 - **Class** `User` (line 532)
-- **Class** `RevokedToken` (line 585)
-- **Class** `Invitation` (line 598)
-- **Class** `RegisterRequest` (line 622)
+- **Class** `RevokedToken` (line 593)
+- **Class** `Invitation` (line 606)
+- **Class** `RegisterRequest` (line 630)
   - Methods: `validate_password_strength()`
-- **Class** `InviteCreateRequest` (line 650)
-- **Class** `InviteResponse` (line 661)
-- **Class** `InviteCreateResponse` (line 699)
-- **Class** `ProvisionCustomerRequest` (line 706)
-- **Class** `LoginRequest` (line 718)
-- **Class** `LoginResponse` (line 761)
-- **Class** `TokenResponse` (line 780)
-- **Class** `RefreshRequest` (line 791)
-- **Class** `ChangePasswordRequest` (line 800)
+- **Class** `InviteCreateRequest` (line 658)
+- **Class** `InviteResponse` (line 669)
+- **Class** `InviteCreateResponse` (line 707)
+- **Class** `ProvisionCustomerRequest` (line 714)
+- **Class** `LoginRequest` (line 726)
+- **Class** `LoginResponse` (line 769)
+- **Class** `TokenResponse` (line 788)
+- **Class** `RefreshRequest` (line 799)
+- **Class** `ChangePasswordRequest` (line 808)
   - Methods: `validate_new_password()`
-- **Class** `ForgotPasswordRequest` (line 815)
-- **Class** `ResetPasswordRequest` (line 823)
+- **Class** `ForgotPasswordRequest` (line 823)
+- **Class** `ResetPasswordRequest` (line 831)
   - Methods: `validate_new_password()`
-- **Class** `UpdateProfileRequest` (line 838)
-- **Class** `UserResponse` (line 865)
-- **Class** `UserListResponse` (line 884)
-- **Class** `UserReviewRequest` (line 895)
-- **Class** `MfaService` (line 1358)
+- **Class** `UpdateProfileRequest` (line 846)
+- **Class** `UserResponse` (line 873)
+- **Class** `UserListResponse` (line 892)
+- **Class** `UserReviewRequest` (line 903)
+- **Class** `MfaService` (line 1366)
   - Methods: `issue_challenge()`, `verify_challenge()`, `verify_and_issue_tokens()`
-- **Class** `AuthService` (line 1379)
+- **Class** `AuthService` (line 1387)
   - Methods: `hash_password()`, `verify_password()`, `create_access_token()`, `create_refresh_token()`, `verify_credentials()`
-- **Class** `UserService` (line 1420)
+- **Class** `UserService` (line 1428)
   - Methods: `create()`
 - **def** `validate_email_app_url()` (line 415)
-- **async def** `register()` (line 1575)
-- **async def** `create_invite()` (line 1775)
-- **async def** `list_invites()` (line 1862)
-- **async def** `provision_customer()` (line 1878)
-- **async def** `login()` (line 2123)
-- **async def** `refresh()` (line 2177)
-- **async def** `logout()` (line 2335)
-- **async def** `get_me()` (line 2366)
-- **async def** `update_me()` (line 2404)
+- **async def** `register()` (line 1583)
+- **async def** `create_invite()` (line 1783)
+- **async def** `list_invites()` (line 1870)
+- **async def** `provision_customer()` (line 1886)
+- **async def** `login()` (line 2131)
+- **async def** `refresh()` (line 2217)
+- **async def** `logout()` (line 2384)
+- **async def** `get_me()` (line 2415)
+- **async def** `update_me()` (line 2453)
 
 #### 📄 `api/autodesk_connectors.py` _12.9 KB_
 > Autodesk Connector Health & Test API Router
@@ -1477,22 +1480,22 @@ Provides endpoints for monitoring the health status of Autod
 - **async def** `get_timeouts()` (line 401)
 - **async def** `update_timeouts()` (line 417)
 
-#### 📄 `api/cad_bim_routes.py` _32.6 KB_
+#### 📄 `api/cad_bim_routes.py` _34.3 KB_
 > api/cad_bim_routes.py — REST API and WebSocket endpoints for CAD and BIM engine.
 
 Provides endpoints for generating AutoCAD Single-Line Diagrams (DXF)
 
 - **Class** `ExportFromStudyPayload` (line 65)
 - **async def** `export_sld_dxf()` (line 95)
-- **async def** `export_from_study()` (line 192)
-- **async def** `list_artifacts()` (line 210)
-- **async def** `get_local_artifact_file()` (line 250)
-- **async def** `purge_expired_artifacts_endpoint()` (line 280)
-- **async def** `generate_pairing_token()` (line 295)
-- **async def** `get_pairing_tokens()` (line 313)
-- **async def** `revoke_pairing_token()` (line 322)
-- **async def** `list_connected_desktop_agents()` (line 338)
-- **def** `register_desktop_approval()` (line 355)
+- **async def** `export_from_study()` (line 203)
+- **async def** `list_artifacts()` (line 221)
+- **async def** `get_local_artifact_file()` (line 261)
+- **async def** `purge_expired_artifacts_endpoint()` (line 317)
+- **async def** `generate_pairing_token()` (line 332)
+- **async def** `get_pairing_tokens()` (line 350)
+- **async def** `revoke_pairing_token()` (line 359)
+- **async def** `list_connected_desktop_agents()` (line 375)
+- **def** `register_desktop_approval()` (line 392)
 
   **API Routes:**
   - `POST /export/sld-dxf`
@@ -1525,7 +1528,7 @@ Handles CAD/BIM transformation to NVIDIA SimReady 3D OpenUSD presentation assets
   - `GET /presets`
   - `POST /convert`
 
-#### 📄 `api/chat_stream.py` _72.9 KB_
+#### 📄 `api/chat_stream.py` _73.2 KB_
 > api/chat_stream.py — Server-side LLM chat streaming (P4b & S1 BYOK).
 
 ``POST /api/v1/chat/stream`` accepts ``{session_id, messages[],
@@ -1540,7 +1543,7 @@ provider?, model
 - **def** `enforce_chat_rate_limit()` (line 514)
 - **def** `sanitize_error_text()` (line 546)
 - **async def** `get_current_workflow_run()` (line 1599)
-- **async def** `chat_stream_endpoint()` (line 1625)
+- **async def** `chat_stream_endpoint()` (line 1633)
 
 #### 📄 `api/cloudflare_protection.py` _13.0 KB_
 > api/cloudflare_protection.py — Cloudflare edge security integration for the origin.
@@ -1750,23 +1753,23 @@ Executes `alembic upgrade head` before accepting traffic in FastAPI lif
 - **async def** `get_current_db_revision_async()` (line 105)
 - **async def** `check_schema_health()` (line 123)
 
-#### 📄 `api/dependencies.py` _21.1 KB_
+#### 📄 `api/dependencies.py` _21.6 KB_
 > api/dependencies.py — Shared FastAPI dependencies.
 
 Provides reusable dependency callables for:
 
 * JWT-based current-user resolution (``get_current_us
 
-- **Class** `PaginationParams` (line 121)
+- **Class** `PaginationParams` (line 129)
   - Methods: `offset()`
-- **Class** `CurrentUser` (line 153)
-- **def** `pagination_params()` (line 140)
-- **async def** `get_current_user()` (line 284)
-- **async def** `get_current_user_from_header()` (line 371)
-- **async def** `get_optional_current_user_from_header()` (line 384)
-- **def** `require_role()` (line 420)
-- **async def** `get_api_key()` (line 453)
-- **async def** `set_session_tenant_context()` (line 563)
+- **Class** `CurrentUser` (line 161)
+- **def** `pagination_params()` (line 148)
+- **async def** `get_current_user()` (line 292)
+- **async def** `get_current_user_from_header()` (line 379)
+- **async def** `get_optional_current_user_from_header()` (line 392)
+- **def** `require_role()` (line 428)
+- **async def** `get_api_key()` (line 461)
+- **async def** `set_session_tenant_context()` (line 571)
 
   **API Routes:**
   - `DELETE /users/{user_id}`
@@ -1867,7 +1870,7 @@ T
 - **async def** `test_endpoint()` (line 868)
 - **def** `list_events()` (line 916)
 
-#### 📄 `api/environment.py` _16.6 KB_
+#### 📄 `api/environment.py` _16.9 KB_
 > api/environment.py — Centralized Environment Classification & Security Resolver.
 
 C-02 & Forensic Architecture Fix:
@@ -2029,7 +2032,7 @@ Provides:
 - **async def** `resolve_gis_edit()` (line 451)
 - **async def** `get_gis_edit_status()` (line 596)
 
-#### 📄 `api/health.py` _18.7 KB_
+#### 📄 `api/health.py` _19.0 KB_
 > Health and Metrics API Router
 =============================
 Handles all health check endpoints with REAL dependency checks.
@@ -2038,17 +2041,17 @@ Separated from main engine
 - **Class** `HealthResponse` (line 57)
 - **Class** `ReadyResponse` (line 64)
 - **Class** `MetricsResponse` (line 73)
-- **Class** `UIBuildDiagnosticsResponse` (line 455)
+- **Class** `UIBuildDiagnosticsResponse` (line 458)
 - **async def** `root()` (line 83)
 - **async def** `healthz()` (line 90)
 - **async def** `readyz()` (line 112)
-- **async def** `schema_health()` (line 255)
-- **async def** `health_check()` (line 268)
-- **async def** `platform_info()` (line 279)
-- **async def** `knowledge_info()` (line 372)
-- **async def** `readiness_check()` (line 381)
-- **async def** `metrics()` (line 415)
-- **async def** `prometheus_metrics()` (line 432)
+- **async def** `schema_health()` (line 258)
+- **async def** `health_check()` (line 271)
+- **async def** `platform_info()` (line 282)
+- **async def** `knowledge_info()` (line 375)
+- **async def** `readiness_check()` (line 384)
+- **async def** `metrics()` (line 418)
+- **async def** `prometheus_metrics()` (line 435)
 
   **API Routes:**
   - `GET /`
@@ -2158,18 +2161,18 @@ Provides:
 - **async def** `send_test_notification()` (line 532)
 - **async def** `notification_websocket_endpoint()` (line 567)
 
-#### 📄 `api/pe_stamp.py` _8.5 KB_
+#### 📄 `api/pe_stamp.py` _11.0 KB_
 > Professional Engineer (PE) stamp workflow for regulated studies.
 Required by law in most jurisdictions for protection, arc flash, and safety studies.
 
-- **Class** `PEStampRecord` (line 57)
+- **Class** `PEStampRecord` (line 136)
   - Methods: `verify()`
-- **Class** `PEStamp` (line 76)
+- **Class** `PEStamp` (line 167)
   - Methods: `sign_study()`, `verify()`
-- **def** `generate_pe_stamp()` (line 139)
-- **def** `verify_pe_stamp()` (line 166)
-- **def** `create_pe_stamp()` (line 195)
-- **def** `requires_stamp()` (line 227)
+- **def** `generate_pe_stamp()` (line 211)
+- **def** `verify_pe_stamp()` (line 238)
+- **def** `create_pe_stamp()` (line 277)
+- **def** `requires_stamp()` (line 309)
 
 #### 📄 `api/pilot_entitlements.py` _6.3 KB_
 > api/pilot_entitlements.py — Administrative API endpoints for Pilot Entitlement Grants.
@@ -2484,19 +2487,19 @@ with se
 - **def** `get_distributed_semantic_cache()` (line 440)
 - **def** `reset_distributed_semantic_cache()` (line 448)
 
-#### 📄 `api/session_ownership.py` _7.2 KB_
+#### 📄 `api/session_ownership.py` _10.6 KB_
 > api/session_ownership.py — Unified authority for session ownership and auto-approval.
 
 Provides a single in-process seam for managing session ownershi
 
-- **Class** `Actor` (line 18)
-- **Class** `OwnershipDenied` (line 34)
-- **def** `set_auto_approve()` (line 60)
-- **def** `is_auto_approve()` (line 114)
-- **def** `admin_set()` (line 131)
-- **def** `get_owner()` (line 167)
-- **def** `verify_ownership()` (line 184)
-- **def** `reset_session_ownership()` (line 225)
+- **Class** `Actor` (line 26)
+- **Class** `OwnershipDenied` (line 42)
+- **def** `set_auto_approve()` (line 76)
+- **def** `is_auto_approve()` (line 144)
+- **def** `admin_set()` (line 200)
+- **def** `get_owner()` (line 239)
+- **def** `verify_ownership()` (line 256)
+- **def** `reset_session_ownership()` (line 297)
 
 #### 📄 `api/session_redis.py` _6.6 KB_
 > api/session_redis.py — Redis-backed Distributed Session Management (FIX-22).
@@ -2508,7 +2511,7 @@ Provides:
   - Methods: `create_session()`, `get_session()`, `update_session()`, `delete_session()`, `refresh_session()`
 - **Class** `SessionMiddleware` (line 174)
 
-#### 📄 `api/session_stream.py` _26.4 KB_
+#### 📄 `api/session_stream.py` _26.7 KB_
 > api/session_stream.py — Session Stream Hub (P3)
 ================================================
 
@@ -2517,17 +2520,17 @@ Secure real-time event streaming per engineering ses
 - **Class** `_Connection` (line 109)
 - **Class** `SessionStreamHub` (line 117)
   - Methods: `connect()`, `disconnect()`, `publish()`, `last_seq()`, `status()`, `replay()`, `latest_state()`, `client_count()`
-- **Class** `WsTicketRequest` (line 506)
-- **def** `get_hub()` (line 289)
-- **def** `reset_hub()` (line 297)
-- **def** `publish_token_usage()` (line 303)
-- **def** `issue_ws_ticket()` (line 328)
-- **def** `consume_ws_ticket()` (line 387)
-- **def** `issue_dual_control_ticket()` (line 421)
-- **def** `consume_dual_control_ticket()` (line 458)
-- **def** `reset_ws_tickets()` (line 501)
-- **async def** `create_ws_ticket()` (line 523)
-- **async def** `create_dual_control_ws_ticket()` (line 560)
+- **Class** `WsTicketRequest` (line 516)
+- **def** `get_hub()` (line 299)
+- **def** `reset_hub()` (line 307)
+- **def** `publish_token_usage()` (line 313)
+- **def** `issue_ws_ticket()` (line 338)
+- **def** `consume_ws_ticket()` (line 397)
+- **def** `issue_dual_control_ticket()` (line 431)
+- **def** `consume_dual_control_ticket()` (line 468)
+- **def** `reset_ws_tickets()` (line 511)
+- **async def** `create_ws_ticket()` (line 533)
+- **async def** `create_dual_control_ws_ticket()` (line 575)
 
 #### 📄 `api/settings.py` _22.6 KB_
 > api/settings.py — Settings API for user-supplied API keys
@@ -2559,7 +2562,7 @@ Endpoints:
   - `POST /keys/{provider}/test`
   - `GET /health`
 
-#### 📄 `api/shared_handlers.py` _59.5 KB_
+#### 📄 `api/shared_handlers.py` _59.7 KB_
 > Shared Handlers & Utilities for AhmedETAP
 ==========================================
 
@@ -2629,21 +2632,21 @@ Provides endpoints for monitoring storage usage, purging temporary/old fi
 - **async def** `update_retention_policy()` (line 558)
 - **async def** `clear_cad_artifacts()` (line 605)
 
-#### 📄 `api/studies.py` _31.5 KB_
+#### 📄 `api/studies.py` _31.9 KB_
 > Study Execution API Router
 ==========================
 Handles all power system study execution endpoints.
 
 Per the C3 refactoring: all execution logic
 
-- **Class** `StudyReRunRequest` (line 827)
+- **Class** `StudyReRunRequest` (line 833)
 - **def** `pre_flight_check()` (line 174)
 - **async def** `run_study()` (line 502)
-- **def** `get_celery_components()` (line 600)
-- **async def** `run_study_async()` (line 650)
-- **async def** `get_task_status()` (line 751)
-- **async def** `get_study_types()` (line 820)
-- **async def** `re_run_study()` (line 834)
+- **def** `get_celery_components()` (line 606)
+- **async def** `run_study_async()` (line 656)
+- **async def** `get_task_status()` (line 757)
+- **async def** `get_study_types()` (line 826)
+- **async def** `re_run_study()` (line 840)
 
   **API Routes:**
   - `POST /run-async`
@@ -2812,15 +2815,14 @@ Provides CRUD endpoints for:
 - **async def** `update_generator()` (line 577)
 - **async def** `delete_generator()` (line 629)
 
-#### 📄 `api/config/__init__.py` _0.2 KB_
-> Production configuration module for AhmedETAP.
+#### 📄 `api/models/__init__.py` _0.0 KB_
+> API ORM Models package.
 
 
-#### 📄 `api/config/production.py` _0.5 KB_
-> Production configuration for AhmedETAP Platform.
+#### 📄 `api/models/solver_parameters.py` _1.2 KB_
+> ORM model for ProjectSolverParameters.
 
-Contains configuration flags and environment validation for production deployment.
-
+- **Class** `ProjectSolverParameters` (line 16)
 
 #### 📄 `api/services/__init__.py` _0.0 KB_
 > API Services package.
@@ -2872,6 +2874,16 @@ Single source of truth used by BOTH ``api/studies.py`` (``/api/v1/studies/r
 - **async def** `validate_study_project_access()` (line 100)
 - **async def** `persist_canonical_study_result()` (line 119)
 
+#### 📄 `api/config/__init__.py` _0.2 KB_
+> Production configuration module for AhmedETAP.
+
+
+#### 📄 `api/config/production.py` _0.5 KB_
+> Production configuration for AhmedETAP Platform.
+
+Contains configuration flags and environment validation for production deployment.
+
+
 #### 📄 `api/cron/digest.py` _3.0 KB_
 > Vercel Serverless Function — Email Digest Cron Trigger
 ======================================================
@@ -2879,15 +2891,6 @@ Triggered by Vercel Cron daily at 08:00
 
 - **Class** `handler` (line 16)
   - Methods: `do_POST()`, `do_GET()`
-
-#### 📄 `api/models/__init__.py` _0.0 KB_
-> API ORM Models package.
-
-
-#### 📄 `api/models/solver_parameters.py` _1.2 KB_
-> ORM model for ProjectSolverParameters.
-
-- **Class** `ProjectSolverParameters` (line 16)
 
 ### 📦 `core/`
 
@@ -3009,17 +3012,17 @@ Patterns drawn from Tenacity/tenacity:
 - **def** `is_transient_http_status()` (line 155)
 - **def** `get_retry_backoff_delay()` (line 160)
 
-#### 📄 `core/security_logging.py` _9.8 KB_
+#### 📄 `core/security_logging.py` _10.8 KB_
 > core/security_logging.py — Tamper-evident Security Audit Logging System.
 
 - **Class** `SecurityEventType` (line 29)
 - **Class** `SensitiveDataFilter` (line 130)
   - Methods: `filter()`
-- **Class** `SecurityAuditLogger` (line 161)
+- **Class** `SecurityAuditLogger` (line 181)
   - Methods: `log_event()`, `verify_chain()`
 - **def** `mask_sensitive()` (line 84)
-- **def** `configure_log_rotation()` (line 254)
-- **def** `configure_timed_rotation()` (line 271)
+- **def** `configure_log_rotation()` (line 274)
+- **def** `configure_timed_rotation()` (line 291)
 
 #### 📄 `core/study_engine.py` _19.1 KB_
 > Unified Study Engine for AhmedETAP
@@ -3328,7 +3331,7 @@ load flow solving
   - Methods: `build_sparse_ybus()`, `sparse_newton_raphson()`, `compare_memory()`, `benchmark()`
 - **def** `create_ieee_test_system()` (line 1018)
 
-#### 📄 `engine/unified_chat_core.py` _29.1 KB_
+#### 📄 `engine/unified_chat_core.py` _29.6 KB_
 > engine/unified_chat_core.py — Gate N3: Unified Chat Core & DAG Orchestration.
 
 Provides:
@@ -3386,7 +3389,7 @@ Optimizes Single-Tuned and High-Pass Passive Harmonic Filters (R,
 - **Class** `HarmonicFilterOptimizer` (line 44)
   - Methods: `design_filter_for_harmonic()`
 
-#### 📄 `engine/optimizers/multi_objective.py` _7.4 KB_
+#### 📄 `engine/optimizers/multi_objective.py` _8.0 KB_
 > engine/optimizers/multi_objective.py — Multi-Objective Particle Swarm Optimization (MOPSO).
 
 Computes the Pareto Optimal Frontier for multi-criteria p
@@ -3872,24 +3875,6 @@ Enforces:
 - **def** `update_task_status()` (line 276)
 - **def** `verify_task_access()` (line 318)
 
-#### 📄 `services/yolo/main.py` _7.0 KB_
-> services/yolo/main.py — YOLO Layout Segmentation Service for ETAP
-
-Standalone FastAPI service that detects layout segments in floor plan images.
-Calle
-
-- **Class** `BoundingBox` (line 73)
-- **Class** `BoundingBoxOutput` (line 80)
-- **Class** `InstanceOutput` (line 87)
-- **Class** `FinalPrediction` (line 94)
-- **def** `download_model()` (line 42)
-- **async def** `lifespan()` (line 57)
-- **def** `map_yolo_class()` (line 115)
-- **async def** `process_image_batch()` (line 122)
-- **async def** `batch_segment()` (line 206)
-- **async def** `root()` (line 220)
-- **async def** `health()` (line 225)
-
 #### 📄 `services/doctr/main.py` _6.8 KB_
 > services/doctr/main.py — DocTR OCR Service for ETAP
 
@@ -3907,6 +3892,24 @@ Called by etap.integration.docu
 - **async def** `batch_ocr()` (line 195)
 - **async def** `root()` (line 212)
 - **async def** `health()` (line 217)
+
+#### 📄 `services/yolo/main.py` _7.0 KB_
+> services/yolo/main.py — YOLO Layout Segmentation Service for ETAP
+
+Standalone FastAPI service that detects layout segments in floor plan images.
+Calle
+
+- **Class** `BoundingBox` (line 73)
+- **Class** `BoundingBoxOutput` (line 80)
+- **Class** `InstanceOutput` (line 87)
+- **Class** `FinalPrediction` (line 94)
+- **def** `download_model()` (line 42)
+- **async def** `lifespan()` (line 57)
+- **def** `map_yolo_class()` (line 115)
+- **async def** `process_image_batch()` (line 122)
+- **async def** `batch_segment()` (line 206)
+- **async def** `root()` (line 220)
+- **async def** `health()` (line 225)
 
 ### 📦 `security/`
 
@@ -3998,13 +4001,13 @@ Production-grade secrets management with HashiCor
   - Methods: `check_missing_secrets()`, `check_file_permissions()`, `check_for_hardcoded_secrets()`, `generate_env_template()`
 - **def** `get_secrets_manager()` (line 811)
 
-#### 📄 `security/secure_executor.py` _24.8 KB_
+#### 📄 `security/secure_executor.py` _29.3 KB_
 > Secure Python Executor
 ======================
 P0 Security Control: Validates and executes Python code in a restricted environment.
 Integrates with sec
 
-- **def** `main()` (line 659)
+- **def** `main()` (line 760)
 
 #### 📄 `security/secure_powershell_executor.py` _14.7 KB_
 > Secure PowerShell Executor
@@ -4014,7 +4017,7 @@ Int
 
 - **def** `main()` (line 387)
 
-#### 📄 `security/security_framework.py` _30.6 KB_
+#### 📄 `security/security_framework.py` _33.3 KB_
 > Security Framework for AhmedETAP Platform
 =========================================
 Implements authentication, authorization, input validation, and se
@@ -4029,15 +4032,15 @@ Implements authentication, authorization, input validation, and se
   - Methods: `check_permission()`, `check_permissions()`, `get_user_permissions()`
 - **Class** `InputValidator` (line 459)
   - Methods: `validate_python_code()`, `validate_powershell_command()`, `validate_file_path()`, `validate_numeric()`, `sanitize_string()`
-- **Class** `RateLimiter` (line 718)
+- **Class** `RateLimiter` (line 797)
   - Methods: `is_allowed()`
-- **Class** `AuditLogger` (line 777)
+- **Class** `AuditLogger` (line 856)
   - Methods: `log_event()`, `log_login()`, `log_action()`, `log_security_violation()`
-- **def** `get_auth_manager()` (line 860)
-- **def** `get_authz_manager()` (line 870)
-- **def** `get_validator()` (line 879)
-- **def** `get_rate_limiter()` (line 888)
-- **def** `get_audit_logger()` (line 897)
+- **def** `get_auth_manager()` (line 939)
+- **def** `get_authz_manager()` (line 949)
+- **def** `get_validator()` (line 958)
+- **def** `get_rate_limiter()` (line 967)
+- **def** `get_audit_logger()` (line 976)
 
 #### 📄 `security/siem.py` _20.6 KB_
 > SIEM Integration for AhmedETAP Platform
@@ -4580,6 +4583,34 @@ Security
   - Methods: `validate_voltage_results()`, `validate_short_circuit_results()`, `validate_trip_time()`, `validate_coordination_selectivity()`, `validate_arc_flash_results()`, `validate_cable_sizing()`, `validate()`, `run_assertions()`
 - **def** `validate_fallback_output()` (line 1031)
 
+#### 📄 `copilot/mcp/__init__.py` _0.2 KB_
+> MCP Server — Engineering Copilot tool server.
+
+
+#### 📄 `copilot/mcp/server.py` _25.2 KB_
+> Engineering Copilot — MCP Server
+=================================
+Model Context Protocol server exposing all CAD, ETAP, and engineering tools
+as MCP 
+
+- **Class** `CopilotMCPServer` (line 293)
+  - Methods: `list_tools()`, `call_tool()`, `health_check()`
+
+#### 📄 `copilot/translation/__init__.py` _0.2 KB_
+> Translation Engine — Bidirectional engineering data translation.
+
+
+#### 📄 `copilot/translation/engine.py` _23.4 KB_
+> CAD Translation Engine
+======================
+Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
+
+Mapping Arch
+
+- **Class** `MappingDirection` (line 37)
+- **Class** `TranslationEngine` (line 259)
+  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
+
 #### 📄 `copilot/api/__init__.py` _0.2 KB_
 > FastAPI Backend — Engineering Copilot REST API.
 
@@ -4598,34 +4629,6 @@ REST API for the Engineering Copilot that orchestrates ETAP, AutoCAD, Revi
 - **Class** `CopilotAPI` (line 115)
   - Methods: `get_router()`
 - **def** `create_app()` (line 359)
-
-#### 📄 `copilot/translation/__init__.py` _0.2 KB_
-> Translation Engine — Bidirectional engineering data translation.
-
-
-#### 📄 `copilot/translation/engine.py` _23.4 KB_
-> CAD Translation Engine
-======================
-Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
-
-Mapping Arch
-
-- **Class** `MappingDirection` (line 37)
-- **Class** `TranslationEngine` (line 259)
-  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
-
-#### 📄 `copilot/mcp/__init__.py` _0.2 KB_
-> MCP Server — Engineering Copilot tool server.
-
-
-#### 📄 `copilot/mcp/server.py` _25.2 KB_
-> Engineering Copilot — MCP Server
-=================================
-Model Context Protocol server exposing all CAD, ETAP, and engineering tools
-as MCP 
-
-- **Class** `CopilotMCPServer` (line 293)
-  - Methods: `list_tools()`, `call_tool()`, `health_check()`
 
 ### 📦 `schemas/`
 
@@ -4934,6 +4937,15 @@ Revises: 027_study_
 
 - **def** `upgrade()` (line 19)
 - **def** `downgrade()` (line 61)
+
+#### 📄 `migrations/versions/029_add_tokens_revoked_at_to_users.py` _1.5 KB_
+> Add tokens_revoked_at to users table (refresh-token revocation epoch).
+
+SECURITY (audit 2026-12 HIGH): password change/reset must invalidate every
+out
+
+- **def** `upgrade()` (line 23)
+- **def** `downgrade()` (line 37)
 
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
@@ -6006,6 +6018,27 @@ Implements Phase 2: Semantic retrieval from ChromaDB + Lexical & Semantic Compre
 
 ### 📦 `autodesk_connector/`
 
+#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
+> Revit Connector Package
+=======================
+Provides the Revit API integration layer for the Engineering Copilot.
+
+Architecture:
+  Python service 
+
+
+#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
+> Revit Connector — Python Service Layer
+=======================================
+Orchestrates Revit BIM operations via the C# Revit Plugin.
+Supports rea
+
+- **Class** `RevitElementType` (line 36)
+- **Class** `RevitPluginClient` (line 68)
+  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
+- **Class** `RevitConnector` (line 241)
+  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
+
 #### 📄 `autodesk_connector/shared/models.py` _18.9 KB_
 > Unified Engineering Model — Python Dataclass Implementation
 ============================================================
@@ -6051,27 +6084,6 @@ Pydantic models for the Unifi
   - Methods: `to_json()`, `from_json()`, `from_dict()`, `add_building()`, `add_panel()`, `get_all_buses()`, `get_all_cables()`, `get_all_transformers()`
 - **Class** `ETAPModelAdapter` (line 540)
   - Methods: `bus_to_unified()`, `transformer_to_unified()`, `cable_to_unified()`
-
-#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
-> Revit Connector Package
-=======================
-Provides the Revit API integration layer for the Engineering Copilot.
-
-Architecture:
-  Python service 
-
-
-#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
-> Revit Connector — Python Service Layer
-=======================================
-Orchestrates Revit BIM operations via the C# Revit Plugin.
-Supports rea
-
-- **Class** `RevitElementType` (line 36)
-- **Class** `RevitPluginClient` (line 68)
-  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
-- **Class** `RevitConnector` (line 241)
-  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
 
 #### 📄 `autodesk_connector/autocad/__init__.py` _0.6 KB_
 > AutoCAD Connector Package
@@ -6281,6 +6293,11 @@ Provides
 - `Templates.tsx` → Exports: `Templates`
 - `UserApprovals.tsx` → Exports: `UserApprovals`
 - `VisionKeys.tsx` → Exports: `VisionKeys`
+- `AgentsTab.tsx` → Exports: `AgentsTab`
+- `ImportExportTab.tsx` → Exports: `ImportExportTab`
+- `McpServersTab.tsx` → Exports: `MCP_SERVERS_FALLBACK`, `McpServersTab`
+- `ProvidersTab.tsx` → Exports: `ProvidersTab`
+- `SkillsPromptsTab.tsx` → Exports: `SkillsPromptsTab`
 - `AIAssistant.test.tsx` → Exports: _none_
 - `AbortController.test.tsx` → Exports: _none_
 - `Dashboard.test.tsx` → Exports: _none_
@@ -6291,11 +6308,6 @@ Provides
 - `Settings.test.tsx` → Exports: _none_
 - `Studies.test.tsx` → Exports: _none_
 - `StudyRun-resubmit.test.tsx` → Exports: _none_
-- `AgentsTab.tsx` → Exports: `AgentsTab`
-- `ImportExportTab.tsx` → Exports: `ImportExportTab`
-- `McpServersTab.tsx` → Exports: `MCP_SERVERS_FALLBACK`, `McpServersTab`
-- `ProvidersTab.tsx` → Exports: `ProvidersTab`
-- `SkillsPromptsTab.tsx` → Exports: `SkillsPromptsTab`
 
 ### 🖥️ `components/`
 - `AISettingsPanel.tsx` → Exports: `AISettingsPanel`
@@ -6323,6 +6335,20 @@ Provides
 - `ZIPLoadEditorDialog.tsx` → Exports: `ZIPLoadEditorDialog`
 - `admin-primitives.tsx` → Exports: `StatRow`, `ErrorBanner`, `LoadingRow`, `inputClass`, `labelClass`, `StatCard`, `LoadingInline`, `JsonBlock`
 - `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
+- `CommandPalette.tsx` → Exports: `CommandPalette`
+- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
+- `OnboardingTour.tsx` → Exports: `OnboardingTour`
+- `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
+- `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
+- `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
+- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
+- `ResultViewer.tsx` → Exports: `ResultViewer`
+- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
+- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
+- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
+- `index.ts` → Exports: _none_
+- `ContextPanel.tsx` → Exports: `ContextPanel`
+- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
 - `AISettingsModal.tsx` → Exports: `AISettingsModal`
 - `ActivityDrawer.tsx` → Exports: `ActivityDrawer`
 - `AgentTimeline.tsx` → Exports: `AgentTimeline`
@@ -6338,6 +6364,11 @@ Provides
 - `TokenBudgetIndicator.tsx` → Exports: `TokenBudgetIndicator`
 - `VoiceEmergencyConfirmDialog.tsx` → Exports: `VoiceEmergencyConfirmDialog`
 - `QuickActionsBar.test.tsx` → Exports: _none_
+- `AppShell.tsx` → Exports: `AppShell`
+- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
+- `Sidebar.tsx` → Exports: `Sidebar`
+- `StatusBar.tsx` → Exports: `StatusBar`
+- `TopBar.tsx` → Exports: `TopBar`
 - `Accordion.tsx` → Exports: `Accordion`
 - `Avatar.tsx` → Exports: `Avatar`
 - `Badge.tsx` → Exports: `Badge`
@@ -6365,21 +6396,6 @@ Provides
 - `Tooltip.tsx` → Exports: `Tooltip`
 - `Visual.tsx` → Exports: `GlassPanel`, `AnimatedBackground`, `StatusIndicator`, `PremiumEmptyState`, `PremiumLoading`, `GradientText`, `Sparkline`, `GlowCard`
 - `index.ts` → Exports: _none_
-- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
-- `ResultViewer.tsx` → Exports: `ResultViewer`
-- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
-- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
-- `ActionCard.tsx` → Exports: `ActionCard`
-- `ApprovalCard.tsx` → Exports: `ApprovalCard`
-- `DecisionCard.tsx` → Exports: `DecisionCard`
-- `ResultCard.tsx` → Exports: `ResultCard`
-- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
-- `index.ts` → Exports: _none_
-- `CommandPalette.tsx` → Exports: `CommandPalette`
-- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
-- `ContextPanel.tsx` → Exports: `ContextPanel`
-- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
-- `OnboardingTour.tsx` → Exports: `OnboardingTour`
 - `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
 - `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
 - `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
@@ -6387,14 +6403,10 @@ Provides
 - `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
 - `ProviderKeysPanel.test.tsx` → Exports: _none_
 - `SecurityFlagsPanel.test.tsx` → Exports: _none_
-- `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
-- `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
-- `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
-- `AppShell.tsx` → Exports: `AppShell`
-- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
-- `Sidebar.tsx` → Exports: `Sidebar`
-- `StatusBar.tsx` → Exports: `StatusBar`
-- `TopBar.tsx` → Exports: `TopBar`
+- `ActionCard.tsx` → Exports: `ActionCard`
+- `ApprovalCard.tsx` → Exports: `ApprovalCard`
+- `DecisionCard.tsx` → Exports: `DecisionCard`
+- `ResultCard.tsx` → Exports: `ResultCard`
 
 ### 🖥️ `components/help/`
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
@@ -6530,10 +6542,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
-| api-route | 117 |
-| ui-component | 323 |
 | python-module | 41 |
+| ui-component | 323 |
+| api-route | 117 |
+| ui-page | 63 |
 | **TOTAL** | **544** |
 
 ---
@@ -6545,10 +6557,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6565,7 +6577,7 @@ Provides
 | `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6642,6 +6654,7 @@ Provides
 | `test_audit_phase9_round6_fixes.py` | 0 | 4 | **11** |
 | `test_auth.py` | 3 | 0 | **3** |
 | `test_auth_api.py` | 0 | 11 | **41** |
+| `test_auth_credential_security.py` | 7 | 0 | **7** |
 | `test_auth_disabled_fail_closed.py` | 15 | 0 | **15** |
 | `test_auth_enabled.py` | 0 | 1 | **9** |
 | `test_auth_public_paths.py` | 5 | 0 | **5** |
@@ -6664,6 +6677,7 @@ Provides
 | `test_cache_manager.py` | 0 | 8 | **22** |
 | `test_cache_service.py` | 7 | 0 | **7** |
 | `test_caching.py` | 0 | 2 | **21** |
+| `test_cad_artifact_tenant_isolation.py` | 5 | 0 | **5** |
 | `test_cad_bim_chat_e2e.py` | 7 | 0 | **7** |
 | `test_cad_bim_engine.py` | 6 | 0 | **6** |
 | `test_cad_bim_honesty_and_sld.py` | 6 | 0 | **6** |
@@ -6841,6 +6855,7 @@ Provides
 | `test_p7c_mcp_route_precedence.py` | 0 | 2 | **6** |
 | `test_p8_advanced_routes.py` | 0 | 4 | **17** |
 | `test_p9_data_import_export.py` | 1 | 9 | **28** |
+| `test_pe_stamp_hmac_integrity.py` | 8 | 0 | **8** |
 | `test_persistence_layer.py` | 0 | 8 | **30** |
 | `test_phase3_remediation_security.py` | 5 | 0 | **5** |
 | `test_phase_a_chat_enhancements.py` | 8 | 0 | **8** |
@@ -6901,6 +6916,7 @@ Provides
 | `test_run4_security_fixes.py` | 11 | 0 | **11** |
 | `test_run_study_behavioral_equivalence.py` | 0 | 4 | **17** |
 | `test_run_study_registry.py` | 0 | 2 | **12** |
+| `test_sandbox_frame_escape.py` | 9 | 0 | **9** |
 | `test_scada_acceptance.py` | 13 | 0 | **13** |
 | `test_scada_chaos_and_readback.py` | 3 | 0 | **3** |
 | `test_scada_control_gateway.py` | 0 | 1 | **7** |
@@ -6917,6 +6933,7 @@ Provides
 | `test_security_scan_narrow_exclusion.py` | 5 | 0 | **5** |
 | `test_security_wiring_multipart.py` | 0 | 1 | **4** |
 | `test_semantic_cache.py` | 5 | 0 | **5** |
+| `test_session_auto_approve_binding.py` | 8 | 0 | **8** |
 | `test_session_stream.py` | 8 | 0 | **8** |
 | `test_settings_keys_rbac.py` | 6 | 0 | **6** |
 | `test_short_circuit_path_equivalence.py` | 3 | 0 | **3** |
@@ -6983,40 +7000,21 @@ Provides
 | `test_zenon_raw_dump_classifier.py` | 0 | 1 | **7** |
 | `test_zenon_scada_and_design_chat_e2e.py` | 4 | 0 | **4** |
 | `test_zero_guessing_guard.py` | 0 | 1 | **7** |
-| `test_api_values.py` | 26 | 0 | **26** |
-| `test_security_perf.py` | 12 | 0 | **12** |
-| `test_ui_interactive.py` | 11 | 0 | **11** |
-| `test_ui_real.py` | 11 | 0 | **11** |
-| `test_retry_behavior.py` | 11 | 0 | **11** |
-| `test_skill_loading.py` | 7 | 0 | **7** |
-| `test_skill_validator.py` | 12 | 0 | **12** |
-| `test_api_endpoints.py` | 12 | 0 | **12** |
-| `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
-| `test_optimal_power_flow.py` | 1 | 0 | **1** |
-| `test_calculations_regression.py` | 6 | 0 | **6** |
 | `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
 | `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
 | `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
 | `test_state_transition_completeness.py` | 1 | 0 | **1** |
+| `test_retry_behavior.py` | 11 | 0 | **11** |
+| `test_skill_loading.py` | 7 | 0 | **7** |
+| `test_skill_validator.py` | 12 | 0 | **12** |
 | `test_arabic_text.py` | 3 | 0 | **3** |
 | `test_voice_gold_set.py` | 1 | 0 | **1** |
-| `test_arc_flash_scenario.py` | 0 | 1 | **6** |
-| `test_battery_storage_scenario.py` | 0 | 1 | **6** |
-| `test_cable_sizing_scenario.py` | 0 | 1 | **7** |
-| `test_earth_grid_scenario.py` | 0 | 1 | **6** |
-| `test_etap_execution_scenario.py` | 0 | 1 | **6** |
-| `test_generative_design_scenario.py` | 5 | 0 | **5** |
-| `test_gis_mock_scenario.py` | 0 | 1 | **4** |
-| `test_harmonic_scenario.py` | 0 | 1 | **6** |
-| `test_load_flow_scenario.py` | 0 | 1 | **6** |
-| `test_opf_scenario.py` | 0 | 1 | **6** |
-| `test_protection_scenario.py` | 0 | 1 | **6** |
-| `test_renewable_scenario.py` | 0 | 1 | **6** |
-| `test_report_scenario.py` | 0 | 1 | **6** |
-| `test_scada_scenario.py` | 0 | 1 | **6** |
-| `test_short_circuit_scenario.py` | 0 | 1 | **6** |
-| `test_stability_scenario.py` | 0 | 1 | **9** |
-| `test_validation_scenario.py` | 0 | 1 | **6** |
+| `test_optimal_power_flow.py` | 1 | 0 | **1** |
+| `test_api_endpoints.py` | 12 | 0 | **12** |
+| `test_api_values.py` | 26 | 0 | **26** |
+| `test_security_perf.py` | 12 | 0 | **12** |
+| `test_ui_interactive.py` | 11 | 0 | **11** |
+| `test_ui_real.py` | 11 | 0 | **11** |
 | `test_autocad_advanced.py` | 8 | 0 | **8** |
 | `test_autocad_bridge.py` | 7 | 0 | **7** |
 | `test_autocad_commands.py` | 13 | 0 | **13** |
@@ -7038,6 +7036,25 @@ Provides
 | `test_revit_sync.py` | 3 | 0 | **3** |
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
+| `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
+| `test_arc_flash_scenario.py` | 0 | 1 | **6** |
+| `test_battery_storage_scenario.py` | 0 | 1 | **6** |
+| `test_cable_sizing_scenario.py` | 0 | 1 | **7** |
+| `test_earth_grid_scenario.py` | 0 | 1 | **6** |
+| `test_etap_execution_scenario.py` | 0 | 1 | **6** |
+| `test_generative_design_scenario.py` | 5 | 0 | **5** |
+| `test_gis_mock_scenario.py` | 0 | 1 | **4** |
+| `test_harmonic_scenario.py` | 0 | 1 | **6** |
+| `test_load_flow_scenario.py` | 0 | 1 | **6** |
+| `test_opf_scenario.py` | 0 | 1 | **6** |
+| `test_protection_scenario.py` | 0 | 1 | **6** |
+| `test_renewable_scenario.py` | 0 | 1 | **6** |
+| `test_report_scenario.py` | 0 | 1 | **6** |
+| `test_scada_scenario.py` | 0 | 1 | **6** |
+| `test_short_circuit_scenario.py` | 0 | 1 | **6** |
+| `test_stability_scenario.py` | 0 | 1 | **9** |
+| `test_validation_scenario.py` | 0 | 1 | **6** |
+| `test_calculations_regression.py` | 6 | 0 | **6** |
 
 ---
 
@@ -7297,7 +7314,7 @@ Provides
 | `requirements-minimal.txt` | 1.7 KB | `ce2cad55156d` |
 | `requirements-ml.txt` | 1.6 KB | `5616a776f2dc` |
 | `requirements.hf.txt` | 5.8 KB | `0e515d855a1d` |
-| `.github/workflows/security.yml` | 14.5 KB | `2db025fe4768` |
+| `.github/workflows/security.yml` | 15.4 KB | `194e00f0513b` |
 | `.github/workflows/release.yml` | 2.3 KB | `b5f5e424ccd9` |
 | `scripts/docker_deploy.sh` | 6.2 KB | `2cdc0572a33f` |
 | `scripts/docker_build.sh` | 10.7 KB | `946696eb4a11` |
