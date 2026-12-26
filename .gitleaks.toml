@@ -77,6 +77,9 @@ paths = [
   '''\.secrets\.baseline$''',
   '''.*\.env\.example$''',
   '''.*revit_integration.*''',
+  # Generated artifacts — auto-index bot output, never ships secrets by policy
+  # (the same files are excluded from SonarCloud scanning).
+  '''(^|[\\/])PROJECT_INDEX\.(json|md)$''',
 ]
 regexes = [
   '''YOUR_[A-Z_]+_HERE''',
@@ -94,6 +97,11 @@ regexes = [
   '''test_secret_key_for_validation''',
   '''password123''',
   '''testuser''',
+  # Deliberately-invalid probe keys used by the protocol live suites
+  # (r42/r5/r61/api_matrix) to prove fail-closed 401 behaviour. These are
+  # constants, not secrets, and previously required a fingerprint per commit
+  # whenever the surrounding lines moved.
+  '''invalid-probe-key''',
   # sonar.login is a config property name, not a secret value
   '''sonar\.login''',
   # Allowlist inline marker - append to a line to skip it
