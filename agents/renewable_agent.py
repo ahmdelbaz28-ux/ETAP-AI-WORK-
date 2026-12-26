@@ -495,7 +495,11 @@ class RenewableAgent(BaseAgent):
         voltage_regulation_pct : float
             Expected voltage impact of DER in percent.
         frequency_response_Hz : float
-            Frequency deviation triggering DER response in Hz.
+            Absolute PCC system frequency (Hz) at which continuous operation
+            is claimed, judged against the published Category continuous band
+            (IEEE 1547-2018 Table 3; e.g. Cat II 58.8-61.2 Hz). Values outside
+            the band (including deviation-style inputs such as 1.2, which are
+            not physically valid absolute frequencies) fail closed.
         has_ride_through : bool
             Whether DER has voltage/frequency ride-through.
         has_anti_islanding : bool

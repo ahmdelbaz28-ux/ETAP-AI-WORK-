@@ -427,16 +427,24 @@ class TestBenchmarkIntegrity:
     """Verifies Item 3: Authoritative IEEE/IEC benchmark constants and physical inputs."""
 
     def test_bess_iec_62933_authoritative_constants(self):
-        """IEC 62933 BESS benchmark uses authoritative physical baseline constants."""
+        """IEC 62933 BESS benchmark uses the documented engine conventions.
+
+        R6.3: the pinned constants were re-derived on the documented $/MWh
+        price contract (same as frozen B-3) and the R5 F-BS-1/2/3 sizing +
+        dispatch basis after the benchmark was found stale (it passed $/kWh
+        prices into the $/MWh-contract API and kept pre-R5 sizing values).
+        They are deterministic regression anchors of the documented
+        conventions, NOT published absolute IEC anchors.
+        """
         from engine.benchmarks.ieee_cases import calculate_iec_62933_bess_benchmark
 
         res = calculate_iec_62933_bess_benchmark()
         assert "IEC 62933" in res["standard"]
         assert res["case1_sizing_8760h"]["passed"] is True
         # Verify deterministic benchmark expected values
-        assert math.isclose(res["case3_tou_arbitrage_dispatch"]["expected_daily_net_revenue_$"], 367.2252, rel_tol=1e-4)
-        assert math.isclose(res["case5_independent_external_reference"]["subcase_b_tou_arbitrage"]["expected_charge_cost_$"], 26.6497, rel_tol=1e-4)
-        assert math.isclose(res["case5_independent_external_reference"]["subcase_b_tou_arbitrage"]["expected_net_revenue_$"], 109.8335, rel_tol=1e-4)
+        assert math.isclose(res["case3_tou_arbitrage_dispatch"]["expected_daily_net_revenue_$"], 80.9209, rel_tol=1e-4)
+        assert math.isclose(res["case5_independent_external_reference"]["subcase_b_tou_arbitrage"]["expected_charge_cost_$"], 26.6501, rel_tol=1e-4)
+        assert math.isclose(res["case5_independent_external_reference"]["subcase_b_tou_arbitrage"]["expected_net_revenue_$"], 51.2108, rel_tol=1e-4)
 
     def test_ieee_1584_incident_energy_explicit_arc_gap(self):
         """IEEE 1584 benchmark supplies explicit arc_gap_mm per Table 8."""
