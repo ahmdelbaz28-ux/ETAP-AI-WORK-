@@ -7,7 +7,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api.agent_executor as agent_exec
-from api.approvals import _session_auto_approve
 from api.dependencies import (
     JWT_ALGORITHM,
     JWT_SECRET_KEY,
@@ -15,7 +14,8 @@ from api.dependencies import (
     get_current_user_from_header,
 )
 from api.routes import app
-from api.session_ownership import _flags as _session_flags
+from api.session_ownership import Actor
+from api.session_ownership import set_auto_approve as _policy_set_auto_approve
 from cad_bim.storage_service import CadStorageService
 from cad_bim.transport.pairing_manager import PairingManager
 from cad_bim.transport.security import PipeCallerPrincipal, PipeSecurityError, validate_pipe_acl
@@ -70,8 +70,19 @@ def test_cross_tenant_study_execution_and_artifacts_denied():
     """Tenant B cannot execute on Tenant A system_data or list Tenant A artifacts."""
     user_b = _user("eng-b", "tenant-beta", "engineer")
     session_id = "sess_iso_beta_01"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    # Bind auto-approval to the acting user via the public API (audit 2026-12:
+    # flags are bound to (tenant, owner, session) — bare-sid writes no longer
+    # authorise anyone).
+    _policy_set_auto_approve(
+        session_id,
+        Actor(
+            user_id=user_b.user_id,
+            role=user_b.role,
+            is_admin=False,
+            tenant_id=user_b.tenant_id or "",
+        ),
+        True,
+    )
 
     agent_exec.reset_agent_exec_state()
     agent_exec.register_executor("canonical_orchestrator", agent_exec._canonical_orchestrator_executor)

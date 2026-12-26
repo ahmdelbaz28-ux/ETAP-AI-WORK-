@@ -46,7 +46,7 @@ from cad_bim.cad_models import (
 )
 from cad_bim.revit.bim_sync_service import bim_sync_service
 from cad_bim.revit.conduit_sizer_iec import ConduitSizerIEC
-from cad_bim.storage_service import storage_service
+from cad_bim.storage_service import CadStorageService, storage_service
 from cad_bim.transport.pairing_manager import pairing_manager
 from cad_bim.transport.wss_gateway import wss_gateway
 
@@ -103,6 +103,17 @@ async def export_sld_dxf(
     """
     tenant_id = getattr(current_user, "tenant_id", "default_tenant")
     user_id = getattr(current_user, "user_id", "system")
+
+    # SECURITY (audit 2026-12 HIGH): study_run_id joins file keys — reject
+    # traversal payloads at the boundary (chokepoint also enforced in
+    # CadStorageService.save_artifact).
+    try:
+        CadStorageService.sanitize_study_run_id(request.study_run_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_STUDY_RUN_ID", "message": str(exc)},
+        ) from exc
 
     try:
         # 1. Generate DXF drawing + reconciliation metadata
@@ -249,9 +260,35 @@ async def list_artifacts(
 @router.get("/artifacts/file/{file_path:path}")
 async def get_local_artifact_file(
     file_path: str,
+    current_user: CurrentUser = Depends(require_role("engineer", "admin", "lead_engineer", "checker")),
 ) -> Response:
-    """Download local fallback artifact file (with strict path validation)."""
+    """Download local fallback artifact file (with strict path validation).
+
+    SECURITY (audit 2026-12 HIGH — cross-tenant artifact IDOR): this route
+    used to be unauthenticated and unscoped — any caller who knew or guessed
+    a file key could read another tenant's artifacts. It now requires an
+    authenticated engineering role AND the key must live inside the caller's
+    own tenant namespace (``artifacts/{tenant}/...``).
+    """
     clean_path = _validate_safe_path(file_path)
+
+    caller_tenant = str(getattr(current_user, "tenant_id", "") or "").strip()
+    parts = [p for p in clean_path.split("/") if p]
+    if len(parts) < 2 or parts[0] != "artifacts":
+        # Unknown key namespace — do not disclose anything.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artifact file not found.",
+        )
+    if not caller_tenant or parts[1] != caller_tenant:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "CROSS_TENANT_FORBIDDEN",
+                "message": "Artifact belongs to another tenant.",
+            },
+        )
+
     data = await storage_service.get_artifact_bytes(clean_path)
     if data is None:
         raise HTTPException(

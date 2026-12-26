@@ -481,11 +481,26 @@ class TestUpdateMe:
     """Tests for the update-profile endpoint."""
 
     def test_update_email(self, client, auth_headers):
-        """Updating the email address succeeds."""
-        resp = client.put(
+        """Updating the email address succeeds WITH step-up re-auth.
+
+        SECURITY (audit 2026-12): email changes require the current password
+        (EMAIL_CHANGE_REAUTH_REQUIRED) to block session-theft account
+        takeover via forgot-password.
+        """
+        # Without the current password the change must be rejected
+        denied = client.put(
             "/api/v1/auth/me",
             headers=auth_headers,
             json={"email": "newemail@example.com"},
+        )
+        assert denied.status_code == 403, (
+            f"Expected 403 without re-auth, got {denied.status_code}: {denied.text}"
+        )
+        # With the current password it succeeds
+        resp = client.put(
+            "/api/v1/auth/me",
+            headers=auth_headers,
+            json={"email": "newemail@example.com", "current_password": "Str0ngP@ss!"},
         )
         assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.text}"
         assert resp.json()["email"] == "newemail@example.com"
@@ -511,11 +526,14 @@ class TestUpdateMe:
                 "password": TEST_PASSWORD_5,
             },
         )
-        # Try to update testuser's email to seconduser's email
+        # Try to update testuser's email to seconduser's email.
+        # SECURITY (audit 2026-12): email changes require step-up re-auth
+        # (current_password) — provided here so the uniqueness check is hit.
+        # testuser is provisioned by conftest with "Str0ngP@ss!".
         resp = client.put(
             "/api/v1/auth/me",
             headers=auth_headers,
-            json={"email": "second@example.com"},
+            json={"email": "second@example.com", "current_password": "Str0ngP@ss!"},
         )
         assert resp.status_code == 409, f"Expected 409 for duplicate email, got {resp.status_code}"
 

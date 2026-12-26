@@ -1167,9 +1167,18 @@ class ValidationAgent(BaseAgent):
                                 f"[ASSERTION-{ar.severity.value}] {ar.check_name}: {ar.message}"
                             )
         except ImportError:
-            logger.debug("EngineeringAssertionLayer not available for load flow validation")
+            # SECURITY (audit 2026-12): fail-closed — swallowing the missing
+            # assertion layer silently declared unverified results as valid.
+            issues.append(
+                "[ASSERTION-UNVERIFIED] EngineeringAssertionLayer unavailable — "
+                "load flow results cannot be verified; refusing to pass."
+            )
         except Exception as exc:
             logger.warning(_ENGINEERING_ASSERTION_FAILED, exc)
+            issues.append(
+                f"[ASSERTION-ERROR] Engineering assertion layer failed ({type(exc).__name__}) — "
+                "load flow results cannot be verified; refusing to pass."
+            )
         return issues
 
     def _validate_load_flow(self, result: AgentResult) -> dict:
@@ -1214,9 +1223,17 @@ class ValidationAgent(BaseAgent):
                             f"[ASSERTION-{ar.severity.value}] {ar.check_name}: {ar.message}"
                         )
         except ImportError:
-            logger.debug("EngineeringAssertionLayer not available for short circuit validation")
+            # SECURITY (audit 2026-12): fail-closed — see _check_load_flow_assertions.
+            issues.append(
+                "[ASSERTION-UNVERIFIED] EngineeringAssertionLayer unavailable — "
+                "short circuit results cannot be verified; refusing to pass."
+            )
         except Exception as exc:
             logger.warning(_ENGINEERING_ASSERTION_FAILED, exc)
+            issues.append(
+                f"[ASSERTION-ERROR] Engineering assertion layer failed ({type(exc).__name__}) — "
+                "short circuit results cannot be verified; refusing to pass."
+            )
         return issues
 
     def _validate_short_circuit(self, result: AgentResult) -> dict:
@@ -1275,9 +1292,17 @@ class ValidationAgent(BaseAgent):
                 assertion_layer = EngineeringAssertionLayer()
                 issues.extend(self._run_harmonic_assertions(assertion_layer, thd_values))
         except ImportError:
-            logger.debug("EngineeringAssertionLayer not available for harmonic validation")
+            # SECURITY (audit 2026-12): fail-closed — see _check_load_flow_assertions.
+            issues.append(
+                "[ASSERTION-UNVERIFIED] EngineeringAssertionLayer unavailable — "
+                "harmonic results cannot be verified; refusing to pass."
+            )
         except Exception as exc:
             logger.warning(_ENGINEERING_ASSERTION_FAILED, exc)
+            issues.append(
+                f"[ASSERTION-ERROR] Engineering assertion layer failed ({type(exc).__name__}) — "
+                "harmonic results cannot be verified; refusing to pass."
+            )
         return issues
 
     def _validate_harmonic(self, result: AgentResult) -> dict:
@@ -1315,9 +1340,17 @@ class ValidationAgent(BaseAgent):
                             f"active power {p_mw} MW exceeds physical bounds"
                         )
         except ImportError:
-            logger.debug("EngineeringAssertionLayer not available for OPF validation")
+            # SECURITY (audit 2026-12): fail-closed — see _check_load_flow_assertions.
+            issues.append(
+                "[ASSERTION-UNVERIFIED] EngineeringAssertionLayer unavailable — "
+                "OPF results cannot be verified; refusing to pass."
+            )
         except Exception as exc:
             logger.warning(_ENGINEERING_ASSERTION_FAILED, exc)
+            issues.append(
+                f"[ASSERTION-ERROR] Engineering assertion layer failed ({type(exc).__name__}) — "
+                "OPF results cannot be verified; refusing to pass."
+            )
         return issues
 
     def _validate_opf(self, result: AgentResult) -> dict:

@@ -309,8 +309,14 @@ jobs:
         run: |
           STATUS="${{ steps.sonarqube-quality-gate-check.outputs.quality-gate-status }}"
           echo "SonarCloud Quality Gate Status: $STATUS"
-          if [ -n "$STATUS" ] && [ "$STATUS" != "PASSED" ] && [ "$STATUS" != "null" ]; then
-            echo "WARNING: SonarCloud Quality Gate status is $STATUS."
-          else
-            echo "✓ SonarCloud Quality Gate completed."
+          # SECURITY (audit 2026-12 HIGH): this gate previously printed a
+          # WARNING and never exited non-zero, so a FAILED quality gate did
+          # not block the PR at all. Fail-closed: only an explicit PASSED
+          # verdict passes; empty/null output (action failure or timeout)
+          # also fails the PR.
+          if [ "$STATUS" = "PASSED" ]; then
+            echo "✓ SonarCloud Quality Gate PASSED."
+            exit 0
           fi
+          echo "::error::SonarCloud Quality Gate status is '$STATUS' — blocking the PR (fail-closed)."
+          exit 1

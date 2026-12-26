@@ -1601,7 +1601,13 @@ async def get_current_workflow_run(
     session_id: Optional[str] = None,
     project_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Return the latest persisted AgentRunRecord for UI refresh & approval recovery."""
+    """Return the latest persisted AgentRunRecord for UI refresh & approval recovery.
+
+    SECURITY (audit 2026-12 HIGH): the run is user-scoped within the tenant —
+    an engineer cannot read another user's run (and thereby discover their
+    session_id to flip session auto-approval). Admins see the latest run of
+    their tenant.
+    """
     from engine.unified_chat_core import AgentRunStore
 
     store = AgentRunStore()
@@ -1609,6 +1615,8 @@ async def get_current_workflow_run(
         session_id=session_id,
         project_id=project_id,
         tenant_id=user.tenant_id or "default_tenant",
+        user_id=user.user_id,
+        is_admin=getattr(user, "role", "") == "admin",
     )
     return {"success": True, "data": run}
 

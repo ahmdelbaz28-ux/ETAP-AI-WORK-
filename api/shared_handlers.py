@@ -1346,6 +1346,10 @@ async def run_study_lightweight_async(
         async with asyncio.timeout(exec_timeout):
             canonical_res = await asyncio.shield(exec_task)
     except TimeoutError:
+        # SECURITY (audit 2026-12 HIGH): asyncio.shield kept the timed-out
+        # task running unbounded, pinning the tenant slot and global
+        # semaphore. Cancel explicitly on 504 — the done callback releases.
+        exec_task.cancel()
         logger.warning("Study execution timed out for '%s' after %ss", study_type, exec_timeout)
         return {
             "error": f"Calculation timed out during '{study_type}' execution (limit: {exec_timeout}s). Please retry shortly.",

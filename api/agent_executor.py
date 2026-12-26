@@ -515,6 +515,7 @@ async def _evaluate_and_augment_plan(
     raw_args: Dict[str, Any],
     src_dict: Optional[Dict[str, Any]],
     effective_tenant: str,
+    user: Any = None,
 ) -> tuple[str, str]:
     """Evaluate tool policy and best-effort attach historical RAG context."""
     eval_args: Dict[str, Any] = dict(raw_args)
@@ -522,10 +523,18 @@ async def _evaluate_and_augment_plan(
         eval_args.setdefault("source", src_dict)
     from api.session_ownership import is_auto_approve
 
+    # SECURITY (audit 2026-12 HIGH): the auto-approval flag is bound to
+    # (tenant, owner, session). Reads pass the authenticated caller context;
+    # a bare session_id read fails closed.
+    caller_tenant = str(getattr(user, "tenant_id", "") or "") or effective_tenant
+    caller_user = str(getattr(user, "user_id", "") or "")
+
     decision_result = evaluate_tool_policy(
         tool_name=canonical,
         args=eval_args,
-        auto_approve_enabled=is_auto_approve(plan.session_id or ""),
+        auto_approve_enabled=is_auto_approve(
+            plan.session_id or "", tenant_id=caller_tenant, user_id=caller_user
+        ),
     )
 
     try:
@@ -662,7 +671,7 @@ async def submit_plan(
         plan, canonical, requested_tool, policy, raw_args, src_dict, user
     )
     decision, reason = await _evaluate_and_augment_plan(
-        plan, canonical, raw_args, src_dict, effective_tenant
+        plan, canonical, raw_args, src_dict, effective_tenant, user
     )
 
     def _save_and_build_response() -> Dict[str, Any]:
@@ -1234,7 +1243,7 @@ async def _cad_bim_export_executor(
     from cad_bim.autocad.dxf_cloud_generator import DxfCloudGenerator
     from cad_bim.autocad.server_preview_renderer import ServerPreviewRenderer
     from cad_bim.autocad.sld_translator import SldTranslator
-    from cad_bim.storage_service import storage_service
+    from cad_bim.storage_service import CadStorageService, storage_service
 
     caller_tenant = ctx.get("tenant_id") or "default_tenant"
     user_id = ctx.get("user_id") or "agent_service"
@@ -1243,7 +1252,14 @@ async def _cad_bim_export_executor(
         raise PermissionError(
             "CAD/BIM SLD export requires engineer or admin role; role 'viewer' is insufficient."
         )
+    # SECURITY (audit 2026-12 HIGH): study_run_id reaches file keys — reject
+    # traversal payloads at this boundary as well (chokepoint enforced in
+    # CadStorageService.save_artifact).
     study_run_id = str(args.get("study_run_id") or args.get("study_id") or f"study_cad_{uuid.uuid4().hex[:8]}")
+    try:
+        study_run_id = CadStorageService.sanitize_study_run_id(study_run_id)
+    except ValueError as exc:
+        raise PermissionError(f"Invalid study_run_id: {exc}") from exc
     project_name = str(args.get("project_name") or "AhmedETAP Substation")
     client_name = str(args.get("client_name") or "Industrial Utility")
     study_data = args.get("study_data") or args.get("system") or {}
@@ -1361,6 +1377,14 @@ async def _cad_bim_capability_executor(
         or args.get("study_id")
         or f"study_cad_{uuid.uuid4().hex[:8]}"
     )
+    # SECURITY (audit 2026-12 HIGH): study_run_id flows into CadDraftingAgent
+    # artifact file keys — reject traversal payloads at the boundary.
+    try:
+        from cad_bim.storage_service import CadStorageService as _CadStorage
+
+        study_run_id = _CadStorage.sanitize_study_run_id(study_run_id)
+    except ValueError as exc:
+        raise PermissionError(f"Invalid study_run_id: {exc}") from exc
     study_data = params.get("study_data") or args.get("study_data") or args.get("system") or {}
 
     task_params: Dict[str, Any] = {

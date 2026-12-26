@@ -35,6 +35,29 @@ class CadStorageService:
         if self.is_spaces_mode:
             logger.info("CadStorageService operating in Cloud/Spaces mode: Local disk is ephemeral cache; DB BLOB / R2 is durable source of truth.")
 
+    @staticmethod
+    def sanitize_study_run_id(study_run_id: str) -> str:
+        """Sanitise a client-supplied study_run_id before it joins a file key.
+
+        SECURITY (audit 2026-12 HIGH — cross-tenant file write): the raw id
+        used to be concatenated into ``artifacts/{tenant}/cad/{id}/{name}``;
+        traversal payloads (``../../..``) escaped the storage root. Allowed
+        characters are alphanumerics, dash, underscore and dot; leading dots,
+        path separators and empty results are rejected with ValueError.
+        """
+        raw = str(study_run_id or "").strip()
+        if not raw:
+            raise ValueError("study_run_id cannot be empty")
+        if len(raw) > 128:
+            raise ValueError("study_run_id exceeds 128 characters")
+        if raw in (".", "..") or raw.startswith("."):
+            raise ValueError("study_run_id must not start with a dot")
+        if "/" in raw or "\\" in raw or ".." in raw or "\x00" in raw:
+            raise ValueError("study_run_id must not contain path separators or traversal sequences")
+        if not all(c.isalnum() or c in "-_" for c in raw):
+            raise ValueError("study_run_id may only contain alphanumerics, dash and underscore")
+        return raw
+
     def _get_r2_instance(self):
         """Safely import and retrieve configured R2 storage module."""
         try:
@@ -61,7 +84,11 @@ class CadStorageService:
             tuple[file_key, access_or_presigned_url]
         """
         clean_name = posixpath.basename(filename)
-        file_key = f"artifacts/{tenant_id}/cad/{study_run_id}/{clean_name}"
+        # SECURITY (audit 2026-12 HIGH): study_run_id is client-supplied and
+        # used to reach the file key unvalidated — traversal write outside
+        # the storage root. Sanitise at this single chokepoint.
+        clean_study_run_id = self.sanitize_study_run_id(study_run_id)
+        file_key = f"artifacts/{tenant_id}/cad/{clean_study_run_id}/{clean_name}"
 
         # Gate A: Enforce artifact size cap before any R2 or DB BLOB write
         if len(data) > self.max_bytes:

@@ -130,6 +130,11 @@ async def readyz() -> Dict[str, object]:
         checks["db"] = f"fail: {type(exc).__name__}: {exc}"
 
     # Project ref extraction (sanitized, zero secret leakage)
+    # SECURITY (audit 2026-12): the project ref must NOT appear in the public
+    # /readyz response — it is infrastructure topology information that helps
+    # an attacker target the Supabase project directly. It is kept in a local
+    # variable for the internal staging readiness gate below.
+    _readyz_proj_ref: str | None = None
     try:
         from urllib.parse import urlparse
 
@@ -139,11 +144,9 @@ async def readyz() -> Dict[str, object]:
         db_url = get_raw_canonical_database_url(validate_staging=False)
         if db_url and not db_url.startswith("sqlite"):
             parsed_db = urlparse(db_url)
-            proj_ref = extract_project_ref(parsed_db)
-            if proj_ref:
-                checks["project_ref"] = proj_ref
+            _readyz_proj_ref = extract_project_ref(parsed_db) or None
     except Exception:
-        pass
+        _readyz_proj_ref = None
 
     # Redis check
     try:
@@ -230,7 +233,7 @@ async def readyz() -> Dict[str, object]:
         from api.staging_guard import DEFAULT_STAGING_PROJECT_REF, PROD_SUPABASE_PROJECT_REF
 
         db_backend = str(checks.get("db", "")).lower()
-        proj_ref = checks.get("project_ref")
+        proj_ref = _readyz_proj_ref
         schema_version = str(checks.get("schema_version", ""))
         schema_matches_head = bool(head_rev and (schema_version == head_rev or current_rev == head_rev))
         if (

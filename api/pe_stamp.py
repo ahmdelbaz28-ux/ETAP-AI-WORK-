@@ -11,7 +11,9 @@ Required by law in most jurisdictions for protection, arc flash, and safety stud
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
+import os
 from datetime import datetime, timezone
 
 UTC = timezone.utc  # noqa: UP017
@@ -39,6 +41,83 @@ DEFAULT_STANDARDS_STATEMENT = (
     "IEC 60909:2016, IEEE 1584-2018, and NFPA 70E standards."
 )
 
+# Execution paths that mark a result as internal / non-authoritative
+_NON_AUTHORITATIVE_PATHS = (
+    "INTERNAL_NON_AUTHORITATIVE",
+    "LEGACY_NON_AUTHORITATIVE",
+)
+
+_CANT_CERTIFY_MSG = (
+    "CANNOT_CERTIFY_NON_AUTHORITATIVE: Non-authoritative internal execution results "
+    "(INTERNAL_NON_AUTHORITATIVE) cannot be certified or stamped as production output."
+)
+
+
+def _get_stamp_key() -> str:
+    """Resolve the HMAC signing key for regulatory stamps.
+
+    Precedence: ``PE_STAMP_HMAC_KEY`` then ``AUDIT_HMAC_KEY``. An empty
+    string means no key is configured — signing MUST fail closed and
+    verification MUST return False (a keyless SHA-256 over public fields is
+    forgeable and was flagged as a critical regulatory-integrity finding).
+    """
+    return (
+        os.getenv("PE_STAMP_HMAC_KEY", "")
+        or os.getenv("AUDIT_HMAC_KEY", "")
+    ).strip()
+
+
+def _hmac_signature(payload: str) -> str:
+    """Keyed HMAC-SHA256 over the stamp payload (fail-closed without key)."""
+    key = _get_stamp_key()
+    if not key:
+        raise ValueError(
+            "PE_STAMP_HMAC_KEY / AUDIT_HMAC_KEY is not configured — "
+            "regulatory PE certification cannot be issued (fail-closed). "
+            "A keyless SHA-256 over public fields is forgeable and must not "
+            "be used to certify engineering studies."
+        )
+    return hmac.new(
+        key.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+
+
+def _is_non_authoritative(obj: Any) -> bool:
+    """Return True when obj is tagged non-authoritative (dict or object)."""
+    if isinstance(obj, dict):
+        return (
+            obj.get("execution_path") in _NON_AUTHORITATIVE_PATHS
+            or obj.get("authoritative") is False
+        )
+    if hasattr(obj, "authoritative") and getattr(obj, "authoritative", True) is False:
+        return True
+    return (
+        hasattr(obj, "execution_path")
+        and getattr(obj, "execution_path", "") in _NON_AUTHORITATIVE_PATHS
+    )
+
+
+def _assert_authoritative(study_data: Any) -> None:
+    """Fail-closed boundary: non-authoritative results cannot be certified.
+
+    SECURITY (audit 2026-12 — PE regulatory integrity): the production
+    export path passes a LIST of per-study result dicts, while the old guard
+    only inspected top-level dicts/objects — the entire production path
+    bypassed the certification boundary. Lists are now inspected element by
+    element; a single non-authoritative element blocks certification.
+    """
+    if isinstance(study_data, (list, tuple)):
+        for idx, item in enumerate(study_data):
+            if _is_non_authoritative(item):
+                raise ValueError(
+                    f"CANNOT_CERTIFY_NON_AUTHORITATIVE: element {idx} of the "
+                    "study payload is a non-authoritative internal execution "
+                    "result and cannot be certified or stamped as production output."
+                )
+        return
+    if _is_non_authoritative(study_data):
+        raise ValueError(_CANT_CERTIFY_MSG)
+
 
 def _compute_data_hash(study_data: Any) -> str:
     """Deterministically compute SHA-256 hash of study data."""
@@ -65,12 +144,24 @@ class PEStampRecord:
     raw_hash: str
 
     def verify(self, study_data: Any) -> bool:
-        """Verify that the given study data matches this signature record."""
+        """Verify that the given study data matches this signature record.
+
+        Fail-closed: without the HMAC key configured, verification returns
+        False (the signature cannot be authenticated).
+        """
         current_hash = _compute_data_hash(study_data)
-        expected_sig = hashlib.sha256(
-            f"{self.engineer_name}|{self.license_id}|{current_hash}|{self.certified_date}".encode()
-        ).hexdigest()
-        return current_hash == self.raw_hash and expected_sig == self.signature_sha256
+        if current_hash != self.raw_hash:
+            return False
+        if not _get_stamp_key():
+            logger.warning(
+                "PEStampRecord.verify called without PE_STAMP_HMAC_KEY/"
+                "AUDIT_HMAC_KEY — rejecting (fail-closed)."
+            )
+            return False
+        expected_sig = _hmac_signature(
+            f"{self.engineer_name}|{self.license_id}|{current_hash}|{self.certified_date}"
+        )
+        return hmac.compare_digest(expected_sig, self.signature_sha256)
 
 
 class PEStamp:
@@ -86,35 +177,16 @@ class PEStamp:
         role: str = DEFAULT_ROLE,
         certified_date: str | None = None,
     ) -> PEStampRecord:
-        """Sign study results with cryptographic hash and PE credentials."""
-        # Enforce fail-closed boundary: Non-authoritative / internal execution results cannot be certified or stamped
-        if isinstance(study_data, dict):
-            if (
-                study_data.get("execution_path") in ("INTERNAL_NON_AUTHORITATIVE", "LEGACY_NON_AUTHORITATIVE")
-                or study_data.get("authoritative") is False
-            ):
-                raise ValueError(
-                    "CANNOT_CERTIFY_NON_AUTHORITATIVE: Non-authoritative internal execution results "
-                    "(INTERNAL_NON_AUTHORITATIVE) cannot be certified or stamped as production output."
-                )
-        elif hasattr(study_data, "authoritative") and not study_data.authoritative:
-            raise ValueError(
-                "CANNOT_CERTIFY_NON_AUTHORITATIVE: Non-authoritative internal execution results "
-                "(INTERNAL_NON_AUTHORITATIVE) cannot be certified or stamped as production output."
-            )
-        elif hasattr(study_data, "execution_path") and study_data.execution_path in (
-            "INTERNAL_NON_AUTHORITATIVE",
-            "LEGACY_NON_AUTHORITATIVE",
-        ):
-            raise ValueError(
-                "CANNOT_CERTIFY_NON_AUTHORITATIVE: Non-authoritative internal execution results "
-                "(INTERNAL_NON_AUTHORITATIVE) cannot be certified or stamped as production output."
-            )
+        """Sign study results with a keyed HMAC signature and PE credentials."""
+        # Enforce fail-closed boundary: Non-authoritative / internal execution
+        # results cannot be certified or stamped — inspect dicts, objects AND
+        # lists (the production export path passes a list).
+        _assert_authoritative(study_data)
 
         date_str = certified_date or datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
         raw_hash = _compute_data_hash(study_data)
         sig_payload = f"{engineer_name}|{license_id}|{raw_hash}|{date_str}"
-        signature_sha256 = hashlib.sha256(sig_payload.encode("utf-8")).hexdigest()
+        signature_sha256 = _hmac_signature(sig_payload)
 
         return PEStampRecord(
             engineer_name=engineer_name,
@@ -187,9 +259,19 @@ def verify_pe_stamp(
         )
         return False
 
+    if not _get_stamp_key():
+        # Fail-closed: without the HMAC key the signature cannot be
+        # authenticated at all.
+        logger.warning(
+            "verify_pe_stamp called without PE_STAMP_HMAC_KEY/AUDIT_HMAC_KEY — "
+            "rejecting (fail-closed)."
+        )
+        return False
+
     raw_hash = _compute_data_hash(study_data)
     sig_payload = f"{engineer_name}|{license_id}|{raw_hash}|{certified_date}"
-    return hashlib.sha256(sig_payload.encode("utf-8")).hexdigest() == signature_sha256
+    expected = _hmac_signature(sig_payload)
+    return hmac.compare_digest(expected, signature_sha256 or "")
 
 
 def create_pe_stamp(
@@ -202,7 +284,7 @@ def create_pe_stamp(
     """Create a PE stamp for a study result (legacy compatible)."""
     timestamp = datetime.now(UTC).isoformat()
     signature_data = f"{engineer_id}|{license_number}|{study_id}|{result_hash}|{timestamp}"
-    signature_hash = hashlib.sha256(signature_data.encode()).hexdigest()
+    signature_hash = _hmac_signature(signature_data)
 
     stamp = {
         "engineer_id": engineer_id,

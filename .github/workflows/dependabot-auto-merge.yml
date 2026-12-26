@@ -75,6 +75,21 @@ jobs:
               if (branchMatch) packageName = branchMatch[1];
             }
 
+            // SECURITY (audit 2026-12 HIGH — Dependabot auto-merge bypass):
+            // grouped batch PRs are titled "Bump the pip group across N
+            // directories with N updates" — the old parser extracted "the"
+            // as the package name, which matched nothing in the critical
+            // blacklist, so a batch carrying PRODUCTION dependencies was
+            // merged with zero human review. Fail closed:
+            //   * batch/group titles never auto-merge;
+            //   * unparseable package names never auto-merge;
+            //   * production manifests (requirements*.txt at repo root) never
+            //     auto-merge even when the package is not blacklisted.
+            const isBatchTitle = /\bgroup\b|\bdirectories\b|\bupdates\b/i.test(title);
+            const isUnparseable = !packageName || /^(the|and|a|an|this|these|to)$/i.test(packageName);
+            const headRefLower = headRef.toLowerCase();
+            const isProductionManifest = /requirements(-prod|-ml)?\.txt/.test(headRefLower) && !/requirements-dev\.txt/.test(headRefLower);
+
             const pkgLower = packageName.toLowerCase();
             const isCritical = CRITICAL_PACKAGES.some(p =>
               pkgLower === p || pkgLower === p.replace('/', '-') || pkgLower.endsWith('/' + p)
@@ -87,12 +102,15 @@ jobs:
             console.log(`Package: ${packageName}`);
             console.log(`Is critical: ${isCritical}`);
             console.log(`Is major bump: ${isMajorBump}`);
+            console.log(`Is batch title: ${isBatchTitle}`);
+            console.log(`Is unparseable package: ${isUnparseable}`);
+            console.log(`Is production manifest: ${isProductionManifest}`);
 
             core.setOutput('package', packageName);
-            core.setOutput('is_critical', isCritical.toString());
+            core.setOutput('is_critical', (isCritical || isBatchTitle || isUnparseable || isProductionManifest).toString());
 
-            if (isCritical || isMajorBump) {
-              console.log(`::warning::Package "${packageName}" (critical=${isCritical}, major=${isMajorBump}) requires manual review. Auto-merge SKIPPED.`);
+            if (isCritical || isMajorBump || isBatchTitle || isUnparseable || isProductionManifest) {
+              console.log(`::warning::Auto-merge SKIPPED (critical=${isCritical}, major=${isMajorBump}, batch=${isBatchTitle}, unparseable=${isUnparseable}, prod_manifest=${isProductionManifest}) for "${packageName}". Manual review required.`);
               core.setOutput('safe', 'false');
             } else {
               console.log(`Dev dependency "${packageName}" is safe for auto-merge.`);

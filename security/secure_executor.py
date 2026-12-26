@@ -168,6 +168,15 @@ def _sandbox_escape_pre_scan(code: str) -> Tuple[bool, str]:
         (r"__code__", "Code object access"),
         (r"__globals__", "Function globals access"),
         (r"__closure__", "Closure cell access"),
+        # C-1: frame/traceback introspection — e.__traceback__.tb_frame.f_back
+        # reaches the wrapper frame whose f_globals carries the REAL sys module
+        # and whose f_builtins is the real builtins dict (RCE).
+        (r"__traceback__", "Traceback frame access (sandbox escape)"),
+        (r"__context__", "Exception context frame access"),
+        (r"__cause__", "Exception cause access"),
+        (r"\b(tb_frame|tb_next|f_back|f_builtins|f_globals|f_locals|f_code)\b", "Frame introspection (sandbox escape)"),
+        (r"\b(gi_frame|gi_yieldfrom|cr_frame|cr_await|ag_frame)\b", "Coroutine/generator frame introspection"),
+        (r"__subclasses__|__bases__|__mro__|__reduce_ex__", "Object model traversal"),
         # OS access
         (r"\bos\s*\.", "OS module access"),
         (r"\bsubprocess", "Subprocess module access"),
@@ -237,7 +246,8 @@ def _validate_code_length(code: str) -> None:
 
 def _validate_code_security(code: str, audit, validator) -> None:
     """Run AST validation and sandbox escape pre-scan. Exit on violation."""
-    if not validator.validate_python_code(code):
+    # C-1: sandbox_mode=True — blanket dunder + introspection ban at AST level.
+    if not validator.validate_python_code(code, sandbox_mode=True):
         audit.log_security_violation(
             "agent_tool",
             "Forbidden code pattern detected in Python tool",
@@ -607,12 +617,87 @@ def _handle_subprocess_result(stdout: str, stderr: str) -> None:
         print(json.dumps({"success": True, "output": output, "error": None}))
 
 
+def _sandbox_env() -> dict:
+    """C-1: Build a minimal environment for the sandbox subprocess.
+
+    The child process must NOT inherit the host environment: it contains
+    secrets (DATABASE_URL, BYOK provider keys, AUDIT_HMAC_KEY, ...). Even if
+    an escape payload reached os.environ, it finds nothing. Allowed keys are
+    strictly what Python needs to run numerical code.
+    """
+    sandbox_home = "/tmp"
+    return {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": sandbox_home,
+        "TMPDIR": sandbox_home,
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        # Keep the interpreter lean and deterministic
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONHASHSEED": "0",
+        # matplotlib inside sandboxed code needs a writable config dir
+        "MPLCONFIGDIR": sandbox_home,
+    }
+
+
+def _sandbox_preexec() -> None:  # pragma: no cover - runs in forked child
+    """C-1: POSIX pre-exec hardening for the sandbox child process.
+
+    Runs between fork() and exec() — never leaks into the parent. Applies
+    per-process resource limits and, when the parent runs as root and an
+    unprivileged sandbox identity is configured (ETAP_SANDBOX_UID /
+    ETAP_SANDBOX_GID, e.g. self-hosted/Kubernetes deployments), drops
+    privileges to that user so the sandbox cannot touch API-owned files.
+    HF Spaces run as a non-root UID, where the setuid branch is skipped.
+    """
+    import resource as _resource
+
+    try:
+        os.umask(0o077)
+    except Exception:
+        pass
+    # Per-process limits (RLIMIT_NPROC intentionally NOT set: it is per-uid
+    # and would throttle the parent API server on shared deployments).
+    _limits = (
+        (getattr(_resource, "RLIMIT_CPU", None), (MAX_EXECUTION_TIME_SECONDS, MAX_EXECUTION_TIME_SECONDS)),
+        (getattr(_resource, "RLIMIT_CORE", None), (0, 0)),
+        (getattr(_resource, "RLIMIT_FSIZE", None), (10 * 1024 * 1024, 10 * 1024 * 1024)),
+        (getattr(_resource, "RLIMIT_NOFILE", None), (256, 256)),
+    )
+    for rlim, (soft, hard) in _limits:
+        if rlim is None:
+            continue
+        try:
+            _resource.setrlimit(rlim, (soft, hard))
+        except (ValueError, OSError):
+            pass
+    # Optional privilege drop — only when running as root with explicit config.
+    if os.getuid() == 0:
+        uid_raw = os.getenv("ETAP_SANDBOX_UID", "")
+        gid_raw = os.getenv("ETAP_SANDBOX_GID", "")
+        if uid_raw or gid_raw:
+            try:
+                uid = int(uid_raw)
+                gid = int(gid_raw)
+                os.setgroups([])
+                os.setgid(gid)
+                os.setuid(uid)
+            except (ValueError, OSError):
+                # Partial/misconfigured drop must not silently continue as
+                # root: refuse to exec the sandbox at all.
+                os._exit(126)
+        # Root without sandbox identity configured: continue with the
+        # sanitized env + limits (hosting platform owns the uid model).
+
+
 def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
     """Write the wrapper script to a temp file and run it in a subprocess."""
     import subprocess
     import tempfile
 
     wrapper_path = None  # V-45: Initialize before try to prevent UnboundLocalError in finally
+    sandbox_cwd = None
     try:
         # Write wrapper to temp file
         fd, wrapper_path = tempfile.mkstemp(suffix=".py", prefix="etap_exec_")
@@ -623,7 +708,12 @@ def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
         with open(wrapper_path, "w", encoding="utf-8") as f:
             f.write(wrapper_code)
 
-        # Run in subprocess with timeout
+        # C-1: dedicated scratch working directory (scratch-only, no repo cwd)
+        sandbox_cwd = tempfile.mkdtemp(prefix="etap_sandbox_cwd_")
+
+        preexec = _sandbox_preexec if os.name == "posix" else None
+        # Run in subprocess with timeout — C-1: sanitized env (no host
+        # secrets), hardened child process, isolated scratch cwd, own session.
         try:
             result = subprocess.run(
                 [sys.executable, wrapper_path],
@@ -631,6 +721,10 @@ def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
                 capture_output=True,
                 text=True,
                 timeout=MAX_EXECUTION_TIME_SECONDS,
+                env=_sandbox_env(),
+                cwd=sandbox_cwd,
+                start_new_session=(os.name == "posix"),
+                preexec_fn=preexec,
             )
             _handle_subprocess_result(result.stdout or "", result.stderr or "")
 
@@ -652,6 +746,13 @@ def _execute_in_subprocess(code: str, wrapper_code: str) -> None:
         try:
             if wrapper_path and os.path.exists(wrapper_path):
                 os.remove(wrapper_path)
+        except Exception:
+            pass
+        try:
+            if sandbox_cwd and os.path.isdir(sandbox_cwd):
+                import shutil as _shutil
+
+                _shutil.rmtree(sandbox_cwd, ignore_errors=True)
         except Exception:
             pass
 

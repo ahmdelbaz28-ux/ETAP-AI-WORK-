@@ -270,15 +270,25 @@ class SessionStreamHub:
 
         return get_owner(session_id)
 
-    def verify_ownership(self, session_id: str, user_id: str, is_admin: bool = False) -> bool:
+    def verify_ownership(
+        self,
+        session_id: str,
+        user_id: str,
+        is_admin: bool = False,
+        tenant_id: str = "",
+    ) -> bool:
         """Verify that user_id owns or is authorized to access session_id.
 
         Delegates to the session_ownership module (the single authority).
+        Pass ``tenant_id`` when the caller's tenant is known so ownership
+        claims are tenant-scoped (audit 2026-12 HIGH).
         """
         from api.session_ownership import OwnershipDenied, verify_ownership
 
         try:
-            return verify_ownership(session_id, user_id, is_admin=is_admin)
+            return verify_ownership(
+                session_id, user_id, is_admin=is_admin, tenant_id=tenant_id
+            )
         except OwnershipDenied:
             return False
 
@@ -532,7 +542,12 @@ async def create_ws_ticket(
     """
     hub = get_hub()
     is_admin = getattr(user, "role", "") == "admin"
-    if not hub.verify_ownership(body.session_id, user.user_id, is_admin=is_admin):
+    if not hub.verify_ownership(
+        body.session_id,
+        user.user_id,
+        is_admin=is_admin,
+        tenant_id=str(getattr(user, "tenant_id", "") or ""),
+    ):
         raise HTTPException(
             status_code=403,
             detail="Forbidden: session belongs to another user",

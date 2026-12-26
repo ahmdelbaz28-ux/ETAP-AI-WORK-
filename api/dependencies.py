@@ -78,13 +78,21 @@ JWT_SECRET_KEY: str = _jwt_key
 JWT_ALGORITHM: str = "HS256"
 
 # SR-010/SR-011: known-insecure sample values (committed in docker-compose.yml
-# history / docs). Non-empty length checks alone are NOT enough — a sample
-# secret must never be accepted for token operations.
+# history / docs / CI workflow fixtures). Non-empty length checks alone are
+# NOT enough — a sample secret must never be accepted for token operations.
+# SECURITY (audit 2026-12 HIGH): CI-committed fixture secrets below passed the
+# guard because only length was checked — they are now explicitly blocked so
+# a leaked CI key can never be reused as a real deployment secret.
 _INSECURE_JWT_SAMPLES = {
     "test-secret-32-bytes-long-aaaa-bbbb",
     "super_secret_session_key_minimum_43_characters_long_entropy_12345",
     "your-jwt-secret-key-minimum-32-characters",
     "change-me-to-a-secure-random-32-character-secret",
+    # CI workflow fixture values (committed in .github/workflows/*)
+    "ci-test-jwt-secret-key-for-github-actions-32-bytes-min",
+    "ci-runtime-probe-jwt-secret-key-not-production",
+    "schema-generation-test-key-not-for-production",
+    "development",
 }
 if len(_jwt_key) < 32 or _jwt_key in _INSECURE_JWT_SAMPLES:
     raise RuntimeError(

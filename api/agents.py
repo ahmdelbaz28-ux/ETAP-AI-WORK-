@@ -816,10 +816,14 @@ async def etap_gui_execute(
                             return True
 
             # 2. Session auto-approval check
+            # SECURITY (audit 2026-12 HIGH): the flag is bound to
+            # (tenant, owner, session). The CUA executor is a service
+            # principal — it passes the tenant scope it executes in; a bare
+            # session_id read now fails closed.
             try:
                 from api.session_ownership import is_auto_approve
 
-                if is_auto_approve(session_id):
+                if is_auto_approve(session_id, tenant_id=tenant_id or ""):
                     return True
             except Exception:
                 pass

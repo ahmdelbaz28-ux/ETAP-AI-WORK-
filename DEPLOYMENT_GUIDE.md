@@ -625,6 +625,23 @@ vault kv put secret/etap-platform openai_api_key=sk-...
 vault kv put secret/etap-platform jwt_secret_key=...
 ```
 
+#### Required HMAC keys (audit 2026-12 — mandatory in staging & production)
+
+| Secret | Purpose | Failure mode when missing |
+| --- | --- | --- |
+| `AUDIT_HMAC_KEY` | Keyed HMAC over the security-audit hash chain (`core/security_logging.py`) | Chain degrades to keyless SHA-256 — tamper-evidence becomes forgeable; runtime logs a loud warning |
+| `PE_STAMP_HMAC_KEY` | Keyed HMAC over "PE REGULATORY CERTIFICATION" seals (`api/pe_stamp.py`) | **Signing fails closed** (ValueError) — regulatory stamps cannot be issued; verification returns False |
+| `JWT_SECRET_KEY` | Access/refresh token signing | Startup refuses (fail-closed guard in `api/dependencies.py`) |
+
+```bash
+# Generate strong keys
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Set them as HF Space secrets (Settings → Variables and secrets) or Kubernetes
+Secrets. Never commit them to the repository; rotate immediately if a value
+ever appears in chat logs, CI fixtures or issue trackers.
+
 ## Performance Tuning
 
 ### Python Optimization

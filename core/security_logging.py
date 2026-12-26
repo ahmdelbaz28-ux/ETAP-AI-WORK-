@@ -144,8 +144,20 @@ class SensitiveDataFilter(logging.Filter):
         return True
 
 
+_AUDIT_HMAC_KEY_WARNED = False
+
+
 def _compute_chain_hash(event_json: str) -> str:
-    """Compute deterministic chain hash (truncated to 32 hex chars)."""
+    """Compute deterministic chain hash (truncated to 32 hex chars).
+
+    SECURITY (audit 2026-12): AUDIT_HMAC_KEY was unset in every deployed
+    environment, so the tamper-evident chain degraded to a bare keyless
+    SHA-256 that anyone with log access can recompute and forge. The keyless
+    fallback still works for local dev, but every deployment now logs a
+    loud one-time warning; operators MUST set AUDIT_HMAC_KEY in staging and
+    production (HF Space secret / k8s secret).
+    """
+    global _AUDIT_HMAC_KEY_WARNED
     hmac_key = os.environ.get("AUDIT_HMAC_KEY")
     if hmac_key:
         digest = hmac.new(
@@ -153,8 +165,16 @@ def _compute_chain_hash(event_json: str) -> str:
             event_json.encode("utf-8"),
             hashlib.sha256,
         ).hexdigest()
-    else:
-        digest = hashlib.sha256(event_json.encode("utf-8")).hexdigest()
+        return digest[:32]
+    if not _AUDIT_HMAC_KEY_WARNED:
+        _AUDIT_HMAC_KEY_WARNED = True
+        logging.getLogger("etap.security_audit").warning(
+            "AUDIT_HMAC_KEY is NOT configured — the security audit chain is "
+            "keyless (bare SHA-256) and its tamper-evidence is forgeable by "
+            "anyone who can read the log files. Set AUDIT_HMAC_KEY as a "
+            "deployment secret in staging/production."
+        )
+    digest = hashlib.sha256(event_json.encode("utf-8")).hexdigest()
     return digest[:32]
 
 

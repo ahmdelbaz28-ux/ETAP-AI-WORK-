@@ -460,6 +460,21 @@ def _reset_dependency_overrides():
     fastapi_app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def _pe_stamp_hmac_key(monkeypatch):
+    """Provide a deterministic HMAC key for PE-stamp code under test.
+
+    SECURITY (audit 2026-12): PE stamps are signed with keyed HMAC-SHA256 and
+    fail closed without PE_STAMP_HMAC_KEY / AUDIT_HMAC_KEY. Tests exercise the
+    signing/verification logic, not key provisioning — production gets the
+    key from deployment secrets. Tests that specifically assert key-absent
+    fail-closed behaviour delete the vars via monkeypatch, which wins over
+    this fixture.
+    """
+    if not os.getenv("PE_STAMP_HMAC_KEY"):
+        monkeypatch.setenv("PE_STAMP_HMAC_KEY", "ci-pe-stamp-test-key-not-for-production")
+
+
 @pytest.fixture
 def app(_reset_dependency_overrides):
     """Return canonical FastAPI application."""

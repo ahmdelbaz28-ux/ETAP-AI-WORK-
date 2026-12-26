@@ -159,13 +159,22 @@ jobs:
           MAX_RETRIES=3
           RETRY_COUNT=0
           SUCCESS=0
-          until [ "$RETRY_COUNT" -ge "$MAX_RETRIES" ]; do
+          # SECURITY (audit 2026-12 HIGH): the previous shape ran the scan
+          # inside `if ! trivy ...; then SUCCESS=1; break; fi` — which treated
+          # a FAILED scan (exit 1 = CRITICAL vulnerabilities detected) as
+          # SUCCESS and never blocked the pipeline. The mandatory gate is now
+          # explicit: exit 0 = pass; exit N with SARIF = real findings, FAIL
+          # the job; exit N without SARIF = transient infra error, retry.
+          while [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; do
             echo "Running Trivy (Attempt $((RETRY_COUNT + 1))/$MAX_RETRIES)..."
-            if docker run --rm \
+            set +e
+            # SECURITY (audit 2026-12): scanner image pinned by digest — a
+            # mutable tag lets an attacker swap the scanner binary itself.
+            docker run --rm \
               -v "${PWD}:/repo" \
               -v /tmp/trivy-cache:/root/.cache/trivy \
               -w /repo \
-              aquasec/trivy:0.58.0 \
+              aquasec/trivy:0.58.0@sha256:b88012e2a0a309d6a8a00463d4e63e5e513377fb74eccbc8f9b0f8f81940ebeb \
               fs --db-repository ghcr.io/aquasecurity/trivy-db:2 \
                  --severity CRITICAL \
                  --ignore-unfixed \
@@ -174,15 +183,20 @@ jobs:
                  --skip-dirs .git,node_modules,ui/node_modules,.venv,venv,__pycache__,skills \
                  --format sarif \
                  --output /repo/trivy-results.sarif \
-                 .; then
+                 .
+            EXIT_CODE=$?
+            set -e
+            if [ "$EXIT_CODE" -eq 0 ]; then
               SUCCESS=1
+              echo "Trivy gate PASSED (no unremediated CRITICAL vulnerabilities)."
               break
             fi
-            EXIT_CODE=$?
-            # If SARIF file was generated, this was an actual vulnerability detection, not an infra error
+            # If SARIF file was generated, this was an actual vulnerability
+            # detection, not an infra error — the gate must FAIL the job.
             if [ -f "trivy-results.sarif" ]; then
               echo "Trivy completed with exit code $EXIT_CODE and generated SARIF."
-              exit $EXIT_CODE
+              echo "SECURITY GATE FAILED: unremediated CRITICAL vulnerabilities detected."
+              exit "$EXIT_CODE"
             fi
             RETRY_COUNT=$((RETRY_COUNT + 1))
             if [ "$RETRY_COUNT" -lt "$MAX_RETRIES" ]; then
@@ -191,7 +205,7 @@ jobs:
             fi
           done
           if [ "$SUCCESS" -ne 1 ]; then
-            echo "Trivy execution failed after $MAX_RETRIES attempts."
+            echo "Trivy execution failed after $MAX_RETRIES attempts (no SARIF produced)."
             exit 1
           fi
       - name: Upload Trivy scan results

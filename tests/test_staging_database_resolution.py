@@ -158,7 +158,12 @@ async def test_readyz_enforces_staging_pg_and_project_ref(monkeypatch):
         assert resp.status_code == 200
         data = resp.json()
         assert data["ready"] is True
-        assert data["checks"]["project_ref"] == DEFAULT_STAGING_PROJECT_REF
+        # SECURITY (audit 2026-12): the public /readyz response must NOT
+        # disclose the Supabase project ref (infrastructure topology info).
+        # The ref is still enforced internally by the staging gate above.
+        assert "project_ref" not in data["checks"], (
+            "/readyz must not leak the staging project ref publicly"
+        )
 
 
 @pytest.mark.parametrize(

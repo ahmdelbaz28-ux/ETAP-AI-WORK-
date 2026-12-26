@@ -48,6 +48,15 @@ class ParetoFrontierResult:
 class MultiObjectivePSO:
     """Multi-Objective Particle Swarm Optimizer (MOPSO) with External Archive."""
 
+    # SECURITY (audit 2026-12 HIGH — unbounded resource consumption):
+    # swarm_size / max_iter / archive_size used to arrive raw from the client
+    # request body; a caller could submit swarm_size=10_000_000 and pin the
+    # tenant study slots / global semaphore indefinitely. Hard ceilings here
+    # are the single chokepoint for every MOPSO construction site.
+    MAX_SWARM_SIZE = 200
+    MAX_ITERATIONS = 500
+    MAX_ARCHIVE_SIZE = 200
+
     def __init__(
         self,
         n_objectives: int = 2,
@@ -57,11 +66,11 @@ class MultiObjectivePSO:
         max_iter: int = 60,
         seed: int = 42,
     ) -> None:
-        self.m = n_objectives
+        self.m = max(1, int(n_objectives))
         self.objective_names = objective_names or [f"Objective_{i+1}" for i in range(n_objectives)]
-        self.archive_size = archive_size
-        self.swarm_size = swarm_size
-        self.max_iter = max_iter
+        self.archive_size = int(min(max(int(archive_size), 1), self.MAX_ARCHIVE_SIZE))
+        self.swarm_size = int(min(max(int(swarm_size), 1), self.MAX_SWARM_SIZE))
+        self.max_iter = int(min(max(int(max_iter), 1), self.MAX_ITERATIONS))
         self.seed = seed
         self.rng = np.random.default_rng(seed)
 

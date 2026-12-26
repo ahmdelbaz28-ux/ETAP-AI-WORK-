@@ -162,7 +162,7 @@ jobs:
 
       - name: Notify on failure
         if: failure() && env.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d  # was v4.0.0 (audit 2026-12: pin by SHA)
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}
           webhook-type: INCOMING_WEBHOOK
@@ -214,7 +214,7 @@ jobs:
 
       - name: Notify on failure
         if: failure() && env.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d  # was v4.0.0 (audit 2026-12: pin by SHA)
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}
           webhook-type: INCOMING_WEBHOOK
@@ -266,7 +266,7 @@ jobs:
 
       - name: Notify on failure
         if: failure() && env.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d  # was v4.0.0 (audit 2026-12: pin by SHA)
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}
           webhook-type: INCOMING_WEBHOOK
@@ -324,7 +324,7 @@ jobs:
 
       - name: Notify summary
         if: always() && env.SLACK_WEBHOOK_URL != ''
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d  # was v4.0.0 (audit 2026-12: pin by SHA)
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}
           webhook-type: INCOMING_WEBHOOK

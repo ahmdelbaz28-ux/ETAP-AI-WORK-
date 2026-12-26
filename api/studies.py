@@ -556,6 +556,12 @@ async def run_study(
             async with asyncio.timeout(exec_timeout):
                 canonical_res = await asyncio.shield(exec_task)
         except TimeoutError:
+            # SECURITY (audit 2026-12 HIGH): asyncio.shield protected the task
+            # from the timeout-context-manager cancellation, so a timed-out
+            # study kept running unbounded and pinned the tenant study slot
+            # and the global semaphore. Cancel it explicitly on 504 — the
+            # done_callback releases the slot.
+            exec_task.cancel()
             logger.warning(
                 "Study execution timed out for '%s' after %ss", payload.study_type, exec_timeout
             )

@@ -148,7 +148,7 @@ class SecurityAuditReport:
 _SECRET_PATTERNS: list[tuple[str, str, Severity]] = [
     # (pattern, description, severity)
     (
-        r'(?:api[_-]Union[?key, apikey])\s*[=:]\s*["\'][A-Za-z0-9\-_]{16,}["\']',
+        r'(?:api[_-]?(?:key|apikey))\s*[=:]\s*["\'][A-Za-z0-9\-_]{16,}["\']',
         "Hardcoded API key",
         Severity.CRITICAL,
     ),
@@ -158,12 +158,12 @@ _SECRET_PATTERNS: list[tuple[str, str, Severity]] = [
         Severity.CRITICAL,
     ),
     (
-        r'(Union[?:password|passwd, pwd])\s*[=:]\s*["\'][^\s"\']{8,}["\']',
+        r'(?:(?:password|passwd|pwd))\s*[=:]\s*["\'][^\s"\']{8,}["\']',
         "Hardcoded password",
         Severity.CRITICAL,
     ),
     (
-        r'(Union[?:token, access][_-]Union[?token, auth][_-]?token)\s*[=:]\s*["\'][A-Za-z0-9\-_.]{20,}["\']',
+        r'(?:(?:access|auth|api|session)[_-]?token)\s*[=:]\s*["\'][A-Za-z0-9\-_.]{20,}["\']',
         "Hardcoded token",
         Severity.CRITICAL,
     ),
@@ -173,12 +173,12 @@ _SECRET_PATTERNS: list[tuple[str, str, Severity]] = [
         Severity.CRITICAL,
     ),
     (
-        r'(?:jwt[_-]Union[?secret, jwt][_-]?key)\s*[=:]\s*["\'][A-Za-z0-9\-_]{8,}["\']',
+        r'(?:jwt[_-]?(?:secret|signing)[_-]?key)\s*[=:]\s*["\'][A-Za-z0-9\-_]{8,}["\']',
         "Hardcoded JWT secret",
         Severity.HIGH,
     ),
     (
-        r'(?:database[_-]Union[?url, db][_-]?url)\s*[=:]\s*["\'](Union[?:postgres|mysql, mongodb])://[^\s"\']+',
+        r'(?:database[_-]?(?:url|dsn))\s*[=:]\s*["\'](?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?)://[^\s"\']+',
         "Hardcoded database URL with credentials",
         Severity.HIGH,
     ),
@@ -427,7 +427,7 @@ class SecurityAuditor:
             for i, line in enumerate(lines, 1):
                 # Detect endpoint decorator
                 decorator_match = re.match(
-                    r'@app\.(Union[get|post|put|delete|patch, head])\s*\(["\']([^"\']+)',
+                    r'@app\.(?:get|post|put|delete|patch|head)\s*\(["\']([^"\']+)',
                     line.strip(),
                 )
                 if decorator_match:
@@ -597,7 +597,7 @@ class SecurityAuditor:
             for i, line in enumerate(lines, 1):
                 # Look for POST/PUT endpoints that accept raw Request
                 # without a Pydantic model
-                if re.search(r"@app\.(Union[post|put, patch])", line.strip()):
+                if re.search(r"@app\.(?:post|put|patch)", line.strip()):
                     # Check the function signature in the next few lines
                     func_sig = "".join(lines[i : i + 3]) if i < len(lines) else ""
                     if "request: Request" in func_sig and "BaseModel" not in func_sig:
@@ -611,10 +611,10 @@ class SecurityAuditor:
                         if "body.get(" in func_body and "HTTPException" not in func_body:
                             # Using body.get() without raising validation errors
                             decorator_match = re.search(
-                                r'@app\.(Union[post|put, patch])\s*\(["\']([^"\']+)',
+                                r'@app\.(?:post|put|patch)\s*\(["\']([^"\']+)',
                                 line.strip(),
                             )
-                            endpoint = decorator_match.group(2) if decorator_match else "unknown"
+                            endpoint = decorator_match.group(1) if decorator_match else "unknown"
                             self._add_finding(
                                 category=FindingCategory.MISSING_INPUT_VALIDATION,
                                 severity=Severity.MEDIUM,

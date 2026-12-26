@@ -580,6 +580,14 @@ class User(Base):
     # Previously TOTPProvider stored secrets in-memory per-instance which meant every
     # request got an empty store and verification always failed.
     totp_secret: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # SECURITY (audit 2026-12 HIGH): set when the password changes or is reset
+    # — refresh tokens issued BEFORE this instant are rejected. Closes the
+    # attacker-persistence window where stolen refresh tokens survived a
+    # password change/reset for up to 7 days.
+    tokens_revoked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
 
 class RevokedToken(Base):
@@ -2165,6 +2173,38 @@ async def login(
     return await _complete_password_login(body, ip, db)
 
 
+def _revoke_all_user_tokens(user: User, db: AsyncSession) -> None:
+    """Revoke every outstanding refresh token for the user.
+
+    SECURITY (audit 2026-12 HIGH): password change/reset must invalidate ALL
+    previously issued refresh tokens, not just the caller's access token —
+    otherwise an attacker holding a stolen refresh token keeps a valid
+    session for up to REFRESH_TOKEN_EXPIRE_DAYS after the credential change.
+    Implemented as a per-user revocation epoch (``tokens_revoked_at``):
+    refresh tokens whose ``iat`` precedes it are rejected at /refresh.
+    """
+    user.tokens_revoked_at = datetime.now(UTC)
+    db.add(user)
+
+
+def _refresh_token_precedes_revocation(payload: dict[str, Any], user: User) -> bool:
+    """True when a refresh token was issued before the user's revocation epoch."""
+    revoked_at = getattr(user, "tokens_revoked_at", None)
+    if revoked_at is None:
+        return False
+    iat = payload.get("iat")
+    if not isinstance(iat, (int, float)):
+        # Tokens without iat cannot prove they post-date the revocation —
+        # fail closed.
+        return True
+    try:
+        issued_at = datetime.fromtimestamp(iat, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return True
+    revoked_utc = _ensure_utc(revoked_at)
+    return issued_at < revoked_utc
+
+
 @router.post(
     "/refresh",
     summary="Refresh JWT access token",
@@ -2258,6 +2298,15 @@ async def refresh(
                 "message": "Your account registration was not approved.",
                 "message_ar": "لم تتم الموافقة على تسجيل حسابك.",
             },
+        )
+
+    # SECURITY (audit 2026-12 HIGH): refresh tokens issued before a password
+    # change/reset are revoked — an attacker holding a stolen refresh token
+    # cannot persist across a credential change.
+    if _refresh_token_precedes_revocation(payload, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has been revoked (credentials changed). Please log in again.",
         )
 
     access_token = _create_access_token(
@@ -2419,6 +2468,21 @@ async def update_me(
     if body.email is not None:
         # Normalise to lowercase for case-insensitive uniqueness check
         new_email = body.email.strip().lower()
+        # SECURITY (audit 2026-12 HIGH): email changes require step-up
+        # re-authentication. Without it, an attacker who steals a session
+        # token can silently take over the account permanently by changing
+        # the email and then walking the forgot-password flow.
+        if new_email != str(db_user.email or "").strip().lower():
+            if not body.current_password or not _verify_password(
+                body.current_password, db_user.password_hash
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "EMAIL_CHANGE_REAUTH_REQUIRED",
+                        "message": "Changing the account email requires the current password.",
+                    },
+                )
         # Check email uniqueness (case-insensitive)
         existing = await db.execute(
             select(User).where(
@@ -2529,6 +2593,10 @@ async def change_password(
 
     db_user.password_hash = _hash_password(body.new_password)
     db_user.updated_at = datetime.now(UTC)
+    # SECURITY (audit 2026-12 HIGH): revoke ALL refresh tokens issued before
+    # this credential change — an attacker holding a stolen refresh token
+    # must not survive the password change.
+    _revoke_all_user_tokens(db_user, db)
     db.add(db_user)
     await db.flush()
     await db.refresh(db_user)
@@ -2775,6 +2843,10 @@ async def reset_password(
     user.reset_token = None
     user.reset_token_expires = None
     user.updated_at = now
+    # SECURITY (audit 2026-12 HIGH): revoke ALL refresh tokens issued before
+    # this password reset — the reset flow is the attacker-recovery path and
+    # must terminate any session an attacker kept via a stolen refresh token.
+    _revoke_all_user_tokens(user, db)
     db.add(user)
     await db.flush()
 

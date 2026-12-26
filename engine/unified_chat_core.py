@@ -732,7 +732,17 @@ class AgentRunStore:
         session_id: Optional[str] = None,
         project_id: Optional[str] = None,
         tenant_id: str = "default_tenant",
+        user_id: Optional[str] = None,
+        is_admin: bool = False,
     ) -> Optional[dict[str, Any]]:
+        """Return the latest run for the caller.
+
+        SECURITY (audit 2026-12 HIGH): runs are user-scoped within the
+        tenant. Without ``user_id`` admin privileges, only runs recorded by
+        the requesting user are returned — this closes the discovery chain
+        where any engineer in a tenant could read another user's run and
+        learn their ``session_id`` to flip session auto-approval.
+        """
         from api.database import async_session
 
         await self._ensure_tables()
@@ -740,6 +750,8 @@ class AgentRunStore:
             stmt = select(AgentRunRecord).where(
                 AgentRunRecord.tenant_id == (tenant_id or "default_tenant")
             )
+            if not is_admin and user_id:
+                stmt = stmt.where(AgentRunRecord.user_id == user_id)
             if project_id:
                 stmt = stmt.where(AgentRunRecord.project_id == project_id)
             elif session_id:

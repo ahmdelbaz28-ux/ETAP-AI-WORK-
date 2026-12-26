@@ -705,9 +705,14 @@ def set_session_auto_approve(session_id: str, enabled: bool) -> None:
     _session_auto_approve[session_id] = bool(enabled)
 
 
-def get_session_auto_approve(session_id: str) -> bool:
-    """Deprecated: thin forwarder to session_ownership module."""
-    return is_auto_approve(session_id)
+def get_session_auto_approve(session_id: str, tenant_id: str = "", user_id: str = "") -> bool:
+    """Deprecated: thin forwarder to session_ownership module.
+
+    SECURITY (audit 2026-12 HIGH): the auto-approval flag is bound to
+    (tenant, owner, session). Callers WITH an authenticated user MUST pass
+    tenant_id + user_id — a bare session_id read fails closed.
+    """
+    return is_auto_approve(session_id, tenant_id=tenant_id, user_id=user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -914,7 +919,12 @@ async def create_approval(
 
     auto_approved = False
     if risk_class == _RISK_READ or (
-        risk_class == _RISK_MUTATING and get_session_auto_approve(body.session_id)
+        risk_class == _RISK_MUTATING
+        and get_session_auto_approve(
+            body.session_id,
+            tenant_id=str(getattr(user, "tenant_id", "") or ""),
+            user_id=str(getattr(user, "user_id", "") or ""),
+        )
     ):
         decision_status = _STATUS_APPROVED
         auto_approved = True
@@ -1386,7 +1396,13 @@ async def set_auto_approve(
         "success": True,
         "data": {
             "session_id": body.session_id,
-            "enabled": is_auto_approve(body.session_id),
+            # Read back with the actor's binding context (audit 2026-12):
+            # a bare-session-id read fails closed by design.
+            "enabled": is_auto_approve(
+                body.session_id,
+                tenant_id=actor.tenant_id,
+                user_id=actor.user_id,
+            ),
             "note": "critical tools always require manual approval",
         },
     }

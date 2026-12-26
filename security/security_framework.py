@@ -484,7 +484,55 @@ class InputValidator:
 
     # SR-001: __dict__ / __getattribute__ attribute access enables module-object
     # subscripting escapes such as numpy.__dict__['os'].system(...).
-    FORBIDDEN_ATTRS = {"__import__", "__builtins__", "__dict__", "__getattribute__"}
+    # C-1 (security audit 2026-12): frame/traceback introspection enables
+    # sandbox escape via e.__traceback__.tb_frame.f_back.f_globals — the
+    # wrapper frame carries the REAL sys module. These attribute names are
+    # never legitimate inside validated code, so they are banned in ALL modes.
+    FORBIDDEN_ATTRS = {
+        "__import__",
+        "__builtins__",
+        "__dict__",
+        "__getattribute__",
+        # Frame / traceback / coroutine introspection (C-1)
+        "__traceback__",
+        "__context__",
+        "__cause__",
+        "__globals__",
+        "__closure__",
+        "__code__",
+        "tb_frame",
+        "tb_next",
+        "f_back",
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "f_code",
+        "gi_frame",
+        "gi_yieldfrom",
+        "cr_frame",
+        "cr_await",
+        "ag_frame",
+        # Object-model traversal
+        "__subclasses__",
+        "__bases__",
+        "__mro__",
+        "__reduce__",
+        "__reduce_ex__",
+    }
+
+    # C-1 sandbox hardening: inside the run_python sandbox NO dunder attribute
+    # access and NO introspection builtin is ever legitimate. Applied only in
+    # sandbox_mode=True so non-sandbox callers keep their current semantics.
+    SANDBOX_FORBIDDEN_CALLS = {
+        "getattr",
+        "setattr",
+        "delattr",
+        "hasattr",
+        "vars",
+        "globals",
+        "locals",
+        "breakpoint",
+    }
 
     @staticmethod
     def _check_forbidden_ast_node(node: ast.AST) -> bool:
@@ -513,35 +561,66 @@ class InputValidator:
         return False
 
     @staticmethod
-    def _check_forbidden_calls_and_attrs(node: ast.AST) -> bool:
+    def _check_forbidden_calls_and_attrs(
+        node: ast.AST, sandbox_mode: bool = False
+    ) -> bool:
         """Return True if node contains forbidden calls or attribute access."""
         if isinstance(node, ast.Call):
             func = node.func
-            if isinstance(func, ast.Name) and func.id in InputValidator.FORBIDDEN_CALLS:
-                logger.warning("Forbidden function call: %s", func.id)
-                return True
+            if isinstance(func, ast.Name):
+                if func.id in InputValidator.FORBIDDEN_CALLS:
+                    logger.warning("Forbidden function call: %s", func.id)
+                    return True
+                if sandbox_mode and func.id in InputValidator.SANDBOX_FORBIDDEN_CALLS:
+                    logger.warning(
+                        "Sandbox-forbidden introspection call: %s", func.id
+                    )
+                    return True
             if isinstance(func, ast.Attribute) and func.attr in InputValidator.FORBIDDEN_ATTRS:
                 logger.warning("Forbidden attribute access: %s", func.attr)
                 return True
-        if isinstance(node, ast.Attribute) and node.attr in InputValidator.FORBIDDEN_ATTRS:
-            logger.warning("Forbidden attribute access: %s", node.attr)
-            return True
-        if isinstance(node, ast.Name) and node.id in InputValidator.FORBIDDEN_CALLS:
-            logger.warning("Forbidden name reference: %s", node.id)
-            return True
+        if isinstance(node, ast.Attribute):
+            if node.attr in InputValidator.FORBIDDEN_ATTRS:
+                logger.warning("Forbidden attribute access: %s", node.attr)
+                return True
+            # C-1: blanket dunder ban in sandbox mode — arbitrary dunder
+            # attribute access (e.g. __traceback__, __reduce_ex__, anything
+            # not enumerated) is never legitimate in advisory sandbox code.
+            if (
+                sandbox_mode
+                and node.attr.startswith("__")
+                and node.attr.endswith("__")
+                and len(node.attr) > 4
+            ):
+                logger.warning("Sandbox-forbidden dunder attribute: %s", node.attr)
+                return True
+        if isinstance(node, ast.Name):
+            if node.id in InputValidator.FORBIDDEN_CALLS:
+                logger.warning("Forbidden name reference: %s", node.id)
+                return True
+            if sandbox_mode and node.id in InputValidator.SANDBOX_FORBIDDEN_CALLS:
+                logger.warning("Sandbox-forbidden introspection name: %s", node.id)
+                return True
         return False
 
     @staticmethod
-    def validate_python_code(code: str, allowed_imports: set[str] = None) -> bool:
+    def validate_python_code(
+        code: str,
+        allowed_imports: set[str] = None,
+        sandbox_mode: bool = False,
+    ) -> bool:
         """
         Validate Python code for safety using AST parsing.
 
         Parameters:
-        code: Python code to validate
-        allowed_imports: Set of allowed module imports
+            code: Python code to validate
+            allowed_imports: Set of allowed module imports
+            sandbox_mode: Extra-strict mode for the run_python sandbox —
+                bans ALL dunder attribute access and introspection builtins
+                (C-1 hardening). Non-sandbox callers keep legacy semantics.
 
         Returns:
-        True if code is safe
+            True if code is safe
         """
         if allowed_imports is None:
             allowed_imports = {
@@ -569,7 +648,7 @@ class InputValidator:
                 return False
             if InputValidator._check_imports(node, allowed_imports):
                 return False
-            if InputValidator._check_forbidden_calls_and_attrs(node):
+            if InputValidator._check_forbidden_calls_and_attrs(node, sandbox_mode):
                 return False
 
         return True

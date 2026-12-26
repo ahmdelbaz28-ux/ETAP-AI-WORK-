@@ -2,6 +2,14 @@
 
 Provides a single in-process seam for managing session ownership and auto-approval toggles.
 Enforces first-claim invariants, role gates, admin overrides, and fail-closed security.
+
+Security audit 2026-12 (HIGH): the auto-approval flag used to be keyed by the
+bare ``session_id``. Any engineer who learned another user's session id could
+flip that session's auto-approval and drive destructive CUA actions with zero
+human approval. The flag is now bound to ``(tenant_id, owner_user_id,
+session_id)`` at set time, and ``is_auto_approve`` fails closed unless the
+caller proves the matching owner (user path) or at least the matching tenant
+(service path).
 """
 
 import threading
@@ -45,7 +53,15 @@ class OwnershipDenied(Exception):
 
 _lock = threading.Lock()
 _owners: Dict[Tuple[str, str], str] = {}
-_flags: Dict[str, bool] = {}
+# Auto-approval flags keyed by (tenant_id, owner_user_id, session_id).
+# SECURITY (audit 2026-12 HIGH): flags MUST NOT be keyed by bare session_id —
+# that allowed any engineer to toggle another user's auto-approval.
+_flags: Dict[Tuple[str, str, str], bool] = {}
+
+
+def _flag_key(tid: str, uid: str, sid: str) -> Tuple[str, str, str]:
+    """Normalise a flag key from its three binding components."""
+    return (str(tid or "").strip(), str(uid or "").strip(), str(sid or "").strip())
 
 
 def _check_role(role: str) -> None:
@@ -85,9 +101,10 @@ def set_auto_approve(session_id: str, actor: Actor, enabled: bool) -> bool:
     key = (tid, sid)
 
     if actor.is_admin:
-        # Admin bypasses ownership and never writes ownership
+        # Admin bypasses ownership, but the flag is still bound to the session
+        # owner when one is known so it cannot be read across owners.
         with _lock:
-            _flags[sid] = bool(enabled)
+            _flags[_flag_key(tid, _lookup_owner_locked(tid, sid) or "", sid)] = bool(enabled)
         return True
 
     with _lock:
@@ -107,23 +124,75 @@ def set_auto_approve(session_id: str, actor: Actor, enabled: bool) -> bool:
                 "Cannot modify another user's session auto-approval.",
             )
 
-        _flags[sid] = bool(enabled)
+        # Bind the flag to (tenant, owner, session) — not the bare session id.
+        _flags[_flag_key(tid, uid, sid)] = bool(enabled)
         return True
 
 
-def is_auto_approve(session_id: str) -> bool:
-    """Hot read for session auto-approval toggle. Never claims, never raises.
+def _lookup_owner_locked(tid: str, sid: str) -> Optional[str]:
+    """Return the owner for (tid, sid) — caller must hold _lock."""
+    if (tid, sid) in _owners:
+        return _owners[(tid, sid)]
+    if ("", sid) in _owners:
+        return _owners[("", sid)]
+    for (t, s), owner in _owners.items():
+        if s == sid and (not t or not tid or t == tid):
+            return owner
+    return None
+
+
+def is_auto_approve(
+    session_id: str, tenant_id: str = "", user_id: str = ""
+) -> bool:
+    """Hot read for the session auto-approval toggle. Never claims, never raises.
+
+    SECURITY (audit 2026-12 HIGH): fail-closed binding. The flag can only be
+    honoured when the caller is bound to it:
+
+    * ``user_id`` provided (user-authenticated path): a flag entry owned by
+      that exact user (and, when both are known, the same tenant) must exist.
+    * only ``tenant_id`` provided (service path, e.g. CUA executor): a flag
+      entry within that tenant (or unscoped) must exist.
+    * no context at all: **False** — a bare session id never grants
+      auto-approval.
 
     Args:
         session_id: Session identifier.
+        tenant_id: Caller tenant scope ("" when unknown).
+        user_id: Caller user id ("" when the caller is a service principal).
 
     Returns:
-        True if auto-approval is enabled for the session, False otherwise.
+        True only if a bound flag authorises this caller; otherwise False.
     """
     try:
         if not session_id or not isinstance(session_id, str):
             return False
-        return bool(_flags.get(session_id.strip(), False))
+        sid = session_id.strip()
+        if not sid:
+            return False
+        tid = str(tenant_id or "").strip()
+        uid = str(user_id or "").strip()
+        with _lock:
+            entries = []
+            for key, value in _flags.items():
+                if not isinstance(key, tuple) or len(key) != 3:
+                    continue  # ignore legacy/malformed keys (fail closed)
+                t, u, s = key
+                if s != sid:
+                    continue
+                entries.append((t, u, bool(value)))
+        if not entries:
+            return False
+        if uid:
+            # Owner-bound read: the flag must belong to this exact user.
+            for t, u, v in entries:
+                if u == uid and (not t or not tid or t == tid):
+                    return v
+            return False  # owner mismatch — fail closed
+        if tid:
+            # Tenant-scoped service read (no user identity available).
+            return any(v for t, _u, v in entries if not t or t == tid)
+        return False  # no caller context — fail closed
     except Exception:
         return False
 
@@ -160,7 +229,10 @@ def admin_set(session_id: str, actor: Actor, enabled: bool, *, reason: str) -> b
 
     sid = str(session_id).strip()
     with _lock:
-        _flags[sid] = bool(enabled)
+        # Bind the admin override to the session owner when one is known.
+        tid = str(getattr(actor, "tenant_id", "") or "").strip()
+        owner = _lookup_owner_locked(tid, sid) or ""
+        _flags[_flag_key(tid, owner, sid)] = bool(enabled)
     return True
 
 
