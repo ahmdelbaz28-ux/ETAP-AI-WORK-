@@ -152,12 +152,12 @@ def main() -> int:
     # 1) schema validation (exact same model the production API validates with)
     from core_model.specs import SystemSpec
 
-    spec = SystemSpec.model_validate(payload)
+    SystemSpec.model_validate(payload)
     print("[schema] SystemSpec.model_validate OK")
 
     # 2) round-trip through the production builder and solve locally
-    from services.study_executor import StudyExecutor
     from load_flow.load_flow import LoadFlowSolver
+    from services.study_executor import StudyExecutor
 
     builder = StudyExecutor(cache=None)
     rt_system = builder._build_system_from_spec(payload)

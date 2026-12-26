@@ -113,11 +113,7 @@ _RELATED_STRONG = {
 
 def _token_matches(token: str, line_lower: str) -> bool:
     """Substring match with naive singular/plural tolerance."""
-    if token in line_lower:
-        return True
-    if token.endswith("s") and token[:-1] in line_lower:
-        return True
-    return False
+    return token in line_lower or (token.endswith("s") and token[:-1] in line_lower)
 
 
 def _nearest_section_heading(lines: list[str], idx: int) -> str:

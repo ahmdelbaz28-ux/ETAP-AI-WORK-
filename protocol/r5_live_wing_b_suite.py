@@ -663,7 +663,6 @@ def run_case(job: dict) -> None:
         c3_t = case["inputs"]["fault_duration_s"]
         s_min = None
         if sc and s_nom:
-            import math as _m
             k = (sc ** 0.5) / s_nom
             s_min = (c3_I * (c3_t ** 0.5)) / k
         d = dev_pct(s_min, ref["s_min_mm2"]) if s_min is not None else None
@@ -829,7 +828,7 @@ def phase_wing_d() -> dict:
         s = sorted(vals)
         n = len(s)
 
-        def pct(p):
+        def pct(p, s=s, n=n):
             k = max(0, min(n - 1, int(round(p / 100.0 * (n - 1)))))
             return s[k]
 

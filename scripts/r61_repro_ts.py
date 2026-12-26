@@ -11,7 +11,8 @@ sys.path.insert(0, "/home/z/my-project/etap-work")
 from services.execution_orchestrator import get_execution_orchestrator
 from services.execution_request import ExecutionRequest
 
-ADD = json.load(open("/home/z/my-project/etap-work/protocol/cases/round4-wing-a-live-addendum.json"))
+with open("/home/z/my-project/etap-work/protocol/cases/round4-wing-a-live-addendum.json") as _add_fh:
+    ADD = json.load(_add_fh)
 PC = ADD["pc_system_fixture"]
 
 PARAMS = {

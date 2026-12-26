@@ -10,7 +10,6 @@ Evidence: protocol/evidence/round6/r61_api_matrix_<env>.json (append-only).
 Run: python3 scripts/api_matrix.py [--prod-only|--stag-only]
 """
 import json
-import os
 import statistics
 import sys
 import time

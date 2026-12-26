@@ -283,11 +283,11 @@ def phase_g2_isolation() -> dict:
         return ok
 
     # 1) no key on prod / staging
-    p1 = probe("no_key_prod", PROD_URL, {}, 401)
-    p2 = probe("no_key_staging", STAG_URL, {}, 401)
+    probe("no_key_prod", PROD_URL, {}, 401)
+    probe("no_key_staging", STAG_URL, {}, 401)
     # 2) wrong key on prod / staging
-    p3 = probe("wrong_key_prod", PROD_URL, {"X-API-Key": "r4-invalid-probe-key"}, 401)
-    p4 = probe("wrong_key_staging", STAG_URL, {"X-API-Key": "r4-invalid-probe-key"}, 401)
+    probe("wrong_key_prod", PROD_URL, {"X-API-Key": "r4-invalid-probe-key"}, 401)
+    probe("wrong_key_staging", STAG_URL, {"X-API-Key": "r4-invalid-probe-key"}, 401)
     # 3) cross-environment mutual rejection with VALID keys
     p5 = probe("staging_key_on_prod", PROD_URL, {"X-API-Key": KEY_STAG}, 401)
     p6 = probe("prod_key_on_staging", STAG_URL, {"X-API-Key": KEY_PROD}, 401)
@@ -646,7 +646,6 @@ def phase_wing_f(wing_a_result: dict) -> dict:
 
     # scan every measured response body for wrong citation residue
     scanned = 0
-    residue = []
     for case_id, entry in wing_a_result["protection"].items():
         for row in entry.get("rows", []):
             scanned += 1

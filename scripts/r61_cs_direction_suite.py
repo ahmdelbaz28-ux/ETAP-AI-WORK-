@@ -33,7 +33,6 @@ import math
 import os
 import secrets
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -1020,7 +1019,7 @@ def main() -> int:
     print(f"EVIDENCE -> {out}")
     print(f"CALL LOG -> {log_path}")
     print("VERDICTS:", verdicts)
-    print("R5 COMPARISON:", json.dumps(comparison.get("verdict", "error"), ), 
+    print("R5 COMPARISON:", json.dumps(comparison.get("verdict", "error"), ),
           "| conversions:", len(comparison.get("conversions", [])), "/15 | regressions:", comparison.get("regressions", []))
     print("G11:", evidence["g11"]["verdict"], "| violations:", len(evidence["g11"]["violations"]))
     print("G12:", evidence["g12"]["engine_level_coverage"])

@@ -1,14 +1,14 @@
 """Check auth-required endpoints with the service key (Postman phase)."""
-import json
 import urllib.error
 import urllib.request
 
 env = {}
-for line in open("/home/z/my-project/.secrets/env.sh"):
-    line = line.strip()
-    if line.startswith("export ") and "=" in line:
-        k, _, v = line[7:].partition("=")
-        env[k] = v.strip('"').strip("'")
+with open("/home/z/my-project/.secrets/env.sh") as _env_fh:
+    for line in _env_fh:
+        line = line.strip()
+        if line.startswith("export ") and "=" in line:
+            k, _, v = line[7:].partition("=")
+            env[k] = v.strip('"').strip("'")
 
 base = "https://ahmdelbaz28-ahmedetap-platform.hf.space"
 for p in ["/info", "/api/v1/health", "/api/v1/benchmark", "/metrics", "/prometheus/metrics", "/api/v1/diagnostics/ui-build"]:

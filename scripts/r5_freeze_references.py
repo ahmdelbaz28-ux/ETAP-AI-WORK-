@@ -250,7 +250,7 @@ add("optimal_power_flow", {
 c1a, c2a, c1b, c2b, Pmin_a, Pmin_b, Pmax_a, Pmax_b = 5.3, 0.004, 5.5, 0.006, 200.0, 150.0, 450.0, 400.0
 load_o4 = 600.0
 # equal lambda: (lam-c1a)/(2 c2a) + (lam-c1b)/(2 c2b) = load
-lam_o4 = ((load_o4 + c1a / (2 * c2a) + c1b / (2 * c2b))) / (1 / (2 * c2a) + 1 / (2 * c2b))
+lam_o4 = (load_o4 + c1a / (2 * c2a) + c1b / (2 * c2b)) / (1 / (2 * c2a) + 1 / (2 * c2b))
 Pa_o4 = (lam_o4 - c1a) / (2 * c2a)
 Pb_o4 = (lam_o4 - c1b) / (2 * c2b)
 assert Pmin_a <= Pa_o4 <= Pmax_a and Pmin_b <= Pb_o4 <= Pmax_b, "O-4 lambda solution outside limits"
@@ -492,8 +492,8 @@ add("cable_sizing", {
     "case_id": "C-3", "name": "adiabatic_xs_cu_xlpe_25ka_1s",
     "inputs": {"cross_section_mm2": 185.0, "conductor_material": "Cu", "insulation": "XLPE",
                "fault_current_kA": isc_c3, "fault_duration_s": t_c3},
-    "reference": {"s_min_mm2": s_min_xlpe, "cross_section_185_adequate": 185.0 >= s_min_xlpe,
-                  "cross_section_150_adequate": 150.0 >= s_min_xlpe},
+    "reference": {"s_min_mm2": s_min_xlpe, "cross_section_185_adequate": s_min_xlpe <= 185.0,
+                  "cross_section_150_adequate": s_min_xlpe <= 150.0},
     "threshold_pct": 1.0,
     "formula": "S = I*sqrt(t)/k, k(Cu/XLPE)=143 (IEC 60364-5-54 published)",
     "source": "IEC 60949 adiabatic model + IEC 60364-5-54 k values (frozen protocol section 2)",
@@ -502,8 +502,8 @@ add("cable_sizing", {
     "case_id": "C-4", "name": "adiabatic_xs_cu_pvc_25ka_1s",
     "inputs": {"cross_section_mm2": 240.0, "conductor_material": "Cu", "insulation": "PVC",
                "fault_current_kA": isc_c3, "fault_duration_s": t_c3},
-    "reference": {"s_min_mm2": s_min_pvc, "cross_section_240_adequate": 240.0 >= s_min_pvc,
-                  "cross_section_185_adequate": 185.0 >= s_min_pvc},
+    "reference": {"s_min_mm2": s_min_pvc, "cross_section_240_adequate": s_min_pvc <= 240.0,
+                  "cross_section_185_adequate": s_min_pvc <= 185.0},
     "threshold_pct": 1.0,
     "formula": "S = I*sqrt(t)/k, k(Cu/PVC)=115 (IEC 60364-5-54 published)",
     "source": "IEC 60949 adiabatic model + IEC 60364-5-54 k values",
@@ -604,8 +604,8 @@ add("earth_grid", {
     "inputs": {"E_mesh_V": 150.0, "E_step_V": 250.0, "E_touch_V": 200.0,
                "rho_s": rho_eg, "rho_b": rho_eg, "hs": hs_eg, "fault_duration_s": ts_eg,
                "body_weight_kg": 50},
-    "reference": {"touch_within_tolerable": 200.0 < et50,
-                  "step_within_tolerable": 250.0 < es50},
+    "reference": {"touch_within_tolerable": et50 > 200.0,
+                  "step_within_tolerable": es50 > 250.0},
     "threshold_pct": 0.0, "deterministic": True,
     "formula": "safe iff E_x < E_x_allowable for x in {touch, step} (published tolerables, Cs=1)",
     "source": "IEEE 80-2013 safety criterion structure",

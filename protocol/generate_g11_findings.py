@@ -75,7 +75,7 @@ def main() -> None:
         "fixed_in_d310b736_clean": fixed_clean,
         "remediation_round": "R4.1 (mechanical, category-based sweep + grep barrier test)",
         "note": "Live surfaces (pe_stamp / export_generator / shared_handlers / hf-space landing / prompts) keep serving the wrong citation until R4.1 lands AND production is redeployed (R7 decision = owner).",
-        "files": {k: v for k, v in sorted(files.items())},
+        "files": dict(sorted(files.items())),
     }
     OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     sha = hashlib.sha256(OUT.read_bytes()).hexdigest()

@@ -38,7 +38,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -286,12 +285,12 @@ def main() -> int:
         "occurrences_before": total_before,
         "files_before": len(scan),
         "replaced_lines": replaced_total,
-        "motor_legitimate_kept": {k: v for k, v in sorted(kept_motor.items())},
+        "motor_legitimate_kept": dict(sorted(kept_motor.items())),
         "remaining_occurrences": total_left,
         "remaining_files": len(leftovers),
         "violations_non_motor_leftovers": violations,
         "verdict": "PASS — zero non-motor leftovers" if clean else "FAIL",
-        "remaining": {k: v for k, v in sorted(leftovers.items())},
+        "remaining": dict(sorted(leftovers.items())),
     }
     OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     sha = hashlib.sha256(OUT.read_bytes()).hexdigest()
