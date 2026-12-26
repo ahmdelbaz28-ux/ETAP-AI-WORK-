@@ -56,6 +56,17 @@ _TEST_USER = CurrentUser(
 )
 
 
+def _bind_auto_approve(sid: str, user: CurrentUser) -> None:
+    """Bind the session auto-approve flag to (tenant, owner, session).
+
+    SECURITY (audit 2026-12 HIGH): the flag store is keyed by tuples and
+    reads pass the authenticated caller context — a bare string key is
+    ignored (fail closed). Tests must bind exactly like the production
+    write path so the plan-time read honours the flag for this caller.
+    """
+    _session_auto_approve[(str(user.tenant_id), str(user.user_id), sid)] = True
+
+
 def _auth(user_id: str = "test-user-id") -> dict:
     """Auth header carrying a valid access JWT and CSRF token."""
     now = time.time()
@@ -85,11 +96,30 @@ def client():
     from api.csrf import generate_csrf_token
     from api.routes import app
 
-    app.dependency_overrides[get_current_user_from_header] = lambda: _TEST_USER
     with TestClient(app) as c:
         c.headers.update({"x-csrf-token": generate_csrf_token()})
         yield c
-    app.dependency_overrides.pop(get_current_user_from_header, None)
+
+
+@pytest.fixture(autouse=True)
+def _stub_module_auth_override():
+    """Re-apply the module's _TEST_USER auth stub for every test.
+
+    conftest._reset_dependency_overrides (dependency-leak guard) clears app
+    dependency overrides BEFORE and AFTER each test, which silently disables
+    the module-scoped client's stub right after the first test — later tests
+    then run against the real DB-backed user and the session auto-approve
+    flags (bound to (tenant, owner, session) per the 2026-12 security
+    remediation) fail closed. Re-binding here keeps every test in this
+    module on the deterministic stub principal; gate_client below still
+    replaces it with EXEC_TENANT_A for its own tests (function-scoped setup
+    runs after this autouse fixture).
+    """
+    from api.routes import app as fastapi_app
+
+    fastapi_app.dependency_overrides[get_current_user_from_header] = lambda: _TEST_USER
+    yield
+    fastapi_app.dependency_overrides.pop(get_current_user_from_header, None)
 
 
 @pytest.fixture(autouse=True)
@@ -131,7 +161,7 @@ def test_plan_unsourced_engineering_value_422(client):
 
 def test_plan_with_valid_source_accepted_and_auto_approved(client):
     sid = "sess-p4a-sourced"
-    _session_auto_approve[sid] = True  # mutating tool -> auto_approved here
+    _bind_auto_approve(sid, _TEST_USER)  # mutating tool -> auto_approved here
     resp = _post_plan(
         client,
         {
@@ -205,7 +235,7 @@ def test_forged_plan_record_for_denied_tool_still_cannot_execute(client):
 
 def test_execute_idempotency_same_key_executes_once(client):
     sid = "sess-p4a-idem"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, _TEST_USER)
     plan_resp = _post_plan(
         client,
         {
@@ -240,7 +270,7 @@ def test_execute_idempotency_same_key_executes_once(client):
 
 def test_execute_requires_idempotency_key(client):
     sid = "sess-p4a-nokey"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, _TEST_USER)
     plan_id = _post_plan(
         client,
         {"tool": "run_python", "args": {}, "session_id": sid},
@@ -259,7 +289,7 @@ def test_execute_requires_idempotency_key(client):
 
 def test_execute_expired_plan_rejected_410(client, monkeypatch):
     sid = "sess-p4a-expired"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, _TEST_USER)
     plan_id = _post_plan(
         client,
         {
@@ -357,7 +387,7 @@ def test_execution_streams_job_progress_and_result_ready(client, monkeypatch):
     monkeypatch.setattr(hub, "publish", _recording_publish)
 
     sid = "sess-p4a-stream"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, _TEST_USER)
     plan_id = _post_plan(
         client,
         {"tool": "run_python", "args": {"goal": "streaming check"}, "session_id": sid},
@@ -475,7 +505,7 @@ def test_nested_engineering_value_rejected_without_source(client):
 def test_nested_engineering_value_with_valid_source_accepted(client):
     """Provenance covering nested engineering values satisfies Gate 2."""
     sid = "sess-p4a-nested-ok"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, _TEST_USER)
     resp = _post_plan(
         client,
         {
@@ -668,7 +698,7 @@ def test_cross_tenant_execute_denied_and_owner_unaffected(gate_client):
     """Tenant-B caller cannot execute tenant-A's auto-approved plan, while
     the legitimate owner still can."""
     sid = "xten"
-    _session_auto_approve[sid] = True
+    _bind_auto_approve(sid, EXEC_TENANT_A)
     plan_resp = gate_client.post(
         "/api/v1/agent-exec/plan",
         json={"tool": "run_python", "args": {"goal": "tenant scope"}, "session_id": sid},
@@ -702,8 +732,8 @@ def test_cross_tenant_execute_denied_and_owner_unaffected(gate_client):
 def test_idempotency_key_cannot_cross_plans(client):
     """A key reserved for plan A refuses to authorise execution of plan B."""
     s1, s2 = "sess-cross-a", "sess-cross-b"
-    _session_auto_approve[s1] = True
-    _session_auto_approve[s2] = True
+    _bind_auto_approve(s1, _TEST_USER)
+    _bind_auto_approve(s2, _TEST_USER)
     p1 = _post_plan(
         client, {"tool": "run_python", "args": {"goal": "one"}, "session_id": s1}
     ).json()
