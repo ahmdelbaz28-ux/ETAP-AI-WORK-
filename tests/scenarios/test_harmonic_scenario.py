@@ -68,7 +68,12 @@ class TestHarmonicScenario:
             },
         )
         valid = agent.validate_result(result)
-        assert not valid  # Has violations
+        # R6.4: IEEE 519 violations are the VERDICT of a successfully executed
+        # compliance study, not execution defects — the validator no longer
+        # fails the study; the verdict stays in data for honest reporting.
+        assert valid
+        assert result.data["compliance_status"] == "non_compliant"
+        assert result.data["violations"] == ["THD exceeds 5% limit at Bus 3"]
 
     @pytest.mark.asyncio
     async def test_validation_without_violations(self, agent):
@@ -108,9 +113,10 @@ class TestHarmonicScenario:
             },
         )
         valid = agent.validate_result(result)
-        # Resonance + violations → not valid
-        assert not valid
+        # R6.4: resonance + violations are findings of a successful study.
+        assert valid
         assert result.data["resonance_detected"] is True
+        assert result.data["violations"] == ["Resonance near 7th harmonic (350 Hz)"]
 
     @pytest.mark.asyncio
     async def test_max_harmonic_order_configurable(self, agent):
