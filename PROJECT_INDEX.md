@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-26T02:42:34.081179+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-26T03:08:45.661844+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1001,7 +1001,7 @@ This module loa
 - **def** `get_prompt_cache_info()` (line 686)
 - **def** `list_available_prompts()` (line 706)
 
-#### 📄 `agents/registry.py` _67.8 KB_
+#### 📄 `agents/registry.py` _68.1 KB_
 > AhmedETAP - Agent Registry & Specialist Agents
 ===============================================
 Encapsulates registration, life-cycle management, and c
@@ -1013,24 +1013,24 @@ Encapsulates registration, life-cycle management, and c
   - Methods: `execute()`, `validate_result()`
 - **Class** `HarmonicAnalysisAgent` (line 501)
   - Methods: `execute()`, `validate_result()`
-- **Class** `OptimalPowerFlowAgent` (line 633)
+- **Class** `OptimalPowerFlowAgent` (line 635)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ProtectionCoordinationAgent` (line 786)
+- **Class** `ProtectionCoordinationAgent` (line 788)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ETAPExecutionAgent` (line 889)
+- **Class** `ETAPExecutionAgent` (line 891)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ValidationAgent` (line 1003)
+- **Class** `ValidationAgent` (line 1005)
   - Methods: `execute()`
-- **Class** `ReportGenerationAgent` (line 1336)
+- **Class** `ReportGenerationAgent` (line 1338)
   - Methods: `execute()`
 - **def** `all_registered_keys()` (line 129)
 - **def** `resolve_agent_key()` (line 134)
 - **def** `validate_agent_keys()` (line 139)
-- **def** `get_study_type_mapping()` (line 1639)
-- **def** `get_agent_for_study()` (line 1644)
-- **def** `create_agent_registry()` (line 1655)
+- **def** `get_study_type_mapping()` (line 1641)
+- **def** `get_agent_for_study()` (line 1646)
+- **def** `create_agent_registry()` (line 1657)
 
-#### 📄 `agents/renewable_agent.py` _40.4 KB_
+#### 📄 `agents/renewable_agent.py` _40.8 KB_
 > AhmedETAP - Renewable Integration Agent
 ===========================================================
 Solar PV and wind turbine integration analysis per
@@ -1069,7 +1069,7 @@ IEC 61850 data model mapping and real-time measurement pro
 - **Class** `SCADAAgent` (line 438)
   - Methods: `connect_scada()`, `read_measurements()`, `map_to_bus_data()`, `process_realtime_data()`, `get_iec61850_model()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/stability_agent.py` _32.9 KB_
+#### 📄 `agents/stability_agent.py` _34.5 KB_
 > AhmedETAP - Stability Analysis Agent
 ========================================================
 Transient and small-signal stability analysis per IEEE 3
@@ -6530,10 +6530,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| api-route | 117 |
 | ui-page | 63 |
+| api-route | 117 |
 | python-module | 41 |
+| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
