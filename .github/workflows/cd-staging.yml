@@ -610,8 +610,8 @@ jobs:
           # origin directly (the same backend the proxy forwards to).
           STAGING_ORIGIN: "${{ vars.STAGING_BACKEND_ORIGIN || 'https://bazahmedux-ahmedetap.hf.space' }}"
           STAGING_UI: "${{ vars.STAGING_UI_URL || 'https://etap-ai-work-staging.vercel.app' }}"
-          API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
-          STAGING_ENGINEERING_SERVICE_API_KEY: "${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
+          API_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
+          STAGING_ENGINEERING_SERVICE_API_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
           JWT_SECRET_KEY: "${{ secrets.STAGING_JWT_SECRET_KEY || '' }}"
           STAGING_TEST_EMAIL: "${{ secrets.STAGING_TEST_EMAIL || '' }}"
           STAGING_TEST_PASSWORD: "${{ secrets.STAGING_TEST_PASSWORD || '' }}"
