@@ -1,0 +1,1133 @@
+{
+ "round": "R6.1 API full-surface matrix (Postman phase)",
+ "generated": "2026-12-26T04:07:44Z",
+ "total": 64,
+ "ok": 64,
+ "fail": 0,
+ "results": [
+  {
+   "label": "prod/",
+   "method": "GET",
+   "path": "/",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 653.3,
+   "p95_ms": 650.4,
+   "body_keys": [
+    "service",
+    "status",
+    "version",
+    "uptime_seconds",
+    "agents",
+    "etap_manuals",
+    "zenon_guides",
+    "standards"
+   ]
+  },
+  {
+   "label": "prod/version",
+   "method": "GET",
+   "path": "/version",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 635.1,
+   "p95_ms": 628.9,
+   "body_keys": [
+    "version",
+    "commit_sha",
+    "environment",
+    "status"
+   ]
+  },
+  {
+   "label": "prod/health",
+   "method": "GET",
+   "path": "/health",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.1,
+   "p95_ms": 638.9,
+   "body_keys": [
+    "success",
+    "status",
+    "uptime_seconds",
+    "build_time",
+    "version",
+    "platform",
+    "agents",
+    "etap_manuals"
+   ]
+  },
+  {
+   "label": "prod/healthz",
+   "method": "GET",
+   "path": "/healthz",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1382.9,
+   "p95_ms": 1381.7,
+   "body_keys": [
+    "status",
+    "environment",
+    "database",
+    "redis"
+   ]
+  },
+  {
+   "label": "prod/ready",
+   "method": "GET",
+   "path": "/ready",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 650.9,
+   "p95_ms": 636.1,
+   "body_keys": [
+    "status",
+    "uptime"
+   ]
+  },
+  {
+   "label": "prod/readyz",
+   "method": "GET",
+   "path": "/readyz",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 2195.3,
+   "p95_ms": 2168.4,
+   "body_keys": [
+    "ready",
+    "checks"
+   ]
+  },
+  {
+   "label": "prod/info",
+   "method": "GET",
+   "path": "/info",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 623.5,
+   "p95_ms": 620.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/health",
+   "method": "GET",
+   "path": "/api/health",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.9,
+   "p95_ms": 625.1,
+   "body_keys": [
+    "success",
+    "status",
+    "uptime_seconds",
+    "build_time",
+    "version",
+    "platform",
+    "agents",
+    "etap_manuals"
+   ]
+  },
+  {
+   "label": "prod/api/v1/benchmark",
+   "method": "GET",
+   "path": "/api/v1/benchmark",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.5,
+   "p95_ms": 639.2,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/metrics",
+   "method": "GET",
+   "path": "/metrics",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 636.6,
+   "p95_ms": 632.2,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/prometheus/metrics",
+   "method": "GET",
+   "path": "/prometheus/metrics",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.7,
+   "p95_ms": 619.3,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/csrf/token",
+   "method": "GET",
+   "path": "/api/v1/csrf/token",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 634.7,
+   "p95_ms": 632.8,
+   "body_keys": [
+    "token",
+    "csrf_token"
+   ]
+  },
+  {
+   "label": "prod/api/v1/agents",
+   "method": "GET",
+   "path": "/api/v1/agents",
+   "status": 200,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 639.3,
+   "p95_ms": 625.6,
+   "body_keys": [
+    "success",
+    "count",
+    "total",
+    "agents"
+   ]
+  },
+  {
+   "label": "prod/api/v1/agents/health",
+   "method": "GET",
+   "path": "/api/v1/agents/health",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 620.2,
+   "p95_ms": 611.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/agents/info",
+   "method": "GET",
+   "path": "/api/v1/agents/info",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 663.8,
+   "p95_ms": 652.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/agents/mcp-servers",
+   "method": "GET",
+   "path": "/api/v1/agents/mcp-servers",
+   "status": 404,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 627.2,
+   "p95_ms": 624.9,
+   "body_keys": [
+    "success",
+    "error"
+   ]
+  },
+  {
+   "label": "prod/api/v1/feature-flags",
+   "method": "GET",
+   "path": "/api/v1/feature-flags",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 643.7,
+   "p95_ms": 635.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/export/formats",
+   "method": "GET",
+   "path": "/api/v1/export/formats",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 631.0,
+   "p95_ms": 625.3,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/import/formats",
+   "method": "GET",
+   "path": "/api/v1/import/formats",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 644.7,
+   "p95_ms": 620.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/ml/capabilities",
+   "method": "GET",
+   "path": "/api/v1/ml/capabilities",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 631.7,
+   "p95_ms": 623.0,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/knowledge",
+   "method": "GET",
+   "path": "/api/v1/knowledge",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.5,
+   "p95_ms": 620.4,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/studies/types",
+   "method": "GET",
+   "path": "/api/v1/studies/types",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 646.6,
+   "p95_ms": 642.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/templates",
+   "method": "GET",
+   "path": "/api/v1/templates",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 650.4,
+   "p95_ms": 642.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/providers/catalog",
+   "method": "GET",
+   "path": "/api/v1/providers/catalog",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 641.0,
+   "p95_ms": 638.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/gis/status",
+   "method": "GET",
+   "path": "/api/v1/gis/status",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 652.3,
+   "p95_ms": 629.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/digital-twin/status",
+   "method": "GET",
+   "path": "/api/v1/digital-twin/status",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.1,
+   "p95_ms": 625.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/settings/health",
+   "method": "GET",
+   "path": "/api/v1/settings/health",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 649.2,
+   "p95_ms": 640.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/reports",
+   "method": "GET",
+   "path": "/api/v1/reports",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 650.2,
+   "p95_ms": 633.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod/api/v1/exports",
+   "method": "GET",
+   "path": "/api/v1/exports",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 650.9,
+   "p95_ms": 649.5,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod run NO-KEY",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 633.7,
+   "p95_ms": 625.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod run BAD-KEY",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 401,
+   "expect": 401,
+   "ok": true,
+   "note": "",
+   "p50_ms": 648.2,
+   "p95_ms": 638.1,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod admin-ep NO-KEY",
+   "method": "GET",
+   "path": "/api/v1/auth/users",
+   "status": 401,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 624.6,
+   "p95_ms": 614.6,
+   "body_keys": [
+    "detail"
+   ]
+  },
+  {
+   "label": "prod info WITH-ENG-KEY (expect 403 scope)",
+   "method": "GET",
+   "path": "/info",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "",
+   "p50_ms": 644.6,
+   "p95_ms": 633.7,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "prod projects WITH-ENG-KEY (expect 403 scope)",
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "",
+   "p50_ms": 637.9,
+   "p95_ms": 632.0,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "prod benchmark WITH-ENG-KEY",
+   "method": "GET",
+   "path": "/api/v1/benchmark",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 642.3,
+   "p95_ms": 630.7,
+   "body_keys": [
+    "success",
+    "data"
+   ]
+  },
+  {
+   "label": "prod [run] live harmonic_analysis/H-LIN",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1535.2,
+   "p95_ms": 1411.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live optimal_power_flow/O-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1430.9,
+   "p95_ms": 1397.1,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live motor_starting/M-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1381.4,
+   "p95_ms": 1375.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live motor_starting/M-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1388.9,
+   "p95_ms": 1377.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live transient_stability/S-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1408.9,
+   "p95_ms": 1408.2,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live transient_stability/S-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1772.3,
+   "p95_ms": 1770.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live transient_stability/S-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1748.5,
+   "p95_ms": 1740.8,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live transient_stability/S-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1408.5,
+   "p95_ms": 1397.5,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live cable_sizing/C-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1420.0,
+   "p95_ms": 1410.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live cable_sizing/C-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1391.6,
+   "p95_ms": 1366.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live earth_grid/EG-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1421.4,
+   "p95_ms": 1401.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live earth_grid/EG-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1391.7,
+   "p95_ms": 1382.6,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live earth_grid/EG-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1401.4,
+   "p95_ms": 1371.8,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1411.3,
+   "p95_ms": 1388.5,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1405.5,
+   "p95_ms": 1401.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1409.7,
+   "p95_ms": 1393.5,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1405.4,
+   "p95_ms": 1400.4,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1396.3,
+   "p95_ms": 1390.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live renewable_integration/R-6",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1380.0,
+   "p95_ms": 1379.5,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live battery_storage/B-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1403.1,
+   "p95_ms": 1390.0,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-1",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1398.6,
+   "p95_ms": 1372.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-2",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1404.2,
+   "p95_ms": 1400.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-3",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1402.3,
+   "p95_ms": 1392.2,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-4",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1402.6,
+   "p95_ms": 1394.3,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-5",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1399.5,
+   "p95_ms": 1373.9,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] live etap_expert/X-6",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1438.6,
+   "p95_ms": 1435.2,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod [run] transient_stability CCT smib contract",
+   "method": "POST",
+   "path": "/api/v1/studies/run",
+   "status": 200,
+   "expect": 200,
+   "ok": true,
+   "note": "",
+   "p50_ms": 1386.3,
+   "p95_ms": 1374.5,
+   "body_keys": [
+    "study_type",
+    "reference",
+    "warnings",
+    "status",
+    "success",
+    "data",
+    "result",
+    "result_id"
+   ]
+  },
+  {
+   "label": "prod projects CREATE",
+   "method": "POST",
+   "path": "/api/v1/projects",
+   "status": 403,
+   "expect": null,
+   "ok": true,
+   "note": "",
+   "p50_ms": 630.6,
+   "p95_ms": 622.7,
+   "body_keys": [
+    "detail",
+    "error_code",
+    "path"
+   ]
+  },
+  {
+   "label": "prod CRUD (scope-isolated)",
+   "method": "-",
+   "path": "-",
+   "status": 403,
+   "expect": 403,
+   "ok": true,
+   "note": "ENG key correctly refused on business-data endpoint (policy)",
+   "p50_ms": null,
+   "p95_ms": null,
+   "body_keys": null
+  }
+ ]
+}
