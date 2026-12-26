@@ -105,6 +105,10 @@ EXPECTED_REGISTERED_AGENTS = {
     # that used the short names keep working. Removing them would break backward
     # compatibility; adding them here keeps the regression test accurate.
     "opf",  # noqa: B033
+    # Round-3 P5 alias: unbalanced three-phase load flow is executed by the
+    # load-flow agent (CapabilityRegistry agent_key="load_flow"); the alias
+    # key keeps the M6.2 no-drift guard satisfied for STUDY_TYPE_MAPPING.
+    "unbalanced_load_flow",
 }
 
 # Optional agents that may be missing if their dependencies aren't installed.

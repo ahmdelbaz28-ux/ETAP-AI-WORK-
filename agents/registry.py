@@ -9,11 +9,11 @@ M4.2 — Single Source of Truth for agent keys
 This module declares the canonical agent-key namespace:
 
 * ``CANONICAL_AGENT_KEYS`` — 27 canonical keys (the authoritative namespace).
-* ``AGENT_KEY_ALIASES``    — 3 backward-compat aliases → canonical target.
+* ``AGENT_KEY_ALIASES``    — 4 backward-compat aliases → canonical target.
 * ``validate_agent_keys()`` — fail-fast validator used at startup and in CI.
 
-Live fact at ``852007b03``: ``create_agent_registry()`` returns **30** keys
-(27 canonical + 3 aliases). The previous docstring claim of "24" and the
+Live fact: ``create_agent_registry()`` returns **31** keys
+(27 canonical + 4 aliases; 30 at ``852007b03``). The previous docstring claim of "24" and the
 ``agents/__init__.py`` claim of "15" were both stale and are corrected here.
 """
 
@@ -94,6 +94,9 @@ AGENT_KEY_ALIASES: Mapping[str, str] = {
     "harmonic": "harmonic_analysis",
     "opf": "optimal_power_flow",
     "protection": "protection_coordination",
+    # Round-3 P5: unbalanced three-phase load flow is executed by the
+    # load-flow agent (NATIVE executor per CapabilityRegistry agent_key).
+    "unbalanced_load_flow": "load_flow",
 }
 
 # Projection fidelity verification against canonical CapabilityRegistry
@@ -1643,6 +1646,8 @@ class ReportGenerationAgent(BaseAgent):
 
 STUDY_TYPE_MAPPING: dict[str, str] = {
     "load_flow": "load_flow",
+    # Round-3 P5: alias of the load-flow agent (CapabilityRegistry agent_key
+    # "load_flow"); the alias key keeps the M6.2 no-drift guard happy.
     "unbalanced_load_flow": "unbalanced_load_flow",
     "short_circuit": "short_circuit",
     "harmonic_analysis": "harmonic_analysis",
@@ -1710,6 +1715,7 @@ def create_agent_registry(orchestrator_instance: Any = None) -> dict[str, BaseAg
     agents["harmonic"] = agents["harmonic_analysis"]
     agents["opf"] = agents["optimal_power_flow"]
     agents["protection"] = agents["protection_coordination"]
+    agents["unbalanced_load_flow"] = agents["load_flow"]
 
     # Standalone specialist agents
     for _agent_key, _module_name, _cls_name in (
