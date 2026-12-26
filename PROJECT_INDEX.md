@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-26T17:40:32.932986+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-26T17:46:13.849233+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -6542,10 +6542,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
 | python-module | 41 |
-| ui-page | 63 |
 | api-route | 117 |
+| ui-page | 63 |
+| ui-component | 323 |
 | **TOTAL** | **544** |
 
 ---
@@ -6560,7 +6560,7 @@ Provides
 | `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6585,7 +6585,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7308,12 +7308,12 @@ Provides
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
 | `pyproject.toml` | 11.8 KB | `0a18388f3462` |
-| `requirements.txt` | 11.6 KB | `142b1bf119e1` |
-| `requirements-prod.txt` | 3.2 KB | `b4a7a8419ae1` |
+| `requirements.txt` | 11.6 KB | `b8b8f8e3e5ec` |
+| `requirements-prod.txt` | 3.2 KB | `ee87e6c393ba` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
 | `requirements-minimal.txt` | 1.7 KB | `ce2cad55156d` |
-| `requirements-ml.txt` | 1.6 KB | `5616a776f2dc` |
-| `requirements.hf.txt` | 5.8 KB | `0e515d855a1d` |
+| `requirements-ml.txt` | 1.6 KB | `be37617badcb` |
+| `requirements.hf.txt` | 5.8 KB | `ccf9f30f29c0` |
 | `.github/workflows/security.yml` | 15.7 KB | `2598bb96e5ff` |
 | `.github/workflows/release.yml` | 2.3 KB | `b5f5e424ccd9` |
 | `scripts/docker_deploy.sh` | 6.2 KB | `2cdc0572a33f` |
