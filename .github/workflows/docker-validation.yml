@@ -285,10 +285,9 @@ jobs:
           ENVIRONMENT: testing
           ALLOW_SQLITE_IN_PROD: 'true'
           DATABASE_URL: sqlite+aiosqlite:////tmp/data/etap_runtime_probe.db
-          ENGINEERING_SERVICE_API_KEY: ci-runtime-probe-not-a-real-secret
-          HF_API_KEY: ci-runtime-probe-not-a-real-secret
-          # JWT_SECRET_KEY is generated fresh inside the run script below —
-          # the fail-closed JWT guard refuses committed sample values.
+          # ENGINEERING_SERVICE_API_KEY and HF_API_KEY are generated fresh in
+          # the run script below — the fail-closed guard in api/dependencies.py
+          # refuses committed sample values. JWT_SECRET_KEY likewise.
           ENCRYPTION_KEY: ci-runtime-probe-encryption-key-not-production
           SESSION_SECRET: ci-runtime-probe-session-secret-not-production
           FERNET_ENCRYPTION_KEY: ci-runtime-probe-fernet-key-not-production
@@ -311,6 +310,8 @@ jobs:
           # Fresh per-run signing key — committed sample values are refused
           # by the fail-closed JWT guard in api/dependencies.py.
           export JWT_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          export ENGINEERING_SERVICE_API_KEY="ci-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+          export HF_API_KEY="$ENGINEERING_SERVICE_API_KEY"
 
           docker rm -f "$CONTAINER" 2>/dev/null || true
 
