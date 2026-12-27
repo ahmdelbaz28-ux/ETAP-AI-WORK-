@@ -316,6 +316,30 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
 
+      - name: Set public-signup role Space variable (first-user onboarding config)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          role = os.environ.get("ETAP_PUBLIC_SIGNUP_ROLE", "engineer")
+          repo = "ahmdelbaz28/AhmedETAP-Platform"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          try:
+              api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+              print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} set on {repo}")
+          except Exception as first_err:
+              try:
+                  api.delete_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE")
+                  api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+                  print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
+              except Exception as second_err:
+                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
+          PY
+
   deploy-vercel:
     needs: [guard, validate-secrets, build-ui]
     runs-on: ubuntu-latest
