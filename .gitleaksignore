@@ -750,3 +750,4 @@ f6d5ecc692c6ea1a9ee69f247fc055c568475fe5:CHANGES.md:github-fine-grained-pat:145
 6d1d123afb5ec54755681ace9c45dd508f6f4ef5:QUICKSTART.md:curl-auth-header:234
 6d1d123afb5ec54755681ace9c45dd508f6f4ef5:backend/services/revit_service.py:generic-api-key:2416
 df77b084475f3a5dccadd52835e32540ed55bfd5:.github/workflows/integration-tests.yml:curl-auth-header:234
+b2bb1d9e5c0a54226d8bff11873e60c2ac30ee22:api/security_audit.py:generic-api-key:233
