@@ -81,3 +81,18 @@ def test_earth_grid_and_stability_input_errors_are_422():
     ):
         out = sh._format_canonical_study_response("earth_grid", _CanonicalRes(msg))
         assert out["_status"] == 422
+
+
+def test_cable_short_circuit_inadequate_is_422_not_500():
+    """A completed catalog scan whose verdict is 'cable inadequate' is an
+    actionable client constraint, not a platform failure."""
+    msg = "Short-circuit rating inadequate: utilization ratio 6.23"
+    out = sh._format_canonical_study_response("cable_sizing", _CanonicalRes(msg))
+    assert out["_status"] == 422, f"expected 422, got {out.get('_status')}"
+    assert "6.23" in out.get("error", "")
+
+
+def test_no_suitable_cable_is_422_not_500():
+    msg = "No suitable cable found meeting all criteria"
+    out = sh._format_canonical_study_response("cable_sizing", _CanonicalRes(msg))
+    assert out["_status"] == 422, f"expected 422, got {out.get('_status')}"

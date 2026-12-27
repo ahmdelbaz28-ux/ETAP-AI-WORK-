@@ -1087,6 +1087,12 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         or "missing mandatory" in err_lower
         or "must be provided" in err_lower
         or "requires explicit engineering parameters" in err_lower
+        # Cable sizing: the catalog scan completed but no candidate satisfies
+        # the requested fault duty / ampacity — an actionable client-side
+        # engineering constraint (adjust cross-section, clearing time, or
+        # load), never a platform defect.
+        or "short-circuit rating inadequate" in err_lower
+        or "no suitable cable found" in err_lower
     ) and not _SENSITIVE_PATTERNS.search(err_msg)
 
     if is_client_validation_error:
