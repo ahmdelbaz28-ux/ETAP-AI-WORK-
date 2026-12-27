@@ -1077,6 +1077,16 @@ def _format_canonical_study_response(study_type: str, canonical_res: Any) -> dic
         or "requires system components" in err_lower
         or "unit normalization failed" in err_lower
         or "invalid study request" in err_lower
+        # 2026-12-27 (launch audit R15): agent/native INSUFFICIENT_ENGINEERING_INPUT
+        # and "Missing required ..." input errors are client-caused request
+        # problems (missing mandatory engineering parameters). They must be an
+        # honest 422 with the actionable message — never a 500 that reads like
+        # a platform defect. Fail-closed life-safety guards raise these by design.
+        or "insufficient_engineering_input" in err_lower
+        or "missing required" in err_lower
+        or "missing mandatory" in err_lower
+        or "must be provided" in err_lower
+        or "requires explicit engineering parameters" in err_lower
     ) and not _SENSITIVE_PATTERNS.search(err_msg)
 
     if is_client_validation_error:
