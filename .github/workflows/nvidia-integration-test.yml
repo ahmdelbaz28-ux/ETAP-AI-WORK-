@@ -113,15 +113,16 @@ jobs:
           echo "╔══════════════════════════════════════════════════════════════╗"
           echo "║  Test 3: TypeScript Provider Configuration                  ║"
           echo "╚══════════════════════════════════════════════════════════════╝"
-          # 3a — 'nvidia' must be in BUILTIN_PROVIDERS
-          if grep -E "BUILTIN_PROVIDERS\s*=\s*\[" src/core/config.ts | grep -q "'nvidia'"; then
+          # 3a — 'nvidia' must be in BUILTIN_PROVIDERS (multiline-safe:
+          # the array spans multiple lines, so grep the whole array block)
+          if sed -n '/BUILTIN_PROVIDERS\s*=\s*\[/,/\] as const;/p' src/core/config.ts | grep -q "'nvidia'"; then
             echo "  ✅ PASS — 'nvidia' is in BUILTIN_PROVIDERS"
           else
             echo "  ❌ FAIL — 'nvidia' not in BUILTIN_PROVIDERS"
             exit 1
           fi
-          # 3b — 'clovie' must NOT be in BUILTIN_PROVIDERS
-          if grep -E "BUILTIN_PROVIDERS\s*=\s*\[" src/core/config.ts | grep -q "'clovie'"; then
+          # 3b — 'clovie' must NOT be in BUILTIN_PROVIDERS (multiline-safe)
+          if sed -n '/BUILTIN_PROVIDERS\s*=\s*\[/,/\] as const;/p' src/core/config.ts | grep -q "'clovie'"; then
             echo "  ❌ FAIL — 'clovie' should have been removed from BUILTIN_PROVIDERS"
             exit 1
           else
@@ -134,11 +135,17 @@ jobs:
             echo "  ❌ FAIL — NVIDIA base URL missing"
             exit 1
           fi
-          # 3d — Default model meta/llama-3.1-8b-instruct
-          if grep -E "nvidia:\s*'meta/llama-3.1-8b-instruct'" src/core/config.ts; then
-            echo "  ✅ PASS — Default model 'meta/llama-3.1-8b-instruct' configured"
+          # 3d — Builtin nvidia model must match the single decision point
+          # (config/llm-provider-policy.json default_model). A hardcoded model
+          # name here drifts from the policy and trips the M4.5 consistency
+          # gate, so verify equality instead of a literal llama string.
+          POLICY_MODEL=$(python3 -c "import json;d=json.load(open('config/llm-provider-policy.json'));print([p['default_model'] for p in d['providers'] if p.get('id')=='nvidia' or p.get('name')=='nvidia' or str(p.get('default_model','')).startswith('nvidia/')][0])")
+          TS_MODEL=$(sed -n '/BUILTIN_MODELS/,/^});/p' src/core/config.ts | grep -E "nvidia:\s*'[^']+'" | sed -E "s/.*nvidia:\s*'([^']+)'.*/\1/" | head -1)
+          echo "  policy model: $POLICY_MODEL | config.ts model: $TS_MODEL"
+          if [ -n "$POLICY_MODEL" ] && [ "$TS_MODEL" = "$POLICY_MODEL" ]; then
+            echo "  ✅ PASS — Builtin nvidia model matches llm-provider-policy default"
           else
-            echo "  ❌ FAIL — Default model missing"
+            echo "  ❌ FAIL — config.ts nvidia model ($TS_MODEL) != policy default_model ($POLICY_MODEL)"
             exit 1
           fi
           # 3e — CLOVIE_MIMO_MODELS must NOT exist
