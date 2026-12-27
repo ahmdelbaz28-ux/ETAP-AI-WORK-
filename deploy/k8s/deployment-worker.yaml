@@ -32,6 +32,11 @@ spec:
         seccomp.security.alpha.kubernetes.io/pod: "runtime/default"
     spec:
       serviceAccountName: etap-sa  # NOSONAR - kubernetes:S6865
+      # SECURITY (audit 2026-12, F-601a2e9d4c): nothing in this workload calls
+      # the Kubernetes API — do not mount the etap-sa token into the pod,
+      # where it would be readable by the container runtime and any code it
+      # executes.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

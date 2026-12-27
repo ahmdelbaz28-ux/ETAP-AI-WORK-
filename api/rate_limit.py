@@ -117,12 +117,16 @@ logger.info(
 # Proxy-Aware Client IP Extraction (Spoofing Invariant)
 # ---------------------------------------------------------------------------
 def get_client_ip(request: Request) -> str:
-    """Extract client IP address, honoring X-Forwarded-For only if trusted hops > 0.
+    """Extract client IP address via the canonical trusted-proxy-aware resolver.
 
-    Spoofing Invariant:
-    If TRUSTED_PROXY_HOPS is 0 (default), X-Forwarded-For is completely ignored
-    to prevent client-controlled header spoofing attacks. If TRUSTED_PROXY_HOPS = N,
-    the client IP is taken as the N-th IP from the right side of the header.
+    Spoofing Invariant (F-5eb14bb3d4):
+    X-Forwarded-For is honored ONLY when the immediate peer is a trusted proxy
+    (``TRUSTED_PROXY_HOPS`` > 0 or the peer matches ``TRUSTED_PROXIES``).
+    The chain is then walked from the right (rightmost-untrusted-hop). When
+    the chain is shorter than the configured trusted hops, the resolver falls
+    back to ``request.client.host`` — never to the client-controlled
+    leftmost entry. With ``TRUSTED_PROXY_HOPS`` = 0 (default) the header is
+    ignored completely.
 
     Args:
         request: The incoming Starlette/FastAPI request.
@@ -130,23 +134,14 @@ def get_client_ip(request: Request) -> str:
     Returns:
         The resolved client IP string.
     """
-    trusted_hops_raw = os.environ.get("TRUSTED_PROXY_HOPS", "0")
-    try:
-        trusted_hops = int(trusted_hops_raw)
-    except ValueError:
-        trusted_hops = 0
+    from api.client_ip import resolve_client_ip
 
-    if trusted_hops > 0:
-        xff = request.headers.get("x-forwarded-for", "")
-        if xff:
-            parts = [p.strip() for p in xff.split(",") if p.strip()]
-            if len(parts) >= trusted_hops:
-                return parts[-trusted_hops]
-            return parts[0] if parts else "127.0.0.1"
-
-    if request.client and request.client.host:
-        return request.client.host
-    return "127.0.0.1"
+    resolved = resolve_client_ip(request)
+    if resolved in ("", "unknown"):
+        # Preserve the historical local-loopback fallback for key extraction
+        # when neither the socket peer nor a trusted header is available.
+        return "127.0.0.1"
+    return resolved
 
 
 def get_remote_address_proxy_aware(request: Request) -> str:

@@ -132,19 +132,67 @@ export function errorResponse(status: number, message: string, traceId: string, 
   return jsonResponse(status, { error: true, status, message: safeMessage, traceId, timestamp: new Date().toISOString() }, extraHeaders);
 }
 
+export type BodySizeCheckResult =
+  | { ok: true; request: Request }
+  | { ok: false; response: Response };
+
+function _bodyTooLarge(): Response {
+  return errorResponse(413, `Request body exceeds maximum size of ${CONFIG.MAX_BODY_SIZE} bytes`, crypto.randomUUID());
+}
+
 /**
  * Hardening: reject oversized request bodies with HTTP 413.
- * Returns null if the request is acceptable, or a 413 Response otherwise.
+ *
+ * F-b9f276cb1a: the Content-Length header is client-controlled and absent on
+ * chunked bodies, so trusting it alone bypasses the cap. The actual body is
+ * therefore enforced while streaming: at most CONFIG.MAX_BODY_SIZE bytes are
+ * read (one extra byte tips the 413) and the stream is cancelled — the body
+ * is never fully buffered beyond the cap. Because a Request body stream can
+ * only be consumed once, an accepted body is rebuilt into a new Request so
+ * downstream handlers can still read it.
  */
-export async function checkBodySize(request: Request): Promise<Response | null> {
+export async function checkBodySize(request: Request): Promise<BodySizeCheckResult> {
   const contentLength = request.headers.get('content-length');
   if (contentLength) {
     const n = parseInt(contentLength, 10);
     if (!Number.isNaN(n) && n > CONFIG.MAX_BODY_SIZE) {
-      return errorResponse(413, `Request body exceeds maximum size of ${CONFIG.MAX_BODY_SIZE} bytes`, crypto.randomUUID());
+      return { ok: false, response: _bodyTooLarge() };
     }
   }
-  return null;
+
+  if (!request.body) return { ok: true, request }; // no body to measure
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let overflow = false;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > CONFIG.MAX_BODY_SIZE) {
+      overflow = true;
+      break;
+    }
+    chunks.push(value);
+  }
+
+  if (overflow) {
+    try { await reader.cancel('request-body-too-large'); } catch { /* already closed */ }
+    return { ok: false, response: _bodyTooLarge() };
+  }
+
+  let checked = request;
+  if (chunks.length > 0) {
+    const body = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    checked = new Request(request, { body });
+  }
+  return { ok: true, request: checked };
 }
 
 export function getIdempotencyKey(request: Request): string | null {

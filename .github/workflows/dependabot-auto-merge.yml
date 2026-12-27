@@ -3,6 +3,23 @@ name: Auto-merge Dependabot PRs
 # M-9 FIX: Auto-merge is now restricted to DEV dependencies only.
 # Safety-critical production packages (fastapi, cryptography, etc.) require
 # manual review because any API change could break power system engineering calculations.
+#
+# SECURITY (audit 2026-12, F-c5c7ab846d) — ALLOWLIST semantics, fail-closed.
+# The header above promises DEV-ONLY auto-merge, but the original
+# implementation was a production-package BLOCKLIST: any unlisted production
+# dependency (openai, neo4j, langfuse, psycopg2-binary, pyyaml, aiosqlite, …)
+# bumped in a non-root manifest auto-merged with zero human review, and
+# grouped-PR titles bypassed the package extraction entirely. The logic is
+# inverted here: auto-merge is enabled ONLY when
+#   1. the PR touches ONLY dev-only manifests (requirements-dev.txt, or a
+#      package.json where the bumped package is a devDependency),
+#   2. the bumped package is explicitly allowlisted (pip) or verified as a
+#      devDependency in the changed manifest (npm),
+#   3. the title parses to a single package and is not a grouped/batch bump,
+#   4. the bump is not a major version change.
+# Production manifests (requirements.txt / requirements-prod.txt), files under
+# deploy/, Dockerfiles, k8s manifests, lockfile-only changes, and anything
+# unparseable all fall through to MANUAL REVIEW.
 
 on:
   pull_request:
@@ -36,85 +53,122 @@ jobs:
             const title = pr.title || '';
             const headRef = pr.head.ref || '';
 
-            // M-9: Critical packages that MUST NOT be auto-merged.
-            // These are production runtime dependencies where API changes
-            // could break safety-critical power system engineering calculations.
-            const CRITICAL_PACKAGES = [
-              // Web framework & ASGI
-              'fastapi', 'starlette', 'uvicorn', 'gunicorn',
-              // Crypto & auth
-              'cryptography', 'pyjwt', 'passlib', 'bcrypt',
-              // Data & serialization
-              'pydantic', 'pydantic-settings', 'sqlalchemy', 'alembic',
-              // Networking
-              'aiohttp', 'requests', 'httpx', 'websockets', 'asyncpg',
-              // Math & science (used in power system engineering calculations)
-              'numpy', 'scipy', 'shapely',
-              // File parsing (attack surface)
-              'python-multipart', 'pillow', 'lxml',
-              // Messaging & tasks
-              'redis', 'celery', 'kombu',
-              // AI/ML (used in workflow)
-              'langgraph', 'langgraph-checkpoint-sqlite',
-              // Frontend (production runtime)
-              'react', 'react-dom', 'react-router-dom', 'vite',
-              'typescript', '@vitejs/plugin-react',
-            ];
+            // ── F-c5c7ab846d: ALLOWLIST semantics (fail-closed). See header. ──
 
-            // Extract package name from Dependabot PR title or branch
-            // Title format: "Bump <package> from X to Y" or "chore(deps): bump <package>"
-            // Branch format: "dependabot/npm_and_yarn/ui/<package>-<version>"
-            //                "dependabot/pip/<package>-<version>"
+            // 0. Grouped/batch PRs NEVER auto-merge: the title does not identify
+            //    a single package and one batch can mix dev and prod deps.
+            const isBatchTitle = /\bgroup\b|\bdirectories\b|\bupdates\b/i.test(title);
+
+            // 1. Extract the bumped package name from title or branch.
+            //    Title: "Bump <pkg> from X to Y" (incl. scoped @org/pkg).
+            //    Branch: dependabot/<eco>[/<dir>]/<pkg>-<version>
             let packageName = '';
             const titleMatch = title.match(/bump\s+([^\s]+)/i);
             if (titleMatch) {
-              packageName = titleMatch[1].replace(/[^a-zA-Z0-9@/_-]/g, '');
+              packageName = titleMatch[1].replace(/[^a-zA-Z0-9@/._-]/g, '');
             }
             if (!packageName) {
-              const branchMatch = headRef.match(/dependabot\/[^/]+\/(?:ui\/)?([^/-]+)/);
+              const branchMatch = headRef.match(/dependabot\/[^/]+\/(?:ui\/)?(.+?)-(\d[\w.]*)$/);
               if (branchMatch) packageName = branchMatch[1];
             }
-
-            // SECURITY (audit 2026-12 HIGH — Dependabot auto-merge bypass):
-            // grouped batch PRs are titled "Bump the pip group across N
-            // directories with N updates" — the old parser extracted "the"
-            // as the package name, which matched nothing in the critical
-            // blacklist, so a batch carrying PRODUCTION dependencies was
-            // merged with zero human review. Fail closed:
-            //   * batch/group titles never auto-merge;
-            //   * unparseable package names never auto-merge;
-            //   * production manifests (requirements*.txt at repo root) never
-            //     auto-merge even when the package is not blacklisted.
-            const isBatchTitle = /\bgroup\b|\bdirectories\b|\bupdates\b/i.test(title);
             const isUnparseable = !packageName || /^(the|and|a|an|this|these|to)$/i.test(packageName);
-            const headRefLower = headRef.toLowerCase();
-            const isProductionManifest = /requirements(-prod|-ml)?\.txt/.test(headRefLower) && !/requirements-dev\.txt/.test(headRefLower);
 
-            const pkgLower = packageName.toLowerCase();
-            const isCritical = CRITICAL_PACKAGES.some(p =>
-              pkgLower === p || pkgLower === p.replace('/', '-') || pkgLower.endsWith('/' + p)
-            );
+            // 2. Explicit dev-dependency allowlist for pip (requirements-dev.txt
+            //    packages). Anything not listed requires human review.
+            const PIP_DEV_ALLOWLIST = new Set([
+              'pytest', 'pytest-asyncio', 'pytest-cov', 'pytest-timeout',
+              'pytest-xdist', 'pytest-split', 'respx', 'hypothesis',
+              'factory-boy', 'faker', 'coverage',
+              'ruff', 'mypy', 'black', 'isort', 'pre-commit',
+              'types-requests', 'types-pyyaml',
+            ]);
+
+            // 3. Enumerate changed files — allowlisting the MANIFEST is what
+            //    makes this fail-closed for unlisted production deps.
+            let changedFiles = [];
+            try {
+              changedFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                per_page: 100,
+              }).map(f => f.filename);
+            } catch (e) {
+              console.log(`Could not list PR files: ${e.message}`);
+            }
+
+            const LOCKFILE_RE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json|uv\.lock|poetry\.lock|Pipfile\.lock|requirements\.lock)$/;
+            const pipDevFiles  = changedFiles.filter(fn => /(^|\/)requirements-dev\.txt$/.test(fn));
+            const npmManifests = changedFiles.filter(fn => /(^|\/)package\.json$/.test(fn));
+            const lockFiles    = changedFiles.filter(fn => LOCKFILE_RE.test(fn));
+            // Anything else — production manifests, Dockerfile, deploy/**, k8s
+            // manifests, .github/**, source files — blocks auto-merge.
+            const otherFiles   = changedFiles.filter(fn =>
+              !lockFiles.includes(fn) && !pipDevFiles.includes(fn) && !npmManifests.includes(fn));
+
+            // 4. For npm manifests, verify the bumped package is a devDependency
+            //    (and NOT a production dependency) of the changed package.json.
+            //    Any read/parse failure fails closed.
+            let npmDevVerified = false;
+            if (npmManifests.length > 0 && packageName) {
+              npmDevVerified = true;
+              for (const fn of npmManifests) {
+                try {
+                  const { data } = await github.rest.repos.getContent({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    path: fn,
+                    ref: pr.head.sha,
+                  });
+                  const manifest = JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
+                  const prodDeps = manifest.dependencies || {};
+                  const devDeps  = manifest.devDependencies || {};
+                  const inDev  = Object.prototype.hasOwnProperty.call(devDeps, packageName);
+                  const inProd = Object.prototype.hasOwnProperty.call(prodDeps, packageName);
+                  if (!inDev || inProd) {
+                    npmDevVerified = false;
+                    break;
+                  }
+                } catch (e) {
+                  console.log(`Could not verify devDependencies in ${fn}: ${e.message}`);
+                  npmDevVerified = false;
+                  break;
+                }
+              }
+            }
 
             const isMajor = title.match(/from\s+(\d+)\.[^\s]+\s+to\s+(\d+)\./i);
             const isMajorBump = isMajor && parseInt(isMajor[1], 10) < parseInt(isMajor[2], 10);
 
+            const pipDevAllowed = packageName && PIP_DEV_ALLOWLIST.has(packageName.toLowerCase());
+
+            const reasons = [];
+            if (isBatchTitle) reasons.push('grouped/batch PR title');
+            if (isUnparseable) reasons.push('unparseable package name');
+            if (isMajorBump) reasons.push('major version bump');
+            if (changedFiles.length === 0) reasons.push('could not enumerate changed files');
+            if (otherFiles.length > 0) reasons.push(`non-dev-only file(s) changed: ${otherFiles.join(', ')}`);
+            if (pipDevFiles.length > 0 && !pipDevAllowed) reasons.push(`pip package "${packageName}" is not in the dev allowlist`);
+            if (npmManifests.length > 0 && !npmDevVerified) reasons.push(`npm package "${packageName}" not verified as a devDependency`);
+            if (pipDevFiles.length === 0 && npmManifests.length === 0) reasons.push('no dev-only manifest changed');
+
+            const safe = reasons.length === 0;
+
             console.log(`PR title: ${title}`);
             console.log(`Package: ${packageName}`);
-            console.log(`Is critical: ${isCritical}`);
-            console.log(`Is major bump: ${isMajorBump}`);
-            console.log(`Is batch title: ${isBatchTitle}`);
-            console.log(`Is unparseable package: ${isUnparseable}`);
-            console.log(`Is production manifest: ${isProductionManifest}`);
+            console.log(`Changed files: ${changedFiles.join(', ') || '<none>'}`);
+            console.log(`Dev manifests: pip=[${pipDevFiles.join(',')}] npm=[${npmManifests.join(',')}] lockfiles-only=[${lockFiles.join(',')}]`);
+            console.log(`Blocking reasons: ${reasons.join('; ') || '<none>'}`);
 
             core.setOutput('package', packageName);
-            core.setOutput('is_critical', (isCritical || isBatchTitle || isUnparseable || isProductionManifest).toString());
+            core.setOutput('safe', safe.toString());
+            core.setOutput('is_critical', (!safe).toString());
+            core.setOutput('block_reasons', reasons.join('; '));
 
-            if (isCritical || isMajorBump || isBatchTitle || isUnparseable || isProductionManifest) {
-              console.log(`::warning::Auto-merge SKIPPED (critical=${isCritical}, major=${isMajorBump}, batch=${isBatchTitle}, unparseable=${isUnparseable}, prod_manifest=${isProductionManifest}) for "${packageName}". Manual review required.`);
-              core.setOutput('safe', 'false');
+            if (!safe) {
+              console.log(`::warning::Auto-merge SKIPPED for "${packageName || '<unparseable>'}" — manual review required (${reasons.join('; ')})`);
             } else {
-              console.log(`Dev dependency "${packageName}" is safe for auto-merge.`);
-              core.setOutput('safe', 'true');
+              console.log(`Dev dependency "${packageName}" is allowlisted for auto-merge.`);
             }
 
       - name: Wait for status checks
@@ -168,9 +222,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Skip auto-merge (critical dep)
+      - name: Skip auto-merge (requires human review)
         if: steps.check-safe.outputs.is_critical == 'true'
         run: |
-          echo "::notice::Auto-merge skipped for critical package: ${{ steps.check-safe.outputs.package }}"
-          echo "This PR requires manual review because it touches a safety-critical dependency."
-          echo "Reviewer must verify power system engineering calculations still produce correct results."
+          echo "::notice::Auto-merge skipped for: ${{ steps.check-safe.outputs.package || '<unparseable>' }}"
+          echo "Reasons: ${{ steps.check-safe.outputs.block_reasons }}"
+          echo "Per the dev-only auto-merge policy (F-c5c7ab846d, allowlist semantics):"
+          echo "anything that is not an explicitly allowlisted dev dependency in a"
+          echo "dev-only manifest requires manual review before merging."

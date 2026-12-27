@@ -26,7 +26,7 @@ UTC = timezone.utc
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.approvals import (
@@ -473,9 +473,18 @@ async def resolve_gis_edit(
 
     await expire_stale_actions(db)
 
-    result = await db.execute(select(PendingAction).where(PendingAction.id == action_id))
+    # F-96e402c08d: row lock serialises concurrent resolves of the same action.
+    result = await db.execute(
+        select(PendingAction).where(PendingAction.id == action_id).with_for_update()
+    )
     action = result.scalar_one_or_none()
     if action is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_MSG_GIS_ACTION_NOT_FOUND)
+
+    # F-c22a300332 (trust-boundary): resolve must ONLY execute actions this
+    # router proposed. A generic-approvals PendingAction with tool != 'gis_edit'
+    # carries arbitrary, unvalidated args and must never be dispatched here.
+    if action.tool != "gis_edit":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_MSG_GIS_ACTION_NOT_FOUND)
 
     # 2. Multi-tenant isolation
@@ -537,6 +546,25 @@ async def resolve_gis_edit(
         }
 
     # 5. Approved -> Dispatch execution & verify by readback
+    # F-96e402c08d: atomic consume (conditional UPDATE pending→executing with
+    # a rowcount guard) so two concurrent admins cannot double-execute the
+    # same edit batch.
+    consume_res = await db.execute(
+        update(PendingAction)
+        .where(PendingAction.id == action.id, PendingAction.status == "pending")
+        .values(status="executing")
+    )
+    if consume_res.rowcount != 1:
+        await db.rollback()
+        return {
+            "success": False,
+            "error": {
+                "code": "ALREADY_RESOLVED",
+                "status": "consumed",
+                "message": "Action was already consumed by another worker.",
+            },
+        }
+
     action.status = "executing"
     record_approval_event(
         APPROVAL_EVENT_APPROVED,
@@ -552,6 +580,50 @@ async def resolve_gis_edit(
     adds = args.get("adds")
     updates = args.get("updates")
     deletes = args.get("deletes")
+
+    # F-c22a300332 / X-e8da822127: the stored args were validated at propose
+    # time only — configuration may have tightened between propose and resolve.
+    # Re-run the feature-flag gate, the service allowlist, and the pre-flight
+    # geometry/mass-delete validation on the STORED args before execution.
+    if not is_feature_enabled("gis_write", default=False) or not is_feature_enabled(
+        "arcgis_provider", default=False
+    ):
+        action.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "FEATURE_DISABLED",
+                "message": "GIS write capability is disabled by system feature flags ('gis_write', 'arcgis_provider').",
+            },
+        )
+
+    _check_allowlist(service_url)
+
+    max_features = int(os.getenv("GIS_MAX_FEATURES_PER_EDIT", "100"))
+    total_count = len(adds or []) + len(updates or []) + len(deletes or [])
+    if total_count == 0:
+        action.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "EMPTY_PAYLOAD",
+                "message": "At least one add, update, or delete feature must be specified.",
+            },
+        )
+    if total_count > max_features:
+        action.status = "failed"
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "LIMIT_EXCEEDED",
+                "message": f"Total features ({total_count}) exceeds maximum allowed ({max_features}).",
+            },
+        )
+
+    _preflight_validate_features(adds, updates, deletes)
 
     provider = ArcGISOnlineProvider()
     try:

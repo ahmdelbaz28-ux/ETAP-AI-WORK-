@@ -1,4 +1,25 @@
-auth_enabled: false
+# ─────────────────────────────────────────────────────────────────────────────
+# Loki configuration — ETAP Platform
+#
+# SECURITY (audit 2026-12, F-e3d1f026ea):
+#   * auth_enabled is TRUE (was false). With auth enabled Loki runs in
+#     multi-tenant mode: every read/write request MUST carry tenant
+#     identification (an X-Scope-OrgID header or HTTP basic-auth
+#     tenant credentials) and requests without one are rejected — an
+#     unauthenticated peer can no longer read, forge, or purge all logs.
+#     Loki ships NO internal user database, so front it with an
+#     authenticating proxy (nginx basic-auth / OAuth2) or issue one tenant
+#     ID per producer, e.g.:
+#       promtail: clients[].headers["X-Scope-OrgID"] = "etap-platform"
+#       Prometheus remote_write/loki sources likewise. See
+#       https://grafana.com/docs/loki/latest/operations/authentication/
+#   * max_streams_per_user is bounded (was 0 = unlimited) — an unbounded
+#     stream count lets a single noisy tenant exhaust the ingester.
+#   * Do NOT expose Loki's ports on networks shared with tenant workloads;
+#     keep it on the observability segment only.
+# ─────────────────────────────────────────────────────────────────────────────
+
+auth_enabled: true
 
 server:
   http_listen_port: 3100
@@ -28,7 +49,10 @@ schema_config:
 limits_config:
   reject_old_samples: true
   reject_old_samples_max_age: 168h
-  max_streams_per_user: 0
+  # SECURITY (F-e3d1f026ea): finite stream bound (was 0 = unlimited).
+  # Sane starting bound for the ETAP producer set; raise deliberately after
+  # capacity review, never back to 0.
+  max_streams_per_user: 100
   max_line_size: 256k
   max_entries_limit_per_query: 5000
 

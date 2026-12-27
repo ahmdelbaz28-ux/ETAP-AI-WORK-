@@ -8,7 +8,8 @@ Provides:
 - UserRole many-to-many association
 - Permission-based access control dependency
 - CRUD endpoints for roles and permissions
-- Audit logging for all RBAC changes
+- Audit logging for all RBAC changes (best-effort, tamper-evident
+  security audit chain — see _record_rbac_audit_event)
 
 Exposes endpoints under the ``/api/v1/auth`` prefix:
 * ``GET    /roles``              — List all roles (admin only)
@@ -23,6 +24,7 @@ Exposes endpoints under the ``/api/v1/auth`` prefix:
 """
 
 import functools
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -56,6 +58,36 @@ from api.dependencies import (
 
 _SET_NULL_ACTION = "SET NULL"
 _TENANTS_ID_REF = "tenants.id"
+
+_logger = logging.getLogger("etap.rbac")
+
+
+def _record_rbac_audit_event(
+    event_type: str,
+    actor: Optional[CurrentUser],
+    **details: Any,
+) -> None:
+    """Emit a structured audit record for an RBAC mutation (F-1ff475db42).
+
+    Best-effort, fail-open: writes to the process-wide tamper-evident
+    ``SecurityAuditLogger`` chain (the shared singleton from
+    ``api/dual_control.py``) and to the structured ``etap.rbac`` logger.
+    Audit failures never break the RBAC mutation itself.
+    """
+    payload: dict[str, Any] = {k: v for k, v in details.items() if v is not None}
+    if actor is not None:
+        payload.setdefault("actor_user_id", str(actor.user_id))
+        if actor.tenant_id:
+            payload.setdefault("actor_tenant_id", str(actor.tenant_id))
+    _logger.info("rbac_audit event=%s %s", event_type, payload)
+    try:  # audit must never break the mutation
+        from api.dual_control import _get_security_audit_logger
+
+        chain = _get_security_audit_logger()
+        if chain is not None:
+            chain.log_event(event_type, **payload)
+    except Exception as exc:  # noqa: BLE001
+        _logger.debug("rbac_audit_dispatch_failed event=%s err=%s", event_type, exc)
 
 # ---------------------------------------------------------------------------
 # SQLAlchemy ORM models
@@ -493,6 +525,9 @@ async def create_role(
         await _sync_role_permissions(db, role, body.permission_ids)
 
     await db.refresh(role)
+    _record_rbac_audit_event(
+        "RBAC_ROLE_CREATED", user, role_id=str(role.id), role_name=body.name
+    )
     return await _build_role_response(db, role)
 
 
@@ -509,7 +544,9 @@ async def update_role(
 ) -> Any:
     """Update a role's name, description, and/or permissions."""
     role = await _get_role_by_id(db, role_id)
-    if user.tenant_id and role.tenant_id and role.tenant_id != user.tenant_id:
+    # F-cf081f6749: fail CLOSED — a tenant-scoped admin must never modify a
+    # NULL-tenant (platform-global) role, nor another tenant's role.
+    if user.tenant_id and (role.tenant_id is None or role.tenant_id != user.tenant_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Role '{role_id}' not found",
@@ -544,6 +581,12 @@ async def update_role(
         await _sync_role_permissions(db, role, body.permission_ids)
 
     await db.refresh(role)
+    _record_rbac_audit_event(
+        "RBAC_ROLE_UPDATED",
+        user,
+        role_id=str(role.id),
+        permission_count=(len(body.permission_ids) if body.permission_ids is not None else None),
+    )
     return await _build_role_response(db, role)
 
 
@@ -559,7 +602,9 @@ async def delete_role(
 ) -> dict[str, str]:
     """Delete a role. System roles cannot be deleted."""
     role = await _get_role_by_id(db, role_id)
-    if user.tenant_id and role.tenant_id and role.tenant_id != user.tenant_id:
+    # F-cf081f6749: fail CLOSED — a tenant-scoped admin must never delete a
+    # NULL-tenant (platform-global) role, nor another tenant's role.
+    if user.tenant_id and (role.tenant_id is None or role.tenant_id != user.tenant_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Role '{role_id}' not found",
@@ -579,6 +624,8 @@ async def delete_role(
 
     await db.delete(role)
     await db.flush()
+
+    _record_rbac_audit_event("RBAC_ROLE_DELETED", user, role_id=str(role_id))
 
     return {"message": f"Role '{role.name}' has been deleted"}
 
@@ -674,6 +721,13 @@ async def create_permission(
     db.add(permission)
     await db.flush()
     await db.refresh(permission)
+    _record_rbac_audit_event(
+        "RBAC_PERMISSION_CREATED",
+        user,
+        permission_id=str(permission.id),
+        resource=body.resource,
+        action=body.action,
+    )
 
     return PermissionResponse(
         id=str(permission.id),
@@ -706,6 +760,14 @@ async def get_user_roles(
     user_result = await db.execute(select(User).where(User.id == user_id))
     db_user = user_result.scalar_one_or_none()
     if db_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=MSG_USER_NOT_FOUND,
+        )
+    # F-659037e1fb: apply the same target-user tenant check as
+    # assign_user_roles — a tenant-scoped caller must not read the role
+    # assignments of users in other tenants.
+    if user.tenant_id and db_user.tenant_id and db_user.tenant_id != user.tenant_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=MSG_USER_NOT_FOUND,
@@ -756,9 +818,17 @@ async def assign_user_roles(
             detail=MSG_USER_NOT_FOUND,
         )
 
-    # Verify all roles exist
+    # Verify all roles exist and are within the caller's tenant scope.
+    # F-cf081f6749: fail CLOSED — a tenant-scoped admin cannot assign
+    # NULL-tenant (platform-global) roles or other tenants' roles, matching
+    # the update_role/delete_role tenant guard.
     for role_id in body.role_ids:
-        await _get_role_by_id(db, role_id)
+        role = await _get_role_by_id(db, role_id)
+        if user.tenant_id and (role.tenant_id is None or role.tenant_id != user.tenant_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Role not found: {role_id}",
+            )
 
     # Remove existing role assignments
     await db.execute(UserRole.__table__.delete().where(UserRole.user_id == user_id))
@@ -775,6 +845,13 @@ async def assign_user_roles(
         db.add(user_role)
 
     await db.flush()
+
+    _record_rbac_audit_event(
+        "RBAC_USER_ROLES_ASSIGNED",
+        user,
+        target_user_id=str(user_id),
+        role_ids=[str(r) for r in body.role_ids],
+    )
 
     # Return updated roles
     return await get_user_roles(user_id, db, user)
@@ -802,6 +879,14 @@ async def remove_user_role(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=MSG_USER_NOT_FOUND,
         )
+    # F-659037e1fb: apply the same target-user tenant check as
+    # assign_user_roles — a tenant-scoped caller must not revoke the role
+    # assignments of users in other tenants.
+    if user.tenant_id and db_user.tenant_id and db_user.tenant_id != user.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=MSG_USER_NOT_FOUND,
+        )
 
     # Verify role exists
     await _get_role_by_id(db, role_id)
@@ -820,4 +905,12 @@ async def remove_user_role(
         )
 
     await db.flush()
+
+    _record_rbac_audit_event(
+        "RBAC_USER_ROLE_REMOVED",
+        user,
+        target_user_id=str(user_id),
+        role_id=str(role_id),
+    )
+
     return {"message": "Role removed from user successfully"}

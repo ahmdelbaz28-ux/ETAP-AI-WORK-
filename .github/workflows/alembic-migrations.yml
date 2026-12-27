@@ -17,6 +17,34 @@ permissions:
   contents: read  # Least privilege — only read repo contents
 
 jobs:
+  # ── Release-gate guard (F-e42d6a18ad) ─────────────────────────────────────
+  # Every other production path (cd.yml, terraform-apply.yml) is gated on the
+  # canonical 'release-gate/authoritative' commit status posted by the
+  # Release Gate. deploy-migrations previously ran alembic upgrade head
+  # against production Supabase from ANY push to main with no such check and
+  # no GitHub environment — an uneven deploy control. Same contract applies:
+  # refuse to run migrations unless the commit carries an authoritative,
+  # successful release-gate status, and require manual environment approval.
+  release-gate:
+    name: Verify Release Gate authorization
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    steps:
+      - name: Verify authoritative release-gate/authoritative commit status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${{ github.sha }}"
+          RG_STATUS=$(gh api "repos/${{ github.repository }}/commits/$SHA/status" \
+            --jq '.statuses[] | select(.context == "release-gate/authoritative") | .state' 2>/dev/null | head -n1 || echo "")
+          if [ "$RG_STATUS" != "success" ]; then
+            echo "::error::Commit $SHA has no authoritative 'release-gate/authoritative' status = success (found: '$RG_STATUS'). Refusing to run production migrations."
+            exit 1
+          fi
+          echo "Authoritative Release Gate status verified for $SHA."
+
   test-migrations:
     name: Test Migrations
     runs-on: ubuntu-latest
@@ -74,9 +102,13 @@ jobs:
 
   deploy-migrations:
     name: Deploy Migrations to Production
-    needs: test-migrations
+    needs: [test-migrations, release-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # SECURITY (F-e42d6a18ad): production gate. `environment: production`
+    # matches cd.yml / terraform-apply.yml so branch protection + any
+    # required reviewers configured on the GitHub environment apply here too.
+    environment: production
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     
     steps:

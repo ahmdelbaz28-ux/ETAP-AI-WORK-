@@ -32,6 +32,7 @@ from api.database import get_db
 from api.dependencies import (
     CurrentUser,
     get_api_key,
+    get_current_user_from_header,
     get_optional_current_user_from_header,
     require_role,
 )
@@ -78,6 +79,42 @@ _PROMPT_INJECTION_PATTERNS: list[tuple[str, str]] = [
 
 _MAX_USER_INPUT_LENGTH = 4000
 _SAFE_ID_REGEX = r"[^A-Za-z0-9_.-]"
+
+# F-124d032810 (path-traversal-write): CUA screenshot/log writes must stay
+# inside operator-configured audit roots. The default matches the long-standing
+# CUA default (/tmp/cua_audit); operators may extend via CUA_AUDIT_ROOTS.
+def _validate_audit_dir(audit_dir: str | None) -> str | None:
+    """Constrain audit_dir to the allowlisted audit root(s); reject traversal."""
+    if not audit_dir or not str(audit_dir).strip():
+        return None
+    import pathlib
+
+    raw_roots = os.getenv("CUA_AUDIT_ROOTS", "/tmp/cua_audit")
+    roots: list[Any] = []
+    for raw in raw_roots.split(","):
+        raw = raw.strip()
+        if raw:
+            try:
+                roots.append(pathlib.Path(raw).expanduser().resolve())
+            except Exception:
+                continue
+    try:
+        candidate = pathlib.Path(str(audit_dir)).expanduser().resolve()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "AUDIT_DIR_NOT_ALLOWED", "message": f"Invalid audit_dir: {exc}"},
+        ) from exc
+    for root in roots:
+        if candidate == root or root in candidate.parents:
+            return str(candidate)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "code": "AUDIT_DIR_NOT_ALLOWED",
+            "message": "audit_dir must stay within the configured audit roots (CUA_AUDIT_ROOTS).",
+        },
+    )
 
 
 def _sanitize_agent_input(text: str) -> str:
@@ -177,13 +214,36 @@ class AgentMetaResponse(BaseModel):
 def _get_agent_model_provider(request: Request) -> tuple[str, str]:
     """Return model and provider names.
 
-    Protects internal AI stack details from anonymous catalog visitors (P2-2),
-    while preserving detailed engine specifications for authenticated requests.
+    Protects internal AI stack details from anonymous catalog visitors (P2-2).
+    F-3a2f7f519e: the gate previously authenticated on mere header PRESENCE —
+    any non-empty Authorization/X-API-Key value exposed the internal stack.
+    Detailed model/provider metadata is now returned ONLY after an actual
+    credential check: a valid JWT Bearer token (validated through the same
+    verifier used by the auth dependencies) or a valid platform API key
+    (constant-time compare against the configured key).
     """
-    auth = request.headers.get("authorization", "").strip()
-    key = request.headers.get("x-api-key", "").strip()
-    if auth or key:
-        return "gpt-5.5", "openai"
+    import hmac
+
+    from api.dependencies import _extract_bearer_token, _validate_jwt_access_token_sync
+
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        try:
+            token = _extract_bearer_token(auth_header)
+            if token:
+                payload = _validate_jwt_access_token_sync(token, require_sub=False)
+                if payload and str(payload.get("sub", "") or "").strip():
+                    return "gpt-5.5", "openai"
+        except Exception:
+            pass  # invalid/expired/revoked/malformed token → fall through to masked
+
+    presented_key = (request.headers.get("x-api-key") or "").strip()
+    if presented_key:
+        for env_name in ("ENGINEERING_SERVICE_API_KEY", "HF_API_KEY"):
+            expected_key = os.getenv(env_name, "").strip()
+            if expected_key and hmac.compare_digest(presented_key, expected_key):
+                return "gpt-5.5", "openai"
+
     return "cloud-standard", "platform"
 
 
@@ -725,6 +785,7 @@ async def etap_gui_execute(
     _: str = Depends(
         get_api_key
     ),  # NOSONAR Annotated[T, Depends(...)] migration will be done in API refactoring sprint
+    user: CurrentUser = Depends(get_current_user_from_header),
     db: AsyncSession = Depends(get_db),
 ):
     """Execute the REAL CUA Loop — captures screenshots, analyzes them via
@@ -754,6 +815,34 @@ async def etap_gui_execute(
       - DISPLAY or WAYLAND_DISPLAY — X11/Wayland session (Linux desktop)
     """
     trace_id = getattr(request.state, "trace_id", "unknown")
+
+    # F-c0205e84e7: the CUA objective drives real GUI/browser actions — it
+    # MUST pass through the same V-49 prompt-injection sanitizer as the milder
+    # chat endpoints.
+    try:
+        safe_objective = _sanitize_agent_input(payload.question)
+    except ValueError:
+        # Generic sanitized detail — never reflect raw exception text into the
+        # JSON response (phase5 gap-fix contract: no str(exc) in JSONResponse).
+        return JSONResponse(
+            status_code=400,
+            content={
+                "success": False,
+                "errors": [
+                    "Input rejected by validation: text must be non-empty, within the "
+                    "length limit, and must not resemble a prompt injection attempt."
+                ],
+                "trace_id": trace_id,
+            },
+        )
+
+    # F-124d032810: audit_dir is a caller-supplied filesystem path used for
+    # screenshot/log writes — constrain it to the allowlisted audit root(s).
+    try:
+        safe_audit_dir = _validate_audit_dir(payload.audit_dir)
+    except HTTPException:
+        raise
+
     try:
         from agents.etap_gui_agent import ETAPGUIAgent
         from compat import to_thread
@@ -761,13 +850,17 @@ async def etap_gui_execute(
         agent = ETAPGUIAgent()
 
         session_id = payload.session_id or f"cua_{trace_id}"
-        tenant_id = payload.tenant_id
+        # F-abbc56a38e (authorization-bypass, user-controlled key): tenant
+        # identity for approval binding comes from the AUTHENTICATED
+        # principal only — the body's optional tenant_id is untrusted and is
+        # no longer consulted.
+        tenant_id = str(getattr(user, "tenant_id", "") or "")
 
         # Check if pre-approved via approval_id (M5.1 / R-6)
         pre_approved_action: Any | None = None
         if payload.approval_id:
             try:
-                from sqlalchemy import select
+                from sqlalchemy import select, update
 
                 from api.approvals import PendingAction, _utc_now
 
@@ -778,12 +871,50 @@ async def etap_gui_execute(
                 res = await db.execute(stmt)
                 action_row = res.scalar_one_or_none()
                 if action_row and action_row.expires_at > _utc_now():
+                    # F-abbc56a38e: tenant-scoped approvals require EXACT
+                    # equality with the server-derived tenant; an approval
+                    # scoped to a tenant must not be usable when the caller's
+                    # identity does not match, and unscoped rows stay bound to
+                    # their maker's tenant when one was stamped.
                     if (
                         not action_row.tenant_id
-                        or not tenant_id
                         or action_row.tenant_id == tenant_id
                     ):
-                        pre_approved_action = action_row
+                        # X-d88cb72e31 (approval-replay): consume the approval
+                        # atomically on first use (approved → executing) so a
+                        # replayed approval_id cannot authorize another run.
+                        consume_res = await db.execute(
+                            update(PendingAction)
+                            .where(
+                                PendingAction.id == action_row.id,
+                                PendingAction.status == "approved",
+                            )
+                            .values(status="executing")
+                        )
+                        if consume_res.rowcount == 1:
+                            await db.commit()
+                            try:
+                                from api.dual_control import record_approval_event
+
+                                record_approval_event(
+                                    "APPROVAL_CONSUMED",
+                                    action_row.id,
+                                    user.user_id,
+                                    {
+                                        "tool": action_row.tool,
+                                        "endpoint": "/api/v1/agents/etap-gui/execute",
+                                        "session_id": session_id,
+                                    },
+                                )
+                            except Exception:
+                                logger.debug("approval consumption audit failed", exc_info=True)
+                            pre_approved_action = action_row
+                        else:
+                            await db.rollback()
+                            logger.info(
+                                "Pre-approved CUA action replay blocked: %s",
+                                payload.approval_id,
+                            )
             except Exception as e:
                 logger.debug("Approval DB check exception: %s", e)
 
@@ -852,11 +983,11 @@ async def etap_gui_execute(
         # Run in thread to avoid Playwright Sync API + asyncio conflict
         result = await to_thread(
             agent.execute_cua_loop,
-            question=payload.question,
+            question=safe_objective,
             max_steps=payload.max_steps,
             require_confirmation=payload.require_confirmation,
             on_confirmation_request=_cua_confirmation_callback,
-            audit_dir=payload.audit_dir,
+            audit_dir=safe_audit_dir,
             start_url=payload.start_url,
             tenant_id=tenant_id,
             allowed_tools=payload.allowed_tools,

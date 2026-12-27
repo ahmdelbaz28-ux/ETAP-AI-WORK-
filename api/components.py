@@ -57,6 +57,34 @@ from integrations.etap_component_importer import etap_importer
 logger = logging.getLogger(__name__)
 _MSG_ADMIN_ROLE_REQUIRED = "Admin role required"
 
+# F-8919aec0d0: bounded bulk imports — cap the upload size and the number of
+# components a single import request may create (mirrors the 10 MiB cap in
+# api/equipment.py import_equipment).
+_MAX_IMPORT_UPLOAD_BYTES: int = 10 * 1024 * 1024  # 10 MiB
+_MAX_IMPORT_ITEMS: int = 2000  # max components per import request
+
+
+async def _read_bounded_upload(file: UploadFile) -> bytes:
+    """Read an upload in chunks, rejecting files above ``_MAX_IMPORT_UPLOAD_BYTES`` (413).
+
+    Never materialises more than the cap in memory, and does not rely on a
+    Content-Length header (chunked uploads bypass body-size middleware).
+    """
+    chunks: list[bytes] = []
+    total_read = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > _MAX_IMPORT_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="File exceeds maximum limit of 10 MB",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
 # ---------------------------------------------------------------------------
 # SQLAlchemy ORM model
 # ---------------------------------------------------------------------------
@@ -438,6 +466,19 @@ async def verify_component(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_MSG_ADMIN_ROLE_REQUIRED)
 
     comp = await _get_component_by_id(db, id)
+    # F-4bf4c1c44d: tenant scoping — mirror list_pending_components: a
+    # tenant-scoped admin may only review their own tenant's submissions
+    # (404 to avoid cross-tenant existence disclosure).
+    if (
+        comp.tenant_id
+        and user.tenant_id
+        and comp.tenant_id != user.tenant_id
+        and not getattr(user, "is_platform_admin", False)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Component not found: {id}",
+        )
     comp.is_verified = True
     comp.review_status = "approved"
     comp.reviewed_by = user.user_id
@@ -469,6 +510,19 @@ async def reject_component(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_MSG_ADMIN_ROLE_REQUIRED)
 
     comp = await _get_component_by_id(db, id)
+    # F-4bf4c1c44d: tenant scoping — mirror list_pending_components: a
+    # tenant-scoped admin may only review their own tenant's submissions
+    # (404 to avoid cross-tenant existence disclosure).
+    if (
+        comp.tenant_id
+        and user.tenant_id
+        and comp.tenant_id != user.tenant_id
+        and not getattr(user, "is_platform_admin", False)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Component not found: {id}",
+        )
     comp.is_verified = False
     comp.review_status = "rejected"
     comp.review_notes = payload.reason
@@ -501,7 +555,7 @@ async def import_etap_components(
             status_code=status.HTTP_403_FORBIDDEN, detail="Engineer or admin role required"
         )
 
-    content = await file.read()
+    content = await _read_bounded_upload(file)
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
@@ -510,6 +564,18 @@ async def import_etap_components(
     except ValueError as e:
         logger.warning("Failed to parse ETAP XML content: %s", e)
         raise HTTPException(status_code=400, detail="Invalid ETAP XML format") from e
+
+    # F-8919aec0d0: cap the number of components a single import may create.
+    if len(extracted) > _MAX_IMPORT_ITEMS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Import contains too many components (limit: {_MAX_IMPORT_ITEMS})",
+        )
+
+    # F-9a678ee10d: maker-checker — only the admin approval role may import
+    # components as already verified/approved; self-authored imports from
+    # engineers enter the normal pending review queue (same as /contribute).
+    is_admin = user.role == "admin"
 
     created_components: List[Component] = []
     for item in extracted:
@@ -524,11 +590,11 @@ async def import_etap_components(
             specs=item.get("specs"),
             standards=item.get("standards"),
             tags=item.get("tags"),
-            is_verified=True,
+            is_verified=is_admin,
             source=item.get("source", "etap-import"),
             contributor_id=user.user_id,
             tenant_id=user.tenant_id,
-            review_status="approved",
+            review_status="approved" if is_admin else "pending",
         )
         db.add(comp)
         created_components.append(comp)
@@ -561,7 +627,7 @@ async def import_json_components(
             status_code=status.HTTP_403_FORBIDDEN, detail="Engineer or admin role required"
         )
 
-    content = await file.read()
+    content = await _read_bounded_upload(file)
     try:
         data = json.loads(content.decode("utf-8"))
     except Exception as e:
@@ -570,6 +636,19 @@ async def import_json_components(
     items = data if isinstance(data, list) else data.get("components", [])
     if not isinstance(items, list):
         raise HTTPException(status_code=400, detail="Expected JSON array of components")
+
+    # F-8919aec0d0: cap the number of components a single import may create.
+    if len(items) > _MAX_IMPORT_ITEMS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Import contains too many components (limit: {_MAX_IMPORT_ITEMS})",
+        )
+
+    # F-9a678ee10d: maker-checker — is_verified is NOT client-controlled;
+    # only the admin approval role may import verified/approved components.
+    # Engineer imports enter the normal pending review queue (same as
+    # /contribute and the .etp XML import path).
+    is_admin = user.role == "admin"
 
     created: List[Component] = []
     for item in items:
@@ -585,11 +664,11 @@ async def import_json_components(
             specs=item.get("specs"),
             standards=item.get("standards", []),
             tags=item.get("tags", []),
-            is_verified=item.get("is_verified", False),
+            is_verified=is_admin,
             source=item.get("source", "user"),
             contributor_id=user.user_id,
             tenant_id=user.tenant_id,
-            review_status="approved" if user.role == "admin" else "pending",
+            review_status="approved" if is_admin else "pending",
         )
         db.add(comp)
         created.append(comp)

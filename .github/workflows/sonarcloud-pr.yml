@@ -132,6 +132,11 @@ jobs:
           # Signing key generated fresh per run (fail-closed JWT guard refuses
           # committed sample values) — exported by the generate step above.
           ENCRYPTION_KEY: test-encryption-key-for-ci-not-prod-use-32-bytes-min
+        # The coverage set below feeds the Sonar new-code period. It includes
+        # the security-remediation regression suites (audit 2026-12): sandbox
+        # hardening, session-ownership binding, PE-stamp HMAC, artifact
+        # tenant isolation, credential security and the agent registry
+        # contract — their fail-closed paths must be MEASURED, not just green.
         run: |
           pytest \
             -q \
@@ -173,10 +178,6 @@ jobs:
             tests/test_audit_phase2_fixes.py \
             tests/test_hf_space_fail_closed.py \
             tests/test_structural_anti_bypass_regressions.py \
-            # Security-remediation regression suites (audit 2026-12) — they
-            # exercise the new fail-closed code paths: sandbox hardening,
-            # session-ownership binding, PE-stamp HMAC, artifact tenant
-            # isolation, credential security and the agent registry contract.
             tests/test_sandbox_hardening_unit.py \
             tests/test_sandbox_frame_escape.py \
             tests/test_auth_credential_security.py \

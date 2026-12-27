@@ -844,8 +844,49 @@ class FeatureFlagPatch(BaseModel):
 
 
 # ─── Auth dependency ─────────────────────────────────────────────────────
+# F-1edc928de1: the previous ``_require_permission`` stub ignored its
+# resource/action arguments and returned ``get_api_key``, so the read
+# endpoints at the bottom of this module had NO RBAC while writes demanded
+# admin. The enforced permission model is now explicit:
+#   - the platform service API key (service principal, used by the ops
+#     feature-flag row sync) may read flag metadata;
+#   - a JWT user with a read-privileged role
+#     (admin / auditor / safety_officer) may read flag metadata;
+#   - any other authenticated principal is rejected with 403.
+# Mutations remain gated by ``_require_admin()`` (admin role only).
+_FEATURE_FLAG_READ_ROLES = frozenset({"admin", "auditor", "safety_officer"})
+
+
 def _require_permission(resource: str, action: str):
-    return get_api_key
+    """Return a dependency enforcing a real feature-flag read permission."""
+
+    async def _check_feature_flag_read(
+        request: Request,
+        _api_key: str = Depends(get_api_key),
+    ) -> None:
+        auth_header = request.headers.get("authorization") or ""
+        if auth_header.lower().startswith("bearer "):
+            from api.dependencies import _validate_jwt_access_token_sync
+
+            try:
+                payload = _validate_jwt_access_token_sync(auth_header[7:].strip())
+            except Exception:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid token",
+                )
+            role = str(payload.get("role") or "").strip()
+            if role not in _FEATURE_FLAG_READ_ROLES:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Missing required permission: {resource}:{action}",
+                )
+            return
+        # API-key / auth-disabled callers act as the platform service
+        # principal (trusted for read-only flag metadata only).
+        return
+
+    return _check_feature_flag_read
 
 
 async def _verify_admin(  # NOSONAR python:S7503 async required for FastAPI dependency resolution

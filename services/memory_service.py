@@ -456,12 +456,21 @@ class AIMemoryService:
             logger.exception("Failed to save fact to Qdrant vector memory: %s", exc)
             return False
 
-    def query_vector_memory(self, question: str, index_name: str = "ai_memory_index") -> str:
+    def query_vector_memory(
+        self, question: str, index_name: str = "ai_memory_index", tenant_id: str | None = None
+    ) -> str:
         """Search the Qdrant Vector store to retrieve relevant facts and formulate an answer.
 
         ARCHITECTURE AUDIT FIX (F-02): Refuses to serve RAG results when
         using DeterministicFallbackEmbeddings, which produces semantically
         meaningless vectors.
+
+        F-9eaaedea86 (cross-tenant data leak): retrieval is tenant-scoped —
+        a Qdrant filter restricts results to points whose metadata.tenant_id
+        matches the caller's tenant (mirroring the M4.1 save-side design).
+        Callers without a tenant scope are restricted to points saved without
+        one (metadata.tenant_id == ""); they can never read another tenant's
+        records.
         """
         if not self._initialized_qdrant and not self.initialize_qdrant():
             return "AI Memory Service is not connected to Qdrant."
@@ -482,12 +491,41 @@ class AIMemoryService:
             if not self._qdrant_client.collection_exists(collection_name=index_name):
                 return "Vector memory collection does not exist."
 
+            # F-9eaaedea86: tenant filter (fail-closed — unscoped callers only see
+            # points saved without a tenant; never other tenants' points).
+            effective_tenant = str(tenant_id or "").strip()
+            if not effective_tenant:
+                logger.warning(
+                    "Vector memory query without tenant scope — restricting to unscoped "
+                    "points only (fail-closed tenant filter)."
+                )
+            vector_filter = None
+            if qdrant_models is not None:
+                vector_filter = qdrant_models.Filter(
+                    must=[
+                        qdrant_models.FieldCondition(
+                            key="metadata.tenant_id",
+                            match=qdrant_models.MatchValue(value=effective_tenant),
+                        )
+                    ]
+                )
+            else:
+                # qdrant_models unavailable — langchain-qdrant accepts dict filters too.
+                vector_filter = {
+                    "must": [
+                        {
+                            "key": "metadata.tenant_id",
+                            "match": {"value": effective_tenant},
+                        }
+                    ]
+                }
+
             vector_db = QdrantVectorStore(
                 client=self._qdrant_client,
                 collection_name=index_name,
                 embedding=embeddings,
             )
-            retriever = vector_db.as_retriever()
+            retriever = vector_db.as_retriever(search_kwargs={"filter": vector_filter})
             # NOTE: get_relevant_documents is deprecated in LangChain >= 0.3;
             # invoke() is the replacement. Keep get_relevant_documents for
             # backward compat with older installed versions.

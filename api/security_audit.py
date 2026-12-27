@@ -32,6 +32,7 @@ _REFACTORED_SERVICE_FILENAME = "refactored_service.py"  # NOSONAR
 import asyncio
 import contextlib
 import json
+import logging
 import os
 import re
 import sys
@@ -42,6 +43,8 @@ from typing import Any
 import aiofiles  # async file I/O for S7493 compliance
 
 from compat import StrEnum
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -218,6 +221,55 @@ _SAFE_CONTEXT_PATTERNS = [
 
 
 # ---------------------------------------------------------------------------
+# Fixture self-test (F-28a8d4123f): the auditor's value depends entirely on
+# these patterns actually matching known-bad lines. A corrupted alternation
+# or a decorator regex/group mismatch used to produce silent no-ops and a
+# false-assurance grade. run_pattern_self_test() asserts canonical fixtures;
+# SecurityAuditor.run() logs a loud warning when it fails.
+# ---------------------------------------------------------------------------
+
+_SECRET_PATTERN_FIXTURES: tuple[str, ...] = (
+    # Known-bad source lines each _SECRET_PATTERNS entry must match.
+    'API_KEY = "abcdefghijklmnop1234"',
+    'SECRET_KEY = "abcdefghijklmnopqrstuvwxyz"',
+    'password = "hunter2hunter2"',
+    'AUTH_TOKEN = "abcdefghijklmnopqrst"',
+    'jwt_signing_key = "abcdefghijklmnop"',
+    'DATABASE_URL = "postgresql://user:pass@host/db"',
+    'REDIS_URL = "redis://:s3cr3tpass@host:6379/0"',
+)
+
+_DECORATOR_FIXTURES: tuple[str, ...] = (
+    '@app.get("/api/v1/health")',
+    "@app.post('/api/v1/studies/run')",
+    '@app.put("/api/v1/settings/keys")',
+    '@app.delete("/api/v1/templates/1")',
+    '@app.patch("/api/v1/feature-flags/flag")',
+)
+
+
+def run_pattern_self_test() -> list[str]:
+    """Verify the audit regexes still match canonical fixture lines.
+
+    Returns a list of human-readable failures (empty when all patterns work).
+    Cheap, deterministic, and executed on every audit run so a corrupted
+    pattern can never silently disable a check again.
+    """
+    failures: list[str] = []
+
+    for fixture in _SECRET_PATTERN_FIXTURES:
+        if not any(re.search(p, fixture, re.IGNORECASE) for p, _d, _s in _SECRET_PATTERNS):
+            failures.append(f"secret pattern failed to match fixture: {fixture}")
+
+    for fixture in _DECORATOR_FIXTURES:
+        m = re.match(r'@app\.(get|post|put|delete|patch|head)\s*\(["\']([^"\']+)', fixture)
+        if m is None or not m.group(1) or not m.group(2):
+            failures.append(f"decorator regex failed on fixture: {fixture}")
+
+    return failures
+
+
+# ---------------------------------------------------------------------------
 # Insecure dependency patterns
 # ---------------------------------------------------------------------------
 
@@ -303,6 +355,19 @@ class SecurityAuditor:
         """
         self._findings = []
         self._finding_counter = 0
+
+        # SECURITY (F-28a8d4123f): assert the audit patterns still match their
+        # canonical fixtures BEFORE trusting the results — a corrupted regex
+        # used to silently disable whole checks (false-assurance grade A).
+        pattern_failures = run_pattern_self_test()
+        if pattern_failures:
+            logger.error(
+                "security_audit pattern self-test FAILED (%d). Results are "
+                "NOT trustworthy — repair _SECRET_PATTERNS / the decorator "
+                "regex. Failures: %s",
+                len(pattern_failures),
+                "; ".join(pattern_failures),
+            )
 
         # Run all audit checks
         await self._check_missing_auth()
@@ -426,8 +491,12 @@ class SecurityAuditor:
 
             for i, line in enumerate(lines, 1):
                 # Detect endpoint decorator
+                # SECURITY (F-28a8d4123f): the method AND the path must both be
+                # captured — the code below reads group(1)=method and
+                # group(2)=path; a single capture group raised IndexError and
+                # silently killed the whole missing-auth check.
                 decorator_match = re.match(
-                    r'@app\.(?:get|post|put|delete|patch|head)\s*\(["\']([^"\']+)',
+                    r'@app\.(get|post|put|delete|patch|head)\s*\(["\']([^"\']+)',
                     line.strip(),
                 )
                 if decorator_match:

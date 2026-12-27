@@ -42,7 +42,16 @@ def _get_redis():
 
                 _REDIS_CLIENT = redis.Redis.from_url(redis_url, decode_responses=True)
                 _REDIS_CLIENT.ping()
-                logger.info("Task ownership connected to Redis at %s", redis_url)
+                # F-cc90200eaf (secrets-in-logs): REDIS_URL may embed
+                # credentials (redis://:password@host:port). Log only the
+                # scheme + host[:port] — never the raw URL.
+                from urllib.parse import urlparse
+
+                parsed = urlparse(redis_url)
+                safe_target = f"{parsed.scheme}://{parsed.hostname or '?'}"
+                if parsed.port:
+                    safe_target += f":{parsed.port}"
+                logger.info("Task ownership connected to Redis at %s", safe_target)
             except Exception as e:
                 logger.warning("Redis unavailable for task ownership; using database store: %s", e)
                 _REDIS_CLIENT = None

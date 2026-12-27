@@ -22,7 +22,13 @@ jobs:
           python-version: '3.12'
 
       - name: Install huggingface_hub
-        run: pip install --quiet huggingface_hub
+        # SECURITY (audit 2026-12, F-37d7b66912): this process handles the
+        # production ENGINEERING_SERVICE_API_KEY plus HF tokens — installing
+        # huggingface_hub from a floating range let any upstream release ship
+        # into it. Pin == (latest stable at fix time) and wheels-only;
+        # upgrade deliberately after review.
+        run: >-
+          pip install --quiet --only-binary :all: huggingface_hub==2.8.0
 
       - name: Push secrets to both Spaces
         env:

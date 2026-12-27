@@ -84,11 +84,16 @@ jobs:
         env:
           PIP_NO_CACHE_DIR: "1"
         run: |
-          python -m pip install --upgrade pip
-          # Prefer the new `daytona` package (v1.x API compatible with CreateSandboxFromImageParams at root);
-          # fall back to `daytona_sdk` (deprecated alias)
-          pip install "daytona>=0.10.0,<2.0.0" || pip install "daytona-sdk>=0.10.0,<2.0.0"
-          pip install PyGithub httpx
+          python -m pip install --upgrade pip==25.0.1
+          # SECURITY (audit 2026-12, F-46bbd9565e): this control-plane process
+          # receives the DAYTONA_API_TOKEN — installing the SDK from floating
+          # ranges (>=,<) meant any upstream release could ship into a
+          # token-bearing process without review. Pin exact == versions
+          # (reviewed at fix time; `daytona==1.0.1` is the latest release the
+          # previous `>=0.10.0,<2.0.0` constraint could resolve to, so runtime
+          # behavior is unchanged). Upgrade deliberately, never implicitly.
+          pip install --only-binary :all: "daytona==1.0.1" || pip install --only-binary :all: "daytona-sdk==0.244.0"
+          pip install --only-binary :all: "PyGithub==2.11.0" "httpx==0.28.1"
 
       - name: Provision Daytona sandbox
         id: sandbox

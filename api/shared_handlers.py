@@ -392,8 +392,10 @@ class SharedContextRetrieveRequest(BaseModel):
     """Request body for AI Context Engine retrieve endpoint."""
 
     query: str
-    top_k: int = 5
-    max_tokens: int = 2000
+    # F-183f969ba2: explicit bounds mirroring FabricQueryRequest.limit —
+    # unbounded top_k/max_tokens let one request exhaust retrieval + compression.
+    top_k: int = Field(5, ge=1, le=50, description="Maximum number of chunks to retrieve")
+    max_tokens: int = Field(2000, ge=1, le=20000, description="Token budget for compression")
 
 
 class SharedImpactAnalysisRequest(BaseModel):
@@ -1587,16 +1589,41 @@ def handle_context_retrieval(
     max_tokens: int = 2000,
     tenant_id: str | None = None,
 ) -> dict[str, Any]:
-    """Retrieve and compress relevant code chunks based on semantic search."""
+    """Retrieve and compress relevant code chunks based on semantic search.
+
+    F-7ba87c329c (fail-closed tenant isolation): when no tenant scope is
+    resolved, this handler MUST NOT proceed unfiltered. It returns an empty,
+    explicitly-flagged result (deny-by-default) instead of querying the index
+    without a tenant ``where`` filter; the HTTP layer additionally rejects
+    unscoped requests in strict production (see api/context_engine.py).
+    """
     try:
         from ai_context_engine.retriever import CHROMA_AVAILABLE, CodeRetriever
+
+        # F-7ba87c329c: never issue an unfiltered (cross-tenant) query.
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant:
+            logger.warning(
+                "Context retrieval denied: missing tenant scope (fail-closed, query not executed)"
+            )
+            return {
+                "success": True,
+                "query": query,
+                "count": 0,
+                "chunks": [],
+                "note": (
+                    "Tenant scope is required for context retrieval — the query was "
+                    "not executed because unscoped (cross-tenant) retrieval is denied "
+                    "fail-closed."
+                ),
+            }
 
         # Determine path to Chroma DB (default to ./index/)
         index_dir = os.environ.get("CODE_CONTEXT_INDEX_DIR", "./index")
 
         retriever = CodeRetriever(index_dir=index_dir)
         compressed = retriever.retrieve_and_compress(
-            query, top_k=top_k, max_tokens=max_tokens, tenant_id=tenant_id
+            query, top_k=top_k, max_tokens=max_tokens, tenant_id=effective_tenant
         )
 
         response: dict[str, Any] = {

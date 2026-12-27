@@ -469,6 +469,46 @@ def _validate_and_build_system(system_input: Any, executor: Any = None) -> Any:
     raise ValueError(f"Cannot build system from type '{type(system_input).__name__}'")
 
 
+async def _verify_project_authority(
+    project_id: str, tenant_id: str
+) -> tuple[bool, str, str]:
+    """X-c672663c0a: verify the payload's target project belongs to the tenant.
+
+    When the referenced project exists as a platform Project row its tenant_id
+    MUST match the executing request's tenant (403-equivalent refusal). A
+    project_id without a platform Project row is a new ETAP-side target with
+    no platform owner to isolate (the external system is gated separately by
+    the tenant allowlist). Database failures fail closed.
+    """
+    try:
+        from sqlalchemy import select
+
+        from api.approvals import _norm_tenant
+        from api.database import async_session
+        from api.projects import Project
+
+        async with async_session() as session:
+            res = await session.execute(select(Project).where(Project.id == project_id))
+            project = res.scalar_one_or_none()
+        if project is None:
+            return True, "", ""
+        if _norm_tenant(getattr(project, "tenant_id", None)) != _norm_tenant(tenant_id):
+            return (
+                False,
+                "CROSS_TENANT_PROJECT",
+                f"Target project '{project_id}' belongs to another tenant; the approved "
+                "action is not bound to the requester's project authority.",
+            )
+        return True, "", ""
+    except Exception as exc:
+        logger.error("Project authority check failed for '%s': %s", project_id, exc)
+        return (
+            False,
+            "PROJECT_AUTHORITY_UNAVAILABLE",
+            "Target project authority could not be verified; execution refused (fail-closed).",
+        )
+
+
 async def _verify_server_approval(
     request: ExecutionRequest, cap: CapabilityDefinition
 ) -> tuple[bool, str, str]:
@@ -694,6 +734,22 @@ async def _verify_server_approval(
             "PAYLOAD_MISMATCH",
             f"Execution payload does not match approved action arguments (hash mismatch for approval '{approval_id}': expected '{stored_hash}', got '{actual_req_hash}')",
         )
+
+    # 8b. Project authority binding (X-c672663c0a): an approved etap-draw /
+    # zenon mutation must be bound to the requester's project authority — the
+    # payload's target project must resolve to a Project owned by the
+    # requester's tenant before the execution chain may drive it.
+    project_ref = ""
+    if isinstance(stored_args, dict):
+        project_ref = str(stored_args.get("project_id") or "").strip()
+    if not project_ref and isinstance(raw_input, dict):
+        project_ref = str(raw_input.get("project_id") or "").strip()
+    if project_ref:
+        proj_ok, proj_code, proj_msg = await _verify_project_authority(
+            project_ref, request.tenant_id
+        )
+        if not proj_ok:
+            return (False, proj_code, proj_msg)
 
     # 9. Atomic guarded transition: approved -> executing
     trans_ok, trans_err, updated_record = await transition_pending_action_to_executing(
@@ -1194,6 +1250,101 @@ class EtapEngineeringExecutor(IEngineeringExecutor):
         )
 
 
+def _sanitize_external_text(value: str, max_len: int) -> str:
+    """F-6c5e821b14: truncate external text and strip control characters.
+
+    External response bodies / exception text must never be reflected into
+    result payloads verbatim (size-bounded, control chars escaped).
+    """
+    try:
+        cleaned = "".join(
+            ch if ch.isprintable() else f"\\u{ord(ch):04x}" for ch in str(value)
+        )
+    except Exception:  # noqa: BLE001
+        cleaned = "<unprintable external text>"
+    if len(cleaned) > max_len:
+        cleaned = cleaned[:max_len] + "…[truncated]"
+    return cleaned
+
+
+def _validate_external_endpoint(endpoint: Any, client_supplied: bool) -> str:
+    """F-6c5e821b14: SSRF gate for external_service endpoints.
+
+    Returns an empty string when the endpoint is acceptable, otherwise a
+    refusal reason. Policy:
+    - https only (scheme allowlist);
+    - literal-IP / localhost / link-local / cloud-metadata targets refused;
+    - client-supplied (metadata) endpoints additionally require an operator
+      host allowlist (EXTERNAL_SERVICE_HOST_ALLOWLIST); in strict production
+      a metadata-supplied endpoint without a configured allowlist is refused;
+    - operator-configured env endpoints bypass the allowlist requirement but
+      still pass scheme + private-range checks.
+    """
+    from urllib.parse import urlparse
+
+    raw = str(endpoint or "").strip()
+    if not raw:
+        return "no endpoint configured"
+    try:
+        parsed = urlparse(raw)
+    except Exception:
+        return "endpoint URL could not be parsed"
+
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("https",):
+        return f"scheme '{scheme or 'none'}' not allowed (https only)"
+
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return "endpoint host missing"
+
+    # Always refuse loopback / link-local / private-range literal IPs and
+    # well-known metadata hostnames.
+    if host in ("localhost", "metadata.google.internal", "instance-data") or host.endswith(
+        (".internal", ".local", ".localhost")
+    ):
+        return f"host '{host}' is not a routable external target"
+    try:
+        import ipaddress
+
+        ip = ipaddress.ip_address(host)
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            return f"host '{host}' resolves to a non-routable address"
+    except ValueError:
+        pass  # hostname (not an IP literal) — allowlist decision below
+
+    if client_supplied:
+        allow_env = os.getenv("EXTERNAL_SERVICE_HOST_ALLOWLIST", "").strip()
+        allowed_hosts = {h.strip().lower() for h in allow_env.split(",") if h.strip()}
+        if not allowed_hosts:
+            try:
+                from api.environment import is_strict_production_environment
+
+                strict_prod = is_strict_production_environment()
+            except Exception:
+                strict_prod = True  # fail closed when the environment is unclear
+            if strict_prod:
+                return (
+                    "metadata-supplied external endpoints require the operator "
+                    "host allowlist (EXTERNAL_SERVICE_HOST_ALLOWLIST) in strict production"
+                )
+            return (
+                "metadata-supplied external endpoints require the operator "
+                "host allowlist (EXTERNAL_SERVICE_HOST_ALLOWLIST)"
+            )
+        if host not in allowed_hosts:
+            return f"host '{host}' is not in the external host allowlist"
+
+    return ""
+
+
 class ExternalServiceExecutor(IEngineeringExecutor):
     """Executes external engineering bridges and remote solver endpoints.
 
@@ -1202,6 +1353,10 @@ class ExternalServiceExecutor(IEngineeringExecutor):
     - Requires configured external endpoint (via request metadata or environment).
     - If no external backend is configured, fails closed truthfully as unavailable.
     - Never invokes local StudyExecutor or relabels local execution as external.
+    - F-6c5e821b14: endpoints are scheme/host validated before any request is
+      issued; client-supplied endpoints additionally require an operator
+      host allowlist (fail-closed in strict production); timeouts are capped
+      and external response bodies are never reflected verbatim into errors.
     """
 
     async def execute(self, request: ExecutionRequest) -> CanonicalExecutionResult:
@@ -1224,7 +1379,12 @@ class ExternalServiceExecutor(IEngineeringExecutor):
             request.metadata.get("timeout_sec")
             or os.getenv("EXTERNAL_SERVICE_TIMEOUT_SEC", "30.0")
         )
+        # F-6c5e821b14 (SSRF): the timeout is caller-influenced via metadata —
+        # cap it so one request cannot pin a worker for minutes.
+        timeout_sec = min(max(timeout_sec, 1.0), 30.0)
 
+        # F-6c5e821b14: fail closed FIRST when no external backend is
+        # configured at all (distinct failure reason from a policy refusal).
         # Fail closed if no external service backend is configured
         if not endpoint:
             logger.warning(
@@ -1260,6 +1420,46 @@ class ExternalServiceExecutor(IEngineeringExecutor):
                 trace_id=request.trace_id,
             )
 
+        # F-6c5e821b14 (SSRF): validate the endpoint before any request is
+        # made. Scheme allowlist (https), host allowlist for metadata-supplied
+        # endpoints (operator-managed via EXTERNAL_SERVICE_HOST_ALLOWLIST),
+        # fail-closed in strict production, and private/loopback/link-local
+        # targets are always refused.
+        endpoint_error = _validate_external_endpoint(
+            endpoint,
+            client_supplied=bool(request.metadata.get("external_endpoint")),
+        )
+        if endpoint_error:
+            logger.warning(
+                "External endpoint refused for %s: %s", request.capability_id, endpoint_error
+            )
+            return CanonicalExecutionResult(
+                execution_id=request.execution_id,
+                request_id=request.request_id,
+                capability_id=request.capability_id,
+                capability_version=cap_version,
+                tenant_id=request.tenant_id,
+                user_id=request.user_id,
+                executor_kind="external_service",
+                provider=provider,
+                solver="external",
+                engine_version="unknown",
+                status="failed",
+                success=False,
+                data={},
+                errors=[f"External endpoint refused: {endpoint_error}"],
+                warnings=[],
+                provenance={
+                    "executor_kind": "external_service",
+                    "provider": provider,
+                    "external_endpoint": None,
+                    "external_execution_id": None,
+                    "status": "refused",
+                    "failure_reason": "EXTERNAL_ENDPOINT_POLICY_REFUSED",
+                },
+                trace_id=request.trace_id,
+            )
+
         # Real external service HTTP bridge execution
         try:
             import httpx
@@ -1289,7 +1489,9 @@ class ExternalServiceExecutor(IEngineeringExecutor):
             try:
                 data = response.json()
             except Exception:
-                data = {"raw_text": response.text}
+                # F-6c5e821b14: never retain/reflect a raw external body at
+                # full size — truncate and strip control characters.
+                data = {"raw_text": _sanitize_external_text(response.text, 512)}
 
             if isinstance(data, dict) and not ext_exec_id:
                 ext_exec_id = data.get("external_execution_id") or data.get("execution_id")
@@ -1305,10 +1507,10 @@ class ExternalServiceExecutor(IEngineeringExecutor):
                 errors.append(f"External service returned HTTP {ext_status_code}")
             if isinstance(data, dict):
                 if data.get("errors"):
-                    errors.extend(str(e) for e in data["errors"])
+                    errors.extend(_sanitize_external_text(str(e), 300) for e in data["errors"])
                 elif data.get("error"):
-                    errors.append(str(data["error"]))
-                warnings = [str(w) for w in data.get("warnings", [])]
+                    errors.append(_sanitize_external_text(str(data["error"]), 300))
+                warnings = [_sanitize_external_text(str(w), 300) for w in data.get("warnings", [])]
             else:
                 warnings = []
 
@@ -1356,14 +1558,14 @@ class ExternalServiceExecutor(IEngineeringExecutor):
                 status="failed",
                 success=False,
                 data={},
-                errors=[f"External service call failed: {exc}"],
+                errors=[f"External service call failed: {_sanitize_external_text(str(exc), 300)}"],
                 warnings=[],
                 provenance={
                     "executor_kind": "external_service",
                     "provider": provider,
                     "external_endpoint": endpoint,
                     "external_execution_id": None,
-                    "failure_reason": str(exc),
+                    "failure_reason": _sanitize_external_text(type(exc).__name__, 64),
                 },
                 trace_id=request.trace_id,
             )
@@ -2489,8 +2691,20 @@ class ExecutionOrchestrator:
                 else:
                     validation_status = "passed"
             except (ImportError, ModuleNotFoundError) as mod_exc:
-                logger.warning("EngineeringAssertionLayer module unavailable (%s); proceeding with raw result", mod_exc)
-                validation_status = "passed"
+                # F-aa6c90461f (fail-open validation): a missing/broken
+                # EngineeringAssertionLayer module used to mark the result
+                # "passed" with zero assertion checks — unvalidated results
+                # were presented as canonical. Fail CLOSED instead: the run
+                # is marked failed and never persisted as validated.
+                logger.error(
+                    "Canonical safety validation unavailable (%s); failing closed", mod_exc
+                )
+                validation_status = "failed"
+                success = False
+                errors.append(
+                    "Canonical safety validation unavailable: the EngineeringAssertionLayer "
+                    "module could not be loaded; the result is NOT validated."
+                )
             except Exception as val_exc:
                 logger.exception("Canonical validation error: %s", val_exc)
                 validation_status = "failed"

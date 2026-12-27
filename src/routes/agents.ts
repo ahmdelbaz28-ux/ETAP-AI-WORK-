@@ -53,6 +53,21 @@ interface ChatPayload {
   resourceId?: string;
 }
 
+/**
+ * F-81fd53e147: Mastra memory (threadId/resourceId) is namespaced under the
+ * authenticated apiKeyId BEFORE proxying, so a caller can only ever address
+ * threads inside its own tenant namespace — client-supplied values are never
+ * forwarded verbatim into the shared memory store.
+ */
+function scopedMemoryId(apiKeyId: string, clientValue: string | undefined): string | undefined {
+  if (!clientValue) return undefined;
+  // Keep the id surface conservative (alnum + _ . : @ -), drop control chars,
+  // cap length. The apiKeyId prefix is the tenancy boundary; the client value
+  // only selects within it.
+  const safe = clientValue.replace(/[^A-Za-z0-9_.:@-]/g, '_').slice(0, 128);
+  return `${apiKeyId}:${safe}`;
+}
+
 /** Build the common audit fields for a chat request. */
 function chatAuditFields(rc: ChatContext, statusCode: number, action: string) {
   return {
@@ -107,13 +122,32 @@ async function getIdempotentReplay(rc: ChatContext): Promise<Response | null> {
 async function tryMastraProxy(rc: ChatContext, payload: ChatPayload): Promise<Response | null> {
   if (!rc.env.MASTRA_API_URL) return null;
   try {
+    // F-1fd3e89127 (confused-deputy): propagate the CALLER's identity to the
+    // Mastra runtime so request_canonical_execution authorizes and is
+    // attributed as the caller — never via the shared service credential.
+    // The caller's Authorization header passes through verbatim; the
+    // platform's x-api-key is wrapped as Bearer for the downstream hop.
+    // MASTRA_API_KEY remains the proxy→Mastra service-auth (x-api-key).
+    const proxyHeaders: Record<string, string> = {
+      'content-type': 'application/json',
+      ...(rc.env.MASTRA_API_KEY ? { 'x-api-key': rc.env.MASTRA_API_KEY } : {}),
+    };
+    const callerAuthorization = rc.request.headers.get('authorization');
+    const callerApiKey = rc.request.headers.get('x-api-key');
+    if (callerAuthorization) {
+      proxyHeaders['authorization'] = callerAuthorization;
+    } else if (callerApiKey) {
+      proxyHeaders['authorization'] = `Bearer ${callerApiKey}`;
+    }
     const proxyRes = await fetch(`${rc.env.MASTRA_API_URL}/api/agents/${rc.agentId}/generate`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(rc.env.MASTRA_API_KEY ? { 'x-api-key': rc.env.MASTRA_API_KEY } : {}) },
+      headers: proxyHeaders,
       body: JSON.stringify({
         messages: payload.messages,
-        threadId: payload.threadId,
-        resourceId: payload.resourceId,
+        // F-81fd53e147: server-side tenancy namespacing (never forward client
+        // threadId/resourceId verbatim to shared Mastra memory).
+        threadId: scopedMemoryId(rc.apiKeyId, payload.threadId),
+        resourceId: scopedMemoryId(rc.apiKeyId, payload.resourceId),
       }),
     });
     if (!proxyRes.ok) return null;

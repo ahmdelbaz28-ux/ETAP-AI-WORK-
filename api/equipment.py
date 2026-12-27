@@ -30,6 +30,8 @@ import csv
 import io
 import json
 import logging
+import re
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -240,6 +242,55 @@ class EquipmentUpdateRequest(BaseModel):
     tags: list[str] | None = None
     is_active: bool | None = None
     notes: str | None = Field(default=None, max_length=2000)
+
+
+class EquipmentImportItem(BaseModel):
+    """Per-item schema for the bulk import endpoint (F-6d1b65edfa).
+
+    Mirrors the create-path field limits so imported rows cannot bypass the
+    validation invariants enforced elsewhere (``EquipmentCreateRequest`` /
+    ``CategoryCreateRequest``): bounded string lengths, typed ``weight_kg``,
+    and a category name short enough to produce an invariant-conforming slug.
+    """
+
+    model_config = ConfigDict(strict=False)
+
+    name: str = Field(min_length=1, max_length=255)
+    category: str = Field(min_length=1, max_length=128)
+    manufacturer: str | None = Field(default=None, max_length=255)
+    model_number: str | None = Field(default=None, max_length=255)
+    specs: dict[str, Any] | None = None
+    weight_kg: float | None = None
+    dimensions: str | None = Field(default=None, max_length=255)
+    standards: dict[str, str] | None = None
+    tags: list[str] | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+# F-6d1b65edfa: the documented category slug invariant (CategoryCreateRequest).
+_CATEGORY_SLUG_RE = re.compile(r"^[a-z0-9_-]+$")
+
+# F-53479e3c5f: bound each import request — the item cap (mirroring the
+# component/equipment file-size bounds) together with batched commits below
+# caps how long one request can hold a shared pooled DB connection inside a
+# single transaction.
+_MAX_IMPORT_ITEMS: int = 2000
+_IMPORT_COMMIT_BATCH_SIZE: int = 200
+
+
+def _normalize_category_slug(category_name: str) -> str:
+    """Normalize a category name into the documented slug invariant.
+
+    Imported category names were previously minted with only
+    ``lower().replace(" ", "_")``, letting arbitrary characters/lengths into
+    the shared equipment_categories table. The result always matches
+    ``^[a-z0-9_-]+$`` (same invariant as the create endpoint).
+    """
+    slug = re.sub(r"[^a-z0-9_-]+", "_", (category_name or "").strip().lower())
+    slug = re.sub(r"_+", "_", slug).strip("_")
+    if not slug:
+        slug = "category"
+    return slug[:128]
 
 
 class EquipmentResponse(BaseModel):
@@ -835,7 +886,14 @@ async def import_equipment(
     db: AsyncSession = Depends(get_db),  # noqa: B008
     user: CurrentUser = Depends(require_permission("equipment", "create")),  # noqa: B008
 ) -> Any:
-    """Import equipment from an uploaded JSON or CSV file."""
+    """Import equipment from an uploaded JSON or CSV file.
+
+    F-6d1b65edfa: every imported item is validated through
+    ``EquipmentImportItem`` (same field limits as the create path) and minted
+    category slugs are normalized to the documented ``^[a-z0-9_-]+$/``/``128``
+    invariant. F-53479e3c5f: item count is capped and commits are batched so
+    one request cannot hold a pooled DB connection in an unbounded transaction.
+    """
     max_equipment_file_size = 10 * 1024 * 1024  # 10 MiB limit
     chunks: list[bytes] = []
     total_read = 0
@@ -853,27 +911,52 @@ async def import_equipment(
     content = b"".join(chunks)
     imported = 0
     errors: list[str] = []
+    _started = time.monotonic()
 
     if file.filename and file.filename.endswith(".csv"):
         # Parse CSV
         text = content.decode("utf-8-sig")
         reader = csv.DictReader(io.StringIO(text))
 
-        for row_num, row in enumerate(reader, start=2):
-            try:
-                name = row.get("name", "").strip()
-                category_name = row.get("category", "").strip()
-                if not name or not category_name:
-                    errors.append(f"Row {row_num}: Missing required fields (name, category)")
-                    continue
+        rows = list(reader)
+        # F-53479e3c5f: reject imports over the per-request item cap.
+        if len(rows) > _MAX_IMPORT_ITEMS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Import contains too many items (limit: {_MAX_IMPORT_ITEMS})",
+            )
 
-                # Find or create category
+        for row_num, row in enumerate(rows, start=2):
+            try:
+                validated = EquipmentImportItem(
+                    name=(row.get("name") or "").strip(),
+                    category=(row.get("category") or "").strip(),
+                    manufacturer=(row.get("manufacturer") or "").strip() or None,
+                    model_number=(row.get("model_number") or "").strip() or None,
+                    specs={"voltage": row.get("voltage"), "power": row.get("power")},
+                )
+            except Exception as e:
+                errors.append(f"Row {row_num}: validation error")
+                logger.warning("equipment_import_row_invalid row=%s error=%s", row_num, str(e))
+                continue
+
+            name = validated.name
+            category_name = validated.category
+            if not name or not category_name:
+                errors.append(f"Row {row_num}: Missing required fields (name, category)")
+                continue
+
+            try:
+                # Find or create category (slug normalized to the documented invariant)
                 cat_result = await db.execute(
                     select(EquipmentCategory).where(EquipmentCategory.name == category_name)
                 )
                 category = cat_result.scalar_one_or_none()
                 if category is None:
-                    slug = category_name.lower().replace(" ", "_")
+                    slug = _normalize_category_slug(category_name)
+                    if not _CATEGORY_SLUG_RE.match(slug):
+                        errors.append(f"Row {row_num}: invalid category slug")
+                        continue
                     category = EquipmentCategory(
                         id=str(uuid.uuid4()),
                         name=category_name,
@@ -886,13 +969,15 @@ async def import_equipment(
                     id=str(uuid.uuid4()),
                     category_id=category.id,
                     name=name,
-                    manufacturer=row.get("manufacturer", "").strip() or None,
-                    model_number=row.get("model_number", "").strip() or None,
-                    specs={"voltage": row.get("voltage"), "power": row.get("power")},
+                    manufacturer=validated.manufacturer,
+                    model_number=validated.model_number,
+                    specs=validated.specs,
                     created_by=user.user_id,
                 )
                 db.add(equipment)
                 imported += 1
+                if imported % _IMPORT_COMMIT_BATCH_SIZE == 0:
+                    await db.commit()
             except Exception as e:
                 errors.append(f"Row {row_num}: import error")
                 logger.warning("equipment_import_row_failed row=%s error=%s", row_num, str(e))
@@ -904,10 +989,22 @@ async def import_equipment(
             if not isinstance(data, list):
                 data = [data]
 
+            # F-53479e3c5f: reject imports over the per-request item cap
+            # (bounds the per-item SELECT+INSERT loop and total connection hold).
+            if len(data) > _MAX_IMPORT_ITEMS:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"Import contains too many items (limit: {_MAX_IMPORT_ITEMS})",
+                )
+
             for item in data:
                 try:
-                    name = item.get("name", "").strip()
-                    category_name = item.get("category", "").strip()
+                    if not isinstance(item, dict):
+                        errors.append("Invalid item: not an object")
+                        continue
+                    validated = EquipmentImportItem.model_validate(item)
+                    name = validated.name
+                    category_name = validated.category
                     if not name or not category_name:
                         errors.append(f"Missing required fields in item: {item}")
                         continue
@@ -917,7 +1014,10 @@ async def import_equipment(
                     )
                     category = cat_result.scalar_one_or_none()
                     if category is None:
-                        slug = category_name.lower().replace(" ", "_")
+                        slug = _normalize_category_slug(category_name)
+                        if not _CATEGORY_SLUG_RE.match(slug):
+                            errors.append(f"Invalid category slug for '{category_name}'")
+                            continue
                         category = EquipmentCategory(
                             id=str(uuid.uuid4()),
                             name=category_name,
@@ -930,24 +1030,29 @@ async def import_equipment(
                         id=str(uuid.uuid4()),
                         category_id=category.id,
                         name=name,
-                        manufacturer=item.get("manufacturer"),
-                        model_number=item.get("model_number"),
-                        specs=item.get("specs"),
-                        weight_kg=item.get("weight_kg"),
-                        dimensions=item.get("dimensions"),
-                        standards=item.get("standards"),
-                        tags=item.get("tags"),
-                        notes=item.get("notes"),
+                        manufacturer=validated.manufacturer,
+                        model_number=validated.model_number,
+                        specs=validated.specs,
+                        weight_kg=validated.weight_kg,
+                        dimensions=validated.dimensions,
+                        standards=validated.standards,
+                        tags=validated.tags,
+                        notes=validated.notes,
                         created_by=user.user_id,
                     )
                     db.add(equipment)
                     imported += 1
+                    # F-53479e3c5f: batched commits keep transactions bounded.
+                    if imported % _IMPORT_COMMIT_BATCH_SIZE == 0:
+                        await db.commit()
+                except HTTPException:
+                    raise
                 except Exception as e:
                     errors.append(
-                        f"Error importing item {item.get('name', 'unknown')}: import error"
+                        f"Error importing item {item.get('name', 'unknown') if isinstance(item, dict) else 'unknown'}: import error"
                     )
                     logger.warning(
-                        "equipment_import_item_failed name=%s error=%s", item.get("name"), str(e)
+                        "equipment_import_item_failed error=%s", str(e)
                     )
 
         except json.JSONDecodeError as e:
@@ -957,6 +1062,13 @@ async def import_equipment(
             ) from e
 
     await db.flush()
+
+    logger.info(
+        "equipment_import_completed imported=%d errors=%d elapsed_ms=%d",
+        imported,
+        len(errors),
+        int((time.monotonic() - _started) * 1000),
+    )
 
     return {
         "message": f"Imported {imported} equipment items",

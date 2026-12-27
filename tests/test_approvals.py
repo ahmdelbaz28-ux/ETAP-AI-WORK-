@@ -496,13 +496,18 @@ class TestSelfConfirmationGateway:
         return resp.json()["data"]
 
     def test_self_approval_scada_cua_with_valid_token_and_validation_succeeds(self, client):
-        """Authoritative server-side validation passes and records server-computed snapshot."""
+        """SECURITY (F-541fb1e081): the former "Owner-Authorized Single-Operator
+        Mode / Validated Self-Confirmation" lane was a maker-checker bypass —
+        the confirm token (args_hash) is known to the maker, so requester
+        self-approval of a critical SCADA/CUA action is now refused
+        fail-closed even with a valid token and passing server-side validation.
+        """
         data = self._create_pending(client, tool="scada_control", args={"device_id": "CB-101", "action": "open"})
         action_id = data["id"]
         args_hash = data["args_hash"]
         assert args_hash is not None
 
-        # Same requester (MAKER) resolves via validated self-confirmation lane
+        # Same requester (MAKER) attempts self-approval via the disabled lane
         payload = {
             "decision": "approve",
             "confirm_token": args_hash,
@@ -511,19 +516,14 @@ class TestSelfConfirmationGateway:
             "override_reason": None,
         }
         resp = client.post(f"/api/v1/approvals/{action_id}/resolve", json=payload)
-        assert resp.status_code == 200
-        res_data = resp.json()["data"]
-        assert res_data["status"] == "approved"
-        assert res_data["self_approved"] is True
-        assert res_data["decided_by_user_id"] == MAKER.user_id
-        assert res_data["validation_snapshot"] is not None
-        assert res_data["validation_snapshot"]["confirm_token"] == args_hash
-        assert res_data["validation_snapshot"]["self_approved"] is True
-        # Server-side validation must be authoritative
-        server_val = res_data["validation_snapshot"]["server_validation"]
-        assert server_val["status"] == "PASS"
-        assert server_val["server_verified"] is True
-        assert "target_existence" in server_val["checks"]
+        assert resp.status_code == 403
+        detail = resp.json()["detail"]
+        assert detail["code"] == MAKER_CHECKER_VIOLATION
+        # The action must remain pending — no self-approval took effect.
+        list_resp = client.get("/api/v1/approvals/pending", params={"session_id": "self-conf"})
+        assert list_resp.status_code == 200
+        pending_ids = [a["id"] for a in list_resp.json()["data"]]
+        assert action_id in pending_ids
 
     def test_self_approval_scada_cua_fabricated_client_validation_fails_server_check_403(self, client):
         """Client-fabricated validation results cannot bypass server checks for destructive/invalid actions."""
@@ -547,7 +547,10 @@ class TestSelfConfirmationGateway:
         assert resp.status_code == 403
         detail = resp.json()["detail"]
         assert detail["code"] == MAKER_CHECKER_VIOLATION
-        assert "Server validation failed" in detail["message"]
+        # SECURITY (F-541fb1e081): the self-confirmation lane is disabled —
+        # requester self-approval is refused before any validation-lane message;
+        # the refusal message documents the dual-control requirement.
+        assert "second engineer" in detail["message"]
 
     def test_self_approval_scada_cua_with_mismatched_token_fails_403(self, client):
         data = self._create_pending(client, tool="scada_control")

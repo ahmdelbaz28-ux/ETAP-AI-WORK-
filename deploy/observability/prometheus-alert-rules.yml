@@ -3,99 +3,145 @@
 # V130 FIX (2026-06-18 audit): Extracted from the old alertmanager.yml file,
 # which incorrectly mixed Alertmanager routing config with Prometheus alert
 # rules. Prometheus loads this file via the `rule_files:` directive in
-# prometheus.yml; Alertmanager loads deploy/observability/alertmanager.yml.
+# prometheus.yml; Alertmanager loads deploy/observability/alertmanager.yml
+# (rendered via deploy/observability/render_alertmanager.sh — see F-41f97d787d).
+#
+# ── SECURITY (audit 2026-12, F-064edd48d4) — ONLY REAL METRICS ALERT ────────
+# The previous expressions queried metric names that NO component emits
+# (errors_total{component="engine"}, engine_runs_total, computation_seconds_*,
+# coverage_percent, memory_bytes, queue_depth, api_latency_seconds_*,
+# active_workflows) — all 10 alerts silently never fired, giving operators a
+# false sense of monitoring coverage. Every rule below now queries a metric
+# that IS emitted by core/metrics.py (prometheus_client registry):
+#
+#   request_errors_total{method,route}            Counter
+#   request_latency_seconds{method,route}         Histogram (+_bucket/_count/_sum)
+#   cache_hits_total / cache_misses_total         Counter
+#   scada_available / digital_twin_available      Gauge
+#   engineering_assertions_failed_total{study_type} Counter
+#   skill_operations_total{operation,status}      Counter
+#   skill_load_duration_seconds{skill_name}       Histogram
+#   skill_operations_in_progress{operation_type}  Gauge
+#   skill_cache_entries                           Gauge
+#   skill_errors_total{error_type,skill_name}     Counter
+#   skill_validation_failures_total{reason}       Counter
+#   execution_duration_seconds{skill_name,phase}  Histogram (+_bucket/...)
+#   executions_total{skill_name,status}           Counter
+#   memory_usage_bytes{component}                 Gauge
+#   active_connections{target}                    Gauge
+#
+# NOTE: prometheus.yml currently loads monitoring/alerts/*.yml — wire this
+# file into the deployed Prometheus's rule_files (or move it there) so these
+# rules actually run.
+# TODO(owner): add a CI check that every metric name used here appears in the
+# /metrics exposition (parse core/metrics.py registrations) so dead rules
+# cannot regress.
+# ─────────────────────────────────────────────────────────────────────────────
 
 groups:
   - name: etap-engine-alerts
     interval: 30s
     rules:
-      - alert: EngineHighErrorRate
-        expr: rate(errors_total{component="engine"}[5m]) > 0.1
+      # Execution error RATIO (executions_total{status="error"} over all
+      # executions) — replaces the never-emitted errors_total{component="engine"}.
+      - alert: ExecutionHighErrorRate
+        expr: >
+          sum(rate(executions_total{status="error"}[5m]))
+            / clamp_min(sum(rate(executions_total[5m])), 1e-9) > 0.1
         for: 2m
         labels:
           severity: critical
           team: platform
         annotations:
-          summary: "Engine error rate exceeds 0.1/s over 5m"
+          summary: "Execution error rate exceeds 10% over 5m"
           description: >
-            Engine component error rate is {{ $value | humanize }} per second.
-            This may indicate a systemic failure in fire protection computations.
+            {{ $value | humanizePercentage }} of executions are failing
+            (executions_total{status="error"} / executions_total).
+            This may indicate a systemic failure in engineering computations.
 
-      - alert: EngineRunFailures
-        expr: rate(engine_runs_total{status="error"}[5m]) > 0
+      # Failing executions by skill — replaces the never-emitted
+      # engine_runs_total{status="error"}.
+      - alert: ExecutionFailures
+        expr: sum by (skill_name) (rate(executions_total{status="error"}[5m])) > 0
         for: 1m
         labels:
           severity: critical
           team: platform
         annotations:
-          summary: "Engine runs are failing"
+          summary: "Executions are failing (skill {{ $labels.skill_name }})"
           description: >
-            Engine runs with status=error detected. Immediate investigation required.
+            Executions with status="error" detected for skill
+            {{ $labels.skill_name }}. Immediate investigation required.
 
-      - alert: EngineSlowComputation
-        expr: histogram_quantile(0.95, rate(computation_seconds_bucket[5m])) > 30
+      # Slow end-to-end executions — replaces the never-emitted
+      # computation_seconds_bucket with the emitted execution histogram.
+      - alert: ExecutionSlowComputation
+        expr: >
+          histogram_quantile(0.95,
+            sum by (le) (rate(execution_duration_seconds_bucket{phase="total"}[5m]))) > 30
         for: 5m
         labels:
           severity: warning
           team: platform
         annotations:
-          summary: "Engine computation p95 latency exceeds 30s"
+          summary: "Execution p95 latency exceeds 30s"
           description: >
-            P95 computation latency is {{ $value | humanize }}s.
+            P95 end-to-end execution latency is {{ $value | humanize }}s.
             This may cause workflow timeouts.
 
-      - alert: CoverageDegraded
-        expr: coverage_percent{status="failing"} > 0
+      # Deterministic engineering assertion failures — emitted by
+      # core/metrics.py (ENGINEERING_ASSERTIONS_FAILED_TOTAL).
+      - alert: EngineeringAssertionFailures
+        expr: sum by (study_type) (increase(engineering_assertions_failed_total[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Engineering assertion validation failures ({{ $labels.study_type }})"
+          description: >
+            {{ $value }} deterministic engineering assertion(s) failed for
+            study type {{ $labels.study_type }} in the last 10 minutes.
+            Results may violate NFPA/ANSI constraints — verify before trusting outputs.
+
+      # Skill validation failures (SKILL_VALIDATION_FAILURES_TOTAL).
+      - alert: SkillValidationFailuresHigh
+        expr: sum(increase(skill_validation_failures_total[15m])) > 10
         for: 5m
         labels:
           severity: warning
           team: platform
         annotations:
-          summary: "Coverage degradation detected"
+          summary: "High rate of skill validation failures"
           description: >
-            {{ $value }} rooms have failing coverage status.
-            Check detector placement and NFPA compliance.
+            {{ $value }} skill validation failures in 15m
+            (top reason: {{ $labels.reason }}). Check skill definitions
+            and prompt contracts.
 
-      - alert: LowCoverage
-        expr: avg(coverage_percent{status="passing"}) < 80
-        for: 10m
-        labels:
-          severity: critical
-          team: platform
-        annotations:
-          summary: "Average coverage below 80%"
-          description: >
-            Average coverage is {{ $value | humanize }}%.
-            Below the 80% minimum threshold.
-
-  - name: etap-system-alerts
+  - name: etap-api-alerts
     interval: 30s
     rules:
-      - alert: HighMemoryUsage
-        expr: memory_bytes / 1e9 > 4
-        for: 5m
-        labels:
-          severity: warning
-          team: platform
-        annotations:
-          summary: "High memory usage (>4GB)"
-          description: >
-            Component {{ $labels.component }} is using {{ $value | humanize }} GB.
-
-      - alert: QueueBacklog
-        expr: queue_depth > 100
+      # API error ratio from the emitted request_errors_total counter.
+      - alert: APIHighErrorRate
+        expr: >
+          sum by (route) (rate(request_errors_total[5m]))
+            / clamp_min(sum by (route) (rate(request_latency_seconds_count[5m])), 1e-9) > 0.05
         for: 2m
         labels:
           severity: warning
           team: platform
         annotations:
-          summary: "Work queue depth exceeds 100"
+          summary: "API error rate exceeds 5% (route {{ $labels.route }})"
           description: >
-            Queue {{ $labels.queue }} depth is {{ $value }}.
-            Workers may be unable to keep up.
+            Route {{ $labels.route }} is returning errors for {{ $value | humanizePercentage }}
+            of requests over the last 5 minutes.
 
-      - alert: HighAPILatency
-        expr: histogram_quantile(0.99, rate(api_latency_seconds_bucket[5m])) > 5
+      # API p99 latency — replaces the never-emitted api_latency_seconds_bucket
+      # with the emitted request_latency_seconds histogram.
+      - alert: APIHighLatency
+        expr: >
+          histogram_quantile(0.99,
+            sum by (le) (rate(request_latency_seconds_bucket[5m]))) > 5
         for: 2m
         labels:
           severity: warning
@@ -103,35 +149,43 @@ groups:
         annotations:
           summary: "API p99 latency exceeds 5s"
           description: >
-            P99 latency for endpoint {{ $labels.endpoint }} is {{ $value | humanize }}s.
+            P99 request latency is {{ $value | humanize }}s across scraped
+            API routes. Users will notice; investigate upstream dependencies.
 
-      - alert: NoActiveWorkflows
-        expr: active_workflows == 0
-        for: 10m
+      # Memory gauge — the metric IS emitted, but under the real name
+      # memory_usage_bytes{component} (the old rule queried memory_bytes).
+      - alert: HighMemoryUsage
+        expr: memory_usage_bytes / 1e9 > 4
+        for: 5m
         labels:
-          severity: info
+          severity: warning
           team: platform
         annotations:
-          summary: "No active workflows"
+          summary: "High memory usage (>4GB) in {{ $labels.component }}"
           description: >
-            No active workflows detected for 10 minutes.
-            System may be idle or stalled.
+            Component {{ $labels.component }} is using {{ $value | humanize }} GB.
+
+      # In-flight skill operations — replaces the never-emitted queue_depth
+      # with the emitted in-progress gauge.
+      - alert: HighInFlightSkillOperations
+        expr: sum(skill_operations_in_progress) > 50
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Sustained high in-flight skill operations (>50)"
+          description: >
+            {{ $value }} skill operations have been in flight for 5 minutes
+            (operation {{ $labels.operation_type }}). Workers may be unable
+            to keep up with demand.
 
   - name: etap-infrastructure-alerts
     interval: 30s
     rules:
-      - alert: HighDiskUsage
-        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
-        for: 5m
-        labels:
-          severity: critical
-          team: platform
-        annotations:
-          summary: "Disk space below 10%"
-          description: >
-            Available disk space is {{ $value | humanize }}%.
-            Data loss risk if disks fill up.
-
+      # `up` is synthesized by Prometheus itself for every configured scrape
+      # target (prometheus, etap-engineering-service, hf-space) — real and
+      # always present.
       - alert: InstanceDown
         expr: up == 0
         for: 1m
@@ -142,3 +196,30 @@ groups:
           summary: "Instance {{ $labels.instance }} is down"
           description: >
             Instance {{ $labels.instance }} has been unreachable for 1 minute.
+
+      # TODO(owner, F-064edd48d4): node_filesystem_* requires node-exporter,
+      # which is COMMENTED OUT in prometheus.yml — left commented here so no
+      # dead rule ships. Uncomment together with the node-exporter scrape job.
+      # - alert: HighDiskUsage
+      #   expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+      #   for: 5m
+      #   labels:
+      #     severity: critical
+      #     team: platform
+      #   annotations:
+      #     summary: "Disk space below 10%"
+      #     description: >
+      #       Available disk space is {{ $value | humanize }}%.
+      #       Data loss risk if disks fill up.
+
+      # TODO(owner, F-064edd48d4): active_workflows is not emitted by any
+      # component. If workflow liveness becomes observable (e.g. via
+      # executions_total heartbeat), re-add with a real expression.
+      # - alert: NoActiveWorkflows
+      #   expr: active_workflows == 0
+      #   for: 10m
+      #   labels:
+      #     severity: info
+      #     team: platform
+      #   annotations:
+      #     summary: "No active workflows"

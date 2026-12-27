@@ -6,6 +6,8 @@ Triggered by Vercel Cron daily at 08:00 UTC to call the HF Space digest endpoint
 Uses Vercel Python runtime with BaseHTTPRequestHandler interface.
 """
 
+import hashlib
+import hmac
 import json
 import os
 import urllib.error
@@ -35,12 +37,23 @@ class handler(BaseHTTPRequestHandler):
         self._process()
 
     def _verify_auth(self) -> bool:
+        """Verify the caller carries the configured cron bearer secret.
+
+        F-1c472ebc30: FAIL CLOSED — when CRON_SECRET is unset/empty this
+        endpoint is publicly reachable on Vercel, so deny by default (the
+        operator must configure CRON_SECRET per docs/VERCEL_CRON_SETUP.md).
+        The comparison is constant-time (hmac.compare_digest) to avoid a
+        timing oracle on the secret.
+        """
         cron_secret = os.getenv("CRON_SECRET", "")
-        if cron_secret:
-            auth = self.headers.get("Authorization", "")
-            if auth != f"Bearer {cron_secret}":
-                return False
-        return True
+        if not cron_secret:
+            return False
+        auth = self.headers.get("Authorization", "")
+        expected = f"Bearer {cron_secret}"
+        return hmac.compare_digest(
+            hashlib.sha256(auth.encode("utf-8")).digest(),
+            hashlib.sha256(expected.encode("utf-8")).digest(),
+        )
 
     def _process(self):
         """Call the HF Space digest endpoint."""

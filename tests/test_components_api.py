@@ -273,10 +273,13 @@ def test_etap_xml_bulk_import(
     assert "TX_MAIN_01" in names
     assert "CB_INCOMER_01" in names
 
-    # Confirm imported items are marked source="etap-import" and verified
+    # F-9a678ee10d remediation: self-authored ETAP imports by a non-admin
+    # engineer enter the maker-checker review queue — they must NOT be
+    # pre-verified/approved at import time.
     for c in imported:
         assert c["source"] == "etap-import"
-        assert c["is_verified"] is True
+        assert c["is_verified"] is False
+        assert c["review_status"] == "pending"
 
 
 def test_anonymous_requests_rejected_when_auth_enabled(

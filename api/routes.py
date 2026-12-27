@@ -196,6 +196,8 @@ _INSECURE_SAMPLE_SECRETS = {
     "etap_postgres_pass_change_in_prod",
     "super_secret_session_key_minimum_43_characters_long_entropy_12345",
     "gAAAAABk_sample_fernet_key_32bytes_base64_encoded=",
+    # X-ddf9d1055e: fixture credential published in .github/workflows/agent-contract.yml
+    "ci-runtime-probe-not-a-real-secret",
 }
 if is_production_environment():
     _insecure_env_vars = [
@@ -243,6 +245,14 @@ def _validate_bearer_auth(auth_header: str, path: str) -> bool:
     try:
         payload = _validate_jwt_access_token_sync(token)
         role = payload.get("role", "")
+        # NOTE (F-fb43ac921e): kill-switch paths are exempt from the generic
+        # admin-role requirement ONLY because they enforce their own RBAC
+        # in-handler — mutations via authorize_kill_switch_mutation()
+        # (operator allowed for session scope; admin/safety_officer/
+        # service_principal for global) and status reads via
+        # authorize_kill_switch_read() (admin/operator/safety_officer/
+        # service_principal). Every other /admin/ path requires the admin
+        # role here.
         if (
             (path.startswith(_ADMIN_PREFIX) or path.startswith("/api/v1/admin/"))
             and not _is_kill_switch_path(path)
@@ -335,35 +345,86 @@ def _require_api_key(request: Request) -> None:
 # Fix: bump the default to 50MB (52_428_800 bytes) — large enough for
 # realistic study payloads while still bounding memory. Operators who
 # need higher can set ENGINEERING_SERVICE_MAX_BODY_SIZE explicitly.
-_MAX_BODY_SIZE = int(os.environ.get("ENGINEERING_SERVICE_MAX_BODY_SIZE", "52_428_800"))
+# SECURITY (F-78458525f0 / X-0cbd88285f): the cap constant is SHARED with
+# security/wiring.py so the RASP replay buffer and this middleware enforce
+# the same real byte cap (see _MAX_BODY_BYTES there).
+try:
+    from security.wiring import _MAX_BODY_BYTES as _MAX_BODY_SIZE
+except Exception:  # pragma: no cover — wiring unavailable in bare environments
+    _MAX_BODY_SIZE = int(os.environ.get("ENGINEERING_SERVICE_MAX_BODY_SIZE", "52_428_800"))
 
 
 class _BodySizeLimitMiddleware:
-    """Reject POST/PUT/PATCH requests whose Content-Length exceeds the limit.
+    """Reject POST/PUT/PATCH requests whose body exceeds the byte cap.
 
     Pure ASGI middleware (not ``BaseHTTPMiddleware``): BaseHTTPMiddleware
     routes the response body through an anyio memory stream and corrupts
     StreamingResponse/SSE endpoints (chat P4b) with
-    ``RuntimeError: Unexpected message received: http.request``. Only scope
-    headers are inspected here, so streaming bodies pass through untouched.
+    ``RuntimeError: Unexpected message received: http.request``.
+
+    SECURITY (F-78458525f0): a Content-Length check alone is bypassed by
+    chunked/streamed request bodies (no Content-Length header) and by
+    lying Content-Length values. The middleware therefore ALSO wraps
+    ``receive`` and counts the actual body bytes as they flow to the app;
+    once the cumulative count exceeds the cap, no further body bytes are
+    delivered (the read is stopped at the cap) and the client receives a
+    413 response.
     """
 
     def __init__(self, app: Any) -> None:
         self.app = app
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope["type"] == "http" and scope.get("method") in ("POST", "PUT", "PATCH"):
-            content_length = Headers(scope=scope).get("content-length")
-            if content_length and int(content_length) > _MAX_BODY_SIZE:
-                # NOTE: return an explicit JSONResponse so the client sees a
-                # proper HTTP 413 (raising inside ASGI middleware would 500).
-                response = JSONResponse(
-                    status_code=413,
-                    content={"detail": "Request body too large"},
-                )
-                await response(scope, receive, send)
+        if scope["type"] != "http" or scope.get("method") not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+
+        content_length = Headers(scope=scope).get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > _MAX_BODY_SIZE:
+                    # NOTE: return an explicit JSONResponse so the client sees a
+                    # proper HTTP 413 (raising inside ASGI middleware would 500).
+                    response = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request body too large"},
+                    )
+                    await response(scope, receive, send)
+                    return
+            except ValueError:
+                pass  # malformed Content-Length — defer to the byte counter
+
+        state = {"total": 0, "overflow": False, "app_responded": False}
+
+        async def guarding_send(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                state["app_responded"] = True
+            if state["overflow"]:
+                # The 413 was already sent by the receive wrapper; drop any
+                # late app response messages to keep the ASGI stream valid.
                 return
-        await self.app(scope, receive, send)
+            await send(message)
+
+        async def counting_receive() -> Any:
+            message = await receive()
+            if message["type"] == "http.request" and not state["overflow"]:
+                body = message.get("body") or b""
+                state["total"] += len(body)
+                if state["total"] > _MAX_BODY_SIZE:
+                    state["overflow"] = True
+                    if not state["app_responded"]:
+                        response = JSONResponse(
+                            status_code=413,
+                            content={"detail": "Request body too large"},
+                        )
+                        await response(scope, receive, send)
+                    return {"type": "http.disconnect"}
+            if state["overflow"]:
+                # Stop reading at the cap: never deliver further body bytes.
+                return {"type": "http.disconnect"}
+            return message
+
+        await self.app(scope, counting_receive, guarding_send)
 
 
 # ---------------------------------------------------------------------------
@@ -478,17 +539,20 @@ def _extract_tracing_state(scope: Any, request: Request) -> str:
 
 
 def _resolve_client_id(request: Request) -> str:
-    trusted_proxies = os.environ.get("ENGINEERING_SERVICE_TRUSTED_PROXIES", "")
-    if trusted_proxies:
-        trusted_list = [p.strip() for p in trusted_proxies.split(",")]
-        xff = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        proxy_ip = request.client.host if request.client else ""
-        if proxy_ip in trusted_list and xff:
-            return xff
-        if request.client:
-            return request.client.host
-        return "unknown"
-    return request.client.host if request.client else "unknown"
+    """Resolve the rate-limit identity (spoof-resistant, F-2332941420).
+
+    Delegates to the canonical trusted-proxy-aware resolver
+    (``api.client_ip.resolve_client_ip``): X-Forwarded-For is honored ONLY
+    when the immediate socket peer is a trusted proxy
+    (``ENGINEERING_SERVICE_TRUSTED_PROXIES`` / ``TRUSTED_PROXIES`` /
+    ``TRUSTED_PROXY_HOPS``), and the RIGHTMOST untrusted hop is used — never
+    the client-controlled leftmost ``split(",")[0]`` entry. Otherwise the
+    direct connection IP is used.
+    """
+    from api.client_ip import resolve_client_ip
+
+    resolved = resolve_client_ip(request)
+    return resolved if resolved and resolved != "unknown" else "unknown"
 
 
 async def _handle_rate_limit_check(
@@ -1161,8 +1225,14 @@ async def cua_kill_switch_status(request: Request):
     Reads the kill switch file (written by agents/life_safety.py) and returns
     the active state, activation timestamp, and reason.
     SECURITY AUDIT S-15: admin endpoints require auth.
+    F-fb43ac921e: status is additionally role-gated (admin/operator/
+    safety_officer/service_principal only) — authentication alone no longer
+    grants access to emergency-stop state.
     """
     _require_api_key(request)
+    from api.cua_kill_switch import authorize_kill_switch_read
+
+    authorize_kill_switch_read(request)
     session_id = request.query_params.get("session_id")
     return _read_kill_switch_status_payload(session_id=session_id)
 

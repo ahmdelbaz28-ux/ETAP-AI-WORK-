@@ -35,6 +35,7 @@ import time
 import uuid
 from typing import Any, Dict, Optional
 
+from api._log_sanitize import sanitize_for_log
 from api.feature_flags import FEATURE_FLAGS, is_feature_enabled
 from api.risk_scoring import compute_risk
 from core.exceptions import SpecializedExecutionUnavailableError
@@ -311,7 +312,11 @@ class StudyExecutor:
             }
             for k in params:
                 if k not in known_lf_params:
-                    warn_msg = f"Ignored unrecognized parameter in load_flow study: '{k}'"
+                    # F-4ea2052789 (log injection): the parameter key is
+                    # attacker-controlled — strip control chars/newlines before
+                    # it reaches the log stream or the client-visible warnings.
+                    safe_key = sanitize_for_log(k, max_len=100)
+                    warn_msg = f"Ignored unrecognized parameter in load_flow study: '{safe_key}'"
                     if warn_msg not in warnings:
                         warnings.append(warn_msg)
                         logger.warning(warn_msg)
@@ -1041,10 +1046,22 @@ class StudyExecutor:
         if registration.handler_type == "native":
             return self._dispatch_native(registration, system, parameters)
         if registration.handler_type == "agent":
-            if (
+            if "system" in parameters:
+                # F-ac06348c67 (uneven controls): a raw caller-supplied
+                # parameters['system'] previously bypassed the pre-flight physics
+                # checks that every other dispatch path enforces. Route it through
+                # the same _pre_flight_check before it reaches the agent.
+                caller_system = parameters.get("system")
+                if isinstance(caller_system, dict):
+                    pf = self._pre_flight_check(caller_system)
+                    if pf is not None:
+                        raise ValueError(
+                            "Pre-flight physics check failed for caller-provided "
+                            f"parameters['system']: {pf.get('error', 'invalid system')}"
+                        )
+            elif (
                 registration.requires_system
                 and system is not None
-                and "system" not in parameters
                 and parameters
             ):
                 parameters = {"system": system, **parameters}
@@ -1458,6 +1475,52 @@ class StudyExecutor:
             predicted = parameters.get("predicted_values") or [1.0, 1.0, 1.0]
             measured = parameters.get("measured_values") or [1.0, 1.0, 1.0]
             cov = parameters.get("covariance_matrix")
+
+            # F-be33ae8c7b (resource exhaustion): bound array sizes and validate
+            # shapes BEFORE np.array conversion — attacker-controlled nested
+            # lists previously reached numpy unbounded.
+            _MAX_TWIN_ARRAY_ELEMENTS = 100_000
+            _MAX_TWIN_COV_DIM = 1_000
+
+            def _twin_vector_len(name: str, value: Any) -> int:
+                if not isinstance(value, (list, tuple)):
+                    raise ValueError(f"{name} must be an array of numbers")
+                if len(value) > _MAX_TWIN_ARRAY_ELEMENTS:
+                    raise ValueError(
+                        f"{name} exceeds maximum of {_MAX_TWIN_ARRAY_ELEMENTS} elements "
+                        "(got %d)" % len(value)
+                    )
+                return len(value)
+
+            _twin_vector_len("predicted_values", predicted)
+            _twin_vector_len("measured_values", measured)
+
+            if cov is not None:
+                if not isinstance(cov, (list, tuple)) or not cov:
+                    raise ValueError("covariance_matrix must be a non-empty 2-D array")
+                if len(cov) > _MAX_TWIN_COV_DIM:
+                    raise ValueError(
+                        f"covariance_matrix exceeds maximum of {_MAX_TWIN_COV_DIM} rows"
+                    )
+                row_len: int | None = None
+                for row in cov:
+                    if not isinstance(row, (list, tuple)):
+                        raise ValueError("covariance_matrix rows must be arrays of numbers")
+                    if len(row) > _MAX_TWIN_COV_DIM:
+                        raise ValueError(
+                            f"covariance_matrix rows exceed maximum of {_MAX_TWIN_COV_DIM} columns"
+                        )
+                    if row_len is None:
+                        row_len = len(row)
+                    elif len(row) != row_len:
+                        raise ValueError(
+                            "covariance_matrix must be rectangular (ragged rows rejected)"
+                        )
+                if row_len != len(cov):
+                    raise ValueError(
+                        "covariance_matrix must be square "
+                        f"(got {len(cov)}x{row_len})"
+                    )
 
             pred_arr = np.array(predicted, dtype=float)
             meas_arr = np.array(measured, dtype=float)

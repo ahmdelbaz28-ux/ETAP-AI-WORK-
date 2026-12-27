@@ -30,9 +30,29 @@ from api.telemetry import tracker
 
 logger = logging.getLogger(__name__)
 
+# F-5702485060 (resource exhaustion): the shared Redis hash must not grow
+# without bound and every fuzzy lookup must not JSON-parse the ENTIRE hash.
+# - SEMANTIC_CACHE_REDIS_MAX_ENTRIES: hard cap per namespace; oldest entries
+#   (by cached_at, tracked in a ZSET index) are evicted on insert.
+# - SEMANTIC_CACHE_REDIS_MAX_SCAN: fuzzy vector lookups scan at most this many
+#   candidates per lookup (bounded sample instead of a full-hash scan).
+_DEFAULT_MAX_REDIS_ENTRIES = 5_000
+_DEFAULT_MAX_SCAN_ENTRIES = 500
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
 
 class DistributedSemanticCache:
     """Distributed Semantic Cache backed by Redis with cosine similarity and TTL management."""
+
+    # F-2056e8afd8 (cache-key collision): only an IEEE-754-exact similarity may
+    # be auto-served (mirrors SemanticCache.EXACT_SIMILARITY_TOLERANCE).
+    EXACT_SIMILARITY_TOLERANCE = 1e-9
 
     def __init__(
         self,
@@ -45,6 +65,10 @@ class DistributedSemanticCache:
         self.threshold = similarity_threshold
         self.ttl = ttl_seconds
         self.namespace = namespace
+        self._max_entries = _env_int("SEMANTIC_CACHE_REDIS_MAX_ENTRIES", _DEFAULT_MAX_REDIS_ENTRIES)
+        self._max_scan_entries = _env_int(
+            "SEMANTIC_CACHE_REDIS_MAX_SCAN", _DEFAULT_MAX_SCAN_ENTRIES
+        )
         self._hits = 0
         self._misses = 0
         self._similarities: List[float] = []
@@ -193,10 +217,16 @@ class DistributedSemanticCache:
         engine_version: Optional[str] = None,
         standards_hash: Optional[str] = None,
     ) -> Optional[Tuple[str, Dict[str, Any], float]]:
-        """Scan cache entries to find best matching vector above threshold."""
+        """Scan cache entries to find best matching vector above threshold.
+
+        F-5702485060: the scan is bounded to ``self._max_scan_entries``
+        candidates so a large shared hash cannot turn every fuzzy lookup into
+        an unbounded full-scan + JSON parse on the event loop.
+        """
         cursor = 0
         best_match: Optional[Tuple[str, Dict[str, Any], float]] = None
         best_sim = 0.0
+        scanned = 0
         optional_checks: Tuple[Tuple[str, Optional[str], bool], ...] = (
             ("capability_id", capability_id, True),
             ("capability_version", capability_version, False),
@@ -211,6 +241,7 @@ class DistributedSemanticCache:
                 f"{self.namespace}:entries", cursor=cursor, count=100
             )
             items = await self._extract_hscan_items(r, data)
+            scanned += len(items)
 
             for k, val_json in items:
                 entry = json.loads(val_json)
@@ -220,6 +251,7 @@ class DistributedSemanticCache:
                     continue
                 if time.time() - entry["cached_at"] > entry.get("ttl", self.ttl):
                     await r.hdel(f"{self.namespace}:entries", k)
+                    await r.zrem(f"{self.namespace}:index", k)
                     continue
                 sim = self._cosine_similarity(
                     query_emb, np.array(entry["embedding"], dtype=np.float32)
@@ -228,7 +260,7 @@ class DistributedSemanticCache:
                     best_sim = sim
                     best_match = (k, entry, sim)
 
-            if cursor == 0:
+            if cursor == 0 or scanned >= self._max_scan_entries:
                 break
 
         return best_match
@@ -246,6 +278,7 @@ class DistributedSemanticCache:
         solver: Optional[str] = None,
         engine_version: Optional[str] = None,
         standards_hash: Optional[str] = None,
+        allow_fuzzy: bool = False,
         **kwargs: Any,
     ) -> Optional[CachedResult]:
         norm_handle = agent_handle.strip().lower()
@@ -297,7 +330,11 @@ class DistributedSemanticCache:
                 )
                 if best_match:
                     matched_key, entry, sim = best_match
-                    return self.format_cached_response(entry, matched_key, sim, norm_handle)
+                    # F-2056e8afd8: exact-match gate — fuzzy (similarity < 1.0)
+                    # vector hits are only served to advisory surfaces that
+                    # explicitly opt in via allow_fuzzy=True.
+                    if allow_fuzzy or sim >= 1.0 - self.EXACT_SIMILARITY_TOLERANCE:
+                        return self.format_cached_response(entry, matched_key, sim, norm_handle)
 
             self._misses += 1
             tracker.record_cache_miss(agent_handle=norm_handle)
@@ -384,6 +421,22 @@ class DistributedSemanticCache:
 
             await r.hset(f"{self.namespace}:entries", key, json.dumps(entry))
             await r.expire(f"{self.namespace}:entries", self.ttl)
+
+            # F-5702485060: bounded store — maintain a cached_at-indexed ZSET so
+            # the oldest entries can be evicted without a full-hash scan.
+            index_key = f"{self.namespace}:index"
+            await r.zadd(index_key, {key: entry["cached_at"]})
+            await r.expire(index_key, self.ttl)
+            try:
+                count = int(await r.zcard(index_key))
+            except (TypeError, ValueError):
+                count = 0
+            if count > self._max_entries:
+                overflow = count - self._max_entries
+                oldest = await r.zrange(index_key, 0, overflow - 1)
+                if oldest:
+                    await r.hdel(f"{self.namespace}:entries", *oldest)
+                    await r.zrem(index_key, *oldest)
         except Exception as exc:
             logger.debug("Redis semantic cache store failed, falling back to memory: %s", exc)
             await _get_in_memory_cache().store(
@@ -425,7 +478,7 @@ class DistributedSemanticCache:
         try:
             r = await get_redis()
             if r is not None:
-                await r.delete(f"{self.namespace}:entries")
+                await r.delete(f"{self.namespace}:entries", f"{self.namespace}:index")
         except Exception as exc:
             logger.debug("Redis clear failed: %s", exc)
         self._hits = 0

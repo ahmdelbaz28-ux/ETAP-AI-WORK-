@@ -10,6 +10,7 @@ import enum
 import json
 import logging
 import smtplib
+import ssl
 import threading
 import time
 import traceback
@@ -269,7 +270,14 @@ class AlertManager:
             )
             msg.set_content(body)
             with smtplib.SMTP(cfg["smtp_server"], cfg["smtp_port"]) as s:
-                s.starttls()
+                # F-31d044b1d4 (improper certificate validation): STARTTLS must
+                # validate the server certificate against the system trust
+                # store. Without an explicit SSLContext, smtplib historically
+                # disabled verification (CWE-295), allowing MITM interception
+                # of alert traffic. Fail closed: TLS handshake/verification
+                # failures are handled by the except below (send dropped, no
+                # plaintext fallback).
+                s.starttls(context=ssl.create_default_context())
                 s.login(cfg["username"], cfg["password"])
                 s.send_message(msg)
         except Exception:

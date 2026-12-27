@@ -94,7 +94,42 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip==25.0.1 --only-binary :all:
-          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
+          # SECURITY (audit 2026-12, X-aa2c2fde6a): requirements.txt carries
+          # floating ranges — the service under test would run whatever
+          # upstream published this run. Pin the install with an inline
+          # constraints file of exact == pins (verified to satisfy every
+          # range in requirements.txt, audit 2026-12). Upgrade deliberately.
+          #
+          # NOTE: the committed requirements.lock was considered first, but it
+          # pins pywin32==312 WITHOUT a platform marker, so pip cannot install
+          # it on Linux runners, and some pins (alembic) have drifted behind
+          # requirements.txt. Owner follow-up: regenerate with
+          # `uv pip compile --universal requirements.txt -o requirements.lock`
+          # and switch to installing the lock directly.
+          cat > /tmp/rt-constraints.txt <<'CONSTRAINTS'
+          pytest==8.3.5
+          pytest-asyncio==0.25.3
+          pytest-cov==6.0.0
+          pytest-xdist==3.9.0
+          pytest-timeout==2.4.0
+          respx==0.23.1
+          hypothesis==6.179.0
+          numpy==2.5.5
+          scipy==1.18.1
+          pandas==2.2.3
+          requests==2.34.2
+          httpx==0.27.2
+          fastapi==0.135.0
+          starlette==1.11.2
+          uvicorn==0.25.0
+          pydantic==2.14.4
+          pyyaml==6.0.5
+          sqlalchemy==2.0.54
+          alembic==1.18.5
+          asyncpg==0.31.0
+          aiosqlite==0.19.0
+          CONSTRAINTS
+          pip install --only-binary :all: -r requirements.txt -c /tmp/rt-constraints.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; constraints pin exact versions
 
       # ── Start the engineering service ──────────────────────────────────────
       - name: Start engineering service in background
@@ -276,7 +311,33 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip==25.0.1 --only-binary :all:
-          pip install --only-binary :all: --requirement requirements.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; --requirement loads pinned versions from requirements.txt lock file
+          # SECURITY (audit 2026-12, X-aa2c2fde6a): pinned install via inline
+          # constraints — see the k6-load-test job for rationale and the
+          # requirements.lock caveat.
+          cat > /tmp/rt-constraints.txt <<'CONSTRAINTS'
+          pytest==8.3.5
+          pytest-asyncio==0.25.3
+          pytest-cov==6.0.0
+          pytest-xdist==3.9.0
+          pytest-timeout==2.4.0
+          respx==0.23.1
+          hypothesis==6.179.0
+          numpy==2.5.5
+          scipy==1.18.1
+          pandas==2.2.3
+          requests==2.34.2
+          httpx==0.27.2
+          fastapi==0.135.0
+          starlette==1.11.2
+          uvicorn==0.25.0
+          pydantic==2.14.4
+          pyyaml==6.0.5
+          sqlalchemy==2.0.54
+          alembic==1.18.5
+          asyncpg==0.31.0
+          aiosqlite==0.19.0
+          CONSTRAINTS
+          pip install --only-binary :all: -r requirements.txt -c /tmp/rt-constraints.txt  # S8541/S8544: --only-binary prevents source-build setup.py execution; constraints pin exact versions
           pip install --only-binary :all: locust==2.29.1
 
       # ── Start the engineering service ──────────────────────────────────────

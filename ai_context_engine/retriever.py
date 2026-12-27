@@ -121,15 +121,31 @@ class CodeRetriever:
                 logger.exception("Failed to load Chroma collection: %s", e)
 
     def retrieve(self, query: str, top_k: int = 5, tenant_id: str | None = None) -> list[dict]:
-        """Query ChromaDB and return raw matching code chunks with optional tenant isolation."""
+        """Query ChromaDB and return raw matching code chunks with mandatory tenant isolation.
+
+        F-56db96287a / F-7ba87c329c (fail-closed): unscoped queries (no
+        ``tenant_id``) are NEVER executed — an unfiltered query would return
+        every tenant's chunks. Missing scope is denied with an empty result and
+        a logged warning ("skip when tenant missing").
+        """
         if not CHROMA_AVAILABLE or not self.collection:
             logger.warning("ChromaDB not initialized or code_context collection missing.")
             return []
 
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant:
+            # Fail-closed: skip the query entirely — never scan without tenant scope.
+            logger.warning(
+                "Code retrieval denied: missing tenant scope (fail-closed, query not executed)"
+            )
+            return []
+
         try:
-            kwargs: dict[str, Any] = {"query_texts": [query], "n_results": top_k}
-            if tenant_id:
-                kwargs["where"] = {"tenant_id": tenant_id}
+            kwargs: dict[str, Any] = {
+                "query_texts": [query],
+                "n_results": top_k,
+                "where": {"tenant_id": effective_tenant},
+            }
             results = self.collection.query(**kwargs)
 
             chunks = []

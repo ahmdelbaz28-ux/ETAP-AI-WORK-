@@ -24,6 +24,20 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# ─── Request body cap (shared with api/routes.py _BodySizeLimitMiddleware) ──
+# SECURITY (X-0cbd88285f / F-78458525f0): RASPMiddleware used to buffer the
+# ENTIRE request body before any size check — an unauthenticated client could
+# stream gigabytes of body into worker memory. The cumulative buffered byte
+# count is now capped; reading stops at the cap and the request is rejected
+# with 413 before the body is ever joined or inspected. The same env knob and
+# default as api/routes.py (ENGINEERING_SERVICE_MAX_BODY_SIZE, 50 MiB) so both
+# layers enforce one consistent limit.
+_MAX_BODY_BYTES: int = int(os.environ.get("ENGINEERING_SERVICE_MAX_BODY_SIZE", "52_428_800"))
+
+
+class _BodyTooLargeError(Exception):
+    """Raised when the buffered request body exceeds _MAX_BODY_BYTES."""
+
 
 # ─── RASP Middleware (wrapper around RASPEngine) ──────────────────
 
@@ -162,13 +176,29 @@ if _HAS_STARLETTE:
         ) -> Any:
             try:
                 body_chunks: list[bytes] = []
+                total_bytes = 0
+                overflow = False
                 while True:
                     message = await receive()
+                    if message["type"] == "http.disconnect":
+                        # Upstream stopped the read (e.g. the outer body-size
+                        # middleware cut the stream at the cap) — no further
+                        # body will arrive; treat as end-of-body.
+                        break
                     if message["type"] != "http.request":
                         continue
-                    body_chunks.append(message.get("body", b""))
+                    chunk = message.get("body") or b""
+                    total_bytes += len(chunk)
+                    if total_bytes > _MAX_BODY_BYTES:
+                        # SECURITY (X-0cbd88285f): stop reading at the cap —
+                        # never append an unbounded number of chunks.
+                        overflow = True
+                        break
+                    body_chunks.append(chunk)
                     if not message.get("more_body", False):
                         break
+                if overflow:
+                    raise _BodyTooLargeError()
                 body_bytes = b"".join(body_chunks)
 
                 _replayed = False
@@ -194,6 +224,10 @@ if _HAS_STARLETTE:
                     else:
                         inspect_data["body"] = self._safe_parse_json_body(body_bytes)
                 return receive_replay
+            except _BodyTooLargeError:
+                # SECURITY: the cap must reject the request, never degrade to
+                # an unbuffered pass-through (which would swallow the limit).
+                raise
             except Exception:
                 return receive
 
@@ -253,9 +287,23 @@ if _HAS_STARLETTE:
             downstream_receive = receive
             if request.method in ("POST", "PUT", "PATCH") and path not in self._body_exempt_paths:
                 content_type = request.headers.get("content-type", "").lower()
-                downstream_receive = await self._extract_body_and_replay(
-                    receive, inspect_data, content_type
-                )
+                try:
+                    downstream_receive = await self._extract_body_and_replay(
+                        receive, inspect_data, content_type
+                    )
+                except _BodyTooLargeError:
+                    logger.warning(
+                        "RASP rejected oversized request body (%d byte cap): %s %s",
+                        _MAX_BODY_BYTES,
+                        request.method,
+                        path,
+                    )
+                    response = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request body too large"},
+                    )
+                    await response(scope, receive, send)
+                    return
 
             results = self.engine.inspect(inspect_data)
             blocked = await self._check_and_block_rasp(
@@ -363,7 +411,18 @@ def _register_abac_middleware(app: Any, enabled: bool) -> None:
                 "/forgot-password",
                 "/dashboard",
                 "/studies",
-                "/admin",
+                # X-62d9107094: the bare "/admin" prefix used to exempt the
+                # ENTIRE admin API — including the CUA kill-switch routes —
+                # from the ABAC layer. Only the admin endpoints that enforce
+                # their own in-handler auth and are NOT covered by an ABAC
+                # action mapping stay public here (exact prefixes, never the
+                # whole "/admin" tree). The kill-switch routes are now subject
+                # to ABAC (resolve_action maps them to kill_switch_* actions
+                # with role policies; the service API key is explicitly
+                # allowlisted for them in is_api_key_allowed).
+                "/admin/cua/rollback",
+                "/admin/cua/audit-log",
+                "/admin/users",
                 "/advanced",
                 "/assistant",
                 "/chat",

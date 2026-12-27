@@ -1373,6 +1373,14 @@ async def list_reports(
         .order_by(desc(Project.created_at))
         .limit(20)
     )
+    # F-b614059a45 (information-disclosure): non-admin callers must not
+    # discover other users' project names via the reports list. Admins keep
+    # the tenant-wide view; every other caller is scoped to their own
+    # projects on top of the tenant filter above (both apply).
+    _is_admin = getattr(user, "role", "") == "admin"
+    _user_id = getattr(user, "user_id", None)
+    if not _is_admin and _user_id:
+        stmt = stmt.where(Project.created_by == _user_id)
     p_res = await db.execute(stmt)
     projects = p_res.scalars().all()
 

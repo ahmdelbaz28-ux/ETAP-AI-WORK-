@@ -36,7 +36,7 @@ from __future__ import annotations
 import hashlib
 import threading
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -65,6 +65,61 @@ _last_used_totp: dict[str, tuple[str, float]] = {}  # user_id -> (code_hash, tim
 # V-68 FIX: Periodic cleanup for in-memory MFA stores to prevent memory leak.
 # Bound the total number of entries and prune expired ones.
 _MAX_MFA_ENTRIES = 10000
+
+# F-e8873339ae: the V-68 prune was dead code — wire it into the verify/setup
+# paths behind a cheap time check so the brute-force/replay stores actually
+# get pruned.
+_CLEANUP_INTERVAL_SEC: float = 60.0
+_last_cleanup_ts: float = 0.0
+
+
+def _maybe_cleanup_mfa_stores() -> None:
+    """Run the V-68 prune at most once per cleanup interval (F-e8873339ae)."""
+    global _last_cleanup_ts
+    now = time.time()
+    if now - _last_cleanup_ts < _CLEANUP_INTERVAL_SEC:
+        return
+    _last_cleanup_ts = now
+    try:
+        _cleanup_mfa_stores()
+    except Exception:  # noqa: BLE001 — cleanup must never break verification
+        pass
+
+
+# F-d37f45cc73: bounded server-side backup-code hash store keyed by user id.
+# ``security.mfa.TOTPProvider`` keeps per-instance state, so backup codes
+# generated at setup were discarded and backup verification could NEVER
+# succeed (fail-closed but breaks the recovery factor). The hashes are
+# persisted here at setup time and consumed (one-time) at verify time.
+# NOTE: process-local — a restart clears the store and users can regenerate
+# codes by re-running setup (the setup response shows the plaintext codes once).
+_backup_code_hashes: OrderedDict[str, list[str]] = OrderedDict()
+_backup_codes_lock = threading.Lock()
+_MAX_BACKUP_CODE_USERS: int = 10000
+
+
+def _store_backup_code_hashes(user_id: str, codes: list[str]) -> None:
+    """Persist SHA-256 hashes of freshly generated backup codes (bounded FIFO)."""
+    with _backup_codes_lock:
+        while len(_backup_code_hashes) >= _MAX_BACKUP_CODE_USERS:
+            _backup_code_hashes.popitem(last=False)
+        _backup_code_hashes[user_id] = [
+            hashlib.sha256(c.encode()).hexdigest() for c in codes
+        ]
+
+
+def _verify_and_consume_backup_code(user_id: str, code_hash: str) -> bool:
+    """Verify a backup-code hash against the persisted store (one-time use)."""
+    with _backup_codes_lock:
+        hashes = _backup_code_hashes.get(user_id)
+        if not hashes:
+            return False
+        if code_hash in hashes:
+            hashes.remove(code_hash)
+            if not hashes:
+                _backup_code_hashes.pop(user_id, None)
+            return True
+        return False
 
 
 def _cleanup_mfa_stores() -> None:
@@ -182,7 +237,11 @@ async def setup_totp(
         totp = TOTPProvider()
         secret = totp.generate_secret(target_user_id)
         qr_uri = totp.generate_qr_code(target_user_id, secret)
-        totp.generate_backup_codes(target_user_id)  # side effect: stores codes in DB
+        # F-d37f45cc73: persist the backup-code hashes in the shared
+        # server-side store so /backup/verify can actually match them later
+        # (the per-instance TOTPProvider state is discarded with the request).
+        backup_codes = totp.generate_backup_codes(target_user_id)
+        _store_backup_code_hashes(target_user_id, backup_codes)
 
         # Fix 15: Persist the TOTP secret to the User row so it survives across
         # stateless API requests. TOTPProvider._secrets is per-instance (in-memory)
@@ -213,6 +272,9 @@ async def setup_totp(
                     # authenticator-app behavior per RFC 6238). After this initial
                     # display the server NEVER returns it again.
                     "secret": secret,
+                    # F-d37f45cc73: backup codes are shown ONCE here and their
+                    # hashes persisted server-side for /backup/verify.
+                    "backup_codes": backup_codes,
                 },
                 "trace_id": trace_id,
             },
@@ -257,6 +319,8 @@ async def verify_totp(
     """
     trace_id = getattr(request.state, "trace_id", "unknown")
     try:
+        # F-e8873339ae: keep the brute-force/replay stores pruned (cheap check).
+        _maybe_cleanup_mfa_stores()
         # F-04 fix: reject cross-user verification attempts
         if body.user_id is not None and body.user_id != current_user.user_id:
             raise HTTPException(
@@ -414,6 +478,8 @@ async def verify_backup_code(
     """
     trace_id = getattr(request.state, "trace_id", "unknown")
     try:
+        # F-e8873339ae: keep the brute-force stores pruned (cheap check).
+        _maybe_cleanup_mfa_stores()
         # F-04 fix: reject cross-user verification attempts
         if body.user_id is not None and body.user_id != current_user.user_id:
             raise HTTPException(
@@ -443,13 +509,10 @@ async def verify_backup_code(
         # as SHA-256 hashes, so we must compare the hash, not the plaintext.
         code_hash = hashlib.sha256(code.encode()).hexdigest()
 
-        from security.mfa import TOTPProvider
-
-        totp = TOTPProvider()
-        # SECURITY FIX: Pass the HASH to verify_backup_code, not the plaintext.
-        # Previously, the code was hashed but the plaintext was sent to
-        # verify_backup_code(), which would never match the stored hash.
-        is_valid = totp.verify_backup_code(target_user_id, code_hash)
+        # F-d37f45cc73: verify against the persisted server-side hash store —
+        # a fresh request-scoped TOTPProvider has empty per-instance state, so
+        # backup-code verification previously could never succeed.
+        is_valid = _verify_and_consume_backup_code(target_user_id, code_hash)
 
         if not is_valid:
             # Track failed attempt

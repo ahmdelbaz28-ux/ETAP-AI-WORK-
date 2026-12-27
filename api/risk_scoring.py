@@ -11,9 +11,27 @@ a risk level: low | medium | high | critical.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+from api._log_sanitize import sanitize_for_log
+
 RISK_LEVELS = ("low", "medium", "high", "critical")
+
+
+def _finite_float(value: Any) -> float | None:
+    """Return a finite float, or None when the value is non-numeric/NaN/inf.
+
+    F-dedb492df3 (false-safe risk scoring): non-numeric and non-finite values
+    must never be silently skipped — comparisons with NaN are always False, so
+    a NaN incident energy or voltage previously scored 'low' (false-safe).
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    f = float(value)
+    if math.isnan(f) or math.isinf(f):
+        return None
+    return f
 
 
 def score_load_flow(result: dict[str, Any]) -> dict[str, Any]:
@@ -23,7 +41,16 @@ def score_load_flow(result: dict[str, Any]) -> dict[str, Any]:
     max_risk = "low"
 
     for bus_id, bus in buses.items():
-        v = bus.get("voltage_magnitude", 1.0)
+        v = _finite_float(bus.get("voltage_magnitude", 1.0))
+        if v is None:
+            # F-dedb492df3: non-numeric/NaN voltage is a violation, not a skip.
+            if max_risk == "low":
+                max_risk = "high"
+            violations.append(
+                f"Bus {bus_id}: voltage={sanitize_for_log(bus.get('voltage_magnitude'), max_len=32)} "
+                "pu - INVALID VALUE (non-numeric or non-finite) — treated as violation"
+            )
+            continue
         if v < 0.85 or v > 1.15:
             max_risk = "critical"
             violations.append(f"Bus {bus_id}: voltage={v:.3f} pu - OUT OF RANGE (<0.85 or >1.15)")
@@ -68,9 +95,19 @@ def score_short_circuit(result: dict[str, Any]) -> dict[str, Any]:
 
     for bus_id, currents in faults.items():
         for fault_type, ka in currents.items():
-            if not isinstance(ka, (int, float)):
+            ka_val = _finite_float(ka)
+            if ka_val is None:
+                # F-dedb492df3: previously `continue`-ed (skipped) — a non-numeric
+                # or NaN fault current must score as a violation (false-safe).
+                if max_risk == "low":
+                    max_risk = "high"
+                violations.append(
+                    f"Bus {bus_id} {fault_type}: fault_current="
+                    f"{sanitize_for_log(ka, max_len=32)} - INVALID VALUE "
+                    "(non-numeric or non-finite) — treated as violation"
+                )
                 continue
-            max_risk, new_v = _score_fault_current(bus_id, fault_type, ka, max_risk)
+            max_risk, new_v = _score_fault_current(bus_id, fault_type, ka_val, max_risk)
             violations.extend(new_v)
 
     return {
@@ -86,7 +123,17 @@ def score_arc_flash(result: dict[str, Any]) -> dict[str, Any]:
     max_risk = "low"
 
     for equip_id, data in equip.items():
-        ie = data.get("incident_energy_cal_cm2", 0)
+        ie = _finite_float(data.get("incident_energy_cal_cm2", 0))
+        if ie is None:
+            # F-dedb492df3: NaN/non-numeric incident energy is treated as a
+            # violation (PPE decisions must not silently ignore bad data).
+            if max_risk == "low":
+                max_risk = "high"
+            violations.append(
+                f"{equip_id}: IE={sanitize_for_log(data.get('incident_energy_cal_cm2'), max_len=32)} "
+                "cal/cm² - INVALID VALUE (non-numeric or non-finite) — treated as violation"
+            )
+            continue
         if ie > 40:
             max_risk = "critical"
             violations.append(f"{equip_id}: IE={ie:.1f} cal/cm² - >40 DANGEROUS (NFPA 70E HRC 4+)")
@@ -110,10 +157,21 @@ def score_harmonic(result: dict[str, Any]) -> dict[str, Any]:
     buses = result.get("buses", {})
     violations = []
     max_risk = "low"
-    limit = result.get("total_harmonic_distortion_limit_percent", 5.0)
+    limit = _finite_float(result.get("total_harmonic_distortion_limit_percent", 5.0))
+    if limit is None or limit <= 0:
+        limit = 5.0
 
     for bus_id, bus in buses.items():
-        vthd = bus.get("voltage_thd_percent", 0)
+        vthd = _finite_float(bus.get("voltage_thd_percent", 0))
+        if vthd is None:
+            # F-dedb492df3: non-numeric/NaN THD is a violation, not a skip.
+            if max_risk == "low":
+                max_risk = "high"
+            violations.append(
+                f"Bus {bus_id}: VTHD={sanitize_for_log(bus.get('voltage_thd_percent'), max_len=32)}% "
+                "- INVALID VALUE (non-numeric or non-finite) — treated as violation"
+            )
+            continue
         if vthd > limit * 1.2:
             max_risk = "critical"
             violations.append(f"Bus {bus_id}: VTHD={vthd:.1f}% - EXCEEDS {limit}% limit")
@@ -152,8 +210,22 @@ STUDY_SCORERS = {
 
 
 def compute_risk(study_type: str, result: dict[str, Any]) -> dict[str, Any]:
-    """Compute risk score for a study result."""
+    """Compute risk score for a study result.
+
+    F-dedb492df3: a scorer crash must never yield a silent 'low' (false-safe)
+    score — scorer failures are reported as a HIGH-risk violation entry with a
+    sanitized message.
+    """
     scorer = STUDY_SCORERS.get(study_type)
     if scorer is None:
         return {"risk_score": "low", "risk_violations": []}
-    return scorer(result)
+    try:
+        return scorer(result)
+    except Exception as exc:  # noqa: BLE001 — fail safe: treat scorer failure as HIGH risk
+        return {
+            "risk_score": "high",
+            "risk_violations": [
+                f"risk scorer '{study_type}' failed: "
+                f"{sanitize_for_log(exc, max_len=200)} — result scored HIGH (fail-safe)"
+            ],
+        }

@@ -94,6 +94,14 @@ def _canonicalize_value(val: Any) -> Any:
 class SemanticCache:
     """Semantic Cache with canonical keying, cosine similarity, and TTL management."""
 
+    # F-2056e8afd8 (cache-key collision): vector hits below exact equality must
+    # NEVER be served automatically — cosine >= threshold (0.95) matches
+    # *different* inputs, and replaying a study result computed for other
+    # parameters is unsafe. Only an IEEE-754-exact similarity (== 1.0 within
+    # float tolerance) or the exact SHA-256 key may be auto-served; advisory
+    # surfaces must opt in explicitly via ``allow_fuzzy=True``.
+    EXACT_SIMILARITY_TOLERANCE = 1e-9
+
     def __init__(
         self,
         embedding_model: str = "text-embedding-3-small",
@@ -298,9 +306,15 @@ class SemanticCache:
         solver: Optional[str] = None,
         engine_version: Optional[str] = None,
         standards_hash: Optional[str] = None,
+        allow_fuzzy: bool = False,
         **kwargs: Any,
     ) -> Optional[CachedResult]:
-        """Lookup cached result if match exists and is within TTL."""
+        """Lookup cached result if match exists and is within TTL.
+
+        F-2056e8afd8: fuzzy vector hits (similarity < 1.0) are only served when
+        the caller explicitly opts in with ``allow_fuzzy=True`` (advisory
+        surfaces). Authoritative paths (default) require an exact match.
+        """
         await asyncio.sleep(0)
         norm_handle = agent_handle.strip().lower()
         norm_tenant = (tenant_id or "default").strip()
@@ -348,7 +362,11 @@ class SemanticCache:
             )
             if best_match:
                 matched_key, entry, sim = best_match
-                return self._record_hit_result(entry, matched_key, sim, norm_handle)
+                # F-2056e8afd8: exact-match gate — only an IEEE-754-exact
+                # similarity may be replayed automatically; under-threshold
+                # fuzzy hits are treated as a miss for authoritative paths.
+                if allow_fuzzy or sim >= 1.0 - self.EXACT_SIMILARITY_TOLERANCE:
+                    return self._record_hit_result(entry, matched_key, sim, norm_handle)
 
             self._misses += 1
             tracker.record_cache_miss(agent_handle=norm_handle)

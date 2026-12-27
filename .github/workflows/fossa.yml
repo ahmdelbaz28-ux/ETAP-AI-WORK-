@@ -49,9 +49,25 @@ jobs:
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install FOSSA CLI
+      - name: Install FOSSA CLI (pinned release + checksum verification)
+        # SECURITY (audit 2026-12, F-91631081bb): the previous step piped the
+        # master-branch install-latest.sh straight into bash — whatever that
+        # script contained *at run time* executed on the runner, and it pulled
+        # an unpinned, mutable "latest" binary. Pin the release and verify its
+        # published sha256 before executing anything. To upgrade, bump
+        # FOSSA_CLI_VERSION + FOSSA_CLI_SHA256 together (checksum from
+        # https://github.com/fossas/fossa-cli/releases/download/v<VERSION>/fossa_<VERSION>_linux_amd64.tar.gz.sha256).
+        env:
+          FOSSA_CLI_VERSION: '3.24.1'
+          FOSSA_CLI_SHA256: 'd1a8c79020f465d9b4efb57d713f59a9cb7d3ed324b873238eb8178c54a8b40d'
         run: |
-          curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+          set -euo pipefail
+          curl -sSfL -o /tmp/fossa.tar.gz \
+            "https://github.com/fossas/fossa-cli/releases/download/v${FOSSA_CLI_VERSION}/fossa_${FOSSA_CLI_VERSION}_linux_amd64.tar.gz"
+          echo "${FOSSA_CLI_SHA256}  /tmp/fossa.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/fossa.tar.gz -C /tmp fossa
+          sudo install -m 0755 /tmp/fossa /usr/local/bin/fossa
+          rm -f /tmp/fossa.tar.gz /tmp/fossa
           fossa --version
 
       - name: Run FOSSA Analyze

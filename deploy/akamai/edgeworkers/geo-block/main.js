@@ -10,6 +10,21 @@
 // Akamai-Geo-Country header (also injected by Property Manager) for a
 // defense-in-depth approach.
 //
+// SECURITY (finding F-d27013b9b5): fail-closed geo enforcement.
+// Previously an empty countryCode (missing/absent Akamai geo data) was an
+// implicit ALLOW — any request that evaded the geo lookup bypassed the
+// sanctioned-country block entirely. Now missing geo data is treated as
+// UNSANCTIONED-UNKNOWN and denied (403) on every path except the same
+// health allow-list used for sanctioned countries.
+//
+// Toggle: the Property Manager variable PMUSER_GEO_BLOCK_DENY_UNKNOWN
+//   * unset / "true"  → deny requests with unknown geo data (DEFAULT,
+//     keep this on production properties),
+//   * "false"         → legacy allow-unknown behavior (staging/testing
+//     properties ONLY, e.g. while geo data is not yet provisioned).
+// Define the variable in Property Manager → Advanced → Variables with
+// "Sensitive: no". Production properties MUST keep the default deny.
+//
 // Update the SANCTIONED_COUNTRIES list quarterly per OFAC updates.
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -29,7 +44,11 @@ const SANCTIONED_COUNTRIES = new Set([
 ]);
 
 // Allowed paths even from sanctioned countries (e.g., UN humanitarian access).
+// Also used as the escape hatch when geo data is missing (health probes).
 const ALLOWED_PATHS_FOR_SANCTIONED = new Set(['/api/health', '/api/v1/health']);
+
+// PM variable name holding the fail-closed toggle for unknown geo data.
+const DENY_UNKNOWN_VARIABLE = 'PMUSER_GEO_BLOCK_DENY_UNKNOWN';
 
 export function onClientRequest(request) {
     // Akamai exposes user geo info natively — no header parsing needed.
@@ -47,8 +66,31 @@ export function onClientRequest(request) {
         }
     }
 
-    // Block sanctioned countries (except for allowed paths)
-    if (SANCTIONED_COUNTRIES.has(country) && !ALLOWED_PATHS_FOR_SANCTIONED.has(path)) {
+    // F-d27013b9b5: fail-closed toggle. Unset variable ⇒ deny unknown geo
+    // (production default). Only an explicit PMUSER_GEO_BLOCK_DENY_UNKNOWN
+    // set to "false" on a non-production property restores legacy behavior.
+    const denyUnknownRaw = request.getVariable(DENY_UNKNOWN_VARIABLE);
+    const denyUnknown =
+        denyUnknownRaw === null || denyUnknownRaw === undefined || denyUnknownRaw === ''
+            ? true
+            : denyUnknownRaw.toLowerCase() !== 'false';
+
+    const geoDataMissing = !country;
+    const onAllowedPath = ALLOWED_PATHS_FOR_SANCTIONED.has(path);
+    const isSanctioned = SANCTIONED_COUNTRIES.has(country);
+
+    let blockReason = null;
+    let blockCode = null;
+    if (isSanctioned && !onAllowedPath) {
+        blockReason = `Access from ${country} is not permitted`;
+        blockCode = 'GEO_BLOCKED';
+    } else if (geoDataMissing && denyUnknown && !onAllowedPath) {
+        // Unknown/absent geo data must not be an implicit allow.
+        blockReason = 'Access cannot be geo-verified';
+        blockCode = 'GEO_UNVERIFIED';
+    }
+
+    if (blockReason) {
         return createResponse(
             403,
             {
@@ -58,8 +100,8 @@ export function onClientRequest(request) {
             JSON.stringify({
                 success: false,
                 error: 'Forbidden',
-                message: `Access from ${country} is not permitted`,
-                code: 'GEO_BLOCKED',
+                message: blockReason,
+                code: blockCode,
             })
         );
     }

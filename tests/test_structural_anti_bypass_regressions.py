@@ -192,7 +192,7 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
             # Critical invariant: MUST NOT fall back to local dispatch
             assert not mock_local_dispatch.called, "External executor fell back to local StudyExecutor._dispatch!"
 
-        # Subtest B: External endpoint returns 502 / failure -> MUST fail closed, no local fallback
+        # Subtest B: External endpoint returns 502 / failure -> MUST fail closed, no local fallback.
         req_with_endpoint = ExecutionRequest(
             capability_id="external_grid_sync",
             tenant_id="tenant_ext",
@@ -201,7 +201,17 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
             metadata={"external_endpoint": "https://api.external-grid.example.com/solve"},
         )
 
-        with patch("httpx.AsyncClient.post", side_effect=Exception("Remote refused")), \
+        # F-6c5e821b14 remediation: client-supplied endpoints require the
+        # operator host allowlist, so this subtest opts the test host in —
+        # the network-failure invariant below is then exercised past the
+        # SSRF gate.
+        import os
+
+        with patch.dict(
+            os.environ,
+            {"EXTERNAL_SERVICE_HOST_ALLOWLIST": "api.external-grid.example.com"},
+        ), \
+             patch("httpx.AsyncClient.post", side_effect=Exception("Remote refused")), \
              patch("services.study_executor.StudyExecutor._dispatch") as mock_local_dispatch:
             res_fail = asyncio.run(executor.execute(req_with_endpoint))
 
@@ -209,6 +219,19 @@ class TestStructuralAntiBypassRegressions(unittest.TestCase):
             assert res_fail.status == "failed"
             assert any("Remote refused" in err for err in res_fail.errors)
             assert not mock_local_dispatch.called, "External executor fell back to local StudyExecutor on network error!"
+
+        # Subtest C (F-6c5e821b14): a client-supplied endpoint that is NOT on
+        # the operator allowlist MUST be refused before any network call.
+        with patch.dict(os.environ, {"EXTERNAL_SERVICE_HOST_ALLOWLIST": ""}), \
+             patch("httpx.AsyncClient.post") as mock_post, \
+             patch("services.study_executor.StudyExecutor._dispatch") as mock_local_dispatch:
+            res_ssrf = asyncio.run(executor.execute(req_with_endpoint))
+
+            assert res_ssrf.success is False
+            assert res_ssrf.status == "failed"
+            assert res_ssrf.provenance.get("failure_reason") == "EXTERNAL_ENDPOINT_POLICY_REFUSED"
+            assert not mock_post.called, "SSRF gate let a non-allowlisted endpoint reach the network!"
+            assert not mock_local_dispatch.called, "External executor fell back to local StudyExecutor after SSRF refusal!"
 
     # ─── 4. MathGuard Cannot Self-Mirror & Fails Closed ────────────────────
 

@@ -13,6 +13,7 @@ Enhanced with:
 - ML capabilities discovery
 """
 
+import asyncio
 import hmac
 import logging
 import math
@@ -24,10 +25,48 @@ from fastapi.responses import JSONResponse
 
 from api._messages import MSG_INTERNAL_ERROR
 from api.environment import auth_disabled_allowed
+from api.rate_limit import get_authenticated_or_ip_key, limiter
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["ai_ml"])
+
+# SECURITY (F-589379238a / F-b1bb794625 — resource exhaustion): the ML endpoints
+# accept attacker-chosen arrays and training budgets. Sibling endpoints cap
+# inputs at 10000 points (predict_load / detect_anomalies); these constants
+# extend the same ceilings to /predict/fault*, /gnn/predict and /rag/query.
+_MAX_ML_ARRAY_POINTS = 10_000  # outer array length (matches sibling endpoints)
+_MAX_ML_TOTAL_ELEMENTS = 1_000_000  # total nested element budget (rows x cols)
+_MAX_GNN_EPOCHS = 200  # training-loop ceiling (ml.predictive loops range(epochs))
+_MAX_RAG_QUERY_CHARS = 10_000
+_MAX_RAG_TOP_K = 50
+
+
+def _raise_if_oversized(name: str, value: Any) -> None:
+    """Reject arrays larger than the 10000-point sibling cap (413 Payload Too Large).
+
+    Checks the outer list length and, for nested (2-D) inputs, the total
+    element count so a few-hundred-MB payload cannot slip through as
+    ``[[...], [...], ...]``.
+    """
+    if not isinstance(value, list):
+        return
+    if len(value) > _MAX_ML_ARRAY_POINTS:
+        raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+            status_code=413,
+            detail=f"{name} array too large (max {_MAX_ML_ARRAY_POINTS} rows)",
+        )
+    total = 0
+    for item in value[: _MAX_ML_ARRAY_POINTS]:
+        if isinstance(item, list):
+            total += len(item)
+        else:
+            total += 1
+        if total > _MAX_ML_TOTAL_ELEMENTS:
+            raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+                status_code=413,
+                detail=f"{name} exceeds maximum of {_MAX_ML_TOTAL_ELEMENTS} total elements",
+            )
 
 # SECURITY AUDIT 2026-07-25 — Fix S-07: Add authentication to all AI/ML endpoints.
 # Previously, these endpoints were accessible without any authentication, allowing
@@ -312,6 +351,8 @@ async def predict_fault(request: Request):
             raise HTTPException(  # NOSONAR
                 status_code=400, detail="features must be an array"
             )  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        # F-b1bb794625: enforce the same 10000-element cap as sibling endpoints
+        _raise_if_oversized("features", features)
 
         from ml.predictive import FaultPredictor
 
@@ -367,6 +408,9 @@ async def train_fault_predictor(request: Request):
             raise HTTPException(  # NOSONAR
                 status_code=400, detail="features and labels are required"
             )  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        # F-b1bb794625: enforce the same 10000-element cap as sibling endpoints
+        _raise_if_oversized("features", features)
+        _raise_if_oversized("labels", labels)
 
         from ml.predictive import FaultPredictor
 
@@ -456,6 +500,7 @@ async def detect_anomalies(request: Request):
 
 
 @router.post("/gnn/predict", dependencies=[Depends(_get_api_key_or_user)])
+@limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)  # F-589379238a: per-caller rate limit
 async def gnn_predict(request: Request):
     """Predict using Graph Neural Network on power grid data."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -484,10 +529,23 @@ async def gnn_predict(request: Request):
                 detail="node_features, edge_index, and targets are required",
             )
 
+        # F-589379238a: bound training budget and input arrays (fail closed)
+        if not isinstance(epochs, int) or epochs < 1 or epochs > _MAX_GNN_EPOCHS:
+            raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+                status_code=400,
+                detail=f"epochs must be an integer between 1 and {_MAX_GNN_EPOCHS}",
+            )
+        _raise_if_oversized("node_features", node_features)
+        _raise_if_oversized("edge_index", edge_index)
+        _raise_if_oversized("targets", targets)
+
         from ml.predictive import PowerGridGNN
 
         gnn = PowerGridGNN(model_type=model_type)
-        result = gnn.train_model(
+        # F-589379238a: training loops range(epochs) synchronously — offload to
+        # a worker thread so a single request cannot stall the event loop.
+        result = await asyncio.to_thread(
+            gnn.train_model,
             np.array(node_features, dtype=float),
             np.array(edge_index, dtype=np.int64),
             np.array(targets, dtype=float),
@@ -515,6 +573,7 @@ async def gnn_predict(request: Request):
 
 
 @router.post("/rag/query", dependencies=[Depends(_get_api_key_or_user)])
+@limiter.limit("30/minute", key_func=get_authenticated_or_ip_key)  # F-589379238a: per-caller rate limit
 async def rag_query(request: Request):
     """Query the engineering knowledge base with RAG (IEEE/IEC standards)."""
     trace_id = getattr(request.state, "trace_id", "unknown")
@@ -527,11 +586,24 @@ async def rag_query(request: Request):
             raise HTTPException(  # NOSONAR
                 status_code=400, detail="query is required"
             )  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+        # F-589379238a: bound query length and top_k (fail closed)
+        if not isinstance(query, str) or len(query) > _MAX_RAG_QUERY_CHARS:
+            raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+                status_code=400,
+                detail=f"query must be a string of at most {_MAX_RAG_QUERY_CHARS} characters",
+            )
+        if not isinstance(top_k, int) or top_k < 1 or top_k > _MAX_RAG_TOP_K:
+            raise HTTPException(  # NOSONAR HTTPException responses will be documented in API refactoring sprint
+                status_code=400,
+                detail=f"top_k must be an integer between 1 and {_MAX_RAG_TOP_K}",
+            )
 
         from knowledge.rag_engine import EngineeringKnowledgeBase
 
         kb = EngineeringKnowledgeBase()
-        results = kb.retrieve_knowledge(query, top_k=top_k)
+        # F-589379238a: retrieval performs embedding/network I/O — offload to a
+        # worker thread so the event loop is never blocked by a slow provider.
+        results = await asyncio.to_thread(kb.retrieve_knowledge, query, top_k=top_k)
 
         serialized_results = []
         if isinstance(results, list):

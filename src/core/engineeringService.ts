@@ -60,6 +60,16 @@ function _delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** F-808d2a2171: marker for client-caused (4xx) failures — non-retryable and
+ *  excluded from the shared provider circuit breaker (caller's fault, not a
+ *  provider/transport fault). */
+class EngineeringServiceClientError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EngineeringServiceClientError';
+  }
+}
+
 /**
  * Check if the Engineering Service is configured.
  */
@@ -129,11 +139,14 @@ export async function callEngineeringService(
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         const msg = `Engineering Service returned ${res.status}: ${text.slice(0, 200)}`;
-        // Client errors (4xx) are non-retryable — throw immediately
+        // F-808d2a2171: client errors (4xx) are the caller's fault — they must
+        // NOT count toward the shared provider circuit breaker (one low-priv
+        // key must not be able to open it platform-wide). Marked so the catch
+        // below rethrows immediately instead of retrying.
         if (res.status >= 400 && res.status < 500) {
-          recordProviderFailure('engineering-service', env);
-          throw new Error(msg);
+          throw new EngineeringServiceClientError(msg);
         }
+        // 5xx = provider/transport fault — retry, then count toward breaker.
         throw new Error(msg);
       }
 
@@ -145,6 +158,11 @@ export async function callEngineeringService(
       const err = e instanceof Error ? e : new Error(String(e));
       lastError = err;
 
+      // F-808d2a2171: client-caused 4xx failures are non-retryable and have no
+      // circuit-breaker impact (recorded only for 5xx/network faults below).
+      if (err instanceof EngineeringServiceClientError) {
+        throw err;
+      }
       // Do not retry on timeouts or client disconnects — don't open circuit
       if (signal?.aborted || err.message.includes('engineering-service-timeout')) {
         throw err; // re-throw without circuit breaker impact
@@ -162,15 +180,18 @@ export async function callEngineeringService(
 
 /**
  * Health check the Engineering Service.
+ *
+ * F-0a22a6901c: the public /health endpoint calls this on every request; the
+ * probe result is cached for a short TTL and concurrent probes are collapsed
+ * into one in-flight fetch so a request flood cannot amplify into an upstream
+ * fetch flood on an unauthenticated endpoint.
  */
-export async function checkEngineeringServiceHealth(
-  env: Env,
-): Promise<{ healthy: boolean; latencyMs: number; error?: string }> {
-  const url = _getServiceUrl(env);
-  if (!url) {
-    return { healthy: false, latencyMs: 0, error: 'Not configured' };
-  }
+const _HEALTH_CACHE_TTL_MS = 10_000;
+interface HealthResult { healthy: boolean; latencyMs: number; error?: string }
+let _healthCache: { result: HealthResult; expiresAt: number } | null = null;
+let _healthProbeInFlight: Promise<HealthResult> | null = null;
 
+async function _probeEngineeringServiceHealth(url: string): Promise<HealthResult> {
   const start = Date.now();
   try {
     const controller = new AbortController();
@@ -188,4 +209,25 @@ export async function checkEngineeringServiceHealth(
       error: e instanceof Error ? e.message : String(e),
     };
   }
+}
+
+export async function checkEngineeringServiceHealth(
+  env: Env,
+): Promise<{ healthy: boolean; latencyMs: number; error?: string }> {
+  const url = _getServiceUrl(env);
+  if (!url) {
+    return { healthy: false, latencyMs: 0, error: 'Not configured' };
+  }
+
+  const now = Date.now();
+  if (_healthCache && now < _healthCache.expiresAt) return _healthCache.result;
+  if (_healthProbeInFlight) return _healthProbeInFlight;
+
+  _healthProbeInFlight = _probeEngineeringServiceHealth(url)
+    .then((result) => {
+      _healthCache = { result, expiresAt: Date.now() + _HEALTH_CACHE_TTL_MS };
+      return result;
+    })
+    .finally(() => { _healthProbeInFlight = null; });
+  return _healthProbeInFlight;
 }

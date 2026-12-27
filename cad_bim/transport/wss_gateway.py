@@ -231,6 +231,15 @@ class WssGateway:
         async with self._lock:
             if target_client_id:
                 target_conn = self._connections.get(target_client_id)
+                # F-ff91f2b502 (broken-tenant-isolation): an explicit
+                # target_client_id must resolve ONLY within the caller's
+                # tenant. Forwarding to a desktop agent registered under a
+                # different tenant enables cross-tenant command delivery.
+                if target_conn is not None and target_conn.tenant_id != tenant_id:
+                    _reject(
+                        "CROSS_TENANT_TARGET",
+                        "Target desktop agent belongs to a different tenant than the caller.",
+                    )
             else:
                 # Find matching client by tenant and target software
                 for conn in self._connections.values():

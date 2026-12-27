@@ -74,9 +74,42 @@ jobs:
             exit 2
           fi
 
+          # ── SECURITY (audit 2026-12, F-77ea1c3bd9) ───────────────────────────
+          # The exceptions allowlist previously came straight from the PR
+          # workspace: a malicious PR could add an advisory ID to its OWN copy
+          # of .github/npm-audit-exceptions.txt and silently suppress a
+          # high/critical advisory from this very gate. On pull_request events
+          # the effective allowlist is the BASE branch's version of the file:
+          # any GHSA present in the PR's file but missing from base fails the
+          # run (fail closed), and only advisories already accepted on base
+          # are honoured.
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ github.base_ref }}" ]; then
+            git fetch --no-tags --depth=1 origin "refs/heads/${{ github.base_ref }}"
+            BASE_EXCEPTIONS_FILE=/tmp/npm-audit-exceptions.base.txt
+            git show "origin/${{ github.base_ref }}:.github/npm-audit-exceptions.txt" \
+              > "$BASE_EXCEPTIONS_FILE" 2>/dev/null || : > "$BASE_EXCEPTIONS_FILE"
+            PR_GHSA=$(grep -E '^GHSA-' "$EXCEPTIONS_FILE" | tr -d '\r' | sort -u || true)
+            BASE_GHSA=$(grep -E '^GHSA-' "$BASE_EXCEPTIONS_FILE" | tr -d '\r' | sort -u || true)
+            ADDED=$(comm -23 <(printf '%s\n' "$PR_GHSA" | grep -v '^$' || true) <(printf '%s\n' "$BASE_GHSA" | grep -v '^$' || true) || true)
+            if [ -n "$ADDED" ]; then
+              echo "::error::PR adds npm-audit exceptions not present on the base branch — refusing to trust PR-provided allowlist:"
+              for ghsa in $ADDED; do
+                echo "::error::  $ghsa was introduced by this PR and is NOT an accepted exception on ${{ github.base_ref }}"
+              done
+              echo "::error::Exceptions must be added to .github/npm-audit-exceptions.txt on the base branch by a maintainer."
+              exit 2
+            fi
+            # Use the base-branch version as the effective allowlist.
+            EXCEPTIONS_FILE="$BASE_EXCEPTIONS_FILE"
+            export EXCEPTIONS_FILE
+            echo "PR does not add new exceptions — using base-branch allowlist: $EXCEPTIONS_FILE"
+          fi
+
           # Extract GHSA IDs (strip comments + blanks), join with `|` so the
           # Node script can split on `|` to build the exception set.
-          EXCEPTIONS=$(grep -vE '^\s*#' "$EXCEPTIONS_FILE" | grep -E '^GHSA-' | tr -d '\r' | awk '{$1=$1};1' | paste -sd'|' -)
+          # `|| true` keeps `set -e`/pipefail from aborting when the allowlist
+          # contains zero GHSA entries (the Node script handles the empty set).
+          EXCEPTIONS=$( (grep -vE '^\s*#' "$EXCEPTIONS_FILE" | grep -E '^GHSA-' | tr -d '\r' | awk '{$1=$1};1' | paste -sd'|' -) || true )
           export EXCEPTIONS
           echo "Excepted advisory IDs: ${EXCEPTIONS:-<none>}"
 

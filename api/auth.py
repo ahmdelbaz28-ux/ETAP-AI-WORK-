@@ -644,11 +644,13 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password_strength(cls, v: str, info) -> str:
-        """Enforce password policy: length, not common, not same as username."""
-        if len(v) < 8:
-            raise ValueError(MSG_PASSWORD_MIN_LENGTH)
-        if v.lower() in _COMMON_PASSWORDS:
-            raise ValueError(MSG_PASSWORD_TOO_COMMON)
+        """Enforce password policy: length, not common, not same as username.
+
+        F-a44d7c742a: reuse the shared validator so registration enforces the
+        same V-47 complexity (letter+digit) and whitespace-only rules that the
+        password change/reset paths enforce.
+        """
+        v = _validate_password_strength(v)
         # Check if password contains the username (if available in validation context)
         if info.data and "username" in info.data and info.data["username"].lower() in v.lower():
             raise ValueError("Password must not contain the username")
@@ -721,6 +723,15 @@ class ProvisionCustomerRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     company_name: str = Field(min_length=1, max_length=255)
     role: str = Field(default="engineer", pattern=r"^(engineer|viewer)$")
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        """F-a44d7c742a: provisioning must enforce the same shared password
+        policy (length, common-password, whitespace, letter+digit) as the
+        change/reset paths — accounts must not be created with passwords that
+        a later change would reject."""
+        return _validate_password_strength(v)
 
 
 class LoginRequest(BaseModel):
@@ -1082,7 +1093,13 @@ def _create_mfa_challenge_token(user_id: str) -> str:
 
 
 def _verify_mfa_challenge_token(token: str) -> Optional[str]:
-    """Verify an MFA challenge token. Returns user_id or None."""
+    """Verify an MFA challenge token. Returns user_id or None.
+
+    NOTE: this checks only the process-local blacklist for speed. The shared
+    (Redis/DB-backed) single-use check is performed by
+    ``_is_mfa_challenge_token_blacklisted`` in the login path (F-a3b52177af)
+    so a used challenge token cannot be replayed on another replica.
+    """
     from api.dependencies import _decode_jwt
 
     try:
@@ -1101,6 +1118,30 @@ def _verify_mfa_challenge_token(token: str) -> Optional[str]:
     if not user_id or not str(user_id).strip():
         return None
     return str(user_id).strip()
+
+
+async def _is_mfa_challenge_token_blacklisted(
+    token: str, db: Optional[AsyncSession] = None
+) -> bool:
+    """Return True when the challenge token's jti is in the SHARED blacklist.
+
+    F-a3b52177af: ``_verify_mfa_challenge_token`` consults only the process-
+    local in-memory blacklist, so a consumed challenge token could be replayed
+    against a different replica (or after a restart). This helper consults the
+    shared Redis/DB-backed blacklist (``_is_token_blacklisted``) so the
+    single-use property spans replicas. Fail-closed: shared-store
+    unavailability raises 503 (same contract as access-token verification).
+    """
+    from api.dependencies import _decode_jwt
+
+    try:
+        payload = _decode_jwt(token)
+    except jwt.InvalidTokenError:
+        return False
+    jti = payload.get("jti")
+    if not jti:
+        return False
+    return await _is_token_blacklisted(str(jti), db)
 
 
 async def _check_rate_limit(username: str) -> None:
@@ -1240,8 +1281,17 @@ def _record_failed_attempt(username: str) -> None:
     """
     now = time.monotonic()
     with _LOGIN_ATTEMPTS_LOCK:
-        attempts = _LOGIN_ATTEMPTS.setdefault(username, [])
+        # F-610b3df036: enforce the declared _MAX_LOGIN_ATTEMPTS_ENTRIES bound
+        # (evict oldest entries FIFO) and drop entries older than the rate-limit
+        # window so the store cannot grow without bound under failed-login
+        # traffic — mirroring the bounded sibling stores (_ip_attempts,
+        # _forgot_password_attempts).
+        while len(_LOGIN_ATTEMPTS) > _MAX_LOGIN_ATTEMPTS_ENTRIES:
+            _LOGIN_ATTEMPTS.popitem(last=False)
+        attempts = _LOGIN_ATTEMPTS.get(username, [])
+        attempts = [t for t in attempts if now - t < _RATE_LIMIT_WINDOW_SEC]
         attempts.append(now)
+        _LOGIN_ATTEMPTS[username] = attempts
 
 
 # SECURITY AUDIT 2026-08-02 (F-10, F-11 fix):
@@ -1336,6 +1386,67 @@ def _record_ip_failed_attempt(ip: str) -> None:
     with _ip_attempts_lock:
         attempts = _ip_attempts.setdefault(ip, [])
         attempts.append(now)
+
+
+# ---------------------------------------------------------------------------
+# Step-up credential-check attempt limit (F-5e4f4ad78a)
+# ---------------------------------------------------------------------------
+#
+# PUT /me (MFA-disable TOTP / current-password re-auth) and PUT /me/password
+# verify secrets against a bearer of a stolen session token. Without an
+# attempt limit the 6-digit TOTP code and the current password can be
+# brute-forced over time, defeating the V-7 re-auth control. The login
+# endpoints have 5/15min per username via _check_rate_limit; these handlers
+# get the same bound keyed by the authenticated user id (the attacker acts
+# as the victim user, so a per-user lockout cannot be bypassed by rotating
+# source IPs). Bounded store: FIFO eviction + window pruning, mirroring
+# _record_failed_attempt.
+
+_STEP_UP_CREDENTIAL_MAX_ATTEMPTS: int = int(
+    os.getenv("STEP_UP_CREDENTIAL_MAX_ATTEMPTS", "5")
+)
+_STEP_UP_CREDENTIAL_WINDOW_SEC: int = int(
+    os.getenv("STEP_UP_CREDENTIAL_WINDOW_SEC", "900")
+)  # 15 minutes
+_STEP_UP_CREDENTIAL_MAX_ENTRIES: int = 10000  # Prevent unbounded growth
+_step_up_attempts: OrderedDict[str, list[float]] = OrderedDict()
+_step_up_attempts_lock = threading.Lock()
+
+
+def _check_step_up_credential_rate_limit(user_id: str) -> None:
+    """Raise 429 if *user_id* has exceeded the step-up verification threshold."""
+    now = time.monotonic()
+    with _step_up_attempts_lock:
+        while len(_step_up_attempts) > _STEP_UP_CREDENTIAL_MAX_ENTRIES:
+            _step_up_attempts.popitem(last=False)
+        attempts = [
+            t
+            for t in _step_up_attempts.get(user_id, [])
+            if now - t < _STEP_UP_CREDENTIAL_WINDOW_SEC
+        ]
+        _step_up_attempts[user_id] = attempts
+    if len(attempts) >= _STEP_UP_CREDENTIAL_MAX_ATTEMPTS:
+        from api._rate_limit import rate_limit_http_exception
+
+        raise rate_limit_http_exception(
+            detail="Too many verification attempts. Please try again later.",
+            retry_after=_STEP_UP_CREDENTIAL_WINDOW_SEC,
+        )
+
+
+def _record_step_up_credential_failed_attempt(user_id: str) -> None:
+    """Record a failed step-up credential verification for *user_id*."""
+    now = time.monotonic()
+    with _step_up_attempts_lock:
+        while len(_step_up_attempts) > _STEP_UP_CREDENTIAL_MAX_ENTRIES:
+            _step_up_attempts.popitem(last=False)
+        _step_up_attempts.setdefault(user_id, []).append(now)
+
+
+def _reset_step_up_credential_attempts(user_id: str) -> None:
+    """Clear the step-up counter after a fully successful verification."""
+    with _step_up_attempts_lock:
+        _step_up_attempts.pop(user_id, None)
 
 
 async def _reset_rate_limit(username: str) -> None:
@@ -2038,6 +2149,13 @@ async def _complete_mfa_challenge_login(body: LoginRequest, db: AsyncSession) ->
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired MFA challenge token",
         )
+    # F-a3b52177af: consult the shared (Redis/DB) blacklist so a challenge
+    # token consumed on one replica cannot be replayed on another. Fail-closed.
+    if await _is_mfa_challenge_token_blacklisted(body.mfa_challenge_token, db):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired MFA challenge token",
+        )
     # Look up the user by the challenge token's subject (NOT by
     # body.username — the token is authoritative).
     result = await db.execute(select(User).where(User.id == challenge_user_id))
@@ -2473,9 +2591,11 @@ async def update_me(
         # token can silently take over the account permanently by changing
         # the email and then walking the forgot-password flow.
         if new_email != str(db_user.email or "").strip().lower():
-            if not body.current_password or not _verify_password(
-                body.current_password, db_user.password_hash
-            ):
+            # F-5e4f4ad78a: current-password re-auth is a credential check —
+            # bound its attempts like the MFA-disable branch.
+            _check_step_up_credential_rate_limit(str(db_user.id))
+            if not body.current_password:
+                # No re-auth material supplied — nothing guessed, no attempt recorded.
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail={
@@ -2483,6 +2603,16 @@ async def update_me(
                         "message": "Changing the account email requires the current password.",
                     },
                 )
+            if not _verify_password(body.current_password, db_user.password_hash):
+                _record_step_up_credential_failed_attempt(str(db_user.id))
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "EMAIL_CHANGE_REAUTH_REQUIRED",
+                        "message": "Changing the account email requires the current password.",
+                    },
+                )
+            _reset_step_up_credential_attempts(str(db_user.id))
         # Check email uniqueness (case-insensitive)
         existing = await db.execute(
             select(User).where(
@@ -2502,6 +2632,10 @@ async def update_me(
         # An attacker who steals a session token could disable MFA
         # without this check, completely removing the second factor.
         if body.mfa_enabled is False and db_user.mfa_enabled is True:
+            # F-5e4f4ad78a: bound the verification attempts (5/15min) so the
+            # TOTP code / current password cannot be brute-forced by a
+            # stolen-session holder.
+            _check_step_up_credential_rate_limit(str(db_user.id))
             verified = False
             # Option 1: Verify current password
             if body.current_password:
@@ -2513,14 +2647,19 @@ async def update_me(
 
                     _ts = getattr(db_user, "totp_secret", None)
                     if _ts:
-                        verified = body.mfa_code == _totp_code(_ts)
+                        verified = hmac.compare_digest(
+                            str(body.mfa_code), str(_totp_code(_ts))
+                        )
                 except Exception:
                     verified = False
             if not verified:
+                if body.current_password or body.mfa_code:
+                    _record_step_up_credential_failed_attempt(str(db_user.id))
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Cannot disable MFA without verification. Provide current_password or mfa_code.",
                 )
+            _reset_step_up_credential_attempts(str(db_user.id))
         db_user.mfa_enabled = body.mfa_enabled
 
     db_user.updated_at = datetime.now(UTC)
@@ -2571,11 +2710,17 @@ async def change_password(
             detail=MSG_USER_NOT_FOUND,
         )
 
+    # F-5e4f4ad78a: current-password verification is a credential check —
+    # bound its attempts (5/15min per user) so a stolen-session holder cannot
+    # brute-force the current password (credential-reuse oracle).
+    _check_step_up_credential_rate_limit(str(db_user.id))
     if not _verify_password(body.current_password, db_user.password_hash):
+        _record_step_up_credential_failed_attempt(str(db_user.id))
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
         )
+    _reset_step_up_credential_attempts(str(db_user.id))
 
     # Check new password is not same as current
     if _verify_password(body.new_password, db_user.password_hash):

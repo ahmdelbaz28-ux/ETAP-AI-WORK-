@@ -37,6 +37,17 @@ env:
   TERRAFORM_VERSION: '1.9.5'
   TFLINT_VERSION: 'v0.53.0'
   TFSEC_VERSION: 'v1.28.1'
+  # SECURITY (audit 2026-12, F-e508570279): release binaries are downloaded
+  # and executed in CI — each is pinned to an exact release and verified
+  # against the checksum published by the upstream release before it runs.
+  # Bump <TOOL>_VERSION + <TOOL>_SHA256 together:
+  #   kubeconform: https://github.com/yannh/kubeconform/releases/download/<VER>/CHECKSUMS
+  #   tflint:      https://github.com/terraform-linters/tflint/releases/download/<VER>/checksums.txt
+  #   tfsec:       https://github.com/aquasecurity/tfsec/releases/download/<VER>/tfsec_checksums.txt
+  KUBECONFORM_VERSION: 'v0.6.7'
+  KUBECONFORM_SHA256: '95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73'
+  TFLINT_SHA256: 'bb0a3a6043ea1bcd221fc95d49bac831bb511eb31946ca6a4050983e9e584578'
+  TFSEC_SHA256: '17c1bd99ebe13be77ac775651bc61f44b2b4409b4578485f1168eab8c3e97507'
 
 permissions:
   contents: read
@@ -59,9 +70,16 @@ jobs:
 
       - name: Set up Kubernetes tools
         run: |
-          # Install kubeconform for schema validation
-          curl -sL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
-          sudo mv kubeconform /usr/local/bin/
+          # SECURITY (audit 2026-12, F-e508570279): the previous step piped the
+          # mutable `releases/latest` tarball straight into tar — an unverified,
+          # relocatable binary executed in CI. Pin the release and verify the
+          # published CHECKSUMS digest before extracting.
+          curl -sSfL -o /tmp/kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum --check --strict -
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          sudo install -m 0755 /tmp/kubeconform /usr/local/bin/kubeconform
+          rm -f /tmp/kubeconform.tar.gz /tmp/kubeconform
           kubeconform -v
 
       - name: Helm dependency build (deterministic offline via vendored charts)
@@ -185,8 +203,11 @@ jobs:
 
       - name: Install tflint
         run: |
-          curl -sL -o /tmp/tflint.zip \
+          # SECURITY (audit 2026-12, F-e508570279): verify the release binary
+          # against the upstream-published checksum before executing it.
+          curl -sSfL -o /tmp/tflint.zip \
             "https://github.com/terraform-linters/tflint/releases/download/${{ env.TFLINT_VERSION }}/tflint_linux_amd64.zip"
+          echo "${{ env.TFLINT_SHA256 }}  /tmp/tflint.zip" | sha256sum --check --strict -
           unzip /tmp/tflint.zip -d /tmp
           sudo mv /tmp/tflint /usr/local/bin/
           tflint --version
@@ -200,8 +221,11 @@ jobs:
 
       - name: Install tfsec
         run: |
-          curl -sL -o /tmp/tfsec \
+          # SECURITY (audit 2026-12, F-e508570279): verify the release binary
+          # against the upstream-published checksum before executing it.
+          curl -sSfL -o /tmp/tfsec \
             "https://github.com/aquasecurity/tfsec/releases/download/${{ env.TFSEC_VERSION }}/tfsec-linux-amd64"
+          echo "${{ env.TFSEC_SHA256 }}  /tmp/tfsec" | sha256sum --check --strict -
           chmod +x /tmp/tfsec
           sudo mv /tmp/tfsec /usr/local/bin/
           tfsec --version

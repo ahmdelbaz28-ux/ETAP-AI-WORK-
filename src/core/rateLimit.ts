@@ -14,6 +14,22 @@
  *   - Rate limit key is the API key (not IP) — prevents NAT starvation
  *   - Optional agent-id dimension for chat endpoints
  *   - Falls back to KV → Cache API → in-memory Map (3-tier)
+ *
+ * F-503892ba11 (atomic counters):
+ *   Cloudflare KV has no atomic increment, so a bare get→put read-modify-write
+ *   loses concurrent increments (parallel requests interleave
+ *   get→get→put→put). Every counter mutation now runs through
+ *   `_serializeRmw`, an in-isolate per-key mutex ("atomic gate before the KV
+ *   check"): within one isolate the read→compute→write is atomic.
+ *
+ *   ONE authoritative source per code path:
+ *     - RATE_LIMIT_KV bound  → KV is authoritative for that decision.
+ *     - RATE_LIMIT_KV absent or errored → the in-isolate Map is authoritative.
+ *   The two are never mixed within a single decision (the old
+ *   `kv ?? mapCheck` split could disagree with itself).
+ *   Cross-isolate consistency remains bounded by KV's eventual consistency;
+ *   strict global atomicity would require a Durable Object (documented
+ *   trade-off — not used here to keep the fast path on KV reads).
  */
 import type { Env } from './types.js';
 import { CONFIG } from './config.js';
@@ -27,6 +43,10 @@ const _rateLimitMap: Map<string, RateLimitState> = new Map();
 const _RATE_LIMIT_MAP_MAX_SIZE = 10_000;
 let _lastMapCleanup = 0;
 const _MAP_CLEANUP_INTERVAL_MS = 60_000;
+
+/** Per-key mutex chains: serializes read-modify-write cycles per KV key so
+ *  concurrent requests in this isolate cannot lose increments (F-503892ba11). */
+const _rmwChains: Map<string, Promise<unknown>> = new Map();
 
 function _evictStaleEntries(): void {
   const now = Date.now();
@@ -57,17 +77,45 @@ function evaluateLimit(state: RateLimitState | null, now: number, limit: number)
   return { allowed: true, newState: { count: state.count + 1, resetAt: state.resetAt } };
 }
 
+/**
+ * In-isolate atomic gate (F-503892ba11): runs `rmw` so that for a given key
+ * only one read-modify-write cycle executes at a time inside this isolate.
+ * Concurrent callers queue behind the previous cycle instead of all reading
+ * the same "before" value and overwriting each other's increments.
+ */
+async function _serializeRmw<T>(key: string, rmw: () => Promise<T>): Promise<T> {
+  const prev = _rmwChains.get(key) ?? Promise.resolve();
+  const run = prev.then(rmw, rmw);
+  _rmwChains.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (_rmwChains.get(key) === run) _rmwChains.delete(key);
+  }
+}
+
+/**
+ * KV-backed counter check (authoritative when RATE_LIMIT_KV is bound).
+ * Returns null only when KV is unbound or errored — the caller then falls
+ * back to the in-isolate Map as the single authoritative source of that
+ * decision (never both).
+ */
 async function kvCheck(env: Env, key: string, limit: number): Promise<{ allowed: boolean; retryAfter?: number } | null> {
   if (!env.RATE_LIMIT_KV) return null;
+  const kv = env.RATE_LIMIT_KV;
   try {
-    const raw = await env.RATE_LIMIT_KV.get(key, { type: 'json' });
-    const stored = isRlState(raw) ? raw : null;
-    const result = evaluateLimit(stored, Date.now(), limit);
-    if (result.newState) {
-      await env.RATE_LIMIT_KV.put(key, JSON.stringify(result.newState), { expirationTtl: 120 });
-    }
-    return { allowed: result.allowed, retryAfter: result.retryAfter };
-  } catch { return null; }
+    return await _serializeRmw(`kv:${key}`, async () => {
+      const raw = await kv.get(key, { type: 'json' });
+      const stored = isRlState(raw) ? raw : null;
+      const result = evaluateLimit(stored, Date.now(), limit);
+      if (result.newState) {
+        await kv.put(key, JSON.stringify(result.newState), { expirationTtl: 120 });
+      }
+      return { allowed: result.allowed, retryAfter: result.retryAfter };
+    });
+  } catch {
+    return null; // KV error — caller falls back to the Map
+  }
 }
 
 function mapCheck(key: string, limit: number): { allowed: boolean; retryAfter?: number } {
@@ -118,6 +166,38 @@ export async function isIpBanned(env: Env, clientIp: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/**
+ * Atomically bump the per-IP failure counter and enforce the ban threshold
+ * (F-503892ba11): the KV get→compute→put cycle is serialized per key via the
+ * in-isolate mutex, so concurrent auth failures cannot lose increments and
+ * IP_RATE_LIMIT_BAN_THRESHOLD is reached after the configured number of
+ * failures, not after an arbitrary larger number.
+ */
+async function bumpIpFailureCounter(
+  env: Env,
+  clientIp: string,
+): Promise<{ count: number; banned: boolean }> {
+  const failKey = `rl:ip-fail:${clientIp}`;
+  const now = Date.now();
+  const count = await _serializeRmw(`kv:${failKey}`, async () => {
+    const raw = await env.RATE_LIMIT_KV!.get(failKey, { type: 'json' }) as { count: number; resetAt: number } | null;
+    const c = (raw && now <= raw.resetAt) ? raw.count + 1 : 1;
+    await env.RATE_LIMIT_KV!.put(failKey, JSON.stringify({ count: c, resetAt: now + CONFIG.IP_RATE_LIMIT_WINDOW_SECONDS * 1000 }), {
+      expirationTtl: CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS,
+    });
+    return c;
+  });
+  const banned = count >= CONFIG.IP_RATE_LIMIT_BAN_THRESHOLD;
+  if (banned && env.IP_BLOCK_KV) {
+    try {
+      await env.IP_BLOCK_KV.put(`ban:${clientIp}`, JSON.stringify({ expiresAt: now + CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1000 }), {
+        expirationTtl: Math.ceil(CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1.1),
+      });
+    } catch { /* best effort */ }
+  }
+  return { count, banned };
+}
+
 /*
  * Per-IP rate limiting for unauthenticated requests.
  * Tracks failures and auto-bans after IP_RATE_LIMIT_BAN_THRESHOLD.
@@ -132,24 +212,11 @@ export async function checkIpRateLimit(env: Env, clientIp: string): Promise<{ al
   const kv = await kvCheck(env, key, CONFIG.IP_RATE_LIMIT_PER_MINUTE);
   const result = kv ?? mapCheck(key, CONFIG.IP_RATE_LIMIT_PER_MINUTE);
 
-  if (!result.allowed) {
-    // Increment failure counter for ban threshold
-    if (env.RATE_LIMIT_KV) {
-      const failKey = `rl:ip-fail:${clientIp}`;
-      try {
-        const raw = await env.RATE_LIMIT_KV.get(failKey, { type: 'json' }) as { count: number; resetAt: number } | null;
-        const now = Date.now();
-        const count = (raw && now <= raw.resetAt) ? raw.count + 1 : 1;
-        await env.RATE_LIMIT_KV.put(failKey, JSON.stringify({ count, resetAt: now + CONFIG.IP_RATE_LIMIT_WINDOW_SECONDS * 1000 }), {
-          expirationTtl: CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS,
-        });
-        if (count >= CONFIG.IP_RATE_LIMIT_BAN_THRESHOLD) {
-          await env.IP_BLOCK_KV?.put(`ban:${clientIp}`, JSON.stringify({ expiresAt: now + CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1000 }), {
-            expirationTtl: Math.ceil(CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1.1),
-          });
-          return { allowed: false, banned: true, retryAfter: CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS };
-        }
-      } catch { /* best effort */ }
+  if (!result.allowed && env.RATE_LIMIT_KV) {
+    // Increment failure counter for ban threshold (atomic; ban set inside).
+    const bump = await bumpIpFailureCounter(env, clientIp);
+    if (bump.banned) {
+      return { allowed: false, banned: true, retryAfter: CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS };
     }
   }
 
@@ -161,20 +228,7 @@ export async function checkIpRateLimit(env: Env, clientIp: string): Promise<{ al
  */
 export async function recordIpAuthFailure(env: Env, clientIp: string): Promise<void> {
   if (clientIp === 'unknown' || !env.RATE_LIMIT_KV) return;
-  const failKey = `rl:ip-fail:${clientIp}`;
-  const now = Date.now();
-  try {
-    const raw = await env.RATE_LIMIT_KV.get(failKey, { type: 'json' }) as { count: number; resetAt: number } | null;
-    const count = (raw && now <= raw.resetAt) ? raw.count + 1 : 1;
-    await env.RATE_LIMIT_KV.put(failKey, JSON.stringify({ count, resetAt: now + CONFIG.IP_RATE_LIMIT_WINDOW_SECONDS * 1000 }), {
-      expirationTtl: CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS,
-    });
-    if (count >= CONFIG.IP_RATE_LIMIT_BAN_THRESHOLD && env.IP_BLOCK_KV) {
-      await env.IP_BLOCK_KV.put(`ban:${clientIp}`, JSON.stringify({ expiresAt: now + CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1000 }), {
-        expirationTtl: Math.ceil(CONFIG.IP_RATE_LIMIT_BAN_DURATION_SECONDS * 1.1),
-      });
-    }
-  } catch { /* best effort */ }
+  await bumpIpFailureCounter(env, clientIp);
 }
 
 export type RateLimitResult = {

@@ -29,6 +29,7 @@ import logging
 import os
 import re
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -67,6 +68,22 @@ MAX_ELEMENTS_PER_REQUEST = 50
 RETRYABLE_STATUS = (502, 503, 504)
 DEFAULT_TIMEOUT_SEC = 30.0
 DEFAULT_RETRIES = 3
+
+# X-98e6febe9a: project_id is interpolated into token-bearing URL paths.
+# It is restricted to a safe charset at the model boundary and URL-quoted at
+# every path-interpolation site (defense-in-depth against path traversal).
+_SAFE_PROJECT_ID_PATTERN = r"^[A-Za-z0-9._-]{1,128}$"
+
+
+def _quote_project_id(project_id: str) -> str:
+    """URL-quote the project_id path segment (X-98e6febe9a).
+
+    EtapDrawPlan already restricts the charset to ``^[A-Za-z0-9._-]{1,128}$``;
+    quoting here guarantees no ``/`` ``?`` ``#`` ``..`` or percent-escape can
+    ever reach the token-carrying URL path even if another caller bypasses the
+    pydantic model.
+    """
+    return quote(project_id, safe="")
 
 
 def _redact_secrets(text: str) -> str:
@@ -178,7 +195,7 @@ class EtapDrawPlan(BaseModel):
 
     model_config = ConfigDict(strict=False, extra="forbid")
 
-    project_id: str = Field(min_length=1, max_length=128)
+    project_id: str = Field(min_length=1, max_length=128, pattern=_SAFE_PROJECT_ID_PATTERN)
     items: list[EtapElement] = Field(min_length=1, max_length=MAX_ELEMENTS_PER_REQUEST)
     delete_ids: list[str] = Field(default_factory=list, max_length=MAX_ELEMENTS_PER_REQUEST)
     reason: str = Field(min_length=5, max_length=1000)
@@ -453,7 +470,7 @@ class EtapRestClient:
             return created_names
 
         payload = {"items": [e.to_payload() for e in items]}
-        path = _ENDPOINTS["create_elements"].format(project_id=project_id)
+        path = _ENDPOINTS["create_elements"].format(project_id=_quote_project_id(project_id))
         resp = await self._request("POST", path, json=payload)
         try:
             data = resp.json()
@@ -482,7 +499,7 @@ class EtapRestClient:
             except ValueError:
                 return f"{project_id}:{pres}"
 
-        path = _ENDPOINTS["trigger_autobuild"].format(project_id=project_id)
+        path = _ENDPOINTS["trigger_autobuild"].format(project_id=_quote_project_id(project_id))
         resp = await self._request("POST", path, json={"project_id": project_id})
         try:
             data = resp.json()
@@ -508,7 +525,7 @@ class EtapRestClient:
             name_set = {str(n) for n in names}
             return [{"id": el_id, "name": el_id} for el_id in ids if el_id in name_set]
 
-        path = _ENDPOINTS["get_elements"].format(project_id=project_id)
+        path = _ENDPOINTS["get_elements"].format(project_id=_quote_project_id(project_id))
         resp = await self._request("GET", path, params={"ids": ",".join(ids)})
         try:
             data = resp.json()
@@ -543,7 +560,7 @@ class EtapRestClient:
                     logger.warning("ETAP 21 cleanup delete failed for %s: %s", el_id, exc.code)
             return
 
-        path = _ENDPOINTS["delete_elements"].format(project_id=project_id)
+        path = _ENDPOINTS["delete_elements"].format(project_id=_quote_project_id(project_id))
         try:
             await self._request("DELETE", path, json={"ids": list(ids)})
         except ETAPRestError as exc:

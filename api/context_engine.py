@@ -10,6 +10,7 @@ from api.dependencies import (
     get_api_key,
     get_optional_current_user_from_header,
 )
+from api.environment import is_strict_production_environment
 from api.shared_handlers import (
     SharedContextRetrieveRequest,
     SharedImpactAnalysisRequest,
@@ -38,7 +39,19 @@ async def retrieve_context(
     Retrieve and compress matching code snippets for a given query with tenant isolation.
     Uses ChromaDB for vector retrieval and Jaccard pruning for compression.
     """
-    tenant_id = user.tenant_id if user else None
+    tenant_id = user.tenant_id if user and user.tenant_id else None
+    # F-56db96287a / F-7ba87c329c (fail-closed): unscoped callers must not be able
+    # to reach the retrieval path. In strict production the request is rejected
+    # with 400 (mirroring the /fabric/query guard below); in every environment
+    # the data plane is still deny-by-default (the shared handler and the
+    # retriever refuse to execute unscoped queries and return zero chunks).
+    if not tenant_id and is_strict_production_environment():
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "ContextIsolationError: Tenant scope is required for context retrieval (fail-closed)."
+            },
+        )
     result = handle_context_retrieval(
         query=request.query,
         top_k=request.top_k,

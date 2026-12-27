@@ -24,7 +24,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_db
-from api.dependencies import get_api_key
+from api.dependencies import (
+    CurrentUser,
+    get_api_key,
+    get_current_user_from_header,
+    get_optional_current_user_from_header,
+)
 from api.services.solver_parameter_service import (
     DEFAULT_CONVERGENCE_TOLERANCE,
     load_solver_params,
@@ -32,6 +37,44 @@ from api.services.solver_parameter_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _require_solver_config_admin(user: Optional[CurrentUser]) -> Optional[CurrentUser]:
+    """Authorize a mutation of the GLOBAL solver-parameter record.
+
+    F-1adcbce0c7: the global record is shared by every project/tenant, so
+    overwriting it is an admin-level operation. Allowed: a JWT ``admin`` user,
+    or a service-to-service API-key caller with no user identity (the same
+    trusted credential that gates this router via ``get_api_key``). Any
+    authenticated non-admin user is rejected with 403.
+    """
+    if user is None:
+        return None  # API-key-only service caller (trusted internal credential)
+    if getattr(user, "role", "") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required to modify global solver parameters",
+        )
+    return user
+
+
+async def _enforce_project_parameter_access(
+    project_id: str, user: CurrentUser, db: AsyncSession
+) -> None:
+    """Enforce tenant/ownership scoping for project-scoped solver parameters.
+
+    F-1adcbce0c7: mirrors ``_enforce_project_access`` (api/projects.py) so a
+    caller can only read/write parameters of a project in their own tenant
+    that they own (admins stay tenant-scoped). Unknown or foreign projects
+    return 404 (no existence disclosure).
+    """
+    from sqlalchemy import select as _select
+
+    from api.projects import Project, _enforce_project_access
+
+    result = await db.execute(_select(Project).where(Project.id == project_id))
+    project = result.scalar_one_or_none()
+    _enforce_project_access(project, user)
 
 
 # ---------------------------------------------------------------------------
@@ -152,8 +195,14 @@ async def fetch_global_parameters(
 async def create_global_parameters(
     body: SolverParametersCreate,
     db: AsyncSession = Depends(get_db),
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
 ) -> SolverParametersResponse:
-    """Create or overwrite all solver parameters at once."""
+    """Create or overwrite all solver parameters at once.
+
+    F-1adcbce0c7: admin/service-only — the global record is shared by every
+    project and tenant.
+    """
+    _require_solver_config_admin(user)
     tol = (
         body.convergence_tolerance
         if body.convergence_tolerance is not None
@@ -181,8 +230,14 @@ async def create_global_parameters(
 async def update_global_parameters(
     body: SolverParametersUpdate,
     db: AsyncSession = Depends(get_db),
+    user: Optional[CurrentUser] = Depends(get_optional_current_user_from_header),
 ) -> SolverParametersResponse:
-    """Partially update individual solver parameters."""
+    """Partially update individual solver parameters.
+
+    F-1adcbce0c7: admin/service-only — the global record is shared by every
+    project and tenant.
+    """
+    _require_solver_config_admin(user)
     updates = body.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(
@@ -210,8 +265,15 @@ async def update_global_parameters(
 async def fetch_project_parameters(
     project_id: str,
     db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user_from_header),
 ) -> SolverParametersResponse:
-    """Retrieve solver parameters scoped to a specific project."""
+    """Retrieve solver parameters scoped to a specific project.
+
+    F-1adcbce0c7: project access is tenant/ownership scoped — callers can
+    only read parameters for their own (or, for admins, their tenant's)
+    projects.
+    """
+    await _enforce_project_parameter_access(project_id, user, db)
     data = await load_solver_params(project_id, db)
     return SolverParametersResponse(**data)
 
@@ -225,8 +287,15 @@ async def update_project_parameters(
     project_id: str,
     body: SolverParametersUpdate,
     db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user_from_header),
 ) -> SolverParametersResponse:
-    """Partially update solver parameters for a specific project."""
+    """Partially update solver parameters for a specific project.
+
+    F-1adcbce0c7: project access is tenant/ownership scoped — callers can
+    only write parameters for their own (or, for admins, their tenant's)
+    projects.
+    """
+    await _enforce_project_parameter_access(project_id, user, db)
     updates = body.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(

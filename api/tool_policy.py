@@ -188,8 +188,14 @@ def validate_engineering_dimensions(args: dict, depth: int = 0) -> tuple[bool, s
     try:
         from core.units import validate_parameter_dimension
     except ImportError:
-        import os
-        if (os.getenv("ENVIRONMENT") or os.getenv("ENV") or "").lower() in ("production", "prod"):
+        # F-b9b39b9ce1: use the canonical environment resolver (covers
+        # ENVIRONMENT/ENV/APP_ENV with the prod/prd/staging aliases) instead
+        # of the raw os.getenv("ENVIRONMENT")/os.getenv("ENV") pair that
+        # missed staging/prd, and FAIL CLOSED whenever the physical-units
+        # validator cannot be loaded in production/staging.
+        from api.environment import is_production_environment
+
+        if is_production_environment():
             return False, "Physical units validation engine (core.units) unavailable in production"
         return True, None
 

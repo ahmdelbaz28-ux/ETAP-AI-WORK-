@@ -34,6 +34,28 @@ UTC = timezone.utc  # noqa: UP017
 router = APIRouter(tags=["CUA", "Admin"])
 
 
+_READ_ALLOWED_ROLES = frozenset({"admin", "operator", "safety_officer", "service_principal"})
+
+
+def authorize_kill_switch_read(request: Request) -> None:
+    """Enforce RBAC before reading kill-switch state (F-fb43ac921e).
+
+    The kill-switch status routes previously authenticated any principal
+    (any-role JWT or the service API key) without a role check, letting
+    viewer/guest/analyst accounts read emergency-stop state, the operator's
+    free-text reason, and other users' session kill states for arbitrary
+    session IDs. This gate mirrors the sibling JWT status route
+    (``require_role("admin", "operator")``) while still allowing the platform
+    service principal (API-key callers) used by ops tooling.
+    """
+    user_role = str(getattr(request.state, "user_role", "") or "").strip()
+    if user_role in DISALLOWED_ROLES or user_role not in _READ_ALLOWED_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient role permissions to read kill-switch status",
+        )
+
+
 def read_kill_switch_status_payload(session_id: str | None = None) -> dict[str, Any]:
     """Read global or session-scoped CUA kill-switch state cleanly (global always overrides)."""
     import agents.life_safety as life_safety
@@ -310,7 +332,11 @@ async def router_cua_kill_switch_status(
     request: Request,
     _: None = Depends(_populate_caller_identity),  # noqa: B008
 ) -> dict[str, Any]:
-    """Return global or session-scoped CUA kill-switch status."""
+    """Return global or session-scoped CUA kill-switch status (role-gated)."""
+    # F-fb43ac921e: legacy status routes must enforce the same role gate as
+    # the sibling JWT status route instead of accepting any authenticated
+    # principal.
+    authorize_kill_switch_read(request)
     return read_kill_switch_status_payload(session_id=request.query_params.get("session_id"))
 
 

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
+from api._log_sanitize import sanitize_for_log  # noqa: E402
 from api._messages import ISO_8601_UTC_FMT
 from api.dependencies import CurrentUser, require_role
 from api.environment import get_environment, is_production_environment
@@ -127,7 +128,15 @@ async def readyz() -> Dict[str, object]:
         else:
             checks["db"] = f"fail: {status}"
     except Exception as exc:
-        checks["db"] = f"fail: {type(exc).__name__}: {exc}"
+        # SECURITY (F-0be280d3e1): /readyz is public — raw exception strings
+        # disclose connection host/port/project-ref internals that aid
+        # targeted attacks against the data tier. Log the full detail
+        # server-side (sanitized) and expose only the generic type name.
+        logger.warning(
+            "readyz db check failed: %s",
+            sanitize_for_log(f"{type(exc).__name__}: {exc}", max_len=500),
+        )
+        checks["db"] = f"fail: {type(exc).__name__}"
 
     # Project ref extraction (sanitized, zero secret leakage)
     # SECURITY (audit 2026-12): the project ref must NOT appear in the public
@@ -159,7 +168,13 @@ async def readyz() -> Dict[str, object]:
             await r.ping()
             checks["redis"] = "ok"
     except Exception as exc:
-        checks["redis"] = f"fail: {type(exc).__name__}: {exc}"
+        # SECURITY (F-0be280d3e1): drop raw exception text from the public
+        # response; full detail goes to the server-side log only.
+        logger.warning(
+            "readyz redis check failed: %s",
+            sanitize_for_log(f"{type(exc).__name__}: {exc}", max_len=500),
+        )
+        checks["redis"] = f"fail: {type(exc).__name__}"
 
     # Async execution availability: Celery/Redis background execution is not deployed
     # in this runtime profile (lightweight HF Space Gunicorn profile); synchronous
@@ -180,7 +195,11 @@ async def readyz() -> Dict[str, object]:
         if current_rev:
             checks["db_migration_revision"] = current_rev
     except Exception as exc:
-        checks["schema_version"] = f"unknown: {exc}"
+        logger.warning(
+            "readyz schema check failed: %s",
+            sanitize_for_log(f"{type(exc).__name__}: {exc}", max_len=500),
+        )
+        checks["schema_version"] = f"unknown: {type(exc).__name__}"
 
     # Feature flags snapshot check: verify authoritative DB load in staging/production
     flags_init = False
@@ -190,7 +209,11 @@ async def readyz() -> Dict[str, object]:
         flags_init = is_flags_initialized_from_db()
         checks["feature_flags"] = "initialized" if flags_init else "uninitialized"
     except Exception as exc:
-        checks["feature_flags"] = f"unknown: {exc}"
+        logger.warning(
+            "readyz feature-flags check failed: %s",
+            sanitize_for_log(f"{type(exc).__name__}: {exc}", max_len=500),
+        )
+        checks["feature_flags"] = f"unknown: {type(exc).__name__}"
         flags_init = False
 
     # Critical dependencies: DB must be ok. Redis is required in multi-replica/cluster

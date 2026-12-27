@@ -43,6 +43,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from api._log_sanitize import sanitize_for_log
 from api.environment import auth_disabled_allowed
 
 logger = logging.getLogger("api.csrf")
@@ -282,11 +283,14 @@ class CSRFMiddleware(_PureASGIMiddleware):
 
         status = validate_csrf_token(token, tolerate_expired=self._tolerate_expired)
         if status != "valid":
+            # F-912158bb76: the request path is attacker-controlled and lands
+            # in security-relevant logs — strip control characters / newlines
+            # before logging (CRLF log-injection defense).
             logger.warning(
                 "CSRF validation failed: %s — %s %s",
                 status,
                 request.method,
-                request.url.path,
+                sanitize_for_log(request.url.path),
             )
             response = JSONResponse(
                 status_code=403,

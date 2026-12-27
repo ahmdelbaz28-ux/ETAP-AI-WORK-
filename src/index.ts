@@ -99,7 +99,9 @@ async function checkIpBan(rc: RequestContext): Promise<Response | null> {
 }
 
 /** 2) Public routes (no auth required). Returns a Response if the route is
- *  public, otherwise null. */
+ *  public, otherwise null. NOTE: /metrics is deliberately NOT public —
+ *  F-577820c297: it is served through the authenticated pipeline below
+ *  (full-scope keys only, per scopePermitsRoute's 'metrics' category). */
 async function handlePublicRoute(rc: RequestContext): Promise<Response | null> {
   if (rc.path === '/' && rc.method === 'GET') return handleRoot(rc.request, rc.env, rc.ctx);
   if (rc.path === '/health' && rc.method === 'GET') {
@@ -109,18 +111,37 @@ async function handlePublicRoute(rc: RequestContext): Promise<Response | null> {
     }
     return handleHealth(rc.request, rc.env, rc.ctx);
   }
-  if (rc.path === '/metrics' && rc.method === 'GET') {
-    if (!_metricsLoaded) {
-      _metricsLoaded = true;
-      rc.ctx.waitUntil(loadMetrics(rc.env));
-      if (!_circuitsLoaded) {
-        _circuitsLoaded = true;
-        rc.ctx.waitUntil(loadCircuitBreakers(rc.env));
-      }
-    }
-    return handleMetrics(rc.request, rc.env, rc.ctx);
-  }
   return null;
+}
+
+/** 2b) /metrics — authenticated + full-scope-only (F-577820c297). The payload
+ *  includes per-key/per-route/token breakdowns, and the scope model declares
+ *  metrics full-scope-only (auth.ts: scopePermitsRoute 'metrics' => false for
+ *  every scope except 'full'). Runs the same auth/scope/rate-limit steps as
+ *  protected routes. Returns a Response, or null when the path is not
+ *  /metrics. */
+async function handleMetricsRoute(rc: RequestContext): Promise<Response | null> {
+  if (rc.path !== '/metrics' || rc.method !== 'GET') return null;
+
+  const authOrResponse = await authenticateRequest(rc);
+  if (authOrResponse instanceof Response) return authOrResponse;
+  const auth = authOrResponse;
+
+  const scopeResponse = checkScope(rc, auth); // categorize('/metrics') = 'metrics' → 'full' only
+  if (scopeResponse) return scopeResponse;
+
+  const { response: rlResponse } = await checkApiRateLimit(rc, auth);
+  if (rlResponse) return rlResponse;
+
+  if (!_metricsLoaded) {
+    _metricsLoaded = true;
+    rc.ctx.waitUntil(loadMetrics(rc.env));
+    if (!_circuitsLoaded) {
+      _circuitsLoaded = true;
+      rc.ctx.waitUntil(loadCircuitBreakers(rc.env));
+    }
+  }
+  return handleMetrics(rc.request, rc.env, rc.ctx);
 }
 
 /** 3a) CSRF validation. Returns a 403 Response if CSRF validation fails,
@@ -146,21 +167,27 @@ function checkCsrf(rc: RequestContext): Response | null {
 }
 
 /** 3b) Body-size guard. Returns a 413 Response if the body is too large,
- *  otherwise null. */
+ *  otherwise null. F-b9f276cb1a: the cap is enforced on the streamed body
+ *  (not just the Content-Length header); when the measurement consumes the
+ *  body stream, the rebuilt request (buffered body) replaces rc.request so
+ *  downstream handlers can still read it. */
 async function checkBodySizeGuard(rc: RequestContext): Promise<Response | null> {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(rc.method)) return null;
-  const sizeErr = await checkBodySize(rc.request);
-  if (!sizeErr) return null;
-  bumpApiMetric('bodySizeRejections');
-  recordAudit({
-    ...baseAuditFields(rc),
-    statusCode: 413,
-    action: 'BODY_SIZE_REJECTED',
-    authenticated: false,
-    rateLimited: false,
-  });
-  rc.ctx.waitUntil(flushAuditLog(rc.env));
-  return sizeErr;
+  const sizeCheck = await checkBodySize(rc.request);
+  if (!sizeCheck.ok) {
+    bumpApiMetric('bodySizeRejections');
+    recordAudit({
+      ...baseAuditFields(rc),
+      statusCode: 413,
+      action: 'BODY_SIZE_REJECTED',
+      authenticated: false,
+      rateLimited: false,
+    });
+    rc.ctx.waitUntil(flushAuditLog(rc.env));
+    return sizeCheck.response;
+  }
+  rc.request = sizeCheck.request;
+  return null;
 }
 
 /** 3c) Authenticate. Returns either a 401/429 Response (on failure) or the
@@ -308,6 +335,10 @@ export default {
     // 2) Public routes (no auth required)
     const publicResponse = await handlePublicRoute(rc);
     if (publicResponse) return publicResponse;
+
+    // 2b) /metrics — authenticated, full-scope-only (F-577820c297)
+    const metricsResponse = await handleMetricsRoute(rc);
+    if (metricsResponse) return metricsResponse;
 
     // 3) Authenticated routes
     if (!rc.path.startsWith('/api/v1')) {

@@ -270,7 +270,11 @@ jobs:
       - name: Install security tools
         # safety 3.2.7 crashes on Python 3.12+ with TypeError in typer/click.
         # Upgraded to safety>=3.8.1 which resolves the incompatibility.
-        run: 'pip install --only-binary :all: bandit==1.7.10 safety>=3.8.1 pip-audit'  # NOSONAR: single-use security scanner tools with pinned versions
+        # SECURITY (audit 2026-12, F-147176447f): pip-audit is itself a
+        # supply-chain gate — installing it unpinned let whatever version was
+        # published that minute audit the dependency tree. Pin == (latest
+        # stable at fix time); upgrade deliberately.
+        run: 'pip install --only-binary :all: bandit==1.7.10 safety>=3.8.1 pip-audit==2.10.1'  # NOSONAR: single-use security scanner tools with pinned versions
 
       - name: Run pip-audit baseline security gate
         run: python3 scripts/pip_audit_gate.py
@@ -296,7 +300,11 @@ jobs:
     needs: [pip-audit]
     services:
       postgres:
-        image: postgres:15-alpine
+        # SECURITY (audit 2026-12, F-40aba459c3): service image pinned by
+        # digest — a mutable tag lets an attacker swap the service image.
+        # Digest verified against postgres:15-alpine on Docker Hub.
+        # Bump tag+digest together.
+        image: postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
         env:
           POSTGRES_DB: etap_test
           POSTGRES_USER: postgres
@@ -309,7 +317,11 @@ jobs:
         ports:
           - 5432:5432
       redis:
-        image: redis:7-alpine
+        # SECURITY (audit 2026-12, F-40aba459c3): service image pinned by
+        # digest — a mutable tag lets an attacker swap the service image.
+        # Digest verified against redis:7-alpine on Docker Hub.
+        # Bump tag+digest together.
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s

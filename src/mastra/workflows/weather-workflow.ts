@@ -1,7 +1,6 @@
 import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { z } from 'zod';
 import { getSystemPrompt } from '../prompts';
-import { getWeatherCondition } from '../utils';
 
 const forecastSchema = z.object({
   date: z.string(),
@@ -24,45 +23,17 @@ const fetchWeather = createStep({
       throw new Error('Input data not found');
     }
 
-    const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(inputData.city)}&count=1`;
-    const geocodingResponse = await fetch(geocodingUrl);
-    const geocodingData = (await geocodingResponse.json()) as {
-      results: { latitude: number; longitude: number; name: string }[];
-    };
-
-    if (!geocodingData.results?.[0]) {
-      throw new Error(`Location '${inputData.city}' not found`);
-    }
-
-    const { latitude, longitude, name } = geocodingData.results[0];
-
-    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=precipitation,weathercode&timezone=auto,&hourly=precipitation_probability,temperature_2m`;
-    const response = await fetch(weatherUrl);
-    const data = (await response.json()) as {
-      current: {
-        time: string;
-        precipitation: number;
-        weathercode: number;
-      };
-      hourly: {
-        precipitation_probability: number[];
-        temperature_2m: number[];
-      };
-    };
-
-    const forecast = {
-      date: new Date().toISOString(),
-      maxTemp: Math.max(...data.hourly.temperature_2m),
-      minTemp: Math.min(...data.hourly.temperature_2m),
-      condition: getWeatherCondition(data.current.weathercode),
-      precipitationChance: data.hourly.precipitation_probability.reduce(
-        (acc, curr) => Math.max(acc, curr),
-        0,
-      ),
-      location: name,
-    };
-
-    return forecast;
+    // X-4763ca739a: weather is a PILOT capability that is NOT authorized for
+    // live execution. Deterministic fail-closed gate — identical to the one in
+    // ../tools/weather-tool.ts — thrown BEFORE any geocoding or external
+    // weather network call so the registered workflow cannot bypass the pilot
+    // authorization control. The previous live open-meteo fetches
+    // (geocoding-api.open-meteo.com + api.open-meteo.com) are removed from
+    // the active path and must only be restored together with a pilot
+    // authorization gate.
+    throw new Error(
+      "PILOT_NOT_AUTHORIZED: Capability 'weather' is a PILOT capability and is not authorized for live execution."
+    );
   },
 });
 

@@ -92,6 +92,7 @@ router = APIRouter(prefix="/api/v1/agent-exec", tags=["agent-exec"])
 PLAN_TTL_SECONDS = 300  # vetted plans live for 5 minutes
 IDEMPOTENCY_TTL_SECONDS = 86400  # replay window: 24 h
 MAX_REGISTRIES_PER_MAP = 4096  # self-prune threshold for every in-memory map
+EXECUTION_RECORD_TTL_SECONDS = 3600.0  # F-a3361fbac2: finished executions TTL
 
 # Tools that must NEVER run through the agent loop, regardless of any future
 # change to TOOL_POLICIES (e.g. someone deleting their registry entry).
@@ -309,6 +310,33 @@ class InMemoryAgentExecutionStateStore(IAgentExecutionStateStore):
             ]:
                 pmap.pop(k, None)
 
+        # F-a3361fbac2 (resource-exhaustion): the executions map is bounded
+        # too — finished records are TTL-evicted, then (when still over the
+        # cap) the OLDEST finished records are dropped. Running records are
+        # never evicted by this prune.
+        if self.executions:
+            finished = sorted(
+                (
+                    (k, v.finished_at)
+                    for k, v in self.executions.items()
+                    if v.finished_at > 0
+                ),
+                key=lambda kv: kv[1],
+            )
+            for k, finished_at in finished:
+                if finished_at <= now - EXECUTION_RECORD_TTL_SECONDS:
+                    self.executions.pop(k, None)
+            if len(self.executions) > MAX_REGISTRIES_PER_MAP:
+                still_finished = [
+                    (k, v.finished_at)
+                    for k, v in self.executions.items()
+                    if v.finished_at > 0
+                ]
+                still_finished.sort(key=lambda kv: kv[1])
+                excess = len(self.executions) - MAX_REGISTRIES_PER_MAP
+                for k, _ts in still_finished[:excess]:
+                    self.executions.pop(k, None)
+
     def reset(self) -> None:
         self.plans.clear()
         self.executions.clear()
@@ -369,6 +397,36 @@ def get_plan(plan_id: str) -> Optional[PlanRecord]:
 
 
 # ─── Session-stream bridge (P3) ────────────────────────────────────────────
+
+
+async def _verify_plan_session_ownership(
+    session_id: Optional[str], user: CurrentUser
+) -> None:
+    """F-04d41cb0ff: fail closed when the caller does not own plan.session_id.
+
+    The session_id drives BOTH the auto-approval decision and every lifecycle
+    event published on the session stream — a caller-supplied session they do
+    not own must never be honoured.
+    """
+    if not session_id or not str(session_id).strip():
+        return
+    from api.session_ownership import verify_ownership_shared
+
+    try:
+        owned = await verify_ownership_shared(
+            str(session_id).strip(),
+            str(user.user_id),
+            is_admin=(getattr(user, "role", "") == "admin"),
+            tenant_id=str(getattr(user, "tenant_id", "") or ""),
+        )
+    except Exception:
+        owned = False
+    if not owned:
+        raise _http_error(
+            "SESSION_OWNERSHIP_DENIED",
+            "Session does not belong to the requesting user.",
+            status.HTTP_403_FORBIDDEN,
+        )
 
 
 async def _emit(session_id: Optional[str], etype: str, payload: Dict[str, Any]) -> None:
@@ -521,18 +579,19 @@ async def _evaluate_and_augment_plan(
     eval_args: Dict[str, Any] = dict(raw_args)
     if src_dict is not None:
         eval_args.setdefault("source", src_dict)
-    from api.session_ownership import is_auto_approve
+    from api.session_ownership import is_auto_approve_shared
 
     # SECURITY (audit 2026-12 HIGH): the auto-approval flag is bound to
     # (tenant, owner, session). Reads pass the authenticated caller context;
-    # a bare session_id read fails closed.
+    # a bare session_id read fails closed. F-544594c897: the read consults
+    # the shared store so the flag honours cross-replica state.
     caller_tenant = str(getattr(user, "tenant_id", "") or "") or effective_tenant
     caller_user = str(getattr(user, "user_id", "") or "")
 
     decision_result = evaluate_tool_policy(
         tool_name=canonical,
         args=eval_args,
-        auto_approve_enabled=is_auto_approve(
+        auto_approve_enabled=await is_auto_approve_shared(
             plan.session_id or "", tenant_id=caller_tenant, user_id=caller_user
         ),
     )
@@ -659,12 +718,39 @@ async def submit_plan(
     now = _utc_ts()
     _prune_registries(now)
 
+    # F-04d41cb0ff: session ownership is verified (or first-claimed) BEFORE
+    # any gate, decision, or stream publish — fail closed on conflict.
+    await _verify_plan_session_ownership(plan.session_id, user)
+
     requested_tool = plan.tool
     canonical = _canonical_tool(requested_tool)
     policy = _resolve_policy(canonical)
     raw_args = _sanitize_plan_args(plan.args)
+
+    # F-92fdca0a48 (trust-boundary): provenance must never be self-attested
+    # inside the tool arguments — the same untrusted party that invents the
+    # value could embed a 'source' envelope to launder it past the policy
+    # gate (evaluate_tool_policy reads args['source']). Strip any
+    # caller-supplied envelope; the ONLY accepted provenance channel is the
+    # validated top-level ToolPlan.source, which the backend augments with
+    # server-observed context below.
+    raw_args.pop("source", None)
     src_dict: Optional[Dict[str, Any]] = (
-        {"kind": plan.source.kind, "ref": plan.source.ref} if plan.source else None
+        {
+            "kind": plan.source.kind,
+            "ref": plan.source.ref,
+            # F-92fdca0a48: server-observed provenance context — records who
+            # declared the kind and under which authenticated scope. Kinds
+            # that imply server-verifiable backing (project_data) are stored
+            # with this attestation subject so downstream executors can
+            # verify claims against server-side data instead of trusting the
+            # caller-declared value blindly.
+            "attested_by": "caller",
+            "subject_user_id": str(getattr(user, "user_id", "") or ""),
+            "subject_tenant_id": str(getattr(user, "tenant_id", "") or ""),
+        }
+        if plan.source
+        else None
     )
 
     effective_tenant = await _enforce_submit_plan_gates(
@@ -751,8 +837,11 @@ async def _find_gateway_binding(
     db: AsyncSession,
     plan_rec: PlanRecord,
     caller_tenant_id: Optional[str],
-) -> bool:
+) -> tuple[Optional[str], str]:
     """Prove that THIS plan was approved through the Approval Gateway.
+
+    Returns ``(approved_action_id, args_hash)`` for the first live match, or
+    ``(None, "")`` when no binding proof exists.
 
     A ``pending``-decision plan is only executable when an APPROVED
     :class:`api.approvals.PendingAction` exists whose identity binds it to
@@ -772,7 +861,7 @@ async def _find_gateway_binding(
     if not plan_rec.session_id:
         # Fail-closed: gateway rows always carry a session; a sessionless
         # plan cannot be provably bound to one.
-        return False
+        return None, ""
 
     from sqlalchemy import func, select  # noqa: PLC0415
 
@@ -784,7 +873,7 @@ async def _find_gateway_binding(
         candidate_tools.add(plan_rec.requested_tool)
 
     result = await db.execute(
-        select(PendingAction.expires_at).where(
+        select(PendingAction.id, PendingAction.expires_at).where(
             PendingAction.status == "approved",
             PendingAction.tool.in_(sorted(candidate_tools)),
             PendingAction.args_hash == args_hash,
@@ -794,15 +883,15 @@ async def _find_gateway_binding(
     )
     rows = result.all()
     now = _utc_ts()
-    for (expires_at,) in rows:
+    for action_id, expires_at in rows:
         if expires_at is None:
             # Defensive: cannot happen through the gateway path (NOT NULL).
             continue
         if getattr(expires_at, "tzinfo", None) is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         if expires_at.timestamp() > now:
-            return True
-    return False
+            return str(action_id), args_hash
+    return None, ""
 
 
 @router.post("/execute", summary="Execute a vetted agent tool plan")
@@ -892,9 +981,12 @@ async def execute_plan(
     #    become executable ONLY when the Approval Gateway proves that THIS
     #    exact plan identity (tool + args_hash + session + tenant) was
     #    approved and is still inside its TTL.
+    consumed_approval_id: Optional[str] = None
     if plan_rec.decision != "auto_approved":
-        gateway_bound = await _find_gateway_binding(db, plan_rec, user.tenant_id)
-        if not gateway_bound:
+        bound_action_id, bound_args_hash = await _find_gateway_binding(
+            db, plan_rec, user.tenant_id
+        )
+        if not bound_action_id:
             await _emit(
                 plan_rec.session_id,
                 "approval_result",
@@ -912,6 +1004,36 @@ async def execute_plan(
                 "approved plan (Approval Gateway).",
                 status.HTTP_409_CONFLICT,
             )
+
+        # F-40aa7e6a90 (approval-replay): the proven approval must be CONSUMED
+        # before execution — atomic approved → executing transition with a
+        # rowcount guard, then finalized completed/failed after the run. One
+        # approval can therefore authorise exactly one execution.
+        from api.approvals import transition_pending_action_to_executing  # noqa: PLC0415
+
+        consume_ok, consume_err, _record = await transition_pending_action_to_executing(
+            bound_action_id, bound_args_hash, db=db
+        )
+        if not consume_ok:
+            await _emit(
+                plan_rec.session_id,
+                "approval_result",
+                {
+                    "tool": plan_rec.tool,
+                    "decision": plan_rec.decision,
+                    "reason": consume_err or "APPROVAL_ALREADY_CONSUMED",
+                    "plan_id": plan_rec.plan_id,
+                    "execution_blocked": True,
+                },
+            )
+            raise _http_error(
+                APPROVAL_REQUIRED,
+                "Approval replay conflict: the matched approval was already consumed "
+                "by another execution.",
+                status.HTTP_409_CONFLICT,
+            )
+        consumed_approval_id = bound_action_id
+
         # Auditable proof-of-binding event on the session stream.
         await _emit(
             plan_rec.session_id,
@@ -976,6 +1098,17 @@ async def execute_plan(
         logger.exception("agent-exec tool '%s' failed", plan_rec.tool)
         exec_rec.status = EXECUTION_STATUS_FAILED
         _STATE_STORE.save_execution(exec_rec)
+        # F-40aa7e6a90: finalize the consumed approval along the documented
+        # lifecycle (executing → failed) after the run.
+        if consumed_approval_id:
+            try:
+                from api.approvals import transition_pending_action_final  # noqa: PLC0415
+
+                await transition_pending_action_final(
+                    consumed_approval_id, EXECUTION_STATUS_FAILED
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("approval finalization failed", exc_info=True)
         payload = {
             "success": False,
             "data": {
@@ -1023,6 +1156,16 @@ async def execute_plan(
     exec_rec.finished_at = _utc_ts()
     _STATE_STORE.save_execution(exec_rec)
     _finish_idempotent(scoped_key, payload)
+    # F-40aa7e6a90: finalize the consumed approval (executing → completed).
+    if consumed_approval_id:
+        try:
+            from api.approvals import transition_pending_action_final  # noqa: PLC0415
+
+            await transition_pending_action_final(
+                consumed_approval_id, EXECUTION_STATUS_COMPLETED
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("approval finalization failed", exc_info=True)
     await _emit(
         plan_rec.session_id,
         "job_progress",

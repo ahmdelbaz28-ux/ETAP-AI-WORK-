@@ -92,6 +92,11 @@ _INSECURE_JWT_SAMPLES = {
     "ci-test-jwt-secret-key-for-github-actions-32-bytes-min",
     "ci-runtime-probe-jwt-secret-key-not-production",
     "schema-generation-test-key-not-for-production",
+    # X-ddf9d1055e: agent-contract.yml fixture credential — the workflow
+    # publishes ENGINEERING_SERVICE_API_KEY=ci-runtime-probe-not-a-real-secret
+    # and its comment claims it is "never accepted in production"; it was
+    # absent from this deny-list. Never accept it for token/API-key use.
+    "ci-runtime-probe-not-a-real-secret",
     "development",
 }
 if len(_jwt_key) < 32 or _jwt_key in _INSECURE_JWT_SAMPLES:

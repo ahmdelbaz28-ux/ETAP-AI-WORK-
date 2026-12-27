@@ -127,12 +127,16 @@ jobs:
           if [ "$HEALTH" != "200" ]; then
             echo "::warning::HF /health failed (HTTP $HEALTH)"
             echo "hf_health_status=$HEALTH" >> "$GITHUB_OUTPUT"
+            # F-941cb6c145: record the probe result so ALL_HEALTHY reflects it
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
             if [ "$IS_STRICT" = "true" ]; then
               echo "  ❌ /health failed (HTTP $HEALTH) [STRICT MODE]"
               exit 1
             else
               echo "  ⚠️ /health failed (HTTP $HEALTH) [NON-BLOCKING on push]"
             fi
+          else
+            echo "status=OK" >> "$GITHUB_OUTPUT"
           fi
 
           # 1c. Docs endpoint (validates FastAPI loaded)
@@ -161,6 +165,7 @@ jobs:
 
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
             echo "  ⚠️ VERCEL_TOKEN or VERCEL_PROJECT_ID not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -173,6 +178,8 @@ jobs:
           if [ "$STATUS" != "200" ]; then
             echo "::warning::Vercel API returned HTTP $STATUS"
             echo "vercel_status=$STATUS" >> "$GITHUB_OUTPUT"
+            # F-941cb6c145: record the probe result so ALL_HEALTHY reflects it
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
             if [ "$IS_STRICT" = "true" ]; then
               echo "  ❌ Vercel API returned $STATUS [STRICT MODE]"
               exit 1
@@ -184,12 +191,14 @@ jobs:
             URL=$(echo "$BODY" | python3 -c "import sys,json; d=json.load(sys.stdin)['deployments'][0]; print(d.get('url','?'))" 2>/dev/null || echo "?")
             echo "  Latest deployment: https://$URL (ready=$READY)"
             echo "  ✅ Vercel API reachable"
+            echo "status=OK" >> "$GITHUB_OUTPUT"
           fi
 
       # ─────────────────────────────────────────────────────────────────────
       # 3. Supabase — Postgres + REST
       # ─────────────────────────────────────────────────────────────────────
       - name: 🗄️ Test 3 — Supabase connectivity
+        id: supabase
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -199,6 +208,7 @@ jobs:
 
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "  ⚠️ Supabase secrets not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -210,8 +220,18 @@ jobs:
           echo "  REST /rest/v1/: HTTP $STATUS"
           if [ "$STATUS" = "200" ]; then
             echo "  ✅ Supabase REST reachable"
+            echo "status=OK" >> "$GITHUB_OUTPUT"
           else
-            echo "  ⚠️ Supabase REST returned HTTP $STATUS (service may be paused or unconfigured) — non-blocking"
+            # F-941cb6c145: a mandatory-service probe failure is recorded (and
+            # fails the run in strict mode) instead of being reported 'verified'.
+            echo "::warning::Supabase REST returned HTTP $STATUS (service may be paused or unconfigured)"
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
+            if [ "$IS_STRICT" = "true" ]; then
+              echo "  ❌ Supabase REST returned $STATUS [STRICT MODE]"
+              exit 1
+            else
+              echo "  ⚠️ Supabase REST returned HTTP $STATUS [NON-BLOCKING on push]"
+            fi
           fi
 
           # Health endpoint
@@ -223,6 +243,7 @@ jobs:
       # 4. Neo4j Aura — graph DB
       # ─────────────────────────────────────────────────────────────────────
       - name: 🧠 Test 4 — Neo4j connectivity
+        id: neo4j
         env:
           NEO4J_URI: ${{ secrets.NEO4J_URI }}
           NEO4J_USER: ${{ secrets.NEO4J_USER }}
@@ -235,12 +256,20 @@ jobs:
 
           if [ -z "$NEO4J_URI" ] && [ -z "$NEO4J_CLIENT_ID" ]; then
             echo "  ⚠️ Neo4j secrets not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           pip install --quiet neo4j
           python3 << 'PYEOF'
           import os, sys, urllib.request, json, base64
+
+          def _write_status(value):
+              """Append a step output so ALL_HEALTHY can reflect this probe."""
+              out = os.environ.get("GITHUB_OUTPUT")
+              if out:
+                  with open(out, "a") as fh:
+                      fh.write(f"status={value}\n")
 
           uri = os.environ.get("NEO4J_URI", "")
           user = os.environ.get("NEO4J_USER", "neo4j")
@@ -269,6 +298,9 @@ jobs:
                   print(f"  ⚠️ Neo4j Aura API check: {e}")
 
           is_strict = os.environ.get("IS_STRICT", "false").lower() == "true"
+          # F-941cb6c145: track the actual probe result so the summary cannot
+          # mark this mandatory service 'verified' when it is not.
+          probe_status = "FAILED"
           if uri and password:
               try:
                   from neo4j import GraphDatabase
@@ -277,28 +309,34 @@ jobs:
                       result = session.run("RETURN 1 AS num").single()
                       if result and result["num"] == 1:
                           print("  ✅ Neo4j DB reachable — RETURN 1 succeeded")
+                          probe_status = "OK"
                       else:
                           print("  ❌ Neo4j query returned unexpected result")
                           if is_strict:
+                              _write_status(probe_status)
                               sys.exit(1)
                           else:
                               print("::warning::Neo4j query returned unexpected result")
                   driver.close()
               except Exception as e:
-                  if aura_api_ok or "Unauthorized" in str(e):
-                      print(f"  ⚠️ Neo4j Bolt DB: {e} (Aura API verified, DB credentials pending in Aura console) — non-blocking")
+                  print(f"  ❌ Neo4j connection failed: {e}")
+                  if is_strict:
+                      _write_status(probe_status)
+                      sys.exit(1)
                   else:
-                      print(f"  ❌ Neo4j connection failed: {e}")
-                      if is_strict:
-                          sys.exit(1)
-                      else:
-                          print(f"::warning::Neo4j connection failed: {e}")
-          elif not aura_api_ok:
+                      print(f"::warning::Neo4j connection failed: {e}")
+          elif aura_api_ok:
+              # Aura API verified even though bolt credentials are absent.
+              probe_status = "OK"
+          else:
               print("  ⚠️ Neither Neo4j URI nor Aura API could be verified")
               if is_strict:
+                  _write_status(probe_status)
                   sys.exit(1)
               else:
                   print("::warning::Neither Neo4j URI nor Aura API could be verified")
+
+          _write_status(probe_status)
           PYEOF
 
       # ─────────────────────────────────────────────────────────────────────
@@ -315,6 +353,7 @@ jobs:
 
           if [ -z "$LANGFUSE_PUBLIC_KEY" ] || [ -z "$LANGFUSE_SECRET_KEY" ]; then
             echo "  ⚠️ Langfuse secrets not set — skipping"
+            echo "status=SKIPPED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -325,9 +364,11 @@ jobs:
           echo "  /api/public/health: HTTP $STATUS"
           if [ "$STATUS" = "200" ]; then
             echo "  ✅ Langfuse reachable"
+            echo "status=OK" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Langfuse failed (HTTP $STATUS)"
             echo "langfuse_status=$STATUS" >> "$GITHUB_OUTPUT"
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
             if [ "$IS_STRICT" = "true" ]; then
               echo "  ❌ Langfuse failed (HTTP $STATUS) [STRICT MODE]"
               exit 1
@@ -415,24 +456,66 @@ jobs:
         id: summary
         if: always()
         run: |
+          # ── F-941cb6c145 ─────────────────────────────────────────────────
+          # ALL_HEALTHY previously considered ONLY the auxiliary services
+          # (LangWatch/Smithery): the summary table hard-coded "✅ verified"
+          # for every mandatory service and resolve-on-success could close the
+          # integration-failure issue while core probes were failing. The core
+          # (mandatory) probe results are now part of the verdict.
+          CORE_STATUSES=(
+            "HuggingFace=${{ steps.hf.outputs.status || 'UNKNOWN' }}"
+            "Vercel=${{ steps.vercel.outputs.status || 'UNKNOWN' }}"
+            "Supabase=${{ steps.supabase.outputs.status || 'UNKNOWN' }}"
+            "Neo4j=${{ steps.neo4j.outputs.status || 'UNKNOWN' }}"
+            "Langfuse=${{ steps.langfuse.outputs.status || 'UNKNOWN' }}"
+          )
           LW_STATUS="${{ steps.langwatch.outputs.status || 'UNKNOWN' }}"
           LW_DETAIL="${{ steps.langwatch.outputs.detail || 'Not evaluated' }}"
           SM_STATUS="${{ steps.smithery.outputs.status || 'UNKNOWN' }}"
           SM_DETAIL="${{ steps.smithery.outputs.detail || 'Not evaluated' }}"
 
-          if [ "$LW_STATUS" = "HEALTHY" ] && [ "$SM_STATUS" = "HEALTHY" ]; then
-            ALL_HEALTHY="true"
-            OVERALL_VERDICT="HEALTHY"
-          elif [ "$LW_STATUS" = "DEGRADED" ] || [ "$SM_STATUS" = "DEGRADED" ] || [ "$LW_STATUS" = "SKIPPED" ] || [ "$SM_STATUS" = "SKIPPED" ]; then
-            ALL_HEALTHY="false"
-            OVERALL_VERDICT="OPERATIONAL_WITH_WARNINGS"
-          else
+          CORE_FAILED=()
+          CORE_SKIPPED=()
+          for entry in "${CORE_STATUSES[@]}"; do
+            name="${entry%%=*}"
+            st="${entry##*=}"
+            if [ "$st" = "FAILED" ]; then
+              CORE_FAILED+=("$name")
+            elif [ "$st" != "OK" ]; then
+              CORE_SKIPPED+=("$name=$st")
+            fi
+          done
+
+          if [ "${#CORE_FAILED[@]}" -gt 0 ]; then
             ALL_HEALTHY="false"
             OVERALL_VERDICT="DEGRADED"
+            REASON="mandatory service probe(s) FAILED: ${CORE_FAILED[*]}"
+          elif [ "${#CORE_SKIPPED[@]}" -gt 0 ]; then
+            ALL_HEALTHY="false"
+            OVERALL_VERDICT="OPERATIONAL_WITH_WARNINGS"
+            REASON="mandatory service probe(s) not fully verified: ${CORE_SKIPPED[*]}"
+          elif [ "$LW_STATUS" = "DEGRADED" ] || [ "$SM_STATUS" = "DEGRADED" ] || [ "$LW_STATUS" = "SKIPPED" ] || [ "$SM_STATUS" = "SKIPPED" ] || [ "$LW_STATUS" != "HEALTHY" ] || [ "$SM_STATUS" != "HEALTHY" ]; then
+            ALL_HEALTHY="false"
+            OVERALL_VERDICT="OPERATIONAL_WITH_WARNINGS"
+            REASON="core mandatory services OK; auxiliary integrations degraded/skipped (LangWatch=$LW_STATUS, Smithery=$SM_STATUS)"
+          else
+            ALL_HEALTHY="true"
+            OVERALL_VERDICT="HEALTHY"
+            REASON="all mandatory and auxiliary probes passed"
           fi
 
           echo "all_services_healthy=$ALL_HEALTHY" >> "$GITHUB_OUTPUT"
           echo "overall_verdict=$OVERALL_VERDICT" >> "$GITHUB_OUTPUT"
+
+          # Resolve per-service status to a table glyph (no more hard-coded "verified").
+          glyph() {
+            case "$1" in
+              OK) echo "✅ verified" ;;
+              FAILED) echo "❌ FAILED" ;;
+              SKIPPED) echo "⚪ skipped (credential not set)" ;;
+              *) echo "❔ $1" ;;
+            esac
+          }
 
           {
             echo "### 🌐 Cross-Service Integration Health"
@@ -440,14 +523,15 @@ jobs:
             echo "**Trigger:** ${{ github.event_name }}"
             echo "**Commit:** \`$GITHUB_SHA\`"
             echo "**Verdict:** \`$OVERALL_VERDICT\` (All services healthy: \`$ALL_HEALTHY\`)"
+            echo "**Reason:** $REASON"
             echo ""
             echo "| Service | Endpoint | Classification | Status Detail |"
             echo "|---------|----------|----------------|---------------|"
-            echo "| HuggingFace Space | $HF_SPACE_URL/health | Mandatory | ✅ verified |"
-            echo "| Vercel | api.vercel.com/v6/deployments | Mandatory | ✅ verified |"
-            echo "| Supabase | \$SUPABASE_URL/rest/v1/ | Mandatory | ✅ verified |"
-            echo "| Neo4j | \$NEO4J_URI (RETURN 1) | Mandatory | ✅ verified |"
-            echo "| Langfuse | cloud.langfuse.com/api/public/health | Mandatory | ✅ verified |"
+            echo "| HuggingFace Space | $HF_SPACE_URL/health | Mandatory | $(glyph "${{ steps.hf.outputs.status || 'UNKNOWN' }}") |"
+            echo "| Vercel | api.vercel.com/v6/deployments | Mandatory | $(glyph "${{ steps.vercel.outputs.status || 'UNKNOWN' }}") |"
+            echo "| Supabase | \$SUPABASE_URL/rest/v1/ | Mandatory | $(glyph "${{ steps.supabase.outputs.status || 'UNKNOWN' }}") |"
+            echo "| Neo4j | \$NEO4J_URI (RETURN 1) | Mandatory | $(glyph "${{ steps.neo4j.outputs.status || 'UNKNOWN' }}") |"
+            echo "| Langfuse | cloud.langfuse.com/api/public/health | Mandatory | $(glyph "${{ steps.langfuse.outputs.status || 'UNKNOWN' }}") |"
             if [ "$LW_STATUS" = "HEALTHY" ]; then
               echo "| LangWatch | app.langwatch.ai/api/experiments | Auxiliary | ✅ verified ($LW_DETAIL) |"
             elif [ "$LW_STATUS" = "DEGRADED" ]; then
@@ -465,8 +549,10 @@ jobs:
             echo ""
             if [ "$ALL_HEALTHY" = "true" ]; then
               echo "✅ **All external services responded successfully.**"
+            elif [ "$OVERALL_VERDICT" = "DEGRADED" ]; then
+              echo "🚨 **One or more MANDATORY services failed their probe — see FAILED rows above.**"
             else
-              echo "⚠️ **Core mandatory services operational. Auxiliary services reported warnings/degraded status above.**"
+              echo "⚠️ **Core mandatory services operational. Warnings/degraded auxiliary status above.**"
             fi
           } >> $GITHUB_STEP_SUMMARY
 
@@ -539,7 +625,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: integration-smoke
-    if: success()
+    # ── F-941cb6c145 ────────────────────────────────────────────────────────
+    # Resolution must use the SAME condition that opens the issue: a schedule
+    # run where the MANDATORY services passed. `if: success()` alone trusted
+    # the job result, which — in non-strict (push) mode — could succeed while
+    # core probes failed, and all_services_healthy ignored them entirely, so
+    # an open integration-failure issue was auto-closed with core checks red.
+    # Fail closed: only a run whose verdict is HEALTHY may close the issue.
+    if: success() && needs.integration-smoke.outputs.all_services_healthy == 'true'
     permissions:
       issues: write
       contents: read

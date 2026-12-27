@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import math
+import threading
 from typing import Any, Callable, Dict, Tuple
 
 import numpy as np
@@ -49,6 +51,8 @@ from visualization.visualization import Visualizer
 # at runtime (see the CI/worker images), so runtime-safe generics are required.
 _StudyHandler = Callable[..., Dict[str, Any]]
 _StudySpec = Tuple[Tuple[str, ...], str]
+
+logger = logging.getLogger(__name__)
 
 _STUDY_REGISTRY: Dict[str, _StudySpec] = {
     "load_flow": ((), "run_load_flow"),
@@ -137,6 +141,10 @@ class PowerSystemEngine:
             coordination_engine if coordination_engine is not None else CoordinationEngine()
         )
         self.visualizer = visualizer if visualizer is not None else Visualizer()
+        # F-8efb28f390: fault analysis mutates shared System state (_fault_gen_kg
+        # and the sequence-network caches); serialize mutation windows on the
+        # same engine instance so concurrent studies cannot interleave restores.
+        self._fault_state_lock = threading.Lock()
         # Fault analyzer is created lazily in run_fault_analysis with sequence networks
 
     def run_load_flow(
@@ -494,160 +502,169 @@ class PowerSystemEngine:
         if not (0.5 <= kg_val <= 2.5):
             raise ValueError(f"gen_correction_factor must be within [0.5, 2.5], got {kg_val}")
         previous_kg = getattr(self.system, "_fault_gen_kg", 1.0)
-        self.system._fault_gen_kg = kg_val
-        self.system.build_sequence_networks(for_fault=True)
-        ybus_pos = self.system.get_ybus(
-            seq="1"
-        )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
-        ybus_neg = self.system.get_ybus(
-            seq="2"
-        )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
-        ybus_zero = self.system.get_ybus(
-            seq="0"
-        )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
+        # F-8efb28f390: guard the shared-state mutation with the engine lock and
+        # restore the pre-fault state in ``finally`` so a failure mid-study can
+        # no longer leave _fault_gen_kg (or the sequence-network caches) mutated.
+        with self._fault_state_lock:
+            self.system._fault_gen_kg = kg_val
+            try:
+                self.system.build_sequence_networks(for_fault=True)
+                ybus_pos = self.system.get_ybus(
+                    seq="1"
+                )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
+                ybus_neg = self.system.get_ybus(
+                    seq="2"
+                )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
+                ybus_zero = self.system.get_ybus(
+                    seq="0"
+                )  # NOSONAR physics/engineering notation (I=current, V=voltage, P/Q=power, Ybus/Zbus matrices); snake_case would harm domain readability
 
-        base_mva = 100.0
-        if getattr(self.system, "base_mva", None) is not None:
-            base_mva = float(self.system.base_mva)
+                base_mva = 100.0
+                if getattr(self.system, "base_mva", None) is not None:
+                    base_mva = float(self.system.base_mva)
 
-        bus_obj = self.system.buses.get(bus_id) if hasattr(self.system, "buses") else None
-        if bus_obj and getattr(bus_obj, "base_kv", None) is not None:
-            base_kv = float(bus_obj.base_kv)
-        elif getattr(self.system, "base_kv", None) is not None:
-            base_kv = float(self.system.base_kv)
-        else:
-            raise ValueError(
-                f"base_kv missing for bus '{bus_id}' and system (fail-closed: no default base voltage permitted per IEC 60909)"
-            )
+                bus_obj = self.system.buses.get(bus_id) if hasattr(self.system, "buses") else None
+                if bus_obj and getattr(bus_obj, "base_kv", None) is not None:
+                    base_kv = float(bus_obj.base_kv)
+                elif getattr(self.system, "base_kv", None) is not None:
+                    base_kv = float(self.system.base_kv)
+                else:
+                    raise ValueError(
+                        f"base_kv missing for bus '{bus_id}' and system (fail-closed: no default base voltage permitted per IEC 60909)"
+                    )
 
-        # Create fault analyzer with the IEC 60909 Table 1 voltage factor:
-        # c_max = 1.1 for Un > 1 kV, c_max = 1.05 for LV (+6% tolerance systems).
-        if voltage_factor is not None:
-            c_iec = float(voltage_factor)
-            if not (0.8 <= c_iec <= 1.2):
-                raise ValueError(
-                    f"voltage_factor must be within [0.8, 1.2] (IEC 60909 Table 1 range), got {c_iec}"
+                # Create fault analyzer with the IEC 60909 Table 1 voltage factor:
+                # c_max = 1.1 for Un > 1 kV, c_max = 1.05 for LV (+6% tolerance systems).
+                if voltage_factor is not None:
+                    c_iec = float(voltage_factor)
+                    if not (0.8 <= c_iec <= 1.2):
+                        raise ValueError(
+                            f"voltage_factor must be within [0.8, 1.2] (IEC 60909 Table 1 range), got {c_iec}"
+                        )
+                else:
+                    c_iec = 1.1 if base_kv > 1.0 else 1.05
+                fault_analyzer = FaultAnalyzer(
+                    ybus_pos,
+                    ybus_neg,
+                    ybus_zero,
+                    base_mva=base_mva,
+                    base_kv=base_kv,
+                    slack_bus_index=slack_index,
+                    c_factor=c_iec,
                 )
-        else:
-            c_iec = 1.1 if base_kv > 1.0 else 1.05
-        fault_analyzer = FaultAnalyzer(
-            ybus_pos,
-            ybus_neg,
-            ybus_zero,
-            base_mva=base_mva,
-            base_kv=base_kv,
-            slack_bus_index=slack_index,
-            c_factor=c_iec,
-        )
 
-        # Calculate fault
-        if fault_type == "three_phase":
-            result = fault_analyzer.three_phase_fault(bus_index)
-        elif fault_type == "line_to_ground":
-            result = fault_analyzer.line_to_ground_fault(bus_index)
-        elif fault_type == "line_to_line":
-            result = fault_analyzer.line_to_line_fault(bus_index)
-        elif fault_type == "double_line_to_ground":
-            result = fault_analyzer.double_line_to_ground_fault(bus_index)
-        else:
-            raise ValueError(f"Unsupported fault type: {fault_type}")
+                # Calculate fault
+                if fault_type == "three_phase":
+                    result = fault_analyzer.three_phase_fault(bus_index)
+                elif fault_type == "line_to_ground":
+                    result = fault_analyzer.line_to_ground_fault(bus_index)
+                elif fault_type == "line_to_line":
+                    result = fault_analyzer.line_to_line_fault(bus_index)
+                elif fault_type == "double_line_to_ground":
+                    result = fault_analyzer.double_line_to_ground_fault(bus_index)
+                else:
+                    raise ValueError(f"Unsupported fault type: {fault_type}")
 
-        # Wire branch contributions and generator contributions via IEC60909Engine
-        branches = []
-        if hasattr(self.system, "lines"):
-            for line in self.system.lines:
-                fb_id = getattr(line.from_bus, "bus_id", line.from_bus)
-                tb_id = getattr(line.to_bus, "bus_id", line.to_bus)
-                fb = self.load_flow_solver.bus_index.get(fb_id)
-                tb = self.load_flow_solver.bus_index.get(tb_id)
-                if fb is not None and tb is not None:
-                    branches.append(
-                        {
-                            "from_bus": fb,
-                            "to_bus": tb,
-                            "z1": line.z1,
-                            "is_transformer": False,
-                        }
+                # Wire branch contributions and generator contributions via IEC60909Engine
+                branches = []
+                if hasattr(self.system, "lines"):
+                    for line in self.system.lines:
+                        fb_id = getattr(line.from_bus, "bus_id", line.from_bus)
+                        tb_id = getattr(line.to_bus, "bus_id", line.to_bus)
+                        fb = self.load_flow_solver.bus_index.get(fb_id)
+                        tb = self.load_flow_solver.bus_index.get(tb_id)
+                        if fb is not None and tb is not None:
+                            branches.append(
+                                {
+                                    "from_bus": fb,
+                                    "to_bus": tb,
+                                    "z1": line.z1,
+                                    "is_transformer": False,
+                                }
+                            )
+                if hasattr(self.system, "transformers"):
+                    for xf in self.system.transformers:
+                        fb_id = getattr(xf.from_bus, "bus_id", xf.from_bus)
+                        tb_id = getattr(xf.to_bus, "bus_id", xf.to_bus)
+                        fb = self.load_flow_solver.bus_index.get(fb_id)
+                        tb = self.load_flow_solver.bus_index.get(tb_id)
+                        if fb is not None and tb is not None:
+                            branches.append(
+                                {
+                                    "from_bus": fb,
+                                    "to_bus": tb,
+                                    "z1": xf.z1,
+                                    "is_transformer": True,
+                                    "xt": float(abs(xf.z1.imag)),
+                                }
+                            )
+
+                generators = []
+                if hasattr(self.system, "generators"):
+                    for g in self.system.generators:
+                        gbus_id = getattr(g.bus, "bus_id", g.bus)
+                        gbus_idx = self.load_flow_solver.bus_index.get(gbus_id)
+                        if gbus_idx is not None:
+                            z_dict = getattr(g, "impedance", {})
+                            xd_val = 0.15
+                            rg_val = 0.0
+                            if isinstance(z_dict, dict) and "1" in z_dict:
+                                xd_val = float(abs(z_dict["1"].imag))
+                                rg_val = float(z_dict["1"].real)
+                            elif hasattr(g, "xd_pp"):
+                                xd_val = float(g.xd_pp)
+                            gid = getattr(g, "generator_id", f"gen_{gbus_idx}")
+                            generators.append(
+                                type(
+                                    "GenProxy",
+                                    (),
+                                    {
+                                        "bus_index": gbus_idx,
+                                        "generator_id": str(gid),
+                                        "xd_pp": xd_val,
+                                        "rg": rg_val,
+                                        "urg_kv": base_kv,
+                                        "cos_phi": 0.8,
+                                    },
+                                )()
+                            )
+
+                if branches or generators:
+                    iec_engine = IEC60909Engine(
+                        ybus_pos=ybus_pos,
+                        ybus_neg=ybus_neg,
+                        ybus_zero=ybus_zero,
+                        base_mva=base_mva,
+                        base_kv=base_kv,
+                        slack_bus_index=slack_index,
+                        branches=branches,
+                        generators=generators,
                     )
-        if hasattr(self.system, "transformers"):
-            for xf in self.system.transformers:
-                fb_id = getattr(xf.from_bus, "bus_id", xf.from_bus)
-                tb_id = getattr(xf.to_bus, "bus_id", xf.to_bus)
-                fb = self.load_flow_solver.bus_index.get(fb_id)
-                tb = self.load_flow_solver.bus_index.get(tb_id)
-                if fb is not None and tb is not None:
-                    branches.append(
-                        {
-                            "from_bus": fb,
-                            "to_bus": tb,
-                            "z1": xf.z1,
-                            "is_transformer": True,
-                            "xt": float(abs(xf.z1.imag)),
-                        }
+                    if_pu = result.get("fault_current", complex(0, 0))
+                    result["branch_contributions"] = iec_engine.calculate_branch_contributions(
+                        bus_index, if_pu, branches=branches, apply_kt=True
                     )
-
-        generators = []
-        if hasattr(self.system, "generators"):
-            for g in self.system.generators:
-                gbus_id = getattr(g.bus, "bus_id", g.bus)
-                gbus_idx = self.load_flow_solver.bus_index.get(gbus_id)
-                if gbus_idx is not None:
-                    z_dict = getattr(g, "impedance", {})
-                    xd_val = 0.15
-                    rg_val = 0.0
-                    if isinstance(z_dict, dict) and "1" in z_dict:
-                        xd_val = float(abs(z_dict["1"].imag))
-                        rg_val = float(z_dict["1"].real)
-                    elif hasattr(g, "xd_pp"):
-                        xd_val = float(g.xd_pp)
-                    gid = getattr(g, "generator_id", f"gen_{gbus_idx}")
-                    generators.append(
-                        type(
-                            "GenProxy",
-                            (),
-                            {
-                                "bus_index": gbus_idx,
-                                "generator_id": str(gid),
-                                "xd_pp": xd_val,
-                                "rg": rg_val,
-                                "urg_kv": base_kv,
-                                "cos_phi": 0.8,
-                            },
-                        )()
+                    result["generator_contributions"] = iec_engine.calculate_generator_contributions(
+                        bus_index, apply_kg=True
                     )
+                else:
+                    result["branch_contributions"] = []
+                    result["generator_contributions"] = []
 
-        if branches or generators:
-            iec_engine = IEC60909Engine(
-                ybus_pos=ybus_pos,
-                ybus_neg=ybus_neg,
-                ybus_zero=ybus_zero,
-                base_mva=base_mva,
-                base_kv=base_kv,
-                slack_bus_index=slack_index,
-                branches=branches,
-                generators=generators,
-            )
-            if_pu = result.get("fault_current", complex(0, 0))
-            result["branch_contributions"] = iec_engine.calculate_branch_contributions(
-                bus_index, if_pu, branches=branches, apply_kt=True
-            )
-            result["generator_contributions"] = iec_engine.calculate_generator_contributions(
-                bus_index, apply_kg=True
-            )
-        else:
-            result["branch_contributions"] = []
-            result["generator_contributions"] = []
-
-        # Canonical aliases + provenance for short-circuit studies:
-        # ikss_ka is the IEC 60909 symmetrical short-circuit breaking current Ik''.
-        if "fault_current_ka" in result and "ikss_ka" not in result:
-            result["ikss_ka"] = result["fault_current_ka"]
-        result["voltage_factor_c"] = c_iec
-        result["gen_correction_kg"] = kg_val
-
-        # Restore the pre-fault KG state so unrelated subsystems are unaffected.
-        self.system._fault_gen_kg = previous_kg
-        self.system.Ybus_seq.clear()
+                # Canonical aliases + provenance for short-circuit studies:
+                # ikss_ka is the IEC 60909 symmetrical short-circuit breaking current Ik''.
+                if "fault_current_ka" in result and "ikss_ka" not in result:
+                    result["ikss_ka"] = result["fault_current_ka"]
+                result["voltage_factor_c"] = c_iec
+                result["gen_correction_kg"] = kg_val
+            finally:
+                # F-8efb28f390: restore the pre-fault KG state and clear the
+                # sequence-network caches even when the study fails mid-way, so
+                # unrelated subsystems are never affected by stale shared state.
+                self.system._fault_gen_kg = previous_kg
+                ybus_seq_cache = getattr(self.system, "Ybus_seq", None)
+                if ybus_seq_cache is not None:
+                    ybus_seq_cache.clear()
 
         return result
 
@@ -936,6 +953,26 @@ class PowerSystemEngine:
             if missing:
                 raise ValueError(
                     f"arc_flash requires: {', '.join(required)} (missing: {', '.join(missing)})",
+                )
+            # F-7e1e1d7205 (no-silent-defaults gate): the legacy 508 mm cube
+            # enclosure defaults are RETAINED for backward compatibility with the
+            # documented run_study contract, but they are no longer silent —
+            # when a box enclosure is requested without explicit dimensions we
+            # flag it loudly so the implicit default is visible in logs and can
+            # be surfaced to the caller via the study warnings channel.
+            _enclosure_dims_provided = all(
+                k in kwargs
+                for k in ("enclosure_width_mm", "enclosure_height_mm", "enclosure_depth_mm")
+            )
+            if (
+                not _enclosure_dims_provided
+                and str(kwargs.get("enclosure_type", "box")).strip().lower() == "box"
+            ):
+                logger.warning(
+                    "arc_flash study: enclosure dimensions not provided — applying legacy "
+                    "default 508.0 mm cube (IEEE 1584-2018 NEMA-2 typical). This silent "
+                    "default is deprecated: pass enclosure_width_mm/enclosure_height_mm/"
+                    "enclosure_depth_mm explicitly.",
                 )
             return self.run_arc_flash(
                 voltage_kv=kwargs["voltage_kv"],

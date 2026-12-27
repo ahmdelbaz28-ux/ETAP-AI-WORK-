@@ -398,10 +398,20 @@ jobs:
           } >> $GITHUB_STEP_SUMMARY
 
       - name: Fail if critical checks failed
+        # SECURITY (audit 2026-12, F-f116095d7f): the fail condition previously
+        # omitted needs.vitest.result, so a red Vitest run still produced a
+        # green UI Quality summary job. Every needed job is now covered, and
+        # 'cancelled' also fails the gate (fail closed — a cancelled gate is
+        # not a passed gate).
         if: |
           needs.typecheck.result == 'failure' ||
+          needs.typecheck.result == 'cancelled' ||
           needs.eslint.result == 'failure' ||
-          needs.build.result == 'failure'
+          needs.eslint.result == 'cancelled' ||
+          needs.vitest.result == 'failure' ||
+          needs.vitest.result == 'cancelled' ||
+          needs.build.result == 'failure' ||
+          needs.build.result == 'cancelled'
         run: |
-          echo "Critical UI checks failed"
+          echo "Critical UI checks failed (typecheck=${{ needs.typecheck.result }}, eslint=${{ needs.eslint.result }}, vitest=${{ needs.vitest.result }}, build=${{ needs.build.result }})"
           exit 1

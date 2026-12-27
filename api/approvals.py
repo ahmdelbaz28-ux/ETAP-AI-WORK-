@@ -66,7 +66,7 @@ from api.session_ownership import (
     _flags as _session_auto_approve,
 )
 from api.session_ownership import (
-    set_auto_approve as _policy_set_auto_approve,
+    set_auto_approve_shared as _policy_set_auto_approve_shared,
 )
 from api.tool_policy import TOOL_ALIASES, TOOL_POLICIES, evaluate_tool_policy
 
@@ -1057,75 +1057,51 @@ async def resolve_action(
             },
         }
 
-    # Maker-checker: critical actions require a second pair of eyes, EXCEPT
-    # for SCADA/CUA control tools operating under Owner-Authorized Single-Operator Mode
-    # (Validated Self-Confirmation lane).
+    # Maker-checker: critical actions ALWAYS require a second pair of eyes.
+    # F-541fb1e081 (authorization bypass, HIGH): the former "Owner-Authorized
+    # Single-Operator Mode / Validated Self-Confirmation" lane let the REQUESTER
+    # approve their own critical SCADA/CUA action because the confirm token
+    # (args_hash) is fully known to the maker and no owner-authorization flag
+    # or second-user requirement actually guarded the lane. The lane is now
+    # disabled fail-closed: the requester and the approver of a critical action
+    # MUST be distinct identities — server-side validation of the action
+    # content does not substitute for independent dual control.
     is_self_approved = False
     if (
         action.risk_class == _RISK_CRITICAL
         and body.decision == "approve"
         and user.user_id == action.requested_by_user_id
     ):
-        is_scada_cua_tool = action.tool in SCADA_CUA_CONTROL_TOOLS
-        token_matches = (body.confirm_token is not None) and (body.confirm_token == action.args_hash)
-
-        if is_scada_cua_tool and token_matches:
-            # Server-side validation MUST be authoritative
-            valid, server_validation, err_code = validate_server_control_action(action)
-            if not valid:
-                record_approval_event(
-                    APPROVAL_EVENT_MAKER_CHECKER_VIOLATION,
-                    action.id,
-                    user.user_id,
-                    {
-                        "tool": action.tool,
-                        "attempted_decision": body.decision,
-                        "rejection_reason": server_validation.get("reason"),
-                        "error_code": err_code,
-                    },
-                )
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail={
-                        "code": MAKER_CHECKER_VIOLATION,
-                        "message": (
-                            f"Server validation failed for self-confirmation: "
-                            f"{server_validation.get('reason', 'Verification failed')}. "
-                            f"Dual-control required."
-                        ),
-                    },
-                )
-
-            # Validated self-confirmation lane (Owner-authorized single-operator mode)
-            is_self_approved = True
-            action.validation_snapshot = {
-                "server_validation": server_validation,
-                "validation_results": server_validation,
-                "client_supplied_results": body.validation_results,
-                "program_suggestion": body.program_suggestion,
-                "confirm_token": body.confirm_token,
-                "override_reason": body.override_reason,
-                "self_approved": True,
-            }
-        else:
-            # Dual-control remains the DEFAULT for all other critical tools,
-            # or when content-bound confirmation digest is missing or invalid.
-            record_approval_event(
-                APPROVAL_EVENT_MAKER_CHECKER_VIOLATION,
-                action.id,
-                user.user_id,
-                {"tool": action.tool, "attempted_decision": body.decision},
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "code": MAKER_CHECKER_VIOLATION,
-                    "message": (
-                        "Critical actions cannot be approved by their requester — "
-                        "a second engineer must decide."
-                    ),
-                },
-            )
+        # Authoritative server-side validation still runs so the audit trail
+        # records WHY the self-approval was refused.
+        try:
+            _valid, _server_validation, _err_code = validate_server_control_action(action)
+        except Exception:  # noqa: BLE001 — validation must never mask the 403
+            _valid, _server_validation, _err_code = False, {}, "VALIDATION_ERROR"
+        record_approval_event(
+            APPROVAL_EVENT_MAKER_CHECKER_VIOLATION,
+            action.id,
+            user.user_id,
+            {
+                "tool": action.tool,
+                "attempted_decision": body.decision,
+                "lane": "confirm_token_self_confirmation_disabled",
+                "reason": (
+                    "Self-approval of critical control-system actions is prohibited; "
+                    "a distinct second approver is required (F-541fb1e081)."
+                ),
+            },
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": MAKER_CHECKER_VIOLATION,
+                "message": (
+                    "Critical actions cannot be approved by their requester — "
+                    "a second engineer must decide."
+                ),
+            },
+        )
 
     action.decided_by_user_id = user.user_id
     action.decided_by_role = user.role
@@ -1382,7 +1358,11 @@ async def set_auto_approve(
         tenant_id=str(getattr(user, "tenant_id", "") or "").strip(),
     )
     try:
-        _policy_set_auto_approve(body.session_id, actor, body.enabled)
+        # F-544594c897: mirror the (tenant, owner, session)-bound flag into the
+        # shared Redis store (when configured) so auto-approval honours
+        # cross-replica state; the in-process store stays authoritative when
+        # Redis is unavailable.
+        await _policy_set_auto_approve_shared(body.session_id, actor, body.enabled)
     except OwnershipDenied as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -25,6 +25,13 @@ logger = logging.getLogger(__name__)
 _RESTRICTED_IP_MSG = "Target resolves to a restricted network destination (SSRF guard)."
 _HTTP_BLOCKED_MSG = "Remote MCP endpoints must use HTTPS (HTTP transport is disabled)."
 
+# F-767317e5ee (unbounded resource consumption): the health probe only needs
+# the HTTP status — the response body is never parsed. Drain at most this many
+# bytes (bounded read) and stop, so a malicious/huge endpoint cannot stream
+# gigabytes into process memory.
+_MCP_PROBE_MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB
+_MCP_PROBE_READ_CHUNK = 65_536
+
 
 def _is_restricted_ip(ip: str) -> bool:
     """True for loopback/private/link-local/multicast/reserved/unspecified IPs.
@@ -280,8 +287,26 @@ def _probe_remote_mcp(
                     }
                 },
             )
-            core_resp.read()
             status_code = int(core_resp.status)
+            # F-767317e5ee: bounded body read — the probe never parses the body,
+            # so drain at most _MCP_PROBE_MAX_BODY_BYTES and stop. If the
+            # response exposes no stream (test doubles), skip reading entirely.
+            stream = getattr(core_resp, "stream", None)
+            if stream is not None:
+                drained = 0
+                try:
+                    while drained < _MCP_PROBE_MAX_BODY_BYTES:
+                        chunk = stream.read(_MCP_PROBE_READ_CHUNK)
+                        if not chunk:
+                            break
+                        drained += len(chunk)
+                finally:
+                    close = getattr(core_resp, "close", None)
+                    if callable(close):
+                        try:
+                            close()
+                        except Exception:  # noqa: BLE001 — best-effort stream release
+                            pass
         finally:
             pool.close()
         if 200 <= status_code < 300:

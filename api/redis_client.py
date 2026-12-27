@@ -37,6 +37,25 @@ def get_redis_url() -> str:
     return os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
 
+def sanitize_redis_url(url: str) -> str:
+    """Redact a Redis URL to scheme+host+port (F-c814a569a1).
+
+    REDIS_URL commonly embeds credentials (``redis://:password@host:6379/0``).
+    Logging it verbatim leaks the password into log aggregation. Only the
+    scheme, hostname and port are safe to log.
+    """
+    from urllib.parse import urlparse
+
+    try:
+        parsed = urlparse(url or "")
+        if not parsed.scheme or not parsed.hostname:
+            return "redis://<redacted>"
+        port = f":{parsed.port}" if parsed.port else ""
+        return f"{parsed.scheme}://{parsed.hostname}{port}"
+    except Exception:
+        return "redis://<redacted>"
+
+
 async def get_redis() -> Optional[redis_async.Redis]:
     """Retrieve or create the shared Redis client for the current event loop."""
     global _redis_client, _client_loop, _redis_unavailable_until
@@ -76,7 +95,13 @@ async def get_redis() -> Optional[redis_async.Redis]:
             )
             _client_loop = current_loop
         except Exception as exc:
-            logger.warning("Failed to initialize Redis client from %s: %s", url, exc)
+            # F-c814a569a1: REDIS_URL may embed credentials — never log it
+            # verbatim; scheme+host+port only.
+            logger.warning(
+                "Failed to initialize Redis client from %s: %s",
+                sanitize_redis_url(url),
+                exc,
+            )
             mark_redis_unavailable()
             return None
 

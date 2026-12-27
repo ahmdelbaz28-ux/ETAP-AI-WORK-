@@ -444,11 +444,15 @@ jobs:
           SUCCESS=0
           until [ "$RETRY_COUNT" -ge "$MAX_RETRIES" ]; do
             echo "Running Trivy (Attempt $((RETRY_COUNT + 1))/$MAX_RETRIES)..."
+            # SECURITY (audit 2026-12, F-40aba459c3): scanner image pinned by
+            # digest — a mutable tag lets an attacker swap the scanner binary
+            # itself. Digest verified against aquasec/trivy:0.58.0 on Docker Hub
+            # (matches the pin in security.yml). Bump tag+digest together.
             if docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v /tmp/trivy-cache:/root/.cache/trivy \
               -v "${PWD}:/repo" \
-              aquasec/trivy:0.58.0 \
+              aquasec/trivy:0.58.0@sha256:b88012e2a0a309d6a8a00463d4e63e5e513377fb74eccbc8f9b0f8f81940ebeb \
               image --db-repository ghcr.io/aquasecurity/trivy-db:2 \
                     --severity CRITICAL,HIGH \
                     --ignore-unfixed \

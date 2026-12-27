@@ -18,6 +18,9 @@ pass through with a warning log so the platform stays usable.
 Cloudflare headers consumed
 ---------------------------
 CF-Connecting-IP         — Real client IP (Cloudflare replaces X-Forwarded-For)
+                           HONORED ONLY when the immediate socket peer is a
+                           trusted proxy (TRUSTED_PROXIES / TRUSTED_PROXY_HOPS
+                           or CLOUDFLARE_TRUSTED_PROXIES) — see get_client_ip.
 CF-RAY                   — Unique edge request ID (for audit correlation)
 CF-IPCountry             — ISO country code (geo data from Cloudflare IP DB)
 CF-IPCITY                — City name (available with IP Geolocation enabled)
@@ -43,6 +46,8 @@ from typing import Any
 
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
+
+from api.client_ip import peer_is_trusted_proxy, resolve_client_ip  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -106,24 +111,21 @@ def is_cloudflare_enabled() -> bool:
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract the real client IP, preferring Cloudflare's CF-Connecting-IP header."""
-    # Cloudflare sets CF-Connecting-IP to the actual end-user IP.
-    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
-    if cf_ip:
-        return cf_ip
+    """Extract the real client IP, spoof-resistant (F-475ab048b3).
 
-    # True-Client-IP is an alternative (some Cloudflare configs use this)
-    true_ip = request.headers.get("true-client-ip", "").strip()
-    if true_ip:
-        return true_ip
-
-    # Fall back to X-Forwarded-For (first hop).
-    xff = request.headers.get("x-forwarded-for", "").strip()
-    if xff:
-        return xff.split(",")[0].strip()
-
-    # Last resort: the direct connection IP.
-    return request.client.host if request.client else "unknown"
+    CF-Connecting-IP / True-Client-IP / X-Forwarded-For are client-spoofable
+    when a request reaches the origin directly (bypassing the Cloudflare
+    edge). They are honored ONLY when the immediate socket peer is a trusted
+    proxy — configured via ``TRUSTED_PROXIES`` / ``CLOUDFLARE_TRUSTED_PROXIES``
+    (IP or CIDR entries, e.g. Cloudflare's published ranges) or a positive
+    ``TRUSTED_PROXY_HOPS`` / ``TRUSTED_PROXY_COUNT``. Otherwise the
+    trustworthy address is the direct connection IP (``request.client.host``),
+    which is what rate limiting, geo-blocking and audit attribution key on.
+    """
+    return resolve_client_ip(
+        request,
+        forwarded_headers=("cf-connecting-ip", "true-client-ip"),
+    )
 
 
 def get_cloudflare_metadata(request: Request) -> dict[str, Any]:
@@ -131,13 +133,19 @@ def get_cloudflare_metadata(request: Request) -> dict[str, Any]:
 
     Returns a dict suitable for logging/audit. All fields are optional —
     if the request didn't come through Cloudflare, the dict will be sparse.
+
+    SECURITY (F-475ab048b3): geo/enforcement data (CF-IPCountry) and the
+    resolved client IP are only trusted when the immediate socket peer is a
+    trusted proxy; otherwise country is dropped so a spoofed CF-IPCountry
+    can neither trigger geo-blocking nor poison audit logs.
     """
+    geo_trusted = peer_is_trusted_proxy(request)
     return {
         "ray_id": request.headers.get("cf-ray", ""),
-        "country": request.headers.get("cf-ipcountry", "").upper(),
-        "city": request.headers.get("cf-ipcity", ""),
-        "latitude": request.headers.get("cf-iplatitude", ""),
-        "longitude": request.headers.get("cf-iplongitude", ""),
+        "country": request.headers.get("cf-ipcountry", "").upper() if geo_trusted else "",
+        "city": request.headers.get("cf-ipcity", "") if geo_trusted else "",
+        "latitude": request.headers.get("cf-iplatitude", "") if geo_trusted else "",
+        "longitude": request.headers.get("cf-iplongitude", "") if geo_trusted else "",
         "visitor_scheme": _parse_visitor_scheme(request.headers.get("cf-visitor", "")),
         "origin_verified": _verify_origin_secret(request),
         "client_ip": get_client_ip(request),

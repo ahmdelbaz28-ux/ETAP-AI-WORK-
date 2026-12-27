@@ -477,6 +477,17 @@ class CircuitBreaker:
             if state == CircuitBreakerState.HALF_OPEN:
                 self._transition_to(CircuitBreakerState.OPEN)
             raise exc
+        except BaseException:
+            # F-f68826a86f: BaseException (asyncio.CancelledError,
+            # KeyboardInterrupt, ...) bypasses the ``except Exception`` branch
+            # above and would leak the HALF_OPEN trial slot forever, locking
+            # the breaker in HALF_OPEN at capacity. Release the slot before
+            # propagating so recovery can proceed.
+            if state == CircuitBreakerState.HALF_OPEN:
+                with self._lock:
+                    if self._state == CircuitBreakerState.HALF_OPEN:
+                        self._half_open_calls = max(0, self._half_open_calls - 1)
+            raise
         else:
             if state == CircuitBreakerState.HALF_OPEN:
                 self._transition_to(CircuitBreakerState.CLOSED)
@@ -527,6 +538,14 @@ class CircuitBreaker:
             if state == CircuitBreakerState.HALF_OPEN:
                 self._transition_to(CircuitBreakerState.OPEN)
             raise exc
+        except BaseException:
+            # F-f68826a86f: async variant — e.g. asyncio.CancelledError must
+            # still release the HALF_OPEN trial slot (see sync ``call`` above).
+            if state == CircuitBreakerState.HALF_OPEN:
+                with self._lock:
+                    if self._state == CircuitBreakerState.HALF_OPEN:
+                        self._half_open_calls = max(0, self._half_open_calls - 1)
+            raise
         else:
             if state == CircuitBreakerState.HALF_OPEN:
                 self._transition_to(CircuitBreakerState.CLOSED)
@@ -1066,12 +1085,23 @@ class IdempotencyStore:
 
     Note (Gate T-A3 / F-17.2): ``_key_locks`` retains per-key locks until expired entries
     are pruned under ``_lock``.
+
+    F-e513deb38a (resource exhaustion): ``_entries`` and ``_key_locks`` are now
+    hard-capped. On every insert the store sweeps expired entries (dropping
+    their per-key locks) and, once ``max_entries`` is reached, evicts the
+    earliest-expiring (≈ oldest) entries first so attacker-chosen unique
+    idempotency keys cannot grow the process without bound.
     """
 
-    def __init__(self, ttl_seconds: float = 86400.0) -> None:
+    #: Hard ceiling on stored idempotency entries (and soft ceiling x2 for the
+    #: per-key lock map). Override per instance for specialized deployments.
+    DEFAULT_MAX_ENTRIES = 10_000
+
+    def __init__(self, ttl_seconds: float = 86400.0, max_entries: int | None = None) -> None:
         from collections import defaultdict
 
         self.ttl_seconds = ttl_seconds
+        self.max_entries = max(1, int(max_entries if max_entries is not None else self.DEFAULT_MAX_ENTRIES))
         self._entries: dict[str, tuple[str, Any, float]] = {}
         self._lock = threading.Lock()
         self._key_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
@@ -1083,7 +1113,45 @@ class IdempotencyStore:
 
     def _get_key_lock(self, key: str) -> threading.Lock:
         with self._lock:
+            # F-e513deb38a: bound _key_locks growth — keys with no stored entry
+            # (factory failed or entry evicted) may hold stale locks forever.
+            if len(self._key_locks) > self.max_entries * 2:
+                for stale_key in list(self._key_locks):
+                    if stale_key in self._entries:
+                        continue
+                    lock = self._key_locks[stale_key]
+                    if not lock.locked():
+                        self._key_locks.pop(stale_key, None)
             return self._key_locks[key]
+
+    def _prune_and_enforce_cap_locked(self, now: float) -> None:
+        """Drop expired entries + their key locks, then enforce the size cap.
+
+        Caller must hold ``self._lock``. Eviction is earliest-expiring-first
+        (≈ oldest inserted) and never touches in-flight (currently locked)
+        keys.
+        """
+        expired = [k for k, (_, _, expires_at) in self._entries.items() if expires_at <= now]
+        for k in expired:
+            self._entries.pop(k, None)
+            lock = self._key_locks.get(k)
+            if lock is not None and not lock.locked():
+                self._key_locks.pop(k, None)
+
+        overflow = len(self._entries) - self.max_entries
+        if overflow > 0:
+            evict_candidates = sorted(self._entries.items(), key=lambda kv: kv[1][2])
+            evicted = 0
+            for k, _entry in evict_candidates:
+                if evicted >= overflow:
+                    break
+                lock = self._key_locks.get(k)
+                if lock is not None and lock.locked():
+                    continue  # in-flight execution — do not evict
+                self._entries.pop(k, None)
+                if lock is not None:
+                    self._key_locks.pop(k, None)
+                evicted += 1
 
     def get_or_record(self, key: str, payload: Any, result_factory: Callable[[], Any]) -> Any:
         payload_hash = self.compute_payload_hash(payload)
@@ -1121,5 +1189,8 @@ class IdempotencyStore:
 
             result = result_factory()
             with self._lock:
+                # F-e513deb38a: prune expired entries and enforce the size cap
+                # before inserting, so the store cannot grow without bound.
+                self._prune_and_enforce_cap_locked(time.monotonic())
                 self._entries[key] = (payload_hash, result, time.monotonic() + self.ttl_seconds)
             return result

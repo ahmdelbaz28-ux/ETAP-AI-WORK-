@@ -15,6 +15,10 @@ PREREQUISITES:
       Client token:  AKAMAI_CLIENT_TOKEN
       Client secret: AKAMAI_CLIENT_SECRET
       Access token:  AKAMAI_ACCESS_TOKEN
+  - Origin-verification token: AKAMAI_ORIGIN_SECRET (preferred) or the legacy
+      AKAMAI_REQUIRE_ORIGIN_TOKEN alias. The deploy FAILS CLOSED when the
+      token is unset or still looks like a placeholder (see _origin_token).
+      Staging-only deploys may pass --allow-missing-origin-token explicitly.
   - Set these as environment variables OR in ~/.edgerc file under [papi] section.
   - Python packages: pip install edgegrid-python requests
 
@@ -33,6 +37,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -70,6 +75,12 @@ _EDGE_HOSTNAME_PLACEHOLDER = "{EDGE_HOSTNAME}"
 _ORIGIN_HOSTNAME_PLACEHOLDER = "{ORIGIN_HOSTNAME}"
 _ORIGIN_TOKEN_PLACEHOLDER = "{AKAMAI_ORIGIN_TOKEN}"
 
+# Env vars consulted for the origin-verification token, in priority order.
+# AKAMAI_ORIGIN_SECRET is the documented name (source it from Property
+# Manager / EdgeWorker secrets, not from a source constant);
+# AKAMAI_REQUIRE_ORIGIN_TOKEN is kept as a legacy alias.
+_ORIGIN_TOKEN_ENV_VARS = ("AKAMAI_ORIGIN_SECRET", "AKAMAI_REQUIRE_ORIGIN_TOKEN")
+
 
 def _edge_hostname() -> str:
     """Resolve the edge hostname from env, defaulting to 'etap'."""
@@ -81,9 +92,66 @@ def _origin_hostname() -> str:
     return os.getenv("AKAMAI_ORIGIN_HOSTNAME", "ahmdelbaz28-etap.hf.space")
 
 
-def _origin_token() -> str:
-    """Resolve the Akamai origin token from env (placeholder until rotated)."""
-    return os.getenv("AKAMAI_REQUIRE_ORIGIN_TOKEN", "REPLACE_ME")
+def _origin_token(allow_missing: bool = False) -> str:
+    """Resolve the Akamai origin-verification token (fail-closed).
+
+    SECURITY (finding F-4a884564d5): the previous implementation defaulted to
+    the publicly-known placeholder "REPLACE_ME", so a deployment executed with
+    secrets unset silently shipped a guessable origin token into the property
+    rules. Now:
+
+      * The token MUST come from AKAMAI_ORIGIN_SECRET (preferred) or the
+        legacy AKAMAI_REQUIRE_ORIGIN_TOKEN alias.
+      * Empty values and /^REPLACE/i placeholder values abort the deployment.
+      * Only the explicit opt-out (--allow-missing-origin-token, or env
+        AKAMAI_ALLOW_MISSING_ORIGIN_TOKEN=true) continues WITHOUT a token,
+        and main() refuses that opt-out for PRODUCTION activations.
+    """
+    token = ""
+    source_var = None
+    for var in _ORIGIN_TOKEN_ENV_VARS:
+        value = os.getenv(var, "").strip()
+        if value:
+            token = value
+            source_var = var
+            break
+
+    # A placeholder-looking value is treated as a configuration error and
+    # ALWAYS aborts — even under the explicit opt-out — because it means the
+    # operator believes a token is configured when the publicly-known
+    # placeholder would be shipped instead. Only a completely ABSENT token
+    # may proceed via the explicit staging-only opt-out.
+    if token and (
+        token == _ORIGIN_TOKEN_PLACEHOLDER
+        or re.match(r"^REPLACE", token, re.IGNORECASE) is not None
+    ):
+        log.error(
+            "%s is set to a placeholder value (matches /^REPLACE/ or {%s}); "
+            "refusing to deploy with a publicly-known origin token. Set the "
+            "real token via AKAMAI_ORIGIN_SECRET (Property Manager / EdgeWorker "
+            "secret).",
+            source_var,
+            _ORIGIN_TOKEN_PLACEHOLDER,
+        )
+        sys.exit(1)
+
+    if not token:
+        log.error(
+            "No origin-verification token configured. Set AKAMAI_ORIGIN_SECRET "
+            "(or legacy AKAMAI_REQUIRE_ORIGIN_TOKEN) to the real token, or pass "
+            "--allow-missing-origin-token for STAGING-ONLY deploys (refused for "
+            "production activations)."
+        )
+        if allow_missing:
+            log.warning(
+                "Proceeding WITHOUT an origin-verification token (explicit "
+                "opt-out). Origin verification will be left untokenized — "
+                "never activate this configuration on the PRODUCTION network."
+            )
+            return ""
+        sys.exit(1)
+
+    return token
 
 
 # ── EdgeGrid auth ────────────────────────────────────────────────────────────
@@ -192,6 +260,7 @@ def import_rules(
     property_id: str,
     base_version: int,
     rules_json_path: Path,
+    origin_token: str,
 ) -> int:
     """Import rules from a JSON file into a new property version. Returns the new version number."""
     # Create new version from base
@@ -215,7 +284,18 @@ def import_rules(
     rules_str = json.dumps(rules)
     rules_str = rules_str.replace(_ORIGIN_HOSTNAME_PLACEHOLDER, _origin_hostname())
     rules_str = rules_str.replace(_EDGE_HOSTNAME_PLACEHOLDER, _edge_hostname())
-    rules_str = rules_str.replace(_ORIGIN_TOKEN_PLACEHOLDER, _origin_token())
+    if not origin_token:
+        # Explicit opt-out path only (staging-only deploys). Warn loudly — an
+        # untokenized origin-verification rule is an insecure default.
+        log.warning(
+            "No origin token provided: %s placeholder will be substituted with "
+            "an EMPTY value. Do NOT activate this version on production.",
+            _ORIGIN_TOKEN_PLACEHOLDER,
+        )
+    rules_str = rules_str.replace(_ORIGIN_TOKEN_PLACEHOLDER, origin_token)
+    if _ORIGIN_TOKEN_PLACEHOLDER in rules_str:
+        log.error("%s placeholder was not substituted — refusing to import rules", _ORIGIN_TOKEN_PLACEHOLDER)
+        sys.exit(1)
     rules = json.loads(rules_str)
 
     _api(
@@ -330,10 +410,29 @@ def main() -> None:
     parser.add_argument(
         "--update-only", action="store_true", help="Only update rules, don't create new version"
     )
+    parser.add_argument(
+        "--allow-missing-origin-token",
+        action="store_true",
+        help="STAGING-ONLY opt-out: proceed without an origin-verification "
+        "token. Refused when --activate-production is requested (also settable "
+        "via AKAMAI_ALLOW_MISSING_ORIGIN_TOKEN=true).",
+    )
     args = parser.parse_args()
 
     if not args.notify_email:
         args.notify_email = ["eng.ahmed.elbaz@gmail.com"]
+
+    # ── Fail-closed origin token resolution (F-4a884564d5) ──────────────────
+    allow_missing = args.allow_missing_origin_token or (
+        os.getenv("AKAMAI_ALLOW_MISSING_ORIGIN_TOKEN", "").strip().lower() == "true"
+    )
+    if allow_missing and args.activate_production:
+        log.error(
+            "Refusing PRODUCTION activation with the missing-origin-token "
+            "opt-out: origin verification must carry a real token in production."
+        )
+        sys.exit(1)
+    origin_token = _origin_token(allow_missing=allow_missing)
 
     session = get_session()
 
@@ -366,6 +465,7 @@ def main() -> None:
             property_id,
             latest_version,
             PROPERTY_MAIN_JSON,
+            origin_token,
         )
 
     # Step 3: Add hostnames

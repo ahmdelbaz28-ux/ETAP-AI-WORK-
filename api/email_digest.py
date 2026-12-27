@@ -29,6 +29,7 @@ Author: ETAP Integration Team
 
 from __future__ import annotations
 
+import html
 import logging
 import os
 from datetime import datetime, timedelta, timezone
@@ -83,7 +84,8 @@ def _config() -> dict:
 class GenerateDigestRequest(BaseModel):
     email: EmailStr
     period: str = Field(default="daily", pattern=r"^(daily|weekly)$")
-    user_name: str | None = None
+    # F-fff327fd5f: bounded and HTML-escaped before rendering (below).
+    user_name: str | None = Field(default=None, max_length=120)
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +143,9 @@ async def _build_digest_context(
     app_url = validate_email_app_url(raw_app_url)
 
     return {
-        "recipient_name": user_name or email.split("@")[0],
+        # F-fff327fd5f: user_name is attacker-controlled — HTML-escape it
+        # before the template renderer substitutes it into the email body.
+        "recipient_name": html.escape(str(user_name or email.split("@")[0]), quote=True),
         "period_label": period_label,
         "period_dates": period_dates,
         "total_count": len(user_in_window),
@@ -194,12 +198,19 @@ async def generate_digest(
 ) -> JSONResponse:
     """Manually trigger a digest send for a user."""
     trace_id = getattr(request.state, "trace_id", "unknown")
-    if user and user.email:
-        if user.role != "admin" and body.email.lower() != user.email.lower():
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Non-admin users can only generate email digests for their own email address.",
-            )
+    # F-fff327fd5f: the self-only authorization boundary must NOT be skipped
+    # when no JWT is presented — an API-key-only caller has no identity, so
+    # "generate for self" cannot be verified. Fail closed: require a JWT user.
+    if user is None or not user.email:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Authenticated user context required to generate email digests.",
+        )
+    if user.role != "admin" and body.email.lower() != user.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Non-admin users can only generate email digests for their own email address.",
+        )
 
     if not _config()["enabled"]:
         return JSONResponse(

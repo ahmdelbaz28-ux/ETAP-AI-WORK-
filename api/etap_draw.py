@@ -26,7 +26,7 @@ UTC = timezone.utc
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.approvals import (
@@ -116,18 +116,65 @@ async def _mirror_approval_create(
             await close_fn()
 
 
-async def _consume_approval_if_configured(action_id: str, consumer_id: str) -> bool:
-    """Atomically consume approval from configured ApprovalStore; returns False on concurrent replay."""
+async def _consume_approval_if_configured(
+    db: AsyncSession, action_id: str, consumer_id: str
+) -> bool:
+    """Atomically consume approval; returns False on concurrent replay.
+
+    F-b87c446028: when no Redis ApprovalStore is configured (DB-only fallback)
+    this previously returned True unconditionally, so one decision could drive
+    the external draw twice. The fallback now performs an atomic conditional
+    UPDATE (pending → executing) guarded by rowcount, mirroring the
+    api/dual_control.py row-lock pattern.
+    """
     store = _get_configured_approval_store()
-    if store is None:
-        return True
-    try:
-        consumed = await store.atomic_consume(action_id, consumer_id=consumer_id)
-        return consumed is not None
-    finally:
-        close_fn = getattr(store, "close", None)
-        if callable(close_fn):
-            await close_fn()
+    if store is not None:
+        try:
+            consumed = await store.atomic_consume(action_id, consumer_id=consumer_id)
+            return consumed is not None
+        finally:
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                await close_fn()
+
+    # DB-only fallback: atomic conditional status transition (rowcount guard).
+    upd = (
+        update(PendingAction)
+        .where(PendingAction.id == action_id, PendingAction.status == "pending")
+        .values(status="executing")
+    )
+    res = await db.execute(upd)
+    return res.rowcount == 1
+
+
+async def _verify_project_tenant(
+    db: AsyncSession, project_id: Optional[str], user: CurrentUser
+) -> None:
+    """F-c123d232ce: verify the target ETAP project belongs to the caller's tenant.
+
+    When the referenced project exists as a platform Project row, its tenant_id
+    MUST match the caller's tenant (403 CROSS_TENANT_FORBIDDEN otherwise). A
+    project_id without a platform Project row is a new ETAP-side drawing target
+    (no tenant owns it yet) — the external ETAP system is gated separately by
+    the ETAP_REST_ALLOWLIST. Applied on BOTH the propose and resolve paths so a
+    cross-tenant project can neither be proposed nor executed.
+    """
+    if not project_id or not str(project_id).strip():
+        return
+    from api.projects import Project
+
+    result = await db.execute(select(Project).where(Project.id == str(project_id)))
+    project = result.scalar_one_or_none()
+    if project is None:
+        return  # no platform-owned project with this id — nothing to isolate
+    if _norm_tenant(project.tenant_id) != _norm_tenant(user.tenant_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": CROSS_TENANT_FORBIDDEN,
+                "message": "This project belongs to another tenant.",
+            },
+        )
 
 
 
@@ -223,6 +270,10 @@ async def propose_draw(
                 "message": "This tenant is not allowlisted for automatic ETAP drawing.",
             },
         )
+
+    # 2b. F-c123d232ce: the target ETAP project must belong to the maker's
+    # tenant (cross-tenant project_id must be rejected at proposal time).
+    await _verify_project_tenant(db, plan.project_id, user)
 
     # 3. Create PendingAction record (plan already validated by pydantic)
     now = datetime.now(UTC)
@@ -339,7 +390,11 @@ async def _load_authorized_draw_action(
         )
 
     await expire_stale_actions(db)
-    result = await db.execute(select(PendingAction).where(PendingAction.id == action_id))
+    # F-b87c446028: row lock serialises concurrent resolves — a blocked reader
+    # re-reads the latest committed row after the first resolver commits.
+    result = await db.execute(
+        select(PendingAction).where(PendingAction.id == action_id).with_for_update()
+    )
     action = result.scalar_one_or_none()
     if action is None or action.tool != TOOL_NAME:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draw action not found")
@@ -638,7 +693,7 @@ async def resolve_draw(
             },
         }
 
-    if not await _consume_approval_if_configured(action.id, consumer_id=user.user_id):
+    if not await _consume_approval_if_configured(db, action.id, consumer_id=user.user_id):
         return {
             "success": False,
             "error": {
@@ -678,6 +733,10 @@ async def resolve_draw(
                 "message": "Tenant allowlist revoked before execution.",
             },
         )
+
+    # F-c123d232ce (resolve path): re-verify the stored project still belongs
+    # to this tenant before driving the external draw.
+    await _verify_project_tenant(db, (action.args or {}).get("project_id"), user)
 
     action.status = "executing"
     record_approval_event(
@@ -770,7 +829,9 @@ class EtapDrawFromProjectRequest(BaseModel):
 
     model_config = ConfigDict(strict=False, extra="forbid")
 
-    project_id: str = Field(..., min_length=1, max_length=128)
+    # X-98e6febe9a: restrict project_id to the safe-id charset so the value
+    # can never alter the URL structure when interpolated into ETAP REST paths.
+    project_id: str = Field(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._-]{1,128}$")
     reason: str = Field(..., min_length=5, max_length=1000)
     max_items_per_chunk: int = Field(default=50, ge=1, le=50)
 

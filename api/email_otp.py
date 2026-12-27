@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import uuid
 
 try:
@@ -57,6 +58,28 @@ router = APIRouter(prefix="/api/v1/auth/email-otp", tags=["auth", "email-otp"])
 
 VALID_PURPOSES = {"signup", "login", "password_reset", "mfa", "sensitive_action"}
 OTP_TTL_MINUTES = max(1, OTP_TTL_SECONDS // 60)
+
+# F-d82c2571dd: client-supplied trace/request ids are written verbatim into
+# security-alert logs. Restrict them to a safe character set/length; on
+# mismatch, fall back to a server-generated id (log-injection defence).
+_SAFE_TRACE_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _resolve_trace_id(request: Request) -> str:
+    """Resolve a safe trace id for logging/alerting.
+
+    F-d82c2571dd: client-controlled ``x-trace-id``/``x-request-id`` headers
+    are validated against a safe pattern; invalid values are replaced with a
+    server-generated id so they cannot forge security-log entries.
+    """
+    candidate = (
+        getattr(request.state, "trace_id", None)
+        or request.headers.get("x-trace-id")
+        or request.headers.get("x-request-id")
+    )
+    if candidate and _SAFE_TRACE_ID_RE.match(str(candidate)):
+        return str(candidate)
+    return f"req_{uuid.uuid4().hex[:16]}"
 
 
 # ---------------------------------------------------------------------------
@@ -153,9 +176,7 @@ async def send_otp_endpoint(
     rate limiting is skipped and the OTP code is returned in the response
     (for automated testing without reading email).
     """
-    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
-    if not trace_id or trace_id == "unknown":
-        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    trace_id = _resolve_trace_id(request)
     request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
@@ -272,9 +293,7 @@ async def verify_otp_endpoint(
     (converted from {{otp_code}} by the validator) is auto-verified
     so automated tests can verify without the actual email code.
     """
-    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
-    if not trace_id or trace_id == "unknown":
-        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    trace_id = _resolve_trace_id(request)
     request.state.trace_id = trace_id
     test_mode = is_test_mode(request)
 
@@ -355,9 +374,7 @@ async def invalidate_otp_endpoint(
     - User can invalidate their own OTP (email matches), OR
     - User with role='admin' can invalidate any user's OTP.
     """
-    trace_id = getattr(request.state, "trace_id", None) or request.headers.get("x-trace-id") or request.headers.get("x-request-id")
-    if not trace_id or trace_id == "unknown":
-        trace_id = f"req_{uuid.uuid4().hex[:16]}"
+    trace_id = _resolve_trace_id(request)
     request.state.trace_id = trace_id
 
     # Authorization check: self-service OR admin override

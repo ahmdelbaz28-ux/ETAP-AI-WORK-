@@ -26,6 +26,7 @@ Author: ETAP Integration Team
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -33,6 +34,7 @@ import secrets
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import timezone
 
@@ -84,11 +86,51 @@ class _MagicLinkRecord:
 # Fix: a single module-level Lock serialises all read-modify-write ops on
 # both dicts. The critical sections are tiny (dict lookups + list appends)
 # so contention is negligible.
-# Note: this lock protects the IN-MEMORY fallback only. When REDIS_URL is
-# set, the Redis-backed path (added in F-09 fix) is the source of truth.
-_records: dict[str, _MagicLinkRecord] = {}
-_issue_log: dict[str, list[float]] = {}
+#
+# F-75df6f56f4 — HONEST SCOPE NOTE: this store is PROCESS-LOCAL. Despite
+# earlier comments, there is NO Redis-backed path in this module: in a
+# multi-replica deployment the rate limit applies per replica and a token is
+# only verifiable on the replica that issued it (verification fails closed
+# with 401 token_not_found elsewhere). Operators of multi-replica deployments
+# should provision sticky routing or a shared store before relying on the
+# global email-abuse bound. TTL + size caps below keep the per-process store
+# bounded.
+_records: OrderedDict[str, _MagicLinkRecord] = OrderedDict()
+_issue_log: OrderedDict[str, list[float]] = OrderedDict()
 _store_lock = threading.Lock()
+
+# F-75df6f56f4: hard size caps + TTL pruning for the token store and the
+# per-email issue log (previously _issue_log grew without bound).
+_MAX_MAGIC_LINK_RECORDS: int = 5000
+_MAX_ISSUE_LOG_ENTRIES: int = 5000
+
+# F-d1a4cbd405: enumeration timing defence — best-effort latency added on the
+# non-existent-account path so it approximates a real outbound send.
+_MAGIC_LINK_DECOY_SEND_DELAY_SEC: float = float(
+    os.getenv("MAGIC_LINK_DECOY_SEND_DELAY_SEC", "0.35")
+)
+
+
+def _prune_stores_locked(now: float) -> None:
+    """Prune expired records and stale rate-limit entries, then enforce FIFO
+    size caps. Caller must hold ``_store_lock``."""
+    # Drop expired token records (TTL pruning).
+    expired = [k for k, r in _records.items() if r.expires_at < now]
+    for k in expired:
+        _records.pop(k, None)
+    # Drop stale rate-limit entries beyond the window.
+    stale_keys = []
+    for key, log in _issue_log.items():
+        log[:] = [t for t in log if now - t < MAGIC_LINK_RATE_LIMIT_WINDOW]
+        if not log:
+            stale_keys.append(key)
+    for key in stale_keys:
+        _issue_log.pop(key, None)
+    # FIFO eviction when still over cap (evict oldest entries).
+    while len(_records) > _MAX_MAGIC_LINK_RECORDS:
+        _records.popitem(last=False)
+    while len(_issue_log) > _MAX_ISSUE_LOG_ENTRIES:
+        _issue_log.popitem(last=False)
 
 
 def _issue(email: str, user_id: str | None) -> tuple[bool, str, int]:
@@ -102,6 +144,9 @@ def _issue(email: str, user_id: str | None) -> tuple[bool, str, int]:
     email_key = email.lower()
 
     with _store_lock:
+        # F-75df6f56f4: TTL + size pruning on every issue (bounded store).
+        _prune_stores_locked(now)
+
         # Rate limit (under lock to prevent TOCTOU)
         log = _issue_log.setdefault(email_key, [])
         log[:] = [t for t in log if now - t < MAGIC_LINK_RATE_LIMIT_WINDOW]
@@ -119,13 +164,10 @@ def _issue(email: str, user_id: str | None) -> tuple[bool, str, int]:
             user_id=user_id,
         )
         _records[token_hash] = rec
+        # Re-assert FIFO cap for the just-inserted key.
+        while len(_records) > _MAX_MAGIC_LINK_RECORDS:
+            _records.popitem(last=False)
         log.append(now)
-
-        # Cleanup expired records periodically (under lock to avoid race)
-        if len(_records) > 1000:
-            expired_keys = [k for k, r in _records.items() if r.expires_at < now]
-            for k in expired_keys[:100]:
-                _records.pop(k, None)
 
     return True, raw_token, 0
 
@@ -333,6 +375,17 @@ async def request_magic_link(
                 )
             except Exception:
                 pass
+    else:
+        # F-d1a4cbd405: the email send was previously awaited ONLY for
+        # registered accounts, leaking existence through response timing.
+        # Non-existent accounts now run an equivalent no-op: generate + hash
+        # + discard a token-shaped secret and add best-effort latency similar
+        # to a typical outbound send, so the response timing carries no
+        # registration signal.
+        if not test_mode:
+            decoy_token = secrets.token_urlsafe(32)
+            hashlib.sha256(decoy_token.encode()).hexdigest()
+            await asyncio.sleep(_MAGIC_LINK_DECOY_SEND_DELAY_SEC)
 
     # Always return the same response (no enumeration)
     response_content = {

@@ -17,6 +17,9 @@ interface TaskRecord {
   parameters: unknown;
   status: string;
   createdAt: number;
+  /** F-14b387df49: owning API key (keyId) — set at creation, enforced on
+   *  status reads so one key cannot poll another key's task. */
+  ownerApiKeyId?: string;
   startedAt?: number;
   completedAt?: number;
   result?: unknown;
@@ -62,7 +65,7 @@ export async function handleStudyRun(
   }
 
   const taskId = traceId;
-  const task: TaskRecord = { studyType, parameters, status: 'queued', createdAt: Date.now() };
+  const task: TaskRecord = { studyType, parameters, status: 'queued', createdAt: Date.now(), ownerApiKeyId: apiKeyId };
   await setTask(env, taskId, task);
 
   if (body.dryRun === true) {
@@ -110,5 +113,11 @@ export async function handleStudyStatus(
   const origin = request.headers.get('origin') || '';
   const task = await getTask(env, taskId);
   if (!task) return errorResponse(404, `Task "${taskId}" not found`, traceId, corsHeaders(origin, env));
+  // F-14b387df49: ownership binding — a task created by a different API key is
+  // invisible to this caller (404 with no existence leak). Legacy tasks stored
+  // before ownerApiKeyId existed remain readable until their TTL expires.
+  if (task.ownerApiKeyId && task.ownerApiKeyId !== apiKeyId) {
+    return errorResponse(404, `Task "${taskId}" not found`, traceId, corsHeaders(origin, env));
+  }
   return jsonResponse(200, { studyType: task.studyType, parameters: task.parameters, status: task.status, createdAt: task.createdAt, startedAt: task.startedAt, completedAt: task.completedAt, result: task.result, taskId, traceId }, corsHeaders(origin, env));
 }

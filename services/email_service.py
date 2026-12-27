@@ -38,6 +38,7 @@ Author: ETAP Integration Team
 
 from __future__ import annotations
 
+import html
 import logging
 import os
 from datetime import datetime, timezone
@@ -86,6 +87,19 @@ def _render(template: str, **kwargs: Any) -> str:
         # Also support no-space variant {{key}}
         out = out.replace("{{" + key + "}}", str(value))
     return out
+
+
+def _escape_html(value: Any) -> str:
+    """HTML-escape a value before it is placed into an email template.
+
+    F-78711bca23: user-controlled strings (e.g. ``user_name`` from the public
+    OTP request) are substituted raw by ``_render``; without escaping, an
+    attacker can inject arbitrary HTML/phishing markup into official brand
+    emails carrying live OTP codes. All user-derived template variables must
+    pass through this helper (server-controlled values such as links/codes
+    are intentionally not escaped).
+    """
+    return html.escape(str(value if value is not None else ""), quote=True)
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +165,7 @@ async def send_email_otp(
 
     template = _load_template("otp.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         otp_code=code,
         purpose=purpose,
         purpose_label=purpose_labels.get(purpose, "Verification"),
@@ -187,7 +201,7 @@ async def send_password_reset(
     subject = f"{_BRAND_NAME} — Reset Your Password"
     template = _load_template("password_reset.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         reset_link=reset_link,
         ttl_minutes=ttl_minutes,
         current_year=datetime.now(UTC).year,
@@ -215,12 +229,14 @@ async def send_welcome(email: str, user_name: str | None = None) -> EmailResult:
     subject = f"Welcome to {_BRAND_NAME}!"
     template = _load_template("welcome.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         login_url=_APP_URL + "/login",
         docs_url=_APP_URL + "/docs",
         current_year=datetime.now(UTC).year,
     )
-    html = _render(template, **ctx) if template else _fallback_welcome_html(user_name or email)
+    html = _render(template, **ctx) if template else _fallback_welcome_html(
+        _escape_html(user_name or email)
+    )
     text = (
         f"Welcome to {_BRAND_NAME}!\n\n"
         f"Your account has been created. Visit {_APP_URL}/login to get started.\n"
@@ -250,7 +266,7 @@ async def send_email_verification(
     subject = f"{_BRAND_NAME} — Verify Your Email Address"
     template = _load_template("verify_email.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         verify_link=verify_link,
         current_year=datetime.now(UTC).year,
     )
@@ -280,7 +296,7 @@ async def send_login_alert(
     subject = f"{_BRAND_NAME} — New Login to Your Account"
     template = _load_template("login_alert.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         ip_address=ip,
         user_agent=user_agent[:200],  # truncate very long UAs
         login_time=ts.strftime(_TIMESTAMP_FMT),
@@ -317,7 +333,7 @@ async def send_account_lockout(
     subject = f"{_BRAND_NAME} — Account Temporarily Locked"
     template = _load_template("lockout.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         unlock_time=unlock_at.strftime(_TIMESTAMP_FMT),
         support_email=_SUPPORT_EMAIL,
         current_year=datetime.now(UTC).year,
@@ -358,7 +374,7 @@ async def send_notification_email(
     subject = f"[{_BRAND_NAME}] {title}"
     template = _load_template("notification.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         notification_title=title,
         notification_message=message,
         priority=priority.upper(),
@@ -394,7 +410,7 @@ async def send_study_complete_email(
     template = _load_template("study_complete.html")
     duration_str = f"{duration_sec:.1f}s" if duration_sec else "—"
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         study_name=study_name,
         study_url=study_url,
         duration=duration_str,
@@ -432,7 +448,7 @@ async def send_study_failed_email(
     subject = f"{_BRAND_NAME} — Study Failed: {study_name}"
     template = _load_template("study_failed.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         study_name=study_name,
         error_message=error_message[:500],
         failed_at=datetime.now(UTC).strftime(_TIMESTAMP_FMT),
@@ -470,7 +486,7 @@ async def send_role_change_email(
     subject = f"{_BRAND_NAME} — Your Role Has Been Updated"
     template = _load_template("role_change.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         new_role=new_role,
         changed_by=changed_by,
         changed_at=datetime.now(UTC).strftime(_TIMESTAMP_FMT),
@@ -502,7 +518,7 @@ async def send_password_change_email(
     subject = f"{_BRAND_NAME} — Your Password Was Changed"
     template = _load_template("password_change.html")
     ctx = _common_context(
-        recipient_name=user_name or email.split("@")[0],
+        recipient_name=_escape_html(user_name or email.split("@")[0]),
         changed_at=datetime.now(UTC).strftime(_TIMESTAMP_FMT),
         ip_address=ip or "unknown",
         security_url=_APP_URL + "/settings/security",

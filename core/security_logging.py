@@ -18,6 +18,8 @@ from logging.handlers import RotatingFileHandler, TimedRotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+from api.environment import is_strict_production_environment
+
 UTC = timezone.utc
 
 _LOG_DIR = Path("logs")
@@ -150,12 +152,17 @@ _AUDIT_HMAC_KEY_WARNED = False
 def _compute_chain_hash(event_json: str) -> str:
     """Compute deterministic chain hash (truncated to 32 hex chars).
 
-    SECURITY (audit 2026-12): AUDIT_HMAC_KEY was unset in every deployed
-    environment, so the tamper-evident chain degraded to a bare keyless
-    SHA-256 that anyone with log access can recompute and forge. The keyless
-    fallback still works for local dev, but every deployment now logs a
-    loud one-time warning; operators MUST set AUDIT_HMAC_KEY in staging and
-    production (HF Space secret / k8s secret).
+    SECURITY (audit 2026-12 / F-8d46ceafd3): AUDIT_HMAC_KEY was unset in every
+    deployed environment, so the tamper-evident chain degraded to a bare
+    keyless SHA-256 that anyone with log access can recompute and forge.
+
+    Fail-closed: in STRICT PRODUCTION (production/prod/prd) the keyless
+    fallback now RAISES instead of writing a forgeable chain — audit writes
+    abort with a loud error until ``AUDIT_HMAC_KEY`` is configured as a
+    deployment secret. Operators in constrained environments may explicitly
+    opt out with ``ETAP_AUDIT_ALLOW_UNKEYED=1`` (NOT recommended). Development,
+    test and staging keep the keyless fallback (with the one-time loud
+    warning below) so local workflows stay usable.
     """
     global _AUDIT_HMAC_KEY_WARNED
     hmac_key = os.environ.get("AUDIT_HMAC_KEY")
@@ -166,6 +173,18 @@ def _compute_chain_hash(event_json: str) -> str:
             hashlib.sha256,
         ).hexdigest()
         return digest[:32]
+
+    if is_strict_production_environment() and os.environ.get(
+        "ETAP_AUDIT_ALLOW_UNKEYED", ""
+    ).strip().lower() not in ("1", "true", "yes"):
+        raise RuntimeError(
+            "AUDIT_HMAC_KEY is not configured in strict production — refusing "
+            "to write a keyless (forgeable) security-audit chain. Set "
+            "AUDIT_HMAC_KEY as a deployment secret (HF Space secret / k8s "
+            "secret), or set ETAP_AUDIT_ALLOW_UNKEYED=1 to explicitly accept "
+            "an unkeyed chain (NOT recommended; tamper-evidence is defeated)."
+        )
+
     if not _AUDIT_HMAC_KEY_WARNED:
         _AUDIT_HMAC_KEY_WARNED = True
         logging.getLogger("etap.security_audit").warning(

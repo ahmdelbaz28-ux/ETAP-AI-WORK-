@@ -61,6 +61,8 @@ from typing import Any
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 
+from api._log_sanitize import sanitize_for_log
+
 logger = logging.getLogger("api.cua_confirmation_ws")
 
 APPROVAL_TTL_SECONDS: int = 300
@@ -503,7 +505,15 @@ class ConfirmationBroker:
                 },
                 tenant_id=req.tenant_id,
             )
-            logger.warning("Confirmation %s REJECTED by %s: %s", request_id, session_id, reason)
+            # F-912158bb76: request_id / session_id / reason arrive from the
+            # WebSocket client and land in security-relevant logs — strip
+            # control characters before logging (CRLF log-injection defense).
+            logger.warning(
+                "Confirmation %s REJECTED by %s: %s",
+                sanitize_for_log(request_id),
+                sanitize_for_log(session_id),
+                sanitize_for_log(reason),
+            )
             return {"success": True, "data": req.to_dict()}
 
     # ─── Health / status ─────────────────────────────────────────────────

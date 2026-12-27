@@ -54,7 +54,9 @@ async def test_alembic_single_head_consistency() -> None:
 
     assert len(heads) == 1, f"Database migration history must have exactly 1 head, found: {heads}"
     head_rev = heads[0]
-    assert head_rev == "028_sync_rbac_orm_columns"
+    # 029 (tokens_revoked_at, audit 2026-12 remediation) extends 028 — keep
+    # this pinned to the current single head so branch divergence fails here.
+    assert head_rev == "029_add_tokens_revoked_at_to_users"
 
     # Verify that the head revision script defines both upgrade and downgrade functions
     rev_script = script.get_revision(head_rev)

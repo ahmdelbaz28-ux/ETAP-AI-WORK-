@@ -11,6 +11,23 @@
 #
 # This file now contains a proper Alertmanager routing configuration with
 # real notification receivers (email + Slack + PagerDuty webhook).
+#
+# ── SECURITY (audit 2026-12, F-41f97d787d) — THIS FILE IS A TEMPLATE ────────
+# The `${VAR:default}` placeholders below are shell/envsubst-style
+# placeholders. Alertmanager CANNOT parse them (its config loader has no
+# environment expansion) — loading this file raw aborts startup with a YAML
+# parse error, i.e. the alerting pipeline cannot come up. The file must be
+# RENDERED before deployment:
+#
+#   bash deploy/observability/render_alertmanager.sh > /etc/alertmanager/alertmanager.yml
+#
+# The renderer expands ${VAR:default} from the environment (empty default ⇒
+# the placeholder becomes ""), fails if any placeholder is left unsubstituted
+# or if the rendered YAML is invalid, and runs `amtool check-config` when
+# available. `alertmanager.render.yaml.example` shows a fully rendered variant
+# with the documented defaults. Deployment/startup check: refuse to start
+# Alertmanager on a config that still contains a literal `${`:
+#   if grep -q '\${' /etc/alertmanager/alertmanager.yml; then echo "unrendered template"; exit 1; fi
 
 global:
   resolve_timeout: 5m

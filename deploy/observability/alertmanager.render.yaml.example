@@ -1,0 +1,134 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Alertmanager RENDERED configuration — EXAMPLE (defaults expanded).
+#
+# Finding F-41f97d787d (audit 2026-12): Alertmanager cannot parse the
+# ${VAR:default} placeholders in alertmanager.yml — that file is a TEMPLATE.
+# This .example file shows the fully rendered output produced by:
+#
+#   bash deploy/observability/render_alertmanager.sh
+#   (run with no SMTP_/SLACK_/PAGERDUTY_* env vars set — every placeholder
+#    falls back to its documented default)
+#
+# Deploy-time contract:
+#   1. Render the template (script above) and install the OUTPUT as the
+#      live Alertmanager config — never the raw template.
+#   2. Startup check: refuse to start on a config whose NON-COMMENT lines
+#      still contain a literal ${ sequence:
+#     awk '!/^[[:space:]]*#/ && /\$\{/ {print "unrendered template: " $0; exit 1}' /etc/alertmanager/alertmanager.yml
+#   3. Override real values via env vars at render time:
+#      SMTP_SMARTHOST, SMTP_FROM, SMTP_USER, SMTP_PASSWORD,
+#      PAGERDUTY_WEBHOOK_URL, PAGERDUTY_CRITICAL_WEBHOOK_URL, SLACK_WEBHOOK_URL
+#
+# NOTE: keep this example in sync with the template's defaults; regenerate
+# with the render script after editing alertmanager.yml.
+# ─────────────────────────────────────────────────────────────────────────────
+# Alertmanager Configuration — ETAP Platform
+# =============================================
+# V130 FIX (2026-06-18 audit): This file was previously a Prometheus alerting
+# *rules* file (groups/rules/expr) which belongs in a separate file loaded by
+# prometheus.yml (`rule_files:`). The actual Alertmanager *routing* config
+# must define `route:` and `receivers:` blocks. Alerts were firing into the
+# void — no notifications were ever sent.
+#
+# The original Prometheus alert rules have been moved to:
+#   deploy/observability/prometheus-alert-rules.yml
+#
+# This file now contains a proper Alertmanager routing configuration with
+# real notification receivers (email + Slack + PagerDuty webhook).
+#
+# ── SECURITY (audit 2026-12, F-41f97d787d) — THIS FILE IS A TEMPLATE ────────
+# The `default` placeholders below are shell/envsubst-style
+# placeholders. Alertmanager CANNOT parse them (its config loader has no
+# environment expansion) — loading this file raw aborts startup with a YAML
+# parse error, i.e. the alerting pipeline cannot come up. The file must be
+# RENDERED before deployment:
+#
+#   bash deploy/observability/render_alertmanager.sh > /etc/alertmanager/alertmanager.yml
+#
+# The renderer expands default from the environment (empty default ⇒
+# the placeholder becomes ""), fails if any placeholder is left unsubstituted
+# or if the rendered YAML is invalid, and runs `amtool check-config` when
+# available. `alertmanager.render.yaml.example` shows a fully rendered variant
+# with the documented defaults. Deployment/startup check: refuse to start
+# Alertmanager on a config that still contains a literal `${`:
+#   if grep -q '\${' /etc/alertmanager/alertmanager.yml; then echo "unrendered template"; exit 1; fi
+
+global:
+  resolve_timeout: 5m
+  # SMTP settings for email receiver — set via environment vars in production.
+  smtp_smarthost: "localhost:587"
+  smtp_from: "etap-alerts@etap.org"
+  smtp_auth_username: ""
+  smtp_auth_password: ""
+
+# Top-level route — every alert flows through this tree.
+route:
+  receiver: default-pager
+  group_by: ["alertname", "severity", "team"]
+  group_wait: 30s          # batch alerts for 30s before sending the first notification
+  group_interval: 5m       # minimum interval between notifications for the same group
+  repeat_interval: 4h      # re-send an unresolved alert every 4h
+  routes:
+    # Critical alerts → page immediately, no grouping delay.
+    - matchers:
+        - severity = "critical"
+      receiver: pagerduty-critical
+      group_wait: 0s
+      repeat_interval: 1h
+      continue: true        # also send to Slack for visibility
+
+    # Warning alerts → email + Slack, grouped.
+    - matchers:
+        - severity = "warning"
+      receiver: slack-warnings
+      group_wait: 1m
+      repeat_interval: 6h
+
+    # Info alerts → Slack only.
+    - matchers:
+        - severity = "info"
+      receiver: slack-info
+      group_wait: 5m
+      repeat_interval: 24h
+
+# Notification receivers — configure webhook URLs via environment vars.
+receivers:
+  - name: default-pager
+    webhook_configs:
+      - url: "https://events.pagerduty.com/v2/enqueue"
+        send_resolved: true
+
+  - name: pagerduty-critical
+    webhook_configs:
+      - url: "https://events.pagerduty.com/v2/enqueue"
+        send_resolved: true
+
+  - name: slack-warnings
+    slack_configs:
+      - api_url: "https://hooks.slack.com/services/REPLACE_ME"
+        channel: "#etap-alerts"
+        send_resolved: true
+        title: "[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}"
+        text: "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}"
+
+  - name: slack-info
+    slack_configs:
+      - api_url: "https://hooks.slack.com/services/REPLACE_ME"
+        channel: "#etap-info"
+        send_resolved: true
+        title: "[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}"
+        text: "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ end }}"
+
+# Inhibition rules — suppress lower-severity alerts when a critical one is firing.
+inhibit_rules:
+  - source_matchers:
+      - severity = "critical"
+    target_matchers:
+      - severity =~ "warning|info"
+    equal: ["alertname", "team"]
+
+  - source_matchers:
+      - severity = "warning"
+    target_matchers:
+      - severity = "info"
+    equal: ["alertname", "team"]

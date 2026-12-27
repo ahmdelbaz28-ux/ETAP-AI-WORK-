@@ -99,6 +99,13 @@ HISTORY_LIMIT_PER_SESSION = 500  # bounded replay buffer per session
 SEND_QUEUE_MAXSIZE = 256  # per-connection outbound queue
 JOB_PROGRESS_PHASES = ("parsing", "solving", "validating")
 
+# F-da5f0b865e (resource-exhaustion): per-session history/sequence state was
+# never evicted, so one client could inflate the hub by opening many distinct
+# session_ids. Bound the number of tracked sessions and TTL-evict state for
+# sessions with no live connections.
+_MAX_TRACKED_SESSIONS = 1024
+_SESSION_STATE_TTL_SECONDS = 600  # retained for reconnect replay, then evicted
+
 # ─── Ticket configuration ──────────────────────────────────────────────────
 WS_TICKET_TTL_SECONDS = 60  # requirement: tickets live for one minute
 _MAX_CONSUMED_TRACKED = 4096  # self-prune threshold for consumed-ticket map
@@ -159,6 +166,47 @@ class SessionStreamHub:
             self._connections[session_id] = remaining
         else:
             self._connections.pop(session_id, None)
+        # F-da5f0b865e: opportunity to evict state of dead sessions (no live
+        # connections and past the reconnect-replay TTL).
+        self._prune_session_state(time.time())
+
+    def _prune_session_state(self, now: float) -> None:
+        """Bound the number of tracked sessions (history + seq maps).
+
+        Eviction order: TTL-expired sessions with no live connections first,
+        then — when the global cap is still exceeded — sessions without live
+        connections (oldest last event first). Live sessions are never
+        evicted.
+        """
+        if len(self._history) <= _MAX_TRACKED_SESSIONS and len(self._seq) <= _MAX_TRACKED_SESSIONS:
+            return
+
+        live = set(self._connections.keys())
+
+        def _last_ts(sid: str) -> float:
+            history = self._history.get(sid)
+            if history:
+                ts = history[-1].get("ts") if isinstance(history[-1], dict) else None
+                if isinstance(ts, str):
+                    try:
+                        return datetime.fromisoformat(ts).timestamp()
+                    except ValueError:
+                        pass
+            return 0.0
+
+        dead = [sid for sid in set(self._history) | set(self._seq) if sid not in live]
+        expired = [sid for sid in dead if now - _last_ts(sid) > _SESSION_STATE_TTL_SECONDS]
+        for sid in expired:
+            self._history.pop(sid, None)
+            self._seq.pop(sid, None)
+        dead = [sid for sid in dead if sid not in expired]
+        while (
+            len(self._history) > _MAX_TRACKED_SESSIONS or len(self._seq) > _MAX_TRACKED_SESSIONS
+        ) and dead:
+            dead.sort(key=_last_ts)
+            victim = dead.pop(0)
+            self._history.pop(victim, None)
+            self._seq.pop(victim, None)
 
     @staticmethod
     async def _writer_loop(conn: _Connection) -> None:
@@ -176,6 +224,10 @@ class SessionStreamHub:
     def _record(
         self, session_id: str, event_type: str, payload: Optional[Dict[str, Any]]
     ) -> Dict[str, Any]:
+        # F-da5f0b865e: keep the tracked-session population bounded before a
+        # new session adds state.
+        if len(self._history) > _MAX_TRACKED_SESSIONS or len(self._seq) > _MAX_TRACKED_SESSIONS:
+            self._prune_session_state(time.time())
         next_seq = self._seq.get(session_id, 0) + 1
         self._seq[session_id] = next_seq
         event: Dict[str, Any] = {
@@ -395,7 +447,12 @@ def _decode_and_verify_ticket_payload(ticket: str) -> Optional[Dict[str, Any]]:
 
 
 def consume_ws_ticket(ticket: str, session_id: str) -> Optional[Dict[str, str]]:
-    """Validate and burn a ticket (single-use).
+    """Validate and burn a ticket (single-use, per-replica in-memory).
+
+    F-5a7c38e715: the in-memory consumed map is per-replica. Cross-replica
+    single-use enforcement lives in :func:`consume_ws_ticket_async` (SETNX
+    against the shared Redis client) which the session WebSocket path uses;
+    this sync variant remains for same-replica consumers and tests.
 
     Returns ``{"session_id", "user_id"}`` on success, or ``None`` when the
     ticket is malformed, forged, expired, bound to another session, or was
@@ -420,6 +477,61 @@ def consume_ws_ticket(ticket: str, session_id: str) -> Optional[Dict[str, str]]:
         return None
 
     _consumed_tickets[tid] = exp
+    res: Dict[str, str] = {"session_id": sid, "user_id": uid}
+    if "role" in claims:
+        res["role"] = str(claims["role"])
+    if "tenant_id" in claims:
+        res["tenant_id"] = str(claims["tenant_id"])
+    return res
+
+
+async def consume_ws_ticket_async(ticket: str, session_id: str) -> Optional[Dict[str, str]]:
+    """Validate and burn a ticket with CROSS-REPLICA single-use enforcement.
+
+    F-5a7c38e715: consumed-ticket state was per-replica, so a captured ticket
+    could be replayed on another replica within its TTL. When the shared Redis
+    client is available the burn is an atomic ``SET NX`` (first writer wins,
+    TTL = remaining ticket lifetime); otherwise this degrades to the
+    in-process map (single-replica; honest limitation).
+    """
+    claims = _decode_and_verify_ticket_payload(ticket)
+    if not claims:
+        return None
+
+    try:
+        tid = str(claims["tid"])
+        sid = str(claims["sid"])
+        uid = str(claims["uid"])
+        exp = float(claims["exp"])
+    except (KeyError, ValueError, TypeError):
+        return None
+
+    now = time.time()
+    if exp <= now or session_id != sid:
+        return None
+
+    remaining_ttl = max(1, int(exp - now))
+    consumed_here = False
+    try:
+        from api.redis_client import get_redis
+
+        client = await get_redis()
+        if client is not None:
+            claimed = await client.set(
+                f"ws:ticket-consumed:{tid}", "1", nx=True, ex=remaining_ttl
+            )
+            if not claimed:
+                return None  # burned on this or another replica
+            consumed_here = True
+    except Exception:  # noqa: BLE001 — Redis failure degrades to in-process
+        consumed_here = False
+
+    # Same-replica bookkeeping so sync consumers and replays on THIS replica
+    # also observe the burn (best-effort mirror of the shared state).
+    if not consumed_here and tid in _consumed_tickets:
+        return None
+    _consumed_tickets[tid] = exp
+
     res: Dict[str, str] = {"session_id": sid, "user_id": uid}
     if "role" in claims:
         res["role"] = str(claims["role"])
@@ -540,14 +652,19 @@ async def create_ws_ticket(
     ``/ws/sessions/{body.session_id}`` and expires after 60 seconds, keeping
     long-lived credentials out of WebSocket query strings.
     """
-    hub = get_hub()
     is_admin = getattr(user, "role", "") == "admin"
-    if not hub.verify_ownership(
-        body.session_id,
-        user.user_id,
-        is_admin=is_admin,
-        tenant_id=str(getattr(user, "tenant_id", "") or ""),
-    ):
+    from api.session_ownership import verify_ownership_shared
+
+    try:
+        owned = await verify_ownership_shared(
+            body.session_id,
+            user.user_id,
+            is_admin=is_admin,
+            tenant_id=str(getattr(user, "tenant_id", "") or ""),
+        )
+    except Exception:
+        owned = False
+    if not owned:
         raise HTTPException(
             status_code=403,
             detail="Forbidden: session belongs to another user",
@@ -609,7 +726,7 @@ async def create_dual_control_ws_ticket(
 
 async def _validate_ws_ticket(websocket: WebSocket, ticket: str) -> Optional[str]:
     session_id = str(websocket.path_params.get("session_id", ""))
-    claims = consume_ws_ticket(ticket, session_id)
+    claims = await consume_ws_ticket_async(ticket, session_id)
     if claims is None:
         await websocket.close(
             code=_WS_CODE_POLICY_VIOLATION,
@@ -742,12 +859,48 @@ async def _is_user_admin(user_id: str) -> bool:
         return False
 
 
+async def _load_user_context(user_id: str) -> Optional[Dict[str, Any]]:
+    """Load (is_active, is_admin, tenant_id) for a WS-authenticated user.
+
+    F-544594c897: the WS access path previously called verify_ownership
+    without tenant binding; ownership claims on the WebSocket path are now
+    tenant-scoped using the authenticated user's stored tenant.
+    """
+    from sqlalchemy import select
+
+    from api.auth import User
+    from api.database import async_session
+
+    try:
+        async with async_session() as db:
+            result = await db.execute(select(User).where(User.id == user_id))
+            user = result.scalar_one_or_none()
+            if not user or not user.is_active:
+                return None
+            return {
+                "is_active": True,
+                "is_admin": getattr(user, "role", "") == "admin",
+                "tenant_id": str(getattr(user, "tenant_id", "") or ""),
+            }
+    except Exception:
+        return None
+
+
 async def _verify_session_access(
-    websocket: WebSocket, hub: SessionStreamHub, session_id: str, user_id: str
+    websocket: WebSocket, hub: SessionStreamHub, session_id: str, user_id: str,
+    tenant_id: str = "", is_admin: bool = False,
 ) -> bool:
-    if hub.verify_ownership(session_id, user_id):
+    from api.session_ownership import verify_ownership_shared
+
+    try:
+        owned = await verify_ownership_shared(
+            session_id, user_id, is_admin=is_admin, tenant_id=tenant_id
+        )
+    except Exception:
+        owned = False
+    if owned:
         return True
-    if await _is_user_admin(user_id):
+    if not is_admin and await _is_user_admin(user_id):
         return True
     await websocket.close(
         code=_WS_CODE_POLICY_VIOLATION,
@@ -762,12 +915,20 @@ async def session_stream_ws(websocket: WebSocket, session_id: str) -> None:
     if user_id is None:
         return
 
-    if not await _verify_active_user(user_id):
+    user_ctx = await _load_user_context(user_id)
+    if user_ctx is None:
         await websocket.close(code=_WS_CODE_POLICY_VIOLATION, reason="User not found or inactive")
         return
 
     hub = get_hub()
-    if not await _verify_session_access(websocket, hub, session_id, user_id):
+    if not await _verify_session_access(
+        websocket,
+        hub,
+        session_id,
+        user_id,
+        tenant_id=str(user_ctx.get("tenant_id", "") or ""),
+        is_admin=bool(user_ctx.get("is_admin", False)),
+    ):
         return
 
     await websocket.accept()

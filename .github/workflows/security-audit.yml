@@ -52,8 +52,12 @@ jobs:
           echo "Dangerous pattern scan complete."
 
       - name: Check dependency vulnerabilities (Blocking Security Gate)
+        # SECURITY (audit 2026-12, F-147176447f): pip-audit is itself a
+        # supply-chain gate — installing it unpinned let whatever version was
+        # published that minute audit the dependency tree. Pin == (latest
+        # stable at fix time, requires-python >=3.10); upgrade deliberately.
         run: |
-          pip install pip-audit
+          pip install --only-binary :all: pip-audit==2.10.1
           python3 scripts/pip_audit_gate.py
 
       - name: Audit HF Space files

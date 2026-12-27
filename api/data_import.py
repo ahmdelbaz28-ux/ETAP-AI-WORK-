@@ -69,7 +69,7 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.approvals import (
@@ -143,6 +143,14 @@ _previews_lock = threading.Lock()
 _pending_previews: Dict[str, Dict[str, Any]] = {}
 _PREVIEW_TTL_SECONDS = 1800  # 30 minutes
 
+# F-4a89a29e7b (resource-exhaustion): only the raw upload was bounded while
+# everything derived from it stayed unbounded. Cap the parsed model itself:
+_MAX_PREVIEW_RECORDS = 10_000  # reject parses above this record count (413)
+_MAX_PREVIEWS_PER_TENANT = 20  # per-tenant entries retained in RAM
+_MAX_PENDING_PREVIEW_BYTES = 64 * 1024 * 1024  # total bytes across the store
+_PREVIEW_SUMMARY_MAX_RECORDS = 200  # per-list truncation for the DB summary
+_PREVIEW_SUMMARY_MAX_WARNINGS = 100
+
 
 def _assess_risk_level(records_count: int, has_errors: bool) -> str:
     """Determine risk level based on model size and parse errors."""
@@ -165,6 +173,90 @@ def _prune_expired_previews() -> None:
         _pending_previews.pop(k, None)
 
 
+def _estimate_preview_bytes(payload: Dict[str, Any]) -> int:
+    """Best-effort retained-size estimate for a preview payload (bounded cost)."""
+    try:
+        import sys
+
+        size = sys.getsizeof(payload)
+        for record_list in ("buses", "branches", "warnings", "errors"):
+            entries = payload.get(record_list)
+            if isinstance(entries, list):
+                size += sum(sys.getsizeof(e) for e in entries[:512])
+                size += sys.getsizeof(entries)
+        meta = payload.get("metadata")
+        if isinstance(meta, dict):
+            size += sys.getsizeof(meta)
+        return size
+    except Exception:  # noqa: BLE001 — the estimate must never break saves
+        return 0
+
+
+def _prune_bounded_previews_locked(incoming_tenant: str, incoming_bytes: int) -> None:
+    """F-4a89a29e7b: bound _pending_previews by per-tenant entry count and total bytes.
+
+    Caller MUST hold _previews_lock. Oldest entries (by created_at) are evicted
+    first: per-tenant overflow, then global byte-budget overflow.
+    """
+    # 1. Per-tenant entry cap (evict this tenant's oldest entries to make room)
+    tenant_keys = [
+        (k, v)
+        for k, v in _pending_previews.items()
+        if (v.get("tenant_id") or "default") == (incoming_tenant or "default")
+    ]
+    if len(tenant_keys) >= _MAX_PREVIEWS_PER_TENANT:
+        tenant_keys.sort(key=lambda kv: kv[1].get("created_at", 0))
+        for k, _v in tenant_keys[: max(1, len(tenant_keys) - _MAX_PREVIEWS_PER_TENANT + 1)]:
+            _pending_previews.pop(k, None)
+
+    # 2. Global byte budget (evict oldest across all tenants until it fits)
+    def _total_bytes() -> int:
+        return sum(_estimate_preview_bytes(v) for v in _pending_previews.values())
+
+    guard = 0
+    while _total_bytes() + incoming_bytes > _MAX_PENDING_PREVIEW_BYTES and _pending_previews:
+        guard += 1
+        if guard > _MAX_PREVIEWS_PER_TENANT * 8:  # hard loop bound (fail-safe)
+            _pending_previews.clear()
+            break
+        oldest_key = min(_pending_previews, key=lambda k: _pending_previews[k].get("created_at", 0))
+        _pending_previews.pop(oldest_key, None)
+
+
+def _truncate_preview_summary(preview_data: Dict[str, Any]) -> Dict[str, Any]:
+    """F-4a89a29e7b: build a size-bounded summary for durable DB persistence.
+
+    The full parsed model stays only in the bounded RAM cache; the DB row
+    carries a truncated summary (flagged) so oversized DB rows are impossible.
+    """
+    summary = dict(preview_data)
+    for list_key in ("buses", "branches"):
+        entries = summary.get(list_key)
+        if isinstance(entries, list) and len(entries) > _PREVIEW_SUMMARY_MAX_RECORDS:
+            summary[list_key] = entries[:_PREVIEW_SUMMARY_MAX_RECORDS]
+            summary["summary_truncated"] = True
+    for list_key in ("warnings", "errors"):
+        entries = summary.get(list_key)
+        if isinstance(entries, list) and len(entries) > _PREVIEW_SUMMARY_MAX_WARNINGS:
+            summary[list_key] = entries[:_PREVIEW_SUMMARY_MAX_WARNINGS]
+    # Zenon metadata embeds the full raw contract dump — never persist it whole.
+    metadata = summary.get("metadata")
+    if isinstance(metadata, dict) and "raw_contract" in metadata:
+        metadata = dict(metadata)
+        metadata.pop("raw_contract", None)
+        metadata["raw_contract_omitted"] = True
+        summary["metadata"] = metadata
+        # The durable summary now diverges from the originally approved model —
+        # flag it so execute refuses a silently-degraded import (same
+        # fail-closed contract as the buses/branches truncation flag).
+        summary["summary_truncated"] = True
+    if summary.get("summary_truncated"):
+        summary["summary_truncation_note"] = (
+            "Durable summary truncated; the full parsed model lives only in the bounded RAM preview store."
+        )
+    return summary
+
+
 async def _save_preview_record(
     db: AsyncSession,
     preview_data: Dict[str, Any],
@@ -174,6 +266,10 @@ async def _save_preview_record(
     preview_id = preview_data["preview_id"]
     with _previews_lock:
         _prune_expired_previews()
+        _prune_bounded_previews_locked(
+            preview_data.get("tenant_id") or "default",
+            _estimate_preview_bytes(preview_data),
+        )
         _pending_previews[preview_id] = preview_data
 
     now = datetime.now(UTC)
@@ -183,7 +279,7 @@ async def _save_preview_record(
         tenant_id=preview_data["tenant_id"],
         project_id=preview_id,
         created_by=user_id,
-        summary_json=preview_data,
+        summary_json=_truncate_preview_summary(preview_data),
         created_at=now,
         expires_at=expires_at,
     )
@@ -220,6 +316,10 @@ async def _load_preview_record(db: AsyncSession, preview_id: str) -> Optional[Di
 
     preview = dict(record.summary_json)
     with _previews_lock:
+        _prune_expired_previews()
+        _prune_bounded_previews_locked(
+            preview.get("tenant_id") or "default", _estimate_preview_bytes(preview)
+        )
         _pending_previews[preview_id] = preview
     return preview
 
@@ -1058,6 +1158,18 @@ async def preview_import(
     buses, branches, metadata, warnings, errors = _parse_model_content(fmt, content)
     total_records = len(buses) + len(branches)
 
+    # F-4a89a29e7b: reject oversized parsed models BEFORE retaining anything —
+    # a 10 MiB file of tiny rows must not pin hundreds of MB of heap/DB for
+    # the preview TTL window.
+    if total_records > _MAX_PREVIEW_RECORDS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                f"Parsed model exceeds the preview limit of {_MAX_PREVIEW_RECORDS} records "
+                f"(got {total_records}). Split the file or contact the operator."
+            ),
+        )
+
     # Calculate risk level
     risk_level = _assess_risk_level(total_records, bool(errors))
 
@@ -1142,20 +1254,8 @@ def _check_action_status(action: PendingAction, preview_id: str, user_id: str) -
 
 
 def _check_action_maker_checker(action: PendingAction, preview_id: str, user_id: str) -> None:
-    if isinstance(action.args, dict) and action.args.get("preview_id"):
-        bound_preview = action.args["preview_id"]
-        if bound_preview != preview_id:
-            record_approval_event(
-                "PREVIEW_MISMATCH",
-                action.id,
-                user_id,
-                {"expected_preview_id": bound_preview, "actual_preview_id": preview_id},
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Approval action '{action.id}' is bound to preview '{bound_preview}', not '{preview_id}'",
-            )
-
+    # Maker-checker distinctness first (the self-approval violation message
+    # must take precedence over binding diagnostics).
     if not action.decided_by_user_id or action.decided_by_user_id == action.requested_by_user_id:
         record_approval_event(
             "MAKER_CHECKER_VIOLATION",
@@ -1166,6 +1266,42 @@ def _check_action_maker_checker(action: PendingAction, preview_id: str, user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="MAKER_CHECKER_VIOLATION: Maker cannot approve their own action",
+        )
+
+    # F-c19d8b266b (dual-control bypass): the approval must be bound to THIS
+    # import — the action's tool must be the data-import tool AND it must
+    # carry a preview_id binding equal to the preview being executed. An
+    # approved action of a different tool (or an unbound data_import action)
+    # must never authorise an import execution.
+    action_tool = str(action.tool or "").strip()
+    if action_tool != "data_import":
+        record_approval_event(
+            "TOOL_MISMATCH",
+            action.id,
+            user_id,
+            {"expected_tool": "data_import", "actual_tool": action_tool, "preview_id": preview_id},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Approval action '{action.id}' was granted for tool '{action_tool}', "
+                "not 'data_import' — it cannot authorise an import execution"
+            ),
+        )
+
+    bound_preview = (action.args or {}).get("preview_id") if isinstance(action.args, dict) else None
+    if not bound_preview or bound_preview != preview_id:
+        record_approval_event(
+            "PREVIEW_MISMATCH",
+            action.id,
+            user_id,
+            {"expected_preview_id": bound_preview, "actual_preview_id": preview_id},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Approval action '{action.id}' is bound to preview '{bound_preview}', not '{preview_id}'"
+            ),
         )
 
 
@@ -1265,11 +1401,65 @@ async def execute_import(
             detail="Preview belongs to a different tenant",
         )
 
+    # F-4a89a29e7b: a preview restored from the truncated durable summary can
+    # no longer represent the approved model — refuse instead of silently
+    # importing fewer records than the checker approved.
+    if preview.get("summary_truncated"):
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail=(
+                "Import preview snapshot was truncated after a service restart; "
+                "re-upload the file and obtain a new approval."
+            ),
+        )
+
     # Dual-control approval enforcement
     action = await _validate_import_approval(preview, body, user, db)
 
+    # F-80fbc17cec: consume the approval atomically BEFORE executing the
+    # import (conditional UPDATE approved→resolved with a rowcount guard), so
+    # concurrent executes with distinct Idempotency-Keys can never reuse one
+    # approval. Replay attempts get 409.
+    if action is not None:
+        consume_res = await db.execute(
+            update(PendingAction)
+            .where(PendingAction.id == action.id, PendingAction.status == "approved")
+            .values(status="resolved", resolved_at=datetime.now(UTC))
+        )
+        if consume_res.rowcount != 1:
+            await db.rollback()
+            record_approval_event(
+                "APPROVAL_REPLAY_BLOCKED",
+                body.approval_id or "",
+                user.user_id,
+                {"preview_id": body.preview_id},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Approval replay conflict: the approval was already consumed by a "
+                    "concurrent execution."
+                ),
+            )
+        await db.commit()
+
     hub = get_hub()
     session_id = body.session_id
+
+    # F-9b2de4a28e (IDOR): never publish to a client-supplied session_id the
+    # caller does not own. verify_ownership first-claims or rejects.
+    if session_id:
+        session_allowed = hub.verify_ownership(
+            session_id,
+            user.user_id,
+            is_admin=getattr(user, "role", "") == "admin",
+            tenant_id=str(getattr(user, "tenant_id", "") or ""),
+        )
+        if not session_allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Session does not belong to the requesting user",
+            )
 
     # Progress streaming: phase-based progress events
     if session_id:
@@ -1343,13 +1533,9 @@ async def execute_import(
     import_id = f"imp_{uuid.uuid4().hex[:12]}"
     now_iso = datetime.now(UTC).isoformat()
 
-    # Mark approval action as resolved/consumed to prevent reuse
+    # Approval consumption happened atomically before execution (F-80fbc17cec);
+    # only the audit trail is recorded here.
     if preview.get("requires_approval", True) and body.approval_id and action is not None:
-        action.status = "resolved"
-        action.resolved_at = datetime.now(UTC)
-        await db.flush()
-        await db.commit()
-
         record_approval_event(
             "APPROVAL_CONSUMED",
             action.id,

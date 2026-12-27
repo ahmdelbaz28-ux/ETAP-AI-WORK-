@@ -10,6 +10,7 @@ no Chunkr dependencies, no AGPL contamination.
 """
 
 import asyncio
+import hmac
 import os
 import time
 from contextlib import asynccontextmanager
@@ -17,7 +18,7 @@ from typing import Generic, List, Optional, TypeVar
 
 import torch
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 from pydantic.generics import GenericModel
 
@@ -32,6 +33,32 @@ batch_wait_time = float(os.getenv("OCR_BATCH_WAIT_TIME", "0.25"))
 max_batch_size = int(os.getenv("OCR_MAX_BATCH_SIZE", "50"))
 detection_model_name = os.getenv("OCR_DETECTION_MODEL", "db_resnet50")
 recognition_model_name = os.getenv("OCR_RECOGNITION_MODEL", "parseq")
+
+# F-7d057e4ed0 (resource exhaustion + missing authorization): /batch used to
+# accept unlimited, unauthenticated uploads. Enforce a service-to-service API
+# key and hard caps on file count / per-file size / total bytes.
+DOCTR_API_KEY = os.getenv("DOCTR_API_KEY", os.getenv("OCR_SERVICE_API_KEY", "")).strip()
+DOCTR_MAX_BATCH_FILES = int(os.getenv("DOCTR_MAX_BATCH_FILES", "10"))
+DOCTR_MAX_FILE_BYTES = int(os.getenv("DOCTR_MAX_FILE_BYTES", str(10 * 1024 * 1024)))
+DOCTR_MAX_TOTAL_BYTES = int(os.getenv("DOCTR_MAX_TOTAL_BYTES", str(25 * 1024 * 1024)))
+
+
+def _require_service_api_key(x_api_key: str = Header(default="", alias="X-API-Key")) -> None:  # noqa: B008
+    """Fail-closed service-to-service auth for the DocTR OCR ingest endpoint.
+
+    Requires ``DOCTR_API_KEY`` (or ``OCR_SERVICE_API_KEY``) to be configured on
+    the service and a matching ``X-API-Key`` header on the request. When the
+    key is unconfigured the ingest endpoint is DISABLED (503) rather than
+    silently open.
+    """
+    if not DOCTR_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="DOCTR_API_KEY is not configured — OCR ingest is disabled (fail-closed).",
+        )
+    if not x_api_key or not hmac.compare_digest(x_api_key.strip(), DOCTR_API_KEY):
+        raise HTTPException(status_code=401, detail="Valid X-API-Key required.")
+
 
 # Load models
 from doctr.models import ocr_predictor
@@ -191,12 +218,35 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan, title="ETAP DocTR OCR Service")
 
 
-@app.post("/batch")
+@app.post("/batch", dependencies=[Depends(_require_service_api_key)])
 async def batch_ocr(files: List[UploadFile] = File(...)):  # NOSONAR - python:S8410  # noqa: B008
     """Process a batch of images and return OCR results with bounding boxes."""
+    # F-7d057e4ed0: reject oversized batches BEFORE reading any bytes.
+    if len(files) > DOCTR_MAX_BATCH_FILES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Too many files: {len(files)} > {DOCTR_MAX_BATCH_FILES} max per batch.",
+        )
     tasks = []
+    total_bytes = 0
     for file in files:
-        image_data = await file.read()
+        image_data = await file.read(DOCTR_MAX_FILE_BYTES + 1)
+        if len(image_data) > DOCTR_MAX_FILE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    f"File '{file.filename}' exceeds per-file limit of "
+                    f"{DOCTR_MAX_FILE_BYTES} bytes."
+                ),
+            )
+        total_bytes += len(image_data)
+        if total_bytes > DOCTR_MAX_TOTAL_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    f"Batch exceeds total upload limit of {DOCTR_MAX_TOTAL_BYTES} bytes."
+                ),
+            )
         tasks.append(image_data)
 
     results = []

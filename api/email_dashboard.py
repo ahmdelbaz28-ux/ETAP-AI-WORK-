@@ -96,14 +96,46 @@ async def _require_admin(request: Request) -> dict:
             payload = await _validate_jwt_access_token(token)
 
             user_id = payload.get("sub") or payload.get("user_id")
-            user_role = payload.get("role", "")
+            token_role = payload.get("role", "")
 
-            if user_role not in _ADMIN_ROLES:
+            if token_role not in _ADMIN_ROLES:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"Admin role required (your role: {user_role})",
+                    detail=f"Admin role required (your role: {token_role})",
                 )
-            return {"user_id": user_id, "role": user_role, "auth_method": "jwt"}
+
+            # F-e78e982a69: re-verify the account in the DB — existence,
+            # is_active, account_status and the CURRENT role — instead of
+            # trusting the token's role claim. A deactivated or downgraded
+            # admin must not retain dashboard access (incl. the destructive
+            # log-clear endpoint) until the 30-minute token expires.
+            from sqlalchemy import select as _select
+
+            from api.auth import User as _UserModel
+            from api.database import async_session as _async_session
+
+            async with _async_session() as _session:
+                _res = await _session.execute(
+                    _select(_UserModel).where(_UserModel.id == str(user_id))
+                )
+                _db_user = _res.scalar_one_or_none()
+            if _db_user is None or not getattr(_db_user, "is_active", False):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Admin role required (account not found or deactivated)",
+                )
+            if str(getattr(_db_user, "account_status", "active") or "active") != "active":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Admin role required (account pending or rejected)",
+                )
+            db_role = str(getattr(_db_user, "role", "") or "")
+            if db_role not in _ADMIN_ROLES:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Admin role required (your role: {db_role})",
+                )
+            return {"user_id": user_id, "role": db_role, "auth_method": "jwt"}
         except HTTPException:
             raise
         except Exception as jwt_err:
@@ -121,9 +153,16 @@ async def _require_admin(request: Request) -> dict:
     # without ANY authentication.
     _dev_open = os.getenv("EMAIL_DASHBOARD_DEV_OPEN", "false").lower() == "true"
     if _dev_open:
-        _env = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).lower()
-        if _env in ("production", "prod", "staging"):
-            # Refuse to serve unauthenticated in production — fail closed.
+        # F-738bebd770: use the canonical environment resolver instead of an
+        # inline ("production", "prod", "staging") tuple — the resolver covers
+        # the approved aliases (prd/stage/stg), reads ENVIRONMENT/ENV/APP_ENV,
+        # and FAILS CLOSED on unrecognised/contradictory environments so
+        # staging/production deployments can never serve the dashboard
+        # unauthenticated.
+        from api.environment import is_production_environment
+
+        if is_production_environment():
+            # Refuse to serve unauthenticated in production/staging — fail closed.
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="EMAIL_DASHBOARD_DEV_OPEN=true is forbidden in production/staging. "
@@ -476,12 +515,12 @@ _DASHBOARD_HTML = """<!doctype html>
         const maxCount = Math.max(...days.map(d => d.total || 0), 1);
         document.getElementById('byDayChart').innerHTML = days.map(d => `
           <div style="margin-bottom: 8px;">
-            <div style="font-size: 11px; color: #6b7280; margin-bottom: 2px;">${d.date}</div>
+            <div style="font-size: 11px; color: #6b7280; margin-bottom: 2px;">${escapeHtml(d.date)}</div>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <div class="chart-bar" style="width: ${((d.total / maxCount) * 100)}%; min-width: 4px;"></div>
-              <span style="font-size: 12px; font-weight: 600;">${d.total}</span>
-              <span style="font-size: 11px; color: #16a34a;">✓${d.succeeded||0}</span>
-              <span style="font-size: 11px; color: #dc2626;">✗${d.failed||0}</span>
+              <div class="chart-bar" style="width: ${escapeHtml((d.total / maxCount) * 100)}%; min-width: 4px;"></div>
+              <span style="font-size: 12px; font-weight: 600;">${escapeHtml(d.total)}</span>
+              <span style="font-size: 11px; color: #16a34a;">✓${escapeHtml(d.succeeded||0)}</span>
+              <span style="font-size: 11px; color: #dc2626;">✗${escapeHtml(d.failed||0)}</span>
             </div>
           </div>
         `).join('');
@@ -493,10 +532,10 @@ _DASHBOARD_HTML = """<!doctype html>
           ? '<div style="color:#9ca3af; text-align:center; padding:40px;">No flows yet</div>'
           : '<table><tbody>' + flowEntries.map(([flow, s]) => `
               <tr>
-                <td><span class="badge badge-flow">${flow}</span></td>
-                <td style="text-align:right; font-weight:600;">${s.total||0}</td>
-                <td style="text-align:right; color:#16a34a;">✓ ${s.success||0}</td>
-                <td style="text-align:right; color:#dc2626;">✗ ${s.failed||0}</td>
+                <td><span class="badge badge-flow">${escapeHtml(flow)}</span></td>
+                <td style="text-align:right; font-weight:600;">${escapeHtml(s.total||0)}</td>
+                <td style="text-align:right; color:#16a34a;">✓ ${escapeHtml(s.success||0)}</td>
+                <td style="text-align:right; color:#dc2626;">✗ ${escapeHtml(s.failed||0)}</td>
               </tr>`).join('') + '</tbody></table>';
 
         // Top errors
@@ -504,7 +543,7 @@ _DASHBOARD_HTML = """<!doctype html>
         document.getElementById('topErrors').innerHTML = errors.length === 0
           ? '<div style="color:#9ca3af; text-align:center; padding:20px;">🎉 No errors in window</div>'
           : '<table><thead><tr><th>Error</th><th style="text-align:right;">Count</th></tr></thead><tbody>'
-              + errors.map(e => `<tr><td class="error-text">${e.error}</td><td style="text-align:right; font-weight:600;">${e.count}</td></tr>`).join('')
+              + errors.map(e => `<tr><td class="error-text">${escapeHtml(e.error)}</td><td style="text-align:right; font-weight:600;">${escapeHtml(e.count)}</td></tr>`).join('')
               + '</tbody></table>';
 
         // Recent table
@@ -513,13 +552,13 @@ _DASHBOARD_HTML = """<!doctype html>
           ? '<tr><td colspan="7" class="loading">No records yet</td></tr>'
           : records.slice(0, 50).map(r => `
               <tr>
-                <td class="timestamp">${(r.timestamp||'').slice(0,19).replace('T',' ')}</td>
+                <td class="timestamp">${escapeHtml((r.timestamp||'').slice(0,19).replace('T',' '))}</td>
                 <td>${escapeHtml(r.recipient||'')}</td>
                 <td style="max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.subject||'')}">${escapeHtml(r.subject||'')}</td>
-                <td><span class="badge badge-flow">${r.flow||'—'}</span></td>
+                <td><span class="badge badge-flow">${escapeHtml(r.flow||'—')}</span></td>
                 <td>${r.success ? '<span class="badge badge-success">OK</span>' : '<span class="badge badge-failed">FAIL</span>'}</td>
-                <td style="text-align:right;">${r.elapsed_ms||0}</td>
-                <td class="timestamp" title="${escapeHtml(r.message_id||'')}">${(r.message_id||'').slice(0,12)}</td>
+                <td style="text-align:right;">${escapeHtml(r.elapsed_ms||0)}</td>
+                <td class="timestamp" title="${escapeHtml(r.message_id||'')}">${escapeHtml((r.message_id||'').slice(0,12))}</td>
               </tr>`).join('');
 
         document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();

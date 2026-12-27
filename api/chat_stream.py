@@ -218,12 +218,48 @@ class ChatStreamRequest(BaseModel):
     model: Optional[str] = Field(default=None, min_length=1, max_length=128)
     project_id: Optional[str] = Field(default=None, max_length=128)
     active_revision: Optional[str] = Field(default=None, max_length=64)
+    # F-6af2435146 (missing size limit): system_data is caller-controlled and
+    # used downstream for cache keying / system snapshotting. Bound it at the
+    # request model: max nesting depth and max serialized size, rejected with 422.
     system_data: Optional[dict[str, Any]] = Field(default=None)
     max_tokens: Optional[int] = Field(default=None, ge=1, le=32_768)
     stop: Optional[List[Annotated[str, Field(min_length=1, max_length=256)]]] = Field(
         default=None,
         max_length=8,
     )
+
+    @field_validator("system_data")
+    @classmethod
+    def _system_data_must_be_bounded(cls, value: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        """Reject oversized/deeply-nested system_data payloads (422)."""
+        if value is None:
+            return None
+
+        max_depth = 12
+        max_serialized_bytes = 64 * 1024  # 64 KiB
+
+        def _check_depth(node: Any, depth: int) -> None:
+            if depth > max_depth:
+                raise ValueError(f"system_data exceeds maximum nesting depth of {max_depth}")
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    _check_depth(k, depth + 1)
+                    _check_depth(v, depth + 1)
+            elif isinstance(node, (list, tuple)):
+                for item in node:
+                    _check_depth(item, depth + 1)
+
+        _check_depth(value, 0)
+
+        try:
+            serialized = json.dumps(value, default=str)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("system_data must be JSON-serializable") from exc
+        if len(serialized.encode("utf-8")) > max_serialized_bytes:
+            raise ValueError(
+                f"system_data exceeds maximum serialized size of {max_serialized_bytes} bytes"
+            )
+        return value
 
     @field_validator("provider")
     @classmethod

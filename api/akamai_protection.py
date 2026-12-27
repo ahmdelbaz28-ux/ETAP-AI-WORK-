@@ -26,6 +26,9 @@ X-Akamai-Request-ID         — Unique edge request ID (for audit correlation)
 X-Origin-Verify             — Shared secret injected by Akamai property rule
                                (only the Akamai property + the origin know this value)
 True-Client-IP              — Real client IP (Akamai replaces X-Forwarded-For)
+                               HONORED ONLY when the immediate socket peer is a
+                               trusted proxy (TRUSTED_PROXIES / AKAMAI_TRUSTED_PROXIES
+                               or TRUSTED_PROXY_HOPS) — see get_client_ip.
 """
 # ─── Module status ────────────────────────────────────────────────────────
 # INTERNAL — this module is NOT registered as an ``APIRouter`` in routes.py.
@@ -42,6 +45,9 @@ from typing import Any
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 
+from api.client_ip import resolve_client_ip  # noqa: E402
+from api.environment import is_strict_production_environment  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -54,9 +60,18 @@ logger = logging.getLogger(__name__)
 # Generate with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 AKAMAI_ORIGIN_SECRET: str = os.getenv("AKAMAI_ORIGIN_SECRET", "")
 
+# SECURITY (X-d6a23bc3bf — fail-closed): the previous ``bool(secret)`` rule
+# auto-disabled origin verification wherever the secret was unset, silently
+# degrading every direct-origin request to dev mode. In strict production
+# (production/prod/prd) verification is now ALWAYS enforced; without the
+# secret nothing can pass verification and requests fail closed (403) until
+# AKAMAI_ORIGIN_SECRET is configured. Staging/dev keep the permissive pass-
+# through so local and preview environments stay usable.
+_AKAMAI_STRICT_PRODUCTION: bool = is_strict_production_environment()
+
 # When True, requests that bypass Akamai are rejected with 403.
 # When False (dev mode), requests pass through with a warning.
-_ORIGIN_VERIFICATION_ENFORCED: bool = bool(AKAMAI_ORIGIN_SECRET)
+_ORIGIN_VERIFICATION_ENFORCED: bool = bool(AKAMAI_ORIGIN_SECRET) or not _AKAMAI_STRICT_PRODUCTION
 
 # Bot score thresholds (0-100, higher = more likely a bot)
 BOT_SCORE_BLOCK_THRESHOLD: int = int(os.getenv("AKAMAI_BOT_SCORE_BLOCK", "80"))
@@ -116,19 +131,18 @@ def is_akamai_enabled() -> bool:
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract the real client IP, preferring Akamai's True-Client-IP header."""
-    # Akamai sets True-Client-IP to the actual end-user IP.
-    true_ip = request.headers.get("true-client-ip", "").strip()
-    if true_ip:
-        return true_ip
+    """Extract the real client IP, spoof-resistant (X-3356442b79).
 
-    # Fall back to X-Forwarded-For (first hop).
-    xff = request.headers.get("x-forwarded-for", "").strip()
-    if xff:
-        return xff.split(",")[0].strip()
-
-    # Last resort: the direct connection IP.
-    return request.client.host if request.client else "unknown"
+    Akamai's True-Client-IP and any X-Forwarded-For chain are client-spoofable
+    when a request reaches the origin directly (bypassing the Akamai edge).
+    They are honored ONLY when the immediate socket peer is a trusted proxy —
+    configured via ``TRUSTED_PROXIES`` / ``AKAMAI_TRUSTED_PROXIES`` (IP or
+    CIDR entries) or a positive ``TRUSTED_PROXY_HOPS`` /
+    ``TRUSTED_PROXY_COUNT``. Otherwise the trustworthy address is the direct
+    connection IP (``request.client.host``), which is what rate limiting and
+    audit attribution key on (204-205).
+    """
+    return resolve_client_ip(request, forwarded_headers=("true-client-ip",))
 
 
 def get_akamai_metadata(request: Request) -> dict[str, Any]:
@@ -306,10 +320,24 @@ async def akamai_protection_middleware(request: Request, call_next):
 def _verify_origin_secret(request: Request) -> bool:
     """Verify the X-Origin-Verify header against the configured secret.
 
+    SECURITY (X-d6a23bc3bf): in strict production with no secret configured
+    verification FAILS CLOSED (returns False for every request) instead of
+    silently passing everything — a keyless verifier is equivalent to no
+    verification at all. Dev/staging without a secret keep the permissive
+    pass-through so local and preview environments stay usable.
+
     Delegates to the shared ``verify_origin_secret`` helper from
     ``api._cdn_base`` to eliminate duplication with Cloudflare's
     identical implementation.
     """
+    if not AKAMAI_ORIGIN_SECRET:
+        if _AKAMAI_STRICT_PRODUCTION:
+            logger.error(
+                "akamai: AKAMAI_ORIGIN_SECRET is not configured in strict "
+                "production — origin verification fails closed for every request"
+            )
+            return False
+        return True  # dev mode — no secret configured
     from api._cdn_base import verify_origin_secret
 
     return verify_origin_secret(request, AKAMAI_ORIGIN_SECRET)

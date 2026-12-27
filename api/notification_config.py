@@ -236,16 +236,32 @@ def _get_fernet_cipher() -> Any:
 
 
 def _encrypt_secret(secret: str) -> str:
-    """Encrypt secret at rest using Fernet."""
+    """Encrypt secret at rest using Fernet.
+
+    F-dece3e0ce7: FAIL CLOSED — the ``webhook_configs.secret`` column contract
+    promises "Fernet encrypted at rest". When the cipher is unavailable or
+    encryption fails, abort (503) instead of silently persisting the plaintext
+    HMAC signing secret to the database and its backups.
+    """
     if not secret:
         return ""
     cipher = _get_fernet_cipher()
-    if cipher:
-        try:
-            return cipher.encrypt(secret.encode("utf-8")).decode("utf-8")
-        except Exception as exc:
-            logger.warning("Secret encryption failed: %s", exc)
-    return secret
+    if cipher is None:
+        logger.error(
+            "webhook_secret_encryption_unavailable — refusing to store plaintext secret"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Secret encryption is unavailable; the webhook was not stored.",
+        )
+    try:
+        return cipher.encrypt(secret.encode("utf-8")).decode("utf-8")
+    except Exception as exc:
+        logger.error("webhook_secret_encryption_failed — refusing to store plaintext secret")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Secret encryption failed; the webhook was not stored.",
+        ) from exc
 
 
 def _decrypt_secret(encrypted: str) -> str:
@@ -283,17 +299,21 @@ def _log_config_change(
     )
 
     try:
-        from core.security_logging import SecurityAuditLogger
+        # X-d7af0cb88d: reuse the process-wide SecurityAuditLogger singleton
+        # (api/dual_control.py) — constructing a fresh instance per call makes
+        # multiple writers interleave one chain file, breaking tamper-evidence.
+        from api.dual_control import _get_security_audit_logger
 
-        sec_logger = SecurityAuditLogger()
-        sec_logger.log_event(
-            event_type="notification_config_change",
-            action=action,
-            target_id=target_id,
-            user_id=user_id,
-            tenant_id=tenant_id,
-            details=details or {},
-        )
+        sec_logger = _get_security_audit_logger()
+        if sec_logger is not None:
+            sec_logger.log_event(
+                event_type="notification_config_change",
+                action=action,
+                target_id=target_id,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                details=details or {},
+            )
     except Exception as exc:
         logger.debug("SecurityAuditLogger dispatch failed: %s", exc)
 
@@ -543,6 +563,36 @@ def _current_config_response() -> NotificationConfigResponse:
 
 
 # ---------------------------------------------------------------------------
+# Global-config mutation guard (F-10f548fd6d)
+# ---------------------------------------------------------------------------
+
+
+def _require_global_config_admin(
+    user: Optional[CurrentUser],
+) -> Optional[CurrentUser]:
+    """Authorize a mutation of the GLOBAL notification/digest/alert config.
+
+    F-10f548fd6d: the config is a single global row shared by all tenants, so
+    a mutation suppresses safety-relevant alerts platform-wide. Allowed:
+      * a JWT-authenticated ``admin`` (any tenant — the row is global by
+        design, so per-tenant scoping does not apply to it);
+      * a service-to-service API-key caller with NO user identity (the same
+        trusted ``ENGINEERING_SERVICE_API_KEY`` credential that gates the
+        rest of this router via ``get_api_key``).
+    Rejected: any authenticated non-admin user (403).
+    """
+    if user is None:
+        # API-key-only service caller (trusted internal credential).
+        return None
+    if getattr(user, "role", "") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required to modify notification configuration",
+        )
+    return user
+
+
+# ---------------------------------------------------------------------------
 # Endpoints — Root configuration
 # ---------------------------------------------------------------------------
 
@@ -572,7 +622,11 @@ async def update_notification_config(
 
     Only fields that are provided in the request body will be updated;
     omitted fields remain unchanged.
+
+    F-10f548fd6d: restricted to admin/service callers (see
+    ``_require_global_config_admin``) — this config is global for all tenants.
     """
+    _require_global_config_admin(user)
     await _sync_from_db()
     if body.digest is not None:
         _store["digest"].update(body.digest.model_dump())
@@ -627,7 +681,11 @@ async def update_digest_config(
     """Update the digest schedule configuration.
 
     All fields of the digest schedule are replaced with the provided values.
+
+    F-10f548fd6d: restricted to admin/service callers (see
+    ``_require_global_config_admin``) — this config is global for all tenants.
     """
+    _require_global_config_admin(user)
     await _sync_from_db()
     _store["digest"].update(body.model_dump())
     logger.info("digest_schedule_updated config=%s", body.model_dump())
@@ -670,7 +728,12 @@ async def update_alert_config(
 
     The ``alert_type`` path parameter must match the ``alert_type`` field
     in the request body and must be one of the supported alert types.
+
+    F-10f548fd6d: restricted to admin/service callers (see
+    ``_require_global_config_admin``) — alert thresholds are global and
+    safety-relevant.
     """
+    _require_global_config_admin(user)
     if alert_type not in VALID_ALERT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

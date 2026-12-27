@@ -420,12 +420,16 @@ class TestDualControlAndApprovalsEnforcement:
         assert prev_res.status_code == 200
         preview_id = prev_res.json()["preview_id"]
 
-        # Valid checker approval
+        # Valid checker approval — SECURITY (F-c19d8b266b): the approval must be
+        # BOUND to the exact preview it authorises (tool == data_import AND
+        # args.preview_id == body.preview_id); an unbound data_import approval
+        # is no longer accepted by /import/execute.
         action_id = await _create_approval_action(
             tenant_id=TENANT_A,
             requested_by=MAKER_A.user_id,
             decided_by=CHECKER_A.user_id,
             status="approved",
+            preview_id=preview_id,
         )
 
         exec_res = client.post(
@@ -470,11 +474,14 @@ class TestDualControlAndApprovalsEnforcement:
         )
         preview_id = prev_res.json()["preview_id"]
 
+        # SECURITY (F-c19d8b266b): bind the approval to the preview it
+        # authorises (the old unbound-approval reuse is blocked server-side).
         action_id = await _create_approval_action(
             tenant_id=TENANT_A,
             requested_by=MAKER_A.user_id,
             decided_by=CHECKER_A.user_id,
             status="approved",
+            preview_id=preview_id,
         )
 
         exec_res = client.post(
@@ -526,11 +533,16 @@ class TestDualControlAndApprovalsEnforcement:
         )
         preview_id_2 = prev_res2.json()["preview_id"]
 
+        # SECURITY (F-c19d8b266b): the approval is bound to preview_id_1; the
+        # second execute on preview_id_2 is rejected BOTH because the action is
+        # already consumed (F-80fbc17cec) AND because the preview binding does
+        # not match.
         action_id = await _create_approval_action(
             tenant_id=TENANT_A,
             requested_by=MAKER_A.user_id,
             decided_by=CHECKER_A.user_id,
             status="approved",
+            preview_id=preview_id_1,
         )
 
         # Execute first preview
@@ -628,6 +640,9 @@ class TestIdempotencyAndTenantIsolation:
             requested_by=MAKER_A.user_id,
             decided_by=CHECKER_A.user_id,
             status="approved",
+            # F-c19d8b266b remediation: approvals must be bound to the
+            # preview they authorise (tool + preview_id binding).
+            preview_id=preview_id,
         )
 
         idemp_key = f"idemp-dup-{uuid.uuid4().hex}"

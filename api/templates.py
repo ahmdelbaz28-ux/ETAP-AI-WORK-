@@ -127,10 +127,25 @@ router = APIRouter(
 )  # SECURITY AUDIT R7-1
 
 
-async def _get_template(template_id: str, db: AsyncSession) -> StudyTemplate:
+async def _get_template(
+    template_id: str, db: AsyncSession, user: Optional[CurrentUser] = None
+) -> StudyTemplate:
+    """Fetch a template, enforcing the list_templates visibility boundary.
+
+    F-769c6d6cfb / F-489fbc450f: a private template is visible only to its
+    owner; admins bypass the ownership check. Non-visible templates return
+    404 (no existence leak) — the same boundary ``list_templates`` applies
+    via ``is_public OR created_by == caller``.
+    """
     result = await db.execute(select(StudyTemplate).where(StudyTemplate.id == template_id))
     template = result.scalar_one_or_none()
     if template is None:
+        raise HTTPException(status_code=404, detail="Template not found")
+    if user is not None and not (
+        template.is_public
+        or template.created_by == user.user_id
+        or user.role == "admin"
+    ):
         raise HTTPException(status_code=404, detail="Template not found")
     return template
 
@@ -224,7 +239,7 @@ async def create_template(
 async def get_template(
     template_id: str, db, user: CurrentUser = Depends(get_current_user_from_header)
 ):
-    template = await _get_template(template_id, db)
+    template = await _get_template(template_id, db, user)
     return TemplateResponse(
         id=str(template.id),
         name=template.name,
@@ -248,7 +263,7 @@ async def update_template(
     db,
     user: CurrentUser = Depends(require_permission("templates", "update")),
 ):
-    template = await _get_template(template_id, db)
+    template = await _get_template(template_id, db, user)
     if body.name is not None:
         template.name = body.name
     if body.description is not None:
@@ -289,7 +304,7 @@ async def delete_template(
     db,
     user: CurrentUser = Depends(require_permission("templates", "delete")),
 ):
-    template = await _get_template(template_id, db)
+    template = await _get_template(template_id, db, user)
     await db.delete(template)
     await db.flush()
     return {"message": f"Template '{template.name}' deleted successfully"}
@@ -302,7 +317,7 @@ async def apply_template(
     project_id: str | None = None,
     user: CurrentUser = Depends(require_permission("templates", "update")),
 ):
-    template = await _get_template(template_id, db)
+    template = await _get_template(template_id, db, user)
     template.usage_count += 1
     db.add(template)
     await db.flush()

@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,21 @@ import numpy as np
 from api.telemetry import tracker
 
 logger = logging.getLogger(__name__)
+
+# F-454fa35776 (resource exhaustion): the RAG index previously grew without
+# bound or TTL and every retrieve scanned all entries synchronously on the
+# event loop. Bound the store (per-tenant entry cap + TTL + tenant cap) and
+# offload the scan/scoring to a worker thread.
+_DEFAULT_RAG_TTL_SECONDS = 86_400  # aligned with the study-result cache TTL
+_DEFAULT_RAG_MAX_TENANT_ENTRIES = 1_000
+_DEFAULT_RAG_MAX_TENANTS = 100
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
 
 
 @dataclass
@@ -57,6 +73,11 @@ class RAGRetriever:
         self._lock = threading.RLock()
         # tenant_id -> {result_id -> {summary, metadata, agent_handle, embedding, tenant_id}}
         self._index: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        self._ttl_seconds = _env_int("RAG_RETRIEVER_TTL_SECONDS", _DEFAULT_RAG_TTL_SECONDS)
+        self._max_tenant_entries = _env_int(
+            "RAG_RETRIEVER_MAX_TENANT_ENTRIES", _DEFAULT_RAG_MAX_TENANT_ENTRIES
+        )
+        self._max_tenants = _env_int("RAG_RETRIEVER_MAX_TENANTS", _DEFAULT_RAG_MAX_TENANTS)
 
     def _extract_tokens(self, text: str) -> List[str]:
         """Extract words and stem endings from text."""
@@ -141,29 +162,43 @@ class RAGRetriever:
                 "indexed_at": time.time(),
                 "tenant_id": effective_tenant,
             }
+            # F-454fa35776: bounded per-tenant store — sweep expired entries and
+            # evict the oldest (by indexed_at) once the per-tenant cap is hit.
+            now = time.time()
+            expired = [
+                rid
+                for rid, item in tenant_store.items()
+                if now - item["indexed_at"] > self._ttl_seconds
+            ]
+            for rid in expired:
+                tenant_store.pop(rid, None)
+            overflow = len(tenant_store) - self._max_tenant_entries
+            if overflow > 0:
+                oldest_ids = sorted(
+                    tenant_store, key=lambda rid: tenant_store[rid]["indexed_at"]
+                )[:overflow]
+                for rid in oldest_ids:
+                    tenant_store.pop(rid, None)
+            # F-454fa35776: cap the number of tenant partitions as well.
+            while len(self._index) > self._max_tenants:
+                oldest_tenant = min(
+                    self._index,
+                    key=lambda t: max(
+                        (i["indexed_at"] for i in self._index[t].values()),
+                        default=0.0,
+                    ),
+                )
+                self._index.pop(oldest_tenant, None)
 
-    async def retrieve(
+    def _scan_tenant_sync(
         self,
-        query: str,
-        system_context: Optional[Dict[str, Any]] = None,
-        agent_handle: str = "unknown",
-        tenant_id: Optional[str] = None,
+        effective_tenant: str,
+        q_tokens: List[str],
+        q_emb: Any,
+        norm_handle: str,
     ) -> List[RAGResult]:
-        """Retrieve top_k matching historical results strictly for the given tenant."""
-        await asyncio.sleep(0)
-        effective_tenant = str(tenant_id or "").strip()
-        if not effective_tenant or effective_tenant.lower() == "default":
-            raise ValueError(f"Valid, non-default tenant_id is required for RAG retrieval (got {tenant_id!r})")
-
-        start_time = time.time()
-        norm_handle = agent_handle.strip().lower()
-        context_str = json.dumps(system_context or {}, default=str)
-        search_text = f"{norm_handle} {query} {context_str}"
-        q_tokens = self._extract_tokens(search_text)
-        q_emb = self._embed(q_tokens)
-
+        """Scan + score one tenant's store under the lock (runs in a worker thread)."""
         matches: List[RAGResult] = []
-
         with self._lock:
             tenant_store = self._index.get(effective_tenant, {})
             for rid, item in tenant_store.items():
@@ -190,6 +225,35 @@ class RAGRetriever:
                             metadata=copy.deepcopy(item["metadata"]),
                         )
                     )
+        return matches
+
+    async def retrieve(
+        self,
+        query: str,
+        system_context: Optional[Dict[str, Any]] = None,
+        agent_handle: str = "unknown",
+        tenant_id: Optional[str] = None,
+    ) -> List[RAGResult]:
+        """Retrieve top_k matching historical results strictly for the given tenant."""
+        await asyncio.sleep(0)
+        effective_tenant = str(tenant_id or "").strip()
+        if not effective_tenant or effective_tenant.lower() == "default":
+            raise ValueError(f"Valid, non-default tenant_id is required for RAG retrieval (got {tenant_id!r})")
+
+        start_time = time.time()
+        norm_handle = agent_handle.strip().lower()
+        context_str = json.dumps(system_context or {}, default=str)
+        search_text = f"{norm_handle} {query} {context_str}"
+        q_tokens = self._extract_tokens(search_text)
+        q_emb = self._embed(q_tokens)
+
+        matches: List[RAGResult] = []
+
+        # F-454fa35776: the scan + scoring + deep-copies are CPU-bound under a
+        # lock — run them in a worker thread instead of blocking the event loop.
+        matches = await asyncio.to_thread(
+            self._scan_tenant_sync, effective_tenant, q_tokens, q_emb, norm_handle
+        )
 
         # Sort descending by similarity
         matches.sort(key=lambda r: r.similarity, reverse=True)

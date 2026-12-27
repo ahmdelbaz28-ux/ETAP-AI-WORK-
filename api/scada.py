@@ -30,7 +30,7 @@ UTC = timezone.utc
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api._messages import ISO_8601_UTC_FMT, MSG_INTERNAL_ERROR
@@ -336,6 +336,19 @@ async def _load_project_network_and_coordination(
     if command.project_id:
         proj_res = await db.execute(select(Project).where(Project.id == command.project_id))
         proj = proj_res.scalar_one_or_none()
+        # F-857bc7ae25: tenant isolation — never evaluate interlocks against
+        # another tenant's network/protection model. A project is usable when
+        # it belongs to the caller's tenant or is a platform (NULL-tenant)
+        # project, mirroring the fallback branch below and the resolve-time
+        # CROSS_TENANT_FORBIDDEN check.
+        if proj is not None and proj.tenant_id not in (tenant_id, None):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "CROSS_TENANT_FORBIDDEN",
+                    "message": "The requested project belongs to another tenant.",
+                },
+            )
     else:
         for tenant_filter in (Project.tenant_id == tenant_id, Project.tenant_id.is_(None)):
             proj_res = await db.execute(
@@ -507,6 +520,17 @@ async def list_pending_control_actions(
     user: CurrentUser = Depends(get_current_user_from_header),
 ):
     """List pending SCADA control actions scoped strictly to current tenant."""
+    # F-b76d51acfa: RBAC — engineer or admin required (documented 403),
+    # mirroring the role gate on propose_control_action.
+    if user.role not in ("engineer", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "INSUFFICIENT_PERMISSIONS",
+                "message": f"User with role '{user.role}' cannot list pending control actions. Engineer or Admin role required.",
+            },
+        )
+
     await expire_stale_actions(db)
 
     result = await db.execute(
@@ -586,7 +610,9 @@ async def resolve_control_action(
 
     await expire_stale_actions(db)
 
-    result = await db.execute(select(PendingAction).where(PendingAction.id == action_id))
+    result = await db.execute(
+        select(PendingAction).where(PendingAction.id == action_id).with_for_update()
+    )
     action = result.scalar_one_or_none()
     if action is None:
         raise HTTPException(
@@ -677,6 +703,34 @@ async def resolve_control_action(
     action.decided_by_user_id = user.user_id
     action.decided_by_role = user.role
     action.resolved_at = now
+
+    # F-33d962a923: atomically claim the pending action (pending -> rejected
+    # or pending -> executing) with a conditional UPDATE + rowcount check so
+    # concurrent resolves cannot double-execute a physical control command or
+    # execute against a rejection — mirroring the row-lock pattern of
+    # api/dual_control.py. Combined with the SELECT ... FOR UPDATE above,
+    # a racing resolve re-reads the committed status and aborts here.
+    _claim_status = "rejected" if body.decision == "reject" else "executing"
+    _claim = await db.execute(
+        update(PendingAction)
+        .where(PendingAction.id == action.id, PendingAction.status == "pending")
+        .values(
+            status=_claim_status,
+            decided_by_user_id=user.user_id,
+            decided_by_role=user.role,
+            resolved_at=now,
+        )
+    )
+    if _claim.rowcount == 0:
+        # Lost the race — the action was resolved by a concurrent request.
+        return {
+            "success": False,
+            "error": {
+                "code": "ALREADY_RESOLVED",
+                "status": action.status,
+                "message": f"Action is already '{action.status}'",
+            },
+        }
 
     if body.decision == "reject":
         action.status = "rejected"

@@ -654,6 +654,11 @@ class TestForgotPassword:
         be returned in response even if AUTH_RETURN_RESET_TOKEN=true.
         """
         monkeypatch.setenv("ENVIRONMENT", "production")
+        # F-6d26745c19 remediation: strict production enforces the Host
+        # allowlist (ETAP_ALLOWED_HOSTS). The TestClient speaks to
+        # "testserver", so it must be allowlisted for the request to reach
+        # the handler under test.
+        monkeypatch.setenv("ETAP_ALLOWED_HOSTS", "testserver")
         monkeypatch.setenv("AUTH_RETURN_RESET_TOKEN", "true")
         resp = client.post(
             "/api/v1/auth/forgot-password",

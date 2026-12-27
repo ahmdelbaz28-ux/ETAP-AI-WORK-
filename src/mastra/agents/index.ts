@@ -56,6 +56,37 @@ const request_canonical_execution = createTool({
     context?: any,
   ) => {
     const backendUrl = process.env.ENGINEERING_API_URL || 'http://localhost:8000';
+
+    // F-1fd3e89127 (confused deputy, fail-closed):
+    //   - User-initiated requests MUST carry the caller's own authorization in
+    //     the requestContext (forwarded by the chat proxy). There is NO silent
+    //     fallback to the shared SERVICE_JWT / ENGINEERING_API_KEY — that
+    //     substitution let any API-key holder execute authoritative studies
+    //     under the service principal, bypassing caller-scoped quotas,
+    //     approvals and audit attribution.
+    //   - The shared service credential is reserved for system/internal
+    //     scheduled tasks ONLY, gated behind the explicit
+    //     'internal_system_call' requestContext flag set by the scheduler.
+    const callerAuth = context?.requestContext?.get?.('authorization');
+    const isInternalSystemCall = context?.requestContext?.get?.('internal_system_call') === true;
+    const authHeader: string | undefined =
+      callerAuth ||
+      (isInternalSystemCall
+        ? (process.env.SERVICE_JWT || process.env.ENGINEERING_API_KEY || undefined)
+        : undefined);
+    if (!authHeader) {
+      return {
+        status: 'failed',
+        success: false,
+        error:
+          'AUTHORIZATION_REQUIRED: requestContext has no caller authorization. ' +
+          'The chat proxy must forward the caller identity (Authorization header); ' +
+          'shared service credentials are reserved for internal scheduled tasks ' +
+          "(requestContext flag 'internal_system_call').",
+        gateway: 'canonical_execution_orchestrator',
+      };
+    }
+
     const planPayload = {
       tool: 'canonical_orchestrator',
       args: {
@@ -71,18 +102,10 @@ const request_canonical_execution = createTool({
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'Authorization': authHeader.startsWith('Bearer ') || authHeader.startsWith('bearer ')
+        ? authHeader
+        : `Bearer ${authHeader}`,
     };
-    const authHeader =
-      context?.requestContext?.get?.('authorization') ||
-      process.env.SERVICE_JWT ||
-      process.env.ENGINEERING_API_KEY;
-    if (authHeader) {
-      if (authHeader.startsWith('Bearer ') || authHeader.startsWith('bearer ')) {
-        headers['Authorization'] = authHeader;
-      } else {
-        headers['Authorization'] = `Bearer ${authHeader}`;
-      }
-    }
 
     let planData: any;
     try {
