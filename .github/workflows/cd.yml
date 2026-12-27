@@ -487,7 +487,11 @@ jobs:
 
       - name: Update LKGS Tag (Last Known Good State)
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Launch audit R15 (2026-12-27): the repo default workflow permission
+          # is "read", and a workflow_run-triggered GITHUB_TOKEN cannot elevate
+          # beyond it, so the ref creation returned 403. Use the repo PAT
+          # (least-privilege fallback chain) instead of github.token.
+          GH_TOKEN: ${{ secrets.GH_PAT || github.token }}
           LKGS_SHA: ${{ needs.guard.outputs.sha }}
         run: |
           echo "Updating LKGS tag 'lkgs-latest' to verified production commit $LKGS_SHA..."
