@@ -169,7 +169,7 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     # -------------------------------------------------------------------------
     # Step 5: ABAC fail-closed proof + read path + compute path
     # -------------------------------------------------------------------------
-    _log("Step 5/6: Verifying ABAC deny (viewer write), read path, and compute path...")
+    _log("Step 5/6: Verifying ABAC contract (signup role, write path, read path, compute path)...")
     # Human path: user JWT only — never mixed with the machine API key.
     # (ABACMiddleware checks X-API-Key BEFORE the JWT; a valid key would
     # re-classify these viewer requests as machine traffic and restrict
@@ -202,22 +202,46 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
         },
     }
 
-    # 5a. SECURITY: fresh public user holds the read-only ``viewer`` role;
-    # the write attempt MUST be denied (fail-closed ABAC). Any non-403
-    # response means the production security contract is broken.
+    # 5a. ONBOARDING CONTRACT: the fresh public user's role is configuration
+    # driven (ETAP_PUBLIC_SIGNUP_ROLE, set by cd.yml after each deploy).
+    # engineer (open beta) -> the project write MUST succeed; viewer
+    # (fail-closed default) -> the write MUST be denied with 403. Any other
+    # combination means the production onboarding contract is broken.
+    status, me_body, _ = _request(
+        f"{base_url}/api/v1/auth/me",
+        method="GET",
+        headers=bearer_headers,
+    )
+    role = ""
+    if status == 200 and isinstance(me_body, dict):
+        me_user = me_body.get("user") if isinstance(me_body.get("user"), dict) else me_body
+        role = str(me_user.get("role") or "")
+    if role not in ("engineer", "viewer"):
+        _log(f"FAILED: could not resolve signup role via /auth/me (status {status}, body={me_body})")
+        return False
+
     status, proj_body, _ = _request(
         f"{base_url}/api/v1/projects",
         method="POST",
         headers=bearer_headers,
         data=proj_payload,
     )
-    if status != 403:
-        _log(
-            f"FAILED: viewer write to /api/v1/projects returned status {status} "
-            f"(expected 403 fail-closed ABAC deny), body={proj_body}"
-        )
-        return False
-    _log("PASS: ABAC fail-closed enforced — viewer write denied with 403")
+    if role == "engineer":
+        if status not in (200, 201):
+            _log(
+                f"FAILED: engineer write to /api/v1/projects returned status {status} "
+                f"(expected 2xx under the open-beta onboarding contract), body={proj_body}"
+            )
+            return False
+        _log("PASS: onboarding contract honored — engineer signup write allowed (2xx)")
+    else:
+        if status != 403:
+            _log(
+                f"FAILED: viewer write to /api/v1/projects returned status {status} "
+                f"(expected 403 fail-closed ABAC deny), body={proj_body}"
+            )
+            return False
+        _log("PASS: ABAC fail-closed enforced — viewer write denied with 403")
 
     # 5b. READ path: the same viewer must be able to list projects.
     status, list_body, _ = _request(
