@@ -252,7 +252,7 @@ ZENMUX_MODEL=gpt-4o-mini
 # Note: NVIDIA supports many models including minimaxai/minimax-m3,@cf/meta/llama-3.3-70b-instruct-fp8-fast (multimodal)
 NVIDIA_API_KEY={c.get("nvidia", "")}
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
-NVIDIA_MODEL=meta/llama-3.1-8b-instruct
+NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 
 # Fireworks AI (https://fireworks.ai)
 FIREWORKS_API_KEY={c.get("fireworks", "")}

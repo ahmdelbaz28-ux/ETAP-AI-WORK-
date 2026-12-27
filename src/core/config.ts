@@ -117,7 +117,7 @@ export const BUILTIN_BASE_URLS: Readonly<Record<string, string>> = Object.freeze
 
 export const BUILTIN_MODELS: Readonly<Record<string, string>> = Object.freeze({
   openai: 'gpt-5.5',
-  nvidia: 'nvidia/nemotron-3-super-120b-a12b',
+  nvidia: 'nvidia/nemotron-3.5-lightning-30b-a3b',
   fireworks: 'accounts/fireworks/models/kimi-k2p7-code',
   'github-models': 'gpt-5.4-mini',
   modal: 'zai-org/GLM-5.1-FP8',
