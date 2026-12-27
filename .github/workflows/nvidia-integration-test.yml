@@ -183,11 +183,21 @@ jobs:
           else
             echo "  ✅ PASS — CLOVIE_API_KEY correctly removed from types.ts"
           fi
-          # 3j — providers.ts must have nvidia provider config
-          if grep -q "nvidia:" src/core/providers.ts && grep -q "NVIDIA_API_KEY" src/core/providers.ts; then
-            echo "  ✅ PASS — nvidia provider config in providers.ts"
+          # 3j — nvidia provider config (M4.5 architecture): providers.ts is
+          # policy-driven and derives providers from llm-provider-policy.json,
+          # so verify (a) the policy document is wired in and (b) nvidia is an
+          # enabled provider inside it. A literal "nvidia:" in providers.ts no
+          # longer exists by design.
+          if grep -q "llm-provider-policy" src/core/providers.ts; then
+            echo "  ✅ PASS — providers.ts is policy-driven (imports llm-provider-policy.json)"
           else
-            echo "  ❌ FAIL — nvidia provider config missing in providers.ts"
+            echo "  ❌ FAIL — providers.ts does not load llm-provider-policy.json"
+            exit 1
+          fi
+          if python3 -c "import json;d=json.load(open('config/llm-provider-policy.json'));p=[x for x in d['providers'] if x.get('id')=='nvidia'];assert p and p[0].get('enabled') is True and p[0].get('default_model')" 2>/dev/null; then
+            echo "  ✅ PASS — nvidia is an enabled provider in llm-provider-policy.json"
+          else
+            echo "  ❌ FAIL — nvidia missing/disabled in llm-provider-policy.json"
             exit 1
           fi
           # 3k — providers.ts must NOT have clovie provider config
