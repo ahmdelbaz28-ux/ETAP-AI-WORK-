@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'inspect | reboot'
+        description: 'inspect | fix | reboot'
         required: false
         default: 'inspect'
 
@@ -29,19 +29,20 @@ jobs:
         run: >-
           pip install --quiet --only-binary :all: huggingface_hub==2.8.0
 
-      - name: Inspect / recover Spaces
+      - name: Inspect / fix / recover Spaces
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
           ACTION: ${{ github.event.inputs.action }}
         run: |
           python - <<'PYEOF'
-          import os
+          import os, time
           from huggingface_hub import HfApi
 
           prod_token = os.environ["HF_TOKEN"]
           stg_token = os.environ.get("STAGING_HF_TOKEN") or prod_token
           action = os.environ.get("ACTION", "inspect")
+          good_model = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
           targets = [
               ("ahmdelbaz28/AhmedETAP-Platform", prod_token),
@@ -55,7 +56,21 @@ jobs:
               except Exception as e:
                   print(f"{repo_id}: runtime query FAILED: {type(e).__name__}: {str(e)[:200]}")
                   continue
-              if action == "reboot" and str(info.stage) not in ("RUNNING", "BUILDING", "STARTING"):
+              if action == "fix":
+                  # Resolve secret-vs-variable name collision on NVIDIA_MODEL:
+                  # drop the variable, then store the model as a SECRET (overwrites
+                  # any pre-existing stale value without a name conflict).
+                  try:
+                      api.delete_space_variable(repo_id=repo_id, key="NVIDIA_MODEL")
+                      print(f"{repo_id}: deleted variable NVIDIA_MODEL OK")
+                  except Exception as e:
+                      print(f"{repo_id}: delete NVIDIA_MODEL var: {str(e)[:150]}")
+                  try:
+                      api.add_space_secret(repo_id=repo_id, key="NVIDIA_MODEL", value=good_model)
+                      print(f"{repo_id}: set secret NVIDIA_MODEL OK (masked)")
+                  except Exception as e:
+                      print(f"{repo_id}: add NVIDIA_MODEL secret FAILED: {str(e)[:200]}")
+              if action in ("reboot",) or (action == "fix" and str(info.stage) == "CONFIG_ERROR"):
                   try:
                       api.restart_space(repo_id=repo_id, factory_reboot=True)
                       print(f"{repo_id}: factory reboot requested OK")
