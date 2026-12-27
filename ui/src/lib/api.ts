@@ -348,7 +348,13 @@ export interface AuditEntry {
 // ============ API functions ============
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  return request<HealthResponse>("/health");
+  const raw = await request<HealthResponse>("/health");
+  // Audit fix UI-1 (2026-12-27): the backend /health responds with
+  // {success: true, status: "healthy", ...} and NO `ok` field, so the
+  // Dashboard/Diagnostics `health?.ok` checks always saw undefined and
+  // displayed a permanent "Offline"/"Unhealthy" badge while the API was
+  // healthy. Derive `ok` from the authoritative fields when absent.
+  return { ...raw, ok: raw.ok ?? (raw.status === "healthy" || (raw as { success?: boolean }).success === true) };
 }
 
 export async function fetchAgents(): Promise<AgentMeta[]> {

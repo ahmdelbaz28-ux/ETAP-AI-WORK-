@@ -41,6 +41,7 @@ import {
   chatWithLLMStream,
   getActiveProvider,
   getConfiguredProviders,
+  isServerChatStreamEnabled,
 } from "../lib/llm-chat";
 import { cn } from "../utils/helpers";
 import { POPULAR_PROVIDERS } from "../lib/providers";
@@ -388,9 +389,13 @@ export default function AIAssistant() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    // Check if a provider is configured
+    // Check if a provider is configured. Audit fix 2026-12-27 (CHAT-2):
+    // with the server-side chat stream enabled (chat_first_ui), the backend
+    // serves chat from SERVER environment keys — a locally stored browser
+    // key is NOT required. Only fall back to the legacy "bring your own key"
+    // error when the server path is unavailable too.
     const provider = getActiveProvider();
-    if (!provider) {
+    if (!provider && !(await isServerChatStreamEnabled())) {
       notify(
         "error",
         "No API key configured. Go to Settings → AI Providers to connect a provider.",

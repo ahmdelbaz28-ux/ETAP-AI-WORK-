@@ -554,7 +554,12 @@ export default function Login() {
           )}
 
           {/* Sign In Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* noValidate (audit fix UI-AUTH-1 2026-12-27): the field accepts
+              "Email OR Username" (backend LoginRequest.username accepts both),
+              but native type="email" validation silently blocked form
+              submission for usernames with no visible error. The backend
+              remains the single source of validation. */}
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
             {/* Email / Username */}
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="block text-xs font-semibold text-[var(--text-tertiary)]">

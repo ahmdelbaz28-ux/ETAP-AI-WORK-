@@ -4,8 +4,17 @@
   "policy_id": "etap-llm-provider-policy",
   "owner": "ahmedetap-platform",
   "single_source_of_truth": true,
-  "surfaces": ["chat_stream", "edge_gateway", "mastra", "byok"],
-  "chat_wire_types": ["openai", "anthropic", "gemini"],
+  "surfaces": [
+    "chat_stream",
+    "edge_gateway",
+    "mastra",
+    "byok"
+  ],
+  "chat_wire_types": [
+    "openai",
+    "anthropic",
+    "gemini"
+  ],
   "chat_wire_types_semantics": {
     "description": "Wire protocols the Python SSE chat endpoint (api/chat_stream.py) can drive. A provider is chat-capable when it is declared on the 'chat_stream' surface (server-side env key) OR it is declared on the 'byok' surface and its api_type is one of these wire types (encrypted key store + user-supplied base URL/model).",
     "openai": "POST {base_url}/chat/completions — OpenAI-compatible chat completions (Authorization: Bearer).",
@@ -30,7 +39,12 @@
       "name": "OpenAI",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["chat_stream", "edge_gateway", "mastra", "byok"],
+      "surfaces": [
+        "chat_stream",
+        "edge_gateway",
+        "mastra",
+        "byok"
+      ],
       "default_model": "gpt-5.5",
       "models": [
         "gpt-5.5",
@@ -59,7 +73,10 @@
       "name": "Anthropic",
       "api_type": "anthropic",
       "enabled": true,
-      "surfaces": ["chat_stream", "byok"],
+      "surfaces": [
+        "chat_stream",
+        "byok"
+      ],
       "default_model": "claude-sonnet-5-5",
       "models": [
         "claude-opus-5-5",
@@ -88,7 +105,10 @@
       "name": "Google Gemini",
       "api_type": "gemini",
       "enabled": true,
-      "surfaces": ["chat_stream", "byok"],
+      "surfaces": [
+        "chat_stream",
+        "byok"
+      ],
       "default_model": "gemini-3.8-flash",
       "models": [
         "gemini-3.8-flash",
@@ -116,7 +136,9 @@
       "name": "Claude Code",
       "api_type": "anthropic",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "claude-sonnet-5-5",
       "models": [
         "claude-sonnet-5-5",
@@ -144,7 +166,9 @@
       "name": "OpenCode Zen",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "deepseek-v4-flash-free",
       "models": [
         "deepseek-v4-flash-free",
@@ -186,7 +210,9 @@
       "name": "KiloCode",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "kilo-auto/efficient",
       "models": [
         "kilo-auto/efficient",
@@ -224,8 +250,11 @@
       "name": "NVIDIA NIM",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
-      "default_model": "nvidia/nemotron-3-super-120b-a12b",
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
+      "default_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
       "models": [
         "nvidia/nemotron-3-super-120b-a12b",
         "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -250,7 +279,7 @@
         "models_path": "/models",
         "chat_probe": {
           "path": "/chat/completions",
-          "model": "nvidia/nemotron-3-super-120b-a12b",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
           "max_tokens": 1
         },
         "requires": [],
@@ -262,7 +291,9 @@
       "name": "Qwen (DashScope)",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "qwen3.8-flash",
       "models": [
         "qwen3.8-max",
@@ -293,7 +324,9 @@
       "name": "DeepSeek",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "deepseek-chat",
       "models": [
         "deepseek-chat",
@@ -320,7 +353,9 @@
       "name": "Groq",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "openai/gpt-oss-120b",
       "models": [
         "openai/gpt-oss-120b",
@@ -347,7 +382,10 @@
       "name": "Fireworks AI",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "accounts/fireworks/models/kimi-k2p7-code",
       "models": [
         "accounts/fireworks/models/kimi-k2p7-code",
@@ -377,7 +415,10 @@
       "name": "Cloudflare Workers AI",
       "api_type": "cloudflare",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "@cf/moonshotai/kimi-k2.6",
       "models": [
         "@cf/moonshotai/kimi-k2.6",
@@ -398,7 +439,9 @@
         "base_url": "CLOUDFLARE_BASE_URL",
         "model": "CLOUDFLARE_MODEL"
       },
-      "extra_env": ["CLOUDFLARE_ACCOUNT_ID"],
+      "extra_env": [
+        "CLOUDFLARE_ACCOUNT_ID"
+      ],
       "base_url_transform": "placeholder_substitute",
       "probe": {
         "auth_scheme": "bearer",
@@ -408,7 +451,9 @@
           "model": "@cf/moonshotai/kimi-k2.6",
           "max_tokens": 1
         },
-        "requires": ["CLOUDFLARE_ACCOUNT_ID"]
+        "requires": [
+          "CLOUDFLARE_ACCOUNT_ID"
+        ]
       }
     },
     {
@@ -416,7 +461,9 @@
       "name": "Zhipu AI (GLM)",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "glm-5.3",
       "models": [
         "glm-5.3",
@@ -448,7 +495,9 @@
       "name": "Cohere",
       "api_type": "cohere",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "command-a-plus-05-2026",
       "models": [
         "command-a-plus-05-2026",
@@ -482,7 +531,9 @@
       "name": "Hugging Face",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "meta-llama/Llama-3.3-70B-Instruct",
       "models": [
         "meta-llama/Llama-3.3-70B-Instruct",
@@ -519,9 +570,15 @@
       "name": "OpenClaude (Proxy)",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "claude-sonnet-5-5",
-      "models": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"],
+      "models": [
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-opus-5-5"
+      ],
       "base_url": "https://api.openclaude.com/v1",
       "docs_url": "https://github.com/openclaude",
       "env": {
@@ -545,12 +602,17 @@
       "name": "OpenAI Compatible (custom endpoint)",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "",
       "models": [],
       "base_url": "",
       "custom_endpoint": true,
-      "user_supplied": ["base_url", "model"],
+      "user_supplied": [
+        "base_url",
+        "model"
+      ],
       "docs_url": "https://platform.openai.com/docs/api-reference",
       "env": {
         "api_key": "OPENAI_COMPATIBLE_API_KEY",
@@ -573,12 +635,17 @@
       "name": "Anthropic Compatible (custom endpoint)",
       "api_type": "anthropic",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "",
       "models": [],
       "base_url": "",
       "custom_endpoint": true,
-      "user_supplied": ["base_url", "model"],
+      "user_supplied": [
+        "base_url",
+        "model"
+      ],
       "docs_url": "https://docs.anthropic.com/en/api/messages",
       "env": {
         "api_key": "ANTHROPIC_COMPATIBLE_API_KEY",
@@ -601,7 +668,9 @@
       "name": "OpenRouter",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["byok"],
+      "surfaces": [
+        "byok"
+      ],
       "default_model": "openai/gpt-5.5",
       "models": [
         "openai/gpt-5.5",
@@ -641,9 +710,16 @@
       "name": "Render API",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "gpt-5.4-mini",
-      "models": ["gpt-5.5", "gpt-5.4-mini", "gpt-5.4-nano"],
+      "models": [
+        "gpt-5.5",
+        "gpt-5.4-mini",
+        "gpt-5.4-nano"
+      ],
       "base_url": "https://api.render.com/v1",
       "docs_url": "https://render.com",
       "env": {
@@ -667,7 +743,10 @@
       "name": "ZenMux",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "openai/gpt-5.4-mini",
       "models": [
         "openai/gpt-5.5",
@@ -706,9 +785,16 @@
       "name": "GitHub Models",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "gpt-5.4-mini",
-      "models": ["gpt-5.5", "gpt-5.4-mini", "gpt-5.4-nano"],
+      "models": [
+        "gpt-5.5",
+        "gpt-5.4-mini",
+        "gpt-5.4-nano"
+      ],
       "base_url": "https://models.github.ai/inference/v1",
       "docs_url": "https://github.com/marketplace/models",
       "env": {
@@ -732,9 +818,17 @@
       "name": "OpenModel",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "gpt-5.5",
-      "models": ["gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "claude-sonnet-5-5"],
+      "models": [
+        "gpt-5.5",
+        "gpt-5.4",
+        "gpt-5.4-mini",
+        "claude-sonnet-5-5"
+      ],
       "base_url": "https://api.openmodel.ai/v1",
       "docs_url": "https://openmodel.ai",
       "env": {
@@ -754,9 +848,15 @@
       "name": "Modal",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "zai-org/GLM-5.1-FP8",
-      "models": ["zai-org/GLM-5.1-FP8", "zai-org/GLM-4.5-FP8"],
+      "models": [
+        "zai-org/GLM-5.1-FP8",
+        "zai-org/GLM-4.5-FP8"
+      ],
       "base_url": "https://api.us-west-2.modal.direct/v1",
       "docs_url": "https://modal.com",
       "env": {
@@ -776,7 +876,10 @@
       "name": "Bynara Router",
       "api_type": "openai",
       "enabled": true,
-      "surfaces": ["edge_gateway", "byok"],
+      "surfaces": [
+        "edge_gateway",
+        "byok"
+      ],
       "default_model": "mimo-v2.5",
       "models": [
         "mimo-v2.5",

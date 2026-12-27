@@ -854,11 +854,22 @@ class FeatureFlagPatch(BaseModel):
 #     (admin / auditor / safety_officer) may read flag metadata;
 #   - any other authenticated principal is rejected with 403.
 # Mutations remain gated by ``_require_admin()`` (admin role only).
+# Audit fix 2026-12-27: single-flag reads (``GET /{key}``) are USER-FACING
+# UI state (e.g. ``chat_first_ui`` gates the server-side chat stream for
+# every signed-in user). The previous blanket role restriction made that
+# endpoint 403 for engineer/viewer roles and silently disabled server chat
+# for all non-admin users (launch-readiness audit finding CHAT-3). Single
+# flag VALUES are therefore readable by any authenticated principal; the
+# full flag LIST keeps the privileged-role restriction.
 _FEATURE_FLAG_READ_ROLES = frozenset({"admin", "auditor", "safety_officer"})
 
 
-def _require_permission(resource: str, action: str):
-    """Return a dependency enforcing a real feature-flag read permission."""
+def _require_permission(resource: str, action: str, allow_any_authenticated: bool = False):
+    """Return a dependency enforcing a real feature-flag read permission.
+
+    With ``allow_any_authenticated=True`` any valid JWT principal passes
+    (used only for single-flag value reads that the UI consumes).
+    """
 
     async def _check_feature_flag_read(
         request: Request,
@@ -875,6 +886,8 @@ def _require_permission(resource: str, action: str):
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Invalid token",
                 )
+            if allow_any_authenticated:
+                return
             role = str(payload.get("role") or "").strip()
             if role not in _FEATURE_FLAG_READ_ROLES:
                 raise HTTPException(
@@ -962,7 +975,10 @@ async def list_feature_flags(request: Request, db: AsyncSession = Depends(get_db
     )
 
 
-@router.get("/{key}", dependencies=[Depends(_require_permission("feature_flags", "read"))])
+@router.get(
+    "/{key}",
+    dependencies=[Depends(_require_permission("feature_flags", "read", allow_any_authenticated=True))],
+)
 async def get_feature_flag(request: Request, key: str, db: AsyncSession = Depends(get_db)):
     """Return a single feature flag by key."""
     trace_id = getattr(request.state, "trace_id", "unknown")
