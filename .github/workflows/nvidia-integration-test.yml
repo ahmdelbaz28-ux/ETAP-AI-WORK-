@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'NVIDIA NIM model to test (default: meta/llama-3.1-8b-instruct)'
+        description: 'NVIDIA NIM model to test (empty default = NVIDIA_MODEL secret, aligned to llm-provider-policy.json default_model)'
         required: false
-        default: 'meta/llama-3.1-8b-instruct'
+        default: ''
   push:
     branches: [main]
     paths:
