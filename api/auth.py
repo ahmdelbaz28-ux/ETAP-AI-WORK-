@@ -1810,7 +1810,14 @@ async def register(
     else:
         # Public registration allowed in non-invite mode (default platform tenant)
         assigned_tenant_id = _DEFAULT_TENANT_ID
-        assigned_role = "viewer"
+        # S-02 follow-up (2026-12 readiness review): the role remains
+        # fail-closed "viewer" by default. Deployments running an open beta
+        # may opt into full engineering access via configuration ONLY —
+        # the request body can never influence this (S-02 stays enforced).
+        _public_role = os.getenv("ETAP_PUBLIC_SIGNUP_ROLE", "viewer").strip().lower()
+        if _public_role not in ("engineer", "viewer"):
+            _public_role = "viewer"  # fail closed on unexpected values
+        assigned_role = _public_role
 
     # Determine initial account_status based on REGISTRATION_REQUIRES_APPROVAL
     reg_requires_approval = (

@@ -110,6 +110,62 @@ class TestRegister:
             "all new users must get role='viewer'"
         )
 
+    def test_register_public_signup_role_env_engineer(self, client, monkeypatch):
+        """Open-beta deployments may opt into engineer access via the
+        ETAP_PUBLIC_SIGNUP_ROLE environment variable (server-side config
+        only — the request body remains ignored)."""
+        monkeypatch.setenv("ETAP_PUBLIC_SIGNUP_ROLE", "engineer")
+        resp = client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": "betaspotlight",
+                "email": "betaspotlight@example.com",
+                "password": TEST_USER_PASSWORD,
+            },
+        )
+        assert resp.status_code == 201, f"Expected 201, got {resp.status_code}: {resp.text}"
+        data = resp.json()
+        assert data["role"] == "engineer", (
+            "ETAP_PUBLIC_SIGNUP_ROLE=engineer must provision engineer role "
+            "so first users can run studies (chat/projects ABAC actions)"
+        )
+
+    def test_register_public_signup_role_env_invalid_fails_closed(self, client, monkeypatch):
+        """Unexpected values fall back to viewer (fail-closed)."""
+        monkeypatch.setenv("ETAP_PUBLIC_SIGNUP_ROLE", "admin")
+        resp = client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": "failclosedrole",
+                "email": "failclosedrole@example.com",
+                "password": TEST_USER_PASSWORD,
+            },
+        )
+        assert resp.status_code == 201, f"Expected 201, got {resp.status_code}: {resp.text}"
+        data = resp.json()
+        assert data["role"] == "viewer", (
+            "ETAP_PUBLIC_SIGNUP_ROLE='admin' is not an allowed value — "
+            "must fail closed to viewer"
+        )
+
+    def test_register_public_signup_role_env_never_grants_admin(self, client, monkeypatch):
+        """Even with the env var set, the request body can never elevate
+        beyond the configured role (S-02 invariant)."""
+        monkeypatch.setenv("ETAP_PUBLIC_SIGNUP_ROLE", "engineer")
+        resp = client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": "envnotbody",
+                "email": "envnotbody@example.com",
+                "password": TEST_USER_PASSWORD,
+                "role": "admin",  # S-02: must be ignored
+            },
+        )
+        assert resp.status_code == 201, f"Expected 201, got {resp.status_code}: {resp.text}"
+        data = resp.json()
+        assert data["role"] == "engineer", "Env-configured role should apply"
+        assert data["role"] != "admin", "Request body role must stay ignored"
+
     def test_register_duplicate_username(self, client):
         """Registering with an existing username returns 409."""
         client.post(
