@@ -1,0 +1,65 @@
+# =============================================================================
+# Ops — Audit Recovery: inspect and recover the production HF Space runtime
+# after the 2026-12-27 audit secret sync left the Space in error state.
+# One-off ops tool. Prints stage info (no secrets), optionally factory-reboots.
+# =============================================================================
+name: Ops - Audit Space Recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'inspect | reboot'
+        required: false
+        default: 'inspect'
+
+permissions: {}
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install huggingface_hub
+        run: >-
+          pip install --quiet --only-binary :all: huggingface_hub==2.8.0
+
+      - name: Inspect / recover Spaces
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+          ACTION: ${{ github.event.inputs.action }}
+        run: |
+          python - <<'PYEOF'
+          import os
+          from huggingface_hub import HfApi
+
+          prod_token = os.environ["HF_TOKEN"]
+          stg_token = os.environ.get("STAGING_HF_TOKEN") or prod_token
+          action = os.environ.get("ACTION", "inspect")
+
+          targets = [
+              ("ahmdelbaz28/AhmedETAP-Platform", prod_token),
+              ("bazahmedux/AHMEDETAP", stg_token),
+          ]
+          for repo_id, token in targets:
+              api = HfApi(token=token)
+              try:
+                  info = api.get_space_runtime(repo_id=repo_id)
+                  print(f"{repo_id}: stage={info.stage} hardware={(info.hardware or {})}")
+              except Exception as e:
+                  print(f"{repo_id}: runtime query FAILED: {type(e).__name__}: {str(e)[:200]}")
+                  continue
+              if action == "reboot" and str(info.stage) not in ("RUNNING", "BUILDING", "STARTING"):
+                  try:
+                      api.restart_space(repo_id=repo_id, factory_reboot=True)
+                      print(f"{repo_id}: factory reboot requested OK")
+                  except Exception as e:
+                      print(f"{repo_id}: reboot FAILED: {type(e).__name__}: {str(e)[:200]}")
+          print("DONE")
+          PYEOF
