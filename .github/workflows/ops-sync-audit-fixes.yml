@@ -1,0 +1,70 @@
+# =============================================================================
+# Ops — Audit Fix Sync: push missing Space secrets/variables found during the
+# 2026-12-27 launch-readiness audit. One-off ops tool, same pattern as
+# ops-sync-eng-keys.yml. No secret value is printed; only masked indicators.
+# Fixes:
+#   1. NVIDIA_API_KEY            -> both Spaces (server-side LLM for chat; 503 fix)
+#   2. PE_STAMP_HMAC_KEY         -> both Spaces (certified PDF export; 500 fix)
+#   3. LLM_DEFAULT_PROVIDER=nvidia variable (chat auto-selection)
+#   4. NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b variable
+#      (policy default nvidia/nemotron-3-super-120b-a12b went EOL 2026-10-03)
+# =============================================================================
+name: Ops - Audit Fix Sync to HF Spaces
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: Install huggingface_hub
+        run: >-
+          pip install --quiet --only-binary :all: huggingface_hub==2.8.0
+
+      - name: Push audit-fix secrets and variables to both Spaces
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          PE_STAMP_HMAC_KEY: ${{ secrets.PE_STAMP_HMAC_KEY }}
+        run: |
+          python - <<'PYEOF'
+          import os
+          from huggingface_hub import HfApi
+
+          targets = [
+              ("ahmdelbaz28/AhmedETAP-Platform", os.environ["HF_TOKEN"]),
+              ("bazahmedux/AHMEDETAP", os.environ["STAGING_HF_TOKEN"]),
+          ]
+          for repo_id, token in targets:
+              if not token:
+                  raise SystemExit(f"missing HF token for {repo_id} (empty env)")
+              api = HfApi(token=token)
+              for secret_name, env_name in (
+                  ("NVIDIA_API_KEY", "NVIDIA_API_KEY"),
+                  ("PE_STAMP_HMAC_KEY", "PE_STAMP_HMAC_KEY"),
+              ):
+                  value = os.environ.get(env_name, "")
+                  if not value:
+                      raise SystemExit(f"missing credential {env_name} for {repo_id}")
+                  api.add_space_secret(repo_id=repo_id, key=secret_name, value=value)
+                  print(f"synced secret {secret_name} -> {repo_id} OK (len={len(value)}, masked)")
+              api.add_space_variable(repo_id=repo_id, key="LLM_DEFAULT_PROVIDER", value="nvidia")
+              print(f"synced variable LLM_DEFAULT_PROVIDER=nvidia -> {repo_id} OK")
+              api.add_space_variable(
+                  repo_id=repo_id,
+                  key="NVIDIA_MODEL",
+                  value="nvidia/nemotron-3.5-lightning-30b-a3b",
+              )
+              print(f"synced variable NVIDIA_MODEL -> {repo_id} OK")
+          print("ALL_SYNCED")
+          PYEOF
