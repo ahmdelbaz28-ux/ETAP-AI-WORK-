@@ -81,10 +81,7 @@ def _matches_trusted_proxy(ip_str: str, networks: tuple[Any, ...]) -> bool:
         addr = ipaddress.ip_address(ip_str)
     except ValueError:
         return False
-    for net in networks:
-        if addr.version == net.version and addr in net:
-            return True
-    return False
+    return any(addr.version == net.version and addr in net for net in networks)
 
 
 def socket_peer(request: Any) -> str:
