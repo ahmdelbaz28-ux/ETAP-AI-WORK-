@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-28T06:21:55.207553+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-28T08:21:31.052017+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1033 |
 | Python | Functions | 1072 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 462 |
-| Total | Tests | 5600 |
+| Test | Files | 468 |
+| Total | Tests | 5900 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 586 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEEE 242, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -6585,9 +6585,9 @@ Provides
 
 | Type | Count |
 |:---|---:|
+| python-module | 41 |
 | api-route | 120 |
 | ui-page | 63 |
-| python-module | 41 |
 | ui-component | 323 |
 | **TOTAL** | **547** |
 
@@ -6617,7 +6617,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6628,7 +6628,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6933,6 +6933,12 @@ Provides
 | `test_pso_opf.py` | 5 | 0 | **5** |
 | `test_quiz_l3_golden.py` | 2 | 0 | **2** |
 | `test_r15_error_classification_422.py` | 8 | 0 | **8** |
+| `test_r16_cov_api_infra.py` | 0 | 13 | **97** |
+| `test_r16_cov_core.py` | 27 | 0 | **27** |
+| `test_r16_cov_engines.py` | 0 | 13 | **46** |
+| `test_r16_cov_routes_integration.py` | 0 | 9 | **55** |
+| `test_r16_cov_stream_killswitch.py` | 16 | 0 | **16** |
+| `test_r16_sonar_coverage_small.py` | 59 | 0 | **59** |
 | `test_r2_storage.py` | 3 | 0 | **3** |
 | `test_rag_blueprint_adapter.py` | 4 | 0 | **4** |
 | `test_rag_retriever.py` | 3 | 0 | **3** |
