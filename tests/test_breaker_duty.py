@@ -155,3 +155,17 @@ class TestBreakerDutyGolden:
         peak_row = next(r for r in res["duty_table"] if r["parameter"] == "Peak Making Current (ip)")
         assert peak_row["calculated_value"] > 0
 
+
+
+def test_execute_study_refuses_missing_rx_ratio_fail_closed():
+    """P1-E (launch remediation): without an explicit R/X (or kappa) the duty
+    computation is REFUSED — the previous fabricated R/X=0.1 default would
+    corrupt the C37.010 asymmetry (peak/breaking duties)."""
+    evaluator = BreakerDutyEvaluator()
+    with pytest.raises(ValueError, match="X/R|rx_ratio|launch remediation P1-E"):
+        evaluator.execute_study({
+            "breaker_id": "mv_vcb_12kv_1250a_25ka",
+            "ik_initial_ka": 20.0,
+            "voltage_kv": 11.0,
+            # NO rx_ratio, NO kappa — must be refused
+        })

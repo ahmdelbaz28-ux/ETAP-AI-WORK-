@@ -301,7 +301,16 @@ class BreakerDutyEvaluator:
                     else:
                         rx = float(-np.log(max(1e-6, (kappa_in - 1.02) / 0.98)) / 3.0)
                 else:
-                    rx = 0.1
+                    # Launch remediation P1-E (fail-closed): C37.010 asymmetry
+                    # depends strongly on X/R at the fault point — a fabricated
+                    # R/X=0.1 default corrupts the duty result. Certification-
+                    # grade output is REFUSED without the actual system X/R.
+                    raise ValueError(
+                        "breaker_duty requires the actual system X/R at the fault point "
+                        "(pass 'rx_ratio' or 'kappa'). The previous assumed R/X=0.1 "
+                        "default was removed (launch remediation P1-E): an assumed "
+                        "asymmetry would fabricate peak/breaking duties."
+                    )
 
                 theta = np.arctan(1.0 / max(1e-6, rx))
                 z1 = complex(z_mag * np.cos(theta), z_mag * np.sin(theta))

@@ -44,6 +44,7 @@ from core_model.bus import Bus
 from core_model.generator import Generator
 from core_model.line import Line
 from core_model.load import Load
+from core_model.motor import Motor
 from core_model.specs import StudyRequest, StudyResult, SystemSpec
 from core_model.system import System
 from core_model.transformer import Transformer
@@ -827,9 +828,13 @@ class StudyExecutor:
                 from_bus=bus_map[l.from_bus_id],
                 to_bus=bus_map[l.to_bus_id],
                 z1=complex(l.r1, l.x1),
-                z0=complex(l.r0 if l.r0 is not None else l.r1, l.x0 if l.x0 is not None else l.x1),
+                # P0-C: explicit Z0 only when BOTH r0 and x0 are declared —
+                # otherwise the zero-sequence builder applies the documented
+                # conservative default (3·Z1) WITH a warning, never a silent
+                # Z0=Z1 (the previous fallback here).
+                z0=complex(l.r0, l.x0) if (l.r0 is not None and l.x0 is not None) else None,
                 yshunt1=complex(0, l.bshunt1),
-                yshunt0=complex(0, l.bshunt0 if l.bshunt0 is not None else l.bshunt1),
+                yshunt0=complex(0, l.bshunt0) if l.bshunt0 is not None else None,
             )
             system.add_line(line)
 
@@ -851,10 +856,38 @@ class StudyExecutor:
                 from_bus=bus_map[t.from_bus_id],
                 to_bus=bus_map[t.to_bus_id],
                 z1=complex(t.r1, t.x1),
+                # P0-C: explicit Z0 only when declared — the zero-sequence
+                # builder otherwise derives the path from the vector group.
+                z0=complex(t.r0, t.x0) if (t.r0 is not None and t.x0 is not None) else None,
                 tap_ratio=t.tap_ratio,
                 phase_shift=t.phase_shift_deg * 3.141592653589793 / 180.0,
+                vector_group=t.vector_group,
+                neutral_grounding=t.neutral_grounding,
             )
             system.add_transformer(xf)
+
+    @staticmethod
+    def _add_spec_motors(system: System, motors: list[Any], bus_map: dict[int, Bus], base_mva: float) -> None:
+        """Map MotorSpec entries to runtime Motor elements (IEC 60909 §3.8).
+
+        X_M = base_mva / (S_rM · (I_LR/I_rM)) — locked-rotor reactance on the
+        system base, machine voltage assumed at the bus nominal (documented
+        assumption; the voltage ratio cancels on the common base)."""
+        for m in motors or []:
+            if m.bus_id not in bus_map:
+                raise ValueError(f"Motor {m.motor_id} references unknown bus {m.bus_id}")
+            if base_mva <= 0:
+                raise ValueError(f"base_mva must be positive for motor mapping, got {base_mva}")
+            reactance_pu = base_mva / (m.rating_mva * m.locked_rotor_ratio)
+            motor = Motor(
+                motor_id=m.motor_id,
+                bus=bus_map[m.bus_id],
+                rating_mva=m.rating_mva,
+                locked_rotor_ratio=m.locked_rotor_ratio,
+                reactance_pu=reactance_pu,
+                kv=m.kv,
+            )
+            system.add_motor(motor)
 
     @staticmethod
     def _add_spec_generators(
@@ -960,6 +993,7 @@ class StudyExecutor:
         self._add_spec_lines(system, spec.lines, bus_map)
         self._add_spec_transformers(system, spec.transformers, bus_map)
         self._add_spec_generators(system, spec.generators, bus_map, spec.base_mva)
+        self._add_spec_motors(system, getattr(spec, "motors", None) or [], bus_map, spec.base_mva)
         self._add_spec_loads(system, spec.loads, bus_map, spec.base_mva)
         return system
 

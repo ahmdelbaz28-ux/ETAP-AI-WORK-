@@ -5,9 +5,10 @@ colorFrom: yellow
 colorTo: red
 sdk: docker
 pinned: false
-license: mit
+license: other
+license_name: proprietary-restricted
 app_port: 7860
-version: "2.4.1"
+version: "2.4.2"
 last_updated: "2026-10-19"
 maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ---
@@ -21,6 +22,19 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 <h1>⚡ AhmedETAP Platform</h1>
 <h3>Enterprise AI-Powered Power Systems Engineering Intelligence</h3>
 
+<details>
+<summary><strong>⚖️ Trademark Notice</strong></summary>
+
+<br/>
+
+AhmedETAP is an <strong>independent platform</strong> and is <em>not</em> affiliated with, endorsed by,
+or sponsored by Operation Technology, Inc. "ETAP" is a trademark of its respective owner and is used
+here solely for <strong>nominative referential purposes</strong> (identifying interoperability with,
+and nominative reference to, the ETAP<sup>®</sup> software itself) — not to indicate that this platform
+is an ETAP product. See the proprietary <a href="LICENSE">LICENSE</a> for terms of use.
+
+</details>
+
 <p>
   An autonomous engineering-intelligence platform that fuses <strong>27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)</strong>
   with rigorous IEC / IEEE computational engines — taking engineers from a natural-language
@@ -29,7 +43,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-2.4.1-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
+[![Version](https://img.shields.io/badge/version-2.4.2-gold?style=for-the-badge&logo=semantic-release&logoColor=white)](README.md)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
@@ -207,6 +221,19 @@ Full prompt files and agent specifications: [`AGENTS.md`](AGENTS.md) · [`agents
 | **IEC 62443 / NERC CIP** | Industrial cybersecurity | RFC 5424 SIEM syslog forwarder in `integrations/siem_syslog.py` |
 
 ---
+
+## 🔬 Engine Validation Status (honest post-remediation, 2026-12-28)
+
+> Truth over green. Full evidence: [`docs/audits/launch_remediation_evidence.md`](docs/audits/launch_remediation_evidence.md).
+
+| Engine | Status | Basis |
+|---|---|---|
+| Load flow (IEEE 9/14/30-bus + unbalanced) | **Externally validated** | Published solutions + pandapower cross-check (`scripts/run_ieee_benchmarks.py` CERTIFIED_PASS 12/12, max err 0.04%) |
+| Protection curves (IEC 60255 / IEEE C37.112) | **Externally validated** | Published table equations (R4/R5 anchors) |
+| IEC 60909 short-circuit (after P0-B/P0-C fixes) | **Partially validated** | 3-phase published anchors green; motor contribution + zero-sequence now hand-verified vs the standard's rules |
+| Harmonics (IEEE 519) / stability (IEEE 399) / cables / grids / storage | **Partially validated** | Frozen R5 anchors green; external published cross-checks limited |
+| Arc flash | **Educational only — NOT the standard** | Simplified empirical model, honestly labeled `SIMPLIFIED_EDUCATIONAL_NOT_STANDARD`; physically-inverted defect documented; true IEEE 1584-2018 model BLOCKED pending licensed coefficient tables |
+| Breaker duty (C37.010) | **Pilot / gated** | 403 policy-blocked live; requires explicit X/R (fail-closed) |
 
 ## 🚀 Quick Start
 

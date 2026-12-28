@@ -188,7 +188,15 @@ class LineSpec(_BaseSpecModel):
 
 
 class TransformerSpec(_BaseSpecModel):
-    """Transformer specification."""
+    """Transformer specification.
+
+    2026-12-28 (launch remediation P0-C): optional zero-sequence / vector-group
+    model. Backward compatible — every new field is optional and defaults to
+    None. When no vector group is given the transformer provides NO zero-sequence
+    external path (fail-closed, replacing the previous silent Z0=Z1 default);
+    callers that legitimately need a Z0 path must declare the vector group or
+    explicit r0/x0.
+    """
 
     transformer_id: int
     from_bus_id: int
@@ -200,6 +208,51 @@ class TransformerSpec(_BaseSpecModel):
         default=0.0,
         validation_alias=AliasChoices("phase_shift_deg", "phase_shift"),
     )
+    vector_group: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("vector_group", "vector"),
+        description="IEC winding group, e.g. Dyn11, YNd1, Yyn0, Yd1, ZNyn11. "
+        "Letter case-insensitive; digit index optional.",
+    )
+    neutral_grounding: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("neutral_grounding", "grounding"),
+        description="Explicit neutral grounding override for the star winding: "
+        "'solid' | 'impedance' | 'ungrounded'. Takes precedence over the vector "
+        "group's N/n suffix when provided.",
+    )
+    r0: float | None = Field(default=None, description="Explicit zero-sequence resistance (pu).")
+    x0: float | None = Field(default=None, description="Explicit zero-sequence reactance (pu).")
+
+    @field_validator("vector_group")
+    @classmethod
+    def validate_vector_group(cls, v: str | None) -> str | None:
+        """Vector group must match IEC winding-letter syntax (e.g. Dyn11, YNd1)."""
+        import re as _re
+
+        if v is None:
+            return v
+        cleaned = str(v).strip().upper()
+        if not _re.fullmatch(
+            r"(?:Y|D|Z)N?(?:Y|D|Z)N?\d{0,2}|ZN\d{0,2}", cleaned
+        ):
+            raise ValueError(
+                f"vector_group {v!r} is not a valid IEC winding group "
+                "(expected e.g. Dyn11, YNd1, Yyn0, Yd1, ZNyn11)"
+            )
+        return cleaned
+
+    @field_validator("neutral_grounding")
+    @classmethod
+    def validate_neutral_grounding(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        cleaned = str(v).strip().lower()
+        if cleaned not in ("solid", "impedance", "ungrounded"):
+            raise ValueError(
+                f"neutral_grounding must be one of solid|impedance|ungrounded, got {v!r}"
+            )
+        return cleaned
 
     @field_validator("x1")
     @classmethod
@@ -327,6 +380,57 @@ class LoadSpec(_BaseSpecModel):
         return v
 
 
+# ─── MotorSpec ───────────────────────────────────────────────────────────────
+
+
+class MotorSpec(_BaseSpecModel):
+    """Motor (or aggregated MV/LV motor group) specification — IEC 60909-0:2016 §3.8.
+
+    Motors contribute to the positive- and negative-sequence short-circuit
+    networks only (Ik″, ip, id). They have NO zero-sequence external path
+    (delta or ungrounded-star windings) — modeled accordingly in System.
+
+    The locked-rotor ratio I_LR/I_rM defaults to 5.0 — the IEC §3.8 average for
+    aggregated MV motor groups (individual machines may override with their
+    nameplate ratio). Z_M = (1/(I_LR/I_rM))·(U_rM²/S_rM); in per-unit on the
+    system base with the motor at the bus's nominal voltage: X_M = base_mva/(S_rM·ratio).
+    """
+
+    motor_id: int
+    bus_id: int
+    rating_mva: float = Field(
+        validation_alias=AliasChoices("rating_mva", "s_mva", "rated_mva", "mva"),
+        description="Aggregate machine (or group) rating S_rM in MVA.",
+    )
+    kv: float | None = Field(
+        default=None,
+        description="Rated voltage kV. Defaults to the bus nominal voltage.",
+    )
+    locked_rotor_ratio: float = Field(
+        default=5.0,
+        validation_alias=AliasChoices("locked_rotor_ratio", "i_lr_over_i_r", "ilr_ratio"),
+        description="I_LR/I_rM locked-rotor ratio (IEC §3.8; MV group average 5.0).",
+    )
+
+    @field_validator("rating_mva")
+    @classmethod
+    def validate_rating(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError(f"rating_mva must be positive, got {v}")
+        if v > 1e5:
+            raise ValueError(f"rating_mva is unreasonably large ({v}), max 1e5 MVA")
+        return v
+
+    @field_validator("locked_rotor_ratio")
+    @classmethod
+    def validate_locked_rotor(cls, v: float) -> float:
+        if not (1.0 <= v <= 10.0):
+            raise ValueError(
+                f"locked_rotor_ratio must be within [1, 10] (IEC §3.8 machine range), got {v}"
+            )
+        return v
+
+
 # ─── SystemSpec ──────────────────────────────────────────────────────────────
 
 
@@ -345,6 +449,10 @@ class SystemSpec(_BaseSpecModel):
     transformers: list[TransformerSpec] = Field(default_factory=list)
     generators: list[GeneratorSpec] = Field(default_factory=list)
     loads: list[LoadSpec] = Field(default_factory=list)
+    motors: list[MotorSpec] = Field(
+        default_factory=list,
+        description="Motor / aggregated motor-group elements (IEC 60909 §3.8 short-circuit contribution).",
+    )
 
     @field_validator("buses")
     @classmethod
@@ -391,6 +499,9 @@ class SystemSpec(_BaseSpecModel):
         for ld in self.loads:
             if ld.bus_id not in known_bus_ids:
                 raise ValueError(f"Load {ld.load_id} references unknown bus {ld.bus_id}")
+        for m in self.motors:
+            if m.bus_id not in known_bus_ids:
+                raise ValueError(f"Motor {m.motor_id} references unknown bus {m.bus_id}")
 
     @model_validator(mode="after")
     def _assign_missing_generator_ids(self) -> SystemSpec:
