@@ -1372,6 +1372,59 @@ class EarthGridAgent(BaseAgent):
                     execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
+            # Fail-closed physical-range validation for explicitly provided
+            # safety parameters (benchmark RB8 / S16, 2026-12-28): a request
+            # that carries a non-physical safety value (negative fault
+            # duration, zero body weight, negative surface resistivity …)
+            # must be rejected with a structured INSUFFICIENT_ENGINEERING_INPUT
+            # error — never silently swallowed into a success result whose
+            # safety criteria are quietly NOT_EVALUATED. IEEE 80 life-safety
+            # inputs that are present but invalid are a client-caused request
+            # problem, not a platform defect.
+            _SAFETY_PARAM_ALIAS_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+                ("rho_surface", ("rho_surface", "surface_resistivity", "surface_resistivity_ohm_m", "rho_s")),
+                ("hs_surface_m", ("hs_surface_m", "surface_layer_thickness", "surface_layer_thickness_m", "hs")),
+                ("fault_duration_s", ("fault_duration_s", "fault_duration", "shock_duration_s", "ts")),
+                ("body_weight_kg", ("body_weight_kg", "body_weight")),
+            )
+            invalid_safety_params: list[str] = []
+            for _canonical_safety_name, _safety_aliases in _SAFETY_PARAM_ALIAS_GROUPS:
+                _present_key = next((k for k in _safety_aliases if p.get(k) is not None), None)
+                if _present_key is None:
+                    continue
+                _raw_v = p[_present_key]
+                if isinstance(_raw_v, bool):
+                    invalid_safety_params.append(f"{_present_key} (boolean forbidden as engineering operand)")
+                    continue
+                try:
+                    _fv = float(_raw_v)
+                except (TypeError, ValueError):
+                    invalid_safety_params.append(f"{_present_key} (not a finite number)")
+                    continue
+                if not np.isfinite(_fv) or _fv <= 0:
+                    invalid_safety_params.append(f"{_present_key} (must be finite and > 0, got {_raw_v!r})")
+            if invalid_safety_params:
+                self.status = AgentStatus.FAILED
+                err_msg = (
+                    "INSUFFICIENT_ENGINEERING_INPUT: non-physical safety parameter(s) rejected — "
+                    + "; ".join(invalid_safety_params)
+                    + ". Safety-critical IEEE 80 inputs must be finite and strictly positive; "
+                    "silently ignoring them would fake a success whose safety criteria were never evaluated."
+                )
+                self.log_execution(err_msg, level="ERROR")
+                return AgentResult(
+                    agent_name=self.agent_name,
+                    study_type=StudyType.SHORT_CIRCUIT,
+                    status=AgentStatus.FAILED,
+                    data={
+                        "error_code": "INSUFFICIENT_ENGINEERING_INPUT",
+                        "invalid_parameters": invalid_safety_params,
+                        "message": err_msg,
+                    },
+                    validation_errors=[err_msg],
+                    execution_time=(datetime.now(UTC) - start_time).total_seconds(),
+                )
+
             # Explicit safety criteria extraction — zero hidden defaults
             def _extract_safety_param(keys: list[str]) -> float | None:
                 for k in keys:

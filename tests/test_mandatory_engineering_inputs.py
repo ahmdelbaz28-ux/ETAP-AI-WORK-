@@ -273,6 +273,84 @@ async def test_earth_grid_valid_execution():
     assert "grid_design" in result.data
 
 
+@pytest.mark.asyncio
+async def test_earth_grid_rejects_negative_surface_resistivity():
+    """Negative test (RB8/S16, 2026-12-28): explicit non-physical rho_surface must be
+    rejected with a structured INSUFFICIENT_ENGINEERING_INPUT error — never silently
+    swallowed into a success whose safety criteria are quietly NOT_EVALUATED."""
+    agent = EarthGridAgent()
+    task = EngineeringTask(
+        task_id="earth_neg_rhos_03",
+        description="Earth grid negative surface resistivity",
+        study_types=[StudyType.SHORT_CIRCUIT],
+        parameters={
+            "analysis_type": "safety_verification",
+            "rho_soil": 100.0,
+            "Ig_max": 5000.0,
+            "rho_surface": -50.0,
+            "hs_surface_m": 0.1,
+            "fault_duration_s": 0.5,
+            "body_weight_kg": 50.0,
+        },
+    )
+    result = await agent.execute(task)
+    assert result.status == AgentStatus.FAILED
+    assert result.data.get("error_code") == "INSUFFICIENT_ENGINEERING_INPUT"
+    assert "rho_surface" in result.data.get("message", "")
+    assert any("rho_surface" in s for s in result.data.get("invalid_parameters", []))
+
+
+@pytest.mark.asyncio
+async def test_earth_grid_rejects_negative_fault_duration():
+    """Negative test (RB8/S16, 2026-12-28): negative fault_duration_s must be rejected —
+    a negative shock duration is non-physical and silently skipping the safety
+    evaluation would fake a success."""
+    agent = EarthGridAgent()
+    task = EngineeringTask(
+        task_id="earth_neg_ts_04",
+        description="Earth grid negative fault duration",
+        study_types=[StudyType.SHORT_CIRCUIT],
+        parameters={
+            "analysis_type": "safety_verification",
+            "rho_soil": 100.0,
+            "Ig_max": 5000.0,
+            "rho_surface": 3000.0,
+            "hs_surface_m": 0.1,
+            "fault_duration_s": -0.5,
+            "body_weight_kg": 50.0,
+        },
+    )
+    result = await agent.execute(task)
+    assert result.status == AgentStatus.FAILED
+    assert result.data.get("error_code") == "INSUFFICIENT_ENGINEERING_INPUT"
+    assert "fault_duration_s" in result.data.get("message", "")
+
+
+@pytest.mark.asyncio
+async def test_earth_grid_rejects_zero_body_weight():
+    """Negative test (RB8/S16, 2026-12-28): zero body_weight_kg must be rejected —
+    zero body weight is non-physical for IEEE 80 allowable-voltage computation."""
+    agent = EarthGridAgent()
+    task = EngineeringTask(
+        task_id="earth_zero_weight_05",
+        description="Earth grid zero body weight",
+        study_types=[StudyType.SHORT_CIRCUIT],
+        parameters={
+            "analysis_type": "safety_verification",
+            "rho_soil": 100.0,
+            "Ig_max": 5000.0,
+            "rho_surface": 3000.0,
+            "hs_surface_m": 0.1,
+            "fault_duration_s": 0.5,
+            "body_weight_kg": 0.0,
+        },
+    )
+    result = await agent.execute(task)
+    assert result.status == AgentStatus.FAILED
+    assert result.data.get("error_code") == "INSUFFICIENT_ENGINEERING_INPUT"
+    assert "body_weight" in result.data.get("message", "")
+
+
 # ===========================================================================
 # 5. MotorStartingAgent
 # ===========================================================================
