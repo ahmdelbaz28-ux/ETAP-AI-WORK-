@@ -105,6 +105,16 @@ jobs:
           pnpm --prefix ui exec vitest run --coverage --coverage.reporter=lcov
           python3 -c 'from pathlib import Path; p = Path("ui/coverage/lcov.info"); lines = p.read_text(encoding="utf-8").splitlines(); p.write_text("\n".join(("SF:ui/" + ln[3:].replace("\\", "/").lstrip("./")) if ln.startswith("SF:") and not ln.startswith("SF:ui/") else ln for ln in lines) + "\n", encoding="utf-8")'
 
+      # Launch-audit R16: the engineering service (src/*.ts) is part of the
+      # Sonar measured sources but previously had NO coverage report at all,
+      # so every new line in it counted as uncovered and dragged the
+      # new_coverage Quality Gate down. These root-level vitest suites
+      # exercise src/ in-process and are deterministic (no live services).
+      - name: Run Engineering Service Vitest coverage (src/)
+        if: steps.verify-token.outputs.ci_mode == 'true'
+        run: |
+          pnpm exec vitest run tests/index.test.ts tests/bundle-size-negative.test.ts tests/secure-execution.test.ts tests/test-token-cache-tracking.test.ts --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
+
       - name: Set up Python
         if: steps.verify-token.outputs.ci_mode == 'true'
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
@@ -204,6 +214,14 @@ jobs:
             tests/test_run_study_registry.py \
             tests/test_coordination_deep.py \
             tests/test_digital_twin_coverage.py \
+            tests/test_opf_missing_costs_honest_422.py \
+            tests/test_ui_static_assets_public_abac.py \
+            tests/test_r16_cov_core.py \
+            tests/test_r16_cov_stream_killswitch.py \
+            tests/test_r16_sonar_coverage_small.py \
+            tests/test_r16_cov_api_infra.py \
+            tests/test_r16_cov_engines.py \
+            tests/test_r16_cov_routes_integration.py \
             tests/test_engine_deep.py \
             tests/test_fault_analysis_deep.py \
             tests/test_gis_validation.py \
@@ -309,7 +327,7 @@ jobs:
             -Dsonar.organization=ahmdelbaz28-ux
             -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
-            -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info
+            -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info,coverage/lcov.info
             -Dsonar.tests=tests,ui/tests,scada_protocols/tests
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
             -Dsonar.coverage.exclusions=**/tests/**,**/__tests__/**,**/*.test.*,**/*_test.*,**/testsprite_tests/**,**/acp_runtime/acp_tests/**,**/scripts/dev/**,**/docs/demos/**,**/*.css,**/*.spec.*
