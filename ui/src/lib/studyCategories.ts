@@ -91,6 +91,16 @@ export const studyCategories: StudyCategory[] = [
     description: "IEC 60255 relay curve coordination and selectivity analysis.",
     standard: "IEC 60255",
     params: [
+      // Launch-audit R16 (user-journey finding): the execution orchestrator
+      // fail-closes protection_coordination without the two relay references
+      // (required_params=("upstream_relay_id", "downstream_relay_id")) — the
+      // form previously sent only TMS/pickup tuning values, so every submit
+      // returned 422 SCHEMA_VALIDATION_FAILED. Relay IDs must reference relay
+      // elements in the selected network model (the IEEE 9-bus benchmark has
+      // none, so benchmark demo mode legitimately requires a real model with
+      // relays for this study). No fabricated defaults — fail-closed.
+      { name: "upstream_relay_id", type: "text", default: "", label: "Upstream Relay ID (from model) — Required" },
+      { name: "downstream_relay_id", type: "text", default: "", label: "Downstream Relay ID (from model) — Required" },
       { name: "upstream_relay_tms", type: "number", default: 0.1, label: "Upstream TMS" },
       { name: "downstream_relay_tms", type: "number", default: 0.2, label: "Downstream TMS" },
       { name: "pickup_current", type: "number", default: 1.0, label: "Pickup Current (pu)" }, // NOSONAR — S7748: number literal trailing zero; cosmetic

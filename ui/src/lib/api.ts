@@ -402,6 +402,23 @@ function buildStudyRequestPayload(
     ...parameters
   } = params;
 
+  if (studyType === "short_circuit" || studyType === "fault") {
+    // Launch-audit R16 (live user-journey finding): the Studies UI labelled
+    // the faulted node "fault_bus" while the execution orchestrator fail-
+    // closes short-circuit without `bus_id` (required_params=("bus_id",);
+    // "fault_buses" list also accepted). Every UI submit returned 422
+    // SCHEMA_VALIDATION_FAILED: Missing mandatory parameters: ['bus_id'].
+    // Alias normalization only — NO fabricated defaults.
+    if (parameters.fault_bus !== undefined && parameters.bus_id === undefined) {
+      parameters.bus_id = parameters.fault_bus;
+    }
+    if (parameters.bus_id === undefined && parameters.fault_buses === undefined) {
+      throw new Error(
+        "Missing mandatory Short Circuit parameter: bus_id (the faulted bus number in the network model).",
+      );
+    }
+  }
+
   if (studyType === "arc_flash") {
     // Parameter alias normalization only - NO fabricated defaults
     if (parameters.bolted_fault_ka !== undefined && parameters.bolted_fault_current_ka === undefined) {
