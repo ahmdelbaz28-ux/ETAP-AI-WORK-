@@ -3034,7 +3034,7 @@ async def list_users(
         .offset(pagination.offset)
         .limit(pagination.page_size)
     )
-    if user.tenant_id:
+    if user.tenant_id and getattr(user, "role", "") != "admin":
         count_stmt = count_stmt.where(User.tenant_id == user.tenant_id)
         query_stmt = query_stmt.where(User.tenant_id == user.tenant_id)
 
@@ -3089,7 +3089,11 @@ async def delete_user(
         )
 
     query = select(User).where(User.id == user_id)
-    if user.tenant_id:
+    # Launch remediation P1-J follow-up: platform ADMINISTRATORS manage users
+    # across tenants (standard RBAC admin plane) — required because public
+    # signups now receive dedicated per-user tenants. Non-admin roles keep
+    # strict tenant scoping (ABAC default-deny unchanged for them).
+    if user.tenant_id and getattr(user, "role", "") != "admin":
         query = query.where(User.tenant_id == user.tenant_id)
     result = await db.execute(query)
     target = result.scalar_one_or_none()
@@ -3130,7 +3134,7 @@ async def list_pending_users(
         .offset(pagination.offset)
         .limit(pagination.page_size)
     )
-    if user.tenant_id:
+    if user.tenant_id and getattr(user, "role", "") != "admin":
         count_stmt = count_stmt.where(User.tenant_id == user.tenant_id)
         query_stmt = query_stmt.where(User.tenant_id == user.tenant_id)
 
@@ -3190,7 +3194,11 @@ async def review_user_registration(
         )
 
     query = select(User).where(User.id == user_id)
-    if user.tenant_id:
+    # Launch remediation P1-J follow-up: platform ADMINISTRATORS manage users
+    # across tenants (standard RBAC admin plane) — required because public
+    # signups now receive dedicated per-user tenants. Non-admin roles keep
+    # strict tenant scoping (ABAC default-deny unchanged for them).
+    if user.tenant_id and getattr(user, "role", "") != "admin":
         query = query.where(User.tenant_id == user.tenant_id)
     result = await db.execute(query)
     target = result.scalar_one_or_none()

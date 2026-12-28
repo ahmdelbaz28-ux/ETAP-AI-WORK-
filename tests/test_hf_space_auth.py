@@ -78,6 +78,11 @@ def hf_client(monkeypatch):
     monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
     monkeypatch.delenv("AUTH_DISABLED", raising=False)
     monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-hf-secret-key-12345")
+    # P1-I (launch remediation): the shared service key is TENANT-BOUND in
+    # STRICT mode (default) — the fixture binds it so valid-key requests
+    # resolve to the configured tenant instead of the 503 misconfiguration
+    # guard. (The unbound-503 contract has its own test below.)
+    monkeypatch.setenv("SERVICE_KEY_TENANT_ID", "tenant_hf_test_service")
     from fastapi.testclient import TestClient
 
     return TestClient(_HF_APP)
@@ -234,3 +239,45 @@ class TestJWTAuth:
             headers={"Authorization": "Bearer completely-invalid-token"},
         )
         assert resp.status_code == 401, f"Invalid JWT should get 401, got {resp.status_code}"
+
+
+class TestServiceKeyTenantBinding:
+    """P1-I (launch remediation): the shared key is tenant-bound (STRICT default)."""
+
+    def test_unbound_shared_key_refused_503(self, monkeypatch):
+        """STRICT default: a matched shared key without SERVICE_KEY_TENANT_ID
+        is refused 503 — misconfiguration is loud, never silently privileged."""
+        client = self._client_without_binding(monkeypatch)
+        resp = client.get(
+            "/api/v1/studies/run",
+            headers={"X-API-Key": "test-hf-secret-key-12345"},
+        )
+        assert resp.status_code == 503, f"expected 503 unbound-key guard, got {resp.status_code}"
+        assert "SERVICE_KEY_TENANT_ID" in resp.text
+
+    def test_legacy_mode_preserves_old_contract(self, monkeypatch):
+        """LEGACY_SHARED_KEY_MODE=true restores the pre-remediation contract."""
+        client = self._client_without_binding(monkeypatch, legacy=True)
+        resp = client.get(
+            "/api/v1/studies/run",
+            headers={"X-API-Key": "test-hf-secret-key-12345"},
+        )
+        assert resp.status_code != 503, "legacy mode must not hit the binding guard"
+
+    @staticmethod
+    def _client_without_binding(monkeypatch, legacy: bool = False):
+        import api.dependencies as _deps
+
+        monkeypatch.setattr(_deps, "JWT_SECRET_KEY", "test-jwt-secret-key-minimum-32-characters-long")
+        monkeypatch.setenv("JWT_SECRET_KEY", "test-jwt-secret-key-minimum-32-characters-long")
+        monkeypatch.delenv("ENGINEERING_SERVICE_AUTH_DISABLED", raising=False)
+        monkeypatch.delenv("AUTH_DISABLED", raising=False)
+        monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-hf-secret-key-12345")
+        monkeypatch.delenv("SERVICE_KEY_TENANT_ID", raising=False)
+        if legacy:
+            monkeypatch.setenv("LEGACY_SHARED_KEY_MODE", "true")
+        else:
+            monkeypatch.delenv("LEGACY_SHARED_KEY_MODE", raising=False)
+        from fastapi.testclient import TestClient
+
+        return TestClient(_HF_APP)
