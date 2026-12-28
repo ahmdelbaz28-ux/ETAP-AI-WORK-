@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-28T10:21:02.646259+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-28T12:40:54.398274+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -15,7 +15,7 @@
 | Python | Functions | 1072 |
 | UI | Files (TSX/TS) | 260 |
 | Test | Files | 470 |
-| Total | Tests | 5916 |
+| Total | Tests | 5919 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 586 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -882,7 +882,7 @@ t
 - **Class** `DigitalTwinAgent` (line 37)
   - Methods: `compute_model_deviation_index()`, `compute_data_quality_index()`, `compute_predictive_confidence()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/earth_grid_agent.py` _65.2 KB_
+#### 📄 `agents/earth_grid_agent.py` _68.3 KB_
 > AhmedETAP - Earth Grid Design Agent
 =======================================================
 Substation ground grid design and safety verification per 
@@ -6586,8 +6586,8 @@ Provides
 | Type | Count |
 |:---|---:|
 | api-route | 120 |
-| python-module | 41 |
 | ui-page | 63 |
+| python-module | 41 |
 | ui-component | 323 |
 | **TOTAL** | **547** |
 
@@ -6600,10 +6600,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6617,7 +6617,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6628,7 +6628,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6863,7 +6863,7 @@ Provides
 | `test_m6_integration_acceptance.py` | 0 | 8 | **24** |
 | `test_main_release_blockers_regression.py` | 7 | 0 | **7** |
 | `test_maker_checker_postgresql.py` | 6 | 0 | **6** |
-| `test_mandatory_engineering_inputs.py` | 17 | 0 | **17** |
+| `test_mandatory_engineering_inputs.py` | 20 | 0 | **20** |
 | `test_mcp_config.py` | 1 | 0 | **1** |
 | `test_memory_service.py` | 0 | 5 | **27** |
 | `test_mfa.py` | 1 | 0 | **1** |
@@ -7237,11 +7237,11 @@ Provides
 | `scripts/quickstart.sh` | sh | 3.5 KB | !/bin/bash |
 | `scripts/r5_freeze_references.py` | py | 44.3 KB | R5 Wing B — independent Tier-1 reference computation and cas |
 | `scripts/r5_live_public_probe.py` | py | 5.2 KB | R5 live public probe + Wing E static hygiene (no credentials |
-| `scripts/r5_wing_b_engine_suite.py` | py | 48.5 KB | R5 Wing B — engine-level deterministic measurement suite (fr |
+| `scripts/r5_wing_b_engine_suite.py` | py | 49.0 KB | R5 Wing B — engine-level deterministic measurement suite (fr |
 | `scripts/r61_auth_endpoints_check.py` | py | 0.9 KB | Check auth-required endpoints with the service key (Postman  |
 | `scripts/r61_cs_direction_suite.py` | py | 50.8 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
 | `scripts/r61_repro_ts.py` | py | 1.6 KB | Local reproduction of the live transient_stability 500 (Post |
-| `scripts/r6_remediation_suite.py` | py | 50.8 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
+| `scripts/r6_remediation_suite.py` | py | 51.4 KB | R6 remediation suite — re-run of the frozen R5 Wing B cases  |
 | `scripts/record_staging_live_verification.py` | py | 11.0 KB | scripts/record_staging_live_verification.py — Automated Gene |
 | `scripts/record_targeted_verification_results.py` | py | 8.5 KB | scripts/record_targeted_verification_results.py |
 | `scripts/refresh_postgresql_persistence_evidence.py` | py | 5.9 KB | scripts/refresh_postgresql_persistence_evidence.py — Refresh |
