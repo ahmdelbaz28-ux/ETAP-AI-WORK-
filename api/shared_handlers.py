@@ -61,7 +61,39 @@ VERSION = _load_version()
 # NOTE: AGENT_COUNT is computed from len(AGENTS) at the bottom of the AGENTS list
 # (see "AGENT_COUNT = len(AGENTS)" below). Do NOT hardcode it here — the previous
 # hardcoded value of 23 drifted out of sync with the actual list length.
-ETAP_MANUAL_COUNT: int = 35
+
+def _compute_etap_guide_counts() -> tuple[int, int]:
+    """(manuals_loaded, guide_chunks_loaded) computed from ACTUAL files (2.2).
+
+    Launch remediation 2.2: ETAP_MANUAL_COUNT was hardcoded =35 while /health
+    never verified files. Ground truth: etap_user_guide/extraction_summary.json
+    records 37 PDFs discovered / 35 successfully extracted / 2,515 pages — the
+    corpus itself (chunks/index) is deploy-dependent and may be absent, in
+    which case chunks_loaded reports 0 HONESTLY (with the visible fallback in
+    the expert agent instead of implying the guide was consulted)."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    guide_dir = _Path(__file__).resolve().parent.parent / "etap_user_guide"
+    manuals = 0
+    chunks = 0
+    try:
+        summary = _json.loads((guide_dir / "extraction_summary.json").read_text(encoding="utf-8"))
+        manuals = int(summary.get("successful", 0) or 0)
+    except Exception:
+        manuals = 0
+    try:
+        master_index = _json.loads((guide_dir / "index" / "master_index.json").read_text(encoding="utf-8"))
+        docs = master_index.get("documents") or []
+        chunks = sum(len(d.get("chunks") or []) for d in docs if isinstance(d, dict))
+    except Exception:
+        chunks = 0
+    return manuals, chunks
+
+
+_ETAP_MANUALS, _ETAP_GUIDE_CHUNKS = _compute_etap_guide_counts()
+ETAP_MANUAL_COUNT: int = _ETAP_MANUALS
+ETAP_GUIDE_CHUNKS_LOADED: int = _ETAP_GUIDE_CHUNKS
 ZENON_GUIDE_COUNT: int = 4
 
 # Engineering standards supported by the platform — single source of truth.
@@ -704,6 +736,7 @@ def build_health_response(platform: str = "huggingface-spaces") -> dict[str, Any
         "platform": platform,
         "agents": AGENT_COUNT,
         "etap_manuals": ETAP_MANUAL_COUNT,
+        "etap_guide_chunks_loaded": ETAP_GUIDE_CHUNKS_LOADED,
         "zenon_guides": ZENON_GUIDE_COUNT,
     }
 
