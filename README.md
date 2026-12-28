@@ -5,7 +5,8 @@ colorFrom: yellow
 colorTo: red
 sdk: docker
 pinned: false
-license: mit
+license: other
+license_name: proprietary-restricted
 app_port: 7860
 version: "2.4.1"
 last_updated: "2026-10-19"
@@ -20,6 +21,19 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 <h1>⚡ AhmedETAP Platform</h1>
 <h3>Enterprise AI-Powered Power Systems Engineering Intelligence</h3>
+
+<details>
+<summary><strong>⚖️ Trademark Notice</strong></summary>
+
+<br/>
+
+AhmedETAP is an <strong>independent platform</strong> and is <em>not</em> affiliated with, endorsed by,
+or sponsored by Operation Technology, Inc. "ETAP" is a trademark of its respective owner and is used
+here solely for <strong>nominative referential purposes</strong> (identifying interoperability with,
+and nominative reference to, the ETAP<sup>®</sup> software itself) — not to indicate that this platform
+is an ETAP product. See the proprietary <a href="LICENSE">LICENSE</a> for terms of use.
+
+</details>
 
 <p>
   An autonomous engineering-intelligence platform that fuses <strong>27 canonical specialist agents (31 registered keys incl. 4 backward-compat aliases; 25 in the public AGENTS catalog)</strong>
