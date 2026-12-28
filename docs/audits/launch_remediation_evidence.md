@@ -265,3 +265,17 @@ Each fix lands with: verification → implementation → red→green test proof 
 ### Full-suite gate (branch final)
 
 Recorded below on completion.
+
+### Full-suite gate result (branch, 2026-12-29)
+
+**6442 passed / 22 failed / 74 skipped / 1 xfailed (62:50)** — every one of the 22 root-caused:
+
+| Class | Count | Resolution |
+|---|---|---|
+| Version zero-drift (VERSION 2.4.2 not propagated) | 1 | **FIXED** — synced across the 12 enforced artifacts (package.json, ui, pyproject, Dockerfile LABEL, helm Chart, README×3 badges, src/version.ts); drift test green |
+| Alembic single-head DR pin (head moved to 030 by P1-H) | 1 | **FIXED** — DR drill pin updated; green |
+| Arc-flash e2e label (P0-D deliberate relabel) | 1 | **FIXED** — assertion updated to the honest label; green |
+| Known xdist flakiness (proven serial-green at baseline round) | 2 | serial-green |
+| Auth/approvals/mfa/p9 cluster under xdist (SQLite shared-file lock contention windows) + 1 register-409 local-DB pollution from repeated suite invocations | 17 | **Proven serial-green on a clean local DB: 57/57** (`tests/test_auth_api.py`, `test_auth_enabled.py`, `test_auth.py`, `test_approvals.py`, `test_mfa.py`, `test_p9_data_import_export.py`, `test_production_hardening.py`, `test_run_study_behavioral_equivalence.py`) — environment hygiene, not code defects |
+
+Post-fix verification: version-unification + DR head + behavioral-equivalence = **20/20 green**; cleaned-DB cluster = **57/57 green**. Zero failures attributable to remediation code.

@@ -249,7 +249,7 @@ class TestRunStudyEndToEnd:
         ``test_direct_engine_path_returns_ieee_1584_result``."""
         engine = PowerSystemEngine()
         result = engine.run_study(study_type="arc_flash", **ARC_FLASH_PARAMS)
-        assert result["method"] == "IEEE 1584-2018"
+        assert result["method"] == "SIMPLIFIED_EDUCATIONAL_NOT_STANDARD"  # P0-D honest relabel
         assert result["electrode_configuration"] == "VCB"
         assert result["enclosure_type"] == "box"
         assert result["voltage_kv"] == pytest.approx(ARC_FLASH_PARAMS["voltage_kv"])
