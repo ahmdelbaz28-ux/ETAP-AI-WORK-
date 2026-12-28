@@ -219,3 +219,22 @@
 | ملاحظة نشر | — | التدريج الحي (`ea5f7973`) يعطي 500 لهذا المسبار لأنه مبني قبل خريطة `insufficient_engineering_input`→422 (2026-12-27)؛ الكود المجمد HEAD يرفضه منظماً — **إعادة نشر التدريج على أحدث main تُغلق الثغرة حياً** |
 | `tests/test_g11_citation_barrier.py` | معدَّل | **إصلاح إيجابي-كاذب G11** (مكتشف بجولة CALB-2): اختبارات vitest تحت `ui/src/__tests__/` تحمل تأكيدات-سالبة مشروعة (`not.toContain("IEEE 3002.7")`) — ليست أسطح اقتباس حية (مستثناة من البناء)؛ استُثنيت بنمط `FROZEN_PROTOCOL_TOOLS` الموثق مع بقاء محتوى helpTopics الحقيقي تحت الحاجز؛ اختبار الحاجز أصبح أخضر (كان أحمر صامتاً على HEAD) |
 | إلحاق تصحيح G11 | — | القاعدة Rule A كانت أيضاً حمراء على HEAD بملف `tests/test_r16_sonar_coverage_small.py` (7 تكرارات كلها تأكيدات-سالبة للتقاعد + مغذياتها العدائية، محجوبة خلف تأكيد live-zone الأول) — أُضيف استثناء ملف-محدد موثق `NEGATIVE_ASSERTION_TEST_FILES` بلا أي استثناء شاملاً لـtests/ حفاظاً على قوة الحاجز؛ النتيجة: pytest PASS + verdict PASS |
+
+## CALB-2 — جولة الإصلاح الثانية (جناح الاختبارات الكامل) — 2026-12-28 (إلحاق)
+
+جولة مطابقة كاملة لأمر nightly-regression الرسمي (بدون load/stress/chaos وبلا external/database_required): **6417 PASS / 11 FAIL / 88 SKIP في 63:06**. العزل السببي على worktree أساسي (`124fe19a2`) أثبت أن الـ11 كلها سابقة-الوجود لا ناتجة عن إصلاحات CALB-2 (9 تُعيد إنتاج فشلها على الأساس؛ 2 هشاشة xdist — خضراء تسلسلياً). تشخيص جميعها: **سلوك المنتج صحيح ومقصود والاختبارات متقادمة عنه** — شُخصت وفق الجذر (مهارة systematic-debugging) وشُفيت:
+
+| الأصل | التصنيف | الإصلاح |
+|---|---|---|
+| `tests/cad_bim/test_canonical_execution.py` (2) | اختبار متقادم ضد تحصين أمني مقصود: اعتماد-الجلسة التلقائي أصبح مربوطاً بـ(tenant,user,session) — مفتاح جلسة مفرد لا يمنح اعتماداً أبداً (فشل-مغلق) | ربط الثلاثي بنمط `test_agent_executor.py` الناجح |
+| `tests/test_bus_loads.py` (2) | مخطط النتائج الكانوني قطبي (`vm_pu/va_degree`) + رسالة رفض الحمل-المزدوج صارت دقيقة (f77fd1c9b) | تحويل قطبي→مركّب + تأكيد الرسالة الحالية |
+| `tests/test_quiz_l3_golden.py` | نفس المخطط القطبي + الزوايا نسبية للقضيب المرجعي (P1 2026-12-24 في engine/engine.py) — النظام له مرجعيان (5 عند 10°، 6 عند −22°) | استعادة الإطار المطلق (+10°) قبل مقارنة Norton؛ المقادير كانت مطابقة 1e-6 أصلاً |
+| `tests/test_license_compliance.py` | الرخصة حُوّلت عمداً MIT→ملكية مقيّدة ثنائية اللغة (R6 6a58600c7) | تثبيت الشروط القانونية الحالية |
+| `tests/test_docs_policy_unified.py` | الافتراضي على staging أصبح فشل-مغلقاً (تدقيق Cloudflare 2026-12: كان Swagger مكشوفاً) | تثبيت الافتراضي المغلق + مسار opt-in |
+| `tests/test_fix27_alembic_startup_gate.py` | head الترحيلات صار `029_add_tokens_revoked_at_to_users` (ابن وحيد لـ028، من إصلاح تدقيق Cloudflare 42d16fa65) | تحديث التثبيت إلى 029 |
+| `tests/test_r16_cov_routes_integration.py::TestAiMlRoutes::train` | اعتماد بيئي: scikit-learn من requirements-ml (يدخل عبر requirements-dev في nightly الرسمي) | تثبيت البيئة — لا تغيير كود |
+
+| الأصل | SHA-256 (أول 16) | ملاحظة |
+|---|---|---|
+| commit `84ecd7a43` | — | التزام إصلاح الاختبارات الستة المذكورة؛ lint نظيف؛ ملفات الاختبارات الثمانية 122/122 |
+| محاولة النشر الحي | — | **محجوب بنافذة 429 من HF hub** (22+ محاولة عبر git وHTTP API، بحسابَي النشر معاً، غير-مصادق ومصادق) — النمط الموثق في R6؛ نطاقا التشغيل الحي (staging/prod) صحيحان طوال الفترة؛ الحمولة جاهزة (DEPLOY_SHA=84ecd7a43) والأمر المطلوب: `HF_TOKEN=<staging> python3 scripts/deploy_to_hf_space.py --staging` ثم `HF_TOKEN=<prod> python3 scripts/deploy_to_hf_space.py` ثم `python3 benchmark_v2/scripts/post_deploy_verify.py` |
