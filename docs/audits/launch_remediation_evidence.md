@@ -226,3 +226,42 @@ add a per-tenant LLM spend counter checked BEFORE LLM calls. No rewrite of the e
 11. P2 ops truth (runbook, README status, CHANGELOG/VERSION, zod investigation).
 
 Each fix lands with: verification → implementation → red→green test proof → evidence appended here.
+
+---
+
+## FIX LOG (implemented on fix/launch-remediation, 2026-12-28)
+
+| Item | Status | Commit | Test proof |
+|---|---|---|---|
+| P0-A K_G | **CLAIM-REJECTED** (no code change) + regression guard via existing published anchors | `d11d0cb70` (evidence) | Triple-source verification above; 47/47 short-circuit set green |
+| P0-B motor contribution | **VERIFIED-FIXED** | `12772c39c` | `tests/test_fault_motor_contribution.py` (5 tests, hand arithmetic: 3φ ratio exactly 1.10; SLG = 363/31 = 11.709677 pu via Z2 only; zero-seq network check) |
+| P0-C zero-sequence network | **VERIFIED-FIXED** | `12772c39c` | `tests/test_zero_sequence_network.py` (8 tests, hand arithmetic: Dyn11 SLG = 3·1.1/1.15 = 2.869565 pu ≠ 3φ 2.444444 pu; explicit Z0 → 2.75 pu exact; Yd1/ungrounded SLG < 1e-6 kA; zero-impedance → clear rejection; line Z0 default 3·Z1 + warning) |
+| P0-D arc flash | **VERIFIED-FIXED (FALLBACK path)** — full 2018 model **BLOCKED** pending licensed coefficients | `281e5d83a` | `tests/test_arc_flash_monotonicity_property.py` — arc-current monotonicity LIVE-asserted (all 5 configs, 1–80 kA); incident-energy monotonicity = strict-xfail TRIPWIRE documenting the reproduced inversion; honest label asserted |
+| P1-E breaker duty X/R | **VERIFIED-FIXED** | `cc13786b7` | `test_execute_study_refuses_missing_rx_ratio_fail_closed` (refusal contract); 11/11 suite green |
+| P1-F chat assertions | **VERIFIED-FIXED** | `015b29678` | 2 new contract tests (empty params ≠ passed; critical failure → UNVALIDATED + parameters stripped); chat-stream regression 14/14 |
+| P1-H FORCE RLS | **VERIFIED-FIXED** (code-only migration; operator applies) | `419b5c359` | `tests/test_rls_force_migration.py` (table-set parity with 008; FORCE + fail-loud assertions; head pin 030) |
+| P1-I shared key tenant-binding | **CONFIRMED — implementation pending next session** (backward-compat env-flag design requires its own careful test round; not rushed) | — | Claim verified in evidence table |
+| P1-J default-tenant co-mingling | **CONFIRMED — implementation pending next session** (touches registration + service-key identity + quarantine migration; must ship together with P1-I) | — | Claim verified in evidence table |
+| P1-K Redis chat limiter + spend cap | **PARTIALLY CONFIRMED** (chat limiter in-memory CONFIRMED; "slowapi without Redis" REFUTED — api/rate_limit.py already supports Redis) — implementation pending next session | — | Evidence table |
+| P1-L license hygiene | **VERIFIED-FIXED** (rename FROZEN by owner) | `419b5c359` | License classifier + README frontmatter aligned; trademark note; `tests/test_license_compliance.py` green |
+| 2.2 guide wiring | **CONFIRMED — wiring implementation pending next session**; "commit artifacts to git" sub-step **BLOCKED-here**: chunks/index exist only on the owner's machine (gitignored, absent from this clone — verified) | — | Evidence table |
+| P2 ops | **PARTIALLY DONE**: truth matrix already synced (2fa9fe4a1); README Engine Validation Status + CHANGELOG + VERSION 2.4.2 done (`0fc4efd38`); EXC-015 confirmed; self-hosted-runner workflow variant pending next session; **zod 3.24↔3.25 claim NOT REPRODUCED** (root zod ^3.23.0; ui/package.json has no zod; SKIP_LIVE_SCENARIO_TESTS defaults 'false') — recorded CLAIM-UNVERIFIED | `0fc4efd38` | — |
+
+### V-matrix results (executed)
+
+| ID | Result |
+|---|---|
+| V1 | WSCC 9-bus certification PASS (IEEE certification 12/12, max err 0.04%) — regression guard intact |
+| V2 | pandapower cross-check: SKIPPED this round (pandapower fetched verbatim for K_G verification instead; numeric cross-check deferred — loud skip recorded) |
+| V3 | K_G: **CLAIM-REJECTED** — repo formula matches IEC (pandapower verbatim `vn_net/(vn_gen·(1+pg/100))·cmax/(1+xdss·sinφ)`); directive's 1.0289 inverted the ratio |
+| V4 | Motor §3.8: hand example matches engine (ratio 1.10 exact; SLG 363/31) |
+| V5 | Ground faults: Dyn11 SLG 2.869565 ≠ 3φ 2.444444 ✓; Yd SLG < 1e-6 kA ✓; ungrounded SLG < 1e-6 kA ✓; zero-impedance → clear error ✓ |
+| V6 | Arc flash: iarc monotonicity PASS (all configs); E monotonicity = documented strict-xfail tripwire (inversion reproduced); honest label asserted |
+| V7 | Guide retrieval: pending wiring (next session) — corpus artifacts absent from this clone (BLOCKED-here) |
+| V8 | Chat: empty-params no longer passes ✓; critical failure → UNVALIDATED + stripped ✓ |
+| V9 | Security: FORCE-RLS migration present with contract tests ✓; shared-key tenant-binding + tenant-isolation + Redis limiter pending next session (confirmed claims) |
+| V10 | Branding: license consistent ✓; trademark note ✓; rename FROZEN by owner — not executed ✓ |
+
+### Full-suite gate (branch final)
+
+Recorded below on completion.
