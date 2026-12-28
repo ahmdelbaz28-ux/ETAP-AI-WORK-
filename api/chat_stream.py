@@ -1116,23 +1116,44 @@ async def _chat_event_stream(
                 ans_obj = EngineerAnswer.model_validate_json(full_text)
                 done_payload["structured"] = True
 
-                # V-04 (ADR-0003): Validate AI-generated parameters with deterministic assertion layer
+                # V-04 (ADR-0003) + P1-F (launch remediation): deterministic
+                # assertion layer runs in STRICT mode. On critical failure the
+                # answer is marked UNVALIDATED and its numeric parameter block
+                # is stripped from the delivered payload (fail-closed — the
+                # previous non-strict pass-through shipped fabricated numbers
+                # as flags only). Empty parameters must NOT yield passed: an
+                # answer without checkable engineering parameters is unvalidated.
                 try:
                     from copilot.ai.engineering_assertions import validate_fallback_output
 
                     st = getattr(ans_obj, "study_type", None) or "load_flow"
                     p_data = getattr(ans_obj, "parameters", {}) or {}
                     if isinstance(p_data, dict) and p_data:
-                        is_safe, summary = validate_fallback_output(str(st), p_data, strict_mode=False)
+                        is_safe, summary = validate_fallback_output(str(st), p_data, strict_mode=True)
                         done_payload["assertion_passed"] = is_safe
                         done_payload["assertion_summary"] = summary
+                        if not is_safe and summary.get("has_critical_failures"):
+                            done_payload["answer_unvalidated"] = True
+                            done_payload["unvalidated_reason"] = (
+                                "critical engineering assertion failures — numeric parameters stripped"
+                            )
+                            try:
+                                ans_obj.parameters = {}
+                                done_payload["parameters_stripped"] = True
+                            except Exception:
+                                done_payload["parameters_stripped"] = False
                     else:
-                        done_payload["assertion_passed"] = True
+                        done_payload["assertion_passed"] = False
+                        done_payload["answer_unvalidated"] = True
+                        done_payload["unvalidated_reason"] = (
+                            "no checkable engineering parameters in structured answer"
+                        )
                         done_payload["assertion_summary"] = {
                             "total_checks": 0,
                             "passed": 0,
                             "failed": 0,
                             "has_critical_failures": False,
+                            "note": "empty parameters — nothing to validate; answer marked unvalidated",
                         }
                 except Exception as val_exc:
                     logger.debug("validate_fallback_output skipped in chat stream: %s", val_exc)
