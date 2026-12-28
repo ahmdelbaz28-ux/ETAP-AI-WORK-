@@ -538,21 +538,28 @@ def resolve_provider_config(
     return chosen
 
 
-# ─── Rate limiting (bounded sliding window, per user) ──────────────────────
-_RATE_BUCKETS: Dict[str, List[float]] = {}
+# ─── Rate limiting (bounded window, per user) + per-tenant LLM spend cap ───
+# P1-K (launch remediation): the previous per-process in-memory dict under-
+# counted on multi-replica deployments (each replica granted its own full
+# window). Counters now flow through api.distributed_counters — Redis adapter
+# when configured (distributed), in-memory adapter retained as the fallback.
+
+_LLM_SPEND_WINDOW_SECONDS = 86400  # daily counter window
 
 
 def reset_chat_rate_limiter() -> None:
-    """Clear in-memory buckets (used by tests and admin resets)."""
-    _RATE_BUCKETS.clear()
+    """Clear counter state (used by tests and admin resets)."""
+    from api.distributed_counters import reset_distributed_counters_for_tests
+
+    reset_distributed_counters_for_tests()
 
 
 def enforce_chat_rate_limit(user_id: str) -> None:
-    """Allow at most RATE_LIMIT_REQUESTS per user in the sliding window."""
-    now = time.monotonic()
-    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
-    hits = [t for t in _RATE_BUCKETS.get(user_id, ()) if t > cutoff]
-    if len(hits) >= RATE_LIMIT_REQUESTS:
+    """Allow at most RATE_LIMIT_REQUESTS per user in the window (distributed)."""
+    from api.distributed_counters import incr_with_ttl
+
+    hits = incr_with_ttl(f"chatrl:{user_id}", RATE_LIMIT_WINDOW_SECONDS)
+    if hits > RATE_LIMIT_REQUESTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
@@ -561,14 +568,49 @@ def enforce_chat_rate_limit(user_id: str) -> None:
             },
             headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
         )
-    hits.append(now)
-    _RATE_BUCKETS[user_id] = hits
-    if len(_RATE_BUCKETS) > MAX_RATE_BUCKETS:
-        # Self-prune: drop expired buckets, then (still oversized) oldest ones.
-        for uid in [u for u, ts in _RATE_BUCKETS.items() if all(t <= cutoff for t in ts)]:
-            del _RATE_BUCKETS[uid]
-        while len(_RATE_BUCKETS) > MAX_RATE_BUCKETS:
-            _RATE_BUCKETS.pop(next(iter(_RATE_BUCKETS)))
+
+
+def check_llm_spend_allowance(tenant_id: str) -> None:
+    """P1-K: per-tenant LLM spend gate — checked BEFORE the LLM call.
+
+    Cap via LLM_SPEND_CAP_PER_TENANT_PER_DAY (total tokens/day). Unset or 0 →
+    unlimited (counting still happens, so operators can enable the cap at any
+    time without losing the running total)."""
+    cap_raw = os.environ.get("LLM_SPEND_CAP_PER_TENANT_PER_DAY", "").strip()
+    if not cap_raw:
+        return
+    try:
+        cap = int(cap_raw)
+    except ValueError:
+        logger.warning("LLM_SPEND_CAP_PER_TENANT_PER_DAY is not an integer (%r) — cap disabled", cap_raw)
+        return
+    if cap <= 0:
+        return
+    from api.distributed_counters import get_counter
+
+    key = f"llmspend:{tenant_id}"
+    spent = get_counter(key, _LLM_SPEND_WINDOW_SECONDS)
+    if spent >= cap:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "LLM_SPEND_CAP_REACHED",
+                "message": (
+                    f"Tenant daily LLM spend cap reached ({cap} tokens). "
+                    "Retry after the daily window resets."
+                ),
+            },
+            headers={"Retry-After": str(_LLM_SPEND_WINDOW_SECONDS)},
+        )
+
+
+def record_llm_spend(tenant_id: str, total_tokens: int) -> None:
+    """Record actual token usage against the tenant's daily counter (P1-K)."""
+    if total_tokens <= 0 or not tenant_id:
+        return
+    from api.distributed_counters import incr_with_ttl
+
+    incr_with_ttl(f"llmspend:{tenant_id}", _LLM_SPEND_WINDOW_SECONDS, amount=int(total_tokens))
 
 
 # ─── Secret redaction ──────────────────────────────────────────────────────
@@ -897,6 +939,7 @@ async def _chat_event_stream(
     cfg: ProviderConfig,
     *,
     fallback_configs: Optional[List[ProviderConfig]] = None,
+    tenant_id: str = "",
 ) -> AsyncIterator[str]:
     """Drive the upstream adapter and translate failures into SSE events.
 
@@ -1106,6 +1149,11 @@ async def _chat_event_stream(
                 )
             except Exception as budget_exc:
                 logger.debug("budget_manager.record_usage skipped in chat stream: %s", budget_exc)
+            # P1-K: record actual usage against the tenant's daily LLM spend counter.
+            try:
+                record_llm_spend(tenant_id, t_tok)
+            except Exception as spend_exc:
+                logger.debug("record_llm_spend skipped in chat stream: %s", spend_exc)
 
         # P-B4: Backend validation against EngineerAnswer when chat_structured is enabled
         if is_strict_feature_enabled("chat_structured"):
@@ -1698,6 +1746,8 @@ async def chat_stream_endpoint(
     surfaces as a normal HTTP error (503) rather than a mid-stream event.
     """
     enforce_chat_rate_limit(user.user_id)
+    # P1-K: per-tenant LLM spend gate — checked BEFORE the LLM call streams.
+    check_llm_spend_allowance(getattr(user, "tenant_id", "") or "")
     # Gate N3: bind live UniversalSessionContext for ChiefEngineeringOrchestrator routing
     from engine.unified_chat_core import (
         UniversalSessionContext,
@@ -1816,6 +1866,7 @@ async def chat_stream_endpoint(
                 payload.messages,
                 cfg,
                 fallback_configs=fallback_configs,
+                tenant_id=getattr(user, "tenant_id", "") or "",
             )
         ),
         media_type="text/event-stream",
