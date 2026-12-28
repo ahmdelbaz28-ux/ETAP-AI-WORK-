@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-27T17:05:09.067151+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-28T06:21:55.207553+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1033 |
 | Python | Functions | 1072 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 460 |
-| Total | Tests | 5592 |
+| Test | Files | 462 |
+| Total | Tests | 5600 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 586 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1017,7 +1017,7 @@ This module loa
 - **def** `get_prompt_cache_info()` (line 686)
 - **def** `list_available_prompts()` (line 706)
 
-#### 📄 `agents/registry.py` _70.2 KB_
+#### 📄 `agents/registry.py` _71.3 KB_
 > AhmedETAP - Agent Registry & Specialist Agents
 ===============================================
 Encapsulates registration, life-cycle management, and c
@@ -1031,20 +1031,20 @@ Encapsulates registration, life-cycle management, and c
   - Methods: `execute()`, `validate_result()`
 - **Class** `OptimalPowerFlowAgent` (line 638)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ProtectionCoordinationAgent` (line 791)
+- **Class** `ProtectionCoordinationAgent` (line 809)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ETAPExecutionAgent` (line 894)
+- **Class** `ETAPExecutionAgent` (line 912)
   - Methods: `execute()`, `validate_result()`
-- **Class** `ValidationAgent` (line 1008)
+- **Class** `ValidationAgent` (line 1026)
   - Methods: `execute()`
-- **Class** `ReportGenerationAgent` (line 1374)
+- **Class** `ReportGenerationAgent` (line 1392)
   - Methods: `execute()`
 - **def** `all_registered_keys()` (line 132)
 - **def** `resolve_agent_key()` (line 137)
 - **def** `validate_agent_keys()` (line 142)
-- **def** `get_study_type_mapping()` (line 1680)
-- **def** `get_agent_for_study()` (line 1685)
-- **def** `create_agent_registry()` (line 1696)
+- **def** `get_study_type_mapping()` (line 1698)
+- **def** `get_agent_for_study()` (line 1703)
+- **def** `create_agent_registry()` (line 1714)
 
 #### 📄 `agents/renewable_agent.py` _40.8 KB_
 > AhmedETAP - Renewable Integration Agent
@@ -3795,7 +3795,7 @@ Establishes:
   - Methods: `execute()`
 - **def** `is_authoritative_production_result()` (line 395)
 
-#### 📄 `services/mcp_probe.py` _11.9 KB_
+#### 📄 `services/mcp_probe.py` _13.2 KB_
 > MCP Health Probe Service
 ========================
 SSRF-guarded health probing for Model Context Protocol (MCP) servers.
@@ -3954,7 +3954,7 @@ Calle
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _46.8 KB_
+#### 📄 `security/abac.py` _47.5 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
@@ -3966,16 +3966,16 @@ Extends the existing RBAC sy
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
 - **Class** `ABACMiddleware` (line 668)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 982)
+- **Class** `ABACMiddleware` (line 995)
 - **def** `method_to_canonical_action()` (line 74)
 - **def** `is_api_key_allowed()` (line 128)
 - **def** `resolve_action()` (line 146)
 - **def** `ip_in_ranges()` (line 626)
-- **def** `make_role_policy()` (line 994)
-- **def** `make_business_hours_policy()` (line 1040)
-- **def** `make_ip_allowlist_policy()` (line 1098)
-- **def** `make_clearance_policy()` (line 1135)
-- **def** `create_default_etap_abac_engine()` (line 1174)
+- **def** `make_role_policy()` (line 1007)
+- **def** `make_business_hours_policy()` (line 1053)
+- **def** `make_ip_allowlist_policy()` (line 1111)
+- **def** `make_clearance_policy()` (line 1148)
+- **def** `create_default_etap_abac_engine()` (line 1187)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -4107,7 +4107,7 @@ Resolves DNS **once** via ``asyncio.to_thread`` under a per-host ``asyncio
 - **async def** `validate_outbound_url()` (line 274)
 - **def** `get_ssrf_guard()` (line 283)
 
-#### 📄 `security/wiring.py` _21.3 KB_
+#### 📄 `security/wiring.py` _22.2 KB_
 > Security Middleware Wiring
 ==========================
 يسجِّل RASP + ABAC middleware على FastAPI app.
@@ -4116,8 +4116,8 @@ Resolves DNS **once** via ``asyncio.to_thread`` under a per-host ``asyncio
 
 - **Class** `_BodyTooLargeError` (line 38)
 - **Class** `RASPMiddleware` (line 59)
-- **def** `install_security_middleware()` (line 482)
-- **def** `verify_security_wiring()` (line 505)
+- **def** `install_security_middleware()` (line 499)
+- **def** `verify_security_wiring()` (line 522)
 
 ### 📦 `ml/`
 
@@ -6585,10 +6585,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| ui-component | 323 |
-| python-module | 41 |
-| ui-page | 63 |
 | api-route | 120 |
+| ui-page | 63 |
+| python-module | 41 |
+| ui-component | 323 |
 | **TOTAL** | **547** |
 
 ---
@@ -6600,7 +6600,7 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6617,10 +6617,10 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6628,7 +6628,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6887,6 +6887,7 @@ Provides
 | `test_notifications_endpoint.py` | 2 | 0 | **2** |
 | `test_opencv_resilience.py` | 25 | 0 | **25** |
 | `test_opf_correctness.py` | 0 | 1 | **4** |
+| `test_opf_missing_costs_honest_422.py` | 3 | 0 | **3** |
 | `test_optimal_power_flow_acceptance.py` | 6 | 0 | **6** |
 | `test_optimization_agent_construct.py` | 6 | 0 | **6** |
 | `test_optimization_agent_m3.py` | 4 | 0 | **4** |
@@ -7019,6 +7020,7 @@ Provides
 | `test_tool_policy.py` | 0 | 4 | **20** |
 | `test_transient_stability_acceptance.py` | 7 | 0 | **7** |
 | `test_ui_coverage_api.py` | 0 | 9 | **27** |
+| `test_ui_static_assets_public_abac.py` | 5 | 0 | **5** |
 | `test_unbalanced_flow.py` | 0 | 5 | **17** |
 | `test_unified_load_flow_solvers.py` | 0 | 1 | **6** |
 | `test_units_dimensions.py` | 12 | 0 | **12** |
@@ -7253,7 +7255,7 @@ Provides
 | `scripts/run_ieee_benchmarks.py` | py | 14.8 KB | scripts/run_ieee_benchmarks.py — Standalone Scientific Numer |
 | `scripts/run_live_beta_customer_journey.py` | py | 30.4 KB | scripts/run_live_beta_customer_journey.py — SYNTHETIC TEST-C |
 | `scripts/run_local_static_analysis.py` | py | 12.0 KB | run_local_static_analysis.py — Local proxy for SonarQube sca |
-| `scripts/run_local_substitute_checks.py` | py | 27.2 KB | scripts/run_local_substitute_checks.py — Authoritative Local |
+| `scripts/run_local_substitute_checks.py` | py | 27.6 KB | scripts/run_local_substitute_checks.py — Authoritative Local |
 | `scripts/run_npm_audit_gate.cjs` | cjs | 3.2 KB |  |
 | `scripts/run_sonar_scan.sh` | sh | 4.6 KB | !/usr/bin/env bash |
 | `scripts/run_staging_quick_tunnel.py` | py | 4.6 KB | scripts/run_staging_quick_tunnel.py — Start Quick Tunnel & U |
