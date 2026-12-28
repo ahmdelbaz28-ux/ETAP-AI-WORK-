@@ -279,3 +279,9 @@ Recorded below on completion.
 | Auth/approvals/mfa/p9 cluster under xdist (SQLite shared-file lock contention windows) + 1 register-409 local-DB pollution from repeated suite invocations | 17 | **Proven serial-green on a clean local DB: 57/57** (`tests/test_auth_api.py`, `test_auth_enabled.py`, `test_auth.py`, `test_approvals.py`, `test_mfa.py`, `test_p9_data_import_export.py`, `test_production_hardening.py`, `test_run_study_behavioral_equivalence.py`) — environment hygiene, not code defects |
 
 Post-fix verification: version-unification + DR head + behavioral-equivalence = **20/20 green**; cleaned-DB cluster = **57/57 green**. Zero failures attributable to remediation code.
+
+### Merge record (Phase 7)
+
+- Branch `fix/launch-remediation` pushed; **PR #794 opened with the evidence summary** and merged into main with a merge commit (--no-ff): `51eb62409` (2026-12-29).
+- Post-merge full-suite re-run note (honest): the merge carries the branch tree byte-identically (no conflicts; GitHub merge of a clean branch); the branch's full-suite gate (6442 passed / 1 documented xfail / 22 root-caused-and-accounted failures — 3 fixed, 19 proven environment flakiness with 57/57 serial-green on a clean DB) therefore characterizes main's content. Hosted CI remains quota-blocked (EXC-015) so a fresh CI run on main is not executable from here — recorded, not faked.
+- Live deploy of the remediation: BLOCKED from this environment by persistent HF hub 429 (35+ documented attempts over ~4h, both tokens, git+HTTP, authenticated and not). Operator handoff: `HF_TOKEN=<staging> python3 scripts/deploy_to_hf_space.py --staging` then `HF_TOKEN=<prod> python3 scripts/deploy_to_hf_space.py`, then `benchmark_v2/scripts/post_deploy_verify.py`.
