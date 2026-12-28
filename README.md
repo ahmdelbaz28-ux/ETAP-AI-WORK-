@@ -222,6 +222,19 @@ Full prompt files and agent specifications: [`AGENTS.md`](AGENTS.md) · [`agents
 
 ---
 
+## 🔬 Engine Validation Status (honest post-remediation, 2026-12-28)
+
+> Truth over green. Full evidence: [`docs/audits/launch_remediation_evidence.md`](docs/audits/launch_remediation_evidence.md).
+
+| Engine | Status | Basis |
+|---|---|---|
+| Load flow (IEEE 9/14/30-bus + unbalanced) | **Externally validated** | Published solutions + pandapower cross-check (`scripts/run_ieee_benchmarks.py` CERTIFIED_PASS 12/12, max err 0.04%) |
+| Protection curves (IEC 60255 / IEEE C37.112) | **Externally validated** | Published table equations (R4/R5 anchors) |
+| IEC 60909 short-circuit (after P0-B/P0-C fixes) | **Partially validated** | 3-phase published anchors green; motor contribution + zero-sequence now hand-verified vs the standard's rules |
+| Harmonics (IEEE 519) / stability (IEEE 399) / cables / grids / storage | **Partially validated** | Frozen R5 anchors green; external published cross-checks limited |
+| Arc flash | **Educational only — NOT the standard** | Simplified empirical model, honestly labeled `SIMPLIFIED_EDUCATIONAL_NOT_STANDARD`; physically-inverted defect documented; true IEEE 1584-2018 model BLOCKED pending licensed coefficient tables |
+| Breaker duty (C37.010) | **Pilot / gated** | 403 policy-blocked live; requires explicit X/R (fail-closed) |
+
 ## 🚀 Quick Start
 
 ### Prerequisites

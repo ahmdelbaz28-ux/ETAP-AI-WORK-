@@ -7,6 +7,28 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 # Changelog
 
+## [2.4.2] — Launch Remediation Release (2026-12-28)
+
+Independent remediation round (CALB-2 + owner-approved remediation directive).
+Full evidence: `docs/audits/launch_remediation_evidence.md`.
+
+### Engineering correctness
+- **fault(P0-B)**: IEC 60909 §3.8 motor contribution (MotorSpec, X_M = base/(S·I_LR/I_rM); pos/neg seq only — no Z0 path); result payload cites the standard.
+- **fault(P0-C)**: real zero-sequence network from DECLARED topology — transformer vector groups (delta blocks / grounded-star ZT0 path / ungrounded none), explicit line r0/x0 with documented conservative default 3·Z1 + warning, fail-closed rejection of zero-impedance branches (previously silent open circuits).
+- **arcflash(P0-D)**: honest relabel `SIMPLIFIED_EDUCATIONAL_NOT_STANDARD` (the simplified model is physically inverted vs Ibf — reproduced; the true 2018 model is BLOCKED pending licensed coefficients) + mandatory monotonicity property test (strict xfail tripwire).
+- **breaker_duty(P1-E)**: refuse duty computation without explicit X/R (fabricated R/X=0.1 default removed).
+
+### AI chat safety
+- **chat(P1-F)**: engineering assertions run STRICT; critical failures mark the answer UNVALIDATED and strip numeric parameters; empty parameters no longer pass.
+
+### Security
+- **db(P1-H)**: NEW migration 030 — FORCE ROW LEVEL SECURITY on all tenant-scoped tables, fail-loud, code-only (operator applies; never touches a live DB).
+- **legal(P1-L)**: license classifier + README frontmatter aligned to the proprietary LICENSE; trademark notice added (product-name change is FROZEN pending owner instruction).
+
+### Verification
+- P0-A K_G "inversion" claim REJECTED with triple independent evidence (pandapower 3.5.6 verbatim + E-consistency derivation + published worked-example shape) — repo formula (U_n/U_rG)·c/(1+x_d·sin_phi) matches IEC 60909.
+- Short-circuit regression set 47/47; arc-flash set 115+1xfail(tripwire); chat 14/14; breaker 11/11; broad battery 280/280 — zero regressions.
+
 All notable changes to AhmedETAP will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
