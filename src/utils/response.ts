@@ -184,13 +184,20 @@ export async function checkBodySize(request: Request): Promise<BodySizeCheckResu
 
   let checked = request;
   if (chunks.length > 0) {
-    const body = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      body.set(chunk, offset);
-      offset += chunk.byteLength;
+    // python:S7733-equivalent hardening (Sonar typescript:S7733 BUG): the
+    // fetch spec forbids a body on GET/HEAD requests — `new Request(request,
+    // { body })` throws a TypeError for those methods. Only re-attach the
+    // buffered body for methods that legally carry one.
+    const m = request.method.toUpperCase();
+    if (m !== 'GET' && m !== 'HEAD') {
+      const body = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      checked = new Request(request, { body });
     }
-    checked = new Request(request, { body });
   }
   return { ok: true, request: checked };
 }

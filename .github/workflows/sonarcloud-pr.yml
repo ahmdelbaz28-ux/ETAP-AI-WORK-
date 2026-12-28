@@ -113,7 +113,7 @@ jobs:
       - name: Run Engineering Service Vitest coverage (src/)
         if: steps.verify-token.outputs.ci_mode == 'true'
         run: |
-          pnpm exec vitest run tests/index.test.ts tests/bundle-size-negative.test.ts tests/secure-execution.test.ts tests/test-token-cache-tracking.test.ts --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
+          pnpm exec vitest run tests/index.test.ts tests/bundle-size-negative.test.ts tests/secure-execution.test.ts tests/test-token-cache-tracking.test.ts tests/unit/routes/agents.test.ts tests/unit/core-providers-policy.test.ts --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
 
       - name: Set up Python
         if: steps.verify-token.outputs.ci_mode == 'true'
@@ -222,6 +222,8 @@ jobs:
             tests/test_r16_cov_api_infra.py \
             tests/test_r16_cov_engines.py \
             tests/test_r16_cov_routes_integration.py \
+            tests/test_r16_cov_email_digest_export.py \
+            tests/test_r16_cov_abac_actions.py \
             tests/test_engine_deep.py \
             tests/test_fault_analysis_deep.py \
             tests/test_gis_validation.py \

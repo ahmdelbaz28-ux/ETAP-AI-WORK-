@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import socket  # noqa: F401 — re-exported for backward compatibility in tests
+import tempfile
 from datetime import datetime, timezone
 
 UTC = timezone.utc  # noqa: UP017
@@ -89,7 +90,10 @@ def _validate_audit_dir(audit_dir: str | None) -> str | None:
         return None
     import pathlib
 
-    raw_roots = os.getenv("CUA_AUDIT_ROOTS", "/tmp/cua_audit")
+    raw_roots = os.getenv(
+        "CUA_AUDIT_ROOTS",
+        os.path.join(tempfile.gettempdir(), "cua_audit"),
+    )
     roots: list[Any] = []
     for raw in raw_roots.split(","):
         raw = raw.strip()
