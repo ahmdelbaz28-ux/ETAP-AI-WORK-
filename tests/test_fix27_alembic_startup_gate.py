@@ -34,9 +34,9 @@ def test_alembic_config_and_head_revision() -> None:
 
     head_rev = get_head_revision()
     assert head_rev is not None
-    # Verify matches latest migration revision ID (030 FORCE-RLS added in the
-    # 2026-12-28 launch remediation — single child of 029, current head).
-    assert head_rev == "030_force_rls_tenant_tables"
+    # Verify matches latest migration revision ID (031 quarantine added in the
+    # 2026-12-29 launch remediation — single child of 030, current head).
+    assert head_rev == "031_quarantine_default_tenant_rows"
 
 
 @pytest.mark.asyncio

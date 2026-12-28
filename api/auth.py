@@ -1808,8 +1808,13 @@ async def register(
         if assigned_role not in ("engineer", "viewer"):
             assigned_role = "engineer"
     else:
-        # Public registration allowed in non-invite mode (default platform tenant)
-        assigned_tenant_id = _DEFAULT_TENANT_ID
+        # Public registration allowed in non-invite mode.
+        # P1-J (launch remediation): public signups get a DEDICATED per-user
+        # tenant — the previous shared _DEFAULT_TENANT_ID assignment made every
+        # unscoped user's data mutually visible (verified co-mingling defect:
+        # api/projects.py effective_tenant fallback + resolve_trusted_identity).
+        # Invited users and the initial admin keep their explicit assignments.
+        assigned_tenant_id = f"tenant_{uuid.uuid4()}"
         # S-02 follow-up (2026-12 readiness review): the role remains
         # fail-closed "viewer" by default. Deployments running an open beta
         # may opt into full engineering access via configuration ONLY —
