@@ -182,6 +182,13 @@ jobs:
             tests/test_remediation_regressions.py \
             tests/test_rbac_backup_rollback.py \
             tests/test_chat_stream.py \
+            tests/test_distributed_counters_p1k.py \
+            tests/test_service_key_tenant_and_registration.py \
+            tests/test_study_persistence_identity.py \
+            tests/test_guide_wiring_22.py \
+            tests/test_etap_expert_skill.py \
+            tests/test_earth_grid_negative_safety_matrix.py \
+            tests/test_mandatory_engineering_inputs.py \
             tests/test_etap_rest_draw.py \
             tests/test_smithery_mcp_improved.py \
             tests/test_engineering_service.py \
