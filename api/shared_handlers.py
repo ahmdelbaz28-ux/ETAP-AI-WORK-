@@ -1287,7 +1287,13 @@ def resolve_trusted_identity(
         eff_user = str(user.user_id).strip()
         eff_tenant = str(getattr(user, "tenant_id", "") or "").strip()
         if not eff_tenant:
-            eff_tenant = f"tenant_{eff_user}"
+            # Deterministic per-user fallback — STABLE across calls (a fresh
+            # uuid here would orphan the user's data between requests) — in
+            # the compact format that fits tenant_id varchar(36) (CI-verified
+            # overflow with the previous tenant_<user_id> form).
+            import uuid as _uuid
+
+            eff_tenant = f"t_{_uuid.uuid5(_uuid.NAMESPACE_URL, eff_user).hex}"
         eff_role = str(getattr(user, "role", "engineer"))
         return eff_user, eff_tenant, eff_role
 

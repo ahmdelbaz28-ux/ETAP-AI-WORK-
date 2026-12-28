@@ -83,13 +83,13 @@ def upgrade() -> None:
         if table_name == "users":
             # Per-user tenant: keeps every legacy user's own data visible to them.
             op.execute(
-                f"UPDATE {t} SET tenant_id = 'tenant_' || id "
+                f"UPDATE {t} SET tenant_id = 't_' || replace(id::text, '-', '') "
                 f"WHERE tenant_id = '{_DEFAULT_TENANT_ID}'"
             )
         elif "created_by" in columns:
             # Owner-preserving reassignment when a creator identity exists.
             op.execute(
-                f"UPDATE {t} SET tenant_id = 'tenant_' || created_by "
+                f"UPDATE {t} SET tenant_id = 't_' || replace(created_by::text, '-', '') "
                 f"WHERE tenant_id = '{_DEFAULT_TENANT_ID}' "
                 f"AND created_by IS NOT NULL AND created_by <> '' "
                 f"AND created_by ~* '^[0-9a-fA-F-]{{8,}}$'"
@@ -153,16 +153,16 @@ def downgrade() -> None:
             f"WHERE tenant_id = '{_QUARANTINE_TENANT_ID}'"
         )
         # Users: only rows whose tenant is exactly 031's own signature
-        # (tenant_<self-id>) — invited tenants are never matched.
+        # (t_<self-id hex>) — invited tenants are never matched.
         if table_name == "users":
             op.execute(
                 f"UPDATE {t} SET tenant_id = '{_DEFAULT_TENANT_ID}' "
-                f"WHERE tenant_id = 'tenant_' || id"
+                f"WHERE tenant_id = 't_' || replace(id::text, '-', '')"
             )
         elif "created_by" in columns:
             op.execute(
                 f"UPDATE {t} SET tenant_id = '{_DEFAULT_TENANT_ID}' "
-                f"WHERE tenant_id = 'tenant_' || created_by "
+                f"WHERE tenant_id = 't_' || replace(created_by::text, '-', '') "
                 f"AND created_by IS NOT NULL AND created_by <> '' "
                 f"AND created_by ~* '^[0-9a-fA-F-]{{8,}}$'"
             )

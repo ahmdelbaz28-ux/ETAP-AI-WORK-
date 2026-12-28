@@ -1814,7 +1814,9 @@ async def register(
         # unscoped user's data mutually visible (verified co-mingling defect:
         # api/projects.py effective_tenant fallback + resolve_trusted_identity).
         # Invited users and the initial admin keep their explicit assignments.
-        assigned_tenant_id = f"tenant_{uuid.uuid4()}"
+        # Compact format: "t_" + 32 hex = 34 chars — fits tenant_id varchar(36)
+        # (verified CI Postgres failure: "value too long for varchar(36)").
+        assigned_tenant_id = f"t_{uuid.uuid4().hex}"
         # S-02 follow-up (2026-12 readiness review): the role remains
         # fail-closed "viewer" by default. Deployments running an open beta
         # may opt into full engineering access via configuration ONLY —

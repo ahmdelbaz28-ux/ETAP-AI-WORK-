@@ -106,7 +106,7 @@ def test_registration_public_signups_get_distinct_tenants(monkeypatch):
 
     src = Path("api/auth.py").read_text()
     # The public-signup branch must no longer assign the shared default tenant.
-    assert 'assigned_tenant_id = f"tenant_{uuid.uuid4()}"' in src, (
+    assert 'assigned_tenant_id = f"t_{uuid.uuid4().hex}"' in src, (
         "public registration must assign a dedicated per-user tenant (P1-J)"
     )
     # And the shared default must not be ASSIGNED in that branch anymore
@@ -134,8 +134,8 @@ def test_migration_031_contract_quarantines_default_tenant_rows():
     # Downgrade is the EXACT inverse (rollback contract: CI runs
     # `alembic downgrade -1`) — matches only 031's own move signature.
     dsrc = (repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py").read_text()
-    assert "WHERE tenant_id = 'tenant_' || id" in dsrc  # users: self-signature only
-    assert "WHERE tenant_id = 'tenant_' || created_by" in dsrc  # creator-preserving
+    assert "WHERE tenant_id = 't_' || replace(id::text, '-', '')" in dsrc  # users: self-signature only
+    assert "WHERE tenant_id = 't_' || replace(created_by::text, '-', '')" in dsrc  # creator-preserving
     assert "intentionally unsupported" not in dsrc  # must not refuse (CI rollback test)
 
 

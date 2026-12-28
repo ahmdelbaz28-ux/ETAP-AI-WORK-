@@ -74,6 +74,13 @@ os.environ.setdefault("ENV", _default_env)
 os.environ.setdefault("ENGINEERING_SERVICE_AUTH_DISABLED", "true")
 os.environ.setdefault("ENGINEERING_SERVICE_API_KEY", "test-key")
 os.environ.setdefault("ENGINEERING_SERVICE_RATE_LIMIT_DISABLED", "true")
+# Launch-remediation test hardening: a host-injected DATABASE_URL with a
+# non-SQLAlchemy scheme (observed: `file:...` from the sandbox profile) cannot
+# be used by the backend chooser and silently falls back to the dev database,
+# making serial test runs non-deterministic against accumulated dev data.
+# Treat such values as absent so the deterministic test DB applies.
+if str(os.environ.get("DATABASE_URL", "")).startswith("file:"):
+    os.environ.pop("DATABASE_URL", None)
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./data/test_etap.db")
 os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret-key-32-chars-long!")
 os.environ.setdefault("ETAP_SECRET_KEY", "test-etap-secret-key-32-chars-long!")
