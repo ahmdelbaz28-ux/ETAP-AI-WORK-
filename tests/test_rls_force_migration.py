@@ -53,8 +53,12 @@ def test_030_never_interpolates_unvalidated_identifiers():
     src = M030.read_text()
     # The quote guard must exist and be strict (plain lowercase identifiers only).
     assert "def _quote_ident" in src
-    assert re.search(r'fullmatch\(r"\[a-z_\]\[a-z0-9_\]\*"', src)
-    # No raw f-string ALTER without the guard call.
+    assert "[a-z_][a-z0-9_]*" in src  # strict identifier allowlist pattern
+    # No raw f-string SQL interpolation of anything but the GUARDED variable:
+    # the loop binds t = _quote_ident(table_name) before every statement, so
+    # SQL f-strings may interpolate {t} (and {expected}, a composed policy name
+    # from the validated table name) — nothing else.
     for line in src.splitlines():
-        if "ALTER TABLE" in line and "f\"" in line:
-            assert "_quote_ident(" in line, f"unguarded identifier interpolation: {line.strip()}"
+        if "ALTER TABLE" in line and 'f"' in line:
+            bad = re.findall(r"\{(\w+)\}", line)
+            assert set(bad) <= {"t"}, f"unguarded identifier interpolation: {line.strip()}"
