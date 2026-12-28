@@ -77,7 +77,17 @@ class TestSolverParametersPersistence:
         assert "acceleration_factor" not in get_data
 
     def test_project_scoped_solver_parameters_flow(self, client: TestClient, auth_headers: dict[str, str]):
-        proj_id = "test-project-db-persistence"
+        # Launch-audit R16: project-scoped solver parameters are tenant/
+        # ownership scoped (F-1adcbce0c7) — the project must EXIST and belong
+        # to the caller, otherwise the endpoint fails closed with 404 (no
+        # existence disclosure). Create a real project first and use its id.
+        create_resp = client.post(
+            "/api/v1/projects/",
+            json={"name": "Solver Params Persistence Project", "description": "Testing project-scoped solver parameters"},
+            headers=auth_headers,
+        )
+        assert create_resp.status_code == 201, create_resp.text[:200]
+        proj_id = create_resp.json()["id"]
         payload = {
             "convergence_tolerance": 0.00002,
             "max_iterations": 90,

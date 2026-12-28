@@ -408,6 +408,13 @@ def verify_closure_report_sha_references(repo_root: Path) -> None:
             line for line in content.splitlines() if not line.lstrip().startswith("index ")
         )
 
+        # Audit FINDING identifiers ("F-475ab048b3", "X-3356442b79", …) are
+        # opaque tracker IDs emitted by external security scanners — never
+        # commit SHAs. Launch-audit R16: strip the prefix form BEFORE
+        # tokenizing so the hex suffix of a finding ID is not misresolved as
+        # a commit reference (Rule G1 / Defect D-1 false positive).
+        content = re.sub(r"(?<![0-9a-fA-F])[FX]-[0-9a-fA-F]{7,40}", "FINDING_ID", content)
+
         tokens = set(hex_pattern.findall(content))
         for token in sorted(tokens):
             if token in NON_GIT_HEX_TOKENS_ALLOWLIST:

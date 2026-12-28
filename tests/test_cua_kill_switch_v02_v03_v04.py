@@ -15,7 +15,17 @@ from api.database import Base, async_session_factory, engine
 @pytest.fixture
 def auth_enabled_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Enable strict auth and isolate kill-switch artifacts in tmp_path."""
+    # Launch-audit R16: keep ALL canonical environment variables in lockstep.
+    # The environment-conflict guard (api/environment.resolve_environment)
+    # raises on a development+test mix across ENVIRONMENT/ENV/APP_ENV, and
+    # ``is_strict_production_environment()`` translates that raise into a
+    # fail-closed "strict production" verdict — which enables
+    # HostValidationMiddleware with an empty allow-list and 400s every
+    # TestClient request ("Invalid Host header"). Pinning all three variables
+    # to development keeps the resolution unambiguous.
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("ENV", "development")
+    monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("ENGINEERING_SERVICE_AUTH_DISABLED", "false")
     monkeypatch.setenv("AUTH_DISABLED", "false")
     monkeypatch.setenv("ENGINEERING_SERVICE_RATE_LIMIT_DISABLED", "true")

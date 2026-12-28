@@ -726,6 +726,19 @@ if _HAS_STARLETTE:
                     "/assets",
                     "/static",
                     "/favicon",
+                    # Launch-audit R16 (cosmetic): exact static FILE paths at the
+                    # UI root (see security/wiring.py for rationale). Exact
+                    # paths only — the bounded matcher requires an exact match
+                    # or a "/prefix/..." subtree, so these never open siblings.
+                    "/favicon.ico",
+                    "/favicon.svg",
+                    "/apple-touch-icon.png",
+                    "/ahmed_etap_logo.png",
+                    "/icons.svg",
+                    "/logo.svg",
+                    "/vite.svg",
+                    "/manifest.webmanifest",
+                    "/robots.txt",
                     "/docs",
                     "/redoc",
                     "/openapi.json",

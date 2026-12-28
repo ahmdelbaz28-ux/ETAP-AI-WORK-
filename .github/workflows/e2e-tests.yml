@@ -153,6 +153,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        # Launch-audit R16: the suite includes the closure-report SHA
+        # integrity gate (test_ci_check_evaluator), which resolves every
+        # commit SHA cited in docs/release/audit_closure_rev*.md against the
+        # git database. A shallow checkout cannot resolve historical commits
+        # and fails the gate spuriously — fetch the full history like the
+        # SonarCloud workflow does.
+        with:
+          fetch-depth: 0
 
       - name: Generate ephemeral JWT signing key (never committed)
         run: python3 -c "import secrets; print('JWT_SECRET_KEY=' + secrets.token_hex(32))" >> "$GITHUB_ENV"

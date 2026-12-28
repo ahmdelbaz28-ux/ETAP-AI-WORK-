@@ -291,16 +291,36 @@ def _probe_remote_mcp(
             # F-767317e5ee: bounded body read — the probe never parses the body,
             # so drain at most _MCP_PROBE_MAX_BODY_BYTES and stop. If the
             # response exposes no stream (test doubles), skip reading entirely.
+            # Launch-audit R16: httpcore >=1.0 exposes the response body as an
+            # ITERATOR (PoolByteStream: ``__iter__`` + ``close()``, no
+            # ``.read()``), AND ``pool.request()`` already buffers the whole
+            # body into ``core_resp.content`` before returning. The previous
+            # unconditional ``stream.read(...)`` raised AttributeError on every
+            # successful probe, so healthy remote MCP endpoints were reported
+            # as "unreachable" (connected=False) in production. Drain only
+            # through a genuine readable interface; iterator-interface streams
+            # are already fully buffered — nothing further to drain.
             stream = getattr(core_resp, "stream", None)
             if stream is not None:
-                drained = 0
-                try:
-                    while drained < _MCP_PROBE_MAX_BODY_BYTES:
-                        chunk = stream.read(_MCP_PROBE_READ_CHUNK)
-                        if not chunk:
-                            break
-                        drained += len(chunk)
-                finally:
+                read_fn = getattr(stream, "read", None)
+                if callable(read_fn):
+                    drained = 0
+                    try:
+                        while drained < _MCP_PROBE_MAX_BODY_BYTES:
+                            chunk = read_fn(_MCP_PROBE_READ_CHUNK)
+                            if not chunk:
+                                break
+                            drained += len(chunk)
+                    finally:
+                        close = getattr(core_resp, "close", None)
+                        if callable(close):
+                            try:
+                                close()
+                            except Exception:  # noqa: BLE001 — best-effort stream release
+                                pass
+                else:
+                    # Iterator-interface body (already buffered by
+                    # ``pool.request()``): release the response stream only.
                     close = getattr(core_resp, "close", None)
                     if callable(close):
                         try:

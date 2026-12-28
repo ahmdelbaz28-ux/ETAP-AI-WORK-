@@ -398,6 +398,23 @@ def _register_abac_middleware(app: Any, enabled: bool) -> None:
                 "/assets",
                 "/static",
                 "/favicon",
+                # Launch-audit R16 (cosmetic): the Vite build ships additional
+                # static assets at the UI ROOT (next to index.html). The bounded
+                # prefix matcher in ABACMiddleware only treats "/favicon" as the
+                # exact path or a "/favicon/..." subtree, so the real files
+                # (/favicon.ico, /favicon.svg, /apple-touch-icon.png, ...) fell
+                # through to the JWT branch and returned 401. These are exact
+                # FILE paths (never prefixes) for public static assets — safe
+                # to expose and required for any browser to render the app.
+                "/favicon.ico",
+                "/favicon.svg",
+                "/apple-touch-icon.png",
+                "/ahmed_etap_logo.png",
+                "/icons.svg",
+                "/logo.svg",
+                "/vite.svg",
+                "/manifest.webmanifest",
+                "/robots.txt",
                 "/docs",
                 "/redoc",
                 "/openapi.json",

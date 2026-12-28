@@ -1304,7 +1304,13 @@ async def test_studies_errors_scada_project_load_and_iec104_server_error_paths()
 
     # 2. api/scada _load_project_network_and_coordination
     mock_db = AsyncMock()
-    proj = SimpleNamespace(system_config={"buses": [], "protection_settings": {"BAY-1": {"pickup": 100}}})
+    # Launch-audit R16: the tenant-isolation hardening (F-857bc7ae25) reads
+    # ``proj.tenant_id`` on every project load — the fake must carry the
+    # caller's tenant (or None for a platform project) to mirror a real row.
+    proj = SimpleNamespace(
+        tenant_id="t1",
+        system_config={"buses": [], "protection_settings": {"BAY-1": {"pickup": 100}}},
+    )
     r_proj = MagicMock()
     r_proj.scalar_one_or_none.return_value = proj
     mock_db.execute.return_value = r_proj
@@ -1329,7 +1335,14 @@ async def test_studies_errors_scada_project_load_and_iec104_server_error_paths()
     lw = langwatch_integration.LangWatchTracker()
     mock_trace = MagicMock()
     with patch.object(lw, "_get_client", return_value=MagicMock()):
-        with patch.object(langwatch_integration, "langwatch", SimpleNamespace(trace=MagicMock(return_value=mock_trace))):
+        # create=True: the module-level ``langwatch`` name exists only when the
+        # optional SDK is installed (CI installs it; minimal envs do not).
+        with patch.object(
+            langwatch_integration,
+            "langwatch",
+            SimpleNamespace(trace=MagicMock(return_value=mock_trace)),
+            create=True,
+        ):
             lw._send_trace("op", "in", "out", {"a": 1}, "gpt-4o", "agent")
     mock_trace.update.assert_called()
 

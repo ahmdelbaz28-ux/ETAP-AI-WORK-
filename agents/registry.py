@@ -677,6 +677,24 @@ class OptimalPowerFlowAgent(BaseAgent):
             generator_costs = task.parameters.get("generator_costs", [])
             method = task.parameters.get("method", "dc")
 
+            # Launch-audit R16 (honest 422, mirrors cable-sizing R15 fix): the
+            # OPF objective is the generation cost — without explicit cost
+            # curves the LP is degenerate and scipy fails deep inside
+            # solve_dc_opf ("Invalid input for linprog: c must be a 1-D array
+            # ..."), which surfaced to callers as an internal 500
+            # "Calculation failed during execution" reading like a platform
+            # defect. Missing economic inputs are a CLIENT-side request
+            # problem: fail fast with the fail-closed engineering-input
+            # message (matches the 422 classifier — never a 500, and never a
+            # silent default cost injection, which life-safety rules forbid).
+            if not generator_costs:
+                raise ValueError(
+                    "INSUFFICIENT_ENGINEERING_INPUT: optimal_power_flow requires explicit "
+                    "generator cost data — provide generator_costs: [{generator_id, "
+                    "cost_coefficients: [c0, c1, c2], p_min, p_max}] for every dispatchable "
+                    "generator. Default/assumed cost curves are prohibited (fail-closed)."
+                )
+
             # Create OPF engine
             ybus = system_data.get_ybus(  # S117 engineering-notation variable names (e.g. Iarc, delta_V); snake_case would harm domain readability
                 seq="1"

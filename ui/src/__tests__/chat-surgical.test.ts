@@ -287,7 +287,7 @@ describe("Chat Surgical — Exponential Reconnection", () => {
   beforeEach(resetStore);
   afterEach(resetStore);
 
-  it("reconnection transitions to failed after max attempts exhausted", async () => {
+  it("reconnection settles to calm disconnected state after max attempts exhausted", async () => {
     vi.useFakeTimers();
     try {
       requestMock.mockResolvedValue({ ticket: "fake-ticket-123" });
@@ -332,8 +332,11 @@ describe("Chat Surgical — Exponential Reconnection", () => {
         }
 
         const state = useChatStore.getState();
-        expect(state.wsStatus).toBe("failed");
-        expect(state.wsError).toMatch(/reconnect attempts exhausted/);
+        // Launch-audit R16: exhausting retries is the EXPECTED outcome on
+        // single-replica deployments, so the store settles into the neutral
+        // "disconnected" badge (no red "failed" alarm, no sticky error text).
+        expect(state.wsStatus).toBe("disconnected");
+        expect(state.wsError).toBeNull();
       } finally {
         (globalThis as unknown as { WebSocket: unknown }).WebSocket = originalWs;
       }

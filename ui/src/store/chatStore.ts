@@ -301,9 +301,17 @@ export function _resetWsStateForTesting(): void {
 const scheduleReconnect = (get: () => ChatWorkspaceState) => {
   if (wsClosedByUser) return;
   if (reconnectAttempt >= RECONNECT_MAX_ATTEMPTS) {
+    // Launch-audit R16 (cosmetic fix): exhausting retries is the EXPECTED
+    // outcome on single-replica deployments (HF Spaces runs one uvicorn
+    // worker with an in-memory session backend — there is no cross-replica
+    // WS hub to attach to). The previous state kept the badge in an
+    // alarming red "Stream Failed" / "reconnect attempts exhausted" state
+    // forever. Settle into the calm neutral "disconnected" status instead:
+    // SSE chat streaming still works, and a reconnect attempt is made the
+    // next time the user actually opens the session drawer.
     useChatStore.setState({
-      wsStatus: "failed",
-      wsError: "Session stream reconnect attempts exhausted",
+      wsStatus: "disconnected",
+      wsError: null,
       reconnectAttempts: reconnectAttempt,
     });
     return;

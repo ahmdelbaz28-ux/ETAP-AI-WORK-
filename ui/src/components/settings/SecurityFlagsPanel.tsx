@@ -23,7 +23,7 @@
  *     metadata only. Nothing is written to localStorage / sessionStorage.
  */
 
-import { Info, Loader2, RefreshCw, Shield } from "lucide-react";
+import { Info, Loader2, Lock, RefreshCw, Shield } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { type FeatureFlag, fetchFeatureFlags, patchFeatureFlag } from "../../lib/api";
 import { Button, Card, CardHeader, Toggle } from "../ui";
@@ -46,10 +46,12 @@ export function SecurityFlagsPanel({ notify }: SecurityFlagsPanelProps) {
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [env, setEnv] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [restricted, setRestricted] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setRestricted(false);
     try {
       const resp = await fetchFeatureFlags();
       if (resp?.success) {
@@ -59,10 +61,27 @@ export function SecurityFlagsPanel({ notify }: SecurityFlagsPanelProps) {
         notify("error", "Feature flags response rejected by client contract");
       }
     } catch (err) {
-      notify(
-        "error",
-        `Failed to load feature flags: ${err instanceof Error ? err.message : "Unknown error"}`,
-      );
+      // Launch-audit R16 (cosmetic): the full flag LIST is intentionally
+      // restricted to privileged roles (admin/auditor/safety_officer) while
+      // single-flag VALUE reads stay user-facing (CHAT-3 fix). A 403 here is
+      // therefore the designed authorization boundary, not a malfunction —
+      // surface a calm informational state instead of an alarming error toast
+      // + retry loop for every engineer/viewer opening Settings → Security.
+      // Duck-typed status read: real ``ApiError`` instances carry a numeric
+      // ``.status``. R16 hardening: do NOT reference the ``ApiError`` class
+      // identity here — fully-mocked ``lib/api`` modules (UI tests, Storybook)
+      // legitimately export neither ``fetchFeatureFlags`` nor ``ApiError``, and
+      // ``err instanceof ApiError`` with an undefined class throws inside the
+      // catch block itself, turning the designed restricted state into a crash.
+      const status = (err as { status?: number } | null | undefined)?.status;
+      if (status === 403) {
+        setRestricted(true);
+      } else {
+        notify(
+          "error",
+          `Failed to load feature flags: ${err instanceof Error ? err.message : "Unknown error"}`,
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -152,6 +171,21 @@ export function SecurityFlagsPanel({ notify }: SecurityFlagsPanelProps) {
         <Card padding="md">
           <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading feature flags from backend…
+          </div>
+        </Card>
+      ) : restricted ? (
+        // Designed authorization boundary: the full registry list is limited to
+        // privileged roles. Show a calm informational state (no error, no retry).
+        <Card padding="md" data-testid="feature-flags-restricted">
+          <div className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
+            <Lock className="w-4 h-4 mt-0.5 shrink-0 text-[var(--text-muted)]" />
+            <div className="space-y-1">
+              <p className="font-medium">Feature flag registry is restricted</p>
+              <p className="text-xs text-[var(--text-muted)]">
+                The full flag list is limited to privileged roles (admin, auditor, safety
+                officer) by design. Single flag values remain available to your session.
+              </p>
+            </div>
           </div>
         </Card>
       ) : (

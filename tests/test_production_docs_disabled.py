@@ -43,6 +43,7 @@ def prod_hf_app():
         "DATABASE_URL",
         "AUTH_DISABLED",
         "ENGINEERING_SERVICE_AUTH_DISABLED",
+        "ETAP_ALLOWED_HOSTS",
     )
     saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "production"
@@ -52,6 +53,11 @@ def prod_hf_app():
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
     os.environ["AUTH_DISABLED"] = "false"
     os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
+    # Launch-audit R16: strict production enables HostValidationMiddleware
+    # (fail-closed, empty allow-list) — the TestClient speaks to "testserver",
+    # so it must be allowlisted for requests to reach the docs-disabled
+    # assertions (same pattern as the production auth tests, F-6d26745c19).
+    os.environ["ETAP_ALLOWED_HOSTS"] = "testserver"
 
     try:
         app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
@@ -80,6 +86,7 @@ def prod_routes_app():
         "DATABASE_URL",
         "AUTH_DISABLED",
         "ENGINEERING_SERVICE_AUTH_DISABLED",
+        "ETAP_ALLOWED_HOSTS",
     )
     saved = {k: os.environ.get(k) for k in keys}
     os.environ["ENVIRONMENT"] = "production"
@@ -89,6 +96,11 @@ def prod_routes_app():
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
     os.environ["AUTH_DISABLED"] = "false"
     os.environ["ENGINEERING_SERVICE_AUTH_DISABLED"] = "false"
+    # Launch-audit R16: strict production enables HostValidationMiddleware
+    # (fail-closed, empty allow-list) — the TestClient speaks to "testserver",
+    # so it must be allowlisted for requests to reach the docs-disabled
+    # assertions (same pattern as the production auth tests, F-6d26745c19).
+    os.environ["ETAP_ALLOWED_HOSTS"] = "testserver"
 
     import api.routes as routes_mod
 
