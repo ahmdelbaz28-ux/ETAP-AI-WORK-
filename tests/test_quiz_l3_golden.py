@@ -12,6 +12,7 @@ Compares results against an independent Norton equivalent linear solver:
   - Validates degenerate solution physical guard
 """
 
+import cmath
 import math
 
 import numpy as np
@@ -110,9 +111,14 @@ async def test_quiz_l3_golden_match():
         bid = str(idx)
         assert bid in bus_voltages
         v_entry = bus_voltages[bid]
-        v_re = v_entry["re"]
-        v_im = v_entry["im"]
-        v_complex = complex(v_re, v_im)
+        # Canonical result schema (2026-12-24 remediation P1) reports polar form
+        # (vm_pu, va_degree) with angles REFERENCED TO THE SWING BUS (swing = 0°).
+        # The L3 network's swing bus is bus 5 at +10.0° absolute (see
+        # build_l3_system_spec) — restore the absolute frame before comparing
+        # with the independent Norton benchmark, which reports absolute angles.
+        v_complex = cmath.rect(
+            v_entry["vm_pu"], math.radians(v_entry["va_degree"] + 10.0)
+        )
 
         norton_v = v_norton[idx - 1]
         v_mag = abs(v_complex)

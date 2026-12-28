@@ -34,8 +34,9 @@ def test_alembic_config_and_head_revision() -> None:
 
     head_rev = get_head_revision()
     assert head_rev is not None
-    # Verify matches latest migration revision ID
-    assert head_rev == "028_sync_rbac_orm_columns"
+    # Verify matches latest migration revision ID (029 added in the
+    # 2026-12 security remediation — single child of 028, current head).
+    assert head_rev == "029_add_tokens_revoked_at_to_users"
 
 
 @pytest.mark.asyncio

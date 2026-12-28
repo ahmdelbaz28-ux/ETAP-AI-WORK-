@@ -25,21 +25,23 @@ def test_strict_production_disables_docs_regardless_of_env_toggles(monkeypatch) 
     assert resolve_docs_url_policy() == (None, None, None)
 
 
-def test_staging_defaults_docs_enabled_and_honors_staging_flag(monkeypatch) -> None:
-    """Staging defaults docs ON and honors ENABLE_API_DOCS_STAGING / ENABLE_DOCS fallback."""
+def test_staging_defaults_docs_disabled_fail_closed_and_honors_staging_flag(monkeypatch) -> None:
+    """Staging defaults docs OFF (fail-closed per audit 2026-12: the live staging
+    Space exposed Swagger publicly) and honors ENABLE_API_DOCS_STAGING /
+    ENABLE_DOCS fallback for explicit operator opt-in."""
     monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.setenv("ENV", "staging")
     monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.delenv("ENABLE_API_DOCS_STAGING", raising=False)
     monkeypatch.delenv("ENABLE_DOCS", raising=False)
 
+    assert resolve_docs_url_policy() == (None, None, None)
+
+    monkeypatch.setenv("ENABLE_API_DOCS_STAGING", "true")
     assert resolve_docs_url_policy() == ("/docs", "/redoc", "/openapi.json")
 
     monkeypatch.setenv("ENABLE_API_DOCS_STAGING", "false")
-    assert resolve_docs_url_policy() == (None, None, None)
-
-    monkeypatch.delenv("ENABLE_API_DOCS_STAGING", raising=False)
-    monkeypatch.setenv("ENABLE_DOCS", "false")
+    monkeypatch.setenv("ENABLE_DOCS", "true")
     assert resolve_docs_url_policy() == (None, None, None)
 
 

@@ -10,6 +10,7 @@ Tests:
    is rejected fail-closed with 422 (no double-counting, no silent ignoring).
 """
 
+import cmath
 import math
 
 import pytest
@@ -78,15 +79,18 @@ async def test_bus_loads_vs_separate_loads_equivalence():
     assert res2.success is True, f"Separate loads run failed: {res2.errors}"
     v2 = res2.result["bus_voltages"]
 
-    # Both must match exactly
+    # Both must match exactly (canonical result schema: polar vm_pu / va_degree)
+    def _as_complex(entry: dict) -> complex:
+        return cmath.rect(entry["vm_pu"], math.radians(entry["va_degree"]))
+
     for bid in ("1", "2", "3"):
-        v1_c = complex(v1[bid]["re"], v1[bid]["im"])
-        v2_c = complex(v2[bid]["re"], v2[bid]["im"])
+        v1_c = _as_complex(v1[bid])
+        v2_c = _as_complex(v2[bid])
         assert abs(v1_c - v2_c) < 1e-6, f"Bus {bid} mismatch between load paths: {v1_c} vs {v2_c}"
 
     # Verify voltage drop occurs from load
-    assert abs(complex(v1["2"]["re"], v1["2"]["im"])) < 1.05
-    assert abs(complex(v1["3"]["re"], v1["3"]["im"])) < abs(complex(v1["2"]["re"], v1["2"]["im"]))
+    assert abs(_as_complex(v1["2"])) < 1.05
+    assert abs(_as_complex(v1["3"])) < abs(_as_complex(v1["2"]))
 
 
 def test_duplicate_load_definition_rejected():
@@ -106,4 +110,10 @@ def test_duplicate_load_definition_rejected():
         SystemSpec(base_mva=100.0, buses=buses, lines=lines, loads=loads)
 
     err_str = str(excinfo.value)
-    assert "Duplicate load definition is rejected" in err_str or "Bus 2 has load defined both" in err_str
+    # Fail-closed duplicate-load protection; the remediation message names the
+    # bus and both conflicting definitions precisely.
+    assert (
+        "conflicting load definitions" in err_str
+        or "Duplicate load definition is rejected" in err_str
+        or "Bus 2 has load defined both" in err_str
+    )

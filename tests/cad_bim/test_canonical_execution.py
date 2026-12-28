@@ -77,8 +77,10 @@ def test_capability_registry_contains_cad_and_revit_capabilities():
 
 def test_canonical_execution_routes_autocad_panel_schedule():
     session_id = "sess_s8_panel_01"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    # Security hardening (audit 2026-12) binds auto-approve + session flags to
+    # (tenant, user, session) — a bare session key never grants auto-approval.
+    _session_auto_approve[(str(_ENGINEER_USER.tenant_id), str(_ENGINEER_USER.user_id), session_id)] = True
+    _session_flags[(str(_ENGINEER_USER.tenant_id), str(_ENGINEER_USER.user_id), session_id)] = True
     app.dependency_overrides[get_current_user_from_header] = lambda: _ENGINEER_USER
     try:
         with TestClient(app) as client:
@@ -127,8 +129,8 @@ def test_canonical_execution_routes_autocad_panel_schedule():
 
 def test_canonical_execution_routes_revit_sync_respecting_flag(monkeypatch):
     session_id = "sess_s8_revit_01"
-    _session_auto_approve[session_id] = True
-    _session_flags[session_id] = True
+    _session_auto_approve[(str(_ENGINEER_USER.tenant_id), str(_ENGINEER_USER.user_id), session_id)] = True
+    _session_flags[(str(_ENGINEER_USER.tenant_id), str(_ENGINEER_USER.user_id), session_id)] = True
     monkeypatch.setattr("cad_bim.feature_flags.is_cad_feature_enabled", lambda _k: True)
     app.dependency_overrides[get_current_user_from_header] = lambda: _ENGINEER_USER
     try:

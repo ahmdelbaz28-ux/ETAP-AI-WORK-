@@ -32,13 +32,19 @@ DISALLOWED_LICENSES_PATTERNS = [
 
 
 def test_root_license_file_exists_and_valid():
-    """Verify that root repository contains a valid open-source MIT LICENSE file."""
+    """Verify that root repository contains the proprietary restricted LICENSE.
+
+    License was converted MIT -> proprietary restricted bilingual LICENSE+NOTICE
+    in R6 (commit 6a58600c7: no copy/download/reuse/AI-training without written
+    permission). This test pins the CURRENT legal terms."""
     repo_root = Path(__file__).resolve().parent.parent
     license_file = repo_root / "LICENSE"
 
     assert license_file.exists(), "LICENSE file must exist in repository root"
     content = license_file.read_text(encoding="utf-8")
-    assert "MIT License" in content, "LICENSE must explicitly declare MIT License"
+    assert "PROPRIETARY RESTRICTED LICENSE" in content, (
+        "LICENSE must declare the proprietary restricted license (R6 decision 6a58600c7)"
+    )
     assert "Eng. Ahmed Elbaz" in content, "LICENSE must include author attribution"
 
 
