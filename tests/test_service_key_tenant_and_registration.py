@@ -131,9 +131,12 @@ def test_migration_031_contract_quarantines_default_tenant_rows():
     assert "tenant_' || id" in m031.__doc__ or "tenant_' || id" in Path(
         repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py"
     ).read_text()
-    # Downgrade refuses loudly (re-coalescing would restore the defect).
-    with pytest.raises(RuntimeError, match="intentionally unsupported"):
-        m031.downgrade()
+    # Downgrade is the EXACT inverse (rollback contract: CI runs
+    # `alembic downgrade -1`) — matches only 031's own move signature.
+    dsrc = (repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py").read_text()
+    assert "WHERE tenant_id = 'tenant_' || id" in dsrc  # users: self-signature only
+    assert "WHERE tenant_id = 'tenant_' || created_by" in dsrc  # creator-preserving
+    assert "intentionally unsupported" not in dsrc  # must not refuse (CI rollback test)
 
 
 def test_projects_fallback_documented_not_removed():

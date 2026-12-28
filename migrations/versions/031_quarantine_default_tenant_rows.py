@@ -125,10 +125,52 @@ def sa_text(sql: str):
 
 
 def downgrade() -> None:
-    """NOT reversible: re-coalescing quarantined rows into the shared default
-    tenant would re-create the verified co-mingling defect. Refuse loudly."""
-    raise RuntimeError(
-        "031 downgrade is intentionally unsupported: re-assigning rows back to "
-        "the shared default tenant would restore the P1-J co-mingling defect. "
-        "Restore from backup if truly required."
-    )
+    """Exact inverse of upgrade (rollback contract: `alembic downgrade -1` must
+    succeed — enforced by .github/workflows/alembic-migrations.yml).
+
+    Restores the pre-031 state: rows moved by THIS migration return to the
+    shared default tenant. Semantically correct for a rollback — the code being
+    rolled back TO (pre-P1-J) expects rows on the default tenant; the
+    co-mingling defect exists only when that OLD code runs WITH partitioned
+    tenants. The inverse matches 031's own move signature exactly
+    (``tenant_<id>`` where id = the row's own key / creator), so legitimately
+    invited tenants are never touched."""
+    bind = op.get_bind()
+    inspector = __import__("sqlalchemy", fromlist=["inspect"]).inspect(bind)
+    existing = set(inspector.get_table_names())
+
+    for table_name in _TENANT_SCOPED_TABLES:
+        if table_name not in existing:
+            continue
+        t = _quote_ident(table_name)
+        columns = {c["name"] for c in inspector.get_columns(t)}
+        if "tenant_id" not in columns:
+            continue
+
+        # Quarantined rows (no creator known) return to the default tenant.
+        op.execute(
+            f"UPDATE {t} SET tenant_id = '{_DEFAULT_TENANT_ID}' "
+            f"WHERE tenant_id = '{_QUARANTINE_TENANT_ID}'"
+        )
+        # Users: only rows whose tenant is exactly 031's own signature
+        # (tenant_<self-id>) — invited tenants are never matched.
+        if table_name == "users":
+            op.execute(
+                f"UPDATE {t} SET tenant_id = '{_DEFAULT_TENANT_ID}' "
+                f"WHERE tenant_id = 'tenant_' || id"
+            )
+        elif "created_by" in columns:
+            op.execute(
+                f"UPDATE {t} SET tenant_id = '{_DEFAULT_TENANT_ID}' "
+                f"WHERE tenant_id = 'tenant_' || created_by "
+                f"AND created_by IS NOT NULL AND created_by <> '' "
+                f"AND created_by ~* '^[0-9a-fA-F-]{{8,}}$'"
+            )
+        remaining = bind.execute(
+            sa_text(f"SELECT COUNT(*) FROM {t} WHERE tenant_id = '{_QUARANTINE_TENANT_ID}'")
+        ).scalar()
+        if remaining:
+            raise RuntimeError(
+                f"031 downgrade incomplete: {remaining} rows remain quarantined in {t}"
+            )
+        logger.info("031 downgrade: %s restored to default tenant", t)
