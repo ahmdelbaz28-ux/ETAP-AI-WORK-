@@ -53,11 +53,11 @@ jobs:
 
       - name: H1 — Capability truth matrix sync (fail on drift)
         run: |
-          JWT_SECRET_KEY=ci-local-only python scripts/gen_capability_matrix.py --check
+          JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") python scripts/gen_capability_matrix.py --check
 
       - name: Path A — IEEE certification (12 benchmarks, CERTIFIED_PASS required)
         run: |
-          JWT_SECRET_KEY=ci-local-only python scripts/run_ieee_benchmarks.py
+          JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") python scripts/run_ieee_benchmarks.py
           python - <<'PY'
           import json, sys
           r = json.load(open('scientific_validation_report.json'))
@@ -68,7 +68,7 @@ jobs:
 
       - name: Path A — Frozen R5 Wing B anchors (49 PASS / 2 DEFERRED / 0 FAIL required)
         run: |
-          JWT_SECRET_KEY=ci-local-only python scripts/r5_wing_b_engine_suite.py
+          JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") python scripts/r5_wing_b_engine_suite.py
           python - <<'PY'
           import glob, json, sys
           # Append-only evidence: the suite writes a timestamped rerun file when
@@ -85,7 +85,7 @@ jobs:
 
       - name: Path A — Engineering accuracy battery + S16 rejection suite
         run: |
-          JWT_SECRET_KEY=ci-local-only pytest tests/test_ieee_gold_standard_benchmarks.py \
+          JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") pytest tests/test_ieee_gold_standard_benchmarks.py \
             tests/test_ieee14_30_published.py tests/test_short_circuit_validation.py \
             tests/test_arc_flash_ieee1584_deep.py tests/test_arc_flash_honesty_gate.py \
             tests/test_motor_starting_acceptance.py tests/test_transient_stability_acceptance.py \

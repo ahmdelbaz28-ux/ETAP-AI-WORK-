@@ -1300,10 +1300,9 @@ def resolve_trusted_identity(
         # (binding registered at verify time); legacy/unbound keys keep the
         # hash-derived service tenant (LEGACY_SHARED_KEY_MODE behavior).
         bound_tenant = _SERVICE_KEY_TENANT_BINDING.get(key_hash)
-        if bound_tenant:
-            eff_tenant = bound_tenant
-        else:
-            eff_tenant = f"service_tenant_{key_hash[:8]}"
+        eff_tenant = (
+            bound_tenant if bound_tenant else f"service_tenant_{key_hash[:8]}"
+        )
         eff_role = "service_principal"
         return eff_user, eff_tenant, eff_role
 

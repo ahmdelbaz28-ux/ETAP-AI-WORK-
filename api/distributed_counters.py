@@ -25,7 +25,6 @@ import logging
 import os
 import time
 from collections import deque
-from typing import Optional
 
 logger = logging.getLogger("etap.distributed_counters")
 
