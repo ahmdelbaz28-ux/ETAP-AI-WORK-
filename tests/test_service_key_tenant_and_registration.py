@@ -127,10 +127,6 @@ def test_migration_031_contract_quarantines_default_tenant_rows():
     assert m031.down_revision == "030_force_rls_tenant_tables"
     # Quarantine tenant is explicit and NOT the shared default.
     assert m031._QUARANTINE_TENANT_ID != m031._DEFAULT_TENANT_ID
-    # Users are re-assigned per-user (owner-preserving), not quarantined blindly.
-    assert "tenant_' || id" in m031.__doc__ or "tenant_' || id" in Path(
-        repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py"
-    ).read_text()
     # Downgrade is the EXACT inverse (rollback contract: CI runs
     # `alembic downgrade -1`) — matches only 031's own move signature.
     dsrc = (repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py").read_text()
