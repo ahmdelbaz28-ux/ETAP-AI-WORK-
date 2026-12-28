@@ -6,6 +6,7 @@ class Line:
         "z1",
         "z2",
         "z0",
+        "z0_explicit",
         "yshunt1",
         "yshunt2",
         "yshunt0",
@@ -34,7 +35,10 @@ class Line:
         to_bus (Bus): The bus at the receiving end.
         z1 (complex): Positive sequence impedance in per-unit.
         z2 (complex): Negative sequence impedance in per-unit (default: same as z1).
-        z0 (complex): Zero sequence impedance in per-unit (default: same as z1).
+        z0 (complex): Zero sequence impedance in per-unit. When None, the
+            zero-sequence Ybus builder applies the documented conservative
+            default (Z0 = 3·Z1) WITH a warning — never a silent Z0=Z1
+            (2026-12-28 launch remediation P0-C).
         yshunt1 (complex): Positive sequence shunt admittance in per-unit.
         yshunt2 (complex): Negative sequence shunt admittance (default: same as yshunt1).
         yshunt0 (complex): Zero sequence shunt admittance (default: same as yshunt1).
@@ -45,7 +49,8 @@ class Line:
         self.to_bus = to_bus
         self.z1 = z1
         self.z2 = z2 if z2 is not None else z1
-        self.z0 = z0 if z0 is not None else z1
+        self.z0 = z0
+        self.z0_explicit = z0 is not None
         self.yshunt1 = yshunt1
         self.yshunt2 = yshunt2 if yshunt2 is not None else yshunt1
         self.yshunt0 = yshunt0 if yshunt0 is not None else yshunt1
@@ -64,7 +69,10 @@ class Line:
         elif seq == "2":
             return self.z2
         elif seq == "0":
-            return self.z0
+            # Defensive legacy fallback for direct callers: System.build_ybus("0")
+            # owns the documented conservative-default + warning logic via
+            # z0_explicit and never relies on this silent path.
+            return self.z0 if self.z0 is not None else self.z1
         else:
             raise ValueError("Sequence must be '1', '2', or '0'")
 

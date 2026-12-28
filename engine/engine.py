@@ -657,6 +657,28 @@ class PowerSystemEngine:
                     result["ikss_ka"] = result["fault_current_ka"]
                 result["voltage_factor_c"] = c_iec
                 result["gen_correction_kg"] = kg_val
+                # Launch remediation P0-B/P0-C: surface zero-sequence modeling
+                # assumptions (estimated ZT0, conservative line Z0 default,
+                # blocked paths) and the motor contribution in the payload —
+                # every assumption must be visible, never silent.
+                zsw = list(getattr(self.system, "zero_seq_warnings", []) or [])
+                if zsw:
+                    result["zero_sequence_warnings"] = zsw
+                    merged = list(result.get("warnings") or [])
+                    merged.extend(zsw)
+                    result["warnings"] = merged
+                if getattr(self.system, "motors", None):
+                    result["motor_contribution"] = [
+                        {
+                            "motor_id": str(m.motor_id),
+                            "bus": getattr(m.bus, "bus_id", None),
+                            "rating_mva": float(m.rating_mva),
+                            "locked_rotor_ratio": float(m.locked_rotor_ratio),
+                            "reactance_pu": float(m.reactance_pu),
+                            "standard": "IEC 60909-0:2016 §3.8",
+                        }
+                        for m in self.system.motors
+                    ]
             finally:
                 # F-8efb28f390: restore the pre-fault KG state and clear the
                 # sequence-network caches even when the study fails mid-way, so
