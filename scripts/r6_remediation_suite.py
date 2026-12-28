@@ -33,6 +33,7 @@ import math
 import os
 import secrets
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -1011,9 +1012,16 @@ def main() -> int:
                              "call_log_sha256": sha(CALL_LOG)},
     }
     EVID_DIR.mkdir(parents=True, exist_ok=True)
+    # Append-only evidence discipline (protocol/MANIFEST.md): never overwrite an
+    # existing evidence file. If the canonical name already exists, write a
+    # timestamped rerun file instead so prior evidence stays byte-identical.
     out = EVID_DIR / "r6_remediation_engine.json"
+    if out.exists():
+        out = EVID_DIR / f"r6_remediation_engine_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json"
     out.write_text(json.dumps(evidence, indent=2, default=str), encoding="utf-8")
     log_path = EVID_DIR / "r6_remediation_call_log.json"
+    if log_path.exists():
+        log_path = EVID_DIR / f"r6_remediation_call_log_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json"
     log_path.write_text(json.dumps(CALL_LOG, indent=2, default=str), encoding="utf-8")
 
     print(f"EVIDENCE -> {out}")

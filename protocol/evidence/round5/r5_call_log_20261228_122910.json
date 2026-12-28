@@ -1,0 +1,410 @@
+[
+  {
+    "label": "harmonic_analysis/H-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "ef75c7e139e5549c204cfe647449d465375d42b6cb6c8ced78524c82b0425fbc",
+    "response_sha256": "baf1b062102c79072d09a5d751b3de817a325283e8d9d6e83a8caccb905efa91",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "512f04b2c7573b59dd6c0b9a56518d5db7b0f6243df88d514ae1bfb2dbd09f4b",
+    "response_sha256": "e8c771ba5dd6bf337db18e3aeb3f640554ce2f44be579b5d8ac8b36b1b78efe8",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "750af05d813d0b641f2b402df905e039178f29c2df560ccedd5abd7f3afacb51",
+    "response_sha256": "e786cb848f6541f3a44d70c22af1c0d617093b87e61f64e06e56140da8331946",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "587b2dc9fb54dab70882e371f352ba7b5f5fde4472aba848373a181f554308ee",
+    "response_sha256": "7b335f43142e1b30c9d97f92e0158ee565bb30ba43b9567ac2a6dca233782125",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "0a3fa77667e97f8f02faf2b22d8fdf9e580d2e54a59c4281e4f3014f89dfa57b",
+    "response_sha256": "21b0ba633581911ca904e5ec5d7eb094c6f619bd241ffdb5d8efc0be7cebfa9b",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-6",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "08a34d3693a423f330ef83ab4ec35d56ef112735d82584540be3b403f2b2fae6",
+    "response_sha256": "627ce4530852bb4b7e753108ac35bc7879a66c471edbd97ed5c15f42422b7a8a",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "harmonic_analysis/H-7",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "9fb83f47f1b67d81b800937304ebd40342e54db37e509bbd54a17cbd35fa8aab",
+    "response_sha256": "ccbbf03f1288e7819f548415803766ad1db644f80b77bc567a5e97ac2c1565e1",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "optimal_power_flow/O-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "bc4d1a805d9313ac6de703c26cba0c44343d274617eaf32406babc183b5a000a",
+    "response_sha256": "a3e1d2a977f052da7ec5ddf0c6b6dff2a499be0e7608e178d7a024fc30aef096",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "optimal_power_flow/O-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "ace157628fa7392d0ff08ef7a854900be32240fc64b9a9c514add85d6c3f821b",
+    "response_sha256": "656efea91427a3e6e4b0e10cb5dfe537fa74d95e58ad5f892ddf331f67e4bbad",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "optimal_power_flow/O-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "903cf86e77bd2b12de753d3aa6ea7f07ac57e8bc77832861fec9e1826bdcf4ac",
+    "response_sha256": "66f4927d7ec53f434a4fc4c01e7df135e43a37b364707ea547c1f21ae66d619c",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "optimal_power_flow/O-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "fecc9c6cd336ad574008658f8e427004b9088ddfae6e7b3ea5558ff3e6d55566",
+    "response_sha256": "35409dc76ebdf694600e4d307ca2fd5fbe6fdcb9d941993c937c4435892bc4c6",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "optimal_power_flow/O-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "3a30e022bf4b0aa36322013216b23c2f787dc6df7822e3929c59f9572d4caf75",
+    "response_sha256": "d949543b0e58eff0a254af9e8362c024fd7d5186b71e26683e95c4a28b5a43a9",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "4e89d1c2d0012d2b904a85e41fe0c70b908eadd216e5874e4787d824391165a7",
+    "response_sha256": "1b177f03fa95b8bbc448bd7b70df4cc9b1345479fe50addcc2c3b02a0820befa",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "0c7b9cf0579c58a6a381388d08fa0fca6ce297825e8b605f25876581ffd5b810",
+    "response_sha256": "623d5128206210c2cd2e9d2f2f33a57642778f249786121835a0508ea4fee150",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "ee4149c576e56f7488ce73d8be6d85dfe5b941d6b36f017f78b8385ad0446ab9",
+    "response_sha256": "978fa808c8a48c8d22ee6f65bf95a3924b0980b9ae1acce568eed7e697f1aa1a",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "e658d91592d9f09783f5999f93bac008d2b619caacd012d69523b18327e4be6d",
+    "response_sha256": "cbe23f9aea9c5297a5943627d8f5828031b21607e01133f68b1b794fdf0e35af",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-5",
+    "status": "DEFERRED",
+    "latency_ms": 0.0,
+    "request_sha256": "4cef58db604979bd8632055907d1e1d6fad6e411778d11f84de5acd78c6c8e80",
+    "response_sha256": "88e0450f8b488926ea48e61aad48eb1f2182033eb181bf610aaffb5e651c8c4b",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-6",
+    "status": "DEFERRED",
+    "latency_ms": 0.0,
+    "request_sha256": "a7f1c7a2f008d3901888aba3f50aa9390bce71bd422acf73c685a21f8cec9533",
+    "response_sha256": "039337dc101f1d00b597fd1e07cbbada287956ad55f97b5de7cff839ae394811",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "motor_starting/M-7",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "1951844f711480bdc98e893e3639f70d3cd9102ca87b70e15cd01d711d06c0aa",
+    "response_sha256": "0c49d2918716f93bc899dd3fa8e50fc0ce1f95b9b6a14e9f55c15c6fb15f5d3d",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "transient_stability/S-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "6fe54901d85ee2ea949fe8b88d0c57ea0c0cbf23c0fb9832d6b49ad22bf445b8",
+    "response_sha256": "cac331e98aac42d85697000860ac550dc259e08f2df9f3bc4fca3c0206ac2c2c",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "transient_stability/S-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "21d069123e58328df8ec08091c156190672b5a9dd501f349021ddbee710a6b72",
+    "response_sha256": "a3abd24e8c65677d17e3bfdec5e3d61a42d5beee5c7660732959d5b15f70ebff",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "transient_stability/S-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "bffc32f49858c1827e04b68b560ed82a59132fba91a17fc7538e51c62ab40832",
+    "response_sha256": "37762bc9ba8dc2a2d89d7e0e85de10215f29567b3d7e7c53285b41905e3d4bd9",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "transient_stability/S-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "5ba6a190b59da8b5b44a2078d67bb9c79e0964c83c4f5f937a33df5fe3d721f8",
+    "response_sha256": "08372a6adf02c661f3716ace77ecf7f68b15d7f44f8147589ffcb5badec368bd",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "917a950543497c6e6a5a8af2f45271c229bbbc63b14e7fbe5284f130d93e072d",
+    "response_sha256": "7666378b7786a1f1c1ddf4e0f1b4fc18bce6f2cbd97f54589c56330de1121269",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "cdc4f434ba60723d18ceb9bb06717233853d50122ec2fb68e83865b3105f20a8",
+    "response_sha256": "d413a18a2721ef0e2bfcbbfa774099c2503e26285c8568803f012365a8e09db1",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "6b8471ee3766e7ef641e6349cc20335662737e26f3391c32dd991c06fb414d05",
+    "response_sha256": "5469771ccdaedf768958dcdba1b67900fae72c8376a2bd7a3b79db14b7f44369",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "02eb255b7ebd137eaf8ee2dc54eefe870328eeb8e1f941070a24580ea534c6f6",
+    "response_sha256": "40f54a1cad87690727205dd49bdf54bd852a05f960921e737a2ee64fba7c087f",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "cc716eefb40698b81321c2b09010cb2c303d0be1da25130a6a138d7dd912ee0e",
+    "response_sha256": "9bca972d82fbacc6a30e2d4a169bb4a59335f3b938c10eada9842e22355d534d",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "cable_sizing/C-6",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "bbc37756ae79cfece6dd21d3137bae487db0682996fb6ed2091eda73ff7fc0e0",
+    "response_sha256": "798e70e8476b7bbf5652cc0574d86e1426e30c0a2086b09504110835b9b92027",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "earth_grid/EG-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "b3abe34dfd8b4036e738be08d9cb74281a034dca9a3417a91b4d2a48750da215",
+    "response_sha256": "7bedfa9cba971a01e00e3a3633f9dd968ca7e976f719cb036b7adb0d927affab",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "earth_grid/EG-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "80ae540dfd9d75663d308287fe6d41a418d0f7b6fe36674a63b3a4e467a46454",
+    "response_sha256": "1f38ef16c208e18575988639ed46c9fbfbea432e8c6b9d997753cb8e7fc2ef05",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "earth_grid/EG-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "fa4301f8c5a0b92766ad7c6f26475de25e23e65673ab7bc4ca14052ba60f5b9d",
+    "response_sha256": "f041fb9bc1cb84f684f5a5475a49a7a0dfc4cd52e76416c9916d9fa5e85d1bbb",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "earth_grid/EG-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "72fe58c8a34796371ff7d849c6eb63509fd1a056a26f4460ad7a7807a7d946f8",
+    "response_sha256": "3582ee38931a02efd3a1180bdf2a982582a04be46566d4bfb0ebfe56e81b1a68",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "earth_grid/EG-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "7faea8f745c1a992ba9c300ce2e1d62f164afe5e8d131368b642f7cb9765d02e",
+    "response_sha256": "42493f3d16bf99211902ef53b16a5158f2684cc46ab1f28fd8d0b07b04306213",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "a9d38440742c0bf1e659f62a1c020dc3edf1097a82544186bd6c704491a8ed51",
+    "response_sha256": "858878107330da467f293c02e75a913f3d4bb10bdeb98971a2b2caddc479d26b",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "ca52929bd02584446b567e24f09bbf0cfbce98bd03c757f7a8c303cfea58fb19",
+    "response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "b50b755346e179cf7fb0ee6cc6d99ebda9d63c38f7f437b2987f5223b136022f",
+    "response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "becd72d23afa61c0bca2052fd6ca0b80afab67f8675981e2d1905e5df68eb6b9",
+    "response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "7aedd4ec1904878f70924a8a25f9b3f31b6df2475f5f9f312d94e785ecd9c05c",
+    "response_sha256": "3185d62f4efc53cb539f716b37a93c221071932ad0954fc87b8873be8e01bb51",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "renewable_integration/R-6",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "d6710c1f8435b216b8b1d42faf668f913e080bbe65b0b4e559a4eeb3f2a5946d",
+    "response_sha256": "d86954b8f9f850dc9181b1dc2edb404f9bec0cf94db0a2340e4f0183acdd77f5",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "battery_storage/B-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "cf99f9f394d94e69de3dde55c56504000b0a0ae05bad704f15dc8bd1b1d5b018",
+    "response_sha256": "bfb1f76e110c13dfd630a02188df4eaaf5efff56b16fcc46b939734bad41dd5f",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "battery_storage/B-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "dc0dc7133f59582a9e70cd934994ba56fa64a87cfb102534f7add638cfe88087",
+    "response_sha256": "f14c57918ff3d813611d86b05086f9bb65fd27dfa82467445869c47a65273fc2",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "battery_storage/B-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "0bf11e2e96c36abd5950f37590d2541987237d5ca5332f8f22a2e0b723db87b1",
+    "response_sha256": "3a12255468c3e1a0f52208d7ed2b5d29721a45bf95c6b9eb1fbc2a5e26d6dd0f",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "battery_storage/B-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "9ae3589e07f1e0f417ef5b67f4db48d24c0cdc9902265b44fa214e0f3b78c432",
+    "response_sha256": "6c0354f835d3f2168f6d9d66ac6ea7ceab95373db3e1a7f03d6b71d848d41dd4",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "battery_storage/B-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "a29d19967d4f2585df3967de9950ff476b94edbe6ae5e80314a71daa42725f96",
+    "response_sha256": "e46a35f6aa45666713dfc275ef7838987897e02965b827aca50b9185812773ad",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-1",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "7ab89637ee5a515e71826f7f638ae040adbfbdee2edb3d8e558b51105bea724f",
+    "response_sha256": "ec4c9d58bcc7aec4185a11c6f977749df270d086afd2c12c79fa2f29c11ae6c1",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-2",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "5e05ad46932983b316b8e437217da023cd3ce8147386e6b09530531bf0341e64",
+    "response_sha256": "c26407646f08f47312c41d6f624dc89e6f3bd81dd3bac34d68a4c1d32446c434",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-3",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "2889e020cfe505368dfb211fe456b30a19e90f2f9861d25476a89095f9db61bf",
+    "response_sha256": "35c2038667835a576e5548c4b23a3b26c9015314faa8c46e2afb291a06d3b177",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-4",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "374dfb8ebf6b6dba2fb54be68036543a5c075fb29f189c8398ed44ba5c1003f0",
+    "response_sha256": "1689f7cc89a90d58c57d1c7199b056fefebd55dbfb9264a7e0a8a7216930a51c",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-5",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "ccf0a123f81f839721e9d6a58e0e03b6e4e051b9e8697322edf8921214d96306",
+    "response_sha256": "08d7e4483d7648a2a4e5113075f98a4666d689b872811adf27ec33578e5154d0",
+    "mode": "engine-level (in-process, deterministic)"
+  },
+  {
+    "label": "etap_expert/X-6",
+    "status": "PASS",
+    "latency_ms": 0.0,
+    "request_sha256": "92b596606b1c57e923d81de3ba26945635847039fce875432d6e4ecc1fe47acc",
+    "response_sha256": "9162c2c9f631132d62e13031d014a19c8ae62c92cbdea44c7fdf713a6507bb26",
+    "mode": "engine-level (in-process, deterministic)"
+  }
+]

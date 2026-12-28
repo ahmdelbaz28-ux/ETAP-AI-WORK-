@@ -53,6 +53,23 @@ FROZEN_PROTOCOL_TOOLS = {
     "scripts/r5_live_public_probe.py",
 }
 
+# CALB-2 round (2026-12-28): vitest unit-test files under ui/src/__tests__/ are
+# NOT live citation surfaces — they are build-excluded test code whose
+# "3002.7" mentions are exclusively NEGATIVE assertions
+# (expect(...).not.toContain("IEEE 3002.7")) guarding the retirement of the
+# stale citation. Same rationale as FROZEN_PROTOCOL_TOOLS above and as this
+# barrier file's own self-exclusion. The actually-served help content modules
+# (helpTopics data) remain inside the live zero zone and stay under the barrier.
+NEGATIVE_ASSERTION_TEST_PREFIXES = ("ui/src/__tests__/",)
+
+# Single-file companion (Rule A scope, 2026-12-28): tests/test_r16_sonar_coverage_small.py
+# carries "3002.7" exclusively inside adversarial/negative retraction guards
+# ("IEEE 3002.7" NOT in cited_standards / agent.standards / DEFAULT_STANDARDS,
+# plus the adversarial input fixtures those assertions consume). Not a citation
+# surface; kept under explicit file-scoped exclusion so a blanket tests/
+# exemption never weakens Rule A.
+NEGATIVE_ASSERTION_TEST_FILES = {"tests/test_r16_sonar_coverage_small.py"}
+
 SKIP_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".pdf", ".zip",
     ".gz", ".tgz", ".woff", ".woff2", ".db", ".pyc", ".so", ".bin",
@@ -88,6 +105,12 @@ def iter_candidate_files():
         # frozen protocol measurement tools (SHA-pinned, append-only) — see
         # FROZEN_PROTOCOL_TOOLS rationale above
         if rel in FROZEN_PROTOCOL_TOOLS:
+            continue
+        # UI test files with negative assertions only — see
+        # NEGATIVE_ASSERTION_TEST_PREFIXES rationale above
+        if rel.startswith(NEGATIVE_ASSERTION_TEST_PREFIXES):
+            continue
+        if rel in NEGATIVE_ASSERTION_TEST_FILES:
             continue
         parts = set(path.relative_to(REPO).parts)
         if parts & SCAN_EXCLUDE_DIRS:

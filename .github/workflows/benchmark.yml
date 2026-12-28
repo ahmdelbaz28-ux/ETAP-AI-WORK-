@@ -1,0 +1,111 @@
+# =============================================================================
+# Benchmark Gate (CALB-2) — permanent launch benchmark for every candidate version
+# Per protocol/round4-full-spectrum.md + CALB-2 v2.0: the benchmark is a standing
+# release gate, not a one-off event. Runs the frozen anchor suites, the IEEE
+# certification, the capability-truth-matrix sync (H1) and the mandatory-inputs
+# rejection suite. Any regression on a frozen anchor fails the gate.
+# =============================================================================
+name: Benchmark Gate (CALB-2)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'engine/**'
+      - 'agents/**'
+      - 'core/**'
+      - 'scripts/**'
+      - 'protocol/**'
+      - 'tests/**'
+  workflow_dispatch:
+  schedule:
+    # Weekly full re-run (Monday 03:00 UTC)
+    - cron: '0 3 * * 1'
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  benchmark:
+    name: Frozen anchors + certification
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install CI requirements
+        run: pip install -r requirements-ci.txt
+
+      - name: H1 — Capability truth matrix sync (fail on drift)
+        run: |
+          JWT_SECRET_KEY=ci-local-only python scripts/gen_capability_matrix.py --check
+
+      - name: Path A — IEEE certification (12 benchmarks, CERTIFIED_PASS required)
+        run: |
+          JWT_SECRET_KEY=ci-local-only python scripts/run_ieee_benchmarks.py
+          python - <<'PY'
+          import json, sys
+          r = json.load(open('scientific_validation_report.json'))
+          if r.get('status') != 'CERTIFIED_PASS':
+              sys.exit(f'Benchmark gate: certification status {r.get("status")} != CERTIFIED_PASS')
+          print('CERTIFIED_PASS confirmed')
+          PY
+
+      - name: Path A — Frozen R5 Wing B anchors (49 PASS / 2 DEFERRED / 0 FAIL required)
+        run: |
+          JWT_SECRET_KEY=ci-local-only python scripts/r5_wing_b_engine_suite.py
+          python - <<'PY'
+          import glob, json, sys
+          # Append-only evidence: the suite writes a timestamped rerun file when
+          # the canonical name exists — always verify the newest one.
+          files = sorted(glob.glob('protocol/evidence/round5/r5_wing_b_engine*.json'))
+          if not files:
+              sys.exit('Benchmark gate: no R5 anchor evidence file found')
+          d = json.load(open(files[-1]))
+          v = d['verdict_summary']
+          if v.get('PASS') != 49 or v.get('FAIL', 0) != 0 or v.get('DEFERRED') != 2:
+              sys.exit(f'Benchmark gate: anchor regression {v} — expected PASS=49 FAIL=0 DEFERRED=2')
+          print(f'Frozen anchors intact: 49 PASS / 0 FAIL / 2 DEFERRED ({files[-1]})')
+          PY
+
+      - name: Path A — Engineering accuracy battery + S16 rejection suite
+        run: |
+          JWT_SECRET_KEY=ci-local-only pytest tests/test_ieee_gold_standard_benchmarks.py \
+            tests/test_ieee14_30_published.py tests/test_short_circuit_validation.py \
+            tests/test_arc_flash_ieee1584_deep.py tests/test_arc_flash_honesty_gate.py \
+            tests/test_motor_starting_acceptance.py tests/test_transient_stability_acceptance.py \
+            tests/test_harmonic_analysis_ieee519.py tests/test_coordination_deep.py \
+            tests/test_cable_sizing_acceptance.py tests/test_earth_grid_negative_safety_matrix.py \
+            tests/test_renewable_integration_acceptance.py tests/test_battery_storage_acceptance.py \
+            tests/test_opf_correctness.py tests/test_opf_missing_costs_honest_422.py \
+            tests/test_mandatory_engineering_inputs.py \
+            tests/test_engineering_validation_rejection_fixtures.py \
+            tests/test_g11_citation_barrier.py \
+            -q -n auto --timeout=600
+
+      - name: Upload evidence artifacts (append-only)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: calb2-benchmark-evidence
+          path: |
+            scientific_validation_report.json
+            protocol/evidence/round5/r5_wing_b_engine_*.json
+            protocol/evidence/round6/r6_remediation_engine_*.json
+          if-no-files-found: warn
+          retention-days: 30

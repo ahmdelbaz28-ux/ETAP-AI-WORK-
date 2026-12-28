@@ -7,8 +7,8 @@
 
 | Metric | Count |
 |--------|-------|
-| Total Registered Capabilities | 32 |
-| Production (Always-On / Unflagged) | 11 |
+| Total Registered Capabilities | 33 |
+| Production (Always-On / Unflagged) | 12 |
 | Production (Feature-Flag Controlled) | 10 |
 | Pilot / Experimental | 9 |
 | Disabled | 0 |
@@ -50,6 +50,7 @@
 | `scada` | `pilot` *(hard-gated)* | `scada` | `False` | `agent` | `False` | `PENDING` |
 | `short_circuit` | `production` | `—` | N/A (always on) | `native` | `True` | `VERIFIED_BENCHMARK` |
 | `transient_stability` | `production` | `transient_stability` | `True` | `agent` | `True` | `VERIFIED_BENCHMARK` |
+| `unbalanced_load_flow` | `production` | `—` | N/A (always on) | `native` | `True` | `VERIFIED_BENCHMARK` |
 | `validation` | `production` | `—` | N/A (always on) | `agent` | `True` | `VERIFIED_CANONICAL` |
 | `weather` | `pilot` | `—` | N/A (always on) | `agent` | `False` | `PENDING` |
 
