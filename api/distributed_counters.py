@@ -66,8 +66,20 @@ def _get_redis_client():
 
 
 def reset_distributed_counters_for_tests() -> None:
-    """Test/admin reset: clears the in-memory adapter state."""
+    """Test/admin reset: clears the ACTIVE adapter state (memory AND Redis —
+    the CI integration job runs with real Redis, so a memory-only reset left
+    the previous tests' buckets behind and spurious 429s followed)."""
     _MEMORY_COUNTERS.clear()
+    client = _get_redis_client()
+    if client is not None:
+        try:
+            keys: list[str] = []
+            for pattern in ("chatrl:*", "llmspend:*"):
+                keys.extend(client.scan_iter(match=pattern, count=1000))
+            if keys:
+                client.delete(*keys)
+        except Exception as exc:  # noqa: BLE001 — reset is best-effort
+            logger.warning("Distributed counters reset: Redis cleanup failed (%s)", exc)
 
 
 def incr_with_ttl(key: str, window_seconds: int, amount: int = 1) -> int:
