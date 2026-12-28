@@ -255,7 +255,7 @@ class TestFullCalculationWorkflow:
         assert res.arc_flash_boundary_in >= 0
         assert res.arc_current_ka > 0
         assert res.reduced_arc_current_ka > 0
-        assert res.method == "IEEE 1584-2018"
+        assert res.method == "SIMPLIFIED_EDUCATIONAL_NOT_STANDARD"  # P0-D honest relabel: simplified model is NOT the standard (docs/audits/launch_remediation_evidence.md)
         assert res.electrode_configuration == "VCB"
         assert res.enclosure_type == "box"
         assert res.ppe_level in ("0", "1", "2", "3", "4", "DANGER", "REJECTED")
@@ -304,7 +304,7 @@ class TestArcFlashCalcWrapper:
         # IEEE 1584-2018 Table D.1 & Clause 4.11 physical bounds for 480V / 25kA / 0.1s
         assert 0.0005 <= res["incident_energy_cal_per_cm2"] <= 20.0
         assert 0.1 <= res["arc_flash_boundary_mm"] <= 5000.0
-        assert res["method"] == "IEEE 1584-2018"
+        assert res["method"] == "SIMPLIFIED_EDUCATIONAL_NOT_STANDARD"  # P0-D honest relabel: simplified model is NOT the standard (docs/audits/launch_remediation_evidence.md)
         assert res["ppe_level"] in ("0", "1", "2", "3", "4", "DANGER", "REJECTED")
 
     def test_calculate_arc_flash_low_voltage(self):

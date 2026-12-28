@@ -760,7 +760,16 @@ class ArcFlashEngine:
             arc_flash_boundary_in=round(d_boundary / 25.4, 1),
             arc_current_ka=round(iarc, 4),
             reduced_arc_current_ka=round(iarc_reduced, 4),
-            method="IEEE 1584-2018",
+            # Launch remediation P0-D (honest labeling): this engine implements a
+            # simplified empirical approximation — NOT the IEEE 1584-2018 model
+            # (self-admitted at ieee1584_database.py; physically inverted vs fault
+            # current; Annex-D reference values not reproduced). Claiming the
+            # standard here is misrepresentation: the label now states exactly
+            # what this is. The NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL guard above
+            # is unchanged and must never be loosened. The true 2018 model is a
+            # documented BLOCKED item pending licensed coefficient tables
+            # (docs/audits/launch_remediation_evidence.md — P0-D).
+            method="SIMPLIFIED_EDUCATIONAL_NOT_STANDARD",
             electrode_configuration=electrode_config.value if hasattr(electrode_config, "value") else str(electrode_config),
             enclosure_type=enclosure_type.value if hasattr(enclosure_type, "value") else str(enclosure_type),
             ppe_level=ppe_level,

@@ -222,7 +222,7 @@ class TestArcFlashSingleEngine:
 
         # Result is a dict with all the IEEE 1584-2018 keys.
         assert isinstance(result, dict)
-        assert result["method"] == "IEEE 1584-2018"
+        assert result["method"] == "SIMPLIFIED_EDUCATIONAL_NOT_STANDARD"  # P0-D honest relabel: simplified model is NOT the standard (docs/audits/launch_remediation_evidence.md)
         assert result["electrode_configuration"] == "VCB"
         assert result["enclosure_type"] == "box"
         assert result["voltage_kv"] == pytest.approx(STUDY_PARAMS["voltage_kv"])
@@ -258,7 +258,7 @@ class TestArcFlashSingleEngine:
         result = _run_via_run_python(STUDY_PARAMS)
         # The engine dispatcher stamps 'method' with the IEEE 1584-2018
         # label. A self-contained fallback would use 'Ralph Lee'.
-        assert result["method"] == "IEEE 1584-2018"
+        assert result["method"] == "SIMPLIFIED_EDUCATIONAL_NOT_STANDARD"  # P0-D honest relabel: simplified model is NOT the standard (docs/audits/launch_remediation_evidence.md)
         # The engine round-trips the electrode config string back exactly.
         assert result["electrode_configuration"] == STUDY_PARAMS["electrode_config"]
         assert result["enclosure_type"] == STUDY_PARAMS["enclosure_type"]
