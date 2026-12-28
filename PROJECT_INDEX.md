@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-28T14:31:31.567650+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-28T17:14:01.892062+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 435 |
-| Python | Classes | 1033 |
-| Python | Functions | 1072 |
+| Python | Files | 437 |
+| Python | Classes | 1035 |
+| Python | Functions | 1074 |
 | UI | Files (TSX/TS) | 260 |
-| Test | Files | 470 |
-| Total | Tests | 5919 |
+| Test | Files | 474 |
+| Total | Tests | 5942 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 586 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1542,7 +1542,7 @@ Handles CAD/BIM transformation to NVIDIA SimReady 3D OpenUSD presentation assets
   - `GET /presets`
   - `POST /convert`
 
-#### 📄 `api/chat_stream.py` _74.7 KB_
+#### 📄 `api/chat_stream.py` _76.1 KB_
 > api/chat_stream.py — Server-side LLM chat streaming (P4b & S1 BYOK).
 
 ``POST /api/v1/chat/stream`` accepts ``{session_id, messages[],
@@ -1556,8 +1556,8 @@ provider?, model
 - **def** `reset_chat_rate_limiter()` (line 545)
 - **def** `enforce_chat_rate_limit()` (line 550)
 - **def** `sanitize_error_text()` (line 582)
-- **async def** `get_current_workflow_run()` (line 1635)
-- **async def** `chat_stream_endpoint()` (line 1669)
+- **async def** `get_current_workflow_run()` (line 1656)
+- **async def** `chat_stream_endpoint()` (line 1690)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -3236,7 +3236,7 @@ Authoritative projection and adapter over Canonical CapabilityRegistry (ADR-0002
 
 - **Class** `StudyRegistration` (line 38)
 
-#### 📄 `engine/engine.py` _46.2 KB_
+#### 📄 `engine/engine.py` _47.4 KB_
 - **Class** `PowerSystemEngine` (line 96)
   - Methods: `run_load_flow()`, `run_fault_analysis()`, `run_arc_flash()`, `run_protection_coordination()`, `run_unbalanced_load_flow()`, `run_study()`, `visualize_tcc()`, `visualize_coordination()`
 
@@ -3492,7 +3492,7 @@ Thin convenience wrapper around ``ArcFlashEngine`` from
 
 - **def** `calculate_arc_flash()` (line 36)
 
-#### 📄 `fault_analysis/arc_flash_engine.py` _39.5 KB_
+#### 📄 `fault_analysis/arc_flash_engine.py` _40.2 KB_
 > Arc Flash Analysis Engine - Simplified Empirical Screening Model (Annex D)
 
 This module implements preliminary arc flash screening equations based on 
@@ -3506,7 +3506,7 @@ This module implements preliminary arc flash screening equations based on
   - Methods: `calculate_arc_current()`, `calculate_incident_energy()`, `calculate_arc_flash_boundary()`, `determine_ppe_level()`, `calculate()`, `ralph_lee_method()`
 - **def** `compute_arc_flash_provenance()` (line 45)
 - **def** `classify_nfpa70e_ppe()` (line 283)
-- **def** `validate_and_extract_arc_flash_params()` (line 847)
+- **def** `validate_and_extract_arc_flash_params()` (line 856)
 
 #### 📄 `fault_analysis/arc_flash_labels.py` _10.7 KB_
 > Arc Flash Warning Label Generator per NFPA 70E and ANSI Z535
@@ -3884,12 +3884,12 @@ Separates real SCADA bridge communication (ETAPScadaBridge / IEC 61
 - **def** `generate_simulated_scada()` (line 36)
 - **def** `get_scada_telemetry()` (line 115)
 
-#### 📄 `services/study_executor.py` _99.2 KB_
+#### 📄 `services/study_executor.py` _101.1 KB_
 > Study Executor — native engineering executor behind Canonical Execution Orchestrator (Phase 7).
 
 Owns the native engineering execution pipeline behind
 
-- **Class** `StudyExecutor` (line 231)
+- **Class** `StudyExecutor` (line 232)
   - Methods: `execute_native()`, `execute()`
 
 #### 📄 `services/study_service.py` _16.7 KB_
@@ -4987,6 +4987,15 @@ out
 - **def** `upgrade()` (line 23)
 - **def** `downgrade()` (line 37)
 
+#### 📄 `migrations/versions/030_force_rls_tenant_tables.py` _3.9 KB_
+> 030 — FORCE ROW LEVEL SECURITY on all tenant-scoped tables (P1-H).
+
+Launch remediation P1-H (verified defect in 008_add_tenant_id_and_rls.py
+~lines 16
+
+- **def** `upgrade()` (line 63)
+- **def** `downgrade()` (line 94)
+
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
 ### 📦 `etap_integration/`
@@ -5199,13 +5208,16 @@ a SystemSpec, dict specification, or pyd
 - **Class** `Generator` (line 1)
   - Methods: `get_internal_voltage()`, `get_impedance()`
 
-#### 📄 `core_model/line.py` _2.8 KB_
+#### 📄 `core_model/line.py` _3.2 KB_
 - **Class** `Line` (line 1)
   - Methods: `get_impedance()`, `get_shunt_admittance()`
 
 #### 📄 `core_model/load.py` _2.3 KB_
 - **Class** `Load` (line 1)
   - Methods: `get_impedance()`
+
+#### 📄 `core_model/motor.py` _1.2 KB_
+- **Class** `Motor` (line 1)
 
 #### 📄 `core_model/motor_model.py` _17.9 KB_
 > Induction Motor Model for Power System Analysis
@@ -5220,7 +5232,7 @@ Supports:
 - **Class** `MotorModel` (line 62)
   - Methods: `full_load_current()`, `starting_current()`, `starting_current_pu()`, `locked_rotor_current_pu()`, `running_current_pu()`, `acceleration_time()`, `voltage_dip_contribution()`, `calculate_starting_voltage_drop()`
 
-#### 📄 `core_model/specs.py` _31.0 KB_
+#### 📄 `core_model/specs.py` _35.7 KB_
 > Shared Pydantic spec models for power-system studies.
 
 These are the canonical request/response schemas for study execution.
@@ -5233,25 +5245,27 @@ Both `api/studies.py` (HT
 - **Class** `LineSpec` (line 144)
   - Methods: `validate_impedance_values()`, `validate_rating()`, `validate_no_self_loop()`
 - **Class** `TransformerSpec` (line 190)
-  - Methods: `validate_reactance_positive()`, `validate_tap_ratio()`, `validate_phase_shift()`, `validate_no_self_loop()`
-- **Class** `GeneratorSpec` (line 241)
+  - Methods: `validate_vector_group()`, `validate_neutral_grounding()`, `validate_reactance_positive()`, `validate_tap_ratio()`, `validate_phase_shift()`, `validate_no_self_loop()`
+- **Class** `GeneratorSpec` (line 294)
   - Methods: `validate_reactance_positive()`, `validate_voltage_magnitude()`
-- **Class** `LoadSpec` (line 302)
+- **Class** `LoadSpec` (line 355)
   - Methods: `validate_power_finite_and_bounded()`
-- **Class** `SystemSpec` (line 333)
+- **Class** `MotorSpec` (line 386)
+  - Methods: `validate_rating()`, `validate_locked_rotor()`
+- **Class** `SystemSpec` (line 437)
   - Methods: `validate_buses_count()`, `validate_base_mva()`, `validate_references()`, `validate_no_duplicate_loads()`
-- **Class** `StudyRequest` (line 497)
+- **Class** `StudyRequest` (line 608)
   - Methods: `normalize_study_request_input()`, `validate_parameters_count()`, `validate_etap_project_path()`, `validate_study_type()`, `validate_study_request_parameters()`
-- **Class** `StudyResult` (line 657)
+- **Class** `StudyResult` (line 768)
   - Methods: `sync_data_and_results()`, `to_canonical_dict()`
 
-#### 📄 `core_model/system.py` _10.8 KB_
+#### 📄 `core_model/system.py` _16.9 KB_
 - **Class** `System` (line 9)
-  - Methods: `add_bus()`, `add_line()`, `add_transformer()`, `add_generator()`, `add_load()`, `convert_impedance_to_pu()`, `build_ybus()`, `get_ybus()`
+  - Methods: `add_bus()`, `add_line()`, `add_transformer()`, `add_generator()`, `add_motor()`, `add_load()`, `convert_impedance_to_pu()`, `build_ybus()`
 
-#### 📄 `core_model/transformer.py` _3.1 KB_
+#### 📄 `core_model/transformer.py` _7.3 KB_
 - **Class** `Transformer` (line 1)
-  - Methods: `get_impedance()`, `get_shunt_admittance()`
+  - Methods: `winding_grounding()`, `get_impedance()`, `get_shunt_admittance()`
 
 #### 📄 `core_model/zip_load.py` _7.7 KB_
 > ZIP Load Model for Power System Analysis
@@ -6585,10 +6599,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| api-route | 120 |
-| ui-page | 63 |
 | python-module | 41 |
 | ui-component | 323 |
+| api-route | 120 |
+| ui-page | 63 |
 | **TOTAL** | **547** |
 
 ---
@@ -6644,7 +6658,7 @@ Provides
 | `test_a02_agents_health.py` | 3 | 0 | **3** |
 | `test_a03_chat_stream_retry_failover.py` | 6 | 0 | **6** |
 | `test_a04_streaming_token_usage.py` | 5 | 0 | **5** |
-| `test_a05_engineering_assertions_metric.py` | 3 | 0 | **3** |
+| `test_a05_engineering_assertions_metric.py` | 5 | 0 | **5** |
 | `test_a06_study_semantic_cache.py` | 5 | 0 | **5** |
 | `test_a08_etap21_terminology_alignment.py` | 3 | 0 | **3** |
 | `test_abac.py` | 1 | 8 | **36** |
@@ -6673,6 +6687,7 @@ Provides
 | `test_arc_flash_agent_calculations.py` | 0 | 5 | **11** |
 | `test_arc_flash_honesty_gate.py` | 3 | 0 | **3** |
 | `test_arc_flash_ieee1584_deep.py` | 0 | 8 | **22** |
+| `test_arc_flash_monotonicity_property.py` | 3 | 0 | **3** |
 | `test_arc_flash_remediation_p0.py` | 0 | 4 | **14** |
 | `test_arc_flash_single_engine.py` | 0 | 3 | **8** |
 | `test_arc_flash_unification_regression.py` | 0 | 1 | **20** |
@@ -6708,7 +6723,7 @@ Provides
 | `test_benchmark_remediation_round2.py` | 18 | 0 | **18** |
 | `test_beta_customer_onboarding_and_isolation.py` | 11 | 0 | **11** |
 | `test_bootstrap_rbac_guard.py` | 5 | 0 | **5** |
-| `test_breaker_duty.py` | 0 | 1 | **10** |
+| `test_breaker_duty.py` | 1 | 1 | **11** |
 | `test_browser_cua_executor.py` | 14 | 0 | **14** |
 | `test_bus_loads.py` | 2 | 0 | **2** |
 | `test_bypass_prevention.py` | 4 | 0 | **4** |
@@ -6806,6 +6821,7 @@ Provides
 | `test_export_cim.py` | 11 | 0 | **11** |
 | `test_fail_closed_infra.py` | 7 | 0 | **7** |
 | `test_fault_analysis_deep.py` | 0 | 6 | **28** |
+| `test_fault_motor_contribution.py` | 5 | 0 | **5** |
 | `test_feature_flag_canonical_bypass_regression.py` | 6 | 0 | **6** |
 | `test_feature_flag_seed_reconciliation.py` | 1 | 0 | **1** |
 | `test_feature_flags.py` | 0 | 5 | **31** |
@@ -6963,6 +6979,7 @@ Provides
 | `test_results_store.py` | 2 | 12 | **35** |
 | `test_retry_safety.py` | 6 | 0 | **6** |
 | `test_rev2_master_remediation.py` | 10 | 0 | **10** |
+| `test_rls_force_migration.py` | 4 | 0 | **4** |
 | `test_round14_regressions.py` | 0 | 1 | **7** |
 | `test_router_completeness_gate.py` | 10 | 0 | **10** |
 | `test_router_regression.py` | 8 | 0 | **8** |
@@ -7055,6 +7072,7 @@ Provides
 | `test_zenon_raw_dump_classifier.py` | 0 | 1 | **7** |
 | `test_zenon_scada_and_design_chat_e2e.py` | 4 | 0 | **4** |
 | `test_zero_guessing_guard.py` | 0 | 1 | **7** |
+| `test_zero_sequence_network.py` | 8 | 0 | **8** |
 | `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
 | `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
 | `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
@@ -7353,7 +7371,7 @@ Provides
 
 | File | Size (KB) | Hash |
 |:---|---:|:---|
-| `Dockerfile` | 6.9 KB | `daee0bea2410` |
+| `Dockerfile` | 6.9 KB | `42b4803626b4` |
 | `Dockerfile.engineering-service` | 6.2 KB | `7e3fd7f6c744` |
 | `Dockerfile.hf` | 6.3 KB | `d4debeaea061` |
 | `Dockerfile.windows-worker` | 4.3 KB | `e4bee753f737` |
@@ -7362,7 +7380,7 @@ Provides
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
-| `pyproject.toml` | 11.8 KB | `0a18388f3462` |
+| `pyproject.toml` | 11.8 KB | `4dc13377ad3d` |
 | `requirements.txt` | 11.6 KB | `b8b8f8e3e5ec` |
 | `requirements-prod.txt` | 3.2 KB | `ee87e6c393ba` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
@@ -7379,7 +7397,7 @@ Provides
 | `ruff.toml` | 10.4 KB | `9d3108097a05` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
 | `hf-space/app.py` | 103.2 KB | `6fc975a6086e` |
-| `ui/package.json` | 4.1 KB | `60f444b0190e` |
+| `ui/package.json` | 4.1 KB | `2bc8e1a722ee` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
 | `mastra.config.ts` | 0.4 KB | `d5a9e78941a7` |
