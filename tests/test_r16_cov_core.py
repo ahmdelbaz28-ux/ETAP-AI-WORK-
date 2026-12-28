@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # api/client_ip.py — trusted-proxy resolution (F-* hardening)
 # ---------------------------------------------------------------------------
@@ -270,7 +269,7 @@ async def test_circuit_breaker_base_exception_releases_half_open_slot():
 
 @pytest.mark.asyncio
 async def test_circuit_breaker_async_open_fallback_and_rejection():
-    from engine.resilience import CircuitBreaker, CircuitBreakerState, CircuitBreakerOpenError
+    from engine.resilience import CircuitBreaker, CircuitBreakerOpenError, CircuitBreakerState
 
     breaker = CircuitBreaker(name="t-async", failure_threshold=1, recovery_timeout=60.0)
 

@@ -262,9 +262,10 @@ class TestCadBimRoutes:
 
     def test_async_approval_validation_failure_matrix(self, monkeypatch: pytest.MonkeyPatch):
         """Lines 541-556: consumed/scope/expiry/payload/maker-checker rejections."""
+        from fastapi import HTTPException
+
         import api.cad_bim_routes as cbr
         from cad_bim.truth.integrity_gate import compute_sha256
-        from fastapi import HTTPException
 
         monkeypatch.setenv("REDIS_URL", "redis://fake.invalid:6399/0")
         store = _FakeApprovalStore()
@@ -273,16 +274,16 @@ class TestCadBimRoutes:
         def _put(rec: Any) -> None:
             store.table[rec.id] = rec.model_dump()
 
-        base = dict(
-            id="apr_x",
-            issued_by="approver-1",
-            issued_by_role="admin",
-            approved_for_tenant="tenant-r16-a",
-            action="save",
-            created_at=datetime.now(UTC).isoformat(),
-            expires_at=(datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
-            payload_sha256=compute_sha256({"k": 1}),
-        )
+        base = {
+            "id": "apr_x",
+            "issued_by": "approver-1",
+            "issued_by_role": "admin",
+            "approved_for_tenant": "tenant-r16-a",
+            "action": "save",
+            "created_at": datetime.now(UTC).isoformat(),
+            "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
+            "payload_sha256": compute_sha256({"k": 1}),
+        }
         from cad_bim.cad_models import ApprovalRecord
 
         # already consumed
@@ -387,10 +388,11 @@ class TestCadBimRoutes:
 
     def test_async_approval_consume_race_returns_403(self, monkeypatch: pytest.MonkeyPatch):
         """Lines 555-556: atomic_consume losing the race raises APPROVAL_ALREADY_USED."""
+        from fastapi import HTTPException
+
         import api.cad_bim_routes as cbr
         from cad_bim.cad_models import ApprovalRecord
         from cad_bim.truth.integrity_gate import compute_sha256
-        from fastapi import HTTPException
 
         monkeypatch.setenv("REDIS_URL", "redis://fake.invalid:6399/0")
         store = _FakeApprovalStore()
@@ -589,7 +591,7 @@ class _FakeHttpxClient:
     def __init__(self, timeout: Any = None, transport: Any = None) -> None:
         pass
 
-    async def __aenter__(self) -> "_FakeHttpxClient":
+    async def __aenter__(self) -> _FakeHttpxClient:
         return self
 
     async def __aexit__(self, *exc: Any) -> bool:
@@ -771,8 +773,9 @@ class TestAgentHelpers:
     def test_validate_audit_dir_rejects_outside_root(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
     ):
-        from api.agents import _validate_audit_dir
         from fastapi import HTTPException
+
+        from api.agents import _validate_audit_dir
 
         root = tmp_path / "audit-root"
         root.mkdir()
@@ -784,8 +787,9 @@ class TestAgentHelpers:
     def test_validate_audit_dir_rejects_unresolvable_path(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
     ):
-        from api.agents import _validate_audit_dir
         from fastapi import HTTPException
+
+        from api.agents import _validate_audit_dir
 
         root = tmp_path / "audit-root2"
         root.mkdir()
@@ -1769,9 +1773,9 @@ class TestEtapDrawResolve:
         self, draw_client: TestClient, draw_db: Any
     ):
         """Lines 679-719/726-752: reject path — consume, decide, audit, commit."""
-        from api.approvals import PendingAction, _utc_now, compute_args_hash
-
         import asyncio
+
+        from api.approvals import PendingAction, _utc_now, compute_args_hash
 
         async def _seed() -> None:
             async with draw_db() as session:
@@ -1807,9 +1811,9 @@ class TestEtapDrawResolve:
         self, draw_client: TestClient, draw_db: Any
     ):
         """Lines 412/685-687: non-pending action short-circuits."""
-        from api.approvals import PendingAction, _utc_now, compute_args_hash
-
         import asyncio
+
+        from api.approvals import PendingAction, _utc_now, compute_args_hash
 
         async def _seed() -> None:
             async with draw_db() as session:
@@ -1844,9 +1848,9 @@ class TestEtapDrawResolve:
         self, draw_client: TestClient, draw_db: Any
     ):
         """Lines 414-431: approving your own request is a 403."""
-        from api.approvals import PendingAction, _utc_now, compute_args_hash
-
         import asyncio
+
+        from api.approvals import PendingAction, _utc_now, compute_args_hash
 
         admin_user_id = "user-r16-admin"
 
@@ -1881,9 +1885,9 @@ class TestEtapDrawResolve:
         self, draw_client: TestClient, draw_db: Any
     ):
         """Line 751: full_network branch is entered (invalid plan -> 422)."""
-        from api.approvals import PendingAction, _utc_now, compute_args_hash
-
         import asyncio
+
+        from api.approvals import PendingAction, _utc_now, compute_args_hash
 
         async def _seed() -> None:
             async with draw_db() as session:

@@ -1025,8 +1025,7 @@ class TestStudyVersions:
     @pytest.mark.asyncio
     async def test_create_version_happy_path(self, monkeypatch):
         import api.services.study_execution_service as exec_svc
-        from api.study_versions import create_version
-        from api.study_versions import VersionCreateRequest
+        from api.study_versions import VersionCreateRequest, create_version
 
         @asynccontextmanager
         async def fake_savepoint(_db):
@@ -1340,8 +1339,9 @@ class TestAuthInfra:
 
     @pytest.mark.asyncio
     async def test_user_service_create_integrity_error_maps_to_409(self, monkeypatch):
-        import api.auth as auth
         from sqlalchemy.exc import IntegrityError
+
+        import api.auth as auth
 
         monkeypatch.setattr(auth, "_hash_password", lambda pw: "hashed")
         db = AsyncMock()
@@ -1486,8 +1486,9 @@ class TestAuthInfra:
 
     @pytest.mark.asyncio
     async def test_blacklist_raw_jwt_error_containment(self, monkeypatch):
-        import api.auth as auth
         from fastapi import HTTPException
+
+        import api.auth as auth
 
         monkeypatch.setattr(
             "api.dependencies._decode_jwt",
@@ -1508,8 +1509,9 @@ class TestAuthInfra:
 
     @pytest.mark.asyncio
     async def test_revoke_logout_bearer_header_error_paths(self, monkeypatch):
-        import api.auth as auth
         from fastapi import HTTPException
+
+        import api.auth as auth
 
         assert await auth._revoke_logout_bearer_header("Basic abc") is False
 
@@ -1536,8 +1538,9 @@ class TestAuthInfra:
 
     @pytest.mark.asyncio
     async def test_logout_endpoint_blacklists_body_tokens(self, monkeypatch):
-        import api.auth as auth
         from fastapi import Response
+
+        import api.auth as auth
 
         monkeypatch.setattr(auth, "_blacklist_raw_jwt", AsyncMock(return_value=True))
         body = auth.RefreshRequest(refresh_token="r1", mfa_challenge_token="c1")

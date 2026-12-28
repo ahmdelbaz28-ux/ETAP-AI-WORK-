@@ -65,6 +65,10 @@ import api.studies as studies_module
 import copilot.ai.engineering_assertions as eng_assertions_module
 import engine.unified_chat_core as ucc
 import integrations.langfuse_evals as langfuse_evals
+from agents.ahmed_etap_orchestrator import SharedContext
+from agents.models import StudyType
+from agents.predictive_agent import PredictiveAgent
+from agents.router import STUDY_PRIORITY, GoalRouter
 from api.agents import _get_agent_model_provider, _validate_audit_dir
 from api.ai_ml import _MAX_GNN_EPOCHS, _MAX_RAG_TOP_K, _raise_if_oversized
 from api.chat_stream import (
@@ -86,10 +90,6 @@ from api.chat_stream import (
 from api.dependencies import JWT_ALGORITHM, JWT_SECRET_KEY
 from api.environment import resolve_docs_url_policy
 from api.health import VERSION, _compute_ui_dist_diagnostics
-from agents.models import StudyType
-from agents.router import STUDY_PRIORITY, GoalRouter
-from agents.predictive_agent import PredictiveAgent
-from agents.ahmed_etap_orchestrator import SharedContext
 from engine.optimizers.multi_objective import MultiObjectivePSO
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

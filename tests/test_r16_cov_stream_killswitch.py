@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # api/chat_stream.py — env knobs, request validators, provider resolution
 # ---------------------------------------------------------------------------
@@ -225,7 +224,6 @@ def test_build_scope_key_variants():
 
 def test_resolve_sync_db_url_variants(monkeypatch):
     import api.database as db_mod
-
     from api.kill_switch_store import _resolve_sync_db_url
 
     monkeypatch.delenv("DATABASE_URL", raising=False)
