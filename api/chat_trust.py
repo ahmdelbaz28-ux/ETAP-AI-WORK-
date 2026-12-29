@@ -159,74 +159,56 @@ _NUM = (
 )
 
 
-def _u(*aliases: str) -> str:
-    return "(?:" + "|".join(aliases) + ")"
-
-
-#: (family, canonical unit, alias pattern, factor from the canonical unit to the family base)
-_UNIT_SPECS: Tuple[Tuple[str, str, str, float], ...] = (
-    (
-        "energy_density",
-        "cal/cm^2",
-        _u(
-            r"cal/cm²",
-            r"cal/cm2",
-            r"cal/cm\^2",
-            r"calories?/cm²",
-            r"سعر(?:ات|[اةه])?/سم²",
-            r"كالوري/سم²",
-        ),
-        1.0,
-    ),
-    (
-        "energy_density",
-        "J/cm^2",
-        _u(r"J/cm²", r"J/cm2", r"J/cm\^2", r"joules?/cm²", r"جول/سم²"),
-        1.0 / 4.184,
-    ),
-    ("current", "kA", _u(r"kA", r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", r"كأ"), 1000.0),
-    ("current", "mA", _u(r"mA"), 0.001),
-    ("current", "A", _u(r"A", r"amps?", r"amperes?", r"أمبير", r"امبير"), 1.0),
-    ("voltage", "MV", _u(r"MV"), 1e6),
-    ("voltage", "kV", _u(r"kV", r"كيلو\s?فولت", r"ك\.ف", r"كف"), 1000.0),
-    ("voltage", "mV", _u(r"mV"), 0.001),
-    ("voltage", "V", _u(r"V", r"volts?", r"فولت"), 1.0),
-    ("length", "km", _u(r"km", r"كيلو\s?متر"), 1e6),
-    ("length", "mm", _u(r"mm", r"millimeters?", r"millimetres?", r"مم", r"ملم", r"ملي\s?متر"), 1.0),
-    ("length", "cm", _u(r"cm", r"centimeters?", r"centimetres?", r"سم", r"سنتيمتر"), 10.0),
-    ("length", "m", _u(r"m", r"meters?", r"metres?", r"متر"), 1000.0),
-    ("length", "in", _u(r"inches?", r"inch", r"in", r"بوصة", r"بوصه", r"إنش", r"انش"), 25.4),
-    ("length", "ft", _u(r"feet", r"foot", r"ft", r"قدم", r"أقدام"), 304.8),
-    ("time", "h", _u(r"hours?", r"h", r"ساعة", r"ساعه"), 3600.0),
-    ("time", "min", _u(r"minutes?", r"min", r"دقيقة", r"دقائق"), 60.0),
-    ("time", "ms", _u(r"ms", r"ملي\s?ثانية", r"ميلي\s?ثانية"), 0.001),
-    ("time", "s", _u(r"seconds?", r"sec", r"s", r"ثواني", r"ثانية", r"ثانيه", r"ث"), 1.0),
-    ("power", "GW", _u(r"GW"), 1e9),
-    ("power", "MW", _u(r"MW", r"ميجا\s?وات"), 1e6),
-    ("power", "kW", _u(r"kW", r"كيلو\s?وات", r"كيلوواط"), 1e3),
-    ("power", "W", _u(r"W", r"وات", r"واط"), 1.0),
-    ("apparent_power", "MVA", _u(r"MVA", r"م\.ف\.أ", r"ميجا\s?فولت\s?أمبير"), 1e6),
-    ("apparent_power", "kVA", _u(r"kVA"), 1e3),
-    ("apparent_power", "VA", _u(r"VA"), 1.0),
-    ("reactive_power", "MVAr", _u(r"MVAr", r"Mvar"), 1e6),
-    ("reactive_power", "kvar", _u(r"kVAr", r"kvar"), 1e3),
-    ("reactive_power", "var", _u(r"var"), 1.0),
-    ("energy", "MWh", _u(r"MWh"), 1e6),
-    ("energy", "kWh", _u(r"kWh"), 1e3),
-    ("energy", "Wh", _u(r"Wh"), 1.0),
-    ("resistance", "kΩ", _u(r"kΩ", r"kohms?", r"كيلو\s?أوم"), 1e3),
-    ("resistance", "Ω", _u(r"Ω", r"ohms?", r"أوم", r"اوم"), 1.0),
-    ("resistance", "mΩ", _u(r"mΩ"), 1e-3),
-    ("frequency", "GHz", _u(r"GHz"), 1e9),
-    ("frequency", "MHz", _u(r"MHz"), 1e6),
-    ("frequency", "kHz", _u(r"kHz", r"كيلو\s?هرتز"), 1e3),
-    ("frequency", "Hz", _u(r"Hz", r"هرتز"), 1.0),
-    ("percent", "%", _u(r"%", r"٪"), 1.0),
-    ("temperature", "°C", _u(r"°C", r"درجة\s?مئوية", r"درجه\s?مئويه"), 1.0),
-    ("angle", "°", _u(r"°", r"درجة", r"درجه"), 1.0),
-    ("per_unit", "p.u.", _u(r"p\.u\.", r"pu"), 1.0),
+#: (family, canonical unit, factor to the family base, case-SENSITIVE symbols, case-insensitive words / Arabic)
+_UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...] = (
+    ("energy_density", "cal/cm^2", 1.0, ("cal/cm²", "cal/cm2", "cal/cm^2", "cal"), ("calories?/cm²", "سعر(?:ات|[اةه])?/سم²", "كالوري/سم²")),
+    ("energy_density", "J/cm^2", 1.0 / 4.184, ("J/cm²", "J/cm2", "J/cm^2", "J"), ("joules?/cm²", "جول/سم²")),
+    ("current", "kA", 1000.0, ("kA",), (r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", "كأ")),
+    ("current", "mA", 0.001, ("mA",), ()),
+    ("current", "A", 1.0, ("A",), ("amps?", "amperes?", "أمبير", "امبير")),
+    ("voltage", "MV", 1e6, ("MV",), ()),
+    ("voltage", "kV", 1000.0, ("kV",), (r"كيلو\s?فولت", r"ك\.ف", "كف")),
+    ("voltage", "mV", 0.001, ("mV",), ()),
+    ("voltage", "V", 1.0, ("V",), ("volts?", "فولت")),
+    ("length", "km", 1e6, ("km",), (r"كيلو\s?متر",)),
+    ("length", "mm", 1.0, ("mm",), ("millimet(?:er|re)s?", "مم", "ملم", r"ملي\s?متر")),
+    ("length", "cm", 10.0, ("cm",), ("centimet(?:er|re)s?", "سم", "سنتيمتر")),
+    ("length", "m", 1000.0, ("m",), ("met(?:er|re)s?", "متر")),
+    ("length", "in", 25.4, ("in",), ("inches?", "inch", "بوصة", "بوصه", "إنش", "انش")),
+    ("length", "ft", 304.8, ("ft",), ("feet", "foot", "قدم", "أقدام")),
+    ("time", "h", 3600.0, ("h",), ("hours?", "ساعة", "ساعه")),
+    ("time", "min", 60.0, ("min",), ("minutes?", "دقيقة", "دقائق")),
+    ("time", "ms", 0.001, ("ms",), (r"ملي\s?ثانية", r"ميلي\s?ثانية")),
+    ("time", "s", 1.0, ("s",), ("seconds?", "sec", "ثواني", "ثانية", "ثانيه", "ث")),
+    ("power", "GW", 1e9, ("GW",), ()),
+    ("power", "MW", 1e6, ("MW",), (r"ميجا\s?وات",)),
+    ("power", "kW", 1e3, ("kW",), (r"كيلو\s?وات", "كيلوواط")),
+    ("power", "W", 1.0, ("W",), ("وات", "واط")),
+    ("apparent_power", "MVA", 1e6, ("MVA",), (r"م\.ف\.أ", r"ميجا\s?فولت\s?أمبير")),
+    ("apparent_power", "kVA", 1e3, ("kVA",), ()),
+    ("apparent_power", "VA", 1.0, ("VA",), ()),
+    ("reactive_power", "MVAr", 1e6, ("MVAr", "Mvar"), ()),
+    ("reactive_power", "kvar", 1e3, ("kVAr", "kvar"), ()),
+    ("reactive_power", "var", 1.0, ("var",), ()),
+    ("energy", "MWh", 1e6, ("MWh",), ()),
+    ("energy", "kWh", 1e3, ("kWh",), ()),
+    ("energy", "Wh", 1.0, ("Wh",), ()),
+    ("resistance", "kΩ", 1e3, ("kΩ",), ("kohms?", r"كيلو\s?أوم")),
+    ("resistance", "Ω", 1.0, ("Ω",), ("ohms?", "أوم", "اوم")),
+    ("resistance", "mΩ", 1e-3, ("mΩ",), ()),
+    ("frequency", "GHz", 1e9, ("GHz",), ()),
+    ("frequency", "MHz", 1e6, ("MHz",), ()),
+    ("frequency", "kHz", 1e3, ("kHz",), (r"كيلو\s?هرتز",)),
+    ("frequency", "Hz", 1.0, ("Hz",), ("هرتز",)),
+    ("percent", "%", 1.0, ("%",), ("٪",)),
+    ("temperature", "°C", 1.0, ("°C",), (r"درجة\s?مئوية", r"درجه\s?مئويه")),
+    ("angle", "°", 1.0, ("°",), ("درجة", "درجه")),
+    ("per_unit", "p.u.", 1.0, ("p.u.",), ("pu",)),
 )
-_UNITS = "|".join(spec[2] for spec in _UNIT_SPECS)
+#: symbols are matched case-sensitively (``mV`` never resolves to ``MV``), words case-insensitively
+_UNIT_SYMBOL_RE = re.compile("(?:" + "|".join(re.escape(a) for spec in _UNIT_SPECS for a in spec[3]) + ")")
+_UNIT_WORD_RE = re.compile("(?:" + "|".join(a for spec in _UNIT_SPECS for a in spec[4]) + ")", re.IGNORECASE)
+_UNITS = rf"{_UNIT_SYMBOL_RE.pattern}|{_UNIT_WORD_RE.pattern}"
 #: Short Latin unit spellings that are also ordinary words ("5 in the box"): a unit only
 #: when the next character is not a letter.
 _AMBIGUOUS_SHORT_UNITS = {"in", "m", "s", "a", "v", "w", "h", "ft"}
@@ -494,7 +476,8 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
             unit
             and unit.isascii()
             and unit.lower() in _AMBIGUOUS_SHORT_UNITS
-            and text[m.end() : m.end() + 1].isalpha()
+            and m.group("sep")  # separated from the number by a space …
+            and re.match(r"\s*[A-Za-z]", text[m.end() :])  # … and followed by a word
         ):
             unit = ""  # "5 in the box" — an ordinary word, not a unit
         if unit:
@@ -530,6 +513,8 @@ def _is_designation(text: str, start: int, end: int) -> bool:
         return True
     if end < len(text) and text[end] in "([":
         return True  # e.g. 130.7(C)(15)(a)
+    if before.endswith("(") and text[end : end + 1] == ")":
+        return True  # the "(15)" inside a clause reference such as 130.7(C)(15)(a)
     token = text[start:end]
     # a bare year (not followed by a unit letter / percent)
     return bool(re.fullmatch(r"(?:19|20)\d{2}", token)) and not re.search(
@@ -571,17 +556,20 @@ def _decimals(token: str) -> int:
 
 # ── unit + quantity resolution ─────────────────────────────────────────────────
 
-_COMPILED_UNITS: Tuple[Tuple[str, str, float, re.Pattern[str]], ...] = tuple(
-    (family, unit, factor, re.compile(pattern, re.IGNORECASE))
-    for family, unit, pattern, factor in _UNIT_SPECS
-)
-
-
 def _canonical_unit(unit_text: str) -> Optional[Tuple[str, str, float]]:
-    """Resolve a unit spelling to ``(family, canonical unit, factor to the family base)``."""
+    """Resolve a unit spelling to ``(family, canonical unit, factor to the family base)``.
+
+    Symbols are matched case-sensitively (``mV`` is not ``MV``); written words and Arabic
+    unit names case-insensitively.
+    """
     text = unit_text.strip()
-    for family, unit, factor, rx in _COMPILED_UNITS:
-        if rx.fullmatch(text):
+    if not text:
+        return None
+    for family, unit, factor, symbols, _words in _UNIT_SPECS:
+        if text in symbols:
+            return family, unit, factor
+    for family, unit, factor, _symbols, words in _UNIT_SPECS:
+        if any(re.fullmatch(word, text, re.IGNORECASE) for word in words):
             return family, unit, factor
     return None
 

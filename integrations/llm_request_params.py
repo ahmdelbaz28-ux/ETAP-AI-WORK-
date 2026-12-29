@@ -19,14 +19,6 @@ from integrations.provider_policy import model_capabilities
 ENGINEERING_TEMPERATURE = 0.2
 
 
-def _set_path(target: dict[str, Any], dotted: str, value: Any) -> None:
-    node = target
-    parts = dotted.split(".")
-    for part in parts[:-1]:
-        node = node.setdefault(part, {})
-    node[parts[-1]] = value
-
-
 def openai_chat_params(
     model: str,
     *,

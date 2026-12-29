@@ -50,7 +50,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Sequence
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -1187,7 +1187,7 @@ def _drive_adapter(adapter, client, candidate, body, tools):
 
 async def _chat_event_stream(
     session_id: str,
-    messages: List[ChatMessageIn],
+    messages: Sequence[ChatMessageIn | Dict[str, Any]],
     cfg: ProviderConfig,
     *,
     fallback_configs: Optional[List[ProviderConfig]] = None,
@@ -1244,7 +1244,13 @@ async def _chat_event_stream(
     # Traceability sources for the numeric verifier (review item 1): tool results (computed values)
     # and the user's own messages (restated inputs). Retrieved documents are NEVER a source.
     tool_results: List[Dict[str, Any]] = []
-    user_texts: List[str] = [m.content for m in messages if m.role == "user"]
+    # Messages arrive as ChatMessageIn objects (fresh request) or as plain dicts (pruned
+    # history, H4): normalize once so every consumer below uses mapping access.
+    messages = [
+        {"role": m.get("role"), "content": m.get("content")} if isinstance(m, dict) else {"role": m.role, "content": m.content}
+        for m in messages
+    ]
+    user_texts: List[str] = [str(m["content"]) for m in messages if m["role"] == "user"]
     verifier_error = False
 
     try:
@@ -1254,11 +1260,11 @@ async def _chat_event_stream(
         # C1/C2: the server system prompt is the ONLY system message ever sent upstream.
         sys_prompt = chat_system_prompt(get_system_prompt("etap_engineer_agent"))
         body: List[dict] = [{"role": "system", "content": sys_prompt}]
-        body.extend({"role": m.role, "content": m.content} for m in messages)
+        body.extend({"role": m["role"], "content": m["content"]} for m in messages)
 
         # H6: retrieval-grounded context — supplied as DATA (never instructions),
         # with real citations; also a traceability source for the numeric verifier.
-        last_question = next((m.content for m in reversed(messages) if m.role == "user"), "")
+        last_question = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         retrieval = retrieve_for_chat(last_question)
         envelope = data_envelope(retrieval)
         if envelope:

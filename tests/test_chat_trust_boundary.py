@@ -592,3 +592,106 @@ def test_identifiers_are_not_quantities_and_are_not_held():
     assert "Rule 5" in emitted and "المرحلة ٢" in emitted
     assert "2" not in _plain(emitted.split("PPE Category")[1])  # the PPE category IS a result and stays held
     assert len(f.segments) == 1 and f.segments[0].text == "2"
+
+
+# ── coverage: provider tool-call rounds, prune guard, tool-round limit ───────
+
+def _anthropic_tool_sse(name: str, args_json: str) -> bytes:
+    frames = [
+        b'data: {"type":"message_start","message":{"usage":{"input_tokens":9}}}\n\n',
+        f'data: {json.dumps({"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "toolu_1", "name": name}})}\n\n'.encode(),
+        f'data: {json.dumps({"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": args_json}})}\n\n'.encode(),
+        b'data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"}"}}\n\n',
+        b'data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":6}}\n\n',
+        b'data: {"type":"message_stop"}\n\n',
+    ]
+    return b"".join(frames)
+
+
+def test_anthropic_tool_use_round_executes_the_tool_and_returns_a_tool_result(client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-1234567890")
+    rounds = [_anthropic_tool_sse("get_study_results", '{"study_type": "load_flow"'), _anthropic_sse("Load flow converged.")]
+    bodies = _mock_upstream(monkeypatch, lambda n: rounds[n - 1])
+
+    async def _fake_tool(name, args, *, context, system_data):
+        assert name == "get_study_results" and args == {"study_type": "load_flow"}
+        return {"status": "OK", "results": {"converged": True}}
+
+    monkeypatch.setattr(chat_trust, "execute_chat_tool", _fake_tool)
+    resp = _post(client, [{"role": "user", "content": "read the results"}], provider="anthropic", model="claude-sonnet-5-5")
+    assert resp.status_code == 200
+    events = _events(resp.text)
+    done = next(d for e, d in events if e == "done")
+    assert done["tool_calls"] == [{"name": "get_study_results", "status": "OK"}]
+    assert done["finish_reason"] == "end_turn"
+    # round 2 carried the tool result back to Anthropic as a tool_result block
+    assistant = [m for m in bodies[1]["messages"] if m["role"] == "assistant"]
+    tool_results = [b for m in bodies[1]["messages"] if m["role"] == "user" for b in m["content"] if b.get("type") == "tool_result"]
+    assert assistant and assistant[0]["content"][0]["type"] == "tool_use"
+    assert len(tool_results) == 1 and tool_results[0]["tool_use_id"] == "toolu_1"
+    assert "CHAT SAFETY RULES" in bodies[1]["system"][0]["text"]  # the server prompt survives every round
+
+
+def test_gemini_function_call_round_returns_a_function_response(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-test-1234567890123456")
+    call = {"candidates": [{"content": {"parts": [{"functionCall": {"name": "get_study_results", "args": {"study_type": "load_flow"}}}]}}]}
+    rounds = [b"data: " + json.dumps(call).encode() + b"\n\n", _gemini_sse("Load flow converged.")]
+    bodies = _mock_upstream(monkeypatch, lambda n: rounds[n - 1])
+
+    async def _fake_tool(name, args, *, context, system_data):
+        return {"status": "OK", "results": {"converged": True}}
+
+    monkeypatch.setattr(chat_trust, "execute_chat_tool", _fake_tool)
+    resp = _post(client, [{"role": "user", "content": "read the results"}], provider="gemini", model="gemini-3-flash")
+    done = next(d for e, d in _events(resp.text) if e == "done")
+    assert done["tool_calls"] == [{"name": "get_study_results", "status": "OK"}]
+    model_parts = [part for c in bodies[1]["contents"] if c["role"] == "model" for part in c["parts"]]
+    responses = [part for c in bodies[1]["contents"] for part in c["parts"] if "functionResponse" in part]
+    assert any("functionCall" in p for p in model_parts)
+    assert len(responses) == 1 and responses[0]["functionResponse"]["name"] == "get_study_results"
+    assert bodies[1]["systemInstruction"] or bodies[1].get("system_instruction")
+
+
+def test_pruned_history_is_normalized_before_streaming(client, monkeypatch):
+    """H4: with chat_history_prune on, the endpoint hands the stream plain dicts (pruned history);
+    the stream must accept them and keep the newest message. (Regression: the stream used to read
+    ``m.role`` on dicts and crashed with AttributeError on this path.)"""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-1234567890")
+    monkeypatch.setenv("FEATURE_FLAG_CHAT_HISTORY_PRUNE", "true")
+    bodies = _mock_upstream(monkeypatch, lambda n: _openai_sse("ok"))
+    long_message = "ن" * 30000  # < MAX_MESSAGE_CHARS, ~7500 estimated tokens: pruned, not rejected
+    resp = _post(
+        client,
+        [
+            {"role": "user", "content": "old question " + "x" * 16000},
+            {"role": "assistant", "content": "old answer " + "y" * 16000},
+            {"role": "user", "content": long_message + " and the latest question"},
+        ],
+        provider="openai",
+        model="gpt-5.5",
+    )
+    assert resp.status_code == 200, resp.text[:200]
+    done = next(d for e, d in _events(resp.text) if e == "done")
+    assert done["finish_reason"] == "stop"
+    sent = bodies[0]["messages"]
+    assert sent[0]["role"] == "system"
+    assert sent[-1]["role"] == "user" and sent[-1]["content"].endswith("and the latest question")
+    assert "old question" not in json.dumps(sent)  # pruned away by the budget
+
+
+def test_tool_round_limit_stops_a_model_that_keeps_calling_tools(client, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-1234567890")
+    _mock_upstream(
+        monkeypatch,
+        lambda n: _openai_sse("", finish="tool_calls", tool_calls=[{"id": f"call_{n}", "name": "get_study_results", "arguments": "{}"}]),
+    )
+
+    async def _fake_tool(name, args, *, context, system_data):
+        return {"status": "NOT_FOUND", "message": "nothing"}
+
+    monkeypatch.setattr(chat_trust, "execute_chat_tool", _fake_tool)
+    resp = _post(client, [{"role": "user", "content": "loop"}], provider="openai", model="gpt-5.5")
+    assert resp.status_code == 200
+    done = next(d for e, d in _events(resp.text) if e == "done")
+    assert len(done["tool_calls"]) == chat_trust.MAX_TOOL_ROUNDS
+    assert done["finish_reason"] == "tool_calls"
