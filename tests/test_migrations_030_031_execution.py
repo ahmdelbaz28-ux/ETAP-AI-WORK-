@@ -12,8 +12,8 @@ via pg_policies with the dialect guard, loud remaining-rows verification,
 
 from __future__ import annotations
 
-import types
 import importlib.util
+import types
 from pathlib import Path
 
 import pytest
@@ -106,7 +106,6 @@ def _install_alembic(bind, inspector):
 
 def _restore_alembic():
     import alembic.op as alembic_op
-
     import sqlalchemy
 
     if _ALEMBIC_STATE.get("orig_get_bind") is not None:
