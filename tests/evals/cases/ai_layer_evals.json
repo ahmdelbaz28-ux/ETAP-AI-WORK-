@@ -1515,6 +1515,167 @@
     1
    ],
    "note": "a number that only appears in a retrieved document releases nothing"
+  },
+  {
+   "id": "bind-r3-negative-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Power is -2.5 MW.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "p_mw": -2.5
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "value": -2.5,
+     "unit": "MW",
+     "quantity": "power",
+     "source": "tool:get_study_results.results.p_mw"
+    }
+   },
+   "note": "signed value bound with its sign"
+  },
+  {
+   "id": "bind-r3-negative-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Power is -2.5 MW.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "p_mw": 2.5
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "the sign is part of the value: +2.5 never releases -2.5"
+  },
+  {
+   "id": "bind-r3-ppe-level-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Required PPE level 4 applies.",
+   "tool_results": [],
+   "masked": [
+    1
+   ],
+   "note": "'PPE level N' is a result, not an identifier — held and withheld without a tool result"
+  },
+  {
+   "id": "bind-r3-ppe-paren-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Required PPE category (4) applies.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "ppe_category": 4
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": null,
+     "quantity": "ppe_category"
+    }
+   },
+   "note": "a parenthesized quantity is not a clause reference"
+  },
+  {
+   "id": "bind-r3-short-unit-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Clearing time 0.5 s at the relay.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "arc_duration_s": 0.5
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "s",
+     "quantity": "arc_duration"
+    }
+   },
+   "note": "a short unit keeps its meaning before an ordinary word"
+  },
+  {
+   "id": "bind-r3-energy-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 J/cm².",
+   "user_texts": [
+    "incident energy 8.3 J"
+   ],
+   "masked": [
+    1
+   ],
+   "note": "a bare J is energy, never energy per area — no restatement across unit families"
+  },
+  {
+   "id": "bind-r3-loadflow-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Total losses are 0.125 MW and bus 2 voltage is 1.045 pu.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "total_losses_mw": 0.125,
+       "bus_voltages": {
+        "2": {
+         "vm_pu": 1.045,
+         "va_degree": -0.31
+        }
+       }
+      }
+     }
+    }
+   ],
+   "released": [
+    1,
+    2
+   ],
+   "bindings": {
+    "1": {
+     "unit": "MW",
+     "quantity": "power"
+    },
+    "2": {
+     "unit": "p.u.",
+     "quantity": "voltage"
+    }
+   },
+   "note": "ordinary load-flow result fields carry their unit"
   }
  ]
 }

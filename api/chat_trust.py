@@ -160,21 +160,25 @@ _NUM = (
 
 
 #: (family, canonical unit, factor to the family base, case-SENSITIVE symbols, case-insensitive words / Arabic)
+#: ``energy`` (J, cal, Wh …) and ``energy_density`` (per area) are different families on purpose:
+#: a bare "J" is never an incident energy in J/cm².
 _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...] = (
     (
         "energy_density",
         "cal/cm^2",
         1.0,
-        ("cal/cm²", "cal/cm2", "cal/cm^2", "cal"),
+        ("cal/cm²", "cal/cm2", "cal/cm^2"),
         ("calories?/cm²", "سعر(?:ات|[اةه])?/سم²", "كالوري/سم²"),
     ),
     (
         "energy_density",
         "J/cm^2",
         1.0 / 4.184,
-        ("J/cm²", "J/cm2", "J/cm^2", "J"),
+        ("J/cm²", "J/cm2", "J/cm^2"),
         ("joules?/cm²", "جول/سم²"),
     ),
+    ("energy", "Wh", 4.184 / 3600.0, ("cal",), ("calories?", "سعرة", "سعرات")),
+    ("energy", "Wh", 1.0 / 3600.0, ("J",), ("joules?", "جول")),
     ("current", "kA", 1000.0, ("kA",), (r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", "كأ")),
     ("current", "mA", 0.001, ("mA",), ()),
     ("current", "A", 1.0, ("A",), ("amps?", "amperes?", "أمبير", "امبير")),
@@ -214,39 +218,65 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
     ("frequency", "Hz", 1.0, ("Hz",), ("هرتز",)),
     ("percent", "%", 1.0, ("%",), ("٪",)),
     ("temperature", "°C", 1.0, ("°C",), (r"درجة\s?مئوية", r"درجه\s?مئويه")),
-    ("angle", "°", 1.0, ("°",), ("درجة", "درجه")),
+    ("angle", "°", 1.0, ("°",), ("degrees?", "deg", "درجة", "درجه")),
     ("per_unit", "p.u.", 1.0, ("p.u.",), ("pu",)),
 )
 #: symbols are matched case-sensitively (``mV`` never resolves to ``MV``), words case-insensitively
+# longest alternative first: "cal/cm²" must win over the bare "cal" of the energy family
 _UNIT_SYMBOL_RE = re.compile(
-    "(?:" + "|".join(re.escape(a) for spec in _UNIT_SPECS for a in spec[3]) + ")"
+    "(?:"
+    + "|".join(
+        re.escape(a)
+        for a in sorted((a for spec in _UNIT_SPECS for a in spec[3]), key=len, reverse=True)
+    )
+    + ")"
 )
 _UNIT_WORD_RE = re.compile(
-    "(?:" + "|".join(a for spec in _UNIT_SPECS for a in spec[4]) + ")", re.IGNORECASE
+    "(?:"
+    + "|".join(sorted((a for spec in _UNIT_SPECS for a in spec[4]), key=len, reverse=True))
+    + ")",
+    re.IGNORECASE,
 )
 _UNITS = rf"{_UNIT_SYMBOL_RE.pattern}|{_UNIT_WORD_RE.pattern}"
-#: Short Latin unit spellings that are also ordinary words ("5 in the box"): a unit only
-#: when the next character is not a letter.
-_AMBIGUOUS_SHORT_UNITS = {"in", "m", "s", "a", "v", "w", "h", "ft"}
+#: Separated short spellings that are also ordinary English words ("5 in the box", "2 a day"):
+#: a unit only when the next character is not a letter. Case-sensitive — "A" is always amperes.
+#: Single letters that are never prose words ("s", "m", "h", "W" …) are always units, so
+#: "0.5 s at the relay" keeps its unit.
+_AMBIGUOUS_SHORT_UNITS = {"in", "a"}
 
-#: engineering quantity = number + unit, or a bare decimal
+# A minus sign belongs to the number when it stands at a token boundary ("Power is -2.5 MW",
+# "(-5)"); after a word character it is part of an identifier ("MCC-4A", "IEC 60909-1", "2026-12-29").
+_SIGN = "-\u2212"  # hyphen-minus and the true minus sign
+#: characters that may NOT directly precede a number (word char, digit group separator, …)
+_NOT_NUM_BEFORE = r"[\w.,^\-\u0600-\u06ff]"
+_NUM_START = rf"(?:(?<!{_NOT_NUM_BEFORE})[-\u2212](?=[{_DIGITS}])|(?<!{_NOT_NUM_BEFORE}))"
+
+#: engineering quantity = [sign] number + unit, or a bare decimal
 HELD_NUMBER_RE = re.compile(
-    rf"(?<![\w.,^\-{_AR_LETTER}])(?P<num>{_NUM})(?P<sep>\s?)(?P<unit>{_UNITS})(?![A-Za-z{_AR_LETTER}])"
-    rf"|(?<![\w.,^\-{_AR_LETTER}])(?P<dnum>[{_DIGITS}]+[.\u066B][{_DIGITS}]+)(?![\w({_AR_LETTER}])",
+    rf"{_NUM_START}(?P<num>{_NUM})(?P<sep>\s?)(?P<unit>{_UNITS})(?![A-Za-z{_AR_LETTER}])"
+    rf"|{_NUM_START}(?P<dnum>[{_DIGITS}]+[.\u066B][{_DIGITS}]+)(?![\w({_AR_LETTER}])",
     re.IGNORECASE,
 )
 #: bare integer — held as well (counts, PPE categories, ids) and released only with a binding
 _BARE_INT_RE = re.compile(
-    rf"(?<![\w.,{_AR_LETTER}\-^])(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
+    rf"{_NUM_START}(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
 )
-#: Words that make a following number an IDENTIFIER (standard / clause / table / element
-#: name), never a quantity. "PPE Category" is deliberately absent: its number is a result.
+#: Standards / clause / table / element designations — the number is a NAME, never a quantity.
 _DESIGNATION_BEFORE_RE = re.compile(
     r"(?:IEEE|IEC|NFPA|ANSI|ISO|\bEN\b|UL|CSA|NEMA|API|\bAS\b|\bBS\b|NEC|NESC|JIC|CLAUSE|SECTION|§|PART|CHAPTER|"
-    r"TABLE|FIGURE|FIG\.|EQ\.?|EQUATION|STEP|PAGE|p\.|\bCH\.?|No\.|RULE|NOTE|ITEM|LEVEL|CLASS|ZONE|GROUP|PHASE|"
-    r"LOOP|STAGE|POINT|CASE|EXAMPLE|REF\.?|REFERENCE|ISLAND|AREA|\bBUS\b|\bFEEDER\b|\bRELAY\b|\bNODE\b|"
+    r"TABLE|FIGURE|FIG\.|EQ\.?|EQUATION|STEP|PAGE|p\.|\bCH\.?|No\.|RULE|NOTE|ITEM|REF\.?|REFERENCE|"
     r"البند|القاعده|المرحله|الخطوه|الجدول|الشكل|الماده|الباب|الفصل|المرحلة|الخطوة|القاعدة|المادة)\s*[:#]?\s*$",
     re.IGNORECASE,
+)
+#: Weaker designations: a number after these words is an identifier UNLESS the context is a
+#: personal-protection category ("PPE level 4", "hazard category 3") — that number is a result.
+_WEAK_DESIGNATION_BEFORE_RE = re.compile(
+    r"(?:LEVEL|CLASS|CATEGORY|ZONE|GROUP|PHASE|LOOP|STAGE|POINT|CASE|EXAMPLE|ISLAND|AREA|\bBUS\b|\bFEEDER\b|"
+    r"\bRELAY\b|\bNODE\b)\s*[:#]?\s*$",
+    re.IGNORECASE,
+)
+_PPE_CONTEXT_RE = re.compile(
+    r"ppe|personal protective|hazard|risk\s+category|وقاية|حماية|ملابس", re.IGNORECASE
 )
 _LIST_MARKER_RE = re.compile(rf"(?P<marker>[{_DIGITS}]+[.)])[ \t]")
 _MARKER_FMT = "\u27e6n{index}\u27e7"  # ⟦n{i}⟧ — positional marker for a held segment
@@ -364,6 +394,7 @@ _QUANTITY_GROUP = {
     "power": "power",
     "resistance": "resistance",
     "count": "count",
+    "angle": "angle",
 }
 _GENERIC_QUANTITIES = {"current", "incident_energy", "power", "distance", "voltage", "time"}
 
@@ -394,6 +425,27 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
         None,
     ),
     (r"^(ppe_level|ppe_category)$", "ppe_category", "category"),
+    # ordinary engine result fields (load flow / short circuit / earth grid …): the unit is part
+    # of the key. Generic suffix rules come last so that a specific key above always wins.
+    (r"^(vm|v|voltage_magnitude|voltage)_pu$", "voltage", "p.u."),
+    (
+        r"^(va|va_degree|va_deg|angle_deg|voltage_angle_deg|current_(from|to)_angle_deg)$",
+        "angle",
+        "°",
+    ),
+    (r"^(fault_current|ikss|ik|ip|peak)_?(ka|a)?$", "bolted_fault_current", "kA"),
+    (r"^(touch|step)_voltage_(v|kv)$|^(gpr|ground_potential_rise)_(v|kv)$", "voltage", "kV"),
+    (r"^.*_deg(?:ree)?s?$", "angle", "°"),
+    (r"^.*_kv$", "voltage", "kV"),
+    (r"^.*_mw$", "power", "MW"),
+    (r"^.*_kw$", "power", "kW"),
+    (r"^.*_mvar$", "reactive_power", "MVAr"),
+    (r"^.*_kvar$", "reactive_power", "kVAr"),
+    (r"^.*_mva$", "apparent_power", "MVA"),
+    (r"^.*_amps?$|^(load_)?current_a$", "current", "A"),
+    (r"^.*_ms$", "time", "ms"),
+    (r"^.*_mm$", "length", "mm"),
+    (r"^.*_hz$", "frequency", "Hz"),
 )
 
 
@@ -439,8 +491,13 @@ class NumericHoldbackFilter:
         self._carry = ""
         # Hold back a trailing number-like fragment (it may continue in the next delta,
         # e.g. "12." + "5 cal/cm²"). It is re-examined together with that delta.
+        # A number followed only by whitespace is carried too, so that a unit split off by
+        # that space ("12.5 " + "kA") still belongs to the number; a trailing sign is carried
+        # so that "-2" + ".5 MW" keeps its sign.
         m = re.search(
-            rf"(?<![\w.,^\-({_AR_LETTER}])[{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]*)?$", text
+            rf"(?:(?<!{_NOT_NUM_BEFORE})[{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]*)?"
+            rf"(?:\s?[A-Za-z\u03a9\u00b0%\u00b2\u00b5]{{0,4}})?\s*|(?<!{_NOT_NUM_BEFORE})[-\u2212]\s*)$",
+            text,
         )
         if m:
             self._carry = text[m.start() :]
@@ -462,7 +519,7 @@ class NumericHoldbackFilter:
             seg = HeldSegment(
                 index=self._start_index + len(self.segments) + 1,
                 text=text[num_start:match_end],
-                context=(self._context + "".join(out))[-100:],
+                context=(self._context + "".join(out))[-100:].rstrip(" \t("),
                 after=text[match_end : match_end + 30],
             )
             seg.numbers = [(0, _num_end - num_start)]
@@ -485,13 +542,15 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
     consumed: List[Tuple[int, int]] = []
     for m in HELD_NUMBER_RE.finditer(text):
         num_start = m.start("num") if m.group("num") is not None else m.start("dnum")
+        if m.group(0)[:1] in "-\u2212":
+            num_start = m.start()  # the sign is part of the held token
         num_end = m.end("num") if m.group("num") is not None else m.end("dnum")
         token = text[num_start:num_end]
         unit = m.group("unit") or ""
         if (
             unit
-            and unit.isascii()
-            and unit.lower() in _AMBIGUOUS_SHORT_UNITS
+            and unit
+            in _AMBIGUOUS_SHORT_UNITS  # case-sensitive: "A" is amperes, "a" may be the article
             and m.group("sep")  # separated from the number by a space …
             and re.match(r"\s*[A-Za-z]", text[m.end() :])  # … and followed by a word
         ):
@@ -499,10 +558,14 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
         if unit:
             found.append((num_start, num_end, m.end()))
             consumed.append((num_start, m.end()))
-        elif "." in token or "\u066b" in token:
-            found.append((num_start, num_end, num_end))  # a unit-less decimal is always held
+        elif ("." in token or "\u066b" in token) and not _is_designation(text, num_start, num_end):
+            found.append(
+                (num_start, num_end, num_end)
+            )  # a unit-less decimal is held (clause numbers are not)
     for m in _BARE_INT_RE.finditer(text):
         num_start, num_end = m.start("int"), m.end("int")
+        if m.group(0)[:1] in "-\u2212":
+            num_start = m.start()
         if any(a <= num_start < b for a, b in consumed):
             continue  # already part of a number + unit
         if _is_designation(text, num_start, num_end):
@@ -529,13 +592,18 @@ def _is_designation(text: str, start: int, end: int) -> bool:
         return True
     if end < len(text) and text[end] in "([":
         return True  # e.g. 130.7(C)(15)(a)
-    if before.endswith("(") and text[end : end + 1] == ")":
-        return True  # the "(15)" inside a clause reference such as 130.7(C)(15)(a)
+    if before.endswith("(") and text[end : end + 1] == ")" and text[start] not in "-\u2212":
+        # "(15)" inside a clause reference such as 130.7(C)(15)(a) — the "(" follows a digit or
+        # a closed group. "PPE category (4)" and inline enumerators "(1) … (2)" are NOT references;
+        # a signed "(-5)" is always a value.
+        # inline enumeration ("steps: (1) do this, (2) do that") is not a value either
+        return bool(re.search(r"[\d)]\s*\($", before) or re.search(r"(?:^|[\n;:,]\s*)\($", before))
     token = text[start:end]
     # a bare year (not followed by a unit letter / percent)
-    return bool(re.fullmatch(r"(?:19|20)\d{2}", token)) and not re.search(
-        r"[%A-Za-z°]", text[end : end + 4]
-    )
+    if re.fullmatch(r"(?:19|20)\d{2}", token) and not re.search(r"[%A-Za-z°]", text[end : end + 4]):
+        return True
+    # "level / class / category / bus 4" are identifiers — except for a protection category
+    return bool(_WEAK_DESIGNATION_BEFORE_RE.search(before)) and not _PPE_CONTEXT_RE.search(before)
 
 
 def mask_all_numbers(text: str) -> str:
@@ -557,6 +625,7 @@ def _token_value(token: str) -> Optional[float]:
     try:
         return float(
             token.translate(_DIGIT_TRANSLATE)
+            .replace("\u2212", "-")
             .replace("\u066c", "")
             .replace(",", "")
             .replace("\u066b", ".")
@@ -731,7 +800,9 @@ def _bind(
     unit = _canonical_unit(unit_text) if unit_text else None
     if unit is not None:
         family, unit_name, held_factor = unit
-        quantity = _quantity_from_context(context)
+        # An angle unit is unambiguous: "1.02 pu at -0.3 degrees" is a voltage AND its angle —
+        # the noun before the number names the voltage, the unit names the quantity.
+        quantity = "angle" if family == "angle" else _quantity_from_context(context)
         # 1) computed values: tool results only — same quantity, equal value in the stated unit
         for src in tool_sources:
             if src.unit is None:
