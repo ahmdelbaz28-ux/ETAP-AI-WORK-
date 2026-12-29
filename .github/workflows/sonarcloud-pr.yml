@@ -189,6 +189,8 @@ jobs:
             tests/test_etap_expert_skill.py \
             tests/test_earth_grid_negative_safety_matrix.py \
             tests/test_mandatory_engineering_inputs.py \
+            tests/test_a05_engineering_assertions_metric.py \
+            tests/test_auth_api.py \
             tests/test_etap_rest_draw.py \
             tests/test_smithery_mcp_improved.py \
             tests/test_engineering_service.py \
@@ -336,6 +338,11 @@ jobs:
             -Dsonar.organization=ahmdelbaz28-ux
             -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
+            # Launch remediation: the curated coverage pytest list measures the
+            # new fail-closed paths; migrations stay OUT of the coverage
+            # denominator (operator-applied SQL — exercised by the dedicated
+            # alembic-migrations workflow + in-process execution tests).
+            -Dsonar.coverage.exclusions=**/migrations/**,**/tests/**,**/__tests__/**,**/*.test.**,**/*_test.**,**/testsprite_tests/**,**/scripts/dev/**,**/docs/demos/**
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info,coverage/lcov.info
             -Dsonar.tests=tests,ui/tests,scada_protocols/tests
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx
