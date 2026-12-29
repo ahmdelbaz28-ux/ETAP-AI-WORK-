@@ -191,6 +191,8 @@ jobs:
             tests/test_mandatory_engineering_inputs.py \
             tests/test_a05_engineering_assertions_metric.py \
             tests/test_auth_api.py \
+            tests/test_migrations_030_031_execution.py \
+            tests/test_remediation_coverage_gaps.py \
             tests/test_etap_rest_draw.py \
             tests/test_smithery_mcp_improved.py \
             tests/test_engineering_service.py \
