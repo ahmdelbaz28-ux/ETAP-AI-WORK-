@@ -402,7 +402,10 @@ def test_130_bus_multi_study_pdf_and_excel_semantic_pypdf() -> None:
         },
     ]
 
-    expected_stamp = PEStamp.sign_study(study_data=[s["results"] for s in studies])
+    # Review item 2: the simplified arc flash study is excluded from the certified payload and
+    # its seal; the other studies are exported and the block is stated explicitly.
+    certifiable = [s["results"] for s in studies if s["study_type"] != "arc_flash"]
+    expected_stamp = PEStamp.sign_study(study_data=certifiable)
 
     pdf_bytes = generate_pdf_export("130-Bus Multi-Study Grid", studies)
     reader = PdfReader(io.BytesIO(pdf_bytes))
@@ -422,14 +425,16 @@ def test_130_bus_multi_study_pdf_and_excel_semantic_pypdf() -> None:
     assert len(hex_hashes) >= 2
     assert "26.40" in text
     assert "14.80" in text
-    assert "MV-SWGR-130" in text
-    assert "7.25 cal/cm" in text
+    assert "MV-SWGR-130" not in text
+    assert "7.25" not in text and "1340" not in text
+    assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in text
 
     xlsx_bytes = generate_excel_export("130-Bus Multi-Study Grid", studies)
     wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
     assert "Load Flow (IEEE 3002.2)" in wb.sheetnames
     assert "Short Circuit (IEC 60909)" in wb.sheetnames
-    assert "Arc Flash (IEEE 1584)" in wb.sheetnames
+    assert "Arc Flash (IEEE 1584)" not in wb.sheetnames  # quarantined: no arc flash sheet
+    assert any("ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in str(c.value) for row in wb["PE Stamp & Summary"].iter_rows() for c in row)
     lf_names = [row[0] for row in wb["Load Flow (IEEE 3002.2)"].iter_rows(min_row=2, values_only=True)]
     assert "BUS-001" in lf_names
     assert "BUS-130" in lf_names

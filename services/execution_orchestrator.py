@@ -1981,10 +1981,14 @@ class ExecutionOrchestrator:
         )
 
         if status_str == "disabled":
-            # DISABLED: always reject execution — a flag must NEVER override it
+            # DISABLED: always reject execution — a flag must NEVER override it.
+            # A quarantined capability (e.g. the simplified arc flash model) carries its
+            # domain-specific reason so every caller can explain the block.
+            blocked_reason = str(getattr(cap, "blocked_reason", "") or "").strip()
             exc = SpecializedExecutionUnavailableError(
                 request.capability_id,
-                f"Capability '{request.capability_id}' is DISABLED and cannot be executed.",
+                f"Capability '{request.capability_id}' is DISABLED and cannot be executed."
+                + (f" {blocked_reason}" if blocked_reason else ""),
             )
             if raise_on_error:
                 raise exc

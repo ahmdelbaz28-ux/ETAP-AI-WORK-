@@ -28,6 +28,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from api.database import Base
 from engine.arabic_text import contains_phrase, is_negated_utterance, normalize_arabic
+from engine.arc_flash_policy import (
+    ARC_FLASH_SIMPLIFIED_BLOCKED,
+    ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+    is_arc_flash,
+)
 
 logger = logging.getLogger("engine.unified_chat_core")
 
@@ -222,6 +227,16 @@ async def dispatch_chat_to_orchestrator(
         return {
             "orchestrated": False,
             "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
+            "active_revision": context.active_revision,
+        }
+
+    # Review item 2: the simplified arc flash model is quarantined — the deterministic chat route
+    # reports the block and never reaches the orchestrator (which rejects it as well).
+    if is_arc_flash(study_type):
+        return {
+            "orchestrated": False,
+            "code": ARC_FLASH_SIMPLIFIED_BLOCKED,
+            "reason": ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
             "active_revision": context.active_revision,
         }
 
@@ -525,6 +540,37 @@ def extract_generative_design_params(prompt: str) -> dict[str, Any]:
     return extracted
 
 
+def _format_arc_flash_validation_line(af: dict[str, Any]) -> str:
+    """Arc flash line of the generative-design response: the block, or the (future) certified values."""
+    if af.get("status") == "blocked" or af.get("incident_energy_cal_cm2") is None:
+        return (
+            f"- Arc Flash (IEEE 1584): BLOCKED — {af.get('code') or ARC_FLASH_SIMPLIFIED_BLOCKED} "
+            "(certified model not implemented; no value produced)"
+        )
+    return (
+        f"- Arc Flash (IEEE 1584): {af.get('incident_energy_cal_cm2')} cal/cm², "
+        f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
+    )
+
+
+def _format_cross_agent_checks_line(validations: dict[str, Any]) -> str:
+    """Executed cross-checks are listed; quarantined ones are reported as BLOCKED, never as passed."""
+    executed = [
+        label
+        for key, label in (
+            ("short_circuit", "ShortCircuit"),
+            ("cable_sizing", "CableSizing"),
+            ("protection_coordination", "ProtectionCoordination"),
+        )
+        if (validations.get(key) or {}).get("status") != "blocked"
+    ]
+    blocked = [label for key, label in (("arc_flash", "ArcFlash"),) if (validations.get(key) or {}).get("status") == "blocked"]
+    line = f"- Cross-Agent Checks Passed: {validations.get('overall_valid')} ({', '.join(executed) or 'none'})"
+    if blocked:
+        line += f" — BLOCKED (no value produced): {', '.join(blocked)}"
+    return line
+
+
 def format_generative_design_response(data: dict[str, Any]) -> str:
     """Format DesignAgent synthesis & cross-agent validations in Format A."""
     import json as _json
@@ -559,10 +605,7 @@ def format_generative_design_response(data: dict[str, Any]) -> str:
             f"- Short Circuit (IEC 60909): {sc.get('secondary_bus_fault_ka')} kA on BUS-SEC "
             f"(valid={sc.get('validation_status')})"
         ),
-        (
-            f"- Arc Flash (IEEE 1584 / Lee): {af.get('incident_energy_cal_cm2')} cal/cm², "
-            f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
-        ),
+        _format_arc_flash_validation_line(af),
         (
             f"- Cable Sizing (IEC 60364): {cs.get('recommended_cross_section_mm2')} mm² Cu/XLPE, "
             f"Vdrop={cs.get('voltage_drop_percent')}%"
@@ -579,10 +622,7 @@ def format_generative_design_response(data: dict[str, Any]) -> str:
         "4. Configure 87T, 87B, and graded 50/51 protection relays and run verification.",
         "",
         "VALIDATION:",
-        (
-            f"- Cross-Agent Checks Passed: {validations.get('overall_valid')} "
-            "(ShortCircuit, ArcFlash, CableSizing, ProtectionCoordination)"
-        ),
+        _format_cross_agent_checks_line(validations),
         "- Engineering Governance: PE review & stamp required prior to physical construction or PPE labeling.",
         "",
         "```json",

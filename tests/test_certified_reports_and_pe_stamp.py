@@ -162,9 +162,11 @@ def test_generate_pdf_export_valid_pdf_format():
     reader = PdfReader(io.BytesIO(pdf_bytes))
     extracted = "\n".join(page.extract_text() or "" for page in reader.pages)
     assert "Bus 1 (Slack)" in extracted
-    assert "Switchgear SWG-1" in extracted
-    assert "MCC-4A Bus" in extracted
     assert "Ahmed Elbaz" in extracted
+    # Review item 2: the simplified arc flash study in MOCK_STUDIES is withheld, never printed
+    assert "Switchgear SWG-1" not in extracted and "MCC-4A Bus" not in extracted
+    assert "6.8" not in extracted and "3.4" not in extracted
+    assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in extracted
 
     # Fail-closed default on empty studies list
     with pytest.raises(ValueError, match="NO_STUDY_RESULTS"):

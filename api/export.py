@@ -270,7 +270,6 @@ async def _get_project_studies(
 
         bv: dict[str, Any] = {}
         sc: dict[str, Any] = {}
-        _first_ik_ka: float | None = None  # used for arc flash calc
 
         for idx, b_id in enumerate(bus_ids):
             b_obj = sys_model.buses[b_id]
@@ -295,8 +294,6 @@ async def _get_project_studies(
                 ik_ka = float(_fc.Ik_initial_magnitude)
                 ip_ka = float(_fc.ip_peak)
                 sk_mva = float(math.sqrt(3) * nom_kv * ik_ka)  # Sk = √3·Un·Ik''
-                if _first_ik_ka is None:
-                    _first_ik_ka = ik_ka
                 sc[bus_key] = {
                     "ik_ss": ik_ka,
                     "ip_peak": ip_ka,
@@ -306,30 +303,9 @@ async def _get_project_studies(
                 logger.warning("IEC60909 fault calc failed for bus %s: %s", b_id, _exc)
                 sc[bus_key] = {"ik_ss": None, "ip_peak": None, "sk_mva": None}
 
-        # P1.2 — Real IEEE 1584 arc flash using the first bus Ik''.
-        af: dict[str, Any] = {}
-        if _first_ik_ka is not None:
-            try:
-                from engine.engine import PowerSystemEngine
-                _pse = PowerSystemEngine(sys_model)
-                _af_res = _pse.run_arc_flash(
-                    voltage_kv=_base_kv,
-                    bolted_fault_current_ka=_first_ik_ka,
-                    arc_duration_sec=0.1,        # IEC 61363 default clearing time
-                    working_distance_mm=457.0,   # IEEE 1584 default (18 in)
-                    electrode_config="VCB",
-                    enclosure_type="box",
-                )
-                af = {
-                    "incident_energy_cal_per_cm2": _af_res["incident_energy_cal_per_cm2"],
-                    "arc_flash_boundary_mm": _af_res["arc_flash_boundary_mm"],
-                    "ppe_level": _af_res.get("ppe_level"),
-                    "ppe_description": _af_res.get("ppe_description"),
-                    "arc_current_ka": _af_res.get("arc_current_ka"),
-                }
-            except Exception as _exc:
-                logger.warning("IEEE 1584 arc flash calc failed: %s", _exc)
-                af = {}  # fail-open only for display — no fabricated values
+        # Review item 2 (AI-layer remediation): the benchmark export no longer derives an arc flash
+        # figure from the first bus Ik''. The simplified educational model is quarantined until the
+        # certified IEEE 1584-2018 model exists — nothing about arc flash is reported here.
 
         studies = [
             SimpleNamespace(
@@ -343,7 +319,6 @@ async def _get_project_studies(
                     "iterations": len(getattr(solver, "iteration_log", [])),
                     "bus_voltages": bv,
                     "fault_currents": sc,
-                    **af,
                 },
             )
         ]

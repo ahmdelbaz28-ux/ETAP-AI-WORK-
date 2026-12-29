@@ -19,6 +19,12 @@ from datetime import datetime, timezone
 UTC = timezone.utc  # noqa: UP017
 from typing import Any
 
+from engine.arc_flash_policy import (
+    ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+    is_arc_flash,
+    is_simplified_arc_flash_payload,
+)
+
 logger = logging.getLogger("api.pe_stamp")
 
 import json
@@ -114,9 +120,18 @@ def _assert_authoritative(study_data: Any) -> None:
                     "study payload is a non-authoritative internal execution "
                     "result and cannot be certified or stamped as production output."
                 )
+            _assert_no_simplified_arc_flash(item, where=f"element {idx} of the study payload")
         return
     if _is_non_authoritative(study_data):
         raise ValueError(_CANT_CERTIFY_MSG)
+    _assert_no_simplified_arc_flash(study_data, where="the study payload")
+
+
+def _assert_no_simplified_arc_flash(item: Any, *, where: str) -> None:
+    """Review item 2: results of the simplified arc flash model can never be certified or stamped."""
+    study_type = item.get("study_type") if isinstance(item, dict) else getattr(item, "study_type", None)
+    if is_arc_flash(study_type) or is_simplified_arc_flash_payload(item):
+        raise ValueError(f"CANNOT_CERTIFY_ARC_FLASH ({where}): {ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE}")
 
 
 def _compute_data_hash(study_data: Any) -> str:

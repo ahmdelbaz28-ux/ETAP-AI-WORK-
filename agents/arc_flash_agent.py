@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 
 from agents.orchestrator import AgentResult, AgentStatus, BaseAgent, EngineeringTask, StudyType
+from engine.arc_flash_policy import ArcFlashSimplifiedBlocked, assert_arc_flash_allowed
 from fault_analysis.arc_flash_engine import (
     ArcFlashEngine,
     ElectrodeConfig,
@@ -530,6 +531,30 @@ class ArcFlashAgent(BaseAgent):
                     status=AgentStatus.FAILED,
                     validation_errors=[err_msg],
                     data={"missing_parameters": missing_af, "invalid_parameters": invalid_af, "error": err_msg},
+                )
+
+            # Review item 2 (AI-layer remediation): the simplified educational model is QUARANTINED.
+            # Parameter validation above still runs (so an incomplete request is answered with the
+            # missing inputs), but no calculation ever starts: every caller of this agent (workflow
+            # chains, orchestrator agents map, cross-checks) gets the block instead of a result.
+            try:
+                assert_arc_flash_allowed(StudyType.ARC_FLASH)
+            except ArcFlashSimplifiedBlocked as blocked:
+                self.status = AgentStatus.FAILED
+                self.log_execution(f"Arc flash analysis refused ({blocked.code}) — simplified model quarantined", "WARNING")
+                return AgentResult(
+                    agent_name=self.agent_name,
+                    study_type=StudyType.ARC_FLASH,
+                    status=AgentStatus.FAILED,
+                    data={
+                        "error_code": blocked.code,
+                        "error": str(blocked),
+                        "study_type": StudyType.ARC_FLASH.value,
+                        "results_withheld": True,
+                    },
+                    validation_status=False,
+                    validation_errors=[str(blocked)],
+                    execution_time=(datetime.now(UTC) - start_time).total_seconds(),
                 )
 
             voltage_kv = float(task.parameters["voltage_kv"])

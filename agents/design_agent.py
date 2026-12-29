@@ -33,6 +33,10 @@ from agents.base import BaseAgent
 from agents.models import AgentResult, AgentStatus, EngineeringTask, StudyType
 from api.feature_flags import is_strict_feature_enabled
 from core.tracing import trace_operation
+from engine.arc_flash_policy import (
+    ARC_FLASH_SIMPLIFIED_BLOCKED,
+    ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+)
 
 UTC = timezone.utc  # noqa: UP017
 logger = logging.getLogger(__name__)
@@ -216,81 +220,22 @@ class DesignAgent(BaseAgent):
             "errors": list(sc_res.validation_errors),
         }
 
-        # 2. Arc Flash Validation (IEEE 1584 / Ralph Lee HV Screening)
-        af_agent = self._resolve_specialist("arc_flash")
-        bolted_ka_for_af = max(sec_fault_ka, 0.5)
-        af_task = EngineeringTask(
-            task_id=f"{task.task_id}_af_check",
-            description="Arc flash incident energy check on secondary switchgear bus",
-            study_types=[StudyType.ARC_FLASH],
-            parameters={
-                "analysis_type": "full",
-                "voltage_kv": secondary_kv,
-                "bolted_fault_current_ka": bolted_ka_for_af,
-                "arc_gap_mm": float(params.get("arc_gap_mm", 104.0 if secondary_kv > 15.0 else 32.0)),
-                "electrode_config": str(params.get("electrode_config", "VCB")),
-                "enclosure_type": str(params.get("enclosure_type", "box")),
-                "enclosure_width_mm": float(params.get("enclosure_width_mm", 914.0)),
-                "enclosure_height_mm": float(params.get("enclosure_height_mm", 1143.0)),
-                "enclosure_depth_mm": float(params.get("enclosure_depth_mm", 914.0)),
-                "arc_duration_s": float(params.get("arc_duration_s", 0.2)),
-                "working_distance_mm": float(
-                    params.get("working_distance_mm", 914.0 if secondary_kv > 1.0 else 455.0)
-                ),
-            },
-        )
-        af_res = await af_agent.execute(af_task)
-        af_data = af_res.data or {}
-        if af_res.status == AgentStatus.COMPLETED and not af_res.validation_errors:
-            af_summary = {
-                "status": af_res.status.value,
-                "validation_status": True,
-                "incident_energy_cal_cm2": round(float(af_data.get("incident_energy_cal_per_cm2", 0.0)), 3),
-                "arc_flash_boundary_mm": round(float(af_data.get("arc_flash_boundary_mm", 0.0)), 1),
-                "ppe_level": af_data.get("ppe_level"),
-                "method": af_data.get("method"),
-                "life_safety_notice": (
-                    "Preliminary IEEE 1584 / Lee screening using switchgear reference geometry; "
-                    "final PPE labeling requires PE verification."
-                ),
-                "errors": [],
-            }
-        elif secondary_kv > 15.0:
-            lee_res = af_agent.calculate_incident_energy(
-                voltage_kv=secondary_kv,
-                arc_current_ka=bolted_ka_for_af,
-                arc_duration_s=float(params.get("arc_duration_s", 0.2)),
-                working_distance_mm=float(params.get("working_distance_mm", 914.0)),
-                electrode_config=str(params.get("electrode_config", "VCB")),
-                gap_mm=float(params.get("arc_gap_mm", 104.0)),
-            )
-            af_summary = {
-                "status": "completed",
-                "validation_status": True,
-                "incident_energy_cal_cm2": round(float(lee_res.get("incident_energy_cal_cm2", 0.0)), 3),
-                "arc_flash_boundary_mm": round(float(lee_res.get("arc_flash_boundary_mm", 0.0)), 1),
-                "ppe_level": lee_res.get("ppe_category"),
-                "method": "RALPH_LEE_HV_SCREENING",
-                "life_safety_notice": (
-                    "High-voltage (>15 kV) Ralph Lee screening using switchgear reference geometry; "
-                    "final PPE labeling requires PE verification."
-                ),
-                "errors": [],
-            }
-        else:
-            af_summary = {
-                "status": af_res.status.value,
-                "validation_status": False,
-                "incident_energy_cal_cm2": round(float(af_data.get("incident_energy_cal_per_cm2", 0.0)), 3),
-                "arc_flash_boundary_mm": round(float(af_data.get("arc_flash_boundary_mm", 0.0)), 1),
-                "ppe_level": af_data.get("ppe_level"),
-                "method": af_data.get("method"),
-                "life_safety_notice": (
-                    "Preliminary IEEE 1584 / Lee screening using switchgear reference geometry; "
-                    "final PPE labeling requires PE verification."
-                ),
-                "errors": list(af_res.validation_errors),
-            }
+        # 2. Arc Flash Validation — QUARANTINED (review item 2, AI-layer remediation).
+        #    The simplified educational model is blocked until the certified IEEE 1584-2018 model is
+        #    implemented: the cross-check is NOT executed and reports the block explicitly — no
+        #    incident energy, boundary or PPE value is produced by this agent.
+        af_summary = {
+            "status": "blocked",
+            "code": ARC_FLASH_SIMPLIFIED_BLOCKED,
+            "validation_status": False,
+            "executed": False,
+            "incident_energy_cal_cm2": None,
+            "arc_flash_boundary_mm": None,
+            "ppe_level": None,
+            "method": None,
+            "life_safety_notice": ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+            "errors": [ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE],
+        }
 
         # 3. Cable Sizing Validation (IEC 60364)
         cs_agent = self._resolve_specialist("cable_sizing")
@@ -403,9 +348,16 @@ class DesignAgent(BaseAgent):
                 "required_inputs": ["soil_resistivity_ohm_m", "grid_length_m", "grid_width_m"],
             }
 
-        overall_valid = (
+        # ``overall_valid`` covers the cross-checks that were EXECUTED; a quarantined check is
+        # never counted as passed — it is listed under ``blocked_checks`` so no caller can present
+        # the design as arc-flash-verified.
+        blocked_checks = [
+            key
+            for key, summary in (("arc_flash", af_summary), ("earth_grid", eg_summary))
+            if summary.get("status") == "blocked"
+        ]
+        overall_valid = bool(
             sc_summary["validation_status"]
-            and af_summary["validation_status"]
             and cs_summary["validation_status"]
             and pc_summary["validation_status"]
             and eg_summary["validation_status"]
@@ -418,6 +370,7 @@ class DesignAgent(BaseAgent):
             "protection_coordination": pc_summary,
             "earth_grid": eg_summary,
             "overall_valid": overall_valid,
+            "blocked_checks": blocked_checks,
         }
 
     @trace_operation(

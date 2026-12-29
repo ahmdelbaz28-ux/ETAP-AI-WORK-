@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from typing import Any, Sequence
 from xml.sax.saxutils import escape as _xml_escape
 
+from engine.arc_flash_policy import ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE, without_arc_flash
+
 logger = logging.getLogger("api.export_generator")
 
 UTC = timezone.utc
@@ -25,6 +27,15 @@ UTC = timezone.utc
 
 class ExportGenerationError(RuntimeError):
     """Raised when report binary generation fails (never silently downgraded)."""
+
+
+#: Review item 2 — the simplified arc flash model is quarantined; reports say so instead of printing values.
+ARC_FLASH_WITHHELD_SHORT = "WITHHELD — certified model pending"
+ARC_FLASH_WITHHELD_PDF = (
+    "ARC FLASH RESULTS WITHHELD: " + ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE + " No incident energy, arc flash boundary or "
+    "PPE category is reported; a licensed Professional Engineer must perform the arc flash assessment with certified "
+    "software before any PPE selection, labelling or energized-work decision."
+)
 
 
 def _sanitize_csv_cell(val: Any) -> Any:
@@ -133,22 +144,9 @@ def _normalize_faults(raw: Any) -> list[dict[str, Any]]:
     return res
 
 
-def _determine_af_ppe(ie: Any) -> str:
-    if not isinstance(ie, (int, float)):
-        return "N/A"
-    try:
-        from fault_analysis.arc_flash_engine import ArcFlashEngine
-
-        ppe_lvl, _ppe_desc = ArcFlashEngine.determine_ppe_level(float(ie))
-        if ppe_lvl == "DANGER":
-            return "DANGER — De-energize before working"
-        if ppe_lvl == "0":
-            return "Category 0 (No arc-rated PPE required)"
-        return f"Category {ppe_lvl}"
-    except ValueError as err:
-        return f"REJECTED: {err}"
-    except Exception:
-        return "REJECTED: Simplified engine model requires certified software"
+def _determine_af_ppe(ie: Any) -> str:  # noqa: ARG001 — kept for callers; never classifies any more
+    """Review item 2: PPE categories come from the quarantined simplified model — never printed."""
+    return ARC_FLASH_WITHHELD_SHORT
 
 
 def _normalize_arc_flash_entries(results: dict[str, Any]) -> list[dict[str, Any]]:
@@ -245,7 +243,8 @@ def _aggregate_study_tables(
         if faults_raw:
             fault_list.extend(_normalize_faults(faults_raw))
 
-        arc_flash_list.extend(_normalize_arc_flash_entries(results))
+        # Review item 2: simplified arc flash rows are never aggregated into a report.
+        # (arc_flash studies are removed before this point; the collector stays empty on purpose.)
 
     return bus_list, fault_list, arc_flash_list
 
@@ -265,6 +264,8 @@ def generate_pdf_export(
     Raises ``ExportGenerationError`` on ReportLab rendering errors (never returns
     a fake placeholder PDF silently).
     """
+    # Review item 2: simplified arc flash results never enter a certified report (nor its PE seal).
+    studies = without_arc_flash(studies)
     if not studies and not allow_empty:
         raise ValueError(
             "NO_STUDY_RESULTS: At least one completed engineering study result is required for certified PDF export."
@@ -325,7 +326,8 @@ def generate_pdf_export(
         elements.append(Paragraph("AhmedETAP — Official Engineering Study Report", title_style))
         elements.append(
             Paragraph(
-                f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.2 / IEC 60909 / IEEE 1584",
+                f"Project: <b>{safe_project_title}</b> | Standard: IEEE 3002.2 / IEC 60909 "
+                f"(IEEE 1584 arc flash: {ARC_FLASH_WITHHELD_SHORT})",
                 sub_style,
             )
         )
@@ -567,58 +569,18 @@ def generate_pdf_export(
             elements.append(sc_table)
             elements.append(Spacer(1, 16))
 
-        # 6. IEEE 1584 Arc Flash Hazard (aggregated across all studies and locations)
-        if arc_flash_list:
-            elements.append(Paragraph("4. Arc Flash Hazard Assessment (IEEE 1584-2018 / NFPA 70E)", h2_style))
-            af_rows = [["Equipment / Location", "Voltage (kV)", "Incident Energy", "Arc Flash Boundary", "Required PPE Category"]]
-            for af in arc_flash_list:
-                v_str = f"{af['voltage_kv']:.2f}" if af["voltage_kv"] is not None else "N/A"
-                ie_val = af["incident_energy"]
-                ie_str = f"{ie_val:.2f} cal/cm²" if ie_val is not None else "N/A — Engine data required"
-                afb_val = af["arc_flash_boundary_mm"]
-                afb_str = f"{afb_val:.1f} mm" if afb_val is not None else "N/A"
-                af_rows.append([af["equipment"], v_str, ie_str, afb_str, af["ppe_category"]])
-
-            af_table = Table(af_rows, colWidths=[125, 65, 100, 95, 135], repeatRows=1)
-            af_table.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#BE123C")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#FFE4E6")),
-                        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FFF1F2")]),
-                    ]
-                )
-            )
-            elements.append(af_table)
-            elements.append(Spacer(1, 8))
-            af_warn_style = ParagraphStyle(
-                "AfDisclaimer",
-                parent=styles["Normal"],
-                fontSize=8.5,
-                textColor=colors.HexColor("#991B1B"),
-            )
-            elements.append(
-                Paragraph(
-                    "<b>SAFETY WARNING (NFPA 70E &amp; IEEE 1584-2018):</b> "
-                    "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
-                    "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
-                    "live-work permits, or safety certification. Formal review and physical stamp by a "
-                    "licensed Professional Engineer (P.E.) per NFPA 70E are required before field use.",
-                    af_warn_style,
-                )
-            )
-            elements.append(
-                Paragraph(
-                    f"<b>P.E. Stamp Record:</b> {_xml_escape(pe_stamp_record.engineer_name)} "
-                    f"(License: {_xml_escape(pe_stamp_record.license_id)}, SHA-256: {pe_stamp_record.signature_sha256[:16]}...)",
-                    af_warn_style,
-                )
-            )
-            elements.append(Spacer(1, 16))
+        # 6. Arc Flash Hazard Assessment — WITHHELD (review item 2). The simplified educational model is
+        #    quarantined until the certified IEEE 1584-2018 model is implemented: no incident energy,
+        #    boundary or PPE category is printed; the report states the block explicitly instead.
+        elements.append(Paragraph("4. Arc Flash Hazard Assessment (IEEE 1584-2018 / NFPA 70E)", h2_style))
+        af_warn_style = ParagraphStyle(
+            "AfDisclaimer",
+            parent=styles["Normal"],
+            fontSize=8.5,
+            textColor=colors.HexColor("#991B1B"),
+        )
+        elements.append(Paragraph(f"<b>{ARC_FLASH_WITHHELD_PDF}</b>", af_warn_style))
+        elements.append(Spacer(1, 16))
 
         # Methodology & Verification Attestation Section
         elements.append(Paragraph("5. Engineering Methodology &amp; Verification Attestation", h2_style))
@@ -626,7 +588,7 @@ def generate_pdf_export(
             ["Domain / Standard", "Solver / Criteria", "Provenance &amp; Audit Guarantee"],
             ["Load Flow (IEEE 3002.2)", "Full AC Newton-Raphson", "All bus voltages verified against ANSI C84.1 Range A/B limits"],
             ["Short Circuit (IEC 60909-0)", "Voltage factor c_max / c_min", "Symmetrical initial Ik'' &amp; peak ip computed from sequence networks"],
-            ["Arc Flash (IEEE 1584-2018)", "Incident energy &amp; AFB", "Mandatory safety &amp; P.E. boundary review enforced where applicable"],
+            ["Arc Flash (IEEE 1584-2018)", f"WITHHELD — {ARC_FLASH_WITHHELD_SHORT}", "Simplified educational model quarantined; certified model not yet implemented"],
             ["Export Integrity (P9)", "SHA-256 PE Seal", "Generated directly from durable StudyResult / ResultStore records"],
         ]
         method_table = Table(method_rows, colWidths=[140, 140, 240])
@@ -674,6 +636,8 @@ def generate_excel_export(
     license_number: str | None = None,
 ) -> bytes:
     """Generate an Excel (.xlsx) file with multi-sheet IEEE/IEC tables and PE Stamp."""
+    # Review item 2: simplified arc flash results never enter a certified workbook (nor its PE seal).
+    studies = without_arc_flash(studies)
     project_title = _resolve_project_title(project_name)
     try:
         from openpyxl import Workbook
@@ -724,10 +688,12 @@ def generate_excel_export(
 
         stamp_rows = [
             ("Professional Engineer Seal:", f"{_eng_name} (License: {_lic_id})"),
-            ("Regulatory Standard:", "IEEE Std 3002.2-2018 / IEC 60909 / IEEE 1584-2018"),
+            ("Regulatory Standard:", f"IEEE Std 3002.2-2018 / IEC 60909 (IEEE 1584 arc flash: {ARC_FLASH_WITHHELD_SHORT})"),
             ("Digital Signature Hash (SHA-256):", pe_stamp_record.signature_sha256),
             ("Result Verification Checksum:", res_hash),
             ("Compliance Certification:", cert_label),
+            # Review item 2: the workbook states the arc flash quarantine explicitly (no sheet, no values).
+            ("Arc Flash Assessment (IEEE 1584):", ARC_FLASH_WITHHELD_PDF),
         ]
 
         for i, (label, val) in enumerate(stamp_rows, 4):
@@ -823,7 +789,8 @@ def generate_excel_export(
             for col in range(1, 6):
                 ws_sc.column_dimensions[chr(64 + col)].width = 20
 
-        # Sheet 4: Arc Flash Results (aggregated across all studies)
+        # Sheet 4: Arc Flash Results — never created while the simplified model is quarantined
+        # (arc_flash_list is always empty: review item 2).
         if arc_flash_list:
             ws_af = wb.create_sheet(title="Arc Flash (IEEE 1584)")
             af_headers = [

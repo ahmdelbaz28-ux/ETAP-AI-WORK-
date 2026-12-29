@@ -849,12 +849,14 @@ def build_study_types_catalog() -> dict[str, Any]:
             else str(cap.lifecycle_status).lower()
         )
         if cap_status in ("disabled", "unavailable"):
+            blocked_reason = str(getattr(cap, "blocked_reason", "") or "").strip()
             disabled_studies.append(
                 {
                     "study_type": study,
                     "status": "disabled",
                     "reason": "CAPABILITY_DISABLED",
-                    "description": f"Capability '{study}' is marked as {cap_status.upper()}.",
+                    "description": f"Capability '{study}' is marked as {cap_status.upper()}."
+                    + (f" {blocked_reason}" if blocked_reason else ""),
                 }
             )
             continue

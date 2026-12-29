@@ -252,10 +252,13 @@ class TestExecutionPipeline:
         with pytest.raises(SpecializedExecutionUnavailableError, match="AUTHORIZATION_DENIED"):
             await executor.execute(req)
 
-    def test_execute_arc_flash(self, executor):
-        """GA Phase 3 (owner-authorized 2026-12-23): arc_flash executes under the
-        PRODUCTION lifecycle — no pilot grant needed — while physical result
-        bounds and the educational compliance labeling stay enforced."""
+    def test_execute_arc_flash_is_quarantined(self, executor):
+        """Review item 2 (AI-layer remediation, 2026-12-29): arc_flash is QUARANTINED.
+
+        The simplified educational screening model is DISABLED in the capability registry
+        (no pilot grant or flag can override it); the native executor path fails closed
+        with the block code and produces no incident-energy or boundary value.
+        """
         req = StudyRequest(
             study_type="arc_flash",
             parameters={
@@ -268,16 +271,11 @@ class TestExecutionPipeline:
                 "enclosure_type": "open",
             },
         )
+        from core.exceptions import SpecializedExecutionUnavailableError
+
         exec_req = self._to_execution_request(req, user_role="lead_engineer")
-        res = executor.execute_native(exec_req)
-        assert isinstance(res, StudyResult)
-        assert res.success is True
-        assert res.study_type == "arc_flash"
-        # IEEE 1584-2018 Clause 4.11 & 4.12: Physical incident energy and boundary limits
-        energy = res.data.get("incident_energy_cal_per_cm2", 0)
-        afb = res.data.get("arc_flash_boundary_mm", 0)
-        assert 0.0005 <= energy <= 100.0, f"Incident energy {energy} out of IEEE 1584 bounds"
-        assert 0.1 <= afb <= 10000.0, f"Arc flash boundary {afb} mm out of physical bounds"
+        with pytest.raises(SpecializedExecutionUnavailableError, match="ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"):
+            executor.execute_native(exec_req)
 
     def test_execute_load_flow(self, executor, sample_spec):
         req = StudyRequest(
