@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// @ts-ignore — plain ESM Vercel serverless function (no type declarations)
+// @ts-expect-error -- plain ESM Vercel serverless function (no type declarations)
 import handler from "../../api/llm-proxy";
 
 type MockRes = {
