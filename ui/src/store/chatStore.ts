@@ -19,6 +19,7 @@ import {
   CHAT_STREAM_TIMEOUT_MS,
   getChatSessionId,
   streamFromServerChat,
+  applyNumericRelease,
 } from "../lib/llm-chat";
 import {
   type TokenBudgetState,
@@ -48,6 +49,18 @@ export interface ChatMessage {
   readonly createdAt: number;
   readonly assertionPassed?: boolean;
   readonly assertionSummary?: Record<string, unknown> | string;
+  /** C5: the platform withheld ≥1 numeric value (no traceable source) or the verifier failed. */
+  readonly answerUnvalidated?: boolean;
+  readonly unvalidatedReason?: string;
+  readonly verification?: Record<string, unknown>;
+  /** H5: truncation / refusal notice from the server. */
+  readonly notice?: string;
+  /** M2: model + prompt version that produced this answer. */
+  readonly model?: string;
+  readonly promptVersion?: string;
+  /** H6: real citations of the retrieved passages (chapter/page or file/line). */
+  readonly citations?: Record<string, unknown>[];
+  readonly retrievalStatus?: string;
 }
 
 /** Event types published on the SessionStream hub (P3 wire contract). */
@@ -564,6 +577,15 @@ interface StreamDoneMeta {
   assertionPassed?: boolean;
   assertionSummary?: Record<string, unknown> | string;
   tokensUsed?: number;
+  numericRelease?: Record<string, { text?: string }>;
+  answerUnvalidated?: boolean;
+  unvalidatedReason?: string;
+  verification?: Record<string, unknown>;
+  notice?: string;
+  model?: string;
+  promptVersion?: string;
+  citations?: Record<string, unknown>[];
+  retrievalStatus?: string;
 }
 
 function finalizeAssistantMessage(
@@ -578,11 +600,31 @@ function finalizeAssistantMessage(
           assertionSummary: doneMeta.assertionSummary,
         }
       : {};
+  const trustFields: { -readonly [K in keyof ChatMessage]?: ChatMessage[K] } = {};
+  if (typeof doneMeta?.answerUnvalidated === "boolean") {
+    trustFields.answerUnvalidated = doneMeta.answerUnvalidated;
+    if (doneMeta.unvalidatedReason) trustFields.unvalidatedReason = doneMeta.unvalidatedReason;
+  }
+  if (doneMeta?.verification && typeof doneMeta.verification === "object") {
+    trustFields.verification = doneMeta.verification;
+  }
+  if (typeof doneMeta?.notice === "string" && doneMeta.notice) trustFields.notice = doneMeta.notice;
+  if (typeof doneMeta?.model === "string" && doneMeta.model) trustFields.model = doneMeta.model;
+  if (typeof doneMeta?.promptVersion === "string" && doneMeta.promptVersion) {
+    trustFields.promptVersion = doneMeta.promptVersion;
+  }
+  if (Array.isArray(doneMeta?.citations) && doneMeta.citations.length > 0) {
+    trustFields.citations = doneMeta.citations;
+  }
+  if (typeof doneMeta?.retrievalStatus === "string" && doneMeta.retrievalStatus) {
+    trustFields.retrievalStatus = doneMeta.retrievalStatus;
+  }
   return {
     ...msg,
     status: "complete" as const,
     content: acc || msg.content,
     ...assertionFields,
+    ...trustFields,
   };
 }
 
@@ -592,6 +634,9 @@ function finalizeStreamCompletion(
   set: StoreSet,
   doneMeta?: StreamDoneMeta,
 ): void {
+  // C5: swap the positional hold-back markers for the values the server verified.
+  const released = applyNumericRelease(acc, doneMeta?.numericRelease);
+  acc = released.text;
   const { messages: afterStream } = get();
   const last = afterStream.at(-1);
   const isStreamingLast = last?.role === "assistant" && last?.id?.startsWith(WS_TOKEN_MARKER);
@@ -632,7 +677,9 @@ function handleStreamError(
   ) {
     set({
       messages: errMsgs.map((m) =>
-        m.id === last.id ? { ...m, status: "error", error: message } : m,
+        m.id === last.id
+          ? { ...m, status: "error", error: message, content: applyNumericRelease(m.content, null).text }
+          : m,
       ),
       streamStatus: "error",
     });
@@ -867,6 +914,30 @@ export const useChatStore = create<ChatWorkspaceState>()((set, get) => ({
           get().setActiveRevision(rev);
         },
         onStreamDone: (donePayload) => {
+          if (typeof donePayload.answer_unvalidated === "boolean") {
+            doneMeta.answerUnvalidated = donePayload.answer_unvalidated;
+          }
+          if (typeof donePayload.unvalidated_reason === "string") {
+            doneMeta.unvalidatedReason = donePayload.unvalidated_reason;
+          }
+          if (donePayload.verification && typeof donePayload.verification === "object") {
+            doneMeta.verification = donePayload.verification as Record<string, unknown>;
+          }
+          if (typeof donePayload.numeric_release === "object" && donePayload.numeric_release !== null) {
+            doneMeta.numericRelease = donePayload.numeric_release as Record<string, { text?: string }>;
+          }
+          if (typeof donePayload.notice === "string") doneMeta.notice = donePayload.notice;
+          if (typeof donePayload.model === "string") doneMeta.model = donePayload.model;
+          if (Array.isArray(donePayload.citations)) {
+            doneMeta.citations = donePayload.citations as Record<string, unknown>[];
+          }
+          const retrieval = donePayload.retrieval as { status?: unknown } | undefined;
+          if (retrieval && typeof retrieval.status === "string") {
+            doneMeta.retrievalStatus = retrieval.status;
+          }
+          if (typeof donePayload.prompt_version === "string") {
+            doneMeta.promptVersion = donePayload.prompt_version;
+          }
           if (typeof donePayload.assertion_passed === "boolean") {
             doneMeta.assertionPassed = donePayload.assertion_passed;
           }

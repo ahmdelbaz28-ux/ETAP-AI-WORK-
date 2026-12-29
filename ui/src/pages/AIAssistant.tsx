@@ -417,13 +417,9 @@ export default function AIAssistant() {
     setLoading(true);
 
     try {
-      // Build chat messages with a system prompt
+      // C2: the system prompt is owned by the server (api/chat_trust.chat_system_prompt)
+      // and is injected there for every provider — the browser never sends one.
       const chatMessages: ChatMessage[] = [
-        {
-          role: "system",
-          content:
-            "You are AhmedETAP AI Assistant, an enterprise-grade engineering intelligence assistant for power systems. You help with load flow analysis, short circuit calculations, arc flash analysis, protective relay coordination, and ETAP integrations. Provide accurate, technically correct answers with proper engineering notation. Use markdown for formatting code and equations.",
-        },
         ...messages.map((m) => ({ role: m.role, content: m.content }) as ChatMessage),
         { role: "user", content: userMsg.content },
       ];

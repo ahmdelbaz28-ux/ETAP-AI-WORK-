@@ -31,7 +31,7 @@ logger = logging.getLogger("etap.distributed_counters")
 _REDIS_CLIENT = None
 _REDIS_TRIED = False
 
-_MEMORY_COUNTERS: dict[str, deque[float]] = {}
+_MEMORY_COUNTERS: dict[str, deque[tuple[float, int]]] = {}
 _MEMORY_MAX_KEYS = 10_000
 
 
@@ -99,14 +99,18 @@ def incr_with_ttl(key: str, window_seconds: int, amount: int = 1) -> int:
     now = time.monotonic()
     dq = _MEMORY_COUNTERS.setdefault(key, deque())
     cutoff = now - window_seconds
-    while dq and dq[0] <= cutoff:
+    while dq and dq[0][0] <= cutoff:
         dq.popleft()
-    for _ in range(amount):
-        dq.append(now)
+    # One WEIGHTED entry per increment (timestamp, count) — never one entry per
+    # unit: a spend record of N tokens used to append N timestamps and could
+    # exhaust memory for large N (found while testing the default spend cap).
+    amount = max(0, int(amount))
+    if amount:
+        dq.append((now, amount))
     if len(_MEMORY_COUNTERS) > _MEMORY_MAX_KEYS:
-        for k in [k for k, v in _MEMORY_COUNTERS.items() if not v or v[-1] <= cutoff]:
+        for k in [k for k, v in _MEMORY_COUNTERS.items() if not v or v[-1][0] <= cutoff]:
             _MEMORY_COUNTERS.pop(k, None)
-    return len(dq)
+    return sum(n for _, n in dq)
 
 
 def get_counter(key: str, window_seconds: int) -> int:
@@ -122,4 +126,4 @@ def get_counter(key: str, window_seconds: int) -> int:
     if not dq:
         return 0
     cutoff = now - window_seconds
-    return sum(1 for t in dq if t > cutoff)
+    return sum(n for t, n in dq if t > cutoff)

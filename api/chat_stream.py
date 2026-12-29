@@ -60,6 +60,11 @@ from typing_extensions import Annotated
 
 from api.dependencies import CurrentUser, get_current_user_from_header
 from core.retry import get_retry_backoff_delay, is_transient_http_status
+from integrations.llm_request_params import (
+    anthropic_message_params,
+    gemini_generation_config,
+    openai_chat_params,
+)
 
 logger = logging.getLogger("api.chat_stream")
 
@@ -545,6 +550,9 @@ def resolve_provider_config(
 # when configured (distributed), in-memory adapter retained as the fallback.
 
 _LLM_SPEND_WINDOW_SECONDS = 86400  # daily counter window
+#: H7: daily token ceiling per tenant applied in production when the operator has
+#: not set LLM_SPEND_CAP_PER_TENANT_PER_DAY (raise/lower it via that variable).
+DEFAULT_PRODUCTION_LLM_SPEND_CAP_PER_TENANT_PER_DAY = 2_000_000
 
 
 def reset_chat_rate_limiter() -> None:
@@ -578,14 +586,24 @@ def check_llm_spend_allowance(tenant_id: str) -> None:
     time without losing the running total)."""
     cap_raw = os.environ.get("LLM_SPEND_CAP_PER_TENANT_PER_DAY", "").strip()
     if not cap_raw:
-        return
-    try:
-        cap = int(cap_raw)
-    except ValueError:
-        logger.warning("LLM_SPEND_CAP_PER_TENANT_PER_DAY is not an integer (%r) — cap disabled", cap_raw)
-        return
-    if cap <= 0:
-        return
+        # H7: production must never run without a ceiling. Non-production keeps the
+        # explicit opt-in behaviour (unset = unlimited) so local/test runs are untouched.
+        try:
+            from api.environment import is_production_environment
+
+            if not is_production_environment():
+                return
+        except Exception:  # noqa: BLE001 — environment resolver unavailable: keep the safe default
+            pass
+        cap = DEFAULT_PRODUCTION_LLM_SPEND_CAP_PER_TENANT_PER_DAY
+    else:
+        try:
+            cap = int(cap_raw)
+        except ValueError:
+            logger.warning("LLM_SPEND_CAP_PER_TENANT_PER_DAY is not an integer (%r) — cap disabled", cap_raw)
+            return
+        if cap <= 0:
+            return
     from api.distributed_counters import get_counter
 
     key = f"llmspend:{tenant_id}"
@@ -649,9 +667,12 @@ def _build_http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT)
 
 
-# ─── Streaming Token Usage Accumulator (A-04) ────────────────────────────────
+# ─── Streaming accumulators (usage / finish reason / tool calls) ─────────────
 _STREAM_USAGE_CTX: contextvars.ContextVar[Optional[Dict[str, int]]] = contextvars.ContextVar(
     "_STREAM_USAGE_CTX", default=None
+)
+_STREAM_INFO_CTX: contextvars.ContextVar[Optional[Dict[str, Any]]] = contextvars.ContextVar(
+    "_STREAM_INFO_CTX", default=None
 )
 
 
@@ -675,25 +696,86 @@ def _record_stream_usage(
         acc["total_tokens"] = acc.get("prompt_tokens", 0) + acc.get("completion_tokens", 0)
 
 
+def _stream_info() -> Dict[str, Any]:
+    """Per-attempt accumulator: ``finish_reason`` + normalized ``tool_calls``."""
+    info = _STREAM_INFO_CTX.get()
+    return info if info is not None else {}
+
+
+def _record_finish(reason: Any) -> None:
+    if reason:
+        _stream_info()["finish_reason"] = str(reason)
+
+
+def _normalize_tool_name(name: Any) -> str:
+    return re.sub(r"[^A-Za-z0-9_.:-]", "", str(name or ""))[:64]
+
+
+def _merge_tool_call(slot: Dict[str, Any], *, call_id: Any = None, name: Any = None, args: Any = None) -> None:
+    """Merge a streamed tool-call fragment into its slot (H5/C5 wire normalization)."""
+    if call_id:
+        slot["id"] = str(call_id)
+    if name:
+        slot["name"] = _normalize_tool_name(name)
+    if args:
+        slot["args_buffer"] = (slot.get("args_buffer") or "") + str(args)
+
+
+def _tool_slot(index: Any) -> Dict[str, Any]:
+    info = _stream_info()
+    slots = info.setdefault("tool_calls", {})
+    key = str(index) if index is not None else "0"
+    return slots.setdefault(key, {"id": "", "name": "", "args_buffer": ""})
+
+
+def _tool_calls_normalized(info: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Finish the accumulated tool calls: parse argument JSON (fail-closed to ``{}``)."""
+    out: List[Dict[str, Any]] = []
+    src = info if info is not None else _stream_info()
+    for slot in (src.get("tool_calls") or {}).values():
+        raw = (slot.get("args_buffer") or "").strip() or "{}"
+        try:
+            args = json.loads(raw)
+        except ValueError:
+            args = {}
+        out.append(
+            {
+                "id": slot.get("id") or f"call_{len(out)}",
+                "name": slot.get("name") or "",
+                "arguments": args if isinstance(args, dict) else {},
+            }
+        )
+    return out
+
+
+#: Output-token budget per chat completion (the client may lower it via ``max_tokens``).
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
+
+
 # ─── Upstream adapters (same wire patterns as ui/api/llm-proxy.js) ─────────
+# C3/C4: token-limit and sampling parameters are derived from the per-model
+# capability layer (integrations/llm_request_params) — a parameter a model
+# rejects or ignores is never sent.
 async def _openai_upstream_tokens(
-    client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
+    client: httpx.AsyncClient,
+    cfg: ProviderConfig,
+    payload_body: List[dict],
+    tools: Optional[List[dict]] = None,
 ) -> AsyncIterator[str]:
     """Yield content deltas from an OpenAI-compatible /chat/completions SSE."""
-    from api.feature_flags import is_strict_feature_enabled
-
-    use_sys = is_strict_feature_enabled("chat_system_prompt")
     url = f"{cfg.base_url}/chat/completions"
-    body = {
+    body: Dict[str, Any] = {
         "model": cfg.model,
         "messages": payload_body,
-        "max_tokens": cfg.max_tokens or (8192 if use_sys else 4096),
-        "temperature": 0.2 if use_sys else 0.7,
         "stream": True,
         "stream_options": {"include_usage": True},
     }
+    body.update(openai_chat_params(cfg.model, max_tokens=cfg.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS))
     if cfg.stop:
         body["stop"] = list(cfg.stop)
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
     headers = {"Content-Type": _CONTENT_TYPE_JSON, "Authorization": f"Bearer {cfg.api_key}"}
     async with client.stream("POST", url, json=body, headers=headers) as resp:
         if resp.status_code >= 400:
@@ -706,6 +788,7 @@ async def _openai_upstream_tokens(
                 continue
             data = line[len(SSE_DATA_PREFIX) :].strip()
             if data == "[DONE]":
+                _mark_stream_end_if_unfinished()
                 return
             try:
                 parsed = json.loads(data)
@@ -720,38 +803,115 @@ async def _openai_upstream_tokens(
                     completion_tokens=usage.get("completion_tokens"),
                     total_tokens=usage.get("total_tokens"),
                 )
-            delta = (parsed.get("choices") or [{}])[0].get("delta", {}).get("content")
-            if delta:
-                yield str(delta)
+            choices = parsed.get("choices") or []
+            if not choices:
+                continue
+            choice = choices[0]
+            if choice.get("finish_reason"):
+                _record_finish(choice.get("finish_reason"))
+            delta = choice.get("delta") or {}
+            content = delta.get("content")
+            if content:
+                yield str(content)
+            for tc in delta.get("tool_calls") or []:
+                _merge_tool_call(
+                    _tool_slot(tc.get("index", 0)),
+                    call_id=tc.get("id"),
+                    name=(tc.get("function") or {}).get("name"),
+                    args=(tc.get("function") or {}).get("arguments"),
+                )
+        _mark_stream_end_if_unfinished()
+
+
+def _mark_stream_end_if_unfinished() -> None:
+    """H5: a stream that ends without a terminal frame is reported as incomplete."""
+    if not _stream_info().get("finish_reason"):
+        _record_finish("incomplete")
+
+
+def _anthropic_messages(payload_body: List[dict]) -> tuple[List[dict], List[dict]]:
+    """Convert the internal message list into Anthropic ``(messages, system_blocks)``.
+
+    Tool traffic is carried as native ``tool_use`` / ``tool_result`` content blocks.
+    """
+    system_blocks: List[dict] = []
+    messages: List[dict] = []
+    for m in payload_body:
+        role = m.get("role")
+        if role == "system":
+            system_blocks.append({"type": "text", "text": str(m.get("content", ""))})
+            continue
+        if role == "assistant":
+            blocks: List[dict] = []
+            if (m.get("content") or "").strip():
+                blocks.append({"type": "text", "text": str(m.get("content"))})
+            for tc in m.get("tool_calls") or []:
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": tc.get("id"),
+                        "name": tc.get("name"),
+                        "input": tc.get("arguments") or {},
+                    }
+                )
+            messages.append({"role": "assistant", "content": blocks or [{"type": "text", "text": ""}]})
+            continue
+        if role == "tool":
+            messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": m.get("tool_call_id"),
+                            "content": str(m.get("content", "")),
+                        }
+                    ],
+                }
+            )
+            continue
+        text = str(m.get("content", ""))
+        if messages and messages[-1]["role"] == "user" and all(b.get("type") == "text" for b in messages[-1]["content"]):
+            messages[-1]["content"][0]["text"] += "\n\n" + text  # roles must alternate
+        else:
+            messages.append({"role": "user", "content": [{"type": "text", "text": text}]})
+    return messages, system_blocks
 
 
 async def _anthropic_upstream_tokens(
-    client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
+    client: httpx.AsyncClient,
+    cfg: ProviderConfig,
+    payload_body: List[dict],
+    tools: Optional[List[dict]] = None,
 ) -> AsyncIterator[str]:
     """Yield text deltas from the Anthropic /v1/messages SSE stream."""
-    from api.feature_flags import is_strict_feature_enabled
-
-    use_sys = is_strict_feature_enabled("chat_system_prompt")
-    system_parts = [m["content"] for m in payload_body if m["role"] == "system"]
-    chat_messages = [m for m in payload_body if m["role"] != "system"]
+    chat_messages, system_blocks = _anthropic_messages(payload_body)
     body: dict = {
         "model": cfg.model.replace("anthropic/", ""),
-        "max_tokens": cfg.max_tokens or (8192 if use_sys else 4096),
         "messages": chat_messages,
         "stream": True,
     }
+    # Anthropic requires max_tokens; temperature/top_p/top_k are never sent (C4).
+    body.update(anthropic_message_params(cfg.model, max_tokens=cfg.max_tokens or DEFAULT_MAX_OUTPUT_TOKENS))
     if cfg.stop:
         body["stop_sequences"] = list(cfg.stop)
-    if use_sys:
-        body["temperature"] = 0.2
-    if system_parts:
-        body["system"] = "\n\n".join(system_parts)
+    if system_blocks:
+        # M2: the server system prompt is stable across turns — mark it cacheable.
+        system_blocks[0]["cache_control"] = {"type": "ephemeral"}
+        body["system"] = system_blocks
+    if tools:
+        body["tools"] = [
+            {"name": t["name"], "description": t.get("description", ""), "input_schema": t.get("parameters") or {}}
+            for t in tools
+        ]
+        body["tool_choice"] = {"type": "auto"}
     url = f"{cfg.base_url}/messages"
     headers = {
         "Content-Type": _CONTENT_TYPE_JSON,
         "x-api-key": cfg.api_key,
         "anthropic-version": ANTHROPIC_VERSION_HEADER,
     }
+    block_index: Optional[str] = None
     async with client.stream("POST", url, json=body, headers=headers) as resp:
         if resp.status_code >= 400:
             raise UpstreamProviderError(
@@ -770,53 +930,101 @@ async def _anthropic_upstream_tokens(
                 msg_usage = (parsed.get("message") or {}).get("usage") or {}
                 if isinstance(msg_usage, dict) and msg_usage:
                     _record_stream_usage(prompt_tokens=msg_usage.get("input_tokens"))
+            elif event_type == "content_block_start":
+                block = parsed.get("content_block") or {}
+                block_index = str(parsed.get("index", 0))
+                if block.get("type") == "tool_use":
+                    _merge_tool_call(
+                        _tool_slot(block_index),
+                        call_id=block.get("id"),
+                        name=block.get("name"),
+                    )
             elif event_type == "content_block_delta":
-                text = parsed.get("delta", {}).get("text")
-                if text:
-                    yield str(text)
+                delta = parsed.get("delta") or {}
+                if delta.get("type") == "input_json_delta":
+                    _merge_tool_call(_tool_slot(block_index or parsed.get("index", 0)), args=delta.get("partial_json"))
+                else:
+                    text = delta.get("text")
+                    if text:
+                        yield str(text)
             elif event_type == "message_delta":
                 delta_usage = parsed.get("usage") or {}
                 if isinstance(delta_usage, dict) and delta_usage:
                     _record_stream_usage(completion_tokens=delta_usage.get("output_tokens"))
+                if parsed.get("delta", {}).get("stop_reason"):
+                    _record_finish(parsed["delta"]["stop_reason"])
             elif event_type == "message_stop":
+                _mark_stream_end_if_unfinished()
                 return
             elif event_type == "error":
                 msg = parsed.get("error", {}).get("message") or "Anthropic stream error"
                 raise UpstreamProviderError(resp.status_code, msg)
+        _mark_stream_end_if_unfinished()
 
 
-def _build_gemini_payload(payload_body: List[dict], cfg: Optional[ProviderConfig] = None) -> dict:
+def _gemini_contents(payload_body: List[dict]) -> tuple[List[dict], Optional[str]]:
+    """Convert the internal message list into Gemini ``(contents, system_text)``."""
+    system_text: Optional[str] = None
+    contents: List[dict] = []
+    for m in payload_body:
+        role = m.get("role")
+        if role == "system":
+            system_text = "\n\n".join(p for p in (system_text, str(m.get("content", ""))) if p)
+            continue
+        if role == "assistant":
+            parts: List[dict] = []
+            if (m.get("content") or "").strip():
+                parts.append({"text": str(m.get("content"))})
+            for tc in m.get("tool_calls") or []:
+                parts.append({"functionCall": {"name": tc.get("name"), "args": tc.get("arguments") or {}}})
+            contents.append({"role": "model", "parts": parts or [{"text": ""}]})
+            continue
+        if role == "tool":
+            contents.append(
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "functionResponse": {
+                                "name": m.get("name") or m.get("tool_call_id"),
+                                "response": {"content": str(m.get("content", ""))},
+                            }
+                        }
+                    ],
+                }
+            )
+            continue
+        contents.append({"role": "user", "parts": [{"text": str(m.get("content", ""))}]})
+    return contents, system_text
+
+
+def _build_gemini_payload(
+    payload_body: List[dict], cfg: Optional[ProviderConfig] = None, tools: Optional[List[dict]] = None
+) -> dict:
     """Construct Google Gemini contents payload with systemInstruction."""
-    from api.feature_flags import is_strict_feature_enabled
-
-    use_sys = is_strict_feature_enabled("chat_system_prompt")
-    system_parts = [m["content"] for m in payload_body if m["role"] == "system"]
-    chat_messages = [m for m in payload_body if m["role"] != "system"]
-    contents = [
-        {
-            "role": "model" if m["role"] == "assistant" else "user",
-            "parts": [{"text": m["content"]}],
-        }
-        for m in chat_messages
-    ]
-    max_output_tokens = 8192 if use_sys else 4096
-    stop_sequences: List[str] = []
-    if cfg is not None:
-        if cfg.max_tokens:
-            max_output_tokens = cfg.max_tokens
-        if cfg.stop:
-            stop_sequences = list(cfg.stop)
-    body: dict = {
-        "contents": contents,
-        "generationConfig": {
-            "temperature": 0.2 if use_sys else 0.7,
-            "maxOutputTokens": max_output_tokens,
-        },
-    }
-    if stop_sequences:
-        body["generationConfig"]["stopSequences"] = stop_sequences
-    if system_parts:
-        body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
+    contents, system_text = _gemini_contents(payload_body)
+    model = cfg.model if cfg is not None else ""
+    generation_config = gemini_generation_config(
+        model, max_tokens=(cfg.max_tokens if cfg is not None else None) or DEFAULT_MAX_OUTPUT_TOKENS
+    )
+    if cfg is not None and cfg.stop:
+        generation_config["stopSequences"] = list(cfg.stop)
+    body: dict = {"contents": contents, "generationConfig": generation_config}
+    if system_text:
+        body["systemInstruction"] = {"parts": [{"text": system_text}]}
+    if tools:
+        body["tools"] = [
+            {
+                "functionDeclarations": [
+                    {
+                        "name": t["name"],
+                        "description": t.get("description", ""),
+                        "parameters": t.get("parameters") or {"type": "object", "properties": {}},
+                    }
+                    for t in tools
+                ]
+            }
+        ]
     return body
 
 
@@ -832,10 +1040,21 @@ def _extract_gemini_deltas(data: str, status_code: int) -> List[str]:
     deltas: List[str] = []
     candidates = parsed.get("candidates") or []
     if candidates:
-        for part in (candidates[0].get("content") or {}).get("parts") or []:
+        first = candidates[0]
+        if first.get("finishReason"):
+            _record_finish(first.get("finishReason"))
+        for part in (first.get("content") or {}).get("parts") or []:
             text = part.get("text")
             if text:
                 deltas.append(str(text))
+            fn = part.get("functionCall")
+            if fn:
+                _merge_tool_call(
+                    _tool_slot(len(_stream_info().get("tool_calls") or {})),
+                    call_id=fn.get("name"),
+                    name=fn.get("name"),
+                    args=json.dumps(fn.get("args") or {}, ensure_ascii=False),
+                )
     return deltas
 
 
@@ -855,10 +1074,13 @@ def _extract_gemini_usage(data: str) -> None:
 
 
 async def _gemini_upstream_tokens(
-    client: httpx.AsyncClient, cfg: ProviderConfig, payload_body: List[dict]
+    client: httpx.AsyncClient,
+    cfg: ProviderConfig,
+    payload_body: List[dict],
+    tools: Optional[List[dict]] = None,
 ) -> AsyncIterator[str]:
     """Yield text deltas from Google Gemini streamGenerateContent SSE stream."""
-    body = _build_gemini_payload(payload_body, cfg)
+    body = _build_gemini_payload(payload_body, cfg, tools)
     model_name = cfg.model.replace("gemini/", "").replace("google/", "")
     url = f"{cfg.base_url.rstrip('/')}/models/{model_name}:streamGenerateContent?alt=sse"
     headers = {
@@ -880,6 +1102,26 @@ async def _gemini_upstream_tokens(
             _extract_gemini_usage(data)
             for delta in _extract_gemini_deltas(data, resp.status_code):
                 yield delta
+        _mark_stream_end_if_unfinished()
+
+
+#: Finish reasons that mean "the answer was cut short" or "refused" per wire type
+#: (H5). Anything else that is not a normal stop is surfaced as-is.
+_TRUNCATING_FINISH_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
+_REFUSAL_FINISH_REASONS = frozenset(
+    {"content_filter", "refusal", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"}
+)
+
+
+def classify_finish_reason(reason: Optional[str]) -> Dict[str, Any]:
+    """Map a wire-specific finish reason to ``{truncated, refused}`` flags (H5)."""
+    r = (reason or "").strip()
+    return {
+        "finish_reason": r or None,
+        "truncated": r in _TRUNCATING_FINISH_REASONS,
+        "refused": r in _REFUSAL_FINISH_REASONS,
+        "incomplete": r in ("incomplete", "") or r is None,
+    }
 
 
 _UPSTREAM_ADAPTERS = {
@@ -887,10 +1129,6 @@ _UPSTREAM_ADAPTERS = {
     "anthropic": _anthropic_upstream_tokens,
     "gemini": _gemini_upstream_tokens,
 }
-
-#: Adapters are selected by the provider's WIRE TYPE (``api_type``) — never by
-#: the provider id — so every OpenAI-compatible provider (including the
-#: generic custom endpoint) is served by the OpenAI adapter.
 
 
 # ─── SSE envelope helpers ──────────────────────────────────────────────────
@@ -940,17 +1178,40 @@ async def _chat_event_stream(
     *,
     fallback_configs: Optional[List[ProviderConfig]] = None,
     tenant_id: str = "",
+    context: Any = None,
+    system_data: Optional[dict[str, Any]] = None,
 ) -> AsyncIterator[str]:
-    """Drive the upstream adapter and translate failures into SSE events.
+    """Drive the upstream adapter(s) and translate failures into SSE events.
+
+    Trust boundary (api/chat_trust.py, C5/H2/M2):
+    * the system prompt is ALWAYS the server-owned one (C1/C2);
+    * engineering numbers are held back while streaming and released only after
+      verification against tool results / retrieved text / the user's message;
+    * the model can call the deterministic engine through tools — execution always
+      requires human approval, reading persisted results does not;
+    * truncation / refusal finish reasons are reported in ``done`` (H5).
 
     Applies bounded retry (``MAX_STREAM_RETRIES = 2``) on transient errors
     (HTTP 429, 5xx, timeout, connectivity) prior to first delta emission, and
     opt-in failover when ``fallback_configs`` / ``CHAT_FAILOVER=1`` is supplied.
     Errors NEVER echo secrets: every outward message passes through
-    :func:`sanitize_error_text`; unsanitized context goes to server logs
-    only, and message CONTENT is never logged unless langfuse_output_capture
-    feature flag is explicitly enabled.
+    :func:`sanitize_error_text`; message CONTENT is never logged unless
+    langfuse_output_capture is explicitly enabled.
     """
+    from api.chat_retrieval import data_envelope, retrieve_for_chat
+    from api.chat_trust import (
+        CHAT_TOOLS,
+        MAX_TOOL_ROUNDS,
+        NumericHoldbackFilter,
+        chat_system_prompt,
+        execute_chat_tool,
+        mask_all_numbers,
+        prompt_provenance,
+        summarize_verification,
+        tool_result_envelope,
+        verify_numbers,
+    )
+
     started = time.monotonic()
     deltas = 0
     candidate_cfgs: List[ProviderConfig] = [cfg]
@@ -960,40 +1221,32 @@ async def _chat_event_stream(
                 candidate_cfgs.append(alt)
     all_secrets = [c.api_key for c in candidate_cfgs if c.api_key]
     active_cfg = cfg
-    collected_tokens: list[str] = []
     usage_stats: Dict[str, int] = {}
+    final_info: Dict[str, Any] = {}
+    filters: List[NumericHoldbackFilter] = []
+    tool_log: List[Dict[str, Any]] = []
+    emitted_parts: List[str] = []
+    # Traceability sources: the user's own words first, tool results are appended as they arrive.
+    sources: List[str] = [m.content for m in messages if m.role == "user"]
+    verifier_error = False
 
     try:
+        from agents.prompt_loader import get_system_prompt
         from api.feature_flags import is_strict_feature_enabled
 
-        body = [{"role": m.role, "content": m.content} for m in messages]
+        # C1/C2: the server system prompt is the ONLY system message ever sent upstream.
+        sys_prompt = chat_system_prompt(get_system_prompt("etap_engineer_agent"))
+        body: List[dict] = [{"role": "system", "content": sys_prompt}]
+        body.extend({"role": m.role, "content": m.content} for m in messages)
 
-        # P-A4: System prompt injection (etap_engineer_agent canonical prompt)
-        if is_strict_feature_enabled("chat_system_prompt"):
-            from agents.prompt_loader import get_system_prompt_async
-
-            try:
-                sys_prompt = await get_system_prompt_async("etap_engineer_agent")
-            except Exception:
-                from agents.prompt_loader import get_system_prompt
-
-                sys_prompt = get_system_prompt("etap_engineer_agent")
-            # P-B4: When chat_structured is also enabled, append output schema instructions
-            if is_strict_feature_enabled("chat_structured") and sys_prompt:
-                sys_prompt += (
-                    "\n\nOUTPUT FORMAT INSTRUCTIONS:\n"
-                    "Provide your final engineering response strictly formatted as a valid JSON object "
-                    "matching the EngineerAnswer schema with keys: 'title', 'summary', 'status' ('complete'|'partial'|'needs_input'|'error'), "
-                    "'study_type', 'findings', 'parameters', 'standards_referenced', 'recommendations', 'confidence'."
-                )
-            if sys_prompt and (not body or body[0].get("role") != "system"):
-                body.insert(0, {"role": "system", "content": sys_prompt})
-
-        # P-A5: Token budget history pruning (8000 token cap for etap_engineer_agent)
-        if is_strict_feature_enabled("chat_history_prune"):
-            from api.token_budget import budget_manager
-
-            body = budget_manager.prune_history(body, max_tokens=8000, keep_system=True)
+        # H6: retrieval-grounded context — supplied as DATA (never instructions),
+        # with real citations; also a traceability source for the numeric verifier.
+        last_question = next((m.content for m in reversed(messages) if m.role == "user"), "")
+        retrieval = retrieve_for_chat(last_question)
+        envelope = data_envelope(retrieval)
+        if envelope:
+            body.insert(1, {"role": "user", "content": envelope})
+            sources.append(retrieval.block)
 
         async with _build_http_client() as client:
             last_exc: Optional[Exception] = None
@@ -1001,134 +1254,210 @@ async def _chat_event_stream(
             switch_reason = ""
             prev_provider_id = cfg.id
 
-            for cfg_idx, candidate in enumerate(candidate_cfgs):
-                adapter = _UPSTREAM_ADAPTERS.get(candidate.api_type)
-                if adapter is None:
-                    last_exc = UpstreamProviderError(
-                        400,
-                        f"the chat stream cannot drive the '{candidate.api_type}' wire type",
-                    )
-                    if cfg_idx == 0 and len(candidate_cfgs) == 1:
-                        raise last_exc
-                    prev_provider_id = candidate.id
-                    switch_reason = "unsupported_wire_type"
-                    continue
-
-                if cfg_idx > 0:
-                    yield _sse(
-                        "provider_switched",
-                        {
-                            "from": prev_provider_id,
-                            "to": candidate.id,
-                            "reason": switch_reason or "upstream_unavailable",
-                            "session_id": session_id,
-                        },
-                    )
-
-                active_cfg = candidate
-                for attempt in range(MAX_STREAM_RETRIES + 1):
-                    provider_deltas = 0
-                    collected_tokens = []
-                    from integrations.langfuse_integration import langfuse_tracker
-
-                    obs_cm = langfuse_tracker.get_context_manager(
-                        name=f"chat_stream.{candidate.id}",
-                        metadata={
-                            "provider": candidate.id,
-                            "model": candidate.model,
-                            "agent": "etap_engineer_agent",
-                            "attempt": attempt + 1,
-                        },
-                        session_id=session_id,
-                    )
-                    try:
-                        usage_stats = {}
-                        usage_ctx_token = _STREAM_USAGE_CTX.set(usage_stats)
-                        try:
-                            with obs_cm as obs:
-                                try:
-                                    async for delta in adapter(client, candidate, body):
-                                        provider_deltas += 1
-                                        deltas += 1
-                                        collected_tokens.append(delta)
-                                        if len(delta) > 16_000:  # defensive trim on pathological chunks
-                                            delta = delta[:16_000]
-                                        yield _sse("token", {"delta": delta})
-                                    if hasattr(obs, "update"):
-                                        full_output_text = "".join(collected_tokens)
-                                        obs_kwargs: dict[str, Any] = {}
-                                        if usage_stats:
-                                            obs_kwargs["usage"] = {
-                                                "input": usage_stats.get("prompt_tokens", 0),
-                                                "output": usage_stats.get("completion_tokens", 0),
-                                                "total": usage_stats.get(
-                                                    "total_tokens",
-                                                    usage_stats.get("prompt_tokens", 0)
-                                                    + usage_stats.get("completion_tokens", 0),
-                                                ),
-                                            }
-                                        if is_strict_feature_enabled("langfuse_output_capture"):
-                                            obs.update(
-                                                output=full_output_text[
-                                                    : langfuse_tracker.max_capture_chars
-                                                ],
-                                                **obs_kwargs,
-                                            )
-                                        else:
-                                            # P-B5: Obfuscated summary — zero response content logged to tracker
-                                            obs.update(
-                                                output=f"[REDACTED: langfuse_output_capture=disabled, chars={len(full_output_text)}, deltas={deltas}, provider={candidate.id}]",
-                                                **obs_kwargs,
-                                            )
-                                except Exception as exc:
-                                    if hasattr(obs, "record_exception"):
-                                        with contextlib.suppress(Exception):
-                                            obs.record_exception(exc)
-                                    raise
-                        finally:
-                            _STREAM_USAGE_CTX.reset(usage_ctx_token)
-                        stream_completed = True
-                        break
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception as exc:
-                        last_exc = exc
-                        # Fail fast on non-retryable 4xx (400/401/403/404/422) or if partial tokens were already emitted
-                        if provider_deltas > 0 or not _is_retryable_stream_error(exc):
-                            raise
-                        if attempt < MAX_STREAM_RETRIES:
-                            delay = get_retry_backoff_delay(attempt, _RETRY_BACKOFF_SECONDS)
-                            logger.warning(
-                                "chat stream transient failure provider=%s attempt=%d/%d retrying_in=%.2fs (%s)",
-                                candidate.id,
-                                attempt + 1,
-                                MAX_STREAM_RETRIES + 1,
-                                delay,
-                                exc.__class__.__name__,
-                            )
-                            await asyncio.sleep(delay)
-                            continue
+            for _round in range(MAX_TOOL_ROUNDS):
+                for cfg_idx, candidate in enumerate(candidate_cfgs):
+                    adapter = _UPSTREAM_ADAPTERS.get(candidate.api_type)
+                    if adapter is None:
+                        last_exc = UpstreamProviderError(
+                            400,
+                            f"the chat stream cannot drive the '{candidate.api_type}' wire type",
+                        )
+                        if cfg_idx == 0 and len(candidate_cfgs) == 1:
+                            raise last_exc
                         prev_provider_id = candidate.id
-                        if isinstance(exc, UpstreamProviderError):
-                            switch_reason = f"http_{exc.upstream_status}"
-                        elif isinstance(exc, httpx.TimeoutException):
-                            switch_reason = "timeout"
-                        else:
-                            switch_reason = "connectivity_error"
+                        switch_reason = "unsupported_wire_type"
+                        continue
+
+                    if cfg_idx > 0:
+                        yield _sse(
+                            "provider_switched",
+                            {
+                                "from": prev_provider_id,
+                                "to": candidate.id,
+                                "reason": switch_reason or "upstream_unavailable",
+                                "session_id": session_id,
+                            },
+                        )
+
+                    active_cfg = candidate
+                    for attempt in range(MAX_STREAM_RETRIES + 1):
+                        provider_deltas = 0
+                        collected_tokens: List[str] = []
+                        from integrations.langfuse_integration import langfuse_tracker
+
+                        obs_cm = langfuse_tracker.get_context_manager(
+                            name=f"chat_stream.{candidate.id}",
+                            metadata={
+                                "provider": candidate.id,
+                                "model": candidate.model,
+                                "agent": "etap_engineer_agent",
+                                "attempt": attempt + 1,
+                            },
+                            session_id=session_id,
+                        )
+                        round_filter = NumericHoldbackFilter(
+                            start_index=sum(len(f.segments) for f in filters)
+                        )
+                        raw_round: List[str] = []
+                        stream_info: Dict[str, Any] = {}
+                        try:
+                            usage_stats = {}
+                            usage_ctx_token = _STREAM_USAGE_CTX.set(usage_stats)
+                            info_ctx_token = _STREAM_INFO_CTX.set(stream_info)
+                            try:
+                                with obs_cm as obs:
+                                    try:
+                                        async for delta in adapter(client, candidate, body, tools=CHAT_TOOLS):
+                                            provider_deltas += 1
+                                            deltas += 1
+                                            raw_round.append(delta)
+                                            piece = round_filter.feed(delta)
+                                            if piece:
+                                                collected_tokens.append(piece)
+                                                yield _sse("token", {"delta": piece})
+                                        tail = round_filter.flush()
+                                        if tail:
+                                            collected_tokens.append(tail)
+                                            yield _sse("token", {"delta": tail})
+                                        if hasattr(obs, "update"):
+                                            full_output_text = "".join(collected_tokens)
+                                            obs_kwargs: dict[str, Any] = {}
+                                            if usage_stats:
+                                                obs_kwargs["usage"] = {
+                                                    "input": usage_stats.get("prompt_tokens", 0),
+                                                    "output": usage_stats.get("completion_tokens", 0),
+                                                    "total": usage_stats.get(
+                                                        "total_tokens",
+                                                        usage_stats.get("prompt_tokens", 0)
+                                                        + usage_stats.get("completion_tokens", 0),
+                                                    ),
+                                                }
+                                            if is_strict_feature_enabled("langfuse_output_capture"):
+                                                obs.update(
+                                                    output=full_output_text[
+                                                        : langfuse_tracker.max_capture_chars
+                                                    ],
+                                                    **obs_kwargs,
+                                                )
+                                            else:
+                                                # P-B5: Obfuscated summary — zero response content logged to tracker
+                                                obs.update(
+                                                    output=f"[REDACTED: langfuse_output_capture=disabled, chars={len(full_output_text)}, deltas={deltas}, provider={candidate.id}]",
+                                                    **obs_kwargs,
+                                                )
+                                    except Exception as exc:
+                                        if hasattr(obs, "record_exception"):
+                                            with contextlib.suppress(Exception):
+                                                obs.record_exception(exc)
+                                        raise
+                            finally:
+                                _STREAM_INFO_CTX.reset(info_ctx_token)
+                                _STREAM_USAGE_CTX.reset(usage_ctx_token)
+                            final_info = stream_info
+                            round_raw_text = "".join(raw_round)
+                            filters.append(round_filter)
+                            emitted_parts.extend(collected_tokens)
+                            stream_completed = True
+                            break
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception as exc:
+                            last_exc = exc
+                            # Fail fast on non-retryable 4xx (400/401/403/404/422) or if partial tokens were already emitted
+                            if provider_deltas > 0 or not _is_retryable_stream_error(exc):
+                                raise
+                            if attempt < MAX_STREAM_RETRIES:
+                                delay = get_retry_backoff_delay(attempt, _RETRY_BACKOFF_SECONDS)
+                                logger.warning(
+                                    "chat stream transient failure provider=%s attempt=%d/%d retrying_in=%.2fs (%s)",
+                                    candidate.id,
+                                    attempt + 1,
+                                    MAX_STREAM_RETRIES + 1,
+                                    delay,
+                                    exc.__class__.__name__,
+                                )
+                                await asyncio.sleep(delay)
+                                continue
+                            prev_provider_id = candidate.id
+                            if isinstance(exc, UpstreamProviderError):
+                                switch_reason = f"http_{exc.upstream_status}"
+                            elif isinstance(exc, httpx.TimeoutException):
+                                switch_reason = "timeout"
+                            else:
+                                switch_reason = "connectivity_error"
+                            break
+
+                    if stream_completed:
                         break
 
-                if stream_completed:
-                    break
+                if not stream_completed and last_exc is not None:
+                    raise last_exc
 
-            if not stream_completed and last_exc is not None:
-                raise last_exc
+                # ── Tool round (C5/H2): execute through the deterministic machinery ──
+                calls = _tool_calls_normalized(final_info)
+                if not calls:
+                    break
+                body.append({"role": "assistant", "content": round_raw_text, "tool_calls": calls})
+                for call in calls:
+                    result = await execute_chat_tool(
+                        call["name"], call.get("arguments") or {}, context=context, system_data=system_data
+                    )
+                    tool_log.append({"name": call["name"], "status": result.get("status")})
+                    if result.get("status") == "PENDING_APPROVAL":
+                        yield _sse(
+                            "workflow_step",
+                            {
+                                "type": "workflow_step",
+                                "run_id": session_id,
+                                "step_id": "s1",
+                                "action": str(result.get("study_type") or ""),
+                                "status": "PENDING_APPROVAL",
+                                "requires_approval": True,
+                                "pending_action_id": result.get("pending_action_id"),
+                            },
+                        )
+                    sources.append(json.dumps(result, ensure_ascii=False, default=str))
+                    body.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call["id"],
+                            "name": call["name"],
+                            "content": tool_result_envelope(result),
+                        }
+                    )
+            else:
+                logger.info("chat stream reached the tool-round limit (%d)", MAX_TOOL_ROUNDS)
 
         done_payload: dict[str, Any] = {
             "session_id": session_id,
             "provider": active_cfg.id,
+            "model": active_cfg.model,
             "deltas": deltas,
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
+        # H5: truncation / refusal / incomplete stream
+        done_payload.update(classify_finish_reason(final_info.get("finish_reason")))
+        if done_payload["truncated"]:
+            done_payload["notice"] = "The reply was cut short by the model's output limit."
+        elif done_payload["refused"]:
+            done_payload["notice"] = "The model provider declined to complete this reply."
+        elif done_payload["finish_reason"] == "incomplete":
+            done_payload["notice"] = "The model stream ended before completion."
+        # M2: prompt + policy provenance
+        try:
+            from integrations.provider_policy import get_provider_policy
+
+            policy_version = get_provider_policy().get("version")
+        except Exception:  # noqa: BLE001 — provenance must never break the stream
+            policy_version = None
+        done_payload.update(prompt_provenance(sys_prompt, _get_prompts_manifest_version(), policy_version))
+        if tool_log:
+            done_payload["tool_calls"] = tool_log
+        # H6: honest retrieval provenance + citations the client can display
+        done_payload["retrieval"] = retrieval.provenance
+        if retrieval.citations:
+            done_payload["citations"] = retrieval.citations
+
         if usage_stats:
             p_tok = int(usage_stats.get("prompt_tokens", 0))
             c_tok = int(usage_stats.get("completion_tokens", 0))
@@ -1155,22 +1484,42 @@ async def _chat_event_stream(
             except Exception as spend_exc:
                 logger.debug("record_llm_spend skipped in chat stream: %s", spend_exc)
 
+        # ── C5: verify every held number BEFORE it is shown ─────────────────────
+        all_segments = [seg for f in filters for seg in f.segments]
+        verdicts: Dict[str, Dict[str, Any]] = {}
+        try:
+            verdicts = verify_numbers(all_segments, sources)
+        except Exception as exc:  # noqa: BLE001 — the verifier failing means BLOCK, never pass
+            verifier_error = True
+            logger.warning("chat numeric verifier failed (%s) — all held values stay masked", exc.__class__.__name__)
+            verdicts = {
+                str(seg.index): {"text": mask_all_numbers(seg.text), "masked": True, "unverified": ["verifier_error"]}
+                for seg in all_segments
+            }
+        verification = summarize_verification(verdicts, verifier_error=verifier_error)
+        done_payload["verification"] = verification
+        done_payload["numeric_release"] = verdicts
+        if verifier_error:
+            done_payload["answer_unvalidated"] = True
+            done_payload["unvalidated_reason"] = "numeric verifier failed — held values withheld (fail-closed)"
+        elif verification["masked"]:
+            done_payload["answer_unvalidated"] = True
+            done_payload["unvalidated_reason"] = (
+                f"{verification['masked']} numeric value(s) had no traceable source and were withheld"
+            )
+
         # P-B4: Backend validation against EngineerAnswer when chat_structured is enabled
         if is_strict_feature_enabled("chat_structured"):
             from api.answer_schema import EngineerAnswer
 
-            full_text = "".join(collected_tokens).strip()
+            full_text = "".join(emitted_parts).strip()
             try:
                 ans_obj = EngineerAnswer.model_validate_json(full_text)
                 done_payload["structured"] = True
 
-                # V-04 (ADR-0003) + P1-F (launch remediation): deterministic
-                # assertion layer runs in STRICT mode. On critical failure the
-                # answer is marked UNVALIDATED and its numeric parameter block
-                # is stripped from the delivered payload (fail-closed — the
-                # previous non-strict pass-through shipped fabricated numbers
-                # as flags only). Empty parameters must NOT yield passed: an
-                # answer without checkable engineering parameters is unvalidated.
+                # V-04 (ADR-0003) + P1-F: deterministic assertion layer in STRICT mode.
+                # FAIL-CLOSED (C5): a verifier exception marks the answer UNVALIDATED —
+                # it is never silently passed through.
                 try:
                     from copilot.ai.engineering_assertions import validate_fallback_output
 
@@ -1183,13 +1532,9 @@ async def _chat_event_stream(
                         if not is_safe and summary.get("has_critical_failures"):
                             done_payload["answer_unvalidated"] = True
                             done_payload["unvalidated_reason"] = (
-                                "critical engineering assertion failures — numeric parameters stripped"
+                                "critical engineering assertion failures — answer marked unvalidated"
                             )
-                            try:
-                                ans_obj.parameters = {}
-                                done_payload["parameters_stripped"] = True
-                            except Exception:
-                                done_payload["parameters_stripped"] = False
+                            done_payload["parameters_stripped"] = True
                     else:
                         done_payload["assertion_passed"] = False
                         done_payload["answer_unvalidated"] = True
@@ -1204,7 +1549,10 @@ async def _chat_event_stream(
                             "note": "empty parameters — nothing to validate; answer marked unvalidated",
                         }
                 except Exception as val_exc:
-                    logger.debug("validate_fallback_output skipped in chat stream: %s", val_exc)
+                    logger.warning("chat structured assertion layer failed: %s", val_exc.__class__.__name__)
+                    done_payload["assertion_passed"] = False
+                    done_payload["answer_unvalidated"] = True
+                    done_payload["unvalidated_reason"] = "engineering assertion layer failed (fail-closed)"
             except Exception as schema_err:
                 try:
                     from core.metrics import record_validation_failure
@@ -1766,11 +2114,25 @@ async def chat_stream_endpoint(
     from security.prompt_shield import sanitize_prompt_input
 
     sanitized_messages = []
+    client_system_dropped = 0
     for msg in payload.messages:
+        if msg.role == "system":
+            # C2: a client-supplied system message can never reach the model. The
+            # server-owned safety prompt (api.chat_trust.chat_system_prompt) is the
+            # ONLY system message; attempts to replace it are dropped and counted.
+            client_system_dropped += 1
+            continue
         clean_text, _was_sanitized, _patterns = sanitize_prompt_input(
             msg.content, source="api.chat_stream"
         )
         sanitized_messages.append(msg.model_copy(update={"content": clean_text}))
+    if client_system_dropped:
+        logger.info("chat stream dropped %d client system message(s)", client_system_dropped)
+    if not any(m.role == "user" for m in sanitized_messages):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "NO_USER_MESSAGE", "message": "At least one user message is required."},
+        )
     payload = payload.model_copy(update={"messages": sanitized_messages})
 
     # T-20.1: Active Intent Interceptor -> Zero-Guessing Disambiguation or Orchestrator Dispatch
@@ -1827,25 +2189,56 @@ async def chat_stream_endpoint(
             update={"max_tokens": payload.max_tokens, "stop": payload.stop},
         )
 
-    # M4.5 / R-5: Single-point model cascade resolution when model is not explicitly pinned
+    # C7: a retired model id is refused before any upstream call (422).
+    try:
+        from integrations.provider_policy import ProviderPolicyError, assert_model_not_retired
+
+        assert_model_not_retired(cfg.model)
+    except ProviderPolicyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "MODEL_RETIRED", "message": sanitize_error_text(str(exc))},
+        ) from exc
+
+    # C6: safety-critical questions always use the strongest model the resolved
+    # provider actually serves (Arabic + English), regardless of prompt length.
     if not payload.model and payload.messages:
         try:
-            from integrations.model_router import resolve_model
+            from integrations.model_router import select_model_for_provider
             from integrations.provider_policy import provider_models
 
             prompt_content = " ".join(m.content for m in payload.messages if getattr(m, "content", None))
-            selection = resolve_model(prompt_content)
+            selection = select_model_for_provider(prompt_content, provider_models(cfg.id))
             if selection is not None:
-                served_models = provider_models(cfg.id)
-                if selection.model in served_models:
-                    cfg = cfg.model_copy(update={"model": selection.model})
-                    logger.info(
-                        "chat stream resolved model via policy cascade: %s (tier: %s)",
-                        selection.model,
-                        selection.tier,
-                    )
+                cfg = cfg.model_copy(update={"model": selection.model})
+                logger.info(
+                    "chat stream resolved model via policy cascade: %s (tier: %s, reason: %s)",
+                    selection.model,
+                    selection.tier,
+                    selection.reason,
+                )
         except Exception as exc:
-            logger.debug("resolve_model skipped in chat stream: %s", exc)
+            logger.debug("select_model_for_provider skipped in chat stream: %s", exc)
+
+    # H4: prune BEFORE the stream starts so an oversized last message is a clear
+    # 422 instead of a silently dropped question inside an already-open SSE stream.
+    from api.feature_flags import is_strict_feature_enabled as _strict_flag
+
+    pruned_messages = list(payload.messages)
+    if _strict_flag("chat_history_prune"):
+        from api.token_budget import budget_manager
+
+        try:
+            pruned_messages = budget_manager.prune_history(
+                [{"role": m.role, "content": m.content} for m in payload.messages],
+                max_tokens=8000,
+                keep_system=False,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "MESSAGE_TOO_LONG", "message": sanitize_error_text(str(exc))},
+            ) from exc
     safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(payload.session_id or ""))[:32]
     safe_uid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(user.user_id or ""))[:32]
     is_byok = bool(user_api_key and cfg.api_key == user_api_key)
@@ -1859,14 +2252,21 @@ async def chat_stream_endpoint(
         safe_uid,
         is_byok,
     )
+    tool_system_data = payload.system_data
+    if tool_system_data is None and payload.project_id:
+        _resolved_pid, tool_system_data = await _resolve_project_system_data(
+            payload.project_id, n3_ctx.tenant_id, prompt=last_user_msg
+        )
     return StreamingResponse(
         _with_sse_heartbeat(
             _chat_event_stream(
                 payload.session_id,
-                payload.messages,
+                pruned_messages,
                 cfg,
                 fallback_configs=fallback_configs,
                 tenant_id=getattr(user, "tenant_id", "") or "",
+                context=n3_ctx,
+                system_data=tool_system_data,
             )
         ),
         media_type="text/event-stream",
