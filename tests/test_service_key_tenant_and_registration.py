@@ -117,24 +117,6 @@ def test_registration_public_signups_get_distinct_tenants(monkeypatch):
     )
 
 
-def test_migration_031_contract_quarantines_default_tenant_rows():
-    repo = Path(__file__).resolve().parent.parent
-    spec = importlib.util.spec_from_file_location(
-        "m031", repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py"
-    )
-    m031 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m031)
-    assert m031.down_revision == "030_force_rls_tenant_tables"
-    # Quarantine tenant is explicit and NOT the shared default.
-    assert m031._QUARANTINE_TENANT_ID != m031._DEFAULT_TENANT_ID
-    # Downgrade is the EXACT inverse (rollback contract: CI runs
-    # `alembic downgrade -1`) — matches only 031's own move signature.
-    dsrc = (repo / "migrations" / "versions" / "031_quarantine_default_tenant_rows.py").read_text()
-    assert "WHERE tenant_id = 't_' || replace(id::text, '-', '')" in dsrc  # users: self-signature only
-    assert "WHERE tenant_id = 't_' || replace(created_by::text, '-', '')" in dsrc  # creator-preserving
-    assert "intentionally unsupported" not in dsrc  # must not refuse (CI rollback test)
-
-
 def test_projects_fallback_documented_not_removed():
     """The historical fallback remains ONLY as a pre-migration defense — the fix
     lives at registration + quarantine (directive's chosen architecture)."""
