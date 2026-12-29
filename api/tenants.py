@@ -16,6 +16,7 @@ This is the foundation for multi-tenant isolation:
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -192,3 +193,29 @@ async def get_tenant(
             detail=f"Tenant not found: {tenant_id}",
         )
     return TenantResponse.model_validate(tenant)
+
+
+async def ensure_personal_tenant(session: AsyncSession, tenant_id: str, label: str) -> Tenant:
+    """Make sure a tenant row exists for ``tenant_id`` (idempotent, same transaction).
+
+    Incident 2026-12-29: public signups started assigning a dedicated per-user
+    tenant id (P1-J) without creating the matching ``tenants`` row. PostgreSQL
+    enforces ``users.tenant_id → tenants.id`` and every registration failed with
+    a 500 ("Default tenant not initialized"). SQLite (the test database) does not
+    enforce foreign keys, which is why CI stayed green.
+    """
+    existing = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    suffix = re.sub(r"[^a-z0-9]", "", tenant_id.lower())[-16:] or uuid.uuid4().hex[:16]
+    tenant = Tenant(
+        id=tenant_id,
+        name=f"{label} ({suffix})"[:255],
+        slug=f"personal-{suffix}"[:64],
+        plan="free",
+        max_projects=10,
+        max_users=1,
+    )
+    session.add(tenant)
+    await session.flush()
+    return tenant

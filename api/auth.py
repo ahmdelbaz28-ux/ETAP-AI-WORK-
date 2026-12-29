@@ -1825,6 +1825,13 @@ async def register(
         if _public_role not in ("engineer", "viewer"):
             _public_role = "viewer"  # fail closed on unexpected values
         assigned_role = _public_role
+        # The per-user tenant needs its own row: PostgreSQL enforces
+        # users.tenant_id -> tenants.id (incident 2026-12-29, registration 500).
+        from api.tenants import (
+            ensure_personal_tenant,  # noqa: PLC0415 — avoids a circular import at module load
+        )
+
+        await ensure_personal_tenant(db, assigned_tenant_id, f"{body.username}'s workspace")
 
     # Determine initial account_status based on REGISTRATION_REQUIRES_APPROVAL
     reg_requires_approval = (
