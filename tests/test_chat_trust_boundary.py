@@ -584,3 +584,11 @@ def test_numeric_release_event_exposes_the_binding_of_each_tool_sourced_number(c
     assert (b1["value"], b1["unit"], b1["quantity"]) == (8.3, "cal/cm^2", "incident_energy")
     assert (b2["value"], b2["unit"]) == (34.7, "J/cm^2")
     assert b1["source"].startswith("tool:")
+
+
+def test_identifiers_are_not_quantities_and_are_not_held():
+    f, emitted = _hold("Relay 2 protects Zone 1; Bus 3 and Feeder 4; see Rule 5 and المرحلة ٢; PPE Category 2 applies.")
+    assert "Relay 2" in emitted and "Zone 1" in emitted and "Bus 3" in emitted and "Feeder 4" in emitted
+    assert "Rule 5" in emitted and "المرحلة ٢" in emitted
+    assert "2" not in _plain(emitted.split("PPE Category")[1])  # the PPE category IS a result and stays held
+    assert len(f.segments) == 1 and f.segments[0].text == "2"

@@ -241,9 +241,13 @@ HELD_NUMBER_RE = re.compile(
 _BARE_INT_RE = re.compile(
     rf"(?<![\w.,{_AR_LETTER}\-^])(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
 )
+#: Words that make a following number an IDENTIFIER (standard / clause / table / element
+#: name), never a quantity. "PPE Category" is deliberately absent: its number is a result.
 _DESIGNATION_BEFORE_RE = re.compile(
     r"(?:IEEE|IEC|NFPA|ANSI|ISO|\bEN\b|UL|CSA|NEMA|API|\bAS\b|\bBS\b|NEC|NESC|JIC|CLAUSE|SECTION|§|PART|CHAPTER|"
-    r"TABLE|FIGURE|EQ\.?|EQUATION|STEP|PAGE|p\.|\bCH\.?|No\.)\s*[:#]?\s*$",
+    r"TABLE|FIGURE|FIG\.|EQ\.?|EQUATION|STEP|PAGE|p\.|\bCH\.?|No\.|RULE|NOTE|ITEM|LEVEL|CLASS|ZONE|GROUP|PHASE|"
+    r"LOOP|STAGE|POINT|CASE|EXAMPLE|REF\.?|REFERENCE|ISLAND|AREA|\bBUS\b|\bFEEDER\b|\bRELAY\b|\bNODE\b|"
+    r"البند|القاعده|المرحله|الخطوه|الجدول|الشكل|الماده|الباب|الفصل|المرحلة|الخطوة|القاعدة|المادة)\s*[:#]?\s*$",
     re.IGNORECASE,
 )
 _LIST_MARKER_RE = re.compile(rf"(?P<marker>[{_DIGITS}]+[.)])[ \t]")
