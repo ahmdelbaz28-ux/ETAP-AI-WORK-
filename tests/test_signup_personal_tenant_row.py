@@ -7,6 +7,7 @@ every registration failed with HTTP 500 in production while SQLite stayed green.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 
@@ -78,3 +79,46 @@ def test_ensure_personal_tenant_is_idempotent():
 
     first_id, second_id = asyncio.run(_run())
     assert first_id == second_id
+
+
+def test_ensure_personal_tenant_builds_slug_name_and_limits():
+    """The row is derived from the tenant id: 16-char alphanumeric suffix, bounded name/slug."""
+    import asyncio
+
+    from api.database import async_session
+    from api.tenants import Tenant, ensure_personal_tenant
+
+    async def _run():
+        async with async_session() as db:
+            created = await ensure_personal_tenant(db, "t_ABCDEF-0123456789-xyz", "Jane's workspace")
+            await db.commit()
+            fetched = await db.get(Tenant, "t_ABCDEF-0123456789-xyz")
+            return created, fetched
+
+    created, fetched = asyncio.run(_run())
+    assert fetched is not None and fetched.id == created.id
+    suffix = re.sub(r"[^a-z0-9]", "", "t_ABCDEF-0123456789-xyz".lower())[-16:]
+    assert fetched.slug == f"personal-{suffix}"
+    assert fetched.name == f"Jane's workspace ({suffix})"
+    assert fetched.plan == "free" and fetched.max_projects == 10 and fetched.max_users == 1
+
+
+def test_ensure_personal_tenant_falls_back_to_a_random_suffix_and_truncates():
+    """A tenant id without alphanumerics still yields a unique slug; long labels are bounded."""
+    import asyncio
+
+    from api.database import async_session
+    from api.tenants import ensure_personal_tenant
+
+    async def _run():
+        async with async_session() as db:
+            a = await ensure_personal_tenant(db, "----", "A" * 300)
+            b = await ensure_personal_tenant(db, "@@@@", "B" * 300)
+            await db.commit()
+            return a, b
+
+    a, b = asyncio.run(_run())
+    assert a.slug.startswith("personal-") and len(a.slug) <= 64
+    assert b.slug.startswith("personal-") and len(b.slug) <= 64
+    assert a.slug != b.slug  # two unrelated ids never share a slug
+    assert len(a.name) <= 255 and len(b.name) <= 255
