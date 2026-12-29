@@ -35,6 +35,7 @@ import os
 from typing import Any
 
 from integrations import _vision_base
+from integrations.llm_request_params import gemini_generation_config
 
 logger = logging.getLogger(__name__)
 
@@ -110,9 +111,11 @@ class GeminiVisionClient:
                     self.model_name,
                     system_instruction=SYSTEM_PROMPT,
                     generation_config={
-                        "temperature": 0.1,  # low temperature for deterministic UI analysis
-                        "top_p": 0.4,
-                        "max_output_tokens": 2048,
+                        # C3/C4: params follow the per-model capability layer (snake_case for the SDK).
+                        **{
+                            ("max_output_tokens" if k == "maxOutputTokens" else k): v
+                            for k, v in gemini_generation_config(self.model_name, max_tokens=2048, temperature=0.1).items()
+                        },
                         "response_mime_type": "application/json",
                     },
                 )

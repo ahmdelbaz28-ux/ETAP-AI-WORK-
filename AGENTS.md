@@ -56,7 +56,7 @@ Remote prompt overrides (Langfuse) apply only in the async loading path;
 
 Each prompt YAML follows this schema:
 ```yaml
-model: gpt-4o
+model: gpt-5.5
 temperature: 0.2
 messages:
   - role: system

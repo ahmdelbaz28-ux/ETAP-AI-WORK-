@@ -37,13 +37,24 @@ DEFAULT_USER_TEMPLATE = "{{input}}"
 
 
 @dataclass
+def _policy_default_model() -> str:
+    """OpenAI's policy default — the single source of truth for prompt metadata (C7)."""
+    try:
+        from integrations.provider_policy import provider_defaults
+
+        return provider_defaults().get("openai", {}).get("default_model") or ""
+    except Exception:  # noqa: BLE001 — metadata only; never block prompt loading
+        return ""
+
+
 class PromptTemplate:
     """Represents a resolved, versioned prompt template."""
 
     name: str
     system_prompt: str
     user_template: str = DEFAULT_USER_TEMPLATE
-    model: str = "gpt-4o"
+    # Metadata default derived from the single provider policy (never a retired id).
+    model: str = field(default_factory=_policy_default_model)
     temperature: float = 0.2
     version: str = "1.0.0"
     source: str = "default"  # "cloud_langfuse", "cloud_langwatch", "local_yaml", "default"
@@ -201,7 +212,7 @@ class PromptRegistry:
                             name=prompt_name,
                             system_prompt=sys_msg or data.get("prompt", ""),
                             user_template=user_msg or DEFAULT_USER_TEMPLATE,
-                            model=data.get("model", "gpt-4o"),
+                            model=data.get("model", _policy_default_model()),
                             temperature=float(data.get("temperature", 0.2)),
                             version="local_yaml",
                             source="local_yaml",

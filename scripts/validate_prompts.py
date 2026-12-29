@@ -14,6 +14,7 @@ Options:
     --strict  Fail on warnings (not just errors)
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -31,18 +32,20 @@ REQUIRED_MESSAGE_FIELDS = ["role", "content"]
 # Valid roles
 VALID_ROLES = {"system", "user", "assistant"}
 
-# Valid model names
-VALID_MODELS = {
-    "gpt-4o",
-    "gpt-4o-mini",
-    "gpt-4-turbo",
-    "gpt-4",
-    "gpt-3.5-turbo",
-    "claude-3-opus",
-    "claude-3-sonnet",
-    "claude-3-haiku",
-    "nvidia/llama-3.1-nemotron-70b-instruct",
-}
+# Valid model names — derived from the single provider policy (C7: never a
+# hand-maintained list, which is how retired ids like gpt-4o lingered here).
+def _policy_models() -> set[str]:
+    try:
+        policy = json.loads((ROOT / "config" / "llm-provider-policy.json").read_text(encoding="utf-8"))
+        retired = {m["id"] for m in policy.get("retired_models", {}).get("models", [])}
+        names = {str(m) for prov in policy.get("providers", []) for m in prov.get("models", [])}
+        names |= {str(p.get("default_model")) for p in policy.get("providers", [])}
+        return {n for n in names if n and n not in retired}
+    except Exception:  # noqa: BLE001 — validator must still run without the policy
+        return set()
+
+
+VALID_MODELS = _policy_models()
 
 # Standards that should be referenced in engineering prompts
 ENGINEERING_STANDARDS = {

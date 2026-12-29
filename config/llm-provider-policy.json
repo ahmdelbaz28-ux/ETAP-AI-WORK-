@@ -327,10 +327,8 @@
       "surfaces": [
         "byok"
       ],
-      "default_model": "deepseek-chat",
+      "default_model": "deepseek-v4.1-flash",
       "models": [
-        "deepseek-chat",
-        "deepseek-reasoner",
         "deepseek-coder",
         "deepseek-v4.1-flash"
       ],
@@ -920,17 +918,20 @@
       "gpt-5.4-mini",
       "claude-haiku-5-5",
       "gemini-3.8-flash",
-      "gpt-5.4-nano"
+      "gpt-5.4-nano",
+      "nvidia/nemotron-3.5-lightning-30b-a3b"
     ],
     "tier_2_standard": [
       "gpt-5.5",
       "claude-sonnet-5-5",
-      "gemini-3.1-pro-preview"
+      "gemini-3.1-pro-preview",
+      "nvidia/nemotron-3-super-120b-a12b"
     ],
     "tier_3_reasoning": [
       "gpt-5.5-pro",
       "claude-opus-5-5",
-      "claude-fable-5-1"
+      "claude-fable-5-1",
+      "nvidia/nemotron-3-ultra-550b-a55b"
     ]
   },
   "cascade": {
@@ -941,5 +942,122 @@
       "tier_2_standard": "tier_3_reasoning",
       "tier_3_reasoning": null
     }
+  },
+  "retired_models": {
+    "_doc": "Model ids that no longer accept requests. The policy loader rejects any provider that still lists one as default_model or in models[] (fail-closed), and the chat endpoint rejects an explicit request for one with 422 MODEL_RETIRED. Verify each entry against the provider's official deprecation notice before editing.",
+    "models": [
+      {
+        "id": "gpt-4o",
+        "retired_on": "2027-01-14",
+        "provider": "openai",
+        "source": "https://developers.openai.com/api/docs/deprecations",
+        "verified_on": "2026-12-29"
+      },
+      {
+        "id": "gpt-4o-mini",
+        "retired_on": "2027-01-14",
+        "provider": "openai",
+        "source": "https://developers.openai.com/api/docs/deprecations",
+        "verified_on": "2026-12-29"
+      },
+      {
+        "id": "gpt-4.1",
+        "retired_on": "2027-01-14",
+        "provider": "openai",
+        "source": "https://developers.openai.com/api/docs/deprecations",
+        "verified_on": "2026-12-29"
+      },
+      {
+        "id": "gpt-4.1-mini",
+        "retired_on": "2027-01-14",
+        "provider": "openai",
+        "source": "https://developers.openai.com/api/docs/deprecations",
+        "verified_on": "2026-12-29"
+      },
+      {
+        "id": "deepseek-chat",
+        "retired_on": "2026-07-24",
+        "provider": "deepseek",
+        "source": "https://api-docs.deepseek.com/updates",
+        "verified_on": "2026-12-29"
+      },
+      {
+        "id": "deepseek-reasoner",
+        "retired_on": "2026-07-24",
+        "provider": "deepseek",
+        "source": "https://api-docs.deepseek.com/updates",
+        "verified_on": "2026-12-29"
+      }
+    ]
+  },
+  "model_capabilities": {
+    "_doc": "Per-model request-parameter capabilities (C3/C4). Rules are evaluated in order; the first rule whose `match` glob (case-insensitive, matched against the model id with any provider prefix stripped) fits AND whose `api_type` equals the provider's wire type wins. `supports_*: false` means the parameter is OMITTED (never sent). Unverified model families default to omission because an omitted optional parameter is always safe while an unsupported one returns HTTP 400.",
+    "rules": [
+      {
+        "id": "openai-reasoning",
+        "api_type": "openai",
+        "match": [
+          "gpt-5*",
+          "o1*",
+          "o3*",
+          "o4*"
+        ],
+        "max_tokens_field": "max_completion_tokens",
+        "supports_temperature": false,
+        "supports_top_p": false,
+        "reasoning_effort_field": "reasoning_effort",
+        "source": "OpenAI: 'max_tokens' is not supported with this model, use 'max_completion_tokens'; temperature only at its default — https://developers.openai.com/api/docs/deprecations, https://github.com/BerriAI/litellm/issues/13381 (verified 2026-12-29)"
+      },
+      {
+        "id": "openai-default",
+        "api_type": "openai",
+        "match": [
+          "*"
+        ],
+        "max_tokens_field": "max_tokens",
+        "supports_temperature": true,
+        "supports_top_p": true,
+        "reasoning_effort_field": null,
+        "source": "OpenAI-compatible chat completions (default wire contract)"
+      },
+      {
+        "id": "anthropic-all",
+        "api_type": "anthropic",
+        "match": [
+          "*"
+        ],
+        "max_tokens_field": "max_tokens",
+        "supports_temperature": false,
+        "supports_top_p": false,
+        "supports_top_k": false,
+        "reasoning_effort_field": null,
+        "source": "Anthropic: 'Omit temperature, top_p, and top_k … Starting with API version 2026-10-21, sending any of them returns a 400 error on every model' — https://platform.claude.com/docs/en/build-with-claude/working-with-messages (verified 2026-12-29)"
+      },
+      {
+        "id": "gemini-flash-verified",
+        "api_type": "gemini",
+        "match": [
+          "gemini-3-flash*",
+          "gemini-3.5-flash*"
+        ],
+        "max_tokens_field": "generationConfig.maxOutputTokens",
+        "supports_temperature": true,
+        "supports_top_p": true,
+        "reasoning_effort_field": null,
+        "source": "Google: 'Temperature: 0.0-2.0 (default 1.0) · topP: 0.0-1.0' — https://docs.cloud.google.com/gemini/platform/models/gemini/3-flash (verified 2026-12-29)"
+      },
+      {
+        "id": "gemini-default",
+        "api_type": "gemini",
+        "match": [
+          "*"
+        ],
+        "max_tokens_field": "generationConfig.maxOutputTokens",
+        "supports_temperature": false,
+        "supports_top_p": false,
+        "reasoning_effort_field": null,
+        "source": "Gemini families whose official parameter table could not be retrieved on 2026-12-29 (gemini-3.8-flash, Pro) — optional sampling parameters omitted conservatively"
+      }
+    ]
   }
 }

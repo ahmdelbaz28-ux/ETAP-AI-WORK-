@@ -40,7 +40,7 @@ PROMPTS_DIR = ROOT / "prompts"
 PUBLIC_KEY = os.environ.get("LANGFUSE_PUBLIC_KEY", "")
 SECRET_KEY = os.environ.get("LANGFUSE_SECRET_KEY", "")
 BASE_URL = os.environ.get("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
-DEFAULT_MODEL = os.environ.get("LANGFUSE_DEFAULT_MODEL", "gpt-4o")
+DEFAULT_MODEL = os.environ.get("LANGFUSE_DEFAULT_MODEL", "gpt-5.5")
 
 if not PUBLIC_KEY or not SECRET_KEY:
     print("ERROR: LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY must be set")

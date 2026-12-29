@@ -202,7 +202,7 @@ SUPABASE_PAT={c.get("supabase_pat", "")}
 LANGFUSE_PUBLIC_KEY={c.get("langfuse_public", "")}
 LANGFUSE_SECRET_KEY={c.get("langfuse_secret", "")}
 LANGFUSE_BASE_URL=https://cloud.langfuse.com
-LANGFUSE_DEFAULT_MODEL=gpt-4o
+LANGFUSE_DEFAULT_MODEL=gpt-5.5
 LANGFUSE_OVERRIDE_MODE=false
 LANGFUSE_TIMEOUT=5.0
 LANGFUSE_MAX_CAPTURE_CHARS=4096
@@ -241,12 +241,12 @@ ANTHROPIC_MAX_RETRIES=3
 # Render API (https://render.com)
 RENDER_API_KEY={c.get("render", "")}
 RENDER_BASE_URL=https://api.render.com/v1
-RENDER_MODEL=gpt-4o-mini
+RENDER_MODEL=gpt-5.4-mini
 
 # ZenMux (https://zenmux.ai)
 ZENMUX_API_KEY={c.get("zenmux", "")}
 ZENMUX_BASE_URL=https://api.zenmux.ai/v1
-ZENMUX_MODEL=gpt-4o-mini
+ZENMUX_MODEL=openai/gpt-5.4-mini
 
 # NVIDIA NIM (https://build.nvidia.com)
 # Note: NVIDIA supports many models including minimaxai/minimax-m3,@cf/meta/llama-3.3-70b-instruct-fp8-fast (multimodal)
@@ -262,12 +262,12 @@ FIREWORKS_MODEL=accounts/fireworks/models/kimi-k2p7-code
 # GitHub Models (https://github.com/marketplace/models)
 GITHUB_MODELS_API_KEY={c.get("github_models", "")}
 GITHUB_MODELS_BASE_URL=https://models.inference.ai.azure.com/v1
-GITHUB_MODELS_MODEL=gpt-4o
+GITHUB_MODELS_MODEL=gpt-5.4-mini
 
 # OpenModel (https://openmodel.ai)
 OPENMODEL_API_KEY={c.get("openmodel", "")}
 OPENMODEL_BASE_URL=https://api.openmodel.ai/v1
-OPENMODEL_MODEL=gpt-4o
+OPENMODEL_MODEL=gpt-5.5
 
 # Modal (https://modal.com)
 MODAL_API_KEY={c.get("modal", "")}
@@ -293,7 +293,7 @@ CLOUDFLARE_MODEL=@cf/moonshotai/kimi-k2.6
 LLM_MAX_INPUT_CHARS=50000
 LLM_ALLOW_UNKNOWN_MODELS=false
 LLM_REQUIRE_AGENT_TAG=true
-LLM_APPROVED_MODELS=gpt-4o,gpt-4o-mini,gpt-4-turbo,gpt-4.1,gpt-4.1-mini,claude-3-5-sonnet-20241022,claude-3-5-haiku-20241022,claude-3-opus-20240229,gemini-2.0-flash-exp,gemini-1.5-pro,meta/llama-3.1-8b-instruct,abacusai/dracarys-llama-3.1-70b-instruct,accounts/fireworks/models/kimi-k2p7-code,zai-org/GLM-5.1-FP8,mimo-v2.5,@cf/moonshotai/kimi-k2.6,minimaxai/minimax-m3,@cf/meta/llama-3.3-70b-instruct-fp8-fast
+LLM_APPROVED_MODELS=gpt-4-turbo,claude-3-5-sonnet-20241022,claude-3-5-haiku-20241022,claude-3-opus-20240229,gemini-2.0-flash-exp,gemini-1.5-pro,meta/llama-3.1-8b-instruct,abacusai/dracarys-llama-3.1-70b-instruct,accounts/fireworks/models/kimi-k2p7-code,zai-org/GLM-5.1-FP8,mimo-v2.5,@cf/moonshotai/kimi-k2.6,minimaxai/minimax-m3,@cf/meta/llama-3.3-70b-instruct-fp8-fast
 
 # =============================================================================
 # ALL 14 ENGINEERING MODULES — FULLY ACTIVE (no beta, no demo)
