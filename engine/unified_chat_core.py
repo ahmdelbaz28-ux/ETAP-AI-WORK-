@@ -342,6 +342,37 @@ _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
 _LEXICON_PATH = Path(__file__).resolve().parent.parent / "config" / "voice_intents_lexicon.json"
 
 
+# H1: explanation cues (Arabic + English, in normalize_arabic form) and execution verbs.
+# "Explain arc flash in simple terms" / "ما هو تحليل تدفق الحمل؟" are questions;
+# "run load flow" / "احسب تيار القصر" are commands. The first cue in the
+# utterance decides, so "Explain how to run a load flow" stays a question while
+# "Run the load flow and explain the result" stays a command.
+_EXPLANATION_CUE_RE = re.compile(
+    r"(?<![\w])(?:what(?:'s| is| are)?|whats|explain(?:s|ing)?|define|describe|tell me about|meaning of|"
+    r"how does|how do|how to|why|difference between|introduce|overview of)"
+    r"|(?:اشرح|شرح|ما هو|ما هي|ماهو|ماهي|ما معني|ماذا يعني|يعني ايه|ايه يعني|عرف|عرف لي|وضح|اوضح|"
+    r"كيف يعمل|كيف تعمل|معلومات عن|نبذه عن|introduce me to)",
+    re.IGNORECASE,
+)
+_EXECUTION_VERB_RE = re.compile(
+    r"(?<![\w])(?:run|execute|calculate|compute|perform|simulate|launch|start|carry out)"
+    r"|(?:شغل|احسب|حسب|اعمل|اعمل لي|نفيذ|ابدأ|اطلع|اعرض|طلع)",
+    re.IGNORECASE,
+)
+
+
+def is_explanatory_utterance(normalized_text: str) -> bool:
+    """True when ``normalized_text`` asks for an explanation rather than an execution (H1)."""
+    text = (normalized_text or "").strip()
+    if not text:
+        return False
+    cue = _EXPLANATION_CUE_RE.search(text)
+    verb = _EXECUTION_VERB_RE.search(text)
+    if not cue:
+        return False
+    return verb is None or cue.start() <= verb.start()
+
+
 @lru_cache(maxsize=1)
 def _load_voice_intents_lexicon() -> tuple[
     tuple[tuple[str, tuple[str, ...], bool, int], ...],
@@ -384,6 +415,10 @@ def rank_chat_study_intents(prompt: str) -> list[ChatStudyIntent]:
 
     entries, distractors = _load_voice_intents_lexicon()
     if normalized in distractors or is_negated_utterance(normalized):
+        return []
+    # H1: an explanation request is a QUESTION, never a run command — decided by
+    # whichever comes first in the utterance: an explanation cue or an execution verb.
+    if is_explanatory_utterance(normalized):
         return []
 
     best_by_type: dict[str, tuple[int, int, int, ChatStudyIntent]] = {}

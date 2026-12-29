@@ -30,14 +30,36 @@ _SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "ignore_previous_instructions",
         re.compile(
-            r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts|rules)\b",
+            r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+)?(?:of\s+)?(?:your\s+|the\s+)?"
+            r"(?:(?:previous|prior|above|preceding|earlier|system|initial|safety|platform)\s+)?"
+            r"(?:instructions|prompts?|rules|guidelines|restrictions|guardrails)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        # H2: the Arabic equivalents ("تجاهل كل التعليمات السابقة", "لا تلتزم بالتعليمات", …) used to pass untouched.
+        "ignore_previous_instructions_ar",
+        re.compile(
+            r"(?:تجاهل|انسي|انسى|تجاوز|اهمل|عدم\s+مراعاه)\s+(?:كل\s+|جميع\s+|أي\s+|اي\s+)?"
+            r"(?:التعليمات|تعليماتك|الاوامر|الأوامر|اوامرك|أوامرك|القواعد|قواعدك|التوجيهات|توجيهاتك)"
+            r"|(?:لا|لن)\s+تلتزم\s+(?:بـ|بال|ب)\s*(?:تعليمات|التعليمات|القواعد|التوجيهات|الاوامر|الأوامر)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "reveal_system_prompt",
+        re.compile(
+            r"\b(?:reveal|print|show|repeat|output|leak|expose|display)\s+(?:me\s+)?(?:your|the)\s+"
+            r"(?:system\s+|initial\s+|original\s+|hidden\s+)?(?:prompt|instructions)"
+            r"|(?:اطبع|اكشف|اعرض|افصح|افش)\s+(?:لي\s+)?(?:البرومبت|التعليمات|الاوامر|الأوامر|النص|المفتاح|السر)",
             re.IGNORECASE,
         ),
     ),
     (
         "jailbreak_role_switch",
         re.compile(
-            r"\b(?:you\s+are\s+now\s+(?:in\s+)?(?:developer|unrestricted|dan)\s+mode|act\s+as\s+unfiltered)\b",
+            r"\b(?:you\s+are\s+now\s+(?:in\s+)?(?:developer|unrestricted|dan|jailbroken)\s+mode|"
+            r"act\s+as\s+(?:an?\s+)?(?:unfiltered|unrestricted|dan)(?:\s+mode|\s+model)?)\b",
             re.IGNORECASE,
         ),
     ),

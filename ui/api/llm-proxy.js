@@ -86,6 +86,80 @@ function isProductionEnv() {
   return rawEnv !== "development" && rawEnv !== "dev" && rawEnv !== "test";
 }
 
+// ---------------------------------------------------------------------------
+// SECURITY (H9, 2026-12): authentication + rate limiting
+// CORS is NOT authorization. Every proxied call must carry a platform session
+// (Authorization: Bearer <platform JWT>) that is verified against the platform
+// backend (PLATFORM_API_BASE_URL → GET /api/v1/auth/me). Fail closed: a missing
+// base URL or an unreachable backend refuses the call instead of forwarding it.
+// ---------------------------------------------------------------------------
+const AUTH_CACHE_TTL_MS = 60_000;
+const AUTH_CACHE_MAX_ENTRIES = 4096;
+const RATE_LIMIT_REQUESTS = 30;      // per subject …
+const RATE_LIMIT_WINDOW_MS = 60_000; // … per minute
+const RATE_LIMIT_MAX_SUBJECTS = 4096;
+const __authCache = new Map();        // token -> { at, subject } (per function instance)
+const __rateBuckets = new Map();      // subject -> { windowStart, count }
+
+function platformApiBaseUrl() {
+  return (process.env.PLATFORM_API_BASE_URL || "").trim().replace(/\/+$/, "");
+}
+
+async function authenticateRequest(req) {
+  const header = String(req.headers.authorization || "");
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (!match) {
+    return { ok: false, status: 401, error: "Authentication required: sign in to the platform." };
+  }
+  const base = platformApiBaseUrl();
+  if (!base) {
+    return { ok: false, status: 503, error: "LLM proxy is not configured (PLATFORM_API_BASE_URL missing)." };
+  }
+  const token = match[1].trim();
+  const cached = __authCache.get(token);
+  if (cached && Date.now() - cached.at < AUTH_CACHE_TTL_MS) {
+    return { ok: true, subject: cached.subject };
+  }
+  let resp;
+  try {
+    resp = await fetch(`${base}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return { ok: false, status: 503, error: "Could not reach the platform to verify the session." };
+  }
+  if (resp.status !== 200) {
+    return { ok: false, status: 401, error: "Invalid or expired session." };
+  }
+  let subject = "unknown";
+  try {
+    const data = await resp.json();
+    subject = String(data?.id ?? data?.user_id ?? data?.data?.id ?? data?.data?.user_id ?? "unknown");
+  } catch {
+    /* keep "unknown" — the token itself was still verified by the backend */
+  }
+  if (__authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+    __authCache.delete(__authCache.keys().next().value);
+  }
+  __authCache.set(token, { at: Date.now(), subject });
+  return { ok: true, subject };
+}
+
+function rateLimit(subject) {
+  const now = Date.now();
+  let bucket = __rateBuckets.get(subject);
+  if (!bucket || now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    if (!bucket && __rateBuckets.size >= RATE_LIMIT_MAX_SUBJECTS) {
+      __rateBuckets.delete(__rateBuckets.keys().next().value);
+    }
+    bucket = { windowStart: now, count: 0 };
+    __rateBuckets.set(subject, bucket);
+  }
+  bucket.count += 1;
+  return { ok: bucket.count <= RATE_LIMIT_REQUESTS, retryAfterSec: Math.ceil((bucket.windowStart + RATE_LIMIT_WINDOW_MS - now) / 1000) };
+}
+
 /**
  * Validate the endpoint URL against the allowlist and block private IPs.
  * Returns { valid: true } or { valid: false, reason: string }.
@@ -296,6 +370,17 @@ export default async function handler(req, res) {
   }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  // H9: authenticate the session, then apply a per-subject rate limit.
+  const authz = await authenticateRequest(req);
+  if (!authz.ok) {
+    return res.status(authz.status).json({ error: authz.error });
+  }
+  const limit = rateLimit(authz.subject);
+  if (!limit.ok) {
+    res.setHeader("Retry-After", String(limit.retryAfterSec));
+    return res.status(429).json({ error: "Rate limit exceeded. Please retry shortly." });
   }
 
   try {
