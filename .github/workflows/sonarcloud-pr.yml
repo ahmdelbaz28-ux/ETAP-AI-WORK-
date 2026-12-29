@@ -192,6 +192,13 @@ jobs:
             tests/test_a05_engineering_assertions_metric.py \
             tests/test_auth_api.py \
             tests/test_remediation_coverage_gaps.py \
+            tests/test_chat_trust_boundary.py \
+            tests/test_chat_retrieval_h6.py \
+            tests/test_model_capability_layer.py \
+            tests/test_model_routing_c6.py \
+            tests/test_ai_layer_h1_h2_h4.py \
+            tests/test_llm_proxy_auth_h9.py \
+            tests/evals/test_ai_layer_evals.py \
             tests/test_etap_rest_draw.py \
             tests/test_smithery_mcp_improved.py \
             tests/test_engineering_service.py \

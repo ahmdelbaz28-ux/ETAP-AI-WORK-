@@ -285,7 +285,7 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
     "chat_system_prompt": {
         "enabled": False,
         "status": "beta",
-        "description": "Inject canonical etap_engineer_agent system prompt and engineering temperature/token limits",
+        "description": "LEGACY (no effect since the AI-layer remediation): the canonical etap_engineer_agent system prompt + CHAT_SAFETY_RULES are ALWAYS injected by the server (api/chat_trust.py); token/sampling parameters follow the per-model capability layer",
         "rollout_percentage": 0,
     },
     "chat_history_prune": {
