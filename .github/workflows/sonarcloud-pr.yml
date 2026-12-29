@@ -184,6 +184,7 @@ jobs:
             tests/test_chat_stream.py \
             tests/test_distributed_counters_p1k.py \
             tests/test_service_key_tenant_and_registration.py \
+            tests/test_signup_personal_tenant_row.py \
             tests/test_study_persistence_identity.py \
             tests/test_guide_wiring_22.py \
             tests/test_etap_expert_skill.py \
