@@ -113,7 +113,7 @@ jobs:
       - name: Run Engineering Service Vitest coverage (src/)
         if: steps.verify-token.outputs.ci_mode == 'true'
         run: |
-          pnpm exec vitest run tests/index.test.ts tests/bundle-size-negative.test.ts tests/secure-execution.test.ts tests/test-token-cache-tracking.test.ts tests/unit/routes/agents.test.ts tests/unit/core-providers-policy.test.ts --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
+          pnpm exec vitest run tests/index.test.ts tests/bundle-size-negative.test.ts tests/secure-execution.test.ts tests/test-token-cache-tracking.test.ts tests/unit/routes/agents.test.ts tests/unit/core-providers-policy.test.ts tests/unit/core-model-capabilities.test.ts --coverage --coverage.reporter=lcov --coverage.reporter=text-summary
 
       - name: Set up Python
         if: steps.verify-token.outputs.ci_mode == 'true'
@@ -193,6 +193,18 @@ jobs:
             tests/test_a05_engineering_assertions_metric.py \
             tests/test_auth_api.py \
             tests/test_remediation_coverage_gaps.py \
+            tests/test_chat_trust_boundary.py \
+            tests/test_ai_layer_units.py \
+            tests/test_chat_trust_units.py \
+            tests/test_chat_trust_review3.py \
+            tests/scenarios/test_generative_design_scenario.py \
+            tests/test_arc_flash_simplified_block.py \
+            tests/test_chat_retrieval_h6.py \
+            tests/test_model_capability_layer.py \
+            tests/test_model_routing_c6.py \
+            tests/test_ai_layer_h1_h2_h4.py \
+            tests/test_llm_proxy_auth_h9.py \
+            tests/evals/test_ai_layer_evals.py \
             tests/test_etap_rest_draw.py \
             tests/test_smithery_mcp_improved.py \
             tests/test_engineering_service.py \

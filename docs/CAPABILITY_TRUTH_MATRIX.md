@@ -9,9 +9,9 @@
 |--------|-------|
 | Total Registered Capabilities | 33 |
 | Production (Always-On / Unflagged) | 12 |
-| Production (Feature-Flag Controlled) | 10 |
+| Production (Feature-Flag Controlled) | 9 |
 | Pilot / Experimental | 9 |
-| Disabled | 0 |
+| Disabled | 1 |
 | Internal Only | 2 |
 | Hard-Gated Capability Keys (`GATED_CAPABILITY_KEYS`) | 5 |
 | Public `AGENTS` Catalog Entries | 25 |
@@ -22,7 +22,7 @@
 |---------------|-----------|--------------|----------------------|---------------|----------------------|------------------|
 | `ahmed_etap_orchestration` | `pilot` *(hard-gated)* | `ahmed_etap_orchestration` | `False` | `composite` | `False` | `PENDING` |
 | `anomaly` | `internal` | `—` | N/A (always on) | `agent` | `False` | `NONE` |
-| `arc_flash` | `production` | `arc_flash` | `True` | `native` | `True` | `VERIFIED_BENCHMARK` |
+| `arc_flash` | `disabled` | `arc_flash` | `True` | `native` | `False` | `VERIFIED_BENCHMARK` |
 | `AUTOCAD_DRAWING` | `pilot` | `—` | N/A (always on) | `agent` | `False` | `PILOT_CANONICAL` |
 | `battery_storage` | `production` | `battery_storage` | `True` | `agent` | `True` | `VERIFIED_BENCHMARK` |
 | `BIM_REVIT_EXPORT` | `production` | `—` | N/A (always on) | `agent` | `True` | `VERIFIED_CANONICAL` |

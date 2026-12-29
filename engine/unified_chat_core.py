@@ -28,6 +28,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from api.database import Base
 from engine.arabic_text import contains_phrase, is_negated_utterance, normalize_arabic
+from engine.arc_flash_policy import (
+    ARC_FLASH_SIMPLIFIED_BLOCKED,
+    ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+    is_arc_flash,
+)
 
 logger = logging.getLogger("engine.unified_chat_core")
 
@@ -38,6 +43,7 @@ class UniversalSessionContext(BaseModel):
     session_id: str = Field(default="default")
     tenant_id: str = Field(default="default_tenant")
     user_id: str = Field(default="anonymous")
+    user_role: Optional[str] = Field(default=None)  # "admin" may read any project of the tenant
     project_id: Optional[str] = None
     active_revision: str = Field(default="Rev-0")
     expected_revision: int = Field(default=0, ge=0)
@@ -225,6 +231,16 @@ async def dispatch_chat_to_orchestrator(
             "active_revision": context.active_revision,
         }
 
+    # Review item 2: the simplified arc flash model is quarantined — the deterministic chat route
+    # reports the block and never reaches the orchestrator (which rejects it as well).
+    if is_arc_flash(study_type):
+        return {
+            "orchestrated": False,
+            "code": ARC_FLASH_SIMPLIFIED_BLOCKED,
+            "reason": ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+            "active_revision": context.active_revision,
+        }
+
     orchestrator = ChiefEngineeringOrchestrator()
     result = await orchestrator.execute_study(
         study_type=study_type,
@@ -342,6 +358,37 @@ _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
 _LEXICON_PATH = Path(__file__).resolve().parent.parent / "config" / "voice_intents_lexicon.json"
 
 
+# H1: explanation cues (Arabic + English, in normalize_arabic form) and execution verbs.
+# "Explain arc flash in simple terms" / "ما هو تحليل تدفق الحمل؟" are questions;
+# "run load flow" / "احسب تيار القصر" are commands. The first cue in the
+# utterance decides, so "Explain how to run a load flow" stays a question while
+# "Run the load flow and explain the result" stays a command.
+_EXPLANATION_CUE_RE = re.compile(
+    r"(?<![\w])(?:what(?:'s| is| are)?|whats|explain(?:s|ing)?|define|describe|tell me about|meaning of|"
+    r"how does|how do|how to|why|difference between|introduce|overview of)"
+    r"|(?:اشرح|شرح|ما هو|ما هي|ماهو|ماهي|ما معني|ماذا يعني|يعني ايه|ايه يعني|عرف|عرف لي|وضح|اوضح|"
+    r"كيف يعمل|كيف تعمل|معلومات عن|نبذه عن|introduce me to)",
+    re.IGNORECASE,
+)
+_EXECUTION_VERB_RE = re.compile(
+    r"(?<![\w])(?:run|execute|calculate|compute|perform|simulate|launch|start|carry out)"
+    r"|(?:شغل|احسب|حسب|اعمل|اعمل لي|نفيذ|ابدأ|اطلع|اعرض|طلع)",
+    re.IGNORECASE,
+)
+
+
+def is_explanatory_utterance(normalized_text: str) -> bool:
+    """True when ``normalized_text`` asks for an explanation rather than an execution (H1)."""
+    text = (normalized_text or "").strip()
+    if not text:
+        return False
+    cue = _EXPLANATION_CUE_RE.search(text)
+    verb = _EXECUTION_VERB_RE.search(text)
+    if not cue:
+        return False
+    return verb is None or cue.start() <= verb.start()
+
+
 @lru_cache(maxsize=1)
 def _load_voice_intents_lexicon() -> tuple[
     tuple[tuple[str, tuple[str, ...], bool, int], ...],
@@ -384,6 +431,10 @@ def rank_chat_study_intents(prompt: str) -> list[ChatStudyIntent]:
 
     entries, distractors = _load_voice_intents_lexicon()
     if normalized in distractors or is_negated_utterance(normalized):
+        return []
+    # H1: an explanation request is a QUESTION, never a run command — decided by
+    # whichever comes first in the utterance: an explanation cue or an execution verb.
+    if is_explanatory_utterance(normalized):
         return []
 
     best_by_type: dict[str, tuple[int, int, int, ChatStudyIntent]] = {}
@@ -490,6 +541,37 @@ def extract_generative_design_params(prompt: str) -> dict[str, Any]:
     return extracted
 
 
+def _format_arc_flash_validation_line(af: dict[str, Any]) -> str:
+    """Arc flash line of the generative-design response: the block, or the (future) certified values."""
+    if af.get("status") == "blocked" or af.get("incident_energy_cal_cm2") is None:
+        return (
+            f"- Arc Flash (IEEE 1584): BLOCKED — {af.get('code') or ARC_FLASH_SIMPLIFIED_BLOCKED} "
+            "(certified model not implemented; no value produced)"
+        )
+    return (
+        f"- Arc Flash (IEEE 1584): {af.get('incident_energy_cal_cm2')} cal/cm², "
+        f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
+    )
+
+
+def _format_cross_agent_checks_line(validations: dict[str, Any]) -> str:
+    """Executed cross-checks are listed; quarantined ones are reported as BLOCKED, never as passed."""
+    executed = [
+        label
+        for key, label in (
+            ("short_circuit", "ShortCircuit"),
+            ("cable_sizing", "CableSizing"),
+            ("protection_coordination", "ProtectionCoordination"),
+        )
+        if (validations.get(key) or {}).get("status") != "blocked"
+    ]
+    blocked = [label for key, label in (("arc_flash", "ArcFlash"),) if (validations.get(key) or {}).get("status") == "blocked"]
+    line = f"- Cross-Agent Checks Passed: {validations.get('overall_valid')} ({', '.join(executed) or 'none'})"
+    if blocked:
+        line += f" — BLOCKED (no value produced): {', '.join(blocked)}"
+    return line
+
+
 def format_generative_design_response(data: dict[str, Any]) -> str:
     """Format DesignAgent synthesis & cross-agent validations in Format A."""
     import json as _json
@@ -524,10 +606,7 @@ def format_generative_design_response(data: dict[str, Any]) -> str:
             f"- Short Circuit (IEC 60909): {sc.get('secondary_bus_fault_ka')} kA on BUS-SEC "
             f"(valid={sc.get('validation_status')})"
         ),
-        (
-            f"- Arc Flash (IEEE 1584 / Lee): {af.get('incident_energy_cal_cm2')} cal/cm², "
-            f"AFB={af.get('arc_flash_boundary_mm')} mm ({af.get('method')})"
-        ),
+        _format_arc_flash_validation_line(af),
         (
             f"- Cable Sizing (IEC 60364): {cs.get('recommended_cross_section_mm2')} mm² Cu/XLPE, "
             f"Vdrop={cs.get('voltage_drop_percent')}%"
@@ -544,10 +623,7 @@ def format_generative_design_response(data: dict[str, Any]) -> str:
         "4. Configure 87T, 87B, and graded 50/51 protection relays and run verification.",
         "",
         "VALIDATION:",
-        (
-            f"- Cross-Agent Checks Passed: {validations.get('overall_valid')} "
-            "(ShortCircuit, ArcFlash, CableSizing, ProtectionCoordination)"
-        ),
+        _format_cross_agent_checks_line(validations),
         "- Engineering Governance: PE review & stamp required prior to physical construction or PPE labeling.",
         "",
         "```json",

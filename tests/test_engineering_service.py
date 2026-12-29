@@ -783,7 +783,11 @@ class TestSupportedStudyTypes:
         assert resp.json()["success"] is True
 
     async def test_arc_flash(self, client):
-        """arc_flash is PILOT-gated (returns 403 unless pilot-entitled, or 200 when entitled)."""
+        """arc_flash is QUARANTINED (review item 2): 403 with the block code for every caller.
+
+        The simplified educational model is DISABLED in the capability registry; no pilot
+        entitlement or feature flag can re-enable it until the certified model exists.
+        """
         resp = await client.post(
             "/api/v1/studies/run",
             json={
@@ -799,12 +803,10 @@ class TestSupportedStudyTypes:
                 },
             },
         )
-        assert resp.status_code in (200, 403)
-        if resp.status_code == 200:
-            assert resp.json()["success"] is True
-        else:
-            detail = str(resp.json().get("detail", ""))
-            assert "PILOT_" in detail or "POLICY_DENIED" in detail
+        assert resp.status_code == 403
+        detail = str(resp.json().get("detail", ""))
+        assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in detail
+        assert "incident_energy" not in resp.text
 
     async def test_protection_coordination(self, client):
         resp = await client.post(

@@ -42,6 +42,19 @@ jobs:
         run: |
           pip install --quiet pyyaml
 
+      # M1: the deterministic AI-layer evals (≥100 cases: reference calculations,
+      # Arabic questions, missing data, injection attempts, fabricated numbers)
+      # are MANDATORY — they need no LLM key and fail the workflow on any miss.
+      - name: Install deterministic eval dependencies
+        run: pip install --quiet -r requirements-ci.txt
+      - name: Run mandatory deterministic AI-layer evals
+        env:
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+        run: |
+          if [ -z "$JWT_SECRET_KEY" ]; then JWT_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))"); fi
+          export JWT_SECRET_KEY
+          pytest -q tests/evals/test_ai_layer_evals.py
+
       - name: Check API key
         id: check-key
         run: |

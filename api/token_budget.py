@@ -173,7 +173,10 @@ class TokenBudgetManager:
     ) -> List[Dict[str, Any]]:
         """Prune messages from oldest to newest while preserving system prompts and recent context.
 
-        Guarantees that the resulting message array's estimated token count <= max_tokens.
+        Guarantees that the resulting message array's estimated token count <= max_tokens
+        — with one exception (H4): the NEWEST conversation message is never dropped.
+        When it alone does not fit, ``ValueError`` is raised so the caller can surface a
+        clear error instead of silently sending a request without the user's question.
         """
         limit = max_tokens or self.max_history_tokens
         if not messages:
@@ -192,13 +195,25 @@ class TokenBudgetManager:
         sys_tokens = sum(estimate_tokens(str(m.get("content", ""))) for m in system_messages)
         remaining_budget = max(0, limit - sys_tokens)
 
+        if not conversation_messages:
+            return system_messages
+
         # Traverse conversation from newest to oldest
         retained: List[Dict[str, Any]] = []
         accumulated_tokens = 0
+        newest_tokens = estimate_tokens(str(conversation_messages[-1].get("content", "")))
+        if newest_tokens > remaining_budget:
+            raise ValueError(
+                f"The latest message needs about {newest_tokens} tokens but only "
+                f"{remaining_budget} are available under the {limit}-token budget. "
+                "Shorten the message or start a new session."
+            )
 
-        for msg in reversed(conversation_messages):
+        for idx, msg in enumerate(reversed(conversation_messages)):
             msg_tokens = estimate_tokens(str(msg.get("content", "")))
-            if accumulated_tokens + msg_tokens <= remaining_budget:
+            is_newest = idx == 0
+            # H4: the newest message is ALWAYS retained (it fits — checked above).
+            if is_newest or accumulated_tokens + msg_tokens <= remaining_budget:
                 retained.append(msg)
                 accumulated_tokens += msg_tokens
             else:

@@ -50,6 +50,7 @@ import os
 from typing import Any
 
 from integrations import _vision_base
+from integrations.llm_request_params import openai_chat_params
 
 logger = logging.getLogger(__name__)
 
@@ -187,8 +188,8 @@ class OpenAIVisionClient:
         payload = {
             "model": self.model,
             "messages": messages,
-            "temperature": 0.1,
-            "max_tokens": 2048,
+            # C3/C4: token-limit + sampling params follow the per-model capability layer.
+            **openai_chat_params(self.model, max_tokens=2048, temperature=0.1),
         }
 
         # Build headers

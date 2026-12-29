@@ -45,6 +45,7 @@ import os
 from typing import Any
 
 from integrations import _vision_base
+from integrations.llm_request_params import anthropic_message_params
 
 logger = logging.getLogger(__name__)
 
@@ -182,8 +183,8 @@ class AnthropicVisionClient:
         # Build request payload (Anthropic format)
         payload = {
             "model": self.model,
-            "max_tokens": 2048,
-            "temperature": 0.1,
+            # C4: Anthropic rejects temperature/top_p/top_k — only max_tokens is sent.
+            **anthropic_message_params(self.model, max_tokens=2048),
             "system": SYSTEM_PROMPT,
             "messages": messages,
         }

@@ -26,6 +26,7 @@ Consumers
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import logging
 import os
@@ -213,7 +214,155 @@ def validate_provider_policy(doc: Any) -> list[str]:
                         f"cascade.escalation target '{dst}' is not a declared tier"
                     )
 
+    problems.extend(_validate_retired_models(doc))
+    problems.extend(_validate_model_capabilities(doc))
+
     return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Retired models (C7) + per-model request capabilities (C3/C4)
+# ─────────────────────────────────────────────────────────────────────────────
+
+KNOWN_CAPABILITY_API_TYPES = frozenset({"openai", "anthropic", "gemini"})
+_CAPABILITY_BOOL_KEYS = ("supports_temperature", "supports_top_p", "supports_top_k")
+_CAPABILITY_MAX_TOKENS_FIELDS = frozenset(
+    {"max_tokens", "max_completion_tokens", "generationConfig.maxOutputTokens"}
+)
+
+
+def _retired_entries(doc: Any) -> list[dict[str, Any]]:
+    block = doc.get("retired_models") if isinstance(doc, dict) else None
+    models = block.get("models") if isinstance(block, dict) else None
+    return [m for m in (models or []) if isinstance(m, dict)]
+
+
+def _validate_retired_models(doc: Any) -> list[str]:
+    """A retired id may not be any provider's default or listed model (fail-closed)."""
+    problems: list[str] = []
+    retired = {str(m.get("id")) for m in _retired_entries(doc) if m.get("id")}
+    for entry in doc.get("providers") or []:
+        if not isinstance(entry, dict):
+            continue
+        pid = entry.get("id")
+        if entry.get("default_model") in retired:
+            problems.append(f"provider '{pid}': default_model '{entry['default_model']}' is retired")
+        listed = [m for m in (entry.get("models") or []) if m in retired]
+        if listed:
+            problems.append(f"provider '{pid}': retired model(s) still listed: {listed}")
+        probe = ((entry.get("probe") or {}).get("chat_probe") or {}) if isinstance(entry.get("probe"), dict) else {}
+        if probe.get("model") in retired:
+            problems.append(f"provider '{pid}': probe.chat_probe.model '{probe['model']}' is retired")
+    return problems
+
+
+def _validate_model_capabilities(doc: Any) -> list[str]:
+    """Structural validation of the capability rules (a broken rule set must not load)."""
+    problems: list[str] = []
+    block = doc.get("model_capabilities")
+    if not isinstance(block, dict) or not isinstance(block.get("rules"), list) or not block["rules"]:
+        return ["'model_capabilities.rules' must be a non-empty list"]
+    seen: set[str] = set()
+    for i, rule in enumerate(block["rules"]):
+        where = f"model_capabilities.rules[{i}]"
+        if not isinstance(rule, dict):
+            problems.append(f"{where} must be an object")
+            continue
+        rid = rule.get("id")
+        if not isinstance(rid, str) or not rid:
+            problems.append(f"{where} has no 'id'")
+        elif rid in seen:
+            problems.append(f"{where}: duplicate rule id '{rid}'")
+        seen.add(rid or "")
+        if rule.get("api_type") not in KNOWN_CAPABILITY_API_TYPES:
+            problems.append(f"{where}: api_type {rule.get('api_type')!r} is not one of {sorted(KNOWN_CAPABILITY_API_TYPES)}")
+        match = rule.get("match")
+        if not isinstance(match, list) or not match or not all(isinstance(m, str) and m for m in match):
+            problems.append(f"{where}: 'match' must be a non-empty list of globs")
+        if rule.get("max_tokens_field") not in _CAPABILITY_MAX_TOKENS_FIELDS:
+            problems.append(f"{where}: max_tokens_field {rule.get('max_tokens_field')!r} is unknown")
+        for key in _CAPABILITY_BOOL_KEYS:
+            if key in rule and not isinstance(rule[key], bool):
+                problems.append(f"{where}: {key} must be a boolean when present")
+    return problems
+
+
+def retired_model_ids(
+    path: str | os.PathLike[str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """``{model_id: {retired_on, provider, source}}`` for every retired model."""
+    return {
+        str(m["id"]): m
+        for m in _retired_entries(get_provider_policy(path))
+        if m.get("id")
+    }
+
+
+def _strip_model_prefix(model: str) -> str:
+    """``openai/gpt-5.5`` → ``gpt-5.5``; ``nvidia/nemotron-3.5-lightning-30b-a3b`` keeps its tail."""
+    name = (model or "").strip()
+    return name.rsplit("/", 1)[-1] if "/" in name else name
+
+
+def model_capabilities(
+    model: str,
+    api_type: str,
+    path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Capabilities of ``model`` on the ``api_type`` wire (first matching rule wins).
+
+    Fail-closed: an unknown ``api_type`` or a model no rule matches returns the
+    conservative contract (omit every optional sampling parameter). The max-token
+    field is always the wire's native required field.
+    """
+    wire = (api_type or "openai").strip().lower()
+    native_field = {
+        "openai": "max_tokens",
+        "anthropic": "max_tokens",
+        "gemini": "generationConfig.maxOutputTokens",
+    }.get(wire, "max_tokens")
+    conservative = {
+        "id": "conservative-unverified",
+        "api_type": wire,
+        "max_tokens_field": native_field,
+        "supports_temperature": False,
+        "supports_top_p": False,
+        "supports_top_k": False,
+        "reasoning_effort_field": None,
+    }
+    if wire not in KNOWN_CAPABILITY_API_TYPES:
+        return conservative
+    name = _strip_model_prefix(model).lower()
+    rules = get_provider_policy(path).get("model_capabilities", {}).get("rules", [])
+    for rule in rules:
+        if rule.get("api_type") != wire:
+            continue
+        if any(fnmatch.fnmatchcase(name, pattern.lower()) for pattern in rule.get("match", [])):
+            return {
+                "id": rule["id"],
+                "api_type": wire,
+                "max_tokens_field": rule["max_tokens_field"],
+                "supports_temperature": bool(rule.get("supports_temperature", False)),
+                "supports_top_p": bool(rule.get("supports_top_p", False)),
+                "supports_top_k": bool(rule.get("supports_top_k", False)),
+                "reasoning_effort_field": rule.get("reasoning_effort_field"),
+            }
+    return conservative
+
+
+def assert_model_not_retired(
+    model: str,
+    path: str | os.PathLike[str] | None = None,
+) -> None:
+    """Raise :class:`ProviderPolicyError` when ``model`` (prefix-stripped) is retired."""
+    name = _strip_model_prefix(model).lower()
+    retired = retired_model_ids(path)
+    if name in {rid.lower() for rid in retired}:
+        entry = next(v for k, v in retired.items() if k.lower() == name)
+        raise ProviderPolicyError(
+            f"model '{model}' was retired on {entry.get('retired_on', 'unknown')} "
+            f"({entry.get('source', 'no source recorded')})"
+        )
 
 
 # ─────────────────────────────────────────────────────────────────────────────

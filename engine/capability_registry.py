@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Mapping
 
+from engine.arc_flash_policy import ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE
+
 logger = logging.getLogger(__name__)
 
 
@@ -100,6 +102,9 @@ class CapabilityDefinition:
         Version of the validation and reference ruleset.
     production_supported : bool
         Whether this capability is officially verified and certified for production engineering execution.
+    blocked_reason : str
+        Domain-specific reason a DISABLED capability is quarantined (empty when not quarantined).
+        Surfaced verbatim in every rejection so callers can explain the block.
     description : str
         Human-readable capability documentation.
     """
@@ -129,6 +134,7 @@ class CapabilityDefinition:
     validation_version: str = "1.0.0"
     production_supported: bool = True
     description: str = ""
+    blocked_reason: str = ""
 
     def is_production_eligible(self) -> bool:
         """Deterministic evaluation of production-readiness criteria.
@@ -430,11 +436,19 @@ def _populate_canonical_registry(registry: CapabilityRegistry) -> None:
             standards_scope="IEEE 1584-2018 Annex D Parametric Hazard Screening (0.208-15 kV, VCB/VCBB/HCB/VOA/HOA, Typical Electrode Gaps; NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL)",
             validation_evidence="Simplified empirical screening regression benchmark based on Annex D Table D.1 parameter ranges (ST-1 through ST-5 regression snapshots; NOT certified for full IEEE 1584-2018 PPE selection)",
             reference_cases=("ST-1", "ST-2", "ST-3", "ST-4", "ST-5"),
-            production_supported=True,
+            production_supported=False,
             risk_class="high",
-            version="1.0.0",
-            lifecycle_status=LifecycleStatus.PRODUCTION,
-            description="Simplified educational arc flash hazard screening model based on IEEE 1584-2018 Annex D empirical equations. GA Phase 3 Activated [OWNER-REVIEW 2026-12-23]. NOT certified for industrial arc flash labeling or PPE selection (NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL).",
+            version="1.1.0",
+            # Review item 2 (AI-layer remediation, 2026-12-29): the simplified educational model is
+            # QUARANTINED — DISABLED cannot be overridden by any feature flag — until the certified
+            # IEEE 1584-2018 model is implemented (reference cases + human engineer review).
+            lifecycle_status=LifecycleStatus.DISABLED,
+            blocked_reason=ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+            description=(
+                "QUARANTINED (ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED): simplified educational arc flash screening model "
+                "(IEEE 1584-2018 Annex D empirical equations, NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). No result is served "
+                "through chat, reports or the API until the certified IEEE 1584-2018 model is implemented and reviewed."
+            ),
         )
     )
     registry.register(

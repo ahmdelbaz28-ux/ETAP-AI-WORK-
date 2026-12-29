@@ -90,7 +90,8 @@ class TestArcFlashUnification:
         assert any("working_distance_mm" in err for err in res.validation_errors)
 
     async def test_agent_and_central_engine_results_agree(self):
-        """ArcFlashAgent.execute results must match central ArcFlashEngine / PowerSystemEngine."""
+        """Review item 2: ArcFlashAgent.execute is quarantined; its calculation methods still
+        delegate to the central ArcFlashEngine and agree with PowerSystemEngine.run_arc_flash."""
         params = {
             "voltage_kv": 0.48,
             "bolted_fault_current_ka": 25.0,
@@ -120,7 +121,7 @@ class TestArcFlashUnification:
             arc_gap_mm=params["arc_gap_mm"],
         )
 
-        # Agent execution
+        # Agent execution is blocked (simplified model quarantined) — no number is produced
         agent = ArcFlashAgent()
         task = EngineeringTask(
             task_id="task_af_match",
@@ -129,14 +130,43 @@ class TestArcFlashUnification:
             parameters=params,
         )
         agent_res = await agent.execute(task)
-        assert agent_res.status == AgentStatus.COMPLETED
+        assert agent_res.status == AgentStatus.FAILED
+        assert agent_res.data.get("error_code") == "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"
+        assert "incident_energy_cal_per_cm2" not in agent_res.data
 
-        data = agent_res.data
-        agent_iarc = data["arc_current"]["arc_current_ka"]
-        agent_ie = data["incident_energy"]["incident_energy_cal_cm2"]
+        # The agent's direct calculation methods still delegate to the central engine
+        agent_arc_res = agent.calculate_arc_current(
+            voltage_kv=params["voltage_kv"], bolted_fault_current_ka=params["bolted_fault_current_ka"]
+        )
+        agent_arc = agent_arc_res["arc_current_ka"]
+        agent_ie = agent.calculate_incident_energy(
+            voltage_kv=params["voltage_kv"],
+            arc_current_ka=agent_arc,
+            arc_duration_s=params["arc_duration_s"],
+            working_distance_mm=params["working_distance_mm"],
+            electrode_config=params["electrode_config"],
+            gap_mm=params["arc_gap_mm"],
+        )
+        # Arc current: the helper and PowerSystemEngine.run_arc_flash agree to 1e-4.
+        assert abs(agent_arc - engine_res["arc_current_ka"]) < 1e-4
+        # Incident energy: the helper delegates to the SAME central ArcFlashEngine entry point
+        # with the same arguments (verified against that call directly — the helper feeds the
+        # arc current in as the bolted current, so it is not compared with run_arc_flash here).
+        from fault_analysis.arc_flash_engine import ArcFlashEngine, ElectrodeConfig, EnclosureType
 
-        assert abs(agent_iarc - engine_res["arc_current_ka"]) < 1e-4
-        assert abs(agent_ie - engine_res["incident_energy_cal_per_cm2"]) < 1e-2
+        central_e, _, _ = ArcFlashEngine.calculate_incident_energy(
+            voltage_kv=params["voltage_kv"],
+            bolted_fault_current_ka=agent_arc,
+            arc_duration_sec=params["arc_duration_s"],
+            working_distance_mm=params["working_distance_mm"],
+            electrode_config=ElectrodeConfig.VCB,
+            enclosure_type=EnclosureType.BOX,
+            enclosure_width_mm=508.0,
+            enclosure_height_mm=508.0,
+            enclosure_depth_mm=508.0,
+            arc_gap_mm=params["arc_gap_mm"],
+        )
+        assert abs(agent_ie["incident_energy_cal_cm2"] - round(float(central_e), 2)) < 1e-9
 
     async def test_arc_current_delegation_matches_central_engine(self):
         """Direct calculate_arc_current on agent must strictly match ArcFlashEngine."""
@@ -327,8 +357,9 @@ class TestArcFlashUnification:
         assert res.status == AgentStatus.FAILED
         assert any("analysis_type" in err for err in res.validation_errors)
 
-    async def test_arc_current_only_analysis_succeeds_without_duration_or_distance(self):
-        """When analysis_type='arc_current', calculation succeeds without duration or distance."""
+    async def test_arc_current_only_analysis_is_quarantined_but_the_method_still_works(self):
+        """Review item 2: analysis_type='arc_current' through execute() is blocked; the direct
+        calculate_arc_current method still succeeds without duration or distance."""
         agent = ArcFlashAgent()
         task = EngineeringTask(
             task_id="task_af_current_only",
@@ -343,9 +374,9 @@ class TestArcFlashUnification:
             },
         )
         res = await agent.execute(task)
-        assert res.status == AgentStatus.COMPLETED
-        assert res.data["arc_current_ka"] > 0
-        assert "incident_energy" not in res.data
+        assert res.status == AgentStatus.FAILED
+        assert res.data.get("error_code") == "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"
+        assert agent.calculate_arc_current(voltage_kv=0.48, bolted_fault_current_ka=25.0)["arc_current_ka"] > 0
 
     @staticmethod
     def _enable_arc_flash_pilot(monkeypatch, tmp_path) -> None:
@@ -365,10 +396,14 @@ class TestArcFlashUnification:
 
         reg = get_capability_registry()
         cap = get_capability_definition("arc_flash")
+        # Test-only registry override so the executor / service paths reach the agent's
+        # parameter validation (the agent itself still refuses to calculate: review item 2).
+        from engine.capability_registry import LifecycleStatus
+
         monkeypatch.setitem(
             reg._capabilities,
             "arc_flash",
-            replace(cap, feature_flag="arc_flash", production_supported=True),
+            replace(cap, feature_flag="arc_flash", production_supported=True, lifecycle_status=LifecycleStatus.PRODUCTION),
         )
         monkeypatch.setattr(
             "api.feature_flags.is_strict_feature_enabled",

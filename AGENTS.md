@@ -56,7 +56,7 @@ Remote prompt overrides (Langfuse) apply only in the async loading path;
 
 Each prompt YAML follows this schema:
 ```yaml
-model: gpt-4o
+model: gpt-5.5
 temperature: 0.2
 messages:
   - role: system
@@ -144,6 +144,7 @@ messages:
 - **Standard**: IEEE 1584
 - **Purpose**: Incident energy calculation, arc flash boundary, PPE category determination.
 - **Key Constraint**: MUST use Python tool for all calculations — no manual estimates.
+- **Status**: **QUARANTINED** (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`, review item 2 of the AI-layer remediation, 2026-12-29). The platform's arc flash engine is the simplified educational screening model (`NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`); until the certified IEEE 1584-2018 model is implemented (reference cases + review by a human engineer) the agent explains the method and the required inputs but produces **no** incident-energy, boundary or PPE value, and `POST /api/v1/studies/run` rejects `arc_flash` with 403.
 
 ### 6. Protection Agent (`protection-agent`)
 - **File**: `src/mastra/agents/protection-agent.ts`
@@ -284,7 +285,7 @@ All Python agents inherit from `BaseAgent` in `agents/orchestrator.py`.
 - **StudyType**: `GENERATIVE_DESIGN`
 - **Feature Flag**: `generative_design` (default `False` in `DEFAULT_FEATURE_FLAGS`, fail-closed)
 - **Lifecycle Status**: `LifecycleStatus.PRODUCTION` (`production_supported=True`, `benchmark_status="VERIFIED_CROSS_AGENT"`, feature-flag gated)
-- **Cross-Agent Validation**: Invokes `ShortCircuitAgent` (IEC 60909), `ArcFlashAgent` (IEEE 1584 / HV screening), `CableSizingAgent` (IEC 60364), and `ProtectionCoordinationAgent` (IEC 60255)
+- **Cross-Agent Validation**: Invokes `ShortCircuitAgent` (IEC 60909), `CableSizingAgent` (IEC 60364), and `ProtectionCoordinationAgent` (IEC 60255). The `ArcFlashAgent` cross-check is **not executed** while the simplified arc flash model is quarantined: `validations.arc_flash` reports `status: "blocked"` (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`) and the check is listed under `validations.blocked_checks` — never counted as passed
 - **Standards Referenced**: IEEE 141, IEEE 242, IEC 62271, IEC 60076, IEC 60364, IEC 60909, IEC 60255, IEEE 1584
 - **Purpose**: Generative topology synthesis of substation Single-Line Diagrams (SLD), transformer sizing, switchgear rating, and protection scheme allocation from explicit user parameters with automated cross-agent engineering verification.
 - **Honest Limits & Constraints**: Requires `pint>=0.24.4` and an explicit active `generative_design` feature flag; fails closed (`AgentStatus.FAILED` with `reason="flag_disabled"` / `FEATURE_FLAG_DISABLED`) whenever inactive. Does not directly mutate external ETAP desktop project files; outputs require human licensed P.E. review and engineering stamp prior to physical construction. See [`docs/CAPABILITY_TRUTH_MATRIX.md`](docs/CAPABILITY_TRUTH_MATRIX.md).

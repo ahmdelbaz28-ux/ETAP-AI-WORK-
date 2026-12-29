@@ -23,6 +23,12 @@ import { getAuthToken, getCsrfToken } from "./tokenStorage";
 import { ensureCsrfToken } from "./api";
 
 // --- section ---
+import {
+  anthropicMessageParams,
+  geminiGenerationConfig,
+  openAiChatParams,
+} from "./model-capabilities";
+
 export interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
@@ -41,6 +47,19 @@ export interface ProviderConfig {
   baseUrl: string;
   model: string;
   apiType: "openai" | "anthropic" | "gemini" | "cloudflare" | "zhipu" | "cohere";
+}
+
+/**
+ * H9: the LLM proxy authenticates the platform session (Authorization) and
+ * requires the CSRF header for state-changing requests.
+ */
+export function proxyRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const csrf = getCsrfToken();
+  if (csrf) headers["X-CSRF-Token"] = csrf;
+  return headers;
 }
 
 // --- section ---
@@ -62,7 +81,7 @@ async function proxyFetch(
 
   const res = await fetch(proxyUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: proxyRequestHeaders(),
     body: JSON.stringify(proxyBody),
     signal,
   });
@@ -212,8 +231,7 @@ async function callOpenAICompatible(
     {
       model: provider.model,
       messages,
-      max_tokens: 4096,
-      temperature: 0.7,
+      ...openAiChatParams(provider.model, 4096),
     },
     undefined,
     signal,
@@ -248,7 +266,7 @@ async function callAnthropic(
     provider.apiKey,
     {
       model: provider.model.replace("anthropic/", ""),
-      max_tokens: 4096,
+      ...anthropicMessageParams(provider.model, 4096),
       system: systemMsg,
       messages: chatMessages,
     },
@@ -292,7 +310,7 @@ async function callGemini(
   const systemInstruction = messages.find((m) => m.role === "system");
   const body: Record<string, unknown> = {
     contents,
-    generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+    generationConfig: geminiGenerationConfig(model, 4096),
   };
   if (systemInstruction) {
     body.systemInstruction = { parts: [{ text: systemInstruction.content }] };
@@ -301,7 +319,7 @@ async function callGemini(
   // Gemini uses x-goog-api-key header instead of ?key= in URL to avoid URL leakage
   const res = await fetch("/api/llm-proxy", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: proxyRequestHeaders(),
     body: JSON.stringify({
       endpoint,
       apiKey: provider.apiKey,
@@ -554,7 +572,7 @@ async function _testGeminiProvider(
   const endpoint = `${provider.baseUrl}/models/${model}:generateContent`;
   const res = await fetch("/api/llm-proxy", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: proxyRequestHeaders(),
     body: JSON.stringify({
       endpoint,
       apiKey: provider.apiKey,
@@ -737,13 +755,13 @@ async function* streamFromAnthropic(
 
   const res = await fetch("/api/llm-proxy?stream=true", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: proxyRequestHeaders(),
     body: JSON.stringify({
       endpoint,
       apiKey: provider.apiKey,
       body: {
         model: provider.model.replace("anthropic/", ""),
-        max_tokens: 4096,
+        ...anthropicMessageParams(provider.model, 4096),
         system: systemMsg,
         messages: chatMessages,
         stream: true,
@@ -864,15 +882,14 @@ async function* streamFromOpenAICompatible(
   const endpoint = `${provider.baseUrl}/chat/completions`;
   const res = await fetch("/api/llm-proxy?stream=true", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: proxyRequestHeaders(),
     body: JSON.stringify({
       endpoint,
       apiKey: provider.apiKey,
       body: {
         model: provider.model,
         messages,
-        max_tokens: 4096,
-        temperature: 0.7,
+        ...openAiChatParams(provider.model, 4096),
         stream: true,
       },
       stream: true,
@@ -974,13 +991,16 @@ export async function* chatWithLLMStream(
   messages: ChatMessage[],
   config?: Partial<ProviderConfig>,
   signal?: AbortSignal,
+  options?: Omit<ServerChatStreamOptions, "signal">,
 ): AsyncGenerator<string, void, unknown> {
   // ── P4b: server-side chat stream (web key freeze) ────────────────────────
   // In WEB mode (no Electron shell) with the `chat_first_ui` rollout flag
   // enabled, stream through /api/v1/chat/stream so API keys NEVER reach the
   // browser. Electron keeps the legacy local-storage provider flow below.
+  // `options` carries the server's `done` payload (numeric release, warnings,
+  // provenance) to the caller — without it verified values would stay as ⟦n⟧ markers.
   if (!isElectronRuntime() && (await isServerChatStreamEnabled())) {
-    yield* streamFromServerChat(messages, signal);
+    yield* streamFromServerChat(messages, options ? { ...options, signal } : signal);
     return;
   }
 
@@ -1269,6 +1289,54 @@ function createTimeoutController(
   };
 }
 
+/** Mirrors api/chat_stream.py MAX_MESSAGES (the server rejects larger payloads with 422). */
+export const MAX_REQUEST_MESSAGES = 60;
+
+/** Text shown for a numeric value the platform withheld (no traceable source). */
+export const WITHHELD_VALUE_TEXT = "⚠️ [unverified value withheld — قيمة غير مُتحقَّقة]";
+
+const HELD_MARKER_RE = /\u27e6n(\d+)\u27e7/g;
+
+/**
+ * C5: replace positional hold-back markers with the values released by the
+ * server's verifier. A marker with no release verdict stays withheld.
+ */
+/**
+ * Finish a streamed server reply with its `done` payload: verified numbers replace their
+ * positional markers, withheld values stay masked, and the server's notice (truncation,
+ * refusal, unverified values) is appended so the reader is told.
+ */
+export function finalizeServerStream(content: string, done: Record<string, unknown> | null | undefined): string {
+  let out = content;
+  if (done?.numeric_release) out = applyNumericRelease(out, done.numeric_release).text;
+  const notice =
+    typeof done?.notice === "string" && done.notice
+      ? done.notice
+      : done?.answer_unvalidated === true
+        ? "Some numeric values could not be traced to a verified result and were withheld."
+        : "";
+  return notice && out ? `${out}\n\n> ⚠️ ${notice}` : out;
+}
+
+export function applyNumericRelease(text: string, release: unknown): { text: string; withheld: number } {
+  const map = (release && typeof release === "object" ? (release as Record<string, unknown>) : {}) as Record<
+    string,
+    { text?: unknown } | undefined
+  >;
+  let withheld = 0;
+  const out = text.replace(HELD_MARKER_RE, (_m, id: string) => {
+    const entry = map[id];
+    const value = entry && typeof entry.text === "string" ? entry.text : undefined;
+    if (value === undefined) {
+      withheld += 1;
+      return WITHHELD_VALUE_TEXT;
+    }
+    if (value.includes("\u2592")) withheld += 1;
+    return value;
+  });
+  return { text: out, withheld };
+}
+
 export interface ServerChatStreamOptions {
   signal?: AbortSignal;
   projectId?: string | null;
@@ -1338,12 +1406,17 @@ async function prepareServerChatRequest(
 
   const headers = await createServerChatHeaders();
   const { controller, cleanup, resetTimeout } = createTimeoutController(signal);
+  // H4: the server accepts at most 64 messages; send the most recent ones (the
+  // newest user message is always kept) instead of failing the whole request.
+  const recentMessages = messages.length > MAX_REQUEST_MESSAGES ? messages.slice(-MAX_REQUEST_MESSAGES) : messages;
 
-  const provider = (await resolveServerChatProviderId()) || options?.provider || "nvidia";
+  // H3: never a hard-coded provider. Unset ⇒ the server chooses among the
+  // providers it actually has credentials for (api/chat_stream.resolve_provider_config).
+  const provider = (await resolveServerChatProviderId()) || options?.provider;
 
   const body = JSON.stringify({
     session_id: getChatSessionId(),
-    messages,
+    messages: recentMessages,
     project_id: resolvedProjectId || undefined,
     active_revision: options?.activeRevision || undefined,
     provider: provider || undefined,

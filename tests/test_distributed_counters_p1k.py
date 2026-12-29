@@ -129,3 +129,20 @@ def test_redis_adapter_selected_when_configured(monkeypatch):
     value = dc.incr_with_ttl("k", 60)
     assert value == 1
     assert store["k"] == 1
+
+
+def test_large_amounts_do_not_allocate_per_unit(monkeypatch):
+    """Regression: a spend record of N tokens used to append N timestamps."""
+    import api.distributed_counters as dc
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.delenv("USE_REDIS_COUNTERS", raising=False)
+    monkeypatch.setattr(dc, "_REDIS_TRIED", True)
+    monkeypatch.setattr(dc, "_REDIS_CLIENT", None)
+    dc.reset_distributed_counters_for_tests()
+    try:
+        assert dc.incr_with_ttl("llmspend:big", 86400, amount=1_000_000_000) == 1_000_000_000
+        assert dc.incr_with_ttl("llmspend:big", 86400, amount=7) == 1_000_000_007
+        assert dc.get_counter("llmspend:big", 86400) == 1_000_000_007
+        assert len(dc._MEMORY_COUNTERS["llmspend:big"]) == 2
+    finally:
+        dc.reset_distributed_counters_for_tests()

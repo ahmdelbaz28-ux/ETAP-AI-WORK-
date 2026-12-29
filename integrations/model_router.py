@@ -54,6 +54,8 @@ __all__ = [
     "tier_of_model",
     "policy_tier_models",
     "resolve_model",
+    "select_model_for_provider",
+    "SAFETY_CRITICAL_TRIGGERS",
 ]
 
 logger = logging.getLogger(__name__)
@@ -78,16 +80,19 @@ TIER_MODELS: Dict[ModelTier, List[str]] = {
         "claude-haiku-5-5",
         "gemini-3.8-flash",
         "gpt-5.4-nano",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
     ],
     ModelTier.STANDARD: [
         "gpt-5.5",
         "claude-sonnet-5-5",
         "gemini-3.1-pro-preview",
+        "nvidia/nemotron-3-super-120b-a12b",
     ],
     ModelTier.REASONING: [
         "gpt-5.5-pro",
         "claude-opus-5-5",
         "claude-fable-5-1",
+        "nvidia/nemotron-3-ultra-550b-a55b",
     ],
 }
 
@@ -105,6 +110,26 @@ HIGH_COMPLEXITY_TRIGGERS = frozenset([
     "mathematical proof",
     "eigenvalue analysis",
 ])
+
+# C6: safety-critical engineering domains. A question touching ANY of these is
+# routed to the strongest tier — in Arabic or English — regardless of length.
+# (Previously two English trigger phrases were required and prompts under 80
+# characters always went to the economy tier, so "احسب القوس الكهربائي" and
+# "Arc flash?" were both answered by the smallest model.)
+SAFETY_CRITICAL_TRIGGERS: tuple[str, ...] = (
+    # arc flash
+    "arc flash", "arcing current", "incident energy", "flash boundary", "ppe category",
+    "القوس الكهربائي", "ومضة القوس", "طاقة القوس", "حدود القوس", "تيار القوس",
+    # short circuit
+    "short circuit", "short-circuit", "fault current", "تيار القصر", "القصر", "حدوث قصر",
+    # protection
+    "protection coordination", "relay coordination", "selectivity", "time current curve", "tcc",
+    "تنسيق الحماية", "تتابع الحماية", "انتقائية الحماية", "منحنى التيار والزمن",
+    "relay setting", "الكونتاكتور", "إعداد المرحل", "المرحل",
+    # grounding / earthing
+    "grounding", "earthing", "ground grid", "earth grid", "touch voltage", "step voltage",
+    "ground resistance", "التأريض", "شبكة التأريض", "جهد اللمس", "جهد الخطوة", "مقاومة التأريض",
+)
 
 
 @dataclass
@@ -161,6 +186,73 @@ def resolve_model(
     )
 
 
+def select_model_for_provider(
+    prompt: str,
+    served_models: List[str],
+    *,
+    router: Optional[ModelCascadeRouter] = None,
+) -> Optional[ModelSelection]:
+    """Pick the strongest model for ``prompt`` that the resolved provider actually serves.
+
+    The cascade's tier decision is provider-agnostic (its tier lists start with the
+    OpenAI model), so a cascaded model used to be applied only when it happened to be
+    in the provider's list — i.e. never for Anthropic or Gemini. This function maps the
+    required tier onto the provider's own catalogue: the first served model of that
+    tier, else of a higher tier, else the provider's strongest served model by tier
+    rank. Returns ``None`` only when the provider serves none of the policy models
+    (the caller then keeps the provider's configured default).
+    """
+    if not served_models:
+        return None
+    instance = router or ModelCascadeRouter()
+    required_tier = instance.assess_complexity(prompt)
+    tier_rank = {ModelTier.ECONOMY.value: 0, ModelTier.STANDARD.value: 1, ModelTier.REASONING.value: 2}
+    served_set = {str(m).strip() for m in served_models}
+    # Strip provider prefixes ("openai/gpt-5.5", "anthropic/claude-opus-5-5") for matching.
+    def _base(m: str) -> str:
+        return m.rsplit("/", 1)[-1]
+
+    base_to_served = {_base(m): m for m in served_set}
+    # Start at the REQUIRED tier and only escalate when the provider serves none of it.
+    tier_order = [
+        t
+        for t in (ModelTier.ECONOMY, ModelTier.STANDARD, ModelTier.REASONING)
+        if tier_rank[t.value] >= tier_rank[required_tier.value]
+    ]
+    for tier in tier_order:
+        for model in policy_tier_models(tier):
+            if model in served_set:
+                return _selection_for(model, tier, instance)
+            if model in base_to_served:
+                return _selection_for(base_to_served[model], tier, instance)
+    # None of the policy models is served: strongest served model by declared tier.
+    def _rank(m: str) -> int:
+        tier_name = tier_of_model(m) or tier_of_model(_base(m))
+        return tier_rank.get(tier_name, -1) if tier_name else -1
+
+    best = max(sorted(served_set), key=_rank)
+    best_tier_name = tier_of_model(best) or tier_of_model(_base(best))
+    best_tier = ModelTier(best_tier_name) if best_tier_name in tier_rank else required_tier
+    return _selection_for(best, best_tier, instance)
+
+
+def _selection_for(model: str, tier: ModelTier, router: ModelCascadeRouter) -> ModelSelection:
+    target_tier = escalation_target(tier.value)
+    escalation_model = None
+    if target_tier:
+        target_candidates = policy_tier_models(target_tier)
+        escalation_model = target_candidates[0] if target_candidates else None
+    pricing = _PRICING_USD_PER_1K.get(model, {"input": 0.001, "output": 0.003})
+    return ModelSelection(
+        model=model,
+        tier=tier,
+        estimated_cost_per_1k_input=pricing["input"],
+        estimated_cost_per_1k_output=pricing["output"],
+        escalation_model=escalation_model,
+        reason=f"Selected for tier {tier.value} based on prompt characteristics",
+    )
+
+
 class ModelCascadeRouter:
     """Cost-Aware Model Cascade Router with Verification Gateways."""
 
@@ -175,10 +267,17 @@ class ModelCascadeRouter:
 
     def assess_complexity(self, prompt: str) -> ModelTier:
         """Heuristic analysis of prompt complexity for optimal initial tier selection."""
-        if not prompt or len(prompt.strip()) < 80:
+        if not prompt or not prompt.strip():
             return ModelTier.ECONOMY
 
         p_lower = prompt.lower()
+
+        # Safety-critical domain: strongest tier, always — BEFORE the length
+        # shortcut (C6: "Arc flash?" is short and still life-safety critical).
+        if any(trigger in p_lower for trigger in SAFETY_CRITICAL_TRIGGERS):
+            return ModelTier.REASONING
+        if len(prompt.strip()) < 80:
+            return ModelTier.ECONOMY
 
         # Check for deep engineering or critical safety triggers
         trigger_count = sum(1 for trigger in HIGH_COMPLEXITY_TRIGGERS if trigger in p_lower)

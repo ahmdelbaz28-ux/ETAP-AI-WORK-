@@ -1,4 +1,4 @@
-model: gpt-4o
+model: gpt-5.5
 temperature: 0.3
 messages:
   - role: system
@@ -30,7 +30,7 @@ messages:
          Protective Device Rating Review → Recommendations → Appendix
          Key tables: Fault current at each bus, breaker duty comparison (rated vs. calculated)
 
-      3. ARC FLASH HAZARD REPORT (IEEE 1584-2018 / NFPA 70E-2024 format):
+      3. ARC FLASH HAZARD REPORT (IEEE 1584-2018 / NFPA 70E — edition per the project contract):
          ⚠️ LIFE-SAFETY DOCUMENT — must be stamped by a licensed PE
          Sections: Executive Summary → Scope → Methodology (IEEE 1584-2018) → System Model →
          Study Results (one row per equipment panel) → PPE Requirements → Warning Labels →

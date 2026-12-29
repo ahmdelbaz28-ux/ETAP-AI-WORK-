@@ -452,6 +452,49 @@ function MessageBubble({ message }: { readonly message: ChatMessage }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 px-1">
+          {!isUser && message.notice && (
+            <span
+              data-testid="chat-finish-notice"
+              className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-amber-500/10 border-amber-500/30 text-amber-300"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              {message.notice}
+            </span>
+          )}
+          {!isUser && message.citations && message.citations.length > 0 && (
+            <span
+              data-testid="chat-citations"
+              className="text-xs inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded-full border bg-sky-500/10 border-sky-500/30 text-sky-300"
+            >
+              {t("chat.sources", "Sources")}:{" "}
+              {message.citations
+                .map((c) => [c.chapter ?? c.source, c.page != null ? `p. ${String(c.page)}` : c.line != null ? `L${String(c.line)}` : ""]
+                  .filter(Boolean)
+                  .join(" "))
+                .join(" · ")}
+            </span>
+          )}
+          {!isUser && message.retrievalStatus === "corpus_not_deployed" && (
+            <span
+              data-testid="chat-retrieval-unavailable"
+              className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-slate-500/10 border-slate-500/30 text-slate-300"
+            >
+              {t("chat.noRetrieval", "Answered without the ETAP Guide corpus — من دون دليل ETAP")}
+            </span>
+          )}
+          {!isUser && message.answerUnvalidated && (
+            <span
+              data-testid="chat-answer-unvalidated"
+              className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-red-500/10 border-red-500/30 text-red-300"
+              title={message.unvalidatedReason}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              {t(
+                "engineeringAssertions.unvalidated",
+                "Not verified — some values were withheld / غير مُتحقق — تم حجب بعض القيم",
+              )}
+            </span>
+          )}
           {!isUser && typeof message.assertionPassed === "boolean" && (
             <span
               data-testid="engineering-assertion-badge"

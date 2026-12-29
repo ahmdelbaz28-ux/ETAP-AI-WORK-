@@ -54,7 +54,12 @@ async def test_generative_design_happy_path_132_33kv(monkeypatch: pytest.MonkeyP
     assert validations["overall_valid"] is True
     assert validations["short_circuit"]["validation_status"] is True
     assert validations["short_circuit"]["secondary_bus_fault_ka"] > 0.0
-    assert validations["arc_flash"]["validation_status"] is True
+    # Review item 2: the simplified arc flash model is quarantined — the cross-check reports the
+    # block instead of a value and is listed under blocked_checks (never counted as passed).
+    assert validations["arc_flash"]["status"] == "blocked"
+    assert validations["arc_flash"]["validation_status"] is False
+    assert validations["arc_flash"]["incident_energy_cal_cm2"] is None
+    assert validations["blocked_checks"] == ["arc_flash"]
     assert validations["cable_sizing"]["validation_status"] is True
     assert validations["protection_coordination"]["validation_status"] is True
 
@@ -107,7 +112,7 @@ async def test_generative_design_feature_flag_off_fails_closed(monkeypatch: pyte
 async def test_generative_design_cross_agent_orchestrator_delegation(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Verifies ShortCircuit, ArcFlash, CableSizing, and ProtectionCoordination are all invoked."""
+    """ShortCircuit, CableSizing and ProtectionCoordination are invoked; ArcFlash is quarantined (not invoked)."""
     monkeypatch.setenv("FEATURE_FLAG_GENERATIVE_DESIGN", "true")
 
     from agents.arc_flash_agent import ArcFlashAgent
@@ -154,7 +159,8 @@ async def test_generative_design_cross_agent_orchestrator_delegation(
     result = await agent.execute(task)
     assert result.status == AgentStatus.COMPLETED
     assert sc_spy.await_count == 1
-    assert af_spy.await_count == 1
+    assert af_spy.await_count == 0  # review item 2: the simplified arc flash agent is never executed
+    assert result.data["validations"]["arc_flash"]["status"] == "blocked"
     assert cs_spy.await_count == 1
     assert pc_spy.await_count == 1
     assert result.data["validations"]["cable_sizing"]["recommended_cross_section_mm2"] is not None

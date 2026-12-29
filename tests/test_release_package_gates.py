@@ -98,6 +98,8 @@ def test_arc_flash_study_response_includes_mandatory_pe_disclaimer():
             results={"incident_energy_cal_per_cm2": 6.4},
         ),
     )
+    # Review item 2: arc_flash is quarantined. The API refuses it with 403 even when the
+    # orchestrator (mocked here) would return a simplified result — nothing is returned or persisted.
     with patch("api.studies.get_execution_orchestrator") as mock_orch:
         mock_orch.return_value = SimpleNamespace(execute=AsyncMock(return_value=fake_res))
         resp = client.post(
@@ -108,15 +110,9 @@ def test_arc_flash_study_response_includes_mandatory_pe_disclaimer():
                 "parameters": {},
             },
         )
-    assert resp.status_code == 200
-    body = resp.json()
-    expected_prefix = (
-        "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
-        "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
-        "live-work permits, or safety certification."
-    )
-    assert body["disclaimer"].startswith(expected_prefix)
-    assert "NFPA 70E" in body["disclaimer"]
+    assert resp.status_code == 403, resp.text
+    assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in resp.text
+    assert "disclaimer" not in resp.json()
 
 
 @pytest.mark.asyncio
@@ -153,12 +149,19 @@ def _extract_pdf_text_streams(pdf_bytes: bytes) -> str:
     return joined + "\n" + "".join(tj_words)
 
 
-def test_arc_flash_pdf_export_contains_disclaimer_and_pe_stamp_record():
+def test_arc_flash_pdf_export_withholds_simplified_results_and_states_the_block():
+    """Review item 2: a certified PDF never prints simplified arc flash values.
+
+    An arc-flash-only payload fails closed (nothing certifiable remains); a mixed payload is
+    certified for the other studies and carries the explicit block notice instead of a table.
+    """
     from datetime import UTC, datetime
+
+    import pytest
 
     from api.services.export_generator import generate_pdf_export
 
-    study = SimpleNamespace(
+    arc_flash = SimpleNamespace(
         id="st-af-pdf-1",
         study_type="arc_flash",
         status="completed",
@@ -168,10 +171,20 @@ def test_arc_flash_pdf_export_contains_disclaimer_and_pe_stamp_record():
             "arc_flash_boundary_mm": 1120.0,
         },
     )
-    pdf_bytes = generate_pdf_export("Arc Flash Substations QA", [study])
+    with pytest.raises(ValueError, match="NO_STUDY_RESULTS"):
+        generate_pdf_export("Arc Flash Substations QA", [arc_flash])
+
+    load_flow = SimpleNamespace(
+        id="st-lf-pdf-1",
+        study_type="load_flow",
+        status="completed",
+        created_at=datetime.now(UTC),
+        results={"converged": True, "iterations": 4},
+    )
+    pdf_bytes = generate_pdf_export("Mixed Substations QA", [arc_flash, load_flow])
     assert isinstance(pdf_bytes, (bytes, bytearray))
     assert pdf_bytes.startswith(b"%PDF-")
 
     extracted = _extract_pdf_text_streams(pdf_bytes)
-    assert "SAFETY WARNING (NFPA 70E & IEEE 1584-2018)" in extracted
-    assert "P.E. Stamp Record" in extracted
+    assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in extracted
+    assert "6.4" not in extracted and "1120" not in extracted

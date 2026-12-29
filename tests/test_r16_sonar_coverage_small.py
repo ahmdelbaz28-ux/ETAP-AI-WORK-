@@ -759,19 +759,10 @@ def test_normalize_study_inputs_variants():
     assert missing.value.status_code == 422
 
 
-def test_apply_arc_flash_study_disclaimer():
-    """Arc-flash responses carry the mandatory IEEE 1584 Annex D educational disclaimer."""
-    result = _study_result(study_type="arc_flash", data={"incident_energy": 1.2})
-    studies_module._apply_arc_flash_study_disclaimer(result, "arc_flash")
-    expected = studies_module._ARC_FLASH_EDUCATIONAL_DISCLAIMER
-    assert result.disclaimer == expected
-    assert result.compliance_disclaimer == expected
-    assert result.data["disclaimer"] == expected
-
-    other = _study_result(study_type="load_flow")
-    studies_module._apply_arc_flash_study_disclaimer(other, "load_flow")
-    assert other.disclaimer is None
-    assert other.compliance_disclaimer is None
+def test_arc_flash_study_disclaimer_path_is_gone():
+    """Review item 2: simplified arc flash results are rejected, never returned with a disclaimer."""
+    assert not hasattr(studies_module, "_apply_arc_flash_study_disclaimer")
+    assert not hasattr(studies_module, "_ARC_FLASH_EDUCATIONAL_DISCLAIMER")
 
 
 def test_raise_for_rejected_study_status_mapping():

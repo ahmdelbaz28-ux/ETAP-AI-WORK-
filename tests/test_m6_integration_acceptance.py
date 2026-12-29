@@ -291,19 +291,20 @@ class TestM6ReachabilityAndRegistry:
             executed_studies.add(study_type)
 
         assert len(executed_studies) + len(unavailable_studies) == 21
-        # Production-ungated baseline (arc_flash GA Phase 3 executes; etap_gui fails
-        # closed as PILOT without grant/flag)
+        # Production-ungated baseline (etap_gui fails closed as PILOT without grant/flag).
+        # Review item 2 (AI-layer remediation, 2026-12-29): arc_flash is QUARANTINED — the
+        # simplified educational model is DISABLED in the capability registry, so its
+        # dispatch entry fails closed like any unavailable capability (no value is produced).
         expected_ungated = {
             "load_flow",
             "short_circuit",
             "protection_coordination",
             "etap_expert",
-            "arc_flash",
             # 2026-12-25 (Round-3): native unbalanced capability executes ungated
             "unbalanced_load_flow",
         }
         assert executed_studies == expected_ungated
-        assert {"etap_gui"}.issubset(unavailable_studies)
+        assert {"etap_gui", "arc_flash"}.issubset(unavailable_studies)
 
     @pytest.mark.parametrize(
         "study_type",

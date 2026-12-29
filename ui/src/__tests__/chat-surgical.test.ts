@@ -14,6 +14,8 @@ let mockStreamDelayMs = 0;
 vi.mock("../lib/llm-chat", () => ({
   getChatSessionId: () => "surgical-session-id",
   CHAT_STREAM_TIMEOUT_MS: 15000,
+  // C5: marker release is a pure text transform — pass through in this harness.
+  applyNumericRelease: (text: string) => ({ text, withheld: 0 }),
   streamFromServerChat: async function* (
     _messages: unknown,
     signalOrOptions?: AbortSignal | { signal?: AbortSignal },

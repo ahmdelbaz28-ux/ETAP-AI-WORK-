@@ -85,7 +85,10 @@ export function pruneMessagesForBudget<
   for (let i = conversationMessages.length - 1; i >= 0; i--) {
     const msg = conversationMessages[i];
     const msgTokens = estimateTokens(msg.content || "");
-    if (accumulated + msgTokens <= remainingBudget) {
+    // H4: the newest message is ALWAYS kept (the server answers with a clear
+    // error when it alone exceeds the hard limit); only older ones are dropped.
+    const isNewest = i === conversationMessages.length - 1;
+    if (isNewest || accumulated + msgTokens <= remainingBudget) {
       retained.unshift(msg);
       accumulated += msgTokens;
     } else {

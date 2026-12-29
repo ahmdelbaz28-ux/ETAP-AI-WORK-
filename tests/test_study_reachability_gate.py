@@ -278,7 +278,11 @@ class TestNativeFourStudiesPreservation:
 
     @pytest.mark.asyncio
     async def test_native_arc_flash(self, built_system):
-        """arc_flash is GA Phase 3 (simplified educational screening): canonical dispatch, service, and direct engine solver all execute; results stay labeled NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL."""
+        """arc_flash left the executable native set on 2026-12-29 (AI-layer review round 2, item 2):
+        the platform's engine is the simplified educational model, so the canonical executor
+        refuses the study before any calculation (ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED). The pure
+        solver stays callable in-process — it is the regression anchor for the certified model
+        — but no chat, report or API path reaches it (tests/test_arc_flash_simplified_block.py)."""
         params = {
             "voltage_kv": 0.48,
             "bolted_fault_current_ka": 20.0,
@@ -289,16 +293,14 @@ class TestNativeFourStudiesPreservation:
             "enclosure_type": "open",
         }
         executor = StudyExecutor(cache=None)
-        res_exec = executor._dispatch("arc_flash", built_system, params)
-        assert isinstance(res_exec, dict)
+        with pytest.raises(SpecializedExecutionUnavailableError) as exc_info:
+            executor._dispatch("arc_flash", built_system, params)
+        assert exc_info.value.study_type == "arc_flash"
+        assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in str(exc_info.value)
+        assert "CAPABILITY_DISABLED" in str(exc_info.value)
 
-        res_service = _run_native_study("arc_flash", built_system, params)
-        assert "incident_energy_cal_per_cm2" in res_service
-
+        # Pure solver (not user-reachable): preserved as the anchor for the certified model.
         engine = PowerSystemEngine(built_system)
-        res_engine = engine.run_study("arc_flash", **params)
-        assert "incident_energy_cal_per_cm2" in res_engine
-
         res_direct = engine.run_arc_flash(
             voltage_kv=0.48,
             bolted_fault_current_ka=20.0,

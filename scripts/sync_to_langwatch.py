@@ -38,7 +38,7 @@ PROMPTS_DIR = ROOT / "prompts"
 API_KEY = os.environ.get("LANGWATCH_API_KEY", "")
 PROJECT_ID = os.environ.get("LANGWATCH_PROJECT_ID", "project_uJ1AuCpZ1p9v849vI_-Ec")
 BASE_URL = os.environ.get("LANGWATCH_ENDPOINT", "https://app.langwatch.ai")
-DEFAULT_MODEL = os.environ.get("LANGWATCH_DEFAULT_MODEL", "gpt-4o")
+DEFAULT_MODEL = os.environ.get("LANGWATCH_DEFAULT_MODEL", "gpt-5.5")
 
 if not API_KEY:
     print("ERROR: LANGWATCH_API_KEY not set")

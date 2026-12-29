@@ -24,6 +24,7 @@ import { recordTokenUsage } from './tokenStats.js';
 // (this file, src/mastra/lib/model-config.ts) all derive from it, so changing
 // the document once changes every consumer.
 import rawPolicy from '../../config/llm-provider-policy.json';
+import { openAiChatParams } from './model-capabilities.js';
 
 /** One provider declaration inside the policy document. */
 export interface ProviderPolicyEntry {
@@ -374,7 +375,8 @@ export async function generateOnce(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${provider.apiKey}`,
       },
-      body: JSON.stringify({ model: provider.model, messages: openaiMessages, max_tokens: 4096 }),
+      // C3/C4: token-limit + sampling params follow the per-model capability layer.
+      body: JSON.stringify({ model: provider.model, messages: openaiMessages, ...openAiChatParams(provider.model, 4096) }),
       signal: controller.signal,
     });
 

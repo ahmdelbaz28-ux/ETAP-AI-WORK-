@@ -5,6 +5,7 @@ Tests the core study execution logic without external dependencies.
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -67,7 +68,8 @@ def test_execute_study_logic_different_types(sample_3bus_network):
         assert result.study_type == study_type
         assert result.trace_id == f"test-trace-{study_type}"
 
-    # arc_flash is GA Phase 3 (educational screening): executes via the default path
+    # Review item 2 (AI-layer remediation): arc_flash is QUARANTINED — the simplified
+    # educational model is DISABLED in the capability registry; the default path fails closed.
     base_request.study_type = "arc_flash"
     base_request.parameters = {
         "voltage_kv": 0.48,
@@ -81,9 +83,11 @@ def test_execute_study_logic_different_types(sample_3bus_network):
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
     }
-    arc_res = execute_study_logic(base_request, "test-trace-arc_flash-ga", 0.0)
-    assert arc_res.success is True
+    arc_res = execute_study_logic(base_request, "test-trace-arc_flash-quarantined", 0.0)
+    assert arc_res.success is False
     assert arc_res.study_type == "arc_flash"
+    assert any("ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in str(err) for err in (arc_res.errors or [])), arc_res.errors
+    assert "incident_energy" not in json.dumps(arc_res.data, default=str)
 
 
 def test_execute_study_logic_with_parameters(sample_3bus_network):

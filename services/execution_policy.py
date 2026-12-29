@@ -82,10 +82,14 @@ def evaluate_canonical_execution_policy(
 
     # 1. Enforce DISABLED Lifecycle (Always fails closed, even if feature flag is active)
     if status_str == "disabled":
+        # A quarantined capability (e.g. the simplified arc flash model) carries its
+        # domain-specific reason so every caller can explain the block.
+        blocked_reason = str(getattr(cap, "blocked_reason", "") or "").strip()
         return (
             False,
             "CAPABILITY_DISABLED",
-            f"Capability '{cap.capability_id}' is permanently marked as DISABLED and cannot be executed.",
+            f"Capability '{cap.capability_id}' is permanently marked as DISABLED and cannot be executed."
+            + (f" {blocked_reason}" if blocked_reason else ""),
             cap,
         )
 
