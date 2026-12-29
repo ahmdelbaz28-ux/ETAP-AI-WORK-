@@ -991,13 +991,16 @@ export async function* chatWithLLMStream(
   messages: ChatMessage[],
   config?: Partial<ProviderConfig>,
   signal?: AbortSignal,
+  options?: Omit<ServerChatStreamOptions, "signal">,
 ): AsyncGenerator<string, void, unknown> {
   // ── P4b: server-side chat stream (web key freeze) ────────────────────────
   // In WEB mode (no Electron shell) with the `chat_first_ui` rollout flag
   // enabled, stream through /api/v1/chat/stream so API keys NEVER reach the
   // browser. Electron keeps the legacy local-storage provider flow below.
+  // `options` carries the server's `done` payload (numeric release, warnings,
+  // provenance) to the caller — without it verified values would stay as ⟦n⟧ markers.
   if (!isElectronRuntime() && (await isServerChatStreamEnabled())) {
-    yield* streamFromServerChat(messages, signal);
+    yield* streamFromServerChat(messages, options ? { ...options, signal } : signal);
     return;
   }
 
@@ -1298,6 +1301,23 @@ const HELD_MARKER_RE = /\u27e6n(\d+)\u27e7/g;
  * C5: replace positional hold-back markers with the values released by the
  * server's verifier. A marker with no release verdict stays withheld.
  */
+/**
+ * Finish a streamed server reply with its `done` payload: verified numbers replace their
+ * positional markers, withheld values stay masked, and the server's notice (truncation,
+ * refusal, unverified values) is appended so the reader is told.
+ */
+export function finalizeServerStream(content: string, done: Record<string, unknown> | null | undefined): string {
+  let out = content;
+  if (done?.numeric_release) out = applyNumericRelease(out, done.numeric_release).text;
+  const notice =
+    typeof done?.notice === "string" && done.notice
+      ? done.notice
+      : done?.answer_unvalidated === true
+        ? "Some numeric values could not be traced to a verified result and were withheld."
+        : "";
+  return notice && out ? `${out}\n\n> ⚠️ ${notice}` : out;
+}
+
 export function applyNumericRelease(text: string, release: unknown): { text: string; withheld: number } {
   const map = (release && typeof release === "object" ? (release as Record<string, unknown>) : {}) as Record<
     string,

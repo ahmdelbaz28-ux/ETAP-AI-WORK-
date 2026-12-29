@@ -195,6 +195,7 @@ jobs:
             tests/test_chat_trust_boundary.py \
             tests/test_ai_layer_units.py \
             tests/test_chat_trust_units.py \
+            tests/test_chat_trust_review3.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \
             tests/test_chat_retrieval_h6.py \

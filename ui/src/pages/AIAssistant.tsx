@@ -41,8 +41,18 @@ import {
   chatWithLLMStream,
   getActiveProvider,
   getConfiguredProviders,
+  isElectronRuntime,
   isServerChatStreamEnabled,
+  finalizeServerStream,
 } from "../lib/llm-chat";
+
+/**
+ * System prompt for the DIRECT provider paths only (Electron shell, or the server chat
+ * stream unavailable). On the server path the prompt is owned by the server
+ * (api/chat_trust.chat_system_prompt, C2) and a client system message is never sent.
+ */
+const DIRECT_PROVIDER_SYSTEM_PROMPT =
+  "You are AhmedETAP AI Assistant, an enterprise-grade engineering intelligence assistant for power systems. You help with load flow analysis, short circuit calculations, arc flash analysis, protective relay coordination, and ETAP integrations. Provide accurate, technically correct answers with proper engineering notation. Use markdown for formatting code and equations.";
 import { cn } from "../utils/helpers";
 import { POPULAR_PROVIDERS } from "../lib/providers";
 import { useChatStore } from "../store/chatStore";
@@ -329,13 +339,22 @@ export default function AIAssistant() {
     signal?: AbortSignal,
   ): Promise<void> => {
     let accumulatedContent = "";
+    // a holder object: the payload is assigned from a callback, which TypeScript cannot narrow
+    const streamDone: { payload: Record<string, unknown> | null } = { payload: null };
     try {
-      for await (const chunk of chatWithLLMStream(chatMessages, undefined, signal)) {
+      for await (const chunk of chatWithLLMStream(chatMessages, undefined, signal, {
+        onStreamDone: (payload) => {
+          streamDone.payload = payload;
+        },
+      })) {
         // If aborted mid-stream, keep partial content and stop.
         if (signal?.aborted) break;
         accumulatedContent += chunk;
         patchMessage(assistantMsgId, { content: accumulatedContent });
       }
+      // The server streams numeric values as positional markers and releases them only
+      // once they are verified against a tool result (unverified values stay withheld).
+      accumulatedContent = finalizeServerStream(accumulatedContent, streamDone.payload);
       patchMessage(assistantMsgId, {
         content: accumulatedContent || "(empty response)",
         streaming: false,
@@ -418,8 +437,12 @@ export default function AIAssistant() {
 
     try {
       // C2: the system prompt is owned by the server (api/chat_trust.chat_system_prompt)
-      // and is injected there for every provider — the browser never sends one.
+      // and is injected there for every provider — the browser never sends one on that path.
+      // The direct-provider paths (Electron, or the server stream unavailable) have no server
+      // to inject it, so they keep the legacy assistant prompt.
+      const serverOwnedPrompt = !isElectronRuntime() && (await isServerChatStreamEnabled());
       const chatMessages: ChatMessage[] = [
+        ...(serverOwnedPrompt ? [] : [{ role: "system" as const, content: DIRECT_PROVIDER_SYSTEM_PROMPT }]),
         ...messages.map((m) => ({ role: m.role, content: m.content }) as ChatMessage),
         { role: "user", content: userMsg.content },
       ];
