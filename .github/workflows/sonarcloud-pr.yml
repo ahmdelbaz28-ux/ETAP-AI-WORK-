@@ -329,6 +329,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        # Launch remediation: the curated coverage pytest list measures the new
+        # fail-closed paths; migrations stay OUT of the coverage denominator
+        # (operator-applied SQL — exercised by the dedicated alembic-migrations
+        # workflow + in-process execution tests). NOTE: comments must live ABOVE
+        # `args:` — inside a folded `>` block every line is a literal argument
+        # (a `#` line crashes the scanner with 'Unrecognized option: #').
         with:
           # Use sonar-project.properties at repo root for configuration.
           # It contains: sonar.projectKey, sonar.organization, sonar.sources, sonar.exclusions.
@@ -338,10 +344,6 @@ jobs:
             -Dsonar.organization=ahmdelbaz28-ux
             -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
-            # Launch remediation: the curated coverage pytest list measures the
-            # new fail-closed paths; migrations stay OUT of the coverage
-            # denominator (operator-applied SQL — exercised by the dedicated
-            # alembic-migrations workflow + in-process execution tests).
             -Dsonar.coverage.exclusions=**/migrations/**,**/tests/**,**/__tests__/**,**/*.test.**,**/*_test.**,**/testsprite_tests/**,**/scripts/dev/**,**/docs/demos/**
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info,coverage/lcov.info
             -Dsonar.tests=tests,ui/tests,scada_protocols/tests
