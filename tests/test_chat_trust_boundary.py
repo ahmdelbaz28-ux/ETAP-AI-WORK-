@@ -375,3 +375,32 @@ def test_non_production_keeps_unlimited_when_unset(monkeypatch):
     chat_stream.record_llm_spend("t-cap2", 10**9)
     chat_stream.check_llm_spend_allowance("t-cap2")  # no raise
     dc.reset_distributed_counters_for_tests()
+
+
+# ── get_study_results: the caller's tenant is mandatory (fail closed) ───────
+
+def test_get_study_results_refuses_an_empty_tenant_without_querying(monkeypatch):
+    """A missing/empty tenant must never widen the read to every tenant's rows."""
+    import asyncio
+
+    import api.database as db_mod
+
+    def _must_not_query():
+        raise AssertionError("the results store must not be queried without a tenant")
+
+    monkeypatch.setattr(db_mod, "async_session", _must_not_query)
+
+    class _Ctx:
+        tenant_id = ""
+        project_id = "proj-1"
+
+    out = asyncio.run(chat_trust._get_study_results(_Ctx(), ""))
+    assert out["status"] == "ERROR"
+    assert out["code"] == "TENANT_REQUIRED"
+    assert "results" not in out
+
+    class _NoAttrCtx:
+        project_id = "proj-1"
+
+    out2 = asyncio.run(chat_trust._get_study_results(_NoAttrCtx(), "load_flow"))
+    assert out2["code"] == "TENANT_REQUIRED"

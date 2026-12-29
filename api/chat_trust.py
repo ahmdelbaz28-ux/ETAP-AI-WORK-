@@ -401,18 +401,24 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
     from api.database import async_session
     from api.projects import StudyResult
 
-    tenant_id = getattr(context, "tenant_id", None)
-    project_id = getattr(context, "project_id", None)
+    tenant_id = str(getattr(context, "tenant_id", None) or "").strip()
+    project_id = str(getattr(context, "project_id", None) or "").strip()
     if not project_id:
         return {"status": "NOT_FOUND", "message": "No project is bound to this conversation."}
+    # Fail closed: a missing/empty tenant must NEVER widen the read to other tenants' rows.
+    if not tenant_id:
+        return {
+            "status": "ERROR",
+            "code": "TENANT_REQUIRED",
+            "message": "No tenant identity is bound to this conversation; study results cannot be read.",
+        }
     stmt = (
         select(StudyResult)
         .where(StudyResult.project_id == project_id, StudyResult.status == "completed")
         .order_by(desc(StudyResult.created_at))
         .limit(5)
     )
-    if tenant_id:
-        stmt = stmt.where((StudyResult.tenant_id == tenant_id) | (StudyResult.tenant_id.is_(None)))
+    stmt = stmt.where((StudyResult.tenant_id == tenant_id) | (StudyResult.tenant_id.is_(None)))
     if study_type:
         stmt = stmt.where(StudyResult.study_type == study_type)
     try:
