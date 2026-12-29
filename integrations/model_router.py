@@ -80,16 +80,19 @@ TIER_MODELS: Dict[ModelTier, List[str]] = {
         "claude-haiku-5-5",
         "gemini-3.8-flash",
         "gpt-5.4-nano",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
     ],
     ModelTier.STANDARD: [
         "gpt-5.5",
         "claude-sonnet-5-5",
         "gemini-3.1-pro-preview",
+        "nvidia/nemotron-3-super-120b-a12b",
     ],
     ModelTier.REASONING: [
         "gpt-5.5-pro",
         "claude-opus-5-5",
         "claude-fable-5-1",
+        "nvidia/nemotron-3-ultra-550b-a55b",
     ],
 }
 

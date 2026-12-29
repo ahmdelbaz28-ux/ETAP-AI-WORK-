@@ -1171,6 +1171,20 @@ def _resolve_failover_configs(
     return configs
 
 
+def _drive_adapter(adapter, client, candidate, body, tools):
+    """Call an upstream adapter with ``tools`` when its signature accepts them.
+
+    Production adapters take ``tools``; narrower adapters (and test doubles) that
+    predate tool calling are called without it instead of failing the stream.
+    """
+    import inspect
+
+    params = inspect.signature(adapter).parameters
+    if "tools" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return adapter(client, candidate, body, tools=tools)
+    return adapter(client, candidate, body)
+
+
 async def _chat_event_stream(
     session_id: str,
     messages: List[ChatMessageIn],
@@ -1225,7 +1239,8 @@ async def _chat_event_stream(
     final_info: Dict[str, Any] = {}
     filters: List[NumericHoldbackFilter] = []
     tool_log: List[Dict[str, Any]] = []
-    emitted_parts: List[str] = []
+    emitted_parts: List[str] = []   # as streamed (hold-back markers in place)
+    raw_parts: List[str] = []       # verbatim model text (for schema validation)
     # Traceability sources: the user's own words first, tool results are appended as they arrive.
     sources: List[str] = [m.content for m in messages if m.role == "user"]
     verifier_error = False
@@ -1307,10 +1322,11 @@ async def _chat_event_stream(
                             try:
                                 with obs_cm as obs:
                                     try:
-                                        async for delta in adapter(client, candidate, body, tools=CHAT_TOOLS):
+                                        async for delta in _drive_adapter(adapter, client, candidate, body, CHAT_TOOLS):
                                             provider_deltas += 1
                                             deltas += 1
                                             raw_round.append(delta)
+                                            raw_parts.append(delta)
                                             piece = round_filter.feed(delta)
                                             if piece:
                                                 collected_tokens.append(piece)
@@ -1512,7 +1528,9 @@ async def _chat_event_stream(
         if is_strict_feature_enabled("chat_structured"):
             from api.answer_schema import EngineerAnswer
 
-            full_text = "".join(emitted_parts).strip()
+            # Schema validation runs on the VERBATIM model text (the streamed copy
+            # carries hold-back markers in place of numbers).
+            full_text = "".join(raw_parts).strip()
             try:
                 ans_obj = EngineerAnswer.model_validate_json(full_text)
                 done_payload["structured"] = True

@@ -12,7 +12,8 @@ from api.token_budget import budget_manager, estimate_tokens
 
 @pytest.mark.asyncio
 async def test_chat_system_prompt_injection_flag_enabled():
-    """Verify that when chat_system_prompt is True, etap_engineer_agent system prompt is injected at index 0."""
+    """C1: the server prompt is ALWAYS injected — canonical prompt + CHAT_SAFETY_RULES
+    (the chat_system_prompt flag is no longer consulted; it is kept only as a legacy env)."""
     messages = [ChatMessageIn(role="user", content="What is the short circuit level at Bus 1?")]
     cfg = ProviderConfig(id="openai", model="gpt-4o", api_key="sk-test", base_url="https://api.openai.com/v1")
 
@@ -33,13 +34,15 @@ async def test_chat_system_prompt_injection_flag_enabled():
     assert len(captured_body) >= 2
     assert captured_body[0]["role"] == "system"
     expected_prompt = get_system_prompt("etap_engineer_agent")
-    assert captured_body[0]["content"] == expected_prompt
-    assert captured_body[1]["content"] == "What is the short circuit level at Bus 1?"
+    assert captured_body[0]["content"].startswith(expected_prompt)
+    assert "CHAT SAFETY RULES" in captured_body[0]["content"]
+    assert captured_body[-1]["content"] == "What is the short circuit level at Bus 1?"
 
 
 @pytest.mark.asyncio
-async def test_chat_system_prompt_flag_disabled_preserves_plain_messages():
-    """Verify that when chat_system_prompt is False, no system prompt is injected."""
+async def test_chat_system_prompt_flag_disabled_still_injects_server_prompt():
+    """C1: the flag being off must NOT remove the server prompt — the browser can never
+    obtain a prompt-less chat stream."""
     messages = [ChatMessageIn(role="user", content="Hello")]
     cfg = ProviderConfig(id="openai", model="gpt-4o", api_key="sk-test", base_url="https://api.openai.com/v1")
 
@@ -57,9 +60,10 @@ async def test_chat_system_prompt_flag_disabled_preserves_plain_messages():
 
                 events = [ev async for ev in _chat_event_stream("sess-2", messages, cfg)]
 
-    assert len(captured_body) == 1
-    assert captured_body[0]["role"] == "user"
-    assert captured_body[0]["content"] == "Hello"
+    assert captured_body[0]["role"] == "system"
+    assert "CHAT SAFETY RULES" in captured_body[0]["content"]
+    assert captured_body[-1]["role"] == "user"
+    assert captured_body[-1]["content"] == "Hello"
 
 
 def test_history_pruning_keeps_100_plus_messages_within_budget():
