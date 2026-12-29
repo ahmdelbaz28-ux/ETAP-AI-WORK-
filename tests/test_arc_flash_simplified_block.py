@@ -79,6 +79,7 @@ def _pdf_text(pdf_bytes: bytes) -> str:
 
 # ── policy + registry ─────────────────────────────────────────────────────────
 
+
 @pytest.mark.parametrize("study", ["arc_flash", "ARC_FLASH", "arcflash", "Arc Flash", "arc-flash"])
 def test_policy_recognises_every_spelling(study):
     assert is_arc_flash(study) is True
@@ -111,6 +112,7 @@ def test_study_types_endpoint_lists_arc_flash_as_disabled():
 
 # ── canonical orchestrator (API, worker, chat study intent all route through it) ──
 
+
 @pytest.mark.asyncio
 async def test_canonical_orchestrator_rejects_arc_flash_without_executing(monkeypatch):
     from services.execution_orchestrator import get_execution_orchestrator
@@ -138,7 +140,11 @@ async def test_canonical_orchestrator_rejects_arc_flash_without_executing(monkey
 
 
 def test_api_studies_run_refuses_arc_flash_with_403(client):
-    resp = client.post("/api/v1/studies/run", headers=_auth_headers(), json={"study_type": "arc_flash", "parameters": ARC_FLASH_PARAMS})
+    resp = client.post(
+        "/api/v1/studies/run",
+        headers=_auth_headers(),
+        json={"study_type": "arc_flash", "parameters": ARC_FLASH_PARAMS},
+    )
     assert resp.status_code == 403, resp.text
     assert ARC_FLASH_SIMPLIFIED_BLOCKED in resp.text
     assert "incident_energy" not in resp.text and "1250" not in resp.text
@@ -154,15 +160,49 @@ def test_api_studies_run_still_serves_other_studies(client):
             "system": {
                 "base_mva": 100.0,
                 "buses": [
-                    {"bus_id": 1, "bus_type": "slack", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 110.0},
-                    {"bus_id": 2, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 110.0},
-                    {"bus_id": 3, "bus_type": "pq", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 10.0},
+                    {
+                        "bus_id": 1,
+                        "bus_type": "slack",
+                        "voltage_magnitude": 1.0,
+                        "voltage_angle": 0.0,
+                        "base_kv": 110.0,
+                    },
+                    {
+                        "bus_id": 2,
+                        "bus_type": "pq",
+                        "voltage_magnitude": 1.0,
+                        "voltage_angle": 0.0,
+                        "base_kv": 110.0,
+                    },
+                    {
+                        "bus_id": 3,
+                        "bus_type": "pq",
+                        "voltage_magnitude": 1.0,
+                        "voltage_angle": 0.0,
+                        "base_kv": 10.0,
+                    },
                 ],
                 "lines": [
-                    {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.0, "x1": 0.05, "r0": 0.0, "x0": 0.05, "bshunt1": 0.0}
+                    {
+                        "line_id": 1,
+                        "from_bus_id": 1,
+                        "to_bus_id": 2,
+                        "r1": 0.0,
+                        "x1": 0.05,
+                        "r0": 0.0,
+                        "x0": 0.05,
+                        "bshunt1": 0.0,
+                    }
                 ],
                 "transformers": [
-                    {"transformer_id": 1, "from_bus_id": 2, "to_bus_id": 3, "r1": 0.0, "x1": 0.1, "vector_group": "Dyn11"}
+                    {
+                        "transformer_id": 1,
+                        "from_bus_id": 2,
+                        "to_bus_id": 3,
+                        "r1": 0.0,
+                        "x1": 0.1,
+                        "vector_group": "Dyn11",
+                    }
                 ],
                 "generators": [
                     {"generator_id": 1, "bus_id": 1, "r1": 0.0, "x1": 0.15, "r0": 0.0, "x0": 0.15}
@@ -175,6 +215,7 @@ def test_api_studies_run_still_serves_other_studies(client):
 
 
 # ── chat: study-intent path and the two chat tools ───────────────────────────
+
 
 @pytest.mark.asyncio
 async def test_chat_study_intent_path_reports_the_block_without_running_anything():
@@ -209,7 +250,9 @@ async def test_chat_tools_refuse_arc_flash_even_when_a_result_is_persisted(monke
     from engine.unified_chat_core import AgentRunStore
 
     monkeypatch.setattr(AgentRunStore, "create_pending_approval_for_step", _no_pending)
-    out = await chat_trust.execute_chat_tool("request_engineering_study", {"study_type": "arc_flash"}, context=_Ctx(), system_data=None)
+    out = await chat_trust.execute_chat_tool(
+        "request_engineering_study", {"study_type": "arc_flash"}, context=_Ctx(), system_data=None
+    )
     assert out["status"] == "ERROR" and out["code"] == ARC_FLASH_SIMPLIFIED_BLOCKED
     assert requested == []
 
@@ -236,22 +279,36 @@ async def test_chat_tools_refuse_arc_flash_even_when_a_result_is_persisted(monke
 
         async def execute(self, stmt):
             captured["stmt"] = stmt
-            return _FakeExec([SimpleNamespace(study_type="arc_flash", completed_at=None, created_at=None, results=dict(SIMPLIFIED_RESULT))])
+            return _FakeExec(
+                [
+                    SimpleNamespace(
+                        study_type="arc_flash",
+                        completed_at=None,
+                        created_at=None,
+                        results=dict(SIMPLIFIED_RESULT),
+                    )
+                ]
+            )
 
     captured: dict = {}
 
     import api.database as db_mod
 
     monkeypatch.setattr(db_mod, "async_session", lambda: _FakeDB())
-    out = await chat_trust.execute_chat_tool("get_study_results", {"study_type": "arc_flash"}, context=_Ctx(), system_data=None)
+    out = await chat_trust.execute_chat_tool(
+        "get_study_results", {"study_type": "arc_flash"}, context=_Ctx(), system_data=None
+    )
     assert out["status"] == "ERROR" and out["code"] == ARC_FLASH_SIMPLIFIED_BLOCKED
     # Without a type filter the tool excludes arc-flash rows at the query level (never served).
-    out = await chat_trust.execute_chat_tool("get_study_results", {}, context=_Ctx(), system_data=None)
+    out = await chat_trust.execute_chat_tool(
+        "get_study_results", {}, context=_Ctx(), system_data=None
+    )
     assert "arc_flash" not in json.dumps(out)
     assert str(captured["stmt"]).lower().count("arc_flash") >= 1 or out["status"] == "NOT_FOUND"
 
 
 # ── agents: ArcFlashAgent.execute and the DesignAgent cross-check ────────────
+
 
 @pytest.mark.asyncio
 async def test_arc_flash_agent_execute_is_blocked_before_any_calculation(monkeypatch):
@@ -265,7 +322,12 @@ async def test_arc_flash_agent_execute_is_blocked_before_any_calculation(monkeyp
     monkeypatch.setattr(arc_flash_engine.ArcFlashEngine, "calculate", _must_not_run)
     monkeypatch.setattr(arc_flash_engine.ArcFlashEngine, "calculate_incident_energy", _must_not_run)
     res = await ArcFlashAgent().execute(
-        EngineeringTask(task_id="af-1", description="arc flash", study_types=[StudyType.ARC_FLASH], parameters={"analysis_type": "full", **ARC_FLASH_PARAMS})
+        EngineeringTask(
+            task_id="af-1",
+            description="arc flash",
+            study_types=[StudyType.ARC_FLASH],
+            parameters={"analysis_type": "full", **ARC_FLASH_PARAMS},
+        )
     )
     assert res.status == AgentStatus.FAILED
     assert res.data.get("error_code") == ARC_FLASH_SIMPLIFIED_BLOCKED
@@ -274,7 +336,9 @@ async def test_arc_flash_agent_execute_is_blocked_before_any_calculation(monkeyp
 
 
 @pytest.mark.asyncio
-async def test_design_agent_cross_check_reports_the_block_and_emits_no_arc_flash_numbers(monkeypatch):
+async def test_design_agent_cross_check_reports_the_block_and_emits_no_arc_flash_numbers(
+    monkeypatch,
+):
     from agents.design_agent import DesignAgent
     from agents.models import EngineeringTask
 
@@ -282,10 +346,18 @@ async def test_design_agent_cross_check_reports_the_block_and_emits_no_arc_flash
         raise AssertionError("the simplified engine must not be reached")
 
     monkeypatch.setattr("agents.arc_flash_agent.ArcFlashAgent.execute", _must_not_run)
-    monkeypatch.setattr("agents.arc_flash_agent.ArcFlashAgent.calculate_incident_energy", _must_not_run)
+    monkeypatch.setattr(
+        "agents.arc_flash_agent.ArcFlashAgent.calculate_incident_energy", _must_not_run
+    )
     validations = await DesignAgent()._run_cross_agent_validations(
         task=EngineeringTask(task_id="gd-1", description="design", study_types=[], parameters={}),
-        params={"primary_voltage_kv": 132.0, "secondary_voltage_kv": 33.0, "total_load_mva": 40.0, "pcc_fault_mva": 2500.0, "num_feeders": 4},
+        params={
+            "primary_voltage_kv": 132.0,
+            "secondary_voltage_kv": 33.0,
+            "total_load_mva": 40.0,
+            "pcc_fault_mva": 2500.0,
+            "num_feeders": 4,
+        },
         topology={"switchgear": {}},
         primary_kv=132.0,
         secondary_kv=33.0,
@@ -299,7 +371,11 @@ async def test_design_agent_cross_check_reports_the_block_and_emits_no_arc_flash
     assert af["status"] == "blocked"
     assert af["code"] == ARC_FLASH_SIMPLIFIED_BLOCKED
     assert af["validation_status"] is not True
-    assert af["incident_energy_cal_cm2"] is None and af["arc_flash_boundary_mm"] is None and af["ppe_level"] is None
+    assert (
+        af["incident_energy_cal_cm2"] is None
+        and af["arc_flash_boundary_mm"] is None
+        and af["ppe_level"] is None
+    )
     assert validations["blocked_checks"] == ["arc_flash"]
     # the other cross-checks still ran and are reported
     assert validations["short_circuit"]["secondary_bus_fault_ka"] > 0
@@ -317,7 +393,11 @@ def test_generative_design_chat_format_states_the_block_instead_of_numbers():
             "topology": {"transformers": []},
             "validations": {
                 "short_circuit": {"validation_status": True},
-                "arc_flash": {**arc_flash_blocked_result(), "status": "blocked", "validation_status": False},
+                "arc_flash": {
+                    **arc_flash_blocked_result(),
+                    "status": "blocked",
+                    "validation_status": False,
+                },
                 "cable_sizing": {},
                 "protection_coordination": {},
                 "overall_valid": True,
@@ -332,8 +412,14 @@ def test_generative_design_chat_format_states_the_block_instead_of_numbers():
 
 # ── reports: PDF / Excel export and the PE stamp ─────────────────────────────
 
+
 def _study(study_type: str, results: dict) -> dict:
-    return {"study_type": study_type, "status": "completed", "created_at": "2026-12-29T10:00:00Z", "results": results}
+    return {
+        "study_type": study_type,
+        "status": "completed",
+        "created_at": "2026-12-29T10:00:00Z",
+        "results": results,
+    }
 
 
 def test_pdf_export_withholds_simplified_arc_flash_results_and_says_so():
@@ -341,11 +427,26 @@ def test_pdf_export_withholds_simplified_arc_flash_results_and_says_so():
 
     studies = [
         _study("load_flow", {"converged": True, "iterations": 4}),
-        _study("arc_flash", {"locations": [{"equipment": "SWG-1", "voltage_kv": 13.8, "incident_energy_cal_cm2": 6.83, "arc_flash_boundary_mm": 1250.4, "ppe_category": "2"}]}),
+        _study(
+            "arc_flash",
+            {
+                "locations": [
+                    {
+                        "equipment": "SWG-1",
+                        "voltage_kv": 13.8,
+                        "incident_energy_cal_cm2": 6.83,
+                        "arc_flash_boundary_mm": 1250.4,
+                        "ppe_category": "2",
+                    }
+                ]
+            },
+        ),
     ]
     text = _pdf_text(generate_pdf_export("Plant A", studies))
     assert "6.83" not in text and "1250" not in text and "SWG-1" not in text
-    assert "Category 2" not in text and "PPE" not in text.split("withheld")[0].split("Arc Flash")[-1]
+    assert (
+        "Category 2" not in text and "PPE" not in text.split("withheld")[0].split("Arc Flash")[-1]
+    )
     assert ARC_FLASH_SIMPLIFIED_BLOCKED in text
     assert "Load Flow" in text  # the other study is still reported
 
@@ -363,11 +464,31 @@ def test_excel_export_withholds_simplified_arc_flash_results():
     from api.services.export_generator import generate_excel_export
 
     studies = [
-        _study("short_circuit", {"faults": [{"bus": "Bus 1", "ik_ss": 24.2, "ip": 61.5, "sk": 691.0}]}),
-        _study("arc_flash", {"locations": [{"equipment": "SWG-1", "incident_energy_cal_cm2": 6.83, "arc_flash_boundary_mm": 1250.4, "ppe_category": "2"}]}),
+        _study(
+            "short_circuit", {"faults": [{"bus": "Bus 1", "ik_ss": 24.2, "ip": 61.5, "sk": 691.0}]}
+        ),
+        _study(
+            "arc_flash",
+            {
+                "locations": [
+                    {
+                        "equipment": "SWG-1",
+                        "incident_energy_cal_cm2": 6.83,
+                        "arc_flash_boundary_mm": 1250.4,
+                        "ppe_category": "2",
+                    }
+                ]
+            },
+        ),
     ]
     wb = load_workbook(io.BytesIO(generate_excel_export("Plant A", studies)))
-    cells = [str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value is not None]
+    cells = [
+        str(c.value)
+        for ws in wb.worksheets
+        for row in ws.iter_rows()
+        for c in row
+        if c.value is not None
+    ]
     joined = "\n".join(cells)
     assert "6.83" not in joined and "1250.4" not in joined and "SWG-1" not in joined
     assert any(ARC_FLASH_SIMPLIFIED_BLOCKED in c for c in cells)
@@ -378,12 +499,15 @@ def test_pe_stamp_refuses_to_certify_simplified_arc_flash_results():
     from api.pe_stamp import PEStamp
 
     with pytest.raises(ValueError, match=ARC_FLASH_SIMPLIFIED_BLOCKED):
-        PEStamp.sign_study([_study("load_flow", {"converged": True}), _study("arc_flash", dict(SIMPLIFIED_RESULT))])
+        PEStamp.sign_study(
+            [_study("load_flow", {"converged": True}), _study("arc_flash", dict(SIMPLIFIED_RESULT))]
+        )
     with pytest.raises(ValueError, match=ARC_FLASH_SIMPLIFIED_BLOCKED):
         PEStamp.sign_study({"study_type": "arc_flash", "results": dict(SIMPLIFIED_RESULT)})
 
 
 # ── API reads + benchmark export ─────────────────────────────────────────────
+
 
 def test_projects_api_never_serves_persisted_arc_flash_numbers():
     from api.projects import StudyResultResponse
@@ -403,14 +527,22 @@ def test_projects_api_never_serves_persisted_arc_flash_numbers():
     )
     out = StudyResultResponse.model_validate(row)
     assert out.results["blocked"] == ARC_FLASH_SIMPLIFIED_BLOCKED
-    assert "incident_energy" not in json.dumps(out.results) and "6.83" not in json.dumps(out.results)
+    assert "incident_energy" not in json.dumps(out.results) and "6.83" not in json.dumps(
+        out.results
+    )
 
-    other = StudyResultResponse.model_validate(SimpleNamespace(**{**vars(row), "study_type": "load_flow", "results": {"converged": True}}))
+    other = StudyResultResponse.model_validate(
+        SimpleNamespace(**{**vars(row), "study_type": "load_flow", "results": {"converged": True}})
+    )
     assert other.results == {"converged": True}
 
 
 def test_projects_api_refuses_to_queue_an_arc_flash_study(client):
-    resp = client.post("/api/v1/projects/any-project/studies", headers=_auth_headers(), json={"study_type": "arc_flash", "config": {}})
+    resp = client.post(
+        "/api/v1/projects/any-project/studies",
+        headers=_auth_headers(),
+        json={"study_type": "arc_flash", "config": {}},
+    )
     assert resp.status_code == 403, resp.text
     assert ARC_FLASH_SIMPLIFIED_BLOCKED in resp.text
 
@@ -438,5 +570,7 @@ def test_mastra_python_sandbox_cannot_import_the_engine():
 
 def test_arc_flash_prompts_do_not_promise_simplified_results():
     """The arc flash prompt must tell the model that no value may be produced until certification."""
-    text = (Path(__file__).resolve().parent.parent / "prompts" / "arcflash_agent.prompt.yaml").read_text(encoding="utf-8")
+    text = (
+        Path(__file__).resolve().parent.parent / "prompts" / "arcflash_agent.prompt.yaml"
+    ).read_text(encoding="utf-8")
     assert ARC_FLASH_SIMPLIFIED_BLOCKED in text or "not certified" in text.lower()

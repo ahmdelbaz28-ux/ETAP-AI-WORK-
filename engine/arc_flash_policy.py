@@ -37,10 +37,17 @@ _ARC_FLASH_STUDY_TYPES = frozenset(
 )
 
 #: Values that identify a result payload as output of the simplified engine.
-_SIMPLIFIED_MODEL_VALUES = frozenset({"simplified_empirical", "non_compliant_simplified_educational"})
+_SIMPLIFIED_MODEL_VALUES = frozenset(
+    {"simplified_empirical", "non_compliant_simplified_educational"}
+)
 #: Result keys that only the simplified arc flash engine produces (top level of a result payload).
 _ARC_FLASH_RESULT_KEYS = frozenset(
-    {"incident_energy_cal_per_cm2", "incident_energy_cal_cm2", "arc_flash_boundary_mm", "arc_flash_boundary_in"}
+    {
+        "incident_energy_cal_per_cm2",
+        "incident_energy_cal_cm2",
+        "arc_flash_boundary_mm",
+        "arc_flash_boundary_in",
+    }
 )
 
 
@@ -100,7 +107,11 @@ def without_arc_flash(studies: Iterable[Any]) -> List[Any]:
     """Drop every arc flash study from a report / export payload (nothing else changes)."""
     kept: List[Any] = []
     for study in studies or []:
-        study_type = study.get("study_type") if isinstance(study, dict) else getattr(study, "study_type", None)
+        study_type = (
+            study.get("study_type")
+            if isinstance(study, dict)
+            else getattr(study, "study_type", None)
+        )
         if is_arc_flash(study_type):
             continue
         kept.append(study)

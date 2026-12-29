@@ -73,7 +73,9 @@ def chat_system_prompt(canonical_prompt: str) -> str:
     return (base + CHAT_SAFETY_RULES) if base else CHAT_SAFETY_RULES.lstrip()
 
 
-def prompt_provenance(system_prompt: str, prompts_manifest_version: str, policy_version: Any) -> Dict[str, Any]:
+def prompt_provenance(
+    system_prompt: str, prompts_manifest_version: str, policy_version: Any
+) -> Dict[str, Any]:
     """M2: identify the prompt + policy that produced an answer."""
     return {
         "prompt_version": prompts_manifest_version or "unknown",
@@ -145,13 +147,13 @@ def tool_result_envelope(result: Dict[str, Any]) -> str:
 #   * Retrieved documents, the model's memory and anything else release nothing.
 # A number with no binding stays masked and the answer is flagged ``answer_unvalidated``.
 
-_DIGITS = "0-9\u0660-\u0669\u06F0-\u06F9"  # ASCII, Arabic-Indic, Eastern Arabic-Indic
+_DIGITS = "0-9\u0660-\u0669\u06f0-\u06f9"  # ASCII, Arabic-Indic, Eastern Arabic-Indic
 _DIGIT_TRANSLATE = str.maketrans(
     "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"
-    "\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9",
+    "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9",
     "01234567890123456789",
 )
-_AR_LETTER = "\u0600-\u06FF"
+_AR_LETTER = "\u0600-\u06ff"
 _NUM = (
     rf"(?:[{_DIGITS}]{{1,3}}(?:[,\u066C][{_DIGITS}]{{3}})+|[{_DIGITS}]+)(?:[.\u066B][{_DIGITS}]+)?"
 )
@@ -163,8 +165,25 @@ def _u(*aliases: str) -> str:
 
 #: (family, canonical unit, alias pattern, factor from the canonical unit to the family base)
 _UNIT_SPECS: Tuple[Tuple[str, str, str, float], ...] = (
-    ("energy_density", "cal/cm^2", _u(r"cal/cm²", r"cal/cm2", r"cal/cm\^2", r"calories?/cm²", r"سعر(?:ات|[اةه])?/سم²", r"كالوري/سم²"), 1.0),
-    ("energy_density", "J/cm^2", _u(r"J/cm²", r"J/cm2", r"J/cm\^2", r"joules?/cm²", r"جول/سم²"), 1.0 / 4.184),
+    (
+        "energy_density",
+        "cal/cm^2",
+        _u(
+            r"cal/cm²",
+            r"cal/cm2",
+            r"cal/cm\^2",
+            r"calories?/cm²",
+            r"سعر(?:ات|[اةه])?/سم²",
+            r"كالوري/سم²",
+        ),
+        1.0,
+    ),
+    (
+        "energy_density",
+        "J/cm^2",
+        _u(r"J/cm²", r"J/cm2", r"J/cm\^2", r"joules?/cm²", r"جول/سم²"),
+        1.0 / 4.184,
+    ),
     ("current", "kA", _u(r"kA", r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", r"كأ"), 1000.0),
     ("current", "mA", _u(r"mA"), 0.001),
     ("current", "A", _u(r"A", r"amps?", r"amperes?", r"أمبير", r"امبير"), 1.0),
@@ -219,7 +238,9 @@ HELD_NUMBER_RE = re.compile(
     re.IGNORECASE,
 )
 #: bare integer — held as well (counts, PPE categories, ids) and released only with a binding
-_BARE_INT_RE = re.compile(rf"(?<![\w.,{_AR_LETTER}\-^])(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])")
+_BARE_INT_RE = re.compile(
+    rf"(?<![\w.,{_AR_LETTER}\-^])(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
+)
 _DESIGNATION_BEFORE_RE = re.compile(
     r"(?:IEEE|IEC|NFPA|ANSI|ISO|\bEN\b|UL|CSA|NEMA|API|\bAS\b|\bBS\b|NEC|NESC|JIC|CLAUSE|SECTION|§|PART|CHAPTER|"
     r"TABLE|FIGURE|EQ\.?|EQUATION|STEP|PAGE|p\.|\bCH\.?|No\.)\s*[:#]?\s*$",
@@ -232,22 +253,95 @@ MASK = "▒▒▒"
 
 #: quantity nouns that may precede a number (English + Arabic) → canonical quantity key
 _QUANTITY_TERMS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
-    ("ppe_category", ("ppe category", "ppe level", "فئة ملابس", "فئة الحماية", "فئة ppe", "فئة", "تصنيف")),
-    ("incident_energy", ("incident energ", "thermal energy", "طاقة الحادثة", "الطاقة الواقعة", "طاقة الواقعة", "الطاقة الحرارية", "energy", "الطاقة")),
-    ("arc_flash_boundary", ("arc flash boundary", "flash protection boundary", "protection boundary", "boundary", "حدود القوس", "الحد الفاصل", "مسافة القوس", "المسافة الفاصلة", "الحد")),
-    ("bolted_fault_current", ("bolted fault current", "bolted three-phase", "three-phase fault current", "short-circuit current", "short circuit current", "fault current", "تيار القصر", "تيار العطل")),
+    (
+        "ppe_category",
+        ("ppe category", "ppe level", "فئة ملابس", "فئة الحماية", "فئة ppe", "فئة", "تصنيف"),
+    ),
+    (
+        "incident_energy",
+        (
+            "incident energ",
+            "thermal energy",
+            "طاقة الحادثة",
+            "الطاقة الواقعة",
+            "طاقة الواقعة",
+            "الطاقة الحرارية",
+            "energy",
+            "الطاقة",
+        ),
+    ),
+    (
+        "arc_flash_boundary",
+        (
+            "arc flash boundary",
+            "flash protection boundary",
+            "protection boundary",
+            "boundary",
+            "حدود القوس",
+            "الحد الفاصل",
+            "مسافة القوس",
+            "المسافة الفاصلة",
+            "الحد",
+        ),
+    ),
+    (
+        "bolted_fault_current",
+        (
+            "bolted fault current",
+            "bolted three-phase",
+            "three-phase fault current",
+            "short-circuit current",
+            "short circuit current",
+            "fault current",
+            "تيار القصر",
+            "تيار العطل",
+        ),
+    ),
     ("arc_current", ("arcing current", "arc current", "تيار القوس")),
     ("working_distance", ("working distance", "مسافة العمل", "مسافة الأمان")),
     ("distance", ("distance", "المسافة")),
     ("time", ("duration", "time", "الزمن")),
     ("arc_gap", ("conductor gap", "electrode gap", "arc gap", "gap distance", "الفجوة", "فجوة")),
-    ("arc_duration", ("arc duration", "clearing time", "trip time", "operating time", "fault duration", "زمن الفصل", "مدة القوس", "زمن القوس", "المدة")),
-    ("voltage", ("nominal voltage", "system voltage", "line-to-line voltage", "voltage", "الجهد", "جهد")),
+    (
+        "arc_duration",
+        (
+            "arc duration",
+            "clearing time",
+            "trip time",
+            "operating time",
+            "fault duration",
+            "زمن الفصل",
+            "مدة القوس",
+            "زمن القوس",
+            "المدة",
+        ),
+    ),
+    (
+        "voltage",
+        ("nominal voltage", "system voltage", "line-to-line voltage", "voltage", "الجهد", "جهد"),
+    ),
     ("current", ("load current", "current", "التيار")),
     ("impedance", ("impedance", "reactance", "الممانعة", "المعاوقة")),
     ("power", ("apparent power", "active power", "power", "load", "القدرة", "الحمل")),
     ("resistance", ("soil resistivity", "ground resistance", "resistance", "المقاومة")),
-    ("count", ("iterations", "buses", "transformers", "feeders", "relays", "panels", "circuits", "nodes", "bays", "steps", "محولات", "قواعر", "مرحلات")),
+    (
+        "count",
+        (
+            "iterations",
+            "buses",
+            "transformers",
+            "feeders",
+            "relays",
+            "panels",
+            "circuits",
+            "nodes",
+            "bays",
+            "steps",
+            "محولات",
+            "قواعر",
+            "مرحلات",
+        ),
+    ),
 )
 #: quantities that describe the same engineering concept; a GENERIC noun (``current``,
 #: ``energy`` …) matches every specific quantity of its group, two specific ones never match
@@ -279,7 +373,11 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
     (r"^arc_flash_boundary_in$", "arc_flash_boundary", "in"),
     (r"^working_distance_mm$", "working_distance", "mm"),
     (r"^working_distance_in$", "working_distance", "in"),
-    (r"^(bolted_)?fault_current_ka$|^ik_ss(_ka)?$|^ip(_peak)?(_ka)?$", "bolted_fault_current", "kA"),
+    (
+        r"^(bolted_)?fault_current_ka$|^ik_ss(_ka)?$|^ip(_peak)?(_ka)?$",
+        "bolted_fault_current",
+        "kA",
+    ),
     (r"^(reduced_)?arc_current_ka$", "arc_current", "kA"),
     (r"^voltage_kv$|^base_kv$|^nominal_kv$", "voltage", "kV"),
     (r"^voltage_magnitude_pu$|^voltage_pu$", "voltage", "p.u."),
@@ -288,7 +386,11 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
     (r"^enclosure_(width|height|depth)_mm$", "enclosure_dimension", "mm"),
     (r"^sk_mva$", "short_circuit_power", "MVA"),
     (r".*_pct$|^percent(age)?$", "percent", "%"),
-    (r"^(iterations?|num_feeders|transformer_count|relay_count|feeder_count|buses_count|count|nodes?_count)$", "count", None),
+    (
+        r"^(iterations?|num_feeders|transformer_count|relay_count|feeder_count|buses_count|count|nodes?_count)$",
+        "count",
+        None,
+    ),
     (r"^(ppe_level|ppe_category)$", "ppe_category", "category"),
 )
 
@@ -298,7 +400,9 @@ class HeldSegment:
     index: int
     text: str
     numbers: List[Tuple[int, int]] = field(default_factory=list)  # (start, end) spans in text
-    context: str = ""  # emitted text right before the segment — the quantity noun usually lives here
+    context: str = (
+        ""  # emitted text right before the segment — the quantity noun usually lives here
+    )
     after: str = ""  # text right after the segment — count nouns follow the number ("3 iterations")
 
 
@@ -333,7 +437,9 @@ class NumericHoldbackFilter:
         self._carry = ""
         # Hold back a trailing number-like fragment (it may continue in the next delta,
         # e.g. "12." + "5 cal/cm²"). It is re-examined together with that delta.
-        m = re.search(rf"(?<![\w.,^\-({_AR_LETTER}])[{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]*)?$", text)
+        m = re.search(
+            rf"(?<![\w.,^\-({_AR_LETTER}])[{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]*)?$", text
+        )
         if m:
             self._carry = text[m.start() :]
             text = text[: m.start()]
@@ -380,12 +486,17 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
         num_end = m.end("num") if m.group("num") is not None else m.end("dnum")
         token = text[num_start:num_end]
         unit = m.group("unit") or ""
-        if unit and unit.isascii() and unit.lower() in _AMBIGUOUS_SHORT_UNITS and text[m.end() : m.end() + 1].isalpha():
+        if (
+            unit
+            and unit.isascii()
+            and unit.lower() in _AMBIGUOUS_SHORT_UNITS
+            and text[m.end() : m.end() + 1].isalpha()
+        ):
             unit = ""  # "5 in the box" — an ordinary word, not a unit
         if unit:
             found.append((num_start, num_end, m.end()))
             consumed.append((num_start, m.end()))
-        elif "." in token or "\u066B" in token:
+        elif "." in token or "\u066b" in token:
             found.append((num_start, num_end, num_end))  # a unit-less decimal is always held
     for m in _BARE_INT_RE.finditer(text):
         num_start, num_end = m.start("int"), m.end("int")
@@ -417,7 +528,9 @@ def _is_designation(text: str, start: int, end: int) -> bool:
         return True  # e.g. 130.7(C)(15)(a)
     token = text[start:end]
     # a bare year (not followed by a unit letter / percent)
-    return bool(re.fullmatch(r"(?:19|20)\d{2}", token)) and not re.search(r"[%A-Za-z°]", text[end : end + 4])
+    return bool(re.fullmatch(r"(?:19|20)\d{2}", token)) and not re.search(
+        r"[%A-Za-z°]", text[end : end + 4]
+    )
 
 
 def mask_all_numbers(text: str) -> str:
@@ -437,20 +550,26 @@ def mask_all_numbers(text: str) -> str:
 
 def _token_value(token: str) -> Optional[float]:
     try:
-        return float(token.translate(_DIGIT_TRANSLATE).replace("\u066C", "").replace(",", "").replace("\u066B", "."))
+        return float(
+            token.translate(_DIGIT_TRANSLATE)
+            .replace("\u066c", "")
+            .replace(",", "")
+            .replace("\u066b", ".")
+        )
     except ValueError:
         return None
 
 
 def _decimals(token: str) -> int:
-    token = token.translate(_DIGIT_TRANSLATE).replace("\u066B", ".")
+    token = token.translate(_DIGIT_TRANSLATE).replace("\u066b", ".")
     return len(token.split(".", 1)[1]) if "." in token else 0
 
 
 # ── unit + quantity resolution ─────────────────────────────────────────────────
 
 _COMPILED_UNITS: Tuple[Tuple[str, str, float, re.Pattern[str]], ...] = tuple(
-    (family, unit, factor, re.compile(pattern, re.IGNORECASE)) for family, unit, pattern, factor in _UNIT_SPECS
+    (family, unit, factor, re.compile(pattern, re.IGNORECASE))
+    for family, unit, pattern, factor in _UNIT_SPECS
 )
 
 
@@ -464,7 +583,9 @@ def _canonical_unit(unit_text: str) -> Optional[Tuple[str, str, float]]:
 
 
 def _normalize_arabic(text: str) -> str:
-    return re.sub(r"[\u064B-\u0652\u0670\u0640]", "", text).translate(str.maketrans("أإآٱةى", "ااااهي"))
+    return re.sub(r"[\u064B-\u0652\u0670\u0640]", "", text).translate(
+        str.maketrans("أإآٱةى", "ااااهي")
+    )
 
 
 _CLAUSE_CUT_RE = re.compile(r"[;:,.\n\u060C\u061B)(\u2026]")
@@ -521,7 +642,7 @@ def _compatible_quantity(held_q: Optional[str], source_q: Optional[str]) -> bool
 
 def _value_matches(held_value: float, decimals: int, source_in_held_unit: float) -> bool:
     """The source expressed in the held unit must equal the displayed (rounded) number."""
-    tol = 0.5 * (10 ** -decimals) if decimals < 4 else 1e-6
+    tol = 0.5 * (10**-decimals) if decimals < 4 else 1e-6
     return abs(source_in_held_unit - held_value) <= tol + 1e-9
 
 
@@ -544,11 +665,15 @@ def _tool_sources(tool_results: Sequence[Any]) -> List[NumberSource]:
         quantity, unit = _key_binding(leaf)
         origin = f"tool:{tool_name}.{path}"
         if isinstance(node, (int, float)):
-            sources.append(NumberSource("tool_result", origin, float(node), unit, quantity, str(node)))
+            sources.append(
+                NumberSource("tool_result", origin, float(node), unit, quantity, str(node))
+            )
         elif isinstance(node, str) and re.fullmatch(r"\s*[0-9]+(?:\.[0-9]+)?\s*", node):
             # numeric strings become sources only for keys the lexicon knows (e.g. ppe_level "2")
             if any(re.search(pat, leaf, re.IGNORECASE) for pat, _q, _u in _KEY_LEXICON):
-                sources.append(NumberSource("tool_result", origin, float(node), unit, quantity, node))
+                sources.append(
+                    NumberSource("tool_result", origin, float(node), unit, quantity, node)
+                )
 
     for item in tool_results or []:
         if isinstance(item, dict) and "result" in item:
@@ -571,7 +696,16 @@ def _user_sources(user_texts: Sequence[str]) -> List[NumberSource]:
             quantity = _quantity_from_context(text[max(0, num_start - 80) : num_start]) or (
                 _quantity_after(text[match_end : match_end + 30]) if unit is None else None
             )
-            sources.append(NumberSource("user_input", "user", value, unit[1] if unit else None, quantity, text[num_start:num_end]))
+            sources.append(
+                NumberSource(
+                    "user_input",
+                    "user",
+                    value,
+                    unit[1] if unit else None,
+                    quantity,
+                    text[num_start:num_end],
+                )
+            )
     return sources
 
 
@@ -594,27 +728,53 @@ def _bind(
             if src.unit is None:
                 continue
             src_unit = _canonical_unit(src.unit)
-            if src_unit is None or src_unit[0] != family or not _compatible_quantity(quantity, src.quantity):
+            if (
+                src_unit is None
+                or src_unit[0] != family
+                or not _compatible_quantity(quantity, src.quantity)
+            ):
                 continue
             if _value_matches(value, decimals, src.value * src_unit[2] / held_factor):
-                return {"value": value, "unit": unit_name, "quantity": src.quantity or quantity, "source": src.origin}
+                return {
+                    "value": value,
+                    "unit": unit_name,
+                    "quantity": src.quantity or quantity,
+                    "source": src.origin,
+                }
         # 2) the user's own input: same quantity, SAME unit, same value — a restatement, nothing more
         for src in user_sources:
             src_unit = _canonical_unit(src.unit) if src.unit else None
-            if src_unit is None or src_unit[1] != unit_name or not _compatible_quantity(quantity, src.quantity):
+            if (
+                src_unit is None
+                or src_unit[1] != unit_name
+                or not _compatible_quantity(quantity, src.quantity)
+            ):
                 continue
             if _value_matches(value, decimals, src.value):
-                return {"value": value, "unit": unit_name, "quantity": src.quantity or quantity, "source": "user_input"}
+                return {
+                    "value": value,
+                    "unit": unit_name,
+                    "quantity": src.quantity or quantity,
+                    "source": "user_input",
+                }
         return None
     # 3) unit-less numbers (PPE category, counts): only a source with the same quantity and value
     quantity = _quantity_from_context(context) or _quantity_after(after)
     if quantity is None:
         return None
     for src in tool_sources:
-        if src.unit in (None, "category") and src.quantity == quantity and _value_matches(value, decimals, src.value):
+        if (
+            src.unit in (None, "category")
+            and src.quantity == quantity
+            and _value_matches(value, decimals, src.value)
+        ):
             return {"value": value, "unit": None, "quantity": src.quantity, "source": src.origin}
     for src in user_sources:
-        if src.unit is None and src.quantity == quantity and _value_matches(value, decimals, src.value):
+        if (
+            src.unit is None
+            and src.quantity == quantity
+            and _value_matches(value, decimals, src.value)
+        ):
             return {"value": value, "unit": None, "quantity": src.quantity, "source": "user_input"}
     return None
 
@@ -646,7 +806,15 @@ def verify_numbers(
             token = seg.text[num_start:num_end]
             value = _token_value(token)
             binding = (
-                _bind(value, _decimals(token), seg.text[num_end:match_end], seg.context, seg.after, tool_sources, user_sources)
+                _bind(
+                    value,
+                    _decimals(token),
+                    seg.text[num_end:match_end],
+                    seg.context,
+                    seg.after,
+                    tool_sources,
+                    user_sources,
+                )
                 if value is not None
                 else None
             )
@@ -656,7 +824,12 @@ def verify_numbers(
             else:
                 bindings.append(binding)
             pos = match_end
-        verdicts[str(seg.index)] = {"text": released, "masked": bool(unverified), "unverified": unverified, "bindings": bindings}
+        verdicts[str(seg.index)] = {
+            "text": released,
+            "masked": bool(unverified),
+            "unverified": unverified,
+            "bindings": bindings,
+        }
     return verdicts
 
 
@@ -677,7 +850,9 @@ def apply_release(emitted_text: str, verdicts: Dict[str, Dict[str, Any]]) -> Tup
     return _MARKER_RE.sub(_sub, emitted_text), masked
 
 
-def summarize_verification(verdicts: Dict[str, Dict[str, Any]], *, verifier_error: bool) -> Dict[str, Any]:
+def summarize_verification(
+    verdicts: Dict[str, Dict[str, Any]], *, verifier_error: bool
+) -> Dict[str, Any]:
     masked = sum(1 for v in verdicts.values() if v.get("masked"))
     total = len(verdicts)
     if verifier_error:
@@ -698,6 +873,7 @@ def summarize_verification(verdicts: Dict[str, Dict[str, Any]], *, verifier_erro
 
 # ─── Tool execution (C5 / H2) ─────────────────────────────────────────────────
 
+
 async def execute_chat_tool(
     name: str,
     arguments: Dict[str, Any],
@@ -712,10 +888,16 @@ async def execute_chat_tool(
     is a tenant-scoped read of persisted results. Unknown tools fail closed.
     """
     if name == "request_engineering_study":
-        return await _request_study(str(arguments.get("study_type") or ""), arguments.get("inputs"), context, system_data)
+        return await _request_study(
+            str(arguments.get("study_type") or ""), arguments.get("inputs"), context, system_data
+        )
     if name == "get_study_results":
         return await _get_study_results(context, str(arguments.get("study_type") or ""))
-    return {"status": "ERROR", "code": "UNKNOWN_TOOL", "message": f"Tool '{name}' is not available."}
+    return {
+        "status": "ERROR",
+        "code": "UNKNOWN_TOOL",
+        "message": f"Tool '{name}' is not available.",
+    }
 
 
 def _canonical_study_types() -> set[str]:
@@ -825,11 +1007,16 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
         return {"status": "ERROR", "code": "RESULTS_STORE_UNAVAILABLE", "message": str(exc)[:200]}
     rows = [row for row in rows if not is_arc_flash(getattr(row, "study_type", None))]
     if not rows:
-        return {"status": "NOT_FOUND", "message": "No completed study result exists for this project yet."}
+        return {
+            "status": "NOT_FOUND",
+            "message": "No completed study result exists for this project yet.",
+        }
     latest = rows[0]
     return {
         "status": "OK",
         "study_type": latest.study_type,
         "completed_at": str(latest.completed_at or latest.created_at),
-        "results": latest.results if isinstance(latest.results, dict) else {"value": latest.results},
+        "results": latest.results
+        if isinstance(latest.results, dict)
+        else {"value": latest.results},
     }
