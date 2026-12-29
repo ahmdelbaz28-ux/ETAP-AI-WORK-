@@ -1770,7 +1770,7 @@ def draw_client(draw_db: Any, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 class TestEtapDrawResolve:
     def test_resolve_reject_decision(
-        self, draw_client: TestClient, draw_db: Any
+        self, draw_client: TestClient, draw_db: Any, monkeypatch: pytest.MonkeyPatch
     ):
         """Lines 679-719/726-752: reject path — consume, decide, audit, commit."""
         import asyncio
@@ -1798,6 +1798,11 @@ class TestEtapDrawResolve:
                 await session.commit()
 
         asyncio.run(_seed())
+        # P1-K follow-up: E2E CI sets REDIS_URL — this test targets the
+        # DB-only consumption fallback (Redis store has separate contract
+        # tests); a DB-only-seeded action is unconsumable via the Redis store
+        # (pre-existing E2E failure, verified identical on main 528682b8).
+        monkeypatch.setattr("api.etap_draw._get_configured_approval_store", lambda: None)
 
         resp = draw_client.post(
             "/api/v1/etap/draw/act-rej-1/resolve", json={"decision": "reject"}
@@ -1882,7 +1887,7 @@ class TestEtapDrawResolve:
         assert resp.json()["detail"]["code"] == "MAKER_CHECKER_VIOLATION"
 
     def test_resolve_approve_full_network_without_chunks(
-        self, draw_client: TestClient, draw_db: Any
+        self, draw_client: TestClient, draw_db: Any, monkeypatch: pytest.MonkeyPatch
     ):
         """Line 751: full_network branch is entered (invalid plan -> 422)."""
         import asyncio
@@ -1912,6 +1917,7 @@ class TestEtapDrawResolve:
                 await session.commit()
 
         asyncio.run(_seed())
+        monkeypatch.setattr("api.etap_draw._get_configured_approval_store", lambda: None)
         resp = draw_client.post(
             "/api/v1/etap/draw/act-full-1/resolve", json={"decision": "approve"}
         )

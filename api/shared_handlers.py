@@ -61,7 +61,39 @@ VERSION = _load_version()
 # NOTE: AGENT_COUNT is computed from len(AGENTS) at the bottom of the AGENTS list
 # (see "AGENT_COUNT = len(AGENTS)" below). Do NOT hardcode it here — the previous
 # hardcoded value of 23 drifted out of sync with the actual list length.
-ETAP_MANUAL_COUNT: int = 35
+
+def _compute_etap_guide_counts() -> tuple[int, int]:
+    """(manuals_loaded, guide_chunks_loaded) computed from ACTUAL files (2.2).
+
+    Launch remediation 2.2: ETAP_MANUAL_COUNT was hardcoded =35 while /health
+    never verified files. Ground truth: etap_user_guide/extraction_summary.json
+    records 37 PDFs discovered / 35 successfully extracted / 2,515 pages — the
+    corpus itself (chunks/index) is deploy-dependent and may be absent, in
+    which case chunks_loaded reports 0 HONESTLY (with the visible fallback in
+    the expert agent instead of implying the guide was consulted)."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    guide_dir = _Path(__file__).resolve().parent.parent / "etap_user_guide"
+    manuals = 0
+    chunks = 0
+    try:
+        summary = _json.loads((guide_dir / "extraction_summary.json").read_text(encoding="utf-8"))
+        manuals = int(summary.get("successful", 0) or 0)
+    except Exception:
+        manuals = 0
+    try:
+        master_index = _json.loads((guide_dir / "index" / "master_index.json").read_text(encoding="utf-8"))
+        docs = master_index.get("documents") or []
+        chunks = sum(len(d.get("chunks") or []) for d in docs if isinstance(d, dict))
+    except Exception:
+        chunks = 0
+    return manuals, chunks
+
+
+_ETAP_MANUALS, _ETAP_GUIDE_CHUNKS = _compute_etap_guide_counts()
+ETAP_MANUAL_COUNT: int = _ETAP_MANUALS
+ETAP_GUIDE_CHUNKS_LOADED: int = _ETAP_GUIDE_CHUNKS
 ZENON_GUIDE_COUNT: int = 4
 
 # Engineering standards supported by the platform — single source of truth.
@@ -492,6 +524,60 @@ AUTH_PUBLIC_PATHS: frozenset[str] = get_auth_public_paths()
 # ---------------------------------------------------------------------------
 
 
+# ── P1-I (launch remediation): shared service key tenant binding ────────────
+# The single shared ENGINEERING_SERVICE_API_KEY previously granted FULL API
+# access with NO tenant identity (verified defect). Binding model:
+# * STRICT (default): the deployment MUST set SERVICE_KEY_TENANT_ID alongside
+#   the shared key — every service-key call resolves to that tenant.
+#   A shared key without its binding is a misconfiguration → fail-closed 503.
+# * LEGACY_SHARED_KEY_MODE=true: pre-remediation behavior (hash-derived
+#   service tenant), kept for backward compatibility with a loud startup log.
+_SERVICE_KEY_TENANT_BINDING: dict[str, str] = {}
+
+
+def register_service_key_tenant(api_key: str, tenant_id: str) -> None:
+    """Bind the shared service key (by hash) to its configured tenant (P1-I)."""
+    import hashlib as _hashlib
+
+    if api_key and tenant_id:
+        key_hash = _hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
+        _SERVICE_KEY_TENANT_BINDING[key_hash] = tenant_id.strip()
+
+
+def _enforce_service_key_tenant_binding() -> None:
+    """Enforce the P1-I binding policy after a successful shared-key match.
+
+    Raises HTTPException(503) in STRICT mode (default) when the deployment
+    has not bound the shared key to a tenant. LEGACY mode logs loudly and
+    returns (hash-derived tenant continues to apply downstream).
+    """
+    _legacy = os.environ.get("LEGACY_SHARED_KEY_MODE", "false").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+    if _legacy:
+        logger.warning(
+            "LEGACY_SHARED_KEY_MODE is ON: the shared API key runs WITHOUT tenant "
+            "binding (pre-remediation behavior). Set SERVICE_KEY_TENANT_ID and "
+            "disable this mode before production launch (P1-I)."
+        )
+        return
+    bound_tenant = os.environ.get("SERVICE_KEY_TENANT_ID", "").strip()
+    if not bound_tenant:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Shared service key is not tenant-bound: set SERVICE_KEY_TENANT_ID "
+                "alongside the API key (launch remediation P1-I), or explicitly opt "
+                "into LEGACY_SHARED_KEY_MODE=true after reviewing the audit."
+            ),
+        )
+    expected_key = os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get("HF_API_KEY", "")
+    register_service_key_tenant(expected_key, bound_tenant)
+
+
 def verify_api_key(
     request: Request,
     *,
@@ -514,6 +600,8 @@ def verify_api_key(
     ------
     HTTPException
         401 if the key is configured but missing / incorrect.
+        503 if the shared key passes but its tenant binding is unconfigured
+        (STRICT mode, launch remediation P1-I).
     """
     expected_key = os.environ.get(env_var, "")
     _skip = skip_paths if skip_paths is not None else get_auth_public_paths()
@@ -575,6 +663,8 @@ def verify_api_key(
         if bearer_exc is not None:
             raise bearer_exc
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    # P1-I: the shared key matched — enforce its tenant binding policy.
+    _enforce_service_key_tenant_binding()
 
 
 async def verify_api_key_async(
@@ -613,6 +703,8 @@ async def verify_api_key_async(
         if bearer_exc is not None:
             raise bearer_exc
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    # P1-I: the shared key matched — enforce its tenant binding policy.
+    _enforce_service_key_tenant_binding()
 
 
 # ---------------------------------------------------------------------------
@@ -644,6 +736,7 @@ def build_health_response(platform: str = "huggingface-spaces") -> dict[str, Any
         "platform": platform,
         "agents": AGENT_COUNT,
         "etap_manuals": ETAP_MANUAL_COUNT,
+        "etap_guide_chunks_loaded": ETAP_GUIDE_CHUNKS_LOADED,
         "zenon_guides": ZENON_GUIDE_COUNT,
     }
 
@@ -1194,7 +1287,13 @@ def resolve_trusted_identity(
         eff_user = str(user.user_id).strip()
         eff_tenant = str(getattr(user, "tenant_id", "") or "").strip()
         if not eff_tenant:
-            eff_tenant = f"tenant_{eff_user}"
+            # Deterministic per-user fallback — STABLE across calls (a fresh
+            # uuid here would orphan the user's data between requests) — in
+            # the compact format that fits tenant_id varchar(36) (CI-verified
+            # overflow with the previous tenant_<user_id> form).
+            import uuid as _uuid
+
+            eff_tenant = f"t_{_uuid.uuid5(_uuid.NAMESPACE_URL, eff_user).hex}"
         eff_role = str(getattr(user, "role", "engineer"))
         return eff_user, eff_tenant, eff_role
 
@@ -1203,7 +1302,13 @@ def resolve_trusted_identity(
 
         key_hash = hashlib.sha256(str(api_key).encode("utf-8")).hexdigest()[:12]
         eff_user = f"service_principal:{key_hash}"
-        eff_tenant = f"service_tenant_{key_hash[:8]}"
+        # P1-I: a tenant-bound shared key resolves to its CONFIGURED tenant
+        # (binding registered at verify time); legacy/unbound keys keep the
+        # hash-derived service tenant (LEGACY_SHARED_KEY_MODE behavior).
+        bound_tenant = _SERVICE_KEY_TENANT_BINDING.get(key_hash)
+        eff_tenant = (
+            bound_tenant if bound_tenant else f"service_tenant_{key_hash[:8]}"
+        )
         eff_role = "service_principal"
         return eff_user, eff_tenant, eff_role
 

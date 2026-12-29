@@ -50,6 +50,10 @@ def test_resolve_trusted_identity_jwt_user():
 
 
 def test_resolve_trusted_identity_jwt_user_empty_tenant():
+    """P1-J launch remediation: the empty-tenant fallback is a DETERMINISTIC
+    compact per-user tenant (t_<uuid5(user_id).hex>, 34 chars — fits tenant_id
+    varchar(36); stable across calls so user data never orphans between
+    requests)."""
     user = CurrentUser(
         user_id="usr_solo",
         username="solo_user",
@@ -59,7 +63,10 @@ def test_resolve_trusted_identity_jwt_user_empty_tenant():
     )
     eff_user, eff_tenant, eff_role = resolve_trusted_identity(user=user)
     assert eff_user == "usr_solo"
-    assert eff_tenant == "tenant_usr_solo"
+    assert eff_tenant.startswith("t_") and len(eff_tenant) == 34
+    # Stability: the SAME user always resolves to the SAME tenant.
+    _u2, eff_tenant_again, _r2 = resolve_trusted_identity(user=user)
+    assert eff_tenant_again == eff_tenant
     assert eff_role == "engineer"
 
 

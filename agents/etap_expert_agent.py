@@ -228,6 +228,63 @@ def retrieve_kb_passages(question: str, max_passages: int = 6) -> list[dict[str,
     return passages
 
 
+def _format_guide_block(question: str) -> tuple[str, dict[str, Any]]:
+    """Attempt ETAP Guide retrieval — the AUTHORITATIVE layer above the frozen KB.
+
+    Launch remediation 2.2: the guide corpus IS real (37 PDFs extracted, 2,515
+    pages — etap_user_guide/extraction_summary.json) but was unreachable at
+    runtime (chunks/index gitignored; Dockerfile never copied them; the RAG
+    engine had ZERO production callers). This wiring makes the attempt, and —
+    critically — makes its unavailability VISIBLE: when the corpus is not
+    deployed the caller appends the explicit fallback note instead of implying
+    the guide was consulted.
+
+    Returns (block_text_or_empty, provenance dict). Never raises.
+    """
+    global _GUIDE_RAG_SINGLETON, _GUIDE_RAG_TRIED
+    provenance: dict[str, Any] = {"status": "unavailable", "chunks_loaded": 0}
+    try:
+        if not _GUIDE_RAG_TRIED:
+            _GUIDE_RAG_TRIED = True
+            try:
+                from etap_user_guide.etap_guide_rag import ETAPGuideRAG  # noqa: PLC0415
+
+                _GUIDE_RAG_SINGLETON = ETAPGuideRAG()
+            except Exception as import_exc:  # corpus module or data missing
+                logger.info("ETAP Guide RAG unavailable: %s", import_exc)
+                _GUIDE_RAG_SINGLETON = None
+        rag = _GUIDE_RAG_SINGLETON
+        if rag is None or not getattr(rag, "chunks", []):
+            provenance["status"] = "corpus_not_deployed"
+            return "", provenance
+        provenance["chunks_loaded"] = len(rag.chunks)
+        hits = rag.search(question, top_k=3)
+        if not hits:
+            provenance["status"] = "no_hits"
+            return "", provenance
+        rows = []
+        for h in hits[:3]:
+            cite = h.get("chapter") or h.get("doc_title") or h.get("source") or "ETAP User Guide"
+            page = h.get("page") or h.get("page_num") or ""
+            snippet = str(h.get("content") or h.get("text") or "")[:400]
+            rows.append(f"  - [{cite}{' p. ' + str(page) if page else ''}] {snippet}")
+        provenance["status"] = "hits"
+        provenance["hits"] = len(hits)
+        block = (
+            "ETAP User Guide (authoritative, etap_user_guide corpus):\n"
+            + "\n".join(rows)
+        )
+        return block, provenance
+    except Exception as exc:  # noqa: BLE001 — guide is additive; never break the answer
+        provenance["status"] = "unavailable"
+        provenance["error"] = str(exc)[:150]
+        return "", provenance
+
+
+_GUIDE_RAG_SINGLETON = None
+_GUIDE_RAG_TRIED = False
+
+
 def _format_kb_block(question: str) -> str:
     """Render retrieved KB passages as a provenance-labeled excerpt block."""
     passages = retrieve_kb_passages(question)
@@ -312,9 +369,11 @@ class ETAPExpertAgent(BaseAgent):
         """Answer a question using the 6-step workflow.
 
         Returns a dict with keys: classification, response (Format A/B/C/D text),
-        skill_loaded (bool), skill_chars (int).
+        skill_loaded (bool), skill_chars (int), guide_retrieval (provenance).
         """
         cls = classify(question)
+
+        guide_block, guide_prov = _format_guide_block(question)
 
         if cls == "adms":
             response = format_adms(question)
@@ -334,6 +393,22 @@ class ETAPExpertAgent(BaseAgent):
             if kb_block:
                 response = response + "\n\n" + kb_block
 
+        # Launch remediation 2.2: the ETAP Guide corpus is the AUTHORITATIVE
+        # layer and is attempted BEFORE everything else — when deployed and
+        # hitting, its cited content goes ABOVE the answer. The frozen KB is
+        # never weakened (it remains the working grounding underneath).
+        if guide_block:
+            response = guide_block + "\n\n" + response
+        elif guide_prov.get("status") == "corpus_not_deployed":
+            # Visible fallback (2.2): never imply the guide was consulted
+            # when it is not deployed.
+            response = (
+                response
+                + "\n\n[ETAP Guide corpus not deployed — answering from the frozen "
+                "KB (skills/etap-expert.md); deploy etap_user_guide chunks/index to "
+                "enable authoritative guide retrieval with citations.]"
+            )
+
         return {
             "classification": cls,
             "format": {"complete": "A", "incomplete": "B", "wrong": "C", "adms": "D"}[cls],
@@ -341,6 +416,7 @@ class ETAPExpertAgent(BaseAgent):
             "skill_loaded": bool(_load_skill()),
             "skill_chars": len(_load_skill()),
             "workflow_steps_executed": 6,
+            "guide_retrieval": guide_prov,
         }
 
     async def execute(self, task: EngineeringTask) -> AgentResult:

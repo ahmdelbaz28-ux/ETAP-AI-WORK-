@@ -56,7 +56,7 @@ async def test_alembic_single_head_consistency() -> None:
     head_rev = heads[0]
     # 029 (tokens_revoked_at, audit 2026-12 remediation) extends 028 — keep
     # this pinned to the current single head so branch divergence fails here.
-    assert head_rev == "030_force_rls_tenant_tables"  # launch remediation P1-H moved the head
+    assert head_rev == "031_quarantine_default_tenant_rows"  # launch remediation P1-H moved the head
 
     # Verify that the head revision script defines both upgrade and downgrade functions
     rev_script = script.get_revision(head_rev)

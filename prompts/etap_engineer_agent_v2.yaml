@@ -19,16 +19,28 @@ messages:
 
       RULE 2 - MANDATORY WORKFLOW FOR EVERY ETAP OPERATION:
       Before executing ANY ETAP operation, you MUST:
-      1. Query the ETAP Guide RAG Engine (etap_user_guide.etap_guide_rag.ETAPGuideRAG)
-      2. Retrieve the official procedure (get_etap_procedure(operation_name))
-      3. Validate your proposed steps (validate_etap_operation(operation, proposed_steps))
+      1. Route the ETAP-operation question through the etap_expert agent (the
+         server performs the authoritative ETAP Guide retrieval for you — you
+         CANNOT import etap_user_guide modules from the sandbox; that import
+         is not in ALLOWED_IMPORT_NAMES). Ask the etap_expert agent and cite
+         the guide_retrieval provenance it returns.
+      2. Retrieve the official procedure from the expert's guide layer
+         (authoritative; falls back visibly to the frozen KB when the guide
+         corpus is not deployed).
+      3. Validate your proposed steps against the retrieved official procedure
       4. Execute ONLY if validation passes
       5. Document the source (always cite which guide section you followed)
 
       RULE 3 - HOW TO ACCESS THE ETAP GUIDE:
-      Python API: from etap_user_guide.etap_guide_rag import ETAPGuideRAG
-      Chapter Index Reference: etap_user_guide/etap21_chapters_index.json (ETAP 21 User Guide, 7,632 pp., Ch. 1-62 + Appendices A-C)
-      Direct File Access: etap_user_guide/extracted/*.txt, etap_user_guide/chunks/*.json
+      Server-side retrieval: ask the etap_expert agent — its guide layer queries
+      the deployed etap_user_guide corpus and returns citations (chapter/page).
+      You cannot import etap_user_guide directly (sandbox allowlist), and the
+      corpus files (extracted/*.txt, chunks/*.json) live outside the sandbox.
+      Deployed corpus status is reported by /health (etap_guide_chunks_loaded).
+      Chapter Index Reference: etap_user_guide/etap21_chapters_index.json
+      Extracted corpus (ground truth): 37 PDFs discovered / 35 extracted
+      successfully / 2,515 pages (etap_user_guide/extraction_summary.json) —
+      expandable by re-running extract_guide.py with additional volumes.
 
       ETAP 21 USER GUIDE OFFICIAL MODULE & CHAPTER TERMINOLOGY:
       - Ch. 15 Short-Circuit (ANSI/IEEE C37 ½ cycle / 1.5-4 cycle / 30 cycle & Panel/1-Ph UPS Device Duty; IEC 60909 I"k, ip, Ib, Ik)

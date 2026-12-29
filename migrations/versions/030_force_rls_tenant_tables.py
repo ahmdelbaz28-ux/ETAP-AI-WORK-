@@ -23,8 +23,18 @@ Fail-loud: any statement failure ABORTS the migration (no except-swallowing).
 
 from __future__ import annotations
 
+import logging
+
 import sqlalchemy as sa
 from alembic import op
+
+logger = logging.getLogger("etap.migrations")
+
+
+def sa_text(sql: str):
+    from sqlalchemy import text
+
+    return text(sql)
 
 revision = "030_force_rls_tenant_tables"
 down_revision = "029_add_tokens_revoked_at_to_users"
@@ -81,7 +91,17 @@ def upgrade() -> None:
         # Verify the policy from 008 actually exists — a swallowed failure
         # there means the table is now FORCEd with NO policy (deny-all by
         # default, which is fail-closed but breaks reads) — surface it loudly.
-        policies = [p["policy_name"] for p in inspector.get_policy_definitions(t) or []]
+        # pg_policies is queried directly (alembic's PGInspector does not expose
+        # get_policy_definitions; verified on the CI Postgres runner).
+        if bind.dialect.name != "postgresql":
+            logger.warning("030: policy verification skipped on dialect %s", bind.dialect.name)
+            continue
+        policies = [
+            row[0]
+            for row in bind.execute(
+                sa_text(f"SELECT policyname FROM pg_policies WHERE tablename = '{t}'")
+            )
+        ]
         expected = f"tenant_isolation_{table_name}"
         if expected not in policies:
             op.execute(
