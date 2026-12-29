@@ -744,6 +744,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#incident-2026-12-29-production-runtime_error-after-the-pr-795-deploy-rollback-of-the-db-side-of-p1-hp1-j" class="md-nav__link">
+    <span class="md-ellipsis">
+      Incident 2026-12-29 — production RUNTIME_ERROR after the PR #795 deploy (rollback of the DB side of P1-H/P1-J)
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1171,6 +1180,41 @@ add a per-tenant LLM spend counter checked BEFORE LLM calls. No rewrite of the e
 <li>Post-merge full-suite re-run note (honest): the merge carries the branch tree byte-identically (no conflicts; GitHub merge of a clean branch); the branch's full-suite gate (6442 passed / 1 documented xfail / 22 root-caused-and-accounted failures — 3 fixed, 19 proven environment flakiness with 57/57 serial-green on a clean DB) therefore characterizes main's content. Hosted CI remains quota-blocked (EXC-015) so a fresh CI run on main is not executable from here — recorded, not faked.</li>
 <li>Live deploy of the remediation: BLOCKED from this environment by persistent HF hub 429 (35+ documented attempts over ~4h, both tokens, git+HTTP, authenticated and not). Operator handoff: <code>HF_TOKEN=&lt;staging&gt; python3 scripts/deploy_to_hf_space.py --staging</code> then <code>HF_TOKEN=&lt;prod&gt; python3 scripts/deploy_to_hf_space.py</code>, then <code>benchmark_v2/scripts/post_deploy_verify.py</code>.</li>
 </ul>
+<h2 id="incident-2026-12-29-production-runtime_error-after-the-pr-795-deploy-rollback-of-the-db-side-of-p1-hp1-j">Incident 2026-12-29 — production RUNTIME_ERROR after the PR #795 deploy (rollback of the DB side of P1-H/P1-J)</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Symptom</td>
+<td><code>https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz</code> → HTTP 503 "Your space is in error"; Space <code>stage=RUNTIME_ERROR</code> (Ops - Audit Space Recovery run 52503314248). Staging unaffected (<code>RUNNING</code>).</td>
+</tr>
+<tr>
+<td>Container log (redacted, run 52503513216)</td>
+<td><code>RuntimeError: Database init failed in production/staging environment: RLS FORCE migration aborted: tenant-scoped tables missing from the database (008 must run first): ['sessions', 'audit_log', 'security_events', 'study_jobs', 'mfa_credentials']</code></td>
+</tr>
+<tr>
+<td>Root cause</td>
+<td>The production schema was not built by the migration chain (its <code>alembic_version</code> claims 001–029, yet five tables defined by 001/003/005 — which have no SQLAlchemy models — do not exist). Migration 030 treated the missing tables as a hard error; the HF startup gate applies migrations automatically and fails closed in production.</td>
+</tr>
+<tr>
+<td>Data impact</td>
+<td>None — the alembic transaction rolled back before any RLS/quarantine DDL/DML was committed.</td>
+</tr>
+<tr>
+<td>Fix</td>
+<td>030/031 removed from <code>migrations/versions/</code> (head = 029 again) and preserved as a non-applied operator reference under <code>scripts/db/manual/rls_hardening_reference/</code> with a README listing the hazards (schema drift, platform-wide <code>roles</code>/<code>permissions</code> rows, connection role, backup). Regression guard: <code>tests/test_manual_rls_reference_not_in_chain.py</code>.</td>
+</tr>
+<tr>
+<td>Lesson</td>
+<td>"CODE ONLY" migrations are not code-only on this platform: the startup gate auto-applies every revision in the chain at deploy. A migration that is not ready for the live schema must not be merged into <code>migrations/versions/</code>. P1-H/P1-J database-side hardening remains <strong>NOT APPLIED</strong> pending an owner-approved operator procedure.</td>
+</tr>
+</tbody>
+</table>
 
 
 
