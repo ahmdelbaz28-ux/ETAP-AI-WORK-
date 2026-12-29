@@ -285,3 +285,14 @@ Post-fix verification: version-unification + DR head + behavioral-equivalence = 
 - Branch `fix/launch-remediation` pushed; **PR #794 opened with the evidence summary** and merged into main with a merge commit (--no-ff): `51eb62409` (2026-12-29).
 - Post-merge full-suite re-run note (honest): the merge carries the branch tree byte-identically (no conflicts; GitHub merge of a clean branch); the branch's full-suite gate (6442 passed / 1 documented xfail / 22 root-caused-and-accounted failures — 3 fixed, 19 proven environment flakiness with 57/57 serial-green on a clean DB) therefore characterizes main's content. Hosted CI remains quota-blocked (EXC-015) so a fresh CI run on main is not executable from here — recorded, not faked.
 - Live deploy of the remediation: BLOCKED from this environment by persistent HF hub 429 (35+ documented attempts over ~4h, both tokens, git+HTTP, authenticated and not). Operator handoff: `HF_TOKEN=<staging> python3 scripts/deploy_to_hf_space.py --staging` then `HF_TOKEN=<prod> python3 scripts/deploy_to_hf_space.py`, then `benchmark_v2/scripts/post_deploy_verify.py`.
+
+## Incident 2026-12-29 — production RUNTIME_ERROR after the PR #795 deploy (rollback of the DB side of P1-H/P1-J)
+
+| Item | Evidence |
+|---|---|
+| Symptom | `https://ahmdelbaz28-ahmedetap-platform.hf.space/healthz` → HTTP 503 "Your space is in error"; Space `stage=RUNTIME_ERROR` (Ops - Audit Space Recovery run 52503314248). Staging unaffected (`RUNNING`). |
+| Container log (redacted, run 52503513216) | `RuntimeError: Database init failed in production/staging environment: RLS FORCE migration aborted: tenant-scoped tables missing from the database (008 must run first): ['sessions', 'audit_log', 'security_events', 'study_jobs', 'mfa_credentials']` |
+| Root cause | The production schema was not built by the migration chain (its `alembic_version` claims 001–029, yet five tables defined by 001/003/005 — which have no SQLAlchemy models — do not exist). Migration 030 treated the missing tables as a hard error; the HF startup gate applies migrations automatically and fails closed in production. |
+| Data impact | None — the alembic transaction rolled back before any RLS/quarantine DDL/DML was committed. |
+| Fix | 030/031 removed from `migrations/versions/` (head = 029 again) and preserved as a non-applied operator reference under `scripts/db/manual/rls_hardening_reference/` with a README listing the hazards (schema drift, platform-wide `roles`/`permissions` rows, connection role, backup). Regression guard: `tests/test_manual_rls_reference_not_in_chain.py`. |
+| Lesson | "CODE ONLY" migrations are not code-only on this platform: the startup gate auto-applies every revision in the chain at deploy. A migration that is not ready for the live schema must not be merged into `migrations/versions/`. P1-H/P1-J database-side hardening remains **NOT APPLIED** pending an owner-approved operator procedure. |

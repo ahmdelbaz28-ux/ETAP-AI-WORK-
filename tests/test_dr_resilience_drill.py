@@ -56,7 +56,11 @@ async def test_alembic_single_head_consistency() -> None:
     head_rev = heads[0]
     # 029 (tokens_revoked_at, audit 2026-12 remediation) extends 028 — keep
     # this pinned to the current single head so branch divergence fails here.
-    assert head_rev == "031_quarantine_default_tenant_rows"  # launch remediation P1-H moved the head
+    # Incident 2026-12-29: migrations 030/031 were removed from the automatic
+    # chain after they aborted the PRODUCTION boot (live schema lacks five
+    # legacy tables). Head is 029 again; RLS hardening is an operator-applied
+    # manual procedure (scripts/db/manual/rls_hardening_reference/).
+    assert head_rev == "029_add_tokens_revoked_at_to_users"
 
     # Verify that the head revision script defines both upgrade and downgrade functions
     rev_script = script.get_revision(head_rev)
