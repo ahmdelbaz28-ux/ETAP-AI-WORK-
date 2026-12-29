@@ -109,7 +109,7 @@ def test_retired_guard_rejects(model):
 
 
 def test_active_model_passes_the_guard():
-    assert_model_not_retired("gpt-5.5") is None
+    assert_model_not_retired("gpt-5.5")  # active id: no exception
 
 
 def test_policy_lists_no_retired_model_anywhere():

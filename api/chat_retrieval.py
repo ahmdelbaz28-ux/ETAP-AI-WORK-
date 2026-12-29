@@ -96,7 +96,9 @@ def bridge_query(question: str) -> str:
 def _guide_hits(question: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Hits from the deployed guide corpus through the expert agent's singleton loader."""
     try:
-        from agents.etap_expert_agent import _format_guide_block  # noqa: PLC0415 — reuses the corpus singleton
+        from agents.etap_expert_agent import (
+            _format_guide_block,  # noqa: PLC0415 — reuses the corpus singleton
+        )
     except Exception as exc:  # noqa: BLE001
         return [], {"status": "unavailable", "error": exc.__class__.__name__}
     query = bridge_query(question)
