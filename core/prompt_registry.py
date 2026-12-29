@@ -36,7 +36,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_USER_TEMPLATE = "{{input}}"
 
 
-@dataclass
 def _policy_default_model() -> str:
     """OpenAI's policy default — the single source of truth for prompt metadata (C7)."""
     try:
@@ -47,6 +46,7 @@ def _policy_default_model() -> str:
         return ""
 
 
+@dataclass
 class PromptTemplate:
     """Represents a resolved, versioned prompt template."""
 

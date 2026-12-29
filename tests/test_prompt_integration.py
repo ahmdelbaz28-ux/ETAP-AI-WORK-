@@ -19,6 +19,8 @@ from unittest.mock import patch
 
 import pytest
 
+from integrations.provider_policy import provider_defaults
+
 # Suppress noisy logs during tests
 logging.basicConfig(level=logging.WARNING)
 
@@ -133,7 +135,7 @@ class TestPromptLoader:
         assert isinstance(meta, dict)
         assert "model" in meta, "Metadata should contain 'model'"
         assert "temperature" in meta, "Metadata should contain 'temperature'"
-        assert meta["model"] == "gpt-4o"
+        assert meta["model"] == provider_defaults()["openai"]["default_model"]  # C7: policy-derived, never a retired id
         assert isinstance(meta["temperature"], (int, float))
 
     def test_fallback_agent_prompt_exists(self):
@@ -207,7 +209,7 @@ class TestAgentPromptIntegration:
         assert info["agent_name"] == "LoadFlowAgent"
         assert info["prompt_handle"] == "load_flow_agent"
         assert info["prompt_loaded"] is True
-        assert info["model"] == "gpt-4o"
+        assert info["model"] == provider_defaults()["openai"]["default_model"]  # C7: policy-derived, never a retired id
         assert isinstance(info["temperature"], float)
         assert info["status"] == "idle"
 
