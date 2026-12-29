@@ -34,7 +34,12 @@ import pytest
 # GA Phase 2 activation (Round 14, owner-authorized via directive chain
 # R16-D2/R17-D4): transient_stability, optimal_power_flow, earth_grid,
 # renewable_integration, battery_storage.
-# GA Phase 3 activation (owner-authorized 2026-12-23): arc_flash.
+# GA Phase 3 activation (owner-authorized 2026-12-23): arc_flash — WITHDRAWN on
+# 2026-12-29 (AI-layer review round 2, item 2): the platform's arc flash engine is
+# the simplified educational model, so the capability is quarantined at the
+# lifecycle level (DISABLED, not production-eligible, blocked_reason set) until
+# the certified IEEE 1584-2018 model exists. See QUARANTINED_CAPABILITIES below
+# and tests/test_arc_flash_simplified_block.py.
 # ---------------------------------------------------------------------------
 PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
     {
@@ -46,9 +51,12 @@ PRODUCTION_LIFECYCLE_GA_PROMOTED = frozenset(
         "earth_grid",
         "renewable_integration",
         "battery_storage",
-        "arc_flash",
     }
 )
+
+# Capabilities intentionally quarantined: lifecycle DISABLED, production_supported
+# False, never production-eligible — no flag or pilot grant can override it.
+QUARANTINED_CAPABILITIES = frozenset({"arc_flash"})
 
 # Empty since GA Phase 2: no PRODUCTION-lifecycle capability remains
 # beta flag-gated by default. Keep the set as the living placeholder for
@@ -66,15 +74,17 @@ class TestCapabilityRegistrySchemaLevel:
             pytest.skip("engine.capability_registry not importable in this env")
 
     def test_production_eligible_stable_for_core_caps(self):
-        """Core PRODUCTION capabilities (load_flow, short_circuit, protection_coordination,
-        arc_flash) must be is_production_eligible() == True (arc_flash GA Phase 3)."""
+        """Core PRODUCTION capabilities (load_flow, short_circuit,
+        protection_coordination) must be is_production_eligible() == True.
+        arc_flash left this set on 2026-12-29: it is quarantined (see
+        test_quarantined_capabilities_cannot_be_production_eligible)."""
         try:
             from engine.capability_registry import LifecycleStatus, get_capability_registry
         except ImportError:
             pytest.skip("engine.capability_registry not importable in this env")
 
         reg = get_capability_registry()
-        core = ["load_flow", "short_circuit", "protection_coordination", "arc_flash"]
+        core = ["load_flow", "short_circuit", "protection_coordination"]
         for cap_id in core:
             cap = reg.get(cap_id)
             if cap is None:
@@ -84,10 +94,27 @@ class TestCapabilityRegistrySchemaLevel:
                 "Schema regression — check lifecycle_status in capability_registry.py."
             )
 
-        arc_flash = reg.get("arc_flash")
-        if arc_flash is not None:
-            assert arc_flash.lifecycle_status == LifecycleStatus.PRODUCTION
-            assert arc_flash.is_production_eligible()
+        assert reg.get("arc_flash") is not None, (
+            "arc_flash must stay registered (quarantined, not removed)"
+        )
+
+    def test_quarantined_capabilities_cannot_be_production_eligible(self):
+        """A quarantined capability is DISABLED with a stated reason and can never be
+        production-eligible — lifting the quarantine is a deliberate code change that
+        must also remove the capability from QUARANTINED_CAPABILITIES."""
+        from engine.capability_registry import LifecycleStatus, get_capability_registry
+
+        reg = get_capability_registry()
+        assert QUARANTINED_CAPABILITIES, "the quarantine set must not be emptied silently"
+        for cap_id in QUARANTINED_CAPABILITIES:
+            cap = reg.get(cap_id)
+            assert cap is not None, f"quarantined capability '{cap_id}' must stay registered"
+            assert cap.lifecycle_status == LifecycleStatus.DISABLED
+            assert cap.production_supported is False
+            assert not cap.is_production_eligible()
+            assert str(getattr(cap, "blocked_reason", "") or "").strip(), (
+                f"quarantined capability '{cap_id}' must state why it is blocked"
+            )
 
     def test_production_lifecycle_flag_gated_caps_are_production_eligible(self):
         """The 5 beta-flagged and 3 GA-promoted PRODUCTION-lifecycle capabilities

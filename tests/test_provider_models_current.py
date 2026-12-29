@@ -14,6 +14,7 @@ the policy internally consistent:
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -91,12 +92,29 @@ def _scanned_files() -> list[Path]:
     return files
 
 
+def _scan_text(path: Path) -> str:
+    """Text the scan checks for ``path``.
+
+    The provider policy carries the authoritative deny-list of retired ids
+    (``retired_models`` — review item C7: the loader and the chat endpoint reject
+    every id it names). The deny-list is the ONE place a retired id must appear;
+    it is excluded here so the rest of the policy (``models``, ``default_model``,
+    ``model_capabilities`` …) is still held to "no retired id anywhere".
+    """
+    text = path.read_text(encoding="utf-8")
+    if path == POLICY_PATH:
+        policy = json.loads(text)
+        policy.pop("retired_models", None)
+        text = json.dumps(policy, ensure_ascii=False, indent=2)
+    return text
+
+
 def test_no_retired_model_id_remains_in_the_repository():
     offenders: list[str] = []
     for path in _scanned_files():
         try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+            text = _scan_text(path)
+        except (UnicodeDecodeError, OSError, ValueError):
             continue
         rel = path.relative_to(REPO_ROOT).as_posix()
         for retired in RETIRED_MODEL_IDS:

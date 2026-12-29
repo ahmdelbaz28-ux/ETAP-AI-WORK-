@@ -161,8 +161,20 @@ _NUM = (
 
 #: (family, canonical unit, factor to the family base, case-SENSITIVE symbols, case-insensitive words / Arabic)
 _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...] = (
-    ("energy_density", "cal/cm^2", 1.0, ("cal/cm²", "cal/cm2", "cal/cm^2", "cal"), ("calories?/cm²", "سعر(?:ات|[اةه])?/سم²", "كالوري/سم²")),
-    ("energy_density", "J/cm^2", 1.0 / 4.184, ("J/cm²", "J/cm2", "J/cm^2", "J"), ("joules?/cm²", "جول/سم²")),
+    (
+        "energy_density",
+        "cal/cm^2",
+        1.0,
+        ("cal/cm²", "cal/cm2", "cal/cm^2", "cal"),
+        ("calories?/cm²", "سعر(?:ات|[اةه])?/سم²", "كالوري/سم²"),
+    ),
+    (
+        "energy_density",
+        "J/cm^2",
+        1.0 / 4.184,
+        ("J/cm²", "J/cm2", "J/cm^2", "J"),
+        ("joules?/cm²", "جول/سم²"),
+    ),
     ("current", "kA", 1000.0, ("kA",), (r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", "كأ")),
     ("current", "mA", 0.001, ("mA",), ()),
     ("current", "A", 1.0, ("A",), ("amps?", "amperes?", "أمبير", "امبير")),
@@ -206,8 +218,12 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
     ("per_unit", "p.u.", 1.0, ("p.u.",), ("pu",)),
 )
 #: symbols are matched case-sensitively (``mV`` never resolves to ``MV``), words case-insensitively
-_UNIT_SYMBOL_RE = re.compile("(?:" + "|".join(re.escape(a) for spec in _UNIT_SPECS for a in spec[3]) + ")")
-_UNIT_WORD_RE = re.compile("(?:" + "|".join(a for spec in _UNIT_SPECS for a in spec[4]) + ")", re.IGNORECASE)
+_UNIT_SYMBOL_RE = re.compile(
+    "(?:" + "|".join(re.escape(a) for spec in _UNIT_SPECS for a in spec[3]) + ")"
+)
+_UNIT_WORD_RE = re.compile(
+    "(?:" + "|".join(a for spec in _UNIT_SPECS for a in spec[4]) + ")", re.IGNORECASE
+)
 _UNITS = rf"{_UNIT_SYMBOL_RE.pattern}|{_UNIT_WORD_RE.pattern}"
 #: Short Latin unit spellings that are also ordinary words ("5 in the box"): a unit only
 #: when the next character is not a letter.
@@ -555,6 +571,7 @@ def _decimals(token: str) -> int:
 
 
 # ── unit + quantity resolution ─────────────────────────────────────────────────
+
 
 def _canonical_unit(unit_text: str) -> Optional[Tuple[str, str, float]]:
     """Resolve a unit spelling to ``(family, canonical unit, factor to the family base)``.

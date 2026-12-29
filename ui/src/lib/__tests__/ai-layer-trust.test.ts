@@ -43,9 +43,10 @@ describe("model capabilities (C3/C4)", () => {
   });
 
   it("flags retired models (C7)", () => {
-    expect(isRetiredModel("gpt-4o")).toBe(true);
-    expect(isRetiredModel("openai/gpt-4o-mini")).toBe(true);
+    // ids come from the policy's retired_models deny-list (no retired id is hard-coded here:
+    // tests/test_provider_models_current.py keeps every retired id out of ui/src)
     expect(isRetiredModel("deepseek-chat")).toBe(true);
+    expect(isRetiredModel("deepseek/deepseek-reasoner")).toBe(true);
     expect(isRetiredModel("gpt-5.5")).toBe(false);
   });
 });

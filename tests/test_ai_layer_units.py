@@ -27,6 +27,7 @@ def _doc() -> dict:
 
 # ── provider policy: retired models ───────────────────────────────────────────
 
+
 def test_validation_flags_a_retired_model_in_a_provider_list_and_in_its_probe():
     doc = _doc()
     provider = doc["providers"][0]
@@ -47,6 +48,7 @@ def test_validation_ignores_a_probe_without_chat_probe_or_with_a_non_dict_shape(
 
 # ── provider policy: model_capabilities rules ─────────────────────────────────
 
+
 def _rules_doc(rules) -> dict:
     doc = _doc()
     doc["model_capabilities"] = {"rules": rules}
@@ -59,20 +61,53 @@ def _rules_doc(rules) -> dict:
         ("not-a-list", "'model_capabilities.rules' must be a non-empty list"),
         ([], "'model_capabilities.rules' must be a non-empty list"),
         (["not-a-dict"], "must be an object"),
-        ([{"api_type": "openai", "match": ["x*"], "max_tokens_field": "max_tokens"}], "has no 'id'"),
+        (
+            [{"api_type": "openai", "match": ["x*"], "max_tokens_field": "max_tokens"}],
+            "has no 'id'",
+        ),
         (
             [
-                {"id": "dup", "api_type": "openai", "match": ["a*"], "max_tokens_field": "max_tokens"},
-                {"id": "dup", "api_type": "openai", "match": ["b*"], "max_tokens_field": "max_tokens"},
+                {
+                    "id": "dup",
+                    "api_type": "openai",
+                    "match": ["a*"],
+                    "max_tokens_field": "max_tokens",
+                },
+                {
+                    "id": "dup",
+                    "api_type": "openai",
+                    "match": ["b*"],
+                    "max_tokens_field": "max_tokens",
+                },
             ],
             "duplicate rule id 'dup'",
         ),
-        ([{"id": "r", "api_type": "cohere", "match": ["a*"], "max_tokens_field": "max_tokens"}], "is not one of"),
-        ([{"id": "r", "api_type": "openai", "match": [], "max_tokens_field": "max_tokens"}], "'match' must be a non-empty list"),
-        ([{"id": "r", "api_type": "openai", "match": [""], "max_tokens_field": "max_tokens"}], "'match' must be a non-empty list"),
-        ([{"id": "r", "api_type": "openai", "match": ["a*"], "max_tokens_field": "bogus"}], "max_tokens_field 'bogus' is unknown"),
         (
-            [{"id": "r", "api_type": "openai", "match": ["a*"], "max_tokens_field": "max_tokens", "supports_temperature": "yes"}],
+            [{"id": "r", "api_type": "cohere", "match": ["a*"], "max_tokens_field": "max_tokens"}],
+            "is not one of",
+        ),
+        (
+            [{"id": "r", "api_type": "openai", "match": [], "max_tokens_field": "max_tokens"}],
+            "'match' must be a non-empty list",
+        ),
+        (
+            [{"id": "r", "api_type": "openai", "match": [""], "max_tokens_field": "max_tokens"}],
+            "'match' must be a non-empty list",
+        ),
+        (
+            [{"id": "r", "api_type": "openai", "match": ["a*"], "max_tokens_field": "bogus"}],
+            "max_tokens_field 'bogus' is unknown",
+        ),
+        (
+            [
+                {
+                    "id": "r",
+                    "api_type": "openai",
+                    "match": ["a*"],
+                    "max_tokens_field": "max_tokens",
+                    "supports_temperature": "yes",
+                }
+            ],
             "supports_temperature must be a boolean when present",
         ),
     ],
@@ -91,14 +126,23 @@ def test_unknown_wire_type_takes_the_conservative_contract():
 
 # ── request parameter builders ────────────────────────────────────────────────
 
+
 def test_builders_handle_missing_limits_and_explicit_temperature_none():
-    assert lrp.openai_chat_params("nvidia/nemotron-3.5-lightning-30b-a3b", max_tokens=None, temperature=None) == {}
+    assert (
+        lrp.openai_chat_params(
+            "nvidia/nemotron-3.5-lightning-30b-a3b", max_tokens=None, temperature=None
+        )
+        == {}
+    )
     assert lrp.anthropic_message_params("claude-sonnet-5-5", max_tokens=None) == {}
     assert lrp.gemini_generation_config("gemini-3-flash", max_tokens=None, temperature=None) == {}
-    assert lrp.gemini_generation_config("gemini-3-flash", max_tokens=1500)["maxOutputTokens"] == 1500
+    assert (
+        lrp.gemini_generation_config("gemini-3-flash", max_tokens=1500)["maxOutputTokens"] == 1500
+    )
 
 
 # ── chat retrieval fallbacks (H6) ─────────────────────────────────────────────
+
 
 def test_guide_layer_reports_unavailable_when_the_corpus_loader_cannot_be_imported(monkeypatch):
     import sys

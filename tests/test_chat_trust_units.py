@@ -17,6 +17,7 @@ import api.chat_trust as ct
 
 # ── unit lexicon ──────────────────────────────────────────────────────────────
 
+
 @pytest.mark.parametrize(
     ("text", "family", "unit"),
     [
@@ -98,10 +99,13 @@ def test_unknown_unit_text_resolves_to_nothing():
 
 # ── hold-back classifier ──────────────────────────────────────────────────────
 
+
 def test_ambiguous_short_unit_words_are_not_units_but_attached_forms_are():
     # "in" after a space followed by a word is the preposition: the 5 is held as a unit-less number only
     assert ct._iter_number_matches("There are 5 in the box") == [(10, 11, 11)]
-    assert ct._iter_number_matches("The panel is 5in wide") == [(13, 14, 16)]  # attached "in" is a unit
+    assert ct._iter_number_matches("The panel is 5in wide") == [
+        (13, 14, 16)
+    ]  # attached "in" is a unit
 
 
 def test_clause_numbers_and_ids_are_left_alone_while_decimals_are_held():
@@ -119,6 +123,7 @@ def test_mask_all_numbers_and_token_value():
 
 
 # ── quantity lexicons ─────────────────────────────────────────────────────────
+
 
 def test_quantity_from_context_handles_arabic_variants_and_no_noun():
     assert ct._quantity_from_context("طاقة الحادثة هي ") == "incident_energy"
@@ -139,6 +144,7 @@ def test_quantity_after_only_accepts_count_nouns():
 
 # ── source extractors ─────────────────────────────────────────────────────────
 
+
 def test_tool_sources_walk_lists_booleans_strings_and_bare_results():
     results = [
         {
@@ -146,7 +152,9 @@ def test_tool_sources_walk_lists_booleans_strings_and_bare_results():
             "result": {
                 "status": "OK",
                 "ok": True,
-                "locations": [{"equipment": "SWG-1", "incident_energy_cal_cm2": 6.8, "ppe_category": "2"}],
+                "locations": [
+                    {"equipment": "SWG-1", "incident_energy_cal_cm2": 6.8, "ppe_category": "2"}
+                ],
                 "pending_action_id": "pa-123",
                 "arc_flash_boundary_mm": 1250.4,
             },
@@ -155,11 +163,16 @@ def test_tool_sources_walk_lists_booleans_strings_and_bare_results():
     ]
     sources = ct._tool_sources(results)
     by_origin = {s.origin: s for s in sources}
-    assert by_origin["tool:get_study_results.locations[0].incident_energy_cal_cm2"].quantity == "incident_energy"
+    assert (
+        by_origin["tool:get_study_results.locations[0].incident_energy_cal_cm2"].quantity
+        == "incident_energy"
+    )
     assert by_origin["tool:get_study_results.locations[0].ppe_category"].value == 2.0
     assert by_origin["tool:get_study_results.arc_flash_boundary_mm"].unit == "mm"
     assert by_origin["tool:tool.results.iterations"].quantity == "count"
-    assert not any("pending_action_id" in origin for origin in by_origin)  # unknown string keys are not numbers
+    assert not any(
+        "pending_action_id" in origin for origin in by_origin
+    )  # unknown string keys are not numbers
     assert not any(s.token == "True" for s in sources)  # booleans are never numbers
 
 
@@ -182,13 +195,20 @@ def test_unit_less_user_input_can_be_restateable():
 
 # ── release + summary helpers ─────────────────────────────────────────────────
 
+
 def test_apply_release_masks_markers_without_a_verdict_and_counts_masked():
-    text, masked = ct.apply_release("A ⟦n1⟧ B ⟦n2⟧ C ⟦n3⟧", {"1": {"text": "8.3", "masked": False}, "2": {"text": "▒▒▒", "masked": True}})
+    text, masked = ct.apply_release(
+        "A ⟦n1⟧ B ⟦n2⟧ C ⟦n3⟧",
+        {"1": {"text": "8.3", "masked": False}, "2": {"text": "▒▒▒", "masked": True}},
+    )
     assert text == "A 8.3 B ▒▒▒ C ▒▒▒" and masked == 2
     summary = ct.summarize_verification({"1": {"masked": True}}, verifier_error=False)
     assert summary == {"status": "partially_verified", "held": 1, "released": 0, "masked": 1}
     assert ct.summarize_verification({}, verifier_error=False)["status"] == "no_numbers"
-    assert ct.summarize_verification({"1": {"masked": True}}, verifier_error=True)["status"] == "verifier_error"
+    assert (
+        ct.summarize_verification({"1": {"masked": True}}, verifier_error=True)["status"]
+        == "verifier_error"
+    )
 
 
 def test_envelope_and_provenance_shapes():
@@ -199,13 +219,16 @@ def test_envelope_and_provenance_shapes():
 
 # ── chat tools ────────────────────────────────────────────────────────────────
 
+
 class _Ctx:
     tenant_id = "tenant-1"
     project_id = "proj-1"
 
 
 def test_unknown_tool_fails_closed():
-    out = asyncio.run(ct.execute_chat_tool("delete_everything", {}, context=_Ctx(), system_data=None))
+    out = asyncio.run(
+        ct.execute_chat_tool("delete_everything", {}, context=_Ctx(), system_data=None)
+    )
     assert out["status"] == "ERROR" and out["code"] == "UNKNOWN_TOOL"
 
 
@@ -219,7 +242,9 @@ async def test_request_study_rejects_unknown_type_and_missing_data():
     out = await ct._request_study("not_a_study", None, ctx, None)
     assert out["status"] == "ERROR" and out["code"] == "UNKNOWN_STUDY_TYPE"
     out = await ct._request_study("load_flow", {"base_kv": 11.0}, ctx, {})
-    assert out["status"] == "INSUFFICIENT_DATA" and any(field.startswith("system_data") for field in out["missing_fields"])
+    assert out["status"] == "INSUFFICIENT_DATA" and any(
+        field.startswith("system_data") for field in out["missing_fields"]
+    )
 
 
 @pytest.mark.asyncio
@@ -229,11 +254,30 @@ async def test_request_study_creates_a_pending_approval_when_inputs_are_complete
     calls: list[dict] = []
 
     async def _pending(self, *, context, step):
-        calls.append({"context": context.tenant_id, "action": step.action, "requires_approval": step.requires_approval})
+        calls.append(
+            {
+                "context": context.tenant_id,
+                "action": step.action,
+                "requires_approval": step.requires_approval,
+            }
+        )
         return "pa-42"
 
     monkeypatch.setattr(AgentRunStore, "create_pending_approval_for_step", _pending)
-    system_data = {"buses": [{"bus_id": 1, "bus_type": "slack", "voltage_magnitude": 1.0, "voltage_angle": 0.0, "base_kv": 110.0}], "lines": [], "transformers": [], "generators": []}
+    system_data = {
+        "buses": [
+            {
+                "bus_id": 1,
+                "bus_type": "slack",
+                "voltage_magnitude": 1.0,
+                "voltage_angle": 0.0,
+                "base_kv": 110.0,
+            }
+        ],
+        "lines": [],
+        "transformers": [],
+        "generators": [],
+    }
     out = await ct._request_study("load_flow", None, _Ctx(), system_data)
     assert out["status"] == "PENDING_APPROVAL" and out["pending_action_id"] == "pa-42"
     assert calls and calls[0]["requires_approval"] is True
@@ -267,7 +311,9 @@ class _FakeDB:
 
 
 def _row(study_type: str, results: dict):
-    return SimpleNamespace(study_type=study_type, completed_at=None, created_at=None, results=results)
+    return SimpleNamespace(
+        study_type=study_type, completed_at=None, created_at=None, results=results
+    )
 
 
 def _patch_store(monkeypatch, db):
@@ -288,9 +334,21 @@ async def test_get_study_results_without_project_is_not_found():
 
 @pytest.mark.asyncio
 async def test_get_study_results_serves_only_non_arc_flash_rows(monkeypatch):
-    _patch_store(monkeypatch, _FakeDB([_row("arc_flash", {"incident_energy_cal_per_cm2": 9.9}), _row("load_flow", {"converged": True})]))
+    _patch_store(
+        monkeypatch,
+        _FakeDB(
+            [
+                _row("arc_flash", {"incident_energy_cal_per_cm2": 9.9}),
+                _row("load_flow", {"converged": True}),
+            ]
+        ),
+    )
     out = await ct._get_study_results(_Ctx(), "")
-    assert out["status"] == "OK" and out["study_type"] == "load_flow" and out["results"] == {"converged": True}
+    assert (
+        out["status"] == "OK"
+        and out["study_type"] == "load_flow"
+        and out["results"] == {"converged": True}
+    )
 
     _patch_store(monkeypatch, _FakeDB([_row("arc_flash", {"incident_energy_cal_per_cm2": 9.9})]))
     out = await ct._get_study_results(_Ctx(), "")

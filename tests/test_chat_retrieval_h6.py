@@ -105,6 +105,11 @@ def test_chat_stream_supplies_retrieved_data_as_data_and_reports_citations(clien
     done = next(d for e, d in _events(resp.text) if e == "done")
     assert done["citations"] == [{"source": "ETAP User Guide", "chapter": "Ch. 18 Arc Flash", "page": 431}]
     assert done["retrieval"]["status"] == "hits"
-    # the number came from the retrieved document → traceable → released
-    assert done["verification"]["status"] == "verified"
-    assert done["numeric_release"]["1"]["text"] == "1.2 cal/cm²"
+    # Review round 2, item 1 (binding): a number is released only when it is bound to a TOOL
+    # result (unit + quantity + source). A retrieved document is delivered as reference DATA
+    # and cited, but it is not a tool result — its number stays withheld and the answer is
+    # flagged, so a document can never stand in for a computed value.
+    assert done["verification"]["status"] == "partially_verified"
+    assert done["answer_unvalidated"] is True
+    assert done["numeric_release"]["1"]["masked"] is True
+    assert "1.2" not in done["numeric_release"]["1"]["text"]
