@@ -56,6 +56,11 @@ from core_model.specs import (  # noqa: F401 — re-exported for backward compat
 )
 from core_model.system import System  # noqa: F401
 from core_model.transformer import Transformer  # noqa: F401
+from engine.arc_flash_policy import (
+    ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+    is_arc_flash,
+    is_simplified_arc_flash_payload,
+)
 from services.execution_orchestrator import get_execution_orchestrator
 from services.study_executor import StudyExecutor
 
@@ -289,13 +294,6 @@ def _extract_trusted_identity(
     )
 
 
-_ARC_FLASH_EDUCATIONAL_DISCLAIMER = (
-    "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
-    "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
-    "live-work permits, or safety certification. Formal review and physical stamp by a "
-    "licensed Professional Engineer (P.E.) per NFPA 70E are required before field use."
-)
-
 _FORBIDDEN_STUDY_ERR_MARKERS = (
     "AUTHORIZATION_DENIED",
     "APPROVAL_REQUIRED",
@@ -434,16 +432,6 @@ def _raise_for_unsuccessful_study(canonical_res: Any) -> None:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=err_msg)
 
 
-def _apply_arc_flash_study_disclaimer(result: StudyResult, study_type: str) -> None:
-    """Attach mandatory IEEE 1584 Annex D disclaimer onto arc_flash study responses."""
-    if str(study_type).lower() != "arc_flash":
-        return
-    result.disclaimer = _ARC_FLASH_EDUCATIONAL_DISCLAIMER
-    result.compliance_disclaimer = _ARC_FLASH_EDUCATIONAL_DISCLAIMER
-    if isinstance(result.data, dict):
-        result.data.setdefault("disclaimer", _ARC_FLASH_EDUCATIONAL_DISCLAIMER)
-
-
 def _normalize_study_inputs(
     req: Any, payload: StudyRequest | dict | None
 ) -> tuple[Request | None, StudyRequest, str]:
@@ -571,8 +559,14 @@ async def run_study(
             )
 
         _raise_for_unsuccessful_study(canonical_res)
+        # Review item 2: the capability registry already rejects arc_flash in the orchestrator
+        # (403 ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED). This guard is independent of it: even a
+        # misconfigured orchestrator can never return or persist a simplified arc flash result.
+        if is_arc_flash(payload.study_type) or is_simplified_arc_flash_payload(
+            getattr(canonical_res, "data", None)
+        ):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE)
         result = canonical_res.to_study_result()
-        _apply_arc_flash_study_disclaimer(result, payload.study_type)
         # Canonical persistence: write both ResultStore and SQL StudyResult via shared helper
         if req is not None and result and getattr(result, "success", False):
             await _persist_study_result(req, payload, result, trace_id, user, api_key=_)

@@ -1288,15 +1288,8 @@ async def test_studies_errors_scada_project_load_and_iec104_server_error_paths()
         )
     assert e_unsuc.value.status_code == 422
 
-    sr = studies.StudyResult(
-        study_type="arc_flash",
-        status="completed",
-        converged=True,
-        results={},
-        data={},
-    )
-    studies._apply_arc_flash_study_disclaimer(sr, "arc_flash")
-    assert sr.disclaimer and "disclaimer" in sr.data
+    # Review item 2: the disclaimer path for simplified arc flash results is gone
+    assert not hasattr(studies, "_apply_arc_flash_study_disclaimer")
 
     with pytest.raises(HTTPException) as e_miss_p:
         studies._normalize_study_inputs(None, None)

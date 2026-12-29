@@ -98,6 +98,8 @@ def test_arc_flash_study_response_includes_mandatory_pe_disclaimer():
             results={"incident_energy_cal_per_cm2": 6.4},
         ),
     )
+    # Review item 2: arc_flash is quarantined. The API refuses it with 403 even when the
+    # orchestrator (mocked here) would return a simplified result — nothing is returned or persisted.
     with patch("api.studies.get_execution_orchestrator") as mock_orch:
         mock_orch.return_value = SimpleNamespace(execute=AsyncMock(return_value=fake_res))
         resp = client.post(
@@ -108,15 +110,9 @@ def test_arc_flash_study_response_includes_mandatory_pe_disclaimer():
                 "parameters": {},
             },
         )
-    assert resp.status_code == 200
-    body = resp.json()
-    expected_prefix = (
-        "SAFETY WARNING: Simplified educational screening based on IEEE 1584-2018 Annex D "
-        "(NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL). Not valid for PPE selection, equipment labels, "
-        "live-work permits, or safety certification."
-    )
-    assert body["disclaimer"].startswith(expected_prefix)
-    assert "NFPA 70E" in body["disclaimer"]
+    assert resp.status_code == 403, resp.text
+    assert "ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in resp.text
+    assert "disclaimer" not in resp.json()
 
 
 @pytest.mark.asyncio
