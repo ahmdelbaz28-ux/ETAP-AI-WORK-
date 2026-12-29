@@ -1053,7 +1053,7 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
     from sqlalchemy import desc, select
 
     from api.database import async_session
-    from api.projects import StudyResult
+    from api.projects import Project, ProjectStatus, StudyResult
 
     tenant_id = str(getattr(context, "tenant_id", None) or "").strip()
     project_id = str(getattr(context, "project_id", None) or "").strip()
@@ -1070,6 +1070,13 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
     # not as the "latest result" either.
     if is_arc_flash(study_type):
         return arc_flash_blocked_result()
+    # The project id is caller-supplied (request body or prompt): the same ownership rule as
+    # the project endpoints applies — the project must exist, belong to the caller's tenant and
+    # have been created by the caller (an admin may read any project of the tenant). A refusal
+    # is non-disclosing (NOT_FOUND, exactly like a project without results).
+    not_found = {"status": "NOT_FOUND", "message": "No completed study result exists for this project yet."}
+    user_id = str(getattr(context, "user_id", "") or "")
+    role = str(getattr(context, "user_role", "") or "").strip().lower()
     stmt = (
         select(StudyResult)
         .where(StudyResult.project_id == project_id, StudyResult.status == "completed")
@@ -1082,6 +1089,16 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
         stmt = stmt.where(StudyResult.study_type == study_type)
     try:
         async with async_session() as db:
+            project = (
+                (await db.execute(select(Project).where(Project.id == project_id))).scalars().one_or_none()
+            )
+            if (
+                project is None
+                or str(getattr(project, "status", "") or "") == ProjectStatus.DELETED.value
+                or (getattr(project, "tenant_id", None) and project.tenant_id != tenant_id)
+                or (role != "admin" and str(getattr(project, "created_by", "") or "") != user_id)
+            ):
+                return dict(not_found)  # the results are never queried for an inaccessible project
             rows = (await db.execute(stmt)).scalars().all()
     except Exception as exc:  # noqa: BLE001 — unreadable store is reported, never faked
         return {"status": "ERROR", "code": "RESULTS_STORE_UNAVAILABLE", "message": str(exc)[:200]}

@@ -43,6 +43,7 @@ class UniversalSessionContext(BaseModel):
     session_id: str = Field(default="default")
     tenant_id: str = Field(default="default_tenant")
     user_id: str = Field(default="anonymous")
+    user_role: Optional[str] = Field(default=None)  # "admin" may read any project of the tenant
     project_id: Optional[str] = None
     active_revision: str = Field(default="Rev-0")
     expected_revision: int = Field(default=0, ge=0)

@@ -756,6 +756,61 @@ DEFAULT_MAX_OUTPUT_TOKENS = 4096
 # C3/C4: token-limit and sampling parameters are derived from the per-model
 # capability layer (integrations/llm_request_params) — a parameter a model
 # rejects or ignores is never sent.
+def _openai_tool_declaration(tool: dict) -> dict:
+    """Internal tool definition → Chat Completions ``tools[]`` entry."""
+    return {
+        "type": "function",
+        "function": {
+            "name": tool["name"],
+            "description": tool.get("description", ""),
+            "parameters": tool.get("parameters") or {"type": "object", "properties": {}},
+        },
+    }
+
+
+def _openai_messages(payload_body: List[dict]) -> List[dict]:
+    """Convert the internal message list into Chat Completions ``messages``.
+
+    The internal history carries tool traffic in a provider-neutral shape (flat
+    ``tool_calls`` with parsed arguments, ``role: "tool"`` results). Chat Completions needs
+    ``tool_calls[].type == "function"`` with a nested ``function`` whose ``arguments`` is a
+    JSON string, and tool results addressed by ``tool_call_id``.
+    """
+    out: List[dict] = []
+    for m in payload_body:
+        role = m.get("role")
+        if role == "assistant" and m.get("tool_calls"):
+            out.append(
+                {
+                    "role": "assistant",
+                    "content": m.get("content") or None,
+                    "tool_calls": [
+                        {
+                            "id": tc.get("id"),
+                            "type": "function",
+                            "function": {
+                                "name": tc.get("name"),
+                                "arguments": json.dumps(tc.get("arguments") or {}, ensure_ascii=False),
+                            },
+                        }
+                        for tc in m["tool_calls"]
+                    ],
+                }
+            )
+            continue
+        if role == "tool":
+            out.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": m.get("tool_call_id"),
+                    "content": str(m.get("content", "")),
+                }
+            )
+            continue
+        out.append({"role": role, "content": m.get("content")})
+    return out
+
+
 async def _openai_upstream_tokens(
     client: httpx.AsyncClient,
     cfg: ProviderConfig,
@@ -766,7 +821,7 @@ async def _openai_upstream_tokens(
     url = f"{cfg.base_url}/chat/completions"
     body: Dict[str, Any] = {
         "model": cfg.model,
-        "messages": payload_body,
+        "messages": _openai_messages(payload_body),
         "stream": True,
         "stream_options": {"include_usage": True},
     }
@@ -774,7 +829,8 @@ async def _openai_upstream_tokens(
     if cfg.stop:
         body["stop"] = list(cfg.stop)
     if tools:
-        body["tools"] = tools
+        # Chat Completions wire format: every declaration is {"type": "function", "function": {...}}.
+        body["tools"] = [_openai_tool_declaration(t) for t in tools]
         body["tool_choice"] = "auto"
     headers = {"Content-Type": _CONTENT_TYPE_JSON, "Authorization": f"Bearer {cfg.api_key}"}
     async with client.stream("POST", url, json=body, headers=headers) as resp:
@@ -1276,7 +1332,14 @@ async def _chat_event_stream(
             switch_reason = ""
             prev_provider_id = cfg.id
 
+            usage_total: Dict[str, int] = {}  # every model round counts toward usage and spend
+
             for _round in range(MAX_TOOL_ROUNDS):
+                # Each round starts with a clean slate: a stale "completed" flag from the
+                # previous round must never mask a failed follow-up (and replay its tools).
+                stream_completed = False
+                last_exc = None
+                final_info: Dict[str, Any] = {}
                 for cfg_idx, candidate in enumerate(candidate_cfgs):
                     adapter = _UPSTREAM_ADAPTERS.get(candidate.api_type)
                     if adapter is None:
@@ -1374,6 +1437,9 @@ async def _chat_event_stream(
                                                 obs.record_exception(exc)
                                         raise
                             finally:
+                                # every attempt that consumed tokens counts — earlier rounds too
+                                for key, val in (usage_stats or {}).items():
+                                    usage_total[key] = usage_total.get(key, 0) + int(val or 0)
                                 _STREAM_INFO_CTX.reset(info_ctx_token)
                                 _STREAM_USAGE_CTX.reset(usage_ctx_token)
                             final_info = stream_info
@@ -1481,10 +1547,10 @@ async def _chat_event_stream(
         if retrieval.citations:
             done_payload["citations"] = retrieval.citations
 
-        if usage_stats:
-            p_tok = int(usage_stats.get("prompt_tokens", 0))
-            c_tok = int(usage_stats.get("completion_tokens", 0))
-            t_tok = int(usage_stats.get("total_tokens", p_tok + c_tok))
+        if usage_total:
+            p_tok = int(usage_total.get("prompt_tokens", 0))
+            c_tok = int(usage_total.get("completion_tokens", 0))
+            t_tok = int(usage_total.get("total_tokens", p_tok + c_tok))
             done_payload["usage"] = {
                 "prompt_tokens": p_tok,
                 "completion_tokens": c_tok,
@@ -2131,6 +2197,7 @@ async def chat_stream_endpoint(
         session_id=payload.session_id,
         tenant_id=user.tenant_id or "default_tenant",
         user_id=user.user_id,
+        user_role=str(getattr(user, "role", "") or "") or None,
         project_id=payload.project_id,
         active_revision=payload.active_revision or "Rev-0",
     )

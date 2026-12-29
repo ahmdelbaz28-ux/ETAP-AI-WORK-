@@ -293,10 +293,17 @@ class _FakeRows:
     def all(self):
         return list(self.rows)
 
+    def one_or_none(self):
+        return self.rows[0] if self.rows else None
+
 
 class _FakeDB:
+    """``rows`` is the answer of every execute(); a list of lists gives one answer per call
+    (first the project lookup, then the study results)."""
+
     def __init__(self, rows=None, error: Exception | None = None):
         self.rows, self.error = rows or [], error
+        self.calls = 0
 
     async def __aenter__(self):
         return self
@@ -307,7 +314,21 @@ class _FakeDB:
     async def execute(self, stmt):
         if self.error:
             raise self.error
+        self.calls += 1
+        if self.rows and isinstance(self.rows[0], list):
+            return _FakeRows(self.rows.pop(0))
         return _FakeRows(self.rows)
+
+
+def _project(owner: str = "user-1", tenant: str = "tenant-1", status: str = "active"):
+    return SimpleNamespace(id="proj-1", created_by=owner, tenant_id=tenant, status=status, name="P")
+
+
+class _OwnCtx:
+    tenant_id = "tenant-1"
+    project_id = "proj-1"
+    user_id = "user-1"
+    user_role = "engineer"
 
 
 def _row(study_type: str, results: dict):
@@ -338,21 +359,69 @@ async def test_get_study_results_serves_only_non_arc_flash_rows(monkeypatch):
         monkeypatch,
         _FakeDB(
             [
-                _row("arc_flash", {"incident_energy_cal_per_cm2": 9.9}),
-                _row("load_flow", {"converged": True}),
+                [_project()],
+                [
+                    _row("arc_flash", {"incident_energy_cal_per_cm2": 9.9}),
+                    _row("load_flow", {"converged": True}),
+                ],
             ]
         ),
     )
-    out = await ct._get_study_results(_Ctx(), "")
+    out = await ct._get_study_results(_OwnCtx(), "")
     assert (
         out["status"] == "OK"
         and out["study_type"] == "load_flow"
         and out["results"] == {"converged": True}
     )
 
-    _patch_store(monkeypatch, _FakeDB([_row("arc_flash", {"incident_energy_cal_per_cm2": 9.9})]))
-    out = await ct._get_study_results(_Ctx(), "")
+    _patch_store(
+        monkeypatch,
+        _FakeDB([[_project()], [_row("arc_flash", {"incident_energy_cal_per_cm2": 9.9})]]),
+    )
+    out = await ct._get_study_results(_OwnCtx(), "")
     assert out["status"] == "NOT_FOUND" and "9.9" not in str(out)
+
+
+@pytest.mark.parametrize(
+    ("ctx_changes", "project", "served"),
+    [
+        ({}, _project(), True),  # the owner
+        ({"user_role": "admin"}, _project(owner="someone-else"), True),  # an admin of the tenant
+        (
+            {"user_role": "engineer"},
+            _project(owner="someone-else"),
+            False,
+        ),  # another user's project
+        ({}, _project(owner="someone-else"), False),  # no role claimed → owner only
+        ({}, _project(tenant="tenant-2"), False),  # another tenant
+        ({}, _project(status="deleted"), False),  # deleted
+        ({}, None, False),  # unknown id
+    ],
+)
+@pytest.mark.asyncio
+async def test_get_study_results_requires_project_access(monkeypatch, ctx_changes, project, served):
+    """The project id is caller-supplied: the results of a project the caller may not read are
+    never queried (same rule as the project endpoints; non-disclosing NOT_FOUND)."""
+    ctx = SimpleNamespace(
+        **{
+            "tenant_id": "tenant-1",
+            "project_id": "proj-1",
+            "user_id": "user-1",
+            "user_role": "engineer",
+            **ctx_changes,
+        }
+    )
+    db = _FakeDB(
+        [[project] if project is not None else [], [_row("load_flow", {"converged": True})]]
+    )
+    _patch_store(monkeypatch, db)
+    out = await ct._get_study_results(ctx, "")
+    if served:
+        assert out["status"] == "OK" and out["results"] == {"converged": True}
+        assert db.calls == 2
+    else:
+        assert out["status"] == "NOT_FOUND"
+        assert db.calls == 1  # refused before any study-result query
 
 
 @pytest.mark.asyncio
