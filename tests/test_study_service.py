@@ -5,6 +5,7 @@ Tests the core study execution logic without external dependencies.
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -82,10 +83,11 @@ def test_execute_study_logic_different_types(sample_3bus_network):
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
     }
-    from core.exceptions import SpecializedExecutionUnavailableError
-
-    with pytest.raises(SpecializedExecutionUnavailableError, match="ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED"):
-        execute_study_logic(base_request, "test-trace-arc_flash-ga", 0.0)
+    arc_res = execute_study_logic(base_request, "test-trace-arc_flash-quarantined", 0.0)
+    assert arc_res.success is False
+    assert arc_res.study_type == "arc_flash"
+    assert any("ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED" in str(err) for err in (arc_res.errors or [])), arc_res.errors
+    assert "incident_energy" not in json.dumps(arc_res.data, default=str)
 
 
 def test_execute_study_logic_with_parameters(sample_3bus_network):
