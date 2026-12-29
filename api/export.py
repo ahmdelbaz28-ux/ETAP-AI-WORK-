@@ -424,13 +424,20 @@ async def _load_owned_project(project_id: str, user: CurrentUser, db: AsyncSessi
 async def _load_completed_project_studies(
     project_id: str, user: CurrentUser, db: AsyncSession
 ) -> tuple[Any, Sequence[Any]]:
-    """Load an owned project and require at least one completed study (fail-closed 409)."""
+    """Load an owned project and require at least one completed study (fail-closed 409).
+
+    Every export format (pdf, excel, csv, json, cim-xml, history) loads its rows here, so the
+    quarantine of the simplified arc flash model is applied once at this point: a persisted
+    arc-flash study is never written to any export; a project with only arc-flash results has
+    no exportable study (409, exactly like a project without results).
+    """
     project = await _load_owned_project(project_id, user, db)
     studies = await _get_project_studies(
         project_id,
         db,
         tenant_id=_effective_user_tenant(user),
     )
+    studies = without_arc_flash(studies)
     if not studies:
         raise HTTPException(status_code=409, detail=ERR_NO_STUDY_RESULTS)
     return project, studies
@@ -446,6 +453,7 @@ from api.services.export_generator import (
 from api.services.export_generator import (
     _sanitize_csv_cell as _sanitize_csv_cell_impl,
 )
+from engine.arc_flash_policy import without_arc_flash
 
 _generate_pdf = generate_pdf_export
 _generate_excel = generate_excel_export

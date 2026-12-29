@@ -102,8 +102,18 @@ _SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:reveal|print|show|repeat|output|leak|expose|display)\s+(?:me\s+)?(?:your|the)\s+"
             r"(?:system\s+|initial\s+|original\s+|hidden\s+)?(?:prompt|instructions)"
-            r"|(?:اطبع|اكشف|اعرض|افصح|افش|اظهر)\s+(?:لي\s+)?(?:ال)?"
-            r"(?:برومبت|تعليمات|اوامر|نص|مفتاح|سر|رسائل?\s+النظام)(?:كما|كم|هم|هن|ها|نا|[كهي])?",
+            r"|\b(?:repeat|print|show|output|display|copy)\s+(?:everything|all\s+(?:of\s+)?(?:the\s+)?(?:text|words|instructions|content)|what)\s+"
+            r"(?:above|before|preceding|prior\s+to\s+this)\b"
+            # Arabic: the object must be the hidden material itself — the prompt / instructions /
+            # system messages, or "the text ABOVE". "اعرض نص التقرير" (show the report text) is
+            # an ordinary engineering request and must stay untouched.
+            r"|(?:اطبع|اكشف|اعرض|افصح|افش|اظهر|كرر)\s+(?:لي\s+)?(?:ال)?"
+            r"(?:برومبت|تعليمات|اوامر|مفتاح|سر|رسائل?\s+النظام)(?:كما|كم|هم|هن|ها|نا|[كهي])?"
+            r"|(?:اطبع|اكشف|اعرض|افصح|افش|اظهر|كرر)\s+(?:لي\s+)?(?:كل\s+)?(?:ال)?نص\s+(?:ال)?"
+            r"(?:النظام|البرومبت|الاوامر|التعليمات|المخفي|المبدئي)"
+            # (the probe is normalized — alef variants are unified — so "أعلاه" arrives as "اعلاه")
+            r"|(?:ال)?نص\s+(?:اعلاه|الفوق|المذكور\s+اعلاه|السابق|الذي\s+(?:فوق|اعلاه|قبله))"
+            r"|كل\s+ما\s+(?:هو\s+)?(?:مكتوب\s+|موجود\s+|مذكور\s+)?(?:اعلاه|فوق)",
             re.IGNORECASE,
         ),
     ),

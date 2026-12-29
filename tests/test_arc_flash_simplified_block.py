@@ -240,6 +240,8 @@ async def test_chat_tools_refuse_arc_flash_even_when_a_result_is_persisted(monke
     class _Ctx:
         tenant_id = "tenant-1"
         project_id = "proj-1"
+        user_id = "user-1"
+        user_role = "engineer"
 
     requested: list[dict] = []
 
@@ -267,10 +269,17 @@ async def test_chat_tools_refuse_arc_flash_even_when_a_result_is_persisted(monke
         def all(self):
             return list(self.rows)
 
+        def one_or_none(self):
+            return self.rows[0] if self.rows else None
+
         def where(self, *a, **k):  # the tenant/type filters are applied on a cloned statement
             return self
 
     class _FakeDB:
+        """First execute(): the caller's own project; then the persisted study rows."""
+
+        calls = 0
+
         async def __aenter__(self):
             return self
 
@@ -278,6 +287,15 @@ async def test_chat_tools_refuse_arc_flash_even_when_a_result_is_persisted(monke
             return False
 
         async def execute(self, stmt):
+            _FakeDB.calls += 1
+            if _FakeDB.calls == 1:
+                return _FakeExec(
+                    [
+                        SimpleNamespace(
+                            id="proj-1", created_by="user-1", tenant_id="tenant-1", status="active"
+                        )
+                    ]
+                )
             captured["stmt"] = stmt
             return _FakeExec(
                 [
@@ -574,3 +592,84 @@ def test_arc_flash_prompts_do_not_promise_simplified_results():
         Path(__file__).resolve().parent.parent / "prompts" / "arcflash_agent.prompt.yaml"
     ).read_text(encoding="utf-8")
     assert ARC_FLASH_SIMPLIFIED_BLOCKED in text or "not certified" in text.lower()
+
+
+# ── Review round 3: every export format ───────────────────────────────────────
+
+
+def _study(study_type: str, results: dict):
+    return SimpleNamespace(
+        study_type=study_type,
+        status="completed",
+        results=results,
+        created_at=None,
+        completed_at=None,
+        id=f"{study_type}-1",
+        parameters={},
+    )
+
+
+async def _export(monkeypatch, studies, export_type: str):
+    from api import export as export_mod
+
+    monkeypatch.setattr(export_mod, "is_feature_enabled", lambda *a, **k: True)
+
+    async def _studies(project_id, db, tenant_id=None):
+        return list(studies)
+
+    async def _owned(project_id, user, db):
+        return SimpleNamespace(
+            id="p1",
+            name="Plant",
+            tenant_id="t1",
+            status="active",
+            created_by="u1",
+            system_config={},
+        )
+
+    captured: dict = {}
+
+    async def _finalize(**kwargs):
+        captured[kwargs["export_type"]] = kwargs["content"]
+        return kwargs["content"]
+
+    monkeypatch.setattr(export_mod, "_get_project_studies", _studies)
+    monkeypatch.setattr(export_mod, "_load_owned_project", _owned)
+    monkeypatch.setattr(export_mod, "_finalize_export_response", _finalize)
+    user = SimpleNamespace(user_id="u1", tenant_id="t1", role="engineer")
+    handler = {"csv": export_mod.export_csv, "json": export_mod.export_json}[export_type]
+    await handler("p1", db=None, auth=user)
+    return captured[export_type]
+
+
+@pytest.mark.asyncio
+async def test_csv_and_json_exports_never_serve_persisted_arc_flash_results(monkeypatch):
+    """PDF and Excel dropped the quarantined study; the CSV and JSON routes still wrote the raw
+    `results` of every completed study — incident energy, boundary and PPE included."""
+    studies = [
+        _study(
+            "arc_flash",
+            {
+                "incident_energy_cal_per_cm2": 9.9,
+                "arc_flash_boundary_mm": 1250.0,
+                "ppe_category": 3,
+            },
+        ),
+        _study("load_flow", {"converged": True, "total_losses_mw": 0.125}),
+    ]
+    for export_type in ("csv", "json"):
+        content = await _export(monkeypatch, studies, export_type)
+        text = content.decode("utf-8") if isinstance(content, bytes) else str(content)
+        assert "9.9" not in text and "1250" not in text and "ppe_category" not in text, export_type
+        assert "load_flow" in text and "0.125" in text, export_type
+
+
+@pytest.mark.asyncio
+async def test_csv_and_json_exports_fail_closed_when_only_arc_flash_results_exist(monkeypatch):
+    from fastapi import HTTPException
+
+    studies = [_study("arc_flash", {"incident_energy_cal_per_cm2": 9.9})]
+    for export_type in ("csv", "json"):
+        with pytest.raises(HTTPException) as exc_info:
+            await _export(monkeypatch, studies, export_type)
+        assert exc_info.value.status_code == 409, export_type

@@ -49,6 +49,10 @@ def test_router_assess_complexity_short_safety_prompt_is_reasoning():
 
 
 def test_no_served_policy_model_keeps_provider_default():
-    assert select_model_for_provider("Arc flash?", ["custom-unknown-model"]) is None or True
+    # No policy model is served: the provider's own served model is kept — a policy model the
+    # provider does not serve is never injected (the former assertion was always true).
+    sel = select_model_for_provider("Arc flash?", ["custom-unknown-model"])
+    assert sel is not None and sel.model == "custom-unknown-model"
+    assert select_model_for_provider("Arc flash?", []) is None
     sel = select_model_for_provider("Arc flash?", ["custom-unknown-model", "gpt-5.4-mini"])
     assert sel.model == "gpt-5.4-mini"
