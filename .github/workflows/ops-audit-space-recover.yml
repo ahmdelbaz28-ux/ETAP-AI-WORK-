@@ -53,6 +53,31 @@ jobs:
               try:
                   info = api.get_space_runtime(repo_id=repo_id)
                   print(f"{repo_id}: stage={info.stage} hardware={(info.hardware or {})}")
+                  if action == "inspect":
+                      # Diagnostics (read-only): raw runtime error + tail of the run/build logs.
+                      # Everything printed passes through a secret-shape redactor first.
+                      import re
+                      def _redact(text: str) -> str:
+                          text = re.sub(r"(hf_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9_-]{8,}|github_pat_[A-Za-z0-9_]{8,}|"
+                                        r"nvapi-[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})", "[REDACTED]", text)
+                          return re.sub(r"((?:password|secret|token|api[_-]?key)\s*[=:]\s*)\S+", r"\1[REDACTED]", text, flags=re.IGNORECASE)
+                      raw = getattr(info, "raw", None) or {}
+                      print(_redact(f"{repo_id}: raw={str(raw)[:1200]}"))
+                      try:
+                          from huggingface_hub.utils import get_session
+                          headers = api._build_hf_headers()
+                          for stage in ("run", "build"):
+                              try:
+                                  r = get_session().get(f"https://huggingface.co/api/spaces/{repo_id}/logs/{stage}", headers=headers, timeout=30)
+                                  body = r.text if r.status_code == 200 else f"<HTTP {r.status_code}>"
+                                  lines = [_redact(ln) for ln in body.splitlines()]
+                                  print(f"--- {repo_id} {stage} log: {len(lines)} lines; last 120 ---")
+                                  for ln in lines[-120:]:
+                                      print(ln[:400])
+                              except Exception as e:
+                                  print(f"{repo_id}: {stage} logs FAILED: {type(e).__name__}: {str(e)[:200]}")
+                      except Exception as e:
+                          print(f"{repo_id}: log fetch setup FAILED: {type(e).__name__}: {str(e)[:200]}")
               except Exception as e:
                   print(f"{repo_id}: runtime query FAILED: {type(e).__name__}: {str(e)[:200]}")
                   continue
