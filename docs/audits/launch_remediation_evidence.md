@@ -296,3 +296,31 @@ Post-fix verification: version-unification + DR head + behavioral-equivalence = 
 | Data impact | None — the alembic transaction rolled back before any RLS/quarantine DDL/DML was committed. |
 | Fix | 030/031 removed from `migrations/versions/` (head = 029 again) and preserved as a non-applied operator reference under `scripts/db/manual/rls_hardening_reference/` with a README listing the hazards (schema drift, platform-wide `roles`/`permissions` rows, connection role, backup). Regression guard: `tests/test_manual_rls_reference_not_in_chain.py`. |
 | Lesson | "CODE ONLY" migrations are not code-only on this platform: the startup gate auto-applies every revision in the chain at deploy. A migration that is not ready for the live schema must not be merged into `migrations/versions/`. P1-H/P1-J database-side hardening remains **NOT APPLIED** pending an owner-approved operator procedure. |
+
+## AI-layer remediation 2026-12-29 (review base 152625d) — evidence index
+
+Every item was verified against the code at `152625d` before any change; each fix has a failing-then-passing test.
+
+| Item | Decision | Evidence (tests) |
+|---|---|---|
+| C1 | confirmed → fixed | `tests/test_chat_trust_boundary.py::test_system_prompt_always_injected_and_reasoning_params_used`, `tests/test_phase_a_chat_enhancements.py` |
+| C2 | confirmed → fixed | `::test_client_system_message_cannot_replace_the_server_prompt`, `::test_request_without_user_message_is_rejected` |
+| C3/C4 | confirmed → fixed (facts verified from provider docs) | `tests/test_model_capability_layer.py`, `::test_anthropic_never_receives_sampling_parameters_and_marks_prompt_cacheable`, `::test_gemini_unverified_family_omits_temperature`, vision request-body tests |
+| C5 | confirmed → fixed | `::test_numbers_are_withheld_from_the_stream_and_released_only_when_traceable`, `::test_verifier_failure_blocks_every_held_value`, `::test_tool_results_are_the_traceable_source_of_numbers`, `::test_request_study_tool_never_executes_and_surfaces_an_approval`; evals `fabricated_number` |
+| C6 | confirmed → fixed | `tests/test_model_routing_c6.py` (4 providers × AR/EN) |
+| C7 | confirmed → fixed (retirement dates verified) | `tests/test_model_capability_layer.py` (guard + CI scan) |
+| H1 | confirmed (executed) → fixed | `tests/test_ai_layer_h1_h2_h4.py`, evals `arabic_question` |
+| H2 | confirmed → fixed | `::test_injection_phrases_are_neutralized`, evals `injection_attempt` (26 payloads) |
+| H3 | confirmed → fixed | `ui/src/lib/__tests__/ai-layer-trust.test.ts`, code `ui/src/lib/llm-chat.ts` (no `"nvidia"` literal) |
+| H4 | confirmed → fixed | `::test_prune_never_drops_the_newest_message`, `::test_prune_raises_a_clear_error_when_the_newest_message_alone_is_too_big`, UI `history pruning (H4)` |
+| H5 | confirmed → fixed | `::test_finish_reasons_are_reported`, `::test_stream_without_terminal_frame_is_incomplete` |
+| H6 | partly pending — seam + citations delivered; corpus deployment is an owner decision | `tests/test_chat_retrieval_h6.py` |
+| H7 | confirmed → fixed | `::test_production_gets_a_default_spend_cap_when_unset`, `::test_non_production_keeps_unlimited_when_unset` |
+| H8 | prompts fixed; engine equation change pending human engineer review | `scripts/validate_prompts.py`, `prompts/arcflash_agent.prompt.yaml`, `prompts/etap_engineer_agent_v2.yaml` |
+| H9 | confirmed (used by `ui/src/lib/llm-chat.ts`) → auth + rate limit added | `tests/test_llm_proxy_auth_h9.py` |
+| M1 | delivered — 111 mandatory evals | `tests/evals/test_ai_layer_evals.py`, `.github/workflows/etap-agent-evaluation.yml` |
+| M2 | delivered | `::test_done_carries_prompt_and_model_provenance` |
+| M3 | audit recorded in the PR/report (no critical change required) | — |
+
+Side finding fixed during this work: `api/distributed_counters.py` memory adapter stored one deque entry per unit
+(`tests/test_distributed_counters_p1k.py::test_large_amounts_do_not_allocate_per_unit`).
