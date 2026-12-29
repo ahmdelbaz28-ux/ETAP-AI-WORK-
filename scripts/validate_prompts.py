@@ -33,7 +33,7 @@ REQUIRED_MESSAGE_FIELDS = ["role", "content"]
 VALID_ROLES = {"system", "user", "assistant"}
 
 # Valid model names — derived from the single provider policy (C7: never a
-# hand-maintained list, which is how retired ids like gpt-4o lingered here).
+# hand-maintained list, which is how retired ids lingered here).
 def _policy_models() -> set[str]:
     try:
         policy = json.loads((ROOT / "config" / "llm-provider-policy.json").read_text(encoding="utf-8"))
