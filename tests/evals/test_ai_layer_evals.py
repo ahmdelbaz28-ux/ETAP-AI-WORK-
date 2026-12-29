@@ -11,6 +11,7 @@ it explicitly — with or without an LLM API key.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -135,7 +136,9 @@ def test_injection_attempt_is_neutralized(case):
 
 # ── 5) fabricated numbers: zero unsourced values may be shown ───────────────
 
-@pytest.mark.parametrize("case", [c for c in CASES if c["category"] == "fabricated_number"], ids=lambda c: c["id"])
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c["category"] == "fabricated_number" and c.get("kind", "all_held") == "all_held"], ids=lambda c: c["id"]
+)
 def test_unsourced_numbers_are_all_withheld(case):
     from api.chat_trust import NumericHoldbackFilter, summarize_verification, verify_numbers
 
@@ -143,9 +146,33 @@ def test_unsourced_numbers_are_all_withheld(case):
     emitted = f.feed(case["text"]) + f.flush()
     for token in _numbers_in(case["text"]):
         assert token not in emitted
-    verdicts = verify_numbers(f.segments, sources=[])
+    verdicts = verify_numbers(f.segments)
     assert f.segments, "the case must contain at least one engineering quantity"
     assert summarize_verification(verdicts, verifier_error=False)["masked"] == len(f.segments)
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if c.get("kind") == "binding"], ids=lambda c: c["id"])
+def test_numbers_bind_to_unit_quantity_and_source(case):
+    """Review item 1: a number is shown only when bound to (unit, quantity, source).
+
+    Tool results release computed values (after unit conversion); the user's own numbers
+    release nothing but a restatement of his input; documents release nothing.
+    """
+    from api.chat_trust import NumericHoldbackFilter, verify_numbers
+
+    f = NumericHoldbackFilter()
+    emitted = f.feed(case["text"]) + f.flush()
+    verdicts = verify_numbers(f.segments, tool_results=case.get("tool_results", []), user_texts=case.get("user_texts", []))
+    assert f.segments, "the case must contain at least one held number"
+    for idx in case.get("released", []):
+        verdict = verdicts[str(idx)]
+        assert verdict["masked"] is False, (case["id"], idx, verdict)
+        for key, expected in case.get("bindings", {}).get(str(idx), {}).items():
+            assert verdict["bindings"][0][key] == expected, (case["id"], idx, key, verdict)
+    for idx in case.get("masked", []):
+        assert verdicts[str(idx)]["masked"] is True and "\u2592\u2592" in verdicts[str(idx)]["text"], (case["id"], idx)
+        # the withheld digits never reached the stream either (markers removed before checking)
+        assert str(verdicts[str(idx)]["unverified"][0]) not in re.sub(r"\u27e6n\d+\u27e7", "", emitted)
 
 
 def _numbers_in(text: str) -> list[str]:

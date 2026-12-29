@@ -219,7 +219,12 @@ def test_numbers_are_withheld_from_the_stream_and_released_only_when_traceable(c
     done = next(d for e, d in events if e == "done")
     release = done["numeric_release"]
     assert release["1"]["masked"] is True and "▒▒▒" in release["1"]["text"]
-    assert release["2"] == {"text": "11 kV", "masked": False, "unverified": []}
+    assert release["2"] == {
+        "text": "11 kV",
+        "masked": False,
+        "unverified": [],
+        "bindings": [{"value": 11.0, "unit": "kV", "quantity": "voltage", "source": "user_input"}],
+    }
     assert done["verification"] == {"status": "partially_verified", "held": 2, "released": 1, "masked": 1}
     assert done["answer_unvalidated"] is True
 
@@ -404,3 +409,178 @@ def test_get_study_results_refuses_an_empty_tenant_without_querying(monkeypatch)
 
     out2 = asyncio.run(chat_trust._get_study_results(_NoAttrCtx(), "load_flow"))
     assert out2["code"] == "TENANT_REQUIRED"
+
+
+# ── review item 1: every number is bound to its unit, quantity and source ─────
+
+def _hold(text: str):
+    f = chat_trust.NumericHoldbackFilter()
+    emitted = f.feed(text) + f.flush()
+    return f, emitted
+
+
+def _plain(emitted: str) -> str:
+    """Emitted text with hold-back markers removed (the markers themselves contain digits)."""
+    return re.sub(r"⟦n\d+⟧", "", emitted)
+
+
+def _tool(key: str, value, **extra):
+    return {"name": "get_study_results", "result": {"status": "OK", "study_type": "arc_flash", "results": {key: value, **extra}}}
+
+
+# 1) tool-sourced numbers: value + unit + quantity must all match the tool result
+
+def test_tool_number_is_released_only_with_its_own_unit_and_quantity():
+    f, emitted = _hold("Incident energy is 8.3 cal/cm² and the boundary is 1250 mm.")
+    verdicts = chat_trust.verify_numbers(
+        f.segments, tool_results=[_tool("incident_energy_cal_cm2", 8.3, arc_flash_boundary_mm=1250.4)]
+    )
+    assert "8.3" not in emitted and "1250" not in emitted
+    assert verdicts["1"]["masked"] is False and verdicts["2"]["masked"] is False
+    assert verdicts["1"]["bindings"] == [
+        {"value": 8.3, "unit": "cal/cm^2", "quantity": "incident_energy", "source": "tool:get_study_results.results.incident_energy_cal_cm2"}
+    ]
+    assert verdicts["2"]["bindings"][0]["unit"] == "mm"
+    assert verdicts["2"]["bindings"][0]["quantity"] == "arc_flash_boundary"
+
+
+def test_tool_number_with_a_different_unit_or_quantity_is_withheld():
+    # 8.3 cal/cm² is 34.7 J/cm² — the same digits in J/cm² are a different (wrong) quantity
+    f, _ = _hold("Incident energy is 8.3 J/cm². The fault current is 8.3 cal/cm².")
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("incident_energy_cal_cm2", 8.3)])
+    assert verdicts["1"]["masked"] is True and "▒▒▒" in verdicts["1"]["text"]
+    assert verdicts["2"]["masked"] is True  # the unit belongs to incident energy, not to a current
+
+
+def test_unit_conversion_from_a_tool_result_is_bound_to_the_source():
+    f, _ = _hold("Incident energy is 34.7 J/cm²; boundary 49.2 in (4.1 ft); distance 0.455 m.")
+    verdicts = chat_trust.verify_numbers(
+        f.segments, tool_results=[_tool("incident_energy_cal_cm2", 8.3, arc_flash_boundary_mm=1250.4, working_distance_mm=455.0)]
+    )
+    assert verdicts["1"]["masked"] is False and verdicts["1"]["bindings"][0]["unit"] == "J/cm^2"
+    assert verdicts["2"]["masked"] is False and verdicts["2"]["bindings"][0]["unit"] == "in"
+    assert verdicts["3"]["masked"] is False and verdicts["3"]["bindings"][0]["unit"] == "ft"
+    assert verdicts["4"]["masked"] is False and verdicts["4"]["bindings"][0]["unit"] == "m"
+
+
+@pytest.mark.parametrize("unit_text", ["cal/cm²", "cal/cm2", "cal/cm^2"])
+def test_every_spelling_of_cal_per_cm2_is_held_and_bound(unit_text):
+    f, emitted = _hold(f"Incident energy is 8.3 {unit_text}.")
+    assert "8.3" not in emitted
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("incident_energy_cal_cm2", 8.3)])
+    assert verdicts["1"]["masked"] is False and verdicts["1"]["bindings"][0]["unit"] == "cal/cm^2"
+
+
+# 2) user numbers justify restating the user's inputs only — never a computed result
+
+def test_user_input_can_only_be_restated_with_its_own_quantity_and_unit():
+    user = "The bolted fault current is 12.5 kA and the working distance is 455 mm. What is the incident energy?"
+    f, _ = _hold("With a bolted fault current of 12.5 kA and a working distance of 455 mm, the incident energy is 455 mm at 12.5 kA.")
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[], user_texts=[user])
+    assert verdicts["1"]["masked"] is False and verdicts["1"]["bindings"][0]["source"] == "user_input"
+    assert verdicts["2"]["masked"] is False
+    # 455 mm presented as the incident energy result and 12.5 kA as the energy value: computed, not restated
+    assert verdicts["3"]["masked"] is True
+    assert verdicts["4"]["masked"] is True
+
+
+def test_user_number_never_releases_a_result_with_another_unit():
+    f, _ = _hold("The incident energy is 12.5 cal/cm².")
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[], user_texts=["fault current 12.5 kA"])
+    assert verdicts["1"]["masked"] is True
+
+
+def test_user_number_converted_to_another_unit_is_not_a_restatement():
+    f, _ = _hold("At a working distance of 17.9 inches the boundary is 455 mm. The working distance is 455 mm.")
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[], user_texts=["working distance 455 mm"])
+    assert verdicts["1"]["masked"] is True  # 17.9 in is a conversion (a computed value), not the user's input
+    assert verdicts["2"]["masked"] is True  # the boundary is a result — the user's working distance does not justify it
+    assert verdicts["3"]["masked"] is False  # the same quantity, unit and value as the input: a restatement
+
+
+# 3) PPE category, unit-less numbers, list markers
+
+def test_ppe_category_is_released_only_from_the_tool_result():
+    f, emitted = _hold("Required PPE Category 2 for SWG-1; MCC-4A needs PPE Category 3.")
+    assert "2" not in _plain(emitted) and "3" not in _plain(emitted) and "MCC-4A" in emitted
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("ppe_level", "2")])
+    assert verdicts["1"]["masked"] is False
+    assert verdicts["1"]["bindings"][0]["quantity"] == "ppe_category"
+    assert verdicts["2"]["masked"] is True
+
+
+def test_unit_less_counts_need_a_tool_source_and_list_markers_are_not_quantities():
+    f, emitted = _hold("1. Summary\n2. The study ran 3 iterations across 5 buses.")
+    assert emitted.startswith("1. Summary\n2. ")  # list markers are structure, not quantities
+    assert "3" not in _plain(emitted.split("\n")[1]) and "5" not in _plain(emitted.split("\n")[1])
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("iterations", 3)])
+    assert verdicts["1"]["masked"] is False and verdicts["2"]["masked"] is True
+    assert chat_trust.verify_numbers(f.segments, tool_results=[])["1"]["masked"] is True
+
+
+# 4) Arabic digits and Arabic units are held and bound like Latin ones
+
+def test_arabic_digits_and_units_are_held_and_bound():
+    f, emitted = _hold("طاقة الحادثة ٨٫٣ سعره/سم² والجهد ١١ ك.ف والحد ١٢٥٠ مم.")
+    for token in ("٨٫٣", "١١", "١٢٥٠"):
+        assert token not in emitted
+    assert emitted.count("⟦n") == 3
+    verdicts = chat_trust.verify_numbers(
+        f.segments, tool_results=[_tool("incident_energy_cal_cm2", 8.3, voltage_kv=11.0, arc_flash_boundary_mm=1250.4)]
+    )
+    assert all(v["masked"] is False for v in verdicts.values()), verdicts
+    assert verdicts["1"]["bindings"][0]["unit"] == "cal/cm^2"
+    assert verdicts["2"]["bindings"][0]["unit"] == "kV"
+    assert verdicts["3"]["bindings"][0]["unit"] == "mm"
+
+
+def test_arabic_user_input_is_restateable_in_arabic_only_as_input():
+    f, _ = _hold("الطاقة الواقعة ١٢٫٥ ك.أ.")
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[], user_texts=["تيار القصر ١٢٫٥ ك.أ"])
+    assert verdicts["1"]["masked"] is True  # the user's current is not an incident energy
+    f2, _ = _hold("تيار القصر ١٢٫٥ ك.أ")
+    assert chat_trust.verify_numbers(f2.segments, tool_results=[], user_texts=["تيار القصر ١٢٫٥ ك.أ"])["1"]["masked"] is False
+
+
+# 5) retrieved documents are never a releasing source (only tool results and user inputs are)
+
+def test_retrieved_documents_do_not_release_numbers(client, monkeypatch):
+    import api.chat_retrieval as chat_retrieval
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-1234567890")
+    _mock_upstream(monkeypatch, lambda n: _openai_sse("Incident energy is 8.3 cal/cm²."))
+
+    def _fake_retrieval(question):
+        return chat_retrieval.ChatRetrieval(
+            block="ETAP User Guide: the incident energy is 8.3 cal/cm² for this case.",
+            citations=[{"source": "ETAP User Guide", "chapter": "Arc Flash"}],
+            provenance={"status": "hits", "layer": "guide"},
+            source_texts=["ETAP User Guide: the incident energy is 8.3 cal/cm² for this case."],
+        )
+
+    monkeypatch.setattr(chat_retrieval, "retrieve_for_chat", _fake_retrieval)
+    resp = _post(client, [{"role": "user", "content": "What is the incident energy?"}], provider="openai", model="gpt-5.5")
+    done = next(d for e, d in _events(resp.text) if e == "done")
+    assert done["numeric_release"]["1"]["masked"] is True
+    assert done["answer_unvalidated"] is True
+
+
+def test_numeric_release_event_exposes_the_binding_of_each_tool_sourced_number(client, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai-1234567890")
+    rounds = [
+        _openai_sse("", finish="tool_calls", tool_calls=[{"id": "call_1", "name": "get_study_results", "arguments": '{"study_type": "arc_flash"}'}]),
+        _openai_sse("Incident energy is 8.3 cal/cm² (34.7 J/cm²)."),
+    ]
+    _mock_upstream(monkeypatch, lambda n: rounds[n - 1])
+
+    async def _fake_tool(name, args, *, context, system_data):
+        return {"status": "OK", "results": {"incident_energy_cal_cm2": 8.3}}
+
+    monkeypatch.setattr(chat_trust, "execute_chat_tool", _fake_tool)
+    resp = _post(client, [{"role": "user", "content": "What was the incident energy?"}], provider="openai", model="gpt-5.5")
+    done = next(d for e, d in _events(resp.text) if e == "done")
+    assert done["verification"]["status"] == "verified"
+    b1, b2 = done["numeric_release"]["1"]["bindings"][0], done["numeric_release"]["2"]["bindings"][0]
+    assert (b1["value"], b1["unit"], b1["quantity"]) == (8.3, "cal/cm^2", "incident_energy")
+    assert (b2["value"], b2["unit"]) == (34.7, "J/cm^2")
+    assert b1["source"].startswith("tool:")

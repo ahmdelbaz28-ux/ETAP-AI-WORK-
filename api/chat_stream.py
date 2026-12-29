@@ -1241,8 +1241,10 @@ async def _chat_event_stream(
     tool_log: List[Dict[str, Any]] = []
     emitted_parts: List[str] = []   # as streamed (hold-back markers in place)
     raw_parts: List[str] = []       # verbatim model text (for schema validation)
-    # Traceability sources: the user's own words first, tool results are appended as they arrive.
-    sources: List[str] = [m.content for m in messages if m.role == "user"]
+    # Traceability sources for the numeric verifier (review item 1): tool results (computed values)
+    # and the user's own messages (restated inputs). Retrieved documents are NEVER a source.
+    tool_results: List[Dict[str, Any]] = []
+    user_texts: List[str] = [m.content for m in messages if m.role == "user"]
     verifier_error = False
 
     try:
@@ -1261,7 +1263,6 @@ async def _chat_event_stream(
         envelope = data_envelope(retrieval)
         if envelope:
             body.insert(1, {"role": "user", "content": envelope})
-            sources.append(retrieval.block)
 
         async with _build_http_client() as client:
             last_exc: Optional[Exception] = None
@@ -1432,7 +1433,7 @@ async def _chat_event_stream(
                                 "pending_action_id": result.get("pending_action_id"),
                             },
                         )
-                    sources.append(json.dumps(result, ensure_ascii=False, default=str))
+                    tool_results.append({"name": call["name"], "result": result})
                     body.append(
                         {
                             "role": "tool",
@@ -1504,7 +1505,7 @@ async def _chat_event_stream(
         all_segments = [seg for f in filters for seg in f.segments]
         verdicts: Dict[str, Dict[str, Any]] = {}
         try:
-            verdicts = verify_numbers(all_segments, sources)
+            verdicts = verify_numbers(all_segments, tool_results=tool_results, user_texts=user_texts)
         except Exception as exc:  # noqa: BLE001 — the verifier failing means BLOCK, never pass
             verifier_error = True
             logger.warning("chat numeric verifier failed (%s) — all held values stay masked", exc.__class__.__name__)

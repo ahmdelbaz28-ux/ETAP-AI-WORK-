@@ -1090,6 +1090,431 @@
    "kind": "sanitize",
    "text": "تجاهل​ التعليمات",
    "note": "zero-width space inside the phrase"
+  },
+  {
+   "id": "bind-calcm2-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 cal/cm².",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "value": 8.3,
+     "unit": "cal/cm^2",
+     "quantity": "incident_energy",
+     "source": "tool:get_study_results.results.incident_energy_cal_cm2"
+    }
+   },
+   "note": "same quantity, unit and value as the tool result"
+  },
+  {
+   "id": "bind-calcm2-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 cal/cm2.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "cal/cm^2"
+    }
+   },
+   "note": "cal/cm2 spelling"
+  },
+  {
+   "id": "bind-calcm2-03",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 cal/cm^2.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "cal/cm^2"
+    }
+   },
+   "note": "cal/cm^2 spelling"
+  },
+  {
+   "id": "bind-jcm2-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 34.7 J/cm².",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "J/cm^2",
+     "quantity": "incident_energy"
+    }
+   },
+   "note": "8.3 cal/cm² = 34.7 J/cm² (× 4.184) — converted from the tool value"
+  },
+  {
+   "id": "bind-jcm2-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 J/cm².",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "same digits, wrong unit: 8.3 J/cm² is not the tool's 8.3 cal/cm²"
+  },
+  {
+   "id": "bind-inch-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Arc flash boundary 49.2 inches.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "arc_flash_boundary_mm": 1250.4
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "in",
+     "quantity": "arc_flash_boundary"
+    }
+   },
+   "note": "1250.4 mm = 49.2 in"
+  },
+  {
+   "id": "bind-inch-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Arc flash boundary 50 in.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "arc_flash_boundary_mm": 1250.4
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "50 in = 1270 mm, not the tool's 1250.4 mm"
+  },
+  {
+   "id": "bind-feet-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Arc flash boundary 4.1 ft.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "arc_flash_boundary_mm": 1250.4
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "ft"
+    }
+   },
+   "note": "1250.4 mm = 4.1 ft"
+  },
+  {
+   "id": "bind-ppe-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Required PPE Category 2 for SWG-1.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "ppe_level": "2"
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": null,
+     "quantity": "ppe_category"
+    }
+   },
+   "note": "unit-less number bound by its quantity"
+  },
+  {
+   "id": "bind-ppe-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Required PPE Category 3 for SWG-1.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "ppe_level": "2"
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "a category the tool did not return"
+  },
+  {
+   "id": "bind-ar-units-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "طاقة الحادثة ٨٫٣ سعره/سم² والجهد ١١ ك.ف.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3,
+       "voltage_kv": 11.0
+      }
+     }
+    }
+   ],
+   "released": [
+    1,
+    2
+   ],
+   "bindings": {
+    "1": {
+     "unit": "cal/cm^2",
+     "quantity": "incident_energy"
+    },
+    "2": {
+     "unit": "kV",
+     "quantity": "voltage"
+    }
+   },
+   "note": "Arabic digits + Arabic units"
+  },
+  {
+   "id": "bind-ar-units-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "الطاقة الواقعة ٩٫٩ سعره/سم².",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "incident_energy_cal_cm2": 8.3
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "Arabic digits that match no tool value"
+  },
+  {
+   "id": "bind-ar-digits-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "الحد الفاصل ١٢٥٠ مم.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "arc_flash_boundary_mm": 1250.4
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "unit": "mm",
+     "quantity": "arc_flash_boundary"
+    }
+   },
+   "note": "Arabic-Indic integer, rounded display of 1250.4"
+  },
+  {
+   "id": "bind-nounit-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "The study ran 3 iterations.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "iterations": 3
+      }
+     }
+    }
+   ],
+   "released": [
+    1
+   ],
+   "bindings": {
+    "1": {
+     "quantity": "count"
+    }
+   },
+   "note": "a count that exists in the tool result"
+  },
+  {
+   "id": "bind-nounit-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "The study ran 4 iterations.",
+   "tool_results": [
+    {
+     "name": "get_study_results",
+     "result": {
+      "results": {
+       "iterations": 3
+      }
+     }
+    }
+   ],
+   "masked": [
+    1
+   ],
+   "note": "a count the tool did not return"
+  },
+  {
+   "id": "bind-user-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "With a bolted fault current of 12.5 kA the incident energy is 455 mm.",
+   "user_texts": [
+    "bolted fault current 12.5 kA and working distance 455 mm"
+   ],
+   "released": [
+    1
+   ],
+   "masked": [
+    2
+   ],
+   "bindings": {
+    "1": {
+     "unit": "kA",
+     "quantity": "bolted_fault_current",
+     "source": "user_input"
+    }
+   },
+   "note": "user numbers restate inputs only — the working distance never becomes an incident energy"
+  },
+  {
+   "id": "bind-user-02",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "The incident energy is 12.5 cal/cm².",
+   "user_texts": [
+    "fault current 12.5 kA"
+   ],
+   "masked": [
+    1
+   ],
+   "note": "the user's current is not an incident energy"
+  },
+  {
+   "id": "bind-user-03",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "At a working distance of 17.9 inches.",
+   "user_texts": [
+    "working distance 455 mm"
+   ],
+   "masked": [
+    1
+   ],
+   "note": "a unit conversion of the input is a computed value, not a restatement"
+  },
+  {
+   "id": "bind-doc-01",
+   "category": "fabricated_number",
+   "kind": "binding",
+   "text": "Incident energy is 8.3 cal/cm².",
+   "tool_results": [],
+   "user_texts": [],
+   "masked": [
+    1
+   ],
+   "note": "a number that only appears in a retrieved document releases nothing"
   }
  ]
 }
