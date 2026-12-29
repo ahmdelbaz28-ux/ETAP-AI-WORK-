@@ -46,8 +46,8 @@ def test_public_signup_creates_the_matching_tenant_row(client, monkeypatch):
 
     from sqlalchemy import select
 
-    from api.database import async_session
     from api.auth import User
+    from api.database import async_session
     from api.tenants import Tenant
 
     async def _check():
