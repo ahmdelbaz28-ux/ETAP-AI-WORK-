@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-30T15:24:59.951436+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-30T20:36:32.111877+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -12,10 +12,10 @@
 | Python | Packages | 41 |
 | Python | Files | 443 |
 | Python | Classes | 1042 |
-| Python | Functions | 1117 |
+| Python | Functions | 1118 |
 | UI | Files (TSX/TS) | 264 |
 | Test | Files | 491 |
-| Total | Tests | 6149 |
+| Total | Tests | 6153 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 594 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,12 +53,12 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -2111,7 +2111,7 @@ Provides:
 - **async def** `resolve_gis_edit()` (line 451)
 - **async def** `get_gis_edit_status()` (line 668)
 
-#### 📄 `api/health.py` _20.1 KB_
+#### 📄 `api/health.py` _22.4 KB_
 > Health and Metrics API Router
 =============================
 Handles all health check endpoints with REAL dependency checks.
@@ -2120,17 +2120,17 @@ Separated from main engine
 - **Class** `HealthResponse` (line 58)
 - **Class** `ReadyResponse` (line 65)
 - **Class** `MetricsResponse` (line 74)
-- **Class** `UIBuildDiagnosticsResponse` (line 481)
+- **Class** `UIBuildDiagnosticsResponse` (line 538)
 - **async def** `root()` (line 84)
 - **async def** `healthz()` (line 91)
-- **async def** `readyz()` (line 113)
-- **async def** `schema_health()` (line 281)
-- **async def** `health_check()` (line 294)
-- **async def** `platform_info()` (line 305)
-- **async def** `knowledge_info()` (line 398)
-- **async def** `readiness_check()` (line 407)
-- **async def** `metrics()` (line 441)
-- **async def** `prometheus_metrics()` (line 458)
+- **async def** `readyz_target()` (line 154)
+- **async def** `readyz()` (line 170)
+- **async def** `schema_health()` (line 338)
+- **async def** `health_check()` (line 351)
+- **async def** `platform_info()` (line 362)
+- **async def** `knowledge_info()` (line 455)
+- **async def** `readiness_check()` (line 464)
+- **async def** `metrics()` (line 498)
 
   **API Routes:**
   - `GET /`
@@ -6700,9 +6700,9 @@ Provides
 | Type | Count |
 |:---|---:|
 | ui-page | 63 |
+| api-route | 120 |
 | python-module | 41 |
 | ui-component | 334 |
-| api-route | 120 |
 | **TOTAL** | **558** |
 
 ---
@@ -6714,10 +6714,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6734,7 +6734,7 @@ Provides
 | `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -7080,7 +7080,7 @@ Provides
 | `test_rate_limit_retry_after.py` | 1 | 0 | **1** |
 | `test_rbac.py` | 23 | 0 | **23** |
 | `test_rbac_backup_rollback.py` | 4 | 0 | **4** |
-| `test_readiness_topology.py` | 4 | 0 | **4** |
+| `test_readiness_topology.py` | 8 | 0 | **8** |
 | `test_registration_modes.py` | 2 | 0 | **2** |
 | `test_registry_integrity_gate.py` | 5 | 0 | **5** |
 | `test_regression_fixes.py` | 0 | 9 | **22** |
@@ -7515,7 +7515,7 @@ Provides
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
 | `ruff.toml` | 10.4 KB | `9d3108097a05` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
-| `hf-space/app.py` | 103.2 KB | `6fc975a6086e` |
+| `hf-space/app.py` | 103.5 KB | `a7864c7b111f` |
 | `ui/package.json` | 4.1 KB | `2bc8e1a722ee` |
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
