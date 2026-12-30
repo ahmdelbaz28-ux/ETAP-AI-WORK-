@@ -413,6 +413,20 @@ def test_cd_stages_every_dockerfile_copy_source_including_the_guide_package(work
     assert not missing, f"{workflow} does not stage {missing}"
 
 
+@pytest.mark.parametrize("workflow", ["cd.yml", "cd-staging.yml"])
+def test_cd_checks_the_guide_corpus_only_after_the_deployed_sha_is_confirmed(workflow):
+    # Before /version confirms the deployed SHA the Space may still serve the previous
+    # image, which legitimately reports 0 chunks (staging CD run 52734788878 failed that way).
+    text = (REPO / ".github/workflows" / workflow).read_text()
+    check = text.index("etap_guide_chunks_loaded=$GUIDE_CHUNKS")
+    if workflow == "cd.yml":
+        forensic = text.index("# 2) Authoritative Forensic SHA Check")
+        assert forensic < text.index("\n          PY\n", forensic) < check
+    else:
+        verified = text.index('echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"')
+        assert verified < check
+
+
 def test_guide_corpus_is_never_committed():
     ignored = [
         line

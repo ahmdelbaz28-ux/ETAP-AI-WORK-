@@ -434,18 +434,6 @@ jobs:
             exit 1
           fi
 
-          # 1b) H6: the private ETAP User Guide corpus must be live in this build.
-          #     etap_guide_chunks_loaded is computed from the shard files actually
-          #     present in the image (api/shared_handlers.py) — 0 means the build
-          #     secret/dataset did not reach the build and retrieval would fall back.
-          GUIDE_CHUNKS=$(curl -sf https://ahmdelbaz28-ahmedetap-platform.hf.space/health \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
-          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
-          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
-            echo "::error::ETAP Guide corpus is NOT live (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
-            exit 1
-          fi
-          echo "HF Space guide corpus live ($GUIDE_CHUNKS chunks)"
 
           # 2) Authoritative Forensic SHA Check via /version endpoint (Fail-Closed)
           python3 - <<'PY'
@@ -494,6 +482,21 @@ jobs:
               )
               sys.exit(1)
           PY
+
+          # 2b) H6: the private ETAP User Guide corpus must be live in this build.
+          #     etap_guide_chunks_loaded is computed from the shard files actually
+          #     present in the image (api/shared_handlers.py) — 0 means the build
+          #     secret/dataset did not reach the build and retrieval would fall back.
+          #     Checked only AFTER the forensic /version check — before that the Space may
+          #     still serve the previous image (same race as the staging CD, 2026-12-30).
+          GUIDE_CHUNKS=$(curl -sf https://ahmdelbaz28-ahmedetap-platform.hf.space/health \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
+          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
+          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
+            echo "::error::ETAP Guide corpus is NOT live (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
+            exit 1
+          fi
+          echo "HF Space guide corpus live ($GUIDE_CHUNKS chunks)"
 
           # 3) Real Vercel app probe (Production domain)
           echo "Probing Vercel production deployment..."
