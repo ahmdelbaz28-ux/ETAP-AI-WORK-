@@ -244,6 +244,7 @@ jobs:
             tests/test_r16_cov_stream_killswitch.py \
             tests/test_r16_sonar_coverage_small.py \
             tests/test_r16_cov_api_infra.py \
+            tests/test_readiness_topology.py \
             tests/test_r16_cov_engines.py \
             tests/test_r16_cov_routes_integration.py \
             tests/test_r16_cov_email_digest_export.py \

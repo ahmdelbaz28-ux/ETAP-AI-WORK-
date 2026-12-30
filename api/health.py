@@ -146,7 +146,11 @@ def _extract_db_project_ref() -> "str | None":
     return None
 
 
-@router.get("/readyz/target", tags=["Health"])
+@router.get(
+    "/readyz/target",
+    tags=["Health"],
+    responses={401: {"description": "A valid service key is required to read the deployment target."}},
+)
 async def readyz_target(request: Request) -> Dict[str, object]:
     """Authorized DB-target verification for the staging CD gate (cd-staging.yml).
 
