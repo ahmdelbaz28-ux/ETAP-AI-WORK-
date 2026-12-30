@@ -108,9 +108,27 @@ def _deployment_topology_is_multi_replica() -> bool:
     return topo in ("multi_replica", "cluster", "distributed")
 
 
+def _caller_holds_valid_service_key(request: Request) -> bool:
+    """True only when the request presents the shared engineering service key.
+
+    Mirrors security/abac.py's machine-credential comparison (constant-time,
+    ENGINEERING_SERVICE_API_KEY with HF_API_KEY fallback) so the authorized
+    CD gate — and only it — may read topology fields like ``project_ref``.
+    /readyz is a public path for the ABAC middleware, so this check happens
+    here at the handler, fail-closed on any mismatch.
+    """
+    import hmac as _hmac
+
+    incoming = (request.headers.get("x-api-key") or "").strip()
+    if not incoming:
+        return False
+    expected = (os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get("HF_API_KEY", "")).strip()
+    return bool(expected) and _hmac.compare_digest(incoming, expected)
+
+
 @router.head("/readyz")
 @router.get("/readyz")
-async def readyz() -> Dict[str, object]:
+async def readyz(request: Request) -> Dict[str, object]:
     """Readiness probe — checks critical dependencies.
     SECURITY/OPS (E-07): Previously this returned a hardcoded {"ready": True}
     regardless of DB/Redis state. K8s/HF would route traffic to a broken
@@ -142,7 +160,12 @@ async def readyz() -> Dict[str, object]:
     # SECURITY (audit 2026-12): the project ref must NOT appear in the public
     # /readyz response — it is infrastructure topology information that helps
     # an attacker target the Supabase project directly. It is kept in a local
-    # variable for the internal staging readiness gate below.
+    # variable for the internal staging readiness gate below, and is exposed
+    # ONLY to a caller presenting the valid service key: the staging CD gate
+    # (cd-staging.yml verify-staging-backend) must independently confirm the
+    # Space targets the staging Supabase project and never production
+    # (integration gap closed 2026-12-30 after the audit fix removed the
+    # public field and the staging CD began failing 'missing project_ref').
     _readyz_proj_ref: str | None = None
     try:
         from urllib.parse import urlparse
@@ -156,6 +179,9 @@ async def readyz() -> Dict[str, object]:
             _readyz_proj_ref = extract_project_ref(parsed_db) or None
     except Exception:
         _readyz_proj_ref = None
+
+    if _readyz_proj_ref and _caller_holds_valid_service_key(request):
+        checks["project_ref"] = _readyz_proj_ref
 
     # Redis check
     try:

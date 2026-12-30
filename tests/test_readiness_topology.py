@@ -119,3 +119,51 @@ def test_readyz_production_unreachable_redis_fails_closed(monkeypatch):
     data = response.json()
     assert data["ready"] is False
     assert str(data["checks"]["redis"]).startswith("fail: ConnectionRefusedError")
+
+
+# ── project_ref exposure: public callers never see it; the CD's service key does ──
+
+
+@pytest.fixture()
+def _staging_db_url(monkeypatch):
+    """A staging-shaped DATABASE_URL whose Supabase project ref is extractable."""
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://postgres:pw@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres",
+    )
+    yield
+
+
+def test_readyz_hides_project_ref_from_public_callers(_staging_db_url, monkeypatch):
+    """Security fix (2026-12 audit): the public /readyz payload must not leak the
+    Supabase project ref — infrastructure topology that aids targeted attacks."""
+    monkeypatch.delenv("ENGINEERING_SERVICE_API_KEY", raising=False)
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz")
+    assert resp.status_code in (200, 503)
+    assert "project_ref" not in resp.json().get("checks", {})
+
+
+def test_readyz_exposes_project_ref_to_authorized_service_key_caller(_staging_db_url, monkeypatch):
+    """The staging CD verify gate independently confirms the DB target: readyz must
+    include project_ref ONLY when the caller presents the valid service key
+    (cd-staging.yml 'verify-staging-backend'; regression of the 2026-12-30 failure
+    'Staging Backend readiness missing project_ref')."""
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-service-key-material")
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz", headers={"X-API-Key": "test-service-key-material"})
+    assert resp.status_code in (200, 503)
+    body = resp.json()
+    assert body.get("checks", {}).get("project_ref") == "guunodspzhcxpmdwwyjv"
+
+
+def test_readyz_refuses_project_ref_to_wrong_service_key(_staging_db_url, monkeypatch):
+    """A wrong key must not unlock the topology field (fail closed)."""
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-service-key-material")
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz", headers={"X-API-Key": "not-the-key"})
+    assert resp.status_code in (200, 503)
+    assert "project_ref" not in resp.json().get("checks", {})

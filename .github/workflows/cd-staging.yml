@@ -465,6 +465,10 @@ jobs:
       - name: Verify Staging Backend Liveness and Readiness
         env:
           STAGING_API: "${{ vars.STAGING_BACKEND_URL }}"
+          # The service key unlocks the topology field (project_ref) in /readyz
+          # for THIS verification only — the public payload stays sanitized
+          # (api/health.py::_caller_holds_valid_service_key). Never print it.
+          STAGING_ENG_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
         run: |
           set -euo pipefail
           echo "Probing Staging Backend Liveness at $STAGING_API/healthz..."
@@ -484,12 +488,19 @@ jobs:
             exit 1
           fi
 
-          echo "Probing Staging Backend Readiness at $STAGING_API/readyz..."
-          READY_BODY=$(curl -sf "$STAGING_API/readyz") || {
+          if [ -z "$STAGING_ENG_KEY" ]; then
+            echo "::error::STAGING_ENGINEERING_SERVICE_API_KEY is required to verify the staging DB target (project_ref). Aborting."
+            exit 1
+          fi
+
+          echo "Probing Staging Backend Readiness at $STAGING_API/readyz (service-key authorized)..."
+          READY_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz") || {
             echo "::error::Staging Backend readyz probe failed."
             exit 1
           }
-          echo "Readyz response: $READY_BODY"
+          # The authorized body carries project_ref (topology) — redact it from
+          # the public Actions log; the checks below consume it programmatically.
+          echo "Readyz response: $(printf '%s' "$READY_BODY" | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d.get("checks",{}); c.pop("project_ref",None); d["checks"]=c; print(json.dumps(d))')"
 
           printf '%s' "$READY_BODY" | python3 -c '
           import json, sys

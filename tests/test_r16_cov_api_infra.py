@@ -754,7 +754,12 @@ class TestHealth:
         monkeypatch.setattr("api.database_migrations.get_current_db_revision_async", _boom_async)
         monkeypatch.setattr("api.feature_flags.is_flags_initialized_from_db", _boom_sync)
 
-        res = await health_mod.readyz()
+        class _AnonRequest:
+            """Minimal Request stand-in: no headers → no service-key exposure path."""
+
+            headers: dict = {}
+
+        res = await health_mod.readyz(_AnonRequest())
         assert res.status_code == 503
         body = json.loads(res.body)
         checks = body["checks"]
