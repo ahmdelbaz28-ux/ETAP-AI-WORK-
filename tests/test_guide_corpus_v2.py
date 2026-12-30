@@ -725,5 +725,8 @@ def test_extract_pdf_explains_a_missing_aes_provider(tmp_path, monkeypatch):
         raise pypdf.errors.DependencyError("cryptography>=3.1 is required for AES algorithm")
 
     monkeypatch.setattr(pypdf, "PdfReader", _boom)
+    # Hermetic on CI runners without poppler: the pdftotext pre-check must pass so the
+    # pypdf path is reached (the real workflow installs poppler-utils).
+    monkeypatch.setattr("shutil.which", lambda cmd: "/usr/bin/pdftotext")
     with pytest.raises(SystemExit, match=r"pypdf\[crypto\]"):
         extract_pdf(tmp_path / "guide.pdf", tmp_path)
