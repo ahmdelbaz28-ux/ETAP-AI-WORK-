@@ -7,6 +7,14 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 
 # Changelog
 
+## [Unreleased]
+
+### H6 — ETAP User Guide corpus deployed (private channel)
+- **guide corpus**: the official `ETAP USER GUIDE.PDF` (ETAP 21, 7,632 pages) is now a sharded, cited corpus (`etap_user_guide/build_guide_corpus.py`, format v2: 61 documents / ~4,050 chunks, every chunk tagged with PDF page, printed page label, chapter and numbered section). The legacy extractor recorded the guide as "failed" because pdfplumber cannot open its AES-256 encryption; the builder uses poppler + pypdf.
+- **retrieval**: `ETAPGuideRAG` loads the shards from the package directory (CWD-independent), still accepts legacy inline manifests, and ranks with a BM25-style lexical index whose hits carry the `chapter`/`page`/`content` keys the expert agent and chat retrieval read — previously a deployed corpus would have produced citation shells without chapter, page or text.
+- **deployment (owner decision, proprietary text never public)**: `index/` is git-ignored; the corpus lives in a private HF dataset and is fetched into the image at build time through the `HF_CORPUS_TOKEN` build secret with per-shard SHA-256 verification (`etap_user_guide/fetch_corpus.py`). The Dockerfiles now copy `etap_user_guide/` (the production root cause: the package was never in the image), both CD workflows stage it, set the build secret before the push, and fail closed when `/health.etap_guide_chunks_loaded` is 0. New reproducible publish pipeline: `.github/workflows/guide-corpus-build.yml`.
+- **health**: `etap_guide_chunks_loaded` is counted from the shard files actually present on disk (a partial fetch reports fewer, never a copied manifest number).
+
 ## [2.4.2] — Launch Remediation Release (2026-12-28)
 
 Independent remediation round (CALB-2 + owner-approved remediation directive).

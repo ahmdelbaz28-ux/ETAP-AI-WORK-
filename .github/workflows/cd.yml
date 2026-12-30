@@ -237,6 +237,9 @@ jobs:
           cp -r contracts etap_integration scripts scada_model scada_protocols copilot config context_fabric stage/
           # email templates + assertion-layer connector (required by Dockerfile COPY)
           cp -r templates autodesk_connector stage/
+          # ETAP User Guide package — CODE only (the proprietary corpus is fetched at Docker
+          # build time from the private HF dataset; see etap_user_guide/fetch_corpus.py)
+          cp -r etap_user_guide stage/
           # 5) data/ minus runtime DBs
           cp -r data stage/
           rm -f stage/data/*.db* 2>/dev/null
@@ -285,6 +288,27 @@ jobs:
               sys.exit(1)
           print(f"Drift check passed — {len(sources)} sources all present in stage/")
           PYEOF
+
+      - name: Ensure private guide-corpus build secret (H6 authoritative retrieval)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          # The Space's Docker build fetches the PRIVATE dataset etap-user-guide-corpus
+          # (etap_user_guide/fetch_corpus.py) through the HF_CORPUS_TOKEN BUILD secret
+          # (RUN --mount=type=secret — never exposed at runtime). The deploy token that
+          # owns the Space also grants read access to that dataset. Must be set BEFORE
+          # the push below, which triggers the build. Never print the token.
+          repo, dataset = "ahmdelbaz28/AhmedETAP-Platform", "ahmdelbaz28/etap-user-guide-corpus"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.add_space_secret(repo_id=repo, key="HF_CORPUS_TOKEN", value=os.environ["HF_TOKEN"])
+          api.add_space_variable(repo_id=repo, key="ETAP_GUIDE_CORPUS_REPO", value=dataset)
+          print(f"[Space Config] HF_CORPUS_TOKEN (build secret) + ETAP_GUIDE_CORPUS_REPO={dataset} set on {repo}")
+          PY
 
       - name: Push staged set to HF Space (single atomic commit)
         id: push
@@ -409,6 +433,19 @@ jobs:
             echo "::error::HF Space health check failed after 60 attempts"
             exit 1
           fi
+
+          # 1b) H6: the private ETAP User Guide corpus must be live in this build.
+          #     etap_guide_chunks_loaded is computed from the shard files actually
+          #     present in the image (api/shared_handlers.py) — 0 means the build
+          #     secret/dataset did not reach the build and retrieval would fall back.
+          GUIDE_CHUNKS=$(curl -sf https://ahmdelbaz28-ahmedetap-platform.hf.space/health \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
+          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
+          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
+            echo "::error::ETAP Guide corpus is NOT live (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
+            exit 1
+          fi
+          echo "HF Space guide corpus live ($GUIDE_CHUNKS chunks)"
 
           # 2) Authoritative Forensic SHA Check via /version endpoint (Fail-Closed)
           python3 - <<'PY'

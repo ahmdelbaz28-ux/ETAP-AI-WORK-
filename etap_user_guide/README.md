@@ -1,7 +1,43 @@
 # ETAP User Guide Integration
 # دليل مستخدم ETAP - التكامل مع المنصة
 
-## 📚 نظرة عامة
+## 🚀 Deployed corpus (format v2) — the authoritative H6 retrieval layer
+
+The chat/expert retrieval layer (H6) reads the **official `ETAP USER GUIDE.PDF`**
+(ETAP 21, 7,632 pages) as a sharded, cited corpus. Every chunk carries its PDF
+page, printed page label, chapter and numbered section, so answers cite
+*chapter + page* for real (`api/chat_retrieval.py` → `citations`).
+
+| Piece | File |
+|---|---|
+| Builder (PDF → shards) | `etap_user_guide/build_guide_corpus.py` |
+| Loader + BM25 lexical search | `etap_user_guide/etap_guide_rag.py` (`ETAPGuideRAG`) |
+| Build-time fetch + SHA-256 verification | `etap_user_guide/fetch_corpus.py` |
+| Reproducible publish pipeline | `.github/workflows/guide-corpus-build.yml` |
+
+**Distribution is private by design.** The guide text is proprietary
+(Operation Technology, Inc.), so `etap_user_guide/index/` is git-ignored and is
+never pushed to this repository or to a Space repository. It lives in a *private*
+HF dataset and is pulled into the Docker image at build time through the
+`HF_CORPUS_TOKEN` build secret (`RUN --mount=type=secret`); without the secret the
+image builds normally and the platform reports `corpus_not_deployed` honestly.
+`/health` → `etap_guide_chunks_loaded` is computed from the shard files actually
+present in the image.
+
+**Rebuild for a new guide release:** run the *Build Guide Corpus* workflow with the
+new Drive file id + MD5. Locally:
+
+```bash
+python etap_user_guide/build_guide_corpus.py --pdf "ETAP USER GUIDE.PDF"   # needs poppler's pdftotext + pypdf
+python -m pytest tests/test_guide_corpus_v2.py tests/test_guide_wiring_22.py tests/test_chat_retrieval_h6.py
+```
+
+> The sections below describe the **legacy** multi-PDF layout (`pdfs/`, `extracted/`,
+> `chunks/`) kept for the older manuals; the v2 corpus above is what chat retrieval uses.
+
+---
+
+## 📚 نظرة عامة (legacy)
 
 هذا المجلد يحتوي على **دليل مستخدم ETAP الرسمي** المدمج في المنصة ليكون **المرجع الأساسي والموثوق** لجميع عمليات ETAP.
 
