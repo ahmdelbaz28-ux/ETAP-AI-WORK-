@@ -104,6 +104,19 @@ COPY --chown=user:user config/ /app/config/
 COPY --chown=user:user alembic.ini /app/alembic.ini
 COPY --chown=user:user migrations/ /app/migrations/
 
+# ETAP User Guide corpus (H6 — authoritative retrieval with chapter/page citations).
+# Only the CODE ships from the repository: the proprietary guide text is fetched at
+# build time from a PRIVATE HF dataset through the HF_CORPUS_TOKEN build secret
+# (etap_user_guide/fetch_corpus.py; every shard is SHA-256 verified). Without the
+# secret (local / CI builds) the corpus is not deployed and the platform reports
+# corpus_not_deployed honestly. ETAP_GUIDE_CORPUS_REPO is a Space variable (build-arg).
+ARG ETAP_GUIDE_CORPUS_REPO="ahmdelbaz28/etap-user-guide-corpus"
+COPY --chown=user:user etap_user_guide/ /app/etap_user_guide/
+RUN --mount=type=secret,id=HF_CORPUS_TOKEN,required=false \
+    python /app/etap_user_guide/fetch_corpus.py --dest /app/etap_user_guide/index \
+        --repo "$ETAP_GUIDE_CORPUS_REPO" --token-file /run/secrets/HF_CORPUS_TOKEN \
+    && chown -R user:user /app/etap_user_guide
+
 # UI static files (Vite-built React app, served at root / by app.py)
 # Build the UI first: cd ui && npm run build && cp -r dist ../ui-dist/
 # If ui-dist/ is not available, create empty placeholder (UI served from HF Space URL instead)

@@ -19,7 +19,13 @@ MANDATORY RULE:
 from __future__ import annotations
 
 import json
+import logging
+import math
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
+
+logger = logging.getLogger("etap_user_guide.etap_guide_rag")
 
 # Try to import vector database libraries
 try:
@@ -36,6 +42,30 @@ try:
     SENTENCE_TRANSFORMERS_AVAILABLE = True
 except ImportError:
     SENTENCE_TRANSFORMERS_AVAILABLE = False
+
+#: Default corpus location: the package directory (``index/`` sits next to this file), so
+#: retrieval works regardless of the process CWD (Docker WORKDIR, gunicorn, pytest).
+DEFAULT_GUIDE_PATH = Path(__file__).resolve().parent
+
+#: Lexical retrieval (BM25-style over an inverted index built on first search).
+_TERM_RE = re.compile(r"[a-z0-9]+")
+_STOP_WORDS = frozenset(
+    """a an and any are as at be but by can do does for from how i if in into is it its of on
+    or that the this to use using what when where which who why will with you your etap please
+    tell me about want need should could would does did done get set open click""".split()
+)
+_MIN_TERM_LEN = 2
+_BM25_K1 = 1.5
+_BM25_B = 0.75
+
+
+def _terms(text: str) -> list[str]:
+    """Lower-cased alphanumeric terms with stop-words removed (``short-circuit`` → ``short circuit``)."""
+    return [
+        t
+        for t in _TERM_RE.findall(text.lower())
+        if len(t) >= _MIN_TERM_LEN and t not in _STOP_WORDS
+    ]
 
 
 class ETAPGuideRAG:
@@ -85,14 +115,15 @@ class ETAPGuideRAG:
     ╚════════════════════════════════════════════════════════════════════════════╝
     """
 
-    def __init__(self, guide_path: str = "etap_user_guide"):
+    def __init__(self, guide_path: str | Path | None = None):
         """
         Initialize the ETAP Guide RAG engine.
 
         Args:
-            guide_path: Path to the extracted ETAP guide
+            guide_path: Root of the guide package (holds ``index/master_index.json``).
+                Defaults to this package directory so retrieval does not depend on CWD.
         """
-        self.guide_path = Path(guide_path)
+        self.guide_path = Path(guide_path) if guide_path is not None else DEFAULT_GUIDE_PATH
         self.chunks_dir = self.guide_path / "chunks"
         self.index_dir = self.guide_path / "index"
 
@@ -100,47 +131,88 @@ class ETAPGuideRAG:
         self.documents: list[dict] = []
         self.chunks: list[str] = []
         self.chunk_metadata: list[dict] = []
+        self.manifest: dict = {}  # parsed master_index.json ({} when the corpus is not deployed)
 
         self.embeddings = None
         self.vector_db = None
 
+        # Lexical inverted index (built lazily on first search)
+        self._postings: dict[str, dict[int, int]] = {}
+        self._df: Counter[str] = Counter()
+        self._doc_len: list[int] = []
+        self._avg_len = 0.0
+
         # Load the guide
         self._load_guide()
 
+    # ── corpus loading ──────────────────────────────────────────────────────
     def _load_guide(self):
-        """Load the ETAP guide from extracted files."""
-        print("Loading ETAP User Guide into RAG engine...")
-
-        # Load master index if exists
+        """Load the deployed ETAP guide corpus (format v2 shards, or legacy inline chunks)."""
         master_index_file = self.index_dir / "master_index.json"
-        if master_index_file.exists():
-            with open(master_index_file, encoding="utf-8") as f:
-                master_index = json.load(f)
+        if not master_index_file.exists():
+            logger.info("ETAP Guide corpus not deployed: %s is missing", master_index_file)
+            return
 
-                for doc in master_index["documents"]:
-                    self.documents.append(
-                        {
-                            "filename": doc["filename"],
-                            "source": doc["source"],
-                            "pages": doc["pages"],
-                            "characters": doc["characters"],
-                        },
-                    )
+        with open(master_index_file, encoding="utf-8") as f:
+            master_index = json.load(f)
+        self.manifest = master_index
 
-                    for idx, chunk in enumerate(doc["chunks"]):
-                        self.chunks.append(chunk)
-                        self.chunk_metadata.append(
-                            {
-                                "document": doc["filename"],
-                                "chunk_index": idx,
-                                "source": doc["source"],
-                            },
-                        )
+        for doc in master_index.get("documents", []):
+            texts, meta_rows = self._load_document(doc)
+            self.documents.append(
+                {
+                    "filename": doc.get("filename"),
+                    "source": doc.get("source"),
+                    "chapter": doc.get("chapter"),
+                    "pages": doc.get("pages"),
+                    "characters": doc.get("characters"),
+                }
+            )
+            for idx, (text, meta) in enumerate(zip(texts, meta_rows)):
+                self.chunks.append(text)
+                self.chunk_metadata.append(
+                    {
+                        **meta,
+                        "document": doc.get("filename"),
+                        "chunk_index": idx,
+                        "source": doc.get("source"),
+                    }
+                )
 
-                print(f"✓ Loaded {len(self.documents)} documents")
-                print(f"✓ Loaded {len(self.chunks)} text chunks")
-        else:
-            print("Warning: Master index not found. Run extract_guide.py first.")
+        if self.chunks:
+            logger.info(
+                "ETAP Guide corpus loaded: %d documents, %d chunks (format v%s, source md5 %s)",
+                len(self.documents),
+                len(self.chunks),
+                master_index.get("format_version", 1),
+                master_index.get("source_md5", "n/a"),
+            )
+
+    def _load_document(self, doc: dict) -> tuple[list[str], list[dict]]:
+        """(chunk_texts, per-chunk citation metadata) for one manifest document."""
+        shard = doc.get("shard")
+        if shard:
+            shard_file = self.index_dir / shard
+            if not shard_file.is_file():
+                logger.warning("ETAP Guide shard missing: %s", shard_file)
+                return [], []
+            with open(shard_file, encoding="utf-8") as f:
+                data = json.load(f)
+            texts = list(data.get("chunks") or [])
+            meta_rows = list(data.get("chunk_meta") or [])
+            if len(meta_rows) != len(
+                texts
+            ):  # malformed shard: fall back to document-level citation
+                meta_rows = [{} for _ in texts]
+            for meta in meta_rows:
+                meta.setdefault("chapter", data.get("chapter") or doc.get("chapter"))
+            return texts, meta_rows
+        # Legacy (format v1): chunks inline, no per-chunk citation → cite the document.
+        texts = list(doc.get("chunks") or [])
+        return texts, [
+            {"chapter": doc.get("chapter") or doc.get("doc_title") or doc.get("filename")}
+            for _ in texts
+        ]
 
     def _create_embeddings(self):
         """Create embeddings for all chunks using sentence transformers."""
@@ -183,28 +255,68 @@ class ETAPGuideRAG:
         if not self.chunks:
             return []
 
-        results = []
+        self._ensure_index()
 
-        # Simple keyword-based search (fallback)
-        query_terms = query.lower().split()
+        # BM25-style lexical ranking over the inverted index. A query term that is not
+        # indexed is mapped to an indexed inflection (transformers → transformer,
+        # switches → switch, studies → study).
+        terms: list[str] = []
+        for term in dict.fromkeys(_terms(query)):
+            candidates = (
+                [term, term[:-1], term[:-2], term[:-3] + "y"] if term.endswith("s") else [term]
+            )
+            terms.append(next((c for c in candidates if c in self._df), term))
 
+        scores: dict[int, float] = defaultdict(float)
+        n_docs = len(self.chunks)
+        for term in terms:
+            df = self._df[term]
+            idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+            for idx, tf in self._postings[term].items():
+                norm = 1.0 - _BM25_B + _BM25_B * self._doc_len[idx] / self._avg_len
+                scores[idx] += idf * tf * (_BM25_K1 + 1.0) / (tf + _BM25_K1 * norm)
+
+        # Phrase bonus: the exact (normalized) query phrase inside the chunk.
+        phrase = " ".join(_terms(query))
+        if len(phrase) >= 6:
+            for idx in scores:
+                if phrase in " ".join(_terms(self.chunks[idx])):
+                    scores[idx] *= 1.5
+
+        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:top_k]
+        return [self._hit(idx, score) for idx, score in ranked]
+
+    def _ensure_index(self) -> None:
+        """Build the lexical inverted index once (term → {chunk_index: term_frequency})."""
+        if self._postings:
+            return
+        postings: dict[str, dict[int, int]] = defaultdict(dict)
+        df: Counter[str] = Counter()
+        doc_len: list[int] = []
         for idx, chunk in enumerate(self.chunks):
-            chunk_lower = chunk.lower()
+            counts = Counter(_terms(chunk))
+            doc_len.append(sum(counts.values()) or 1)
+            for term, freq in counts.items():
+                postings[term][idx] = freq
+                df[term] += 1
+        self._postings, self._df, self._doc_len = postings, df, doc_len
+        self._avg_len = (sum(doc_len) / len(doc_len)) if doc_len else 0.0
 
-            # Calculate relevance score
-            score = 0
-            for term in query_terms:
-                if term in chunk_lower:
-                    score += chunk_lower.count(term)
-
-            if score > 0:
-                results.append(
-                    {"chunk": chunk, "score": score, "metadata": self.chunk_metadata[idx]},
-                )
-
-        # Sort by score and return top_k
-        results.sort(key=lambda x: x["score"], reverse=True)
-        return results[:top_k]
+    def _hit(self, idx: int, score: float) -> dict:
+        """A search hit: legacy keys (chunk/score/metadata) plus the citation keys the
+        expert agent and chat retrieval read (``chapter``/``page``/``content``)."""
+        meta = self.chunk_metadata[idx]
+        return {
+            "chunk": self.chunks[idx],
+            "score": round(float(score), 4),
+            "metadata": meta,
+            "content": self.chunks[idx],
+            "chapter": meta.get("chapter") or meta.get("document") or "ETAP User Guide",
+            "page": meta.get("page"),
+            "page_end": meta.get("page_end"),
+            "page_label": meta.get("page_label"),
+            "section": meta.get("section"),
+        }
 
     def lookup_chapter_reference(self, query: str, top_k: int = 5) -> list[dict]:
         """Lookup official ETAP 21 User Guide chapter titles and pages from indexed TOC."""

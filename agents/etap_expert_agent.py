@@ -239,6 +239,11 @@ def _format_guide_block(question: str) -> tuple[str, dict[str, Any]]:
     deployed the caller appends the explicit fallback note instead of implying
     the guide was consulted.
 
+    H6 (2026-12-30): the corpus is now deployed — the official ETAP User Guide
+    as format-v2 chapter shards fetched into the image at Docker build time from
+    a private HF dataset (etap_user_guide/fetch_corpus.py). Hits carry
+    ``chapter``/``page``/``content`` so the block cites chapter + page for real.
+
     Returns (block_text_or_empty, provenance dict). Never raises.
     """
     global _GUIDE_RAG_SINGLETON, _GUIDE_RAG_TRIED
@@ -405,8 +410,9 @@ class ETAPExpertAgent(BaseAgent):
             response = (
                 response
                 + "\n\n[ETAP Guide corpus not deployed — answering from the frozen "
-                "KB (skills/etap-expert.md); deploy etap_user_guide chunks/index to "
-                "enable authoritative guide retrieval with citations.]"
+                "KB (skills/etap-expert.md); the image must fetch the private guide corpus "
+                "at build time (etap_user_guide/fetch_corpus.py) to enable authoritative "
+                "guide retrieval with citations.]"
             )
 
         return {

@@ -62,19 +62,21 @@ VERSION = _load_version()
 # (see "AGENT_COUNT = len(AGENTS)" below). Do NOT hardcode it here — the previous
 # hardcoded value of 23 drifted out of sync with the actual list length.
 
-def _compute_etap_guide_counts() -> tuple[int, int]:
+def _compute_etap_guide_counts(guide_dir: Path | None = None) -> tuple[int, int]:
     """(manuals_loaded, guide_chunks_loaded) computed from ACTUAL files (2.2).
 
     Launch remediation 2.2: ETAP_MANUAL_COUNT was hardcoded =35 while /health
     never verified files. Ground truth: etap_user_guide/extraction_summary.json
-    records 37 PDFs discovered / 35 successfully extracted / 2,515 pages — the
-    corpus itself (chunks/index) is deploy-dependent and may be absent, in
-    which case chunks_loaded reports 0 HONESTLY (with the visible fallback in
-    the expert agent instead of implying the guide was consulted)."""
+    records 37 PDFs discovered / 35 successfully extracted / 2,515 pages.
+    The guide corpus itself (index/) is deploy-dependent: format v2
+    (etap_user_guide/build_guide_corpus.py) keeps the text in per-chapter shards
+    referenced by index/master_index.json, so chunks are counted from the shard
+    files that actually exist on disk — a missing or partially fetched corpus
+    reports honestly (0 or fewer), never a number copied from the manifest."""
     import json as _json
-    from pathlib import Path as _Path
 
-    guide_dir = _Path(__file__).resolve().parent.parent / "etap_user_guide"
+    if guide_dir is None:
+        guide_dir = Path(__file__).resolve().parent.parent / "etap_user_guide"
     manuals = 0
     chunks = 0
     try:
@@ -84,8 +86,15 @@ def _compute_etap_guide_counts() -> tuple[int, int]:
         manuals = 0
     try:
         master_index = _json.loads((guide_dir / "index" / "master_index.json").read_text(encoding="utf-8"))
-        docs = master_index.get("documents") or []
-        chunks = sum(len(d.get("chunks") or []) for d in docs if isinstance(d, dict))
+        for doc in master_index.get("documents") or []:
+            if not isinstance(doc, dict):
+                continue
+            if doc.get("shard"):
+                shard = guide_dir / "index" / str(doc["shard"])
+                if shard.is_file():
+                    chunks += len(_json.loads(shard.read_text(encoding="utf-8")).get("chunks") or [])
+            else:  # legacy inline manifest
+                chunks += len(doc.get("chunks") or [])
     except Exception:
         chunks = 0
     return manuals, chunks

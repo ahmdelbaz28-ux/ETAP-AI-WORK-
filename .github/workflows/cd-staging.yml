@@ -279,6 +279,8 @@ jobs:
           cp -r curves visualization reporting digital_twin security gis_integration adms_control stage/
           cp -r contracts cad_bim scada etap_integration scripts scada_model scada_protocols copilot config context_fabric stage/
           cp -r templates autodesk_connector stage/
+          # ETAP User Guide package — CODE only (proprietary corpus fetched at Docker build time)
+          cp -r etap_user_guide stage/
 
           # 5) data directory minus databases
           cp -r data stage/
@@ -327,6 +329,25 @@ jobs:
               sys.exit(1)
           print(f"Drift check passed — all {len(sources)} Dockerfile COPY sources verified in stage/")
           PYEOF
+
+      - name: Ensure private guide-corpus build secret (H6 authoritative retrieval)
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          # Staging Space builds fetch the PRIVATE dataset etap-user-guide-corpus through the
+          # HF_CORPUS_TOKEN BUILD secret (RUN --mount=type=secret — never exposed at runtime).
+          # Must be set BEFORE the push below, which triggers the build. Never print the token.
+          repo, dataset = "bazahmedux/AHMEDETAP", "bazahmedux/etap-user-guide-corpus"
+          api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
+          api.add_space_secret(repo_id=repo, key="HF_CORPUS_TOKEN", value=os.environ["STAGING_HF_TOKEN"])
+          api.add_space_variable(repo_id=repo, key="ETAP_GUIDE_CORPUS_REPO", value=dataset)
+          print(f"[Space Config] HF_CORPUS_TOKEN (build secret) + ETAP_GUIDE_CORPUS_REPO={dataset} set on {repo}")
+          PY
 
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
         id: push
@@ -428,6 +449,17 @@ jobs:
             echo "::error::Staging Backend healthz probe timed out or failed. Aborting."
             exit 1
           fi
+
+          # H6: the private ETAP User Guide corpus must be live in this build (0 = build secret
+          # or dataset did not reach the Docker build; retrieval would fall back).
+          GUIDE_CHUNKS=$(curl -sf "$STAGING_API/health" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
+          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
+          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
+            echo "::error::ETAP Guide corpus is NOT live on staging (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
+            exit 1
+          fi
+          echo "Staging guide corpus live ($GUIDE_CHUNKS chunks)"
 
           echo "Probing Staging Backend Readiness at $STAGING_API/readyz..."
           READY_BODY=$(curl -sf "$STAGING_API/readyz") || {

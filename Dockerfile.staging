@@ -85,6 +85,19 @@ COPY --chown=user:user alembic.ini /app/alembic.ini
 COPY --chown=user:user migrations/ /app/migrations/
 COPY --chown=user:user .feature-flags.staging.json /app/.feature-flags.staging.json
 
+# ETAP User Guide corpus (H6 — authoritative retrieval with chapter/page citations).
+# Only the CODE ships from the repository: the proprietary guide text is fetched at
+# build time from a PRIVATE HF dataset through the HF_CORPUS_TOKEN build secret
+# (etap_user_guide/fetch_corpus.py; every shard is SHA-256 verified). Without the
+# secret (local / CI builds) the corpus is not deployed and the platform reports
+# corpus_not_deployed honestly. ETAP_GUIDE_CORPUS_REPO is a Space variable (build-arg).
+ARG ETAP_GUIDE_CORPUS_REPO="ahmdelbaz28/etap-user-guide-corpus"
+COPY --chown=user:user etap_user_guide/ /app/etap_user_guide/
+RUN --mount=type=secret,id=HF_CORPUS_TOKEN,required=false \
+    python /app/etap_user_guide/fetch_corpus.py --dest /app/etap_user_guide/index \
+        --repo "$ETAP_GUIDE_CORPUS_REPO" --token-file /run/secrets/HF_CORPUS_TOKEN \
+    && chown -R user:user /app/etap_user_guide
+
 # Revision identity: embed build argument into /app/DEPLOY_SHA
 ARG DEPLOY_SHA=""
 RUN test -n "$DEPLOY_SHA" && echo "$DEPLOY_SHA" | grep -Eq '^[0-9a-fA-F]{40}$' || \
