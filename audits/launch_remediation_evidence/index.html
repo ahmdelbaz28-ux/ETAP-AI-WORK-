@@ -1292,8 +1292,8 @@ add a per-tenant LLM spend counter checked BEFORE LLM calls. No rewrite of the e
 </tr>
 <tr>
 <td>H6</td>
-<td>partly pending — seam + citations delivered; corpus deployment is an owner decision</td>
-<td><code>tests/test_chat_retrieval_h6.py</code></td>
+<td>delivered 2026-12-30 — owner decided; the official ETAP User Guide (7,632 pages) is deployed as a cited corpus through a <strong>private</strong> HF dataset fetched at Docker build time (<code>etap_user_guide/fetch_corpus.py</code>, SHA-256 pinned); chat citations carry real chapter + page; <code>/health.etap_guide_chunks_loaded</code> is computed from the shards on disk and the CD fails closed when it is 0</td>
+<td><code>tests/test_chat_retrieval_h6.py</code>, <code>tests/test_guide_corpus_v2.py</code>, <code>tests/test_guide_wiring_22.py</code></td>
 </tr>
 <tr>
 <td>H7</td>
