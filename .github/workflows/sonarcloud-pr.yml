@@ -187,6 +187,7 @@ jobs:
             tests/test_signup_personal_tenant_row.py \
             tests/test_study_persistence_identity.py \
             tests/test_guide_wiring_22.py \
+            tests/test_guide_corpus_v2.py \
             tests/test_etap_expert_skill.py \
             tests/test_earth_grid_negative_safety_matrix.py \
             tests/test_mandatory_engineering_inputs.py \

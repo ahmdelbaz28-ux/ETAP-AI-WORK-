@@ -20,6 +20,7 @@ Everything here uses SYNTHETIC text — the proprietary guide text never enters 
 from __future__ import annotations
 
 import hashlib
+import http.server
 import json
 import shutil
 from pathlib import Path
@@ -29,7 +30,14 @@ import pytest
 import agents.etap_expert_agent as exa
 import api.chat_retrieval as cr
 from etap_user_guide import fetch_corpus
-from etap_user_guide.build_guide_corpus import build, chapter_map, clean_page, extract_pdf
+from etap_user_guide.build_guide_corpus import (
+    build,
+    chapter_map,
+    clean_page,
+    extract_pdf,
+    shard_name,
+    split_long_paragraph,
+)
 from etap_user_guide.etap_guide_rag import ETAPGuideRAG, _terms
 
 REPO = Path(__file__).resolve().parent.parent
@@ -412,3 +420,248 @@ def test_guide_corpus_is_never_committed():
         if line.strip() == "etap_user_guide/index/"
     ]
     assert ignored, "the proprietary corpus directory must stay git-ignored"
+
+
+# ── 6. branch coverage for the builder / loader / fetch edge cases ────────────
+def test_wrapped_lines_are_joined_but_list_items_stay_apart():
+    from etap_user_guide.build_guide_corpus import paragraphs
+
+    # wrapped lines AND label lists inside one block are joined; blank lines separate blocks
+    assert paragraphs("Run Widget Study\nexecutes the configured study") == [
+        "Run Widget Study executes the configured study"
+    ]
+    assert paragraphs("3-Phase Faults (IEC 60909)\nPanel/UPS Device Duty") == [
+        "3-Phase Faults (IEC 60909) Panel/UPS Device Duty"
+    ]
+    assert paragraphs("First block\n\nSecond block\ncontinued") == [
+        "First block",
+        "Second block continued",
+    ]
+    long_par = " ".join(f"Sentence number {i} describes the widget study." for i in range(60))
+    pieces = split_long_paragraph(long_par)
+    assert len(pieces) > 1 and all(len(p) <= 2400 for p in pieces) and " ".join(pieces) == long_par
+
+
+def test_shard_names_section_lookup_and_degenerate_outline():
+    from etap_user_guide.build_guide_corpus import SectionIndex
+
+    assert shard_name({"kind": "front", "number": None}) == "front_matter"
+    assert shard_name({"kind": "appendix", "number": "A"}) == "appendixa"
+    assert shard_name({"kind": "chapter", "number": "15"}) == "ch15"
+    assert SectionIndex(OUTLINE).section_for(5, 6) is None  # page before the chapter start
+    assert SectionIndex(OUTLINE).section_for(7, 7) == "2.1 Gadget Toolbar"
+
+
+def test_build_rejects_an_outline_without_chapters_and_rebuilds_in_place(tmp_path):
+    with pytest.raises(SystemExit, match="no top-level bookmarks"):
+        build(PAGES, [], "0" * 32, tmp_path / "index")
+    out = tmp_path / "index"
+    first = build(PAGES, OUTLINE, "0" * 32, out)
+    second = build(PAGES, OUTLINE, "0" * 32, out)  # existing shards/ directory is replaced
+    assert first["total_chunks"] == second["total_chunks"]
+    assert sorted(p.name for p in (out / "chapters").iterdir()) == ["ch1.json", "ch2.json"]
+
+
+def test_builder_cli_reads_a_cached_extraction(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from etap_user_guide import build_guide_corpus as bgc
+
+    (tmp_path / "pages.json").write_text(json.dumps(PAGES))
+    (tmp_path / "outline.json").write_text(json.dumps({"entries": OUTLINE, "md5": "0" * 32}))
+    out = tmp_path / "idx"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "build_guide_corpus.py",
+            "--pages",
+            str(tmp_path / "pages.json"),
+            "--outline",
+            str(tmp_path / "outline.json"),
+            "--out",
+            str(out),
+        ],
+    )
+    assert bgc.main() == 0
+    assert (
+        "corpus v2: 2 documents" in capsys.readouterr().out
+        and (out / "master_index.json").is_file()
+    )
+    monkeypatch.setattr(sys, "argv", ["build_guide_corpus.py"])
+    with pytest.raises(SystemExit) as exc:
+        bgc.main()
+    assert exc.value.code == 2  # argparse usage error: neither --pdf nor the cache pair
+
+
+def test_extract_pdf_walks_the_bookmark_outline(tmp_path):
+    pytest.importorskip("pypdf")
+    if not shutil.which("pdftotext"):
+        pytest.skip("poppler-utils (pdftotext) not installed")
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _ in range(3):
+        writer.add_blank_page(width=612, height=792)
+    writer.add_outline_item("Chapter 1 - Blank", 1)
+    writer.add_outline_item("1.1 Section", 2)
+    pdf = tmp_path / "blank.pdf"
+    with pdf.open("wb") as fh:
+        writer.write(fh)
+
+    pages, outline, md5 = extract_pdf(pdf, tmp_path / "cache")
+    assert len(pages) == 3 and md5 == hashlib.md5(pdf.read_bytes()).hexdigest()
+    assert outline == [[0, "Chapter 1 - Blank", 2], [0, "1.1 Section", 3]]
+    assert (tmp_path / "cache" / "pages.json").is_file() and (
+        tmp_path / "cache" / "outline.json"
+    ).is_file()
+
+
+def test_loader_skips_missing_and_repairs_malformed_shards(tmp_path, caplog):
+    index = tmp_path / "index"
+    (index / "chapters").mkdir(parents=True)
+    (index / "chapters" / "ok.json").write_text(
+        json.dumps(
+            {"chapter": "Chapter 1 - Ok", "chunks": ["alpha text"], "chunk_meta": []}
+        )  # meta row missing
+    )
+    (index / "master_index.json").write_text(
+        json.dumps(
+            {
+                "documents": [
+                    {
+                        "filename": "g.pdf",
+                        "source": "g.pdf",
+                        "chapter": "Chapter 1 - Ok",
+                        "shard": "chapters/ok.json",
+                    },
+                    {
+                        "filename": "g.pdf",
+                        "source": "g.pdf",
+                        "chapter": "Chapter 2 - Gone",
+                        "shard": "chapters/gone.json",
+                    },
+                ]
+            }
+        )
+    )
+    rag = ETAPGuideRAG(guide_path=tmp_path)
+    assert rag.chunks == ["alpha text"]
+    assert rag.chunk_metadata[0]["chapter"] == "Chapter 1 - Ok"  # document-level fallback citation
+    assert len(rag.documents) == 2 and "shard missing" in caplog.text
+
+
+class _Mirror(http.server.SimpleHTTPRequestHandler):
+    """Serves the synthetic corpus; the first `fail_first` requests answer 500."""
+
+    fail_first = 0
+    hits = 0
+
+    def do_GET(self):
+        type(self).hits += 1
+        if type(self).hits <= type(self).fail_first:
+            self.send_response(500)
+            self.end_headers()
+            return
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def http_mirror(corpus, tmp_path, monkeypatch):
+    import http.server
+    import threading
+
+    root, manifest = corpus
+    base = tmp_path / "mirror" / "datasets" / "acme" / "guide" / "resolve" / "main" / "index"
+    (base / "chapters").mkdir(parents=True)
+    (base / "master_index.json").write_text(json.dumps(manifest))
+    for shard in ("ch1.json", "ch2.json"):
+        (base / "chapters" / shard).write_bytes((root / "index" / "chapters" / shard).read_bytes())
+    (tmp_path / "mirror" / "datasets" / "acme" / "inline" / "resolve" / "main" / "index").mkdir(
+        parents=True
+    )
+    (
+        tmp_path
+        / "mirror"
+        / "datasets"
+        / "acme"
+        / "inline"
+        / "resolve"
+        / "main"
+        / "index"
+        / "master_index.json"
+    ).write_text('{"documents": [{"filename": "inline.pdf", "chunks": ["a", "b"]}]}')
+    (tmp_path / "mirror" / "datasets" / "acme" / "none" / "resolve" / "main" / "index").mkdir(
+        parents=True
+    )
+    (
+        tmp_path
+        / "mirror"
+        / "datasets"
+        / "acme"
+        / "none"
+        / "resolve"
+        / "main"
+        / "index"
+        / "master_index.json"
+    ).write_text('{"documents": []}')
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Mirror)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("HF_ENDPOINT", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.chdir(tmp_path / "mirror")
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    _Mirror.fail_first, _Mirror.hits = 0, 0
+    yield tmp_path
+    server.shutdown()
+    server.server_close()
+
+
+def test_fetch_http_errors_fail_fast_and_transient_errors_retry(http_mirror, monkeypatch):
+    dest = http_mirror / "index"
+    http_mirror.joinpath("index").parent.mkdir(exist_ok=True)
+    # 404 is final: no retry, FetchError naming the status
+    with pytest.raises(fetch_corpus.FetchError, match="404 for"):
+        fetch_corpus.fetch(dest, "acme/missing", "main", "secret-token")
+    assert _Mirror.hits == 1
+    # 500 is transient: retried until the server recovers
+    _Mirror.fail_first, _Mirror.hits = 2, 0
+    got = fetch_corpus.fetch(dest, "acme/guide", "main", "secret-token")
+    assert got["total_documents"] == 2 and _Mirror.hits == 5  # 2 failures + manifest + 2 shards
+    # a manifest without documents, and a legacy inline-only manifest (nothing to download)
+    with pytest.raises(fetch_corpus.FetchError, match="lists no documents"):
+        fetch_corpus.fetch(dest, "acme/none", "main", "secret-token")
+    assert fetch_corpus.fetch(dest, "acme/inline", "main", "secret-token")["_fetched_bytes"] == 0
+    # legacy inline-only manifest: the manifest itself (which holds the text) is installed, no shards
+    assert (dest / "master_index.json").is_file() and not any((dest / "chapters").iterdir())
+    # an existing corpus is replaced atomically; an empty secret file means "not deployed"
+    _Mirror.hits = 0
+    fetch_corpus.fetch(dest, "acme/guide", "main", "secret-token")
+    assert (dest / "chapters" / "ch1.json").is_file()
+    empty = http_mirror / "empty-token"
+    empty.write_text("")
+    assert fetch_corpus.main(["--dest", str(dest), "--token-file", str(empty)]) == 0
+
+
+def test_health_counts_legacy_inline_manifest_and_skips_malformed_entries(tmp_path):
+    import api.shared_handlers as sh
+
+    (tmp_path / "index").mkdir()
+    (tmp_path / "extraction_summary.json").write_text('{"successful": 3}')
+    (tmp_path / "index" / "master_index.json").write_text(
+        json.dumps(
+            {
+                "documents": [
+                    "not a dict",
+                    {"filename": "old.pdf", "chunks": ["a", "b", "c"]},
+                    {"shard": "chapters/x.json", "chunk_count": 99},
+                ]
+            }
+        )
+    )
+    assert sh._compute_etap_guide_counts(tmp_path) == (
+        3,
+        3,
+    )  # inline chunks counted; absent shard contributes 0

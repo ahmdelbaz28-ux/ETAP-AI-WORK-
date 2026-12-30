@@ -65,14 +65,15 @@ def extract_pdf(pdf: Path, cache_dir: Path) -> tuple[list[str], list[list], str]
         raise SystemExit("pdftotext (poppler-utils) is required to extract the guide")
     import pypdf  # noqa: PLC0415 — only needed when building from the PDF
 
+    reader = pypdf.PdfReader(str(pdf))
     raw = subprocess.run(
         ["pdftotext", "-enc", "UTF-8", str(pdf), "-"], capture_output=True, check=True
     ).stdout
-    pages = raw.decode("utf-8", "replace").split("\f")
-    while pages and not pages[-1].strip():
-        pages.pop()
+    # pdftotext emits one form feed per page plus a trailing one. Keep exactly one entry
+    # per PDF page (blank pages stay "" — dropping them would shift every page number).
+    pages = raw.decode("utf-8", "replace").split("\f")[: len(reader.pages)]
+    pages += [""] * (len(reader.pages) - len(pages))
 
-    reader = pypdf.PdfReader(str(pdf))
     flat: list[list] = []
 
     def walk(items, depth: int) -> None:
@@ -143,34 +144,23 @@ def clean_page(text: str, titles: set[str]) -> tuple[str, str | None]:
     return body, page_label
 
 
-def _join_wrapped(lines: list[str]) -> list[str]:
-    """Re-join hard-wrapped sentence lines; keep list items / headings apart."""
-    out: list[str] = []
-    for line in lines:
-        if not out:
-            out.append(line)
-            continue
-        prev = out[-1]
-        joins = line[:1].islower() or prev.rstrip().endswith((",", ";", "(", "–", "-"))
-        if joins:
-            out[-1] = f"{prev.rstrip()} {line.lstrip()}"
-        else:
-            out.append(line)
-    return out
-
-
 def paragraphs(body: str) -> list[str]:
-    """Paragraphs of a cleaned page: blank-line separated blocks with wrapped lines joined."""
+    """Paragraphs of a cleaned page: blank-line separated blocks.
+
+    Hard-wrapped lines inside a block (PDF line breaks mid-sentence) and label lists
+    (toolbar buttons, figure captions) are joined with single spaces — retrieval is
+    lexical, so what matters is that each block's terms stay together.
+    """
     blocks: list[str] = []
     current: list[str] = []
     for line in body.split("\n"):
         if line.strip():
             current.append(line.strip())
         elif current:
-            blocks.append(" ".join(_join_wrapped(current)))
+            blocks.append(" ".join(current))
             current = []
     if current:
-        blocks.append(" ".join(_join_wrapped(current)))
+        blocks.append(" ".join(current))
     return [b.strip() for b in blocks if b.strip()]
 
 
