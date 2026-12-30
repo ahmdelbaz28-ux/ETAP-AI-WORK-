@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -315,8 +316,71 @@ def test_fetch_cli_skips_without_build_secret_and_fails_closed_on_errors(
 def test_dockerfiles_ship_the_guide_package_and_fetch_the_private_corpus(dockerfile):
     src = (REPO / dockerfile).read_text()
     assert "COPY --chown=user:user etap_user_guide/ /app/etap_user_guide/" in src
-    assert "RUN --mount=type=secret,id=HF_CORPUS_TOKEN" in src
+    assert "RUN --mount=type=secret,id=HF_CORPUS_TOKEN,required=false" in src
     assert "etap_user_guide/fetch_corpus.py" in src
+    # The step must also succeed WITHOUT the secret (local / CI builds): nothing under
+    # index/ exists then, so the ownership fix-up may only target the package directory.
+    # (Regression: a chown on /app/etap_user_guide/index broke every secretless build.)
+    run_step = src.split("RUN --mount=type=secret,id=HF_CORPUS_TOKEN", 1)[1].split("\n\n", 1)[0]
+    assert run_step.rstrip().endswith("chown -R user:user /app/etap_user_guide")
+    assert "chown -R user:user /app/etap_user_guide/index" not in run_step
+    assert run_step.index("fetch_corpus.py") < run_step.index("chown")
+
+
+def test_fetch_cli_end_to_end_over_http_installs_a_readable_corpus(corpus, tmp_path, monkeypatch):
+    """Real urllib downloads against a local HTTP mirror shaped like the HF resolve API."""
+    import http.server
+    import os
+    import threading
+
+    root, manifest = corpus
+    mirror = tmp_path / "mirror" / "datasets" / "acme" / "guide" / "resolve" / "main" / "index"
+    mirror.mkdir(parents=True)
+    (mirror / "chapters").mkdir()
+    (mirror / "master_index.json").write_text(json.dumps(manifest))
+    for shard in ("ch1.json", "ch2.json"):
+        (mirror / "chapters" / shard).write_bytes(
+            (root / "index" / "chapters" / shard).read_bytes()
+        )
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.SimpleHTTPRequestHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("HF_ENDPOINT", f"http://127.0.0.1:{server.server_address[1]}")
+    monkeypatch.chdir(tmp_path / "mirror")  # SimpleHTTPRequestHandler serves the CWD
+    try:
+        package = tmp_path / "app" / "etap_user_guide"
+        package.mkdir(parents=True)
+        secret = tmp_path / "HF_CORPUS_TOKEN"
+        secret.write_text("secret-token\n")
+        dest = package / "index"
+
+        # Secret present → the exact command the Dockerfile runs installs a readable corpus.
+        assert (
+            fetch_corpus.main(
+                ["--dest", str(dest), "--repo", "acme/guide", "--token-file", str(secret)]
+            )
+            == 0
+        )
+        assert (dest / "master_index.json").is_file() and sorted(
+            p.name for p in (dest / "chapters").iterdir()
+        ) == ["ch1.json", "ch2.json"]
+        assert (dest.stat().st_mode & 0o777) == 0o755, (
+            "runtime user must be able to traverse index/"
+        )
+        assert all((p.stat().st_mode & 0o777) == 0o644 for p in (dest / "chapters").iterdir())
+        assert len(ETAPGuideRAG(guide_path=package).chunks) == manifest["total_chunks"]
+        assert not list(package.glob("guide-corpus-*")), "no staging leftovers"
+
+        # Secret absent → exit 0 and NOTHING is created: the subsequent Dockerfile chown
+        # must therefore never target index/.
+        shutil.rmtree(dest)
+        assert (
+            fetch_corpus.main(["--dest", str(dest), "--token-file", str(tmp_path / "absent")]) == 0
+        )
+        assert not dest.exists() and package.is_dir()
+    finally:
+        server.shutdown()
+        server.server_close()
+        monkeypatch.chdir(os.getcwd())
 
 
 @pytest.mark.parametrize("workflow", ["cd.yml", "cd-staging.yml"])

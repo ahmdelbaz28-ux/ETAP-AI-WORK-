@@ -98,6 +98,11 @@ def fetch(dest: Path, repo: str, ref: str, token: str | None) -> dict:
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
         raise
+    # mkdtemp created the staging dir as 0700 (root in a Docker build). The runtime
+    # user must be able to traverse and read the installed corpus, so normalise modes.
+    dest.chmod(0o755)
+    for path in dest.rglob("*"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     manifest["_fetched_bytes"] = total
     return manifest
 

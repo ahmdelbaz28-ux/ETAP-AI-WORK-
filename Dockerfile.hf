@@ -115,7 +115,7 @@ COPY --chown=user:user etap_user_guide/ /app/etap_user_guide/
 RUN --mount=type=secret,id=HF_CORPUS_TOKEN,required=false \
     python /app/etap_user_guide/fetch_corpus.py --dest /app/etap_user_guide/index \
         --repo "$ETAP_GUIDE_CORPUS_REPO" --token-file /run/secrets/HF_CORPUS_TOKEN \
-    && chown -R user:user /app/etap_user_guide/index
+    && chown -R user:user /app/etap_user_guide
 
 # UI static files (Vite-built React app, served at root / by app.py)
 # Build the UI first: cd ui && npm run build && cp -r dist ../ui-dist/
