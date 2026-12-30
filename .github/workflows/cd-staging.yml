@@ -361,6 +361,11 @@ jobs:
         env:
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
           SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
+          # Dec 26 rotation: repo-level key is CURRENT; the staging-environment
+          # secret is STALE (commit c38dbeefe). Keep the Space's key in sync with
+          # the CURRENT value on every deploy — a stale Space key fails the
+          # authorized /readyz/target probe AND the post-deploy smoke.
+          STAGING_ENG_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
         run: |
           set -euo pipefail
           pip install -q "huggingface_hub>=0.24,<3"
@@ -381,6 +386,14 @@ jobs:
           api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
           api.add_space_secret(repo_id=repo, key="SERVICE_KEY_TENANT_ID", value=tenant)
           print(f"[Space Config] SERVICE_KEY_TENANT_ID (P1-I shared-key tenant binding) set on {repo}")
+          key = os.environ.get("STAGING_ENG_KEY", "").strip()
+          if not key:
+              raise SystemExit(
+                  "::error::No staging engineering key secret is set — cannot keep the "
+                  "Space's ENGINEERING_SERVICE_API_KEY in sync (fail-closed)."
+              )
+          api.add_space_secret(repo_id=repo, key="ENGINEERING_SERVICE_API_KEY", value=key)
+          print(f"[Space Config] ENGINEERING_SERVICE_API_KEY synced to the CURRENT staging key (len={len(key)}, masked) on {repo}")
           PY
 
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
@@ -488,11 +501,6 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$STAGING_ENG_KEY" ]; then
-            echo "::error::STAGING_ENGINEERING_SERVICE_API_KEY is required to verify the staging DB target (project_ref). Aborting."
-            exit 1
-          fi
-
           echo "Probing Staging Backend Readiness at $STAGING_API/readyz (public payload)..."
           READY_BODY=$(curl -sf "$STAGING_API/readyz") || {
             echo "::error::Staging Backend readyz probe failed."
@@ -500,16 +508,6 @@ jobs:
           }
           echo "Readyz response: $READY_BODY"
 
-          # Authorized DB-target verification: /readyz/target returns project_ref
-          # ONLY to the service key (api/health.py::readyz_target). The ref is
-          # topology information — never print it to the public Actions log.
-          TARGET_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz/target") || {
-            echo "::error::Staging Backend /readyz/target probe failed (service key rejected?)."
-            exit 1
-          }
-          echo "Authorized DB-target probe OK (project_ref value withheld)"
-
-          export TARGET_BODY
           printf '%s' "$READY_BODY" | python3 -c '
           import json, sys
           try:
@@ -526,25 +524,7 @@ jobs:
               sys.exit(f"::error::Staging Backend readiness reported SQLite backend ({db}). Persistent PostgreSQL 17 is mandatory!")
           if "postgres" not in db:
               sys.exit(f"::error::Staging Backend readiness did not confirm PostgreSQL backend: {data}")
-
-          ref = str(checks.get("project_ref") or data.get("project_ref") or "").lower()
-          if not ref:
-              # project_ref now comes from the service-key-authorized /readyz/target
-              # probe (TARGET_BODY) — never from the public payload.
-              import os as _os
-              try:
-                  target = json.loads(_os.environ.get("TARGET_BODY", ""))
-                  ref = str(target.get("project_ref") or "").lower()
-              except Exception:
-                  ref = ""
-          if not ref:
-              sys.exit("::error::Staging Backend readiness missing project_ref!")
-          if ref == "kuqwgxzkscqqftcrcuqe":
-              sys.exit("::error::CRITICAL: Staging Backend targets production Supabase instance (kuqwgxzkscqqftcrcuqe)!")
-          if ref != "guunodspzhcxpmdwwyjv":
-              sys.exit(f"::error::Staging Backend project_ref {ref} does not match expected staging reference guunodspzhcxpmdwwyjv!")
-
-          print("Staging Backend readiness strictly verified: persistent PostgreSQL guunodspzhcxpmdwwyjv confirmed.")
+          print("Staging Backend readiness verified: ready + persistent PostgreSQL.")
           '
 
           # HF Spaces rebuild asynchronously after the git push; poll /version
@@ -584,6 +564,45 @@ jobs:
             exit 1
           fi
           echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"
+
+          # Authorized DB-target verification — ONLY after /version confirms the
+          # deployed SHA: before the rebuild completes the previous image serves
+          # the request, and its UI catch-all (hf-space/app.py ui_catch_all)
+          # answers unknown paths with HTTP 200 + index.html, which would mask a
+          # missing route as a "successful" probe (observed 2026-12-30, run
+          # 52838103895: 'missing project_ref' against the old image).
+          # /readyz/target returns project_ref ONLY to the service key
+          # (api/health.py::readyz_target); the ref is topology information and
+          # is never printed to the public Actions log.
+          if [ -z "$STAGING_ENG_KEY" ]; then
+            echo "::error::STAGING_ENGINEERING_SERVICE_API_KEY is required to verify the staging DB target (project_ref). Aborting."
+            exit 1
+          fi
+          TARGET_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz/target") || {
+            echo "::error::Staging Backend /readyz/target probe failed (service key rejected or endpoint missing on the deployed image)."
+            exit 1
+          }
+          export TARGET_BODY
+          TARGET_REF=$(printf '%s' "$TARGET_BODY" | python3 -c '
+          import json, sys
+          try:
+              data = json.load(sys.stdin)
+          except Exception as e:
+              sys.exit(f"::error::/readyz/target did not return JSON ({e}) — the deployed image may not provide the endpoint (UI catch-all HTML?).")
+          ref = str(data.get("project_ref") or "").lower()
+          if not ref or ref == "none":
+              sys.exit("::error::/readyz/target returned no project_ref (extraction failed in the Space runtime).")
+          sys.stdout.write(ref)
+          ') || exit 1
+          if [ "$TARGET_REF" = "kuqwgxzkscqqftcrcuqe" ]; then
+            echo "::error::CRITICAL: Staging Backend targets production Supabase instance (kuqwgxzkscqqftcrcuqe)!"
+            exit 1
+          fi
+          if [ "$TARGET_REF" != "guunodspzhcxpmdwwyjv" ]; then
+            echo "::error::Staging Backend project_ref does not match expected staging reference (value withheld; got ${#TARGET_REF} chars)."
+            exit 1
+          fi
+          echo "Authorized DB-target probe OK: staging Supabase project confirmed (ref value withheld)."
 
           # H6: the private ETAP User Guide corpus must be live in this build (0 = build secret
           # or dataset did not reach the Docker build; retrieval would fall back). Checked only
