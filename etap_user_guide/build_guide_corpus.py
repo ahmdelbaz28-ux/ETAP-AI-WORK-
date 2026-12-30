@@ -59,13 +59,21 @@ def extract_pdf(pdf: Path, cache_dir: Path) -> tuple[list[str], list[list], str]
 
     Poppler's ``pdftotext`` is used for the text layer: the guide is AES-256 encrypted
     with copy permissions cleared, which pdfplumber cannot open (the legacy
-    ``extract_guide.py`` therefore recorded the guide as "failed").
+    ``extract_guide.py`` therefore recorded the guide as "failed"). The bookmark
+    outline comes from pypdf, which needs ``cryptography`` for AES (``pypdf[crypto]``).
     """
     if shutil.which("pdftotext") is None:
         raise SystemExit("pdftotext (poppler-utils) is required to extract the guide")
     import pypdf  # noqa: PLC0415 — only needed when building from the PDF
 
-    reader = pypdf.PdfReader(str(pdf))
+    try:
+        reader = pypdf.PdfReader(str(pdf))
+    except pypdf.errors.DependencyError as exc:  # AES-encrypted guide without `cryptography`
+        raise SystemExit(
+            "pypdf needs the `cryptography` package to open the AES-encrypted guide — "
+            "install it with: pip install 'pypdf[crypto]'"
+        ) from exc
+
     raw = subprocess.run(
         ["pdftotext", "-enc", "UTF-8", str(pdf), "-"], capture_output=True, check=True
     ).stdout

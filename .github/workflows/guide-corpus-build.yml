@@ -49,7 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
-          pip install -q "pypdf>=6.19.0" "gdown>=7" "huggingface_hub>=0.24,<3"
+          # pypdf[crypto]: the guide is AES-256 encrypted — pypdf needs `cryptography` to open it
+          pip install -q "pypdf[crypto]>=6.19.0" "gdown>=7" "huggingface_hub>=0.24,<3"
           pdftotext -v 2>&1 | head -1
 
       - name: Download the guide PDF from Google Drive and verify MD5

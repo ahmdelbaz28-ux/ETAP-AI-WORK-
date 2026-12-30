@@ -665,3 +665,16 @@ def test_health_counts_legacy_inline_manifest_and_skips_malformed_entries(tmp_pa
         3,
         3,
     )  # inline chunks counted; absent shard contributes 0
+
+
+def test_extract_pdf_explains_a_missing_aes_provider(tmp_path, monkeypatch):
+    """The guide is AES-256 encrypted: without `cryptography` pypdf raises DependencyError,
+    which must surface as an actionable message rather than an internals traceback."""
+    import pypdf
+
+    def _boom(_):
+        raise pypdf.errors.DependencyError("cryptography>=3.1 is required for AES algorithm")
+
+    monkeypatch.setattr(pypdf, "PdfReader", _boom)
+    with pytest.raises(SystemExit, match=r"pypdf\[crypto\]"):
+        extract_pdf(tmp_path / "guide.pdf", tmp_path)

@@ -28,7 +28,7 @@ present in the image.
 new Drive file id + MD5. Locally:
 
 ```bash
-python etap_user_guide/build_guide_corpus.py --pdf "ETAP USER GUIDE.PDF"   # needs poppler's pdftotext + pypdf
+python etap_user_guide/build_guide_corpus.py --pdf "ETAP USER GUIDE.PDF"   # needs poppler's pdftotext + pypdf[crypto] (AES-encrypted guide)
 python -m pytest tests/test_guide_corpus_v2.py tests/test_guide_wiring_22.py tests/test_chat_retrieval_h6.py
 ```
 
