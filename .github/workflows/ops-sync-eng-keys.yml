@@ -36,6 +36,7 @@ jobs:
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
           ENG_KEY_PROD: ${{ secrets.ENGINEERING_SERVICE_API_KEY }}
           ENG_KEY_STAGING: ${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}
+          SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
         run: |
           python - <<'PYEOF'
           import os
@@ -47,11 +48,18 @@ jobs:
               ("bazahmedux/AHMEDETAP", os.environ["STAGING_HF_TOKEN"],
                os.environ["ENG_KEY_STAGING"], "ENGINEERING_SERVICE_API_KEY"),
           ]
+          tenant = os.environ.get("SERVICE_KEY_TENANT_ID", "")
           for repo_id, token, value, secret_name in targets:
               if not token or not value:
                   raise SystemExit(f"missing credential for {repo_id} (empty env)")
               api = HfApi(token=token)
               api.add_space_secret(repo_id=repo_id, key=secret_name, value=value)
               print(f"synced {secret_name} -> {repo_id} OK (value len={len(value)}, masked)")
+          if not tenant:
+              raise SystemExit("missing SERVICE_KEY_TENANT_ID — the shared key must stay tenant-bound (P1-I)")
+          for repo_id, token, _, _ in targets:
+              api = HfApi(token=token)
+              api.add_space_secret(repo_id=repo_id, key="SERVICE_KEY_TENANT_ID", value=tenant)
+              print(f"synced SERVICE_KEY_TENANT_ID -> {repo_id} OK (value len={len(tenant)}, masked)")
           print("ALL_SYNCED")
           PYEOF

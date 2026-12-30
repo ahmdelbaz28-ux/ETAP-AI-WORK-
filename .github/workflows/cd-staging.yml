@@ -108,6 +108,13 @@ jobs:
             exit 1
           fi
 
+          # 2b. P1-I: the shared staging engineering key MUST be tenant-bound,
+          # otherwise the runtime fails closed (503) on service-key calls.
+          if [ -z "${SERVICE_KEY_TENANT_ID:-}" ]; then
+            echo "::error::Missing SERVICE_KEY_TENANT_ID secret (P1-I shared-key tenant binding)."
+            exit 1
+          fi
+
           # 3. Target Vercel Project must strictly match Staging Project ID
           TARGET_VERCEL_PRJ="${{ vars.VERCEL_PROJECT_ID || '' }}"
           if [ -z "$TARGET_VERCEL_PRJ" ]; then
@@ -166,6 +173,7 @@ jobs:
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_VERCEL_TOKEN: ${{ secrets.STAGING_VERCEL_TOKEN }}
+          SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
           ALLOW_SQLITE_IN_PROD: ${{ vars.ALLOW_SQLITE_IN_PROD || '' }}
 
   build-ui:
@@ -347,6 +355,32 @@ jobs:
           api.add_space_secret(repo_id=repo, key="HF_CORPUS_TOKEN", value=os.environ["STAGING_HF_TOKEN"])
           api.add_space_variable(repo_id=repo, key="ETAP_GUIDE_CORPUS_REPO", value=dataset)
           print(f"[Space Config] HF_CORPUS_TOKEN (build secret) + ETAP_GUIDE_CORPUS_REPO={dataset} set on {repo}")
+          PY
+
+      - name: Bind the shared engineering key to its tenant (P1-I fail-closed)
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+          SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          # P1-I: the shared staging ENGINEERING_SERVICE_API_KEY must resolve to a
+          # tenant. Without SERVICE_KEY_TENANT_ID in the Space runtime the API fails
+          # closed with 503 on every service-key call (same defect as production CD
+          # run 1848). Set the binding BEFORE the push. Never print the value.
+          tenant = os.environ.get("SERVICE_KEY_TENANT_ID", "").strip()
+          if not tenant:
+              raise SystemExit(
+                  "::error::SERVICE_KEY_TENANT_ID secret is not set — refusing to "
+                  "deploy an unbound shared engineering key (P1-I, fail-closed)."
+              )
+          repo = "bazahmedux/AHMEDETAP"
+          api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
+          api.add_space_secret(repo_id=repo, key="SERVICE_KEY_TENANT_ID", value=tenant)
+          print(f"[Space Config] SERVICE_KEY_TENANT_ID (P1-I shared-key tenant binding) set on {repo}")
           PY
 
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)

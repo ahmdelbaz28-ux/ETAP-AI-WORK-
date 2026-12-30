@@ -24,8 +24,12 @@ image builds normally and the platform reports `corpus_not_deployed` honestly.
 `/health` → `etap_guide_chunks_loaded` is computed from the shard files actually
 present in the image.
 
-**Rebuild for a new guide release:** run the *Build Guide Corpus* workflow with the
-new Drive file id + MD5. Locally:
+**Rebuild for a new guide release:** update the `GUIDE_DRIVE_FILE_ID` GitHub
+secret (`gh secret set GUIDE_DRIVE_FILE_ID`) — the Drive file id is
+secret-grade (it is the only credential needed to download the proprietary
+guide from the 'anyone with link' share) and is never passed as a workflow
+input or printed in logs — then run the *Build Guide Corpus* workflow with the
+new MD5. Locally:
 
 ```bash
 python etap_user_guide/build_guide_corpus.py --pdf "ETAP USER GUIDE.PDF"   # needs poppler's pdftotext + pypdf[crypto] (AES-encrypted guide)

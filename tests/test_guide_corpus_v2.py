@@ -427,6 +427,38 @@ def test_cd_checks_the_guide_corpus_only_after_the_deployed_sha_is_confirmed(wor
         assert verified < check
 
 
+def test_guide_drive_file_id_is_secret_sourced_and_never_hardcoded():
+    # The Drive file id is the only credential needed to download the proprietary
+    # guide from the 'anyone with link' share. It must never live in the workflow
+    # file (default or input) — runs 52728898365 / 52729525265 printed it unmasked.
+    text = (REPO / ".github/workflows" / "guide-corpus-build.yml").read_text()
+    assert "drive_file_id" not in text, "drive_file_id must not be a workflow input"
+    assert "GUIDE_DRIVE_FILE_ID" in text, "the workflow must read the Drive file id from the GUIDE_DRIVE_FILE_ID secret"
+    assert "secrets.GUIDE_DRIVE_FILE_ID" in text
+    assert "::add-mask::$DRIVE_FILE_ID" in text, "the id must also be masked explicitly (defense in depth)"
+
+
+@pytest.mark.parametrize("workflow", ["cd.yml", "cd-staging.yml"])
+def test_cd_binds_the_shared_service_key_to_a_tenant_before_the_push(workflow):
+    # P1-I: the shared ENGINEERING_SERVICE_API_KEY must resolve to a tenant or the
+    # runtime fails closed (503) on service-key calls — CD run 1848 failed exactly
+    # there at POST /api/v1/studies/run. The binding must be deployed BEFORE the
+    # Space push, and LEGACY_SHARED_KEY_MODE must never be enabled to work around it.
+    text = (REPO / ".github/workflows" / workflow).read_text()
+    assert 'key="SERVICE_KEY_TENANT_ID"' in text, (
+        f"{workflow} must set the SERVICE_KEY_TENANT_ID secret on the Space"
+    )
+    binding = text.index('key="SERVICE_KEY_TENANT_ID"')
+    push_marker = (
+        "Push staged set to HF Space"
+        if workflow == "cd.yml"
+        else "Push staged snapshot to dedicated Staging HF Space"
+    )
+    push = text.index(push_marker)
+    assert binding < push, "the tenant binding must be set before the Space push"
+    assert "LEGACY_SHARED_KEY_MODE" not in text, "the CD must never weaken P1-I with LEGACY_SHARED_KEY_MODE"
+
+
 def test_guide_corpus_is_never_committed():
     ignored = [
         line
