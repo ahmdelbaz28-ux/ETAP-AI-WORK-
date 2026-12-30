@@ -7,15 +7,15 @@ name: "Build Guide Corpus (private HF dataset)"
 # uploaded with the deploy token. The Spaces fetch the dataset at Docker build time
 # through the HF_CORPUS_TOKEN build secret (etap_user_guide/fetch_corpus.py).
 #
-# Re-run when ETAP publishes a new User Guide: pass the new Drive file id + MD5.
+# Re-run when ETAP publishes a new User Guide: update the GUIDE_DRIVE_FILE_ID
+# secret (gh secret set GUIDE_DRIVE_FILE_ID) and pass the new MD5. The Drive
+# file id is a secret-grade value — it is the only credential needed to download
+# the proprietary guide from the 'anyone with link' share, so it must never
+# appear in this file, in workflow inputs, or in the logs.
 
 on:
   workflow_dispatch:
     inputs:
-      drive_file_id:
-        description: "Google Drive file id of ETAP USER GUIDE.PDF (shared 'anyone with link')"
-        required: false
-        default: "1x7KaUwZb1LpEqcLm0smUfOMK62E1JMEI"
       md5:
         description: "Expected MD5 of the PDF (fail-closed)"
         required: false
@@ -49,16 +49,28 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
-          pip install -q "pypdf>=6.19.0" "gdown>=7" "huggingface_hub>=0.24,<3"
+          # pypdf[crypto]: the guide is AES-256 encrypted — pypdf needs `cryptography` to open it
+          pip install -q "pypdf[crypto]>=6.19.0" "gdown>=7" "huggingface_hub>=0.24,<3"
           pdftotext -v 2>&1 | head -1
 
       - name: Download the guide PDF from Google Drive and verify MD5
         id: pdf
         env:
-          DRIVE_FILE_ID: ${{ inputs.drive_file_id }}
+          # Secret-sourced only (never a workflow input): GitHub masks secret
+          # values everywhere in the log stream — env headers and gdown's URL
+          # lines included — so the Drive file id can no longer leak (it was
+          # printed unmasked by both in runs 52728898365 / 52729525265).
+          DRIVE_FILE_ID: ${{ secrets.GUIDE_DRIVE_FILE_ID }}
           EXPECT_MD5: ${{ inputs.md5 }}
         run: |
           set -euo pipefail
+          if [ -z "$DRIVE_FILE_ID" ]; then
+            echo "::error::GUIDE_DRIVE_FILE_ID secret is not set — cannot locate the guide on Google Drive. Set it with: gh secret set GUIDE_DRIVE_FILE_ID"
+            exit 1
+          fi
+          # Defense in depth: mask the id explicitly even if the value ever
+          # arrives from a non-secret source in a future edit.
+          echo "::add-mask::$DRIVE_FILE_ID"
           mkdir -p "$RUNNER_TEMP/guide-src"
           gdown "https://drive.google.com/file/d/${DRIVE_FILE_ID}/view" -O "$RUNNER_TEMP/guide-src/ETAP USER GUIDE.PDF" 2>&1 | grep -v -E '^\s*[0-9.]+[MG]/' || true
           ACTUAL=$(md5sum "$RUNNER_TEMP/guide-src/ETAP USER GUIDE.PDF" | cut -d' ' -f1)

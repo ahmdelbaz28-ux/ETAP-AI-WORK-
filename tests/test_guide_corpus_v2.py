@@ -413,13 +413,62 @@ def test_cd_stages_every_dockerfile_copy_source_including_the_guide_package(work
     assert not missing, f"{workflow} does not stage {missing}"
 
 
+@pytest.mark.parametrize("workflow", ["cd.yml", "cd-staging.yml"])
+def test_cd_checks_the_guide_corpus_only_after_the_deployed_sha_is_confirmed(workflow):
+    # Before /version confirms the deployed SHA the Space may still serve the previous
+    # image, which legitimately reports 0 chunks (staging CD run 52734788878 failed that way).
+    text = (REPO / ".github/workflows" / workflow).read_text()
+    check = text.index("etap_guide_chunks_loaded=$GUIDE_CHUNKS")
+    if workflow == "cd.yml":
+        forensic = text.index("# 2) Authoritative Forensic SHA Check")
+        assert forensic < text.index("\n          PY\n", forensic) < check
+    else:
+        verified = text.index('echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"')
+        assert verified < check
+
+
+def test_guide_drive_file_id_is_secret_sourced_and_never_hardcoded():
+    # The Drive file id is the only credential needed to download the proprietary
+    # guide from the 'anyone with link' share. It must never live in the workflow
+    # file (default or input) — runs 52728898365 / 52729525265 printed it unmasked.
+    text = (REPO / ".github/workflows" / "guide-corpus-build.yml").read_text()
+    assert "drive_file_id" not in text, "drive_file_id must not be a workflow input"
+    assert "GUIDE_DRIVE_FILE_ID" in text, "the workflow must read the Drive file id from the GUIDE_DRIVE_FILE_ID secret"
+    assert "secrets.GUIDE_DRIVE_FILE_ID" in text
+    assert "::add-mask::$DRIVE_FILE_ID" in text, "the id must also be masked explicitly (defense in depth)"
+
+
+@pytest.mark.parametrize("workflow", ["cd.yml", "cd-staging.yml"])
+def test_cd_binds_the_shared_service_key_to_a_tenant_before_the_push(workflow):
+    # P1-I: the shared ENGINEERING_SERVICE_API_KEY must resolve to a tenant or the
+    # runtime fails closed (503) on service-key calls — CD run 1848 failed exactly
+    # there at POST /api/v1/studies/run. The binding must be deployed BEFORE the
+    # Space push, and LEGACY_SHARED_KEY_MODE must never be enabled to work around it.
+    text = (REPO / ".github/workflows" / workflow).read_text()
+    assert 'key="SERVICE_KEY_TENANT_ID"' in text, (
+        f"{workflow} must set the SERVICE_KEY_TENANT_ID secret on the Space"
+    )
+    binding = text.index('key="SERVICE_KEY_TENANT_ID"')
+    push_marker = (
+        "Push staged set to HF Space"
+        if workflow == "cd.yml"
+        else "Push staged snapshot to dedicated Staging HF Space"
+    )
+    push = text.index(push_marker)
+    assert binding < push, "the tenant binding must be set before the Space push"
+    assert "LEGACY_SHARED_KEY_MODE" not in text, "the CD must never weaken P1-I with LEGACY_SHARED_KEY_MODE"
+
+
 def test_guide_corpus_is_never_committed():
     ignored = [
         line
         for line in (REPO / ".gitignore").read_text().splitlines()
-        if line.strip() == "etap_user_guide/index/"
+        if line.strip() in ("etap_user_guide/index/", "etap_user_guide/extract/")
     ]
-    assert ignored, "the proprietary corpus directory must stay git-ignored"
+    # index/ = manifest + chapter shards; extract/ = the builder's extraction
+    # cache (pages.json) — both carry the full proprietary guide text.
+    assert "etap_user_guide/index/" in ignored, "the proprietary corpus directory must stay git-ignored"
+    assert "etap_user_guide/extract/" in ignored, "the builder extraction cache must stay git-ignored"
 
 
 # ── 6. branch coverage for the builder / loader / fetch edge cases ────────────
@@ -665,3 +714,19 @@ def test_health_counts_legacy_inline_manifest_and_skips_malformed_entries(tmp_pa
         3,
         3,
     )  # inline chunks counted; absent shard contributes 0
+
+
+def test_extract_pdf_explains_a_missing_aes_provider(tmp_path, monkeypatch):
+    """The guide is AES-256 encrypted: without `cryptography` pypdf raises DependencyError,
+    which must surface as an actionable message rather than an internals traceback."""
+    import pypdf
+
+    def _boom(_):
+        raise pypdf.errors.DependencyError("cryptography>=3.1 is required for AES algorithm")
+
+    monkeypatch.setattr(pypdf, "PdfReader", _boom)
+    # Hermetic on CI runners without poppler: the pdftotext pre-check must pass so the
+    # pypdf path is reached (the real workflow installs poppler-utils).
+    monkeypatch.setattr("shutil.which", lambda cmd: "/usr/bin/pdftotext")
+    with pytest.raises(SystemExit, match=r"pypdf\[crypto\]"):
+        extract_pdf(tmp_path / "guide.pdf", tmp_path)

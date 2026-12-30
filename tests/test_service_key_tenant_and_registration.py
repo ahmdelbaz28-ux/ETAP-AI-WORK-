@@ -123,3 +123,76 @@ def test_projects_fallback_documented_not_removed():
     src = Path("api/projects.py").read_text()
     assert "_DEFAULT_TENANT_ID" in src  # defense-in-depth retained
     # Registration no longer FEEDS the fallback with new users (P1-J above).
+
+
+# ── P1-I data isolation: the bound shared key never sees another tenant's rows ──
+
+
+class _FakeScalar:
+    def __init__(self, project):
+        self._project = project
+
+    def scalar_one_or_none(self):
+        return self._project
+
+
+class _FakeSession:
+    def __init__(self, project):
+        self._project = project
+
+    async def execute(self, _stmt):
+        return _FakeScalar(self._project)
+
+
+def _project_row(tenant_id, created_by):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id="proj-1",
+        name="p",
+        tenant_id=tenant_id,
+        created_by=created_by,
+        status="active",  # ProjectStatus.ACTIVE
+    )
+
+
+def test_bound_service_key_never_reads_another_tenants_project(monkeypatch):
+    """Data-level isolation (P1-I): the shared key bound to tenant A receives a
+    non-disclosing 404 for tenant B's project, for same-tenant rows it did not
+    create, and for legacy NULL-tenant rows — only its OWN project in the bound
+    tenant is accessible (api/services/study_result_persistence.py)."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", KEY)
+    monkeypatch.setenv("SERVICE_KEY_TENANT_ID", "tenant_service_ops_01")
+    sh.verify_api_key(_fake_request(), env_var="ENGINEERING_SERVICE_API_KEY")
+    sp_user, sp_tenant, _role = resolve_trusted_identity(user=None, api_key=KEY)
+    assert sp_tenant == "tenant_service_ops_01"
+
+    from api.services import study_result_persistence as srp
+
+    async def _fetch(row):
+        return await srp._fetch_authorized_project(
+            _FakeSession(row), "proj-1", user=None, api_key=KEY
+        )
+
+    # 1) Another tenant's project → 404 (never disclosed, never accessible).
+    with pytest.raises(HTTPException) as exc_b:
+        asyncio.run(_fetch(_project_row("tenant_customer_b", "user-b")))
+    assert exc_b.value.status_code == 404
+
+    # 2) Same bound tenant but created by someone else → 404 (no impersonation).
+    with pytest.raises(HTTPException) as exc_foreign:
+        asyncio.run(_fetch(_project_row("tenant_service_ops_01", "user-b")))
+    assert exc_foreign.value.status_code == 404
+
+    # 3) Legacy NULL-tenant row → 404 (never match tenant_id IS NULL).
+    with pytest.raises(HTTPException) as exc_null:
+        asyncio.run(_fetch(_project_row(None, "user-b")))
+    assert exc_null.value.status_code == 404
+
+    # 4) Its OWN project inside the bound tenant → accessible.
+    own = _project_row(sp_tenant, sp_user)
+    assert asyncio.run(_fetch(own)) is own

@@ -108,6 +108,13 @@ jobs:
             exit 1
           fi
 
+          # 2b. P1-I: the shared staging engineering key MUST be tenant-bound,
+          # otherwise the runtime fails closed (503) on service-key calls.
+          if [ -z "${SERVICE_KEY_TENANT_ID:-}" ]; then
+            echo "::error::Missing SERVICE_KEY_TENANT_ID secret (P1-I shared-key tenant binding)."
+            exit 1
+          fi
+
           # 3. Target Vercel Project must strictly match Staging Project ID
           TARGET_VERCEL_PRJ="${{ vars.VERCEL_PROJECT_ID || '' }}"
           if [ -z "$TARGET_VERCEL_PRJ" ]; then
@@ -166,6 +173,7 @@ jobs:
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
           STAGING_VERCEL_TOKEN: ${{ secrets.STAGING_VERCEL_TOKEN }}
+          SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
           ALLOW_SQLITE_IN_PROD: ${{ vars.ALLOW_SQLITE_IN_PROD || '' }}
 
   build-ui:
@@ -349,6 +357,32 @@ jobs:
           print(f"[Space Config] HF_CORPUS_TOKEN (build secret) + ETAP_GUIDE_CORPUS_REPO={dataset} set on {repo}")
           PY
 
+      - name: Bind the shared engineering key to its tenant (P1-I fail-closed)
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+          SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          # P1-I: the shared staging ENGINEERING_SERVICE_API_KEY must resolve to a
+          # tenant. Without SERVICE_KEY_TENANT_ID in the Space runtime the API fails
+          # closed with 503 on every service-key call (same defect as production CD
+          # run 1848). Set the binding BEFORE the push. Never print the value.
+          tenant = os.environ.get("SERVICE_KEY_TENANT_ID", "").strip()
+          if not tenant:
+              raise SystemExit(
+                  "::error::SERVICE_KEY_TENANT_ID secret is not set — refusing to "
+                  "deploy an unbound shared engineering key (P1-I, fail-closed)."
+              )
+          repo = "bazahmedux/AHMEDETAP"
+          api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
+          api.add_space_secret(repo_id=repo, key="SERVICE_KEY_TENANT_ID", value=tenant)
+          print(f"[Space Config] SERVICE_KEY_TENANT_ID (P1-I shared-key tenant binding) set on {repo}")
+          PY
+
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
         id: push
         run: |
@@ -450,17 +484,6 @@ jobs:
             exit 1
           fi
 
-          # H6: the private ETAP User Guide corpus must be live in this build (0 = build secret
-          # or dataset did not reach the Docker build; retrieval would fall back).
-          GUIDE_CHUNKS=$(curl -sf "$STAGING_API/health" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
-          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
-          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
-            echo "::error::ETAP Guide corpus is NOT live on staging (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
-            exit 1
-          fi
-          echo "Staging guide corpus live ($GUIDE_CHUNKS chunks)"
-
           echo "Probing Staging Backend Readiness at $STAGING_API/readyz..."
           READY_BODY=$(curl -sf "$STAGING_API/readyz") || {
             echo "::error::Staging Backend readyz probe failed."
@@ -533,6 +556,19 @@ jobs:
             exit 1
           fi
           echo "Backend version strictly verified: matches deployment SHA $BACKEND_SHA"
+
+          # H6: the private ETAP User Guide corpus must be live in this build (0 = build secret
+          # or dataset did not reach the Docker build; retrieval would fall back). Checked only
+          # AFTER /version confirms the deployed SHA — before that the proxy may still serve the
+          # previous image (observed 2026-12-30: false failure while the Space was rebuilding).
+          GUIDE_CHUNKS=$(curl -sf "$STAGING_API/health" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("etap_guide_chunks_loaded", 0))' || echo 0)
+          echo "etap_guide_chunks_loaded=$GUIDE_CHUNKS"
+          if [ "$GUIDE_CHUNKS" -le 0 ] 2>/dev/null; then
+            echo "::error::ETAP Guide corpus is NOT live on staging (etap_guide_chunks_loaded=$GUIDE_CHUNKS) — check the HF_CORPUS_TOKEN build secret and the private dataset"
+            exit 1
+          fi
+          echo "Staging guide corpus live ($GUIDE_CHUNKS chunks)"
 
   deploy-vercel-staging:
     needs: [guard, verify-staging-backend, build-ui]
