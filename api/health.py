@@ -12,7 +12,7 @@ from typing import Dict, Optional
 
 logger = logging.getLogger("api.health")
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
@@ -114,8 +114,7 @@ def _caller_holds_valid_service_key(request: Request) -> bool:
     Mirrors security/abac.py's machine-credential comparison (constant-time,
     ENGINEERING_SERVICE_API_KEY with HF_API_KEY fallback) so the authorized
     CD gate — and only it — may read topology fields like ``project_ref``.
-    /readyz is a public path for the ABAC middleware, so this check happens
-    here at the handler, fail-closed on any mismatch.
+    Fail-closed on any mismatch.
     """
     import hmac as _hmac
 
@@ -126,9 +125,45 @@ def _caller_holds_valid_service_key(request: Request) -> bool:
     return bool(expected) and _hmac.compare_digest(incoming, expected)
 
 
+def _extract_db_project_ref() -> "str | None":
+    """The Supabase project ref of the canonical DATABASE_URL, or None.
+
+    Kept OUT of /readyz (audit 2026-12: the public probe must not leak
+    infrastructure topology) — consumed only by the authorized
+    ``/readyz/target`` endpoint below.
+    """
+    try:
+        from urllib.parse import urlparse
+
+        from api.database import get_raw_canonical_database_url
+        from api.staging_guard import extract_project_ref
+
+        db_url = get_raw_canonical_database_url(validate_staging=False)
+        if db_url and not db_url.startswith("sqlite"):
+            return extract_project_ref(urlparse(db_url)) or None
+    except Exception:
+        return None
+    return None
+
+
+@router.get("/readyz/target", tags=["Health"])
+async def readyz_target(request: Request) -> Dict[str, object]:
+    """Authorized DB-target verification for the staging CD gate (cd-staging.yml).
+
+    The staging deploy gate must INDEPENDENTLY confirm the Space targets the
+    staging Supabase project (and never production). /readyz no longer carries
+    ``project_ref`` publicly (audit 2026-12), so this dedicated endpoint
+    returns it — plus the db backend — ONLY to a caller presenting the valid
+    engineering service key. Fail-closed 401 for everyone else.
+    """
+    if not _caller_holds_valid_service_key(request):
+        raise HTTPException(status_code=401, detail="A valid service key is required to read the deployment target.")
+    return {"project_ref": _extract_db_project_ref()}
+
+
 @router.head("/readyz")
 @router.get("/readyz")
-async def readyz(request: Request) -> Dict[str, object]:
+async def readyz() -> Dict[str, object]:
     """Readiness probe — checks critical dependencies.
     SECURITY/OPS (E-07): Previously this returned a hardcoded {"ready": True}
     regardless of DB/Redis state. K8s/HF would route traffic to a broken
@@ -160,12 +195,7 @@ async def readyz(request: Request) -> Dict[str, object]:
     # SECURITY (audit 2026-12): the project ref must NOT appear in the public
     # /readyz response — it is infrastructure topology information that helps
     # an attacker target the Supabase project directly. It is kept in a local
-    # variable for the internal staging readiness gate below, and is exposed
-    # ONLY to a caller presenting the valid service key: the staging CD gate
-    # (cd-staging.yml verify-staging-backend) must independently confirm the
-    # Space targets the staging Supabase project and never production
-    # (integration gap closed 2026-12-30 after the audit fix removed the
-    # public field and the staging CD began failing 'missing project_ref').
+    # variable for the internal staging readiness gate below.
     _readyz_proj_ref: str | None = None
     try:
         from urllib.parse import urlparse
@@ -179,9 +209,6 @@ async def readyz(request: Request) -> Dict[str, object]:
             _readyz_proj_ref = extract_project_ref(parsed_db) or None
     except Exception:
         _readyz_proj_ref = None
-
-    if _readyz_proj_ref and _caller_holds_valid_service_key(request):
-        checks["project_ref"] = _readyz_proj_ref
 
     # Redis check
     try:

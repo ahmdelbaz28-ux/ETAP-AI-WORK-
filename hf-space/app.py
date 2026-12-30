@@ -1065,14 +1065,19 @@ async def healthz_head():
 
 @app.get("/readyz", tags=["Health"])
 @app.head("/readyz", tags=["Health"])
-async def readyz(request: Request):
+async def readyz():
     """Readiness probe — verifies DB connectivity, Redis (if configured/prod), and schema version."""
     from api.health import readyz as api_readyz
 
-    # Forward the request so api.health.readyz can authorize the service-key
-    # caller (project_ref exposure for the staging CD gate; public callers
-    # never see the topology field).
-    return await api_readyz(request)
+    return await api_readyz()
+
+
+@app.get("/readyz/target", tags=["Health"])
+async def readyz_target(request: Request):
+    """Authorized DB-target verification (staging CD gate) — api.health.readyz_target."""
+    from api.health import readyz_target as api_readyz_target
+
+    return await api_readyz_target(request)
 
 
 @app.get("/health", tags=["Health"])

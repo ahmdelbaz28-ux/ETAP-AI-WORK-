@@ -493,15 +493,23 @@ jobs:
             exit 1
           fi
 
-          echo "Probing Staging Backend Readiness at $STAGING_API/readyz (service-key authorized)..."
-          READY_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz") || {
+          echo "Probing Staging Backend Readiness at $STAGING_API/readyz (public payload)..."
+          READY_BODY=$(curl -sf "$STAGING_API/readyz") || {
             echo "::error::Staging Backend readyz probe failed."
             exit 1
           }
-          # The authorized body carries project_ref (topology) — redact it from
-          # the public Actions log; the checks below consume it programmatically.
-          echo "Readyz response: $(printf '%s' "$READY_BODY" | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d.get("checks",{}); c.pop("project_ref",None); d["checks"]=c; print(json.dumps(d))')"
+          echo "Readyz response: $READY_BODY"
 
+          # Authorized DB-target verification: /readyz/target returns project_ref
+          # ONLY to the service key (api/health.py::readyz_target). The ref is
+          # topology information — never print it to the public Actions log.
+          TARGET_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz/target") || {
+            echo "::error::Staging Backend /readyz/target probe failed (service key rejected?)."
+            exit 1
+          }
+          echo "Authorized DB-target probe OK (project_ref value withheld)"
+
+          export TARGET_BODY
           printf '%s' "$READY_BODY" | python3 -c '
           import json, sys
           try:
@@ -520,6 +528,15 @@ jobs:
               sys.exit(f"::error::Staging Backend readiness did not confirm PostgreSQL backend: {data}")
 
           ref = str(checks.get("project_ref") or data.get("project_ref") or "").lower()
+          if not ref:
+              # project_ref now comes from the service-key-authorized /readyz/target
+              # probe (TARGET_BODY) — never from the public payload.
+              import os as _os
+              try:
+                  target = json.loads(_os.environ.get("TARGET_BODY", ""))
+                  ref = str(target.get("project_ref") or "").lower()
+              except Exception:
+                  ref = ""
           if not ref:
               sys.exit("::error::Staging Backend readiness missing project_ref!")
           if ref == "kuqwgxzkscqqftcrcuqe":

@@ -1211,12 +1211,7 @@ async def test_readyz_returns_machine_readable_probe_shape():
     """Happy-path /readyz still returns the {'ready', 'checks'} contract."""
     import api.health as health
 
-    class _AnonRequest:
-        """No headers → the public (no service key) exposure path."""
-
-        headers: dict = {}
-
-    response = await health.readyz(_AnonRequest())
+    response = await health.readyz()
     payload = json.loads(response.body.decode("utf-8"))
 
     assert set(payload.keys()) >= {"ready", "checks"}
