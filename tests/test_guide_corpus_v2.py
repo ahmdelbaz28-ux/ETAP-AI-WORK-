@@ -463,9 +463,12 @@ def test_guide_corpus_is_never_committed():
     ignored = [
         line
         for line in (REPO / ".gitignore").read_text().splitlines()
-        if line.strip() == "etap_user_guide/index/"
+        if line.strip() in ("etap_user_guide/index/", "etap_user_guide/extract/")
     ]
-    assert ignored, "the proprietary corpus directory must stay git-ignored"
+    # index/ = manifest + chapter shards; extract/ = the builder's extraction
+    # cache (pages.json) — both carry the full proprietary guide text.
+    assert "etap_user_guide/index/" in ignored, "the proprietary corpus directory must stay git-ignored"
+    assert "etap_user_guide/extract/" in ignored, "the builder extraction cache must stay git-ignored"
 
 
 # ── 6. branch coverage for the builder / loader / fetch edge cases ────────────

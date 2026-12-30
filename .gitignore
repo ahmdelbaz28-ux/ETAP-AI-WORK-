@@ -533,6 +533,9 @@ etap_user_guide/chunks/*.json
 # ETAP User Guide text. It is NEVER committed: it ships only through the private
 # HF dataset fetched at Docker build time (etap_user_guide/fetch_corpus.py).
 etap_user_guide/index/
+# The builder's extraction cache (extract/pages.json etc.) also carries the full
+# proprietary text — never commit it either.
+etap_user_guide/extract/
 !etap_user_guide/README.md
 !etap_user_guide/extract_guide.py
 !etap_user_guide/etap_guide_rag.py
