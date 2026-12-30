@@ -361,6 +361,11 @@ jobs:
         env:
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
           SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
+          # Dec 26 rotation: repo-level key is CURRENT; the staging-environment
+          # secret is STALE (commit c38dbeefe). Keep the Space's key in sync with
+          # the CURRENT value on every deploy — a stale Space key fails the
+          # authorized /readyz/target probe AND the post-deploy smoke.
+          STAGING_ENG_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
         run: |
           set -euo pipefail
           pip install -q "huggingface_hub>=0.24,<3"
@@ -381,6 +386,14 @@ jobs:
           api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
           api.add_space_secret(repo_id=repo, key="SERVICE_KEY_TENANT_ID", value=tenant)
           print(f"[Space Config] SERVICE_KEY_TENANT_ID (P1-I shared-key tenant binding) set on {repo}")
+          key = os.environ.get("STAGING_ENG_KEY", "").strip()
+          if not key:
+              raise SystemExit(
+                  "::error::No staging engineering key secret is set — cannot keep the "
+                  "Space's ENGINEERING_SERVICE_API_KEY in sync (fail-closed)."
+              )
+          api.add_space_secret(repo_id=repo, key="ENGINEERING_SERVICE_API_KEY", value=key)
+          print(f"[Space Config] ENGINEERING_SERVICE_API_KEY synced to the CURRENT staging key (len={len(key)}, masked) on {repo}")
           PY
 
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)

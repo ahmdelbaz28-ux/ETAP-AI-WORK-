@@ -35,7 +35,10 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
           ENG_KEY_PROD: ${{ secrets.ENGINEERING_SERVICE_API_KEY }}
-          ENG_KEY_STAGING: ${{ secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}
+          # Dec 26 rotation: the staging-environment-scoped secret is STALE; the
+          # repo-level STAGING_ENG_KEY_REPO_LEVEL is CURRENT (commit c38dbeefe).
+          # Sync the CURRENT key — the same resolution the staging CD smoke uses.
+          ENG_KEY_STAGING: ${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}
           SERVICE_KEY_TENANT_ID: ${{ secrets.SERVICE_KEY_TENANT_ID }}
         run: |
           python - <<'PYEOF'
