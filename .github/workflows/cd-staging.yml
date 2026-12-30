@@ -465,6 +465,10 @@ jobs:
       - name: Verify Staging Backend Liveness and Readiness
         env:
           STAGING_API: "${{ vars.STAGING_BACKEND_URL }}"
+          # The service key unlocks the topology field (project_ref) in /readyz
+          # for THIS verification only — the public payload stays sanitized
+          # (api/health.py::_caller_holds_valid_service_key). Never print it.
+          STAGING_ENG_KEY: "${{ secrets.STAGING_ENG_KEY_REPO_LEVEL || secrets.STAGING_ENGINEERING_SERVICE_API_KEY }}"
         run: |
           set -euo pipefail
           echo "Probing Staging Backend Liveness at $STAGING_API/healthz..."
@@ -484,13 +488,28 @@ jobs:
             exit 1
           fi
 
-          echo "Probing Staging Backend Readiness at $STAGING_API/readyz..."
+          if [ -z "$STAGING_ENG_KEY" ]; then
+            echo "::error::STAGING_ENGINEERING_SERVICE_API_KEY is required to verify the staging DB target (project_ref). Aborting."
+            exit 1
+          fi
+
+          echo "Probing Staging Backend Readiness at $STAGING_API/readyz (public payload)..."
           READY_BODY=$(curl -sf "$STAGING_API/readyz") || {
             echo "::error::Staging Backend readyz probe failed."
             exit 1
           }
           echo "Readyz response: $READY_BODY"
 
+          # Authorized DB-target verification: /readyz/target returns project_ref
+          # ONLY to the service key (api/health.py::readyz_target). The ref is
+          # topology information — never print it to the public Actions log.
+          TARGET_BODY=$(curl -sf -H "X-API-Key: $STAGING_ENG_KEY" "$STAGING_API/readyz/target") || {
+            echo "::error::Staging Backend /readyz/target probe failed (service key rejected?)."
+            exit 1
+          }
+          echo "Authorized DB-target probe OK (project_ref value withheld)"
+
+          export TARGET_BODY
           printf '%s' "$READY_BODY" | python3 -c '
           import json, sys
           try:
@@ -509,6 +528,15 @@ jobs:
               sys.exit(f"::error::Staging Backend readiness did not confirm PostgreSQL backend: {data}")
 
           ref = str(checks.get("project_ref") or data.get("project_ref") or "").lower()
+          if not ref:
+              # project_ref now comes from the service-key-authorized /readyz/target
+              # probe (TARGET_BODY) — never from the public payload.
+              import os as _os
+              try:
+                  target = json.loads(_os.environ.get("TARGET_BODY", ""))
+                  ref = str(target.get("project_ref") or "").lower()
+              except Exception:
+                  ref = ""
           if not ref:
               sys.exit("::error::Staging Backend readiness missing project_ref!")
           if ref == "kuqwgxzkscqqftcrcuqe":

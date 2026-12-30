@@ -1072,6 +1072,14 @@ async def readyz():
     return await api_readyz()
 
 
+@app.get("/readyz/target", tags=["Health"])
+async def readyz_target(request: Request):
+    """Authorized DB-target verification (staging CD gate) — api.health.readyz_target."""
+    from api.health import readyz_target as api_readyz_target
+
+    return await api_readyz_target(request)
+
+
 @app.get("/health", tags=["Health"])
 @app.head("/health", tags=["Health"])
 @app.get("/api/health", tags=["Health"])

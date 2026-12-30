@@ -12,7 +12,7 @@ from typing import Dict, Optional
 
 logger = logging.getLogger("api.health")
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
@@ -106,6 +106,63 @@ def _deployment_topology_is_multi_replica() -> bool:
     """
     topo = os.getenv("DEPLOYMENT_TOPOLOGY", "").strip().lower()
     return topo in ("multi_replica", "cluster", "distributed")
+
+
+def _caller_holds_valid_service_key(request: Request) -> bool:
+    """True only when the request presents the shared engineering service key.
+
+    Mirrors security/abac.py's machine-credential comparison (constant-time,
+    ENGINEERING_SERVICE_API_KEY with HF_API_KEY fallback) so the authorized
+    CD gate — and only it — may read topology fields like ``project_ref``.
+    Fail-closed on any mismatch.
+    """
+    import hmac as _hmac
+
+    incoming = (request.headers.get("x-api-key") or "").strip()
+    if not incoming:
+        return False
+    expected = (os.environ.get("ENGINEERING_SERVICE_API_KEY", "") or os.environ.get("HF_API_KEY", "")).strip()
+    return bool(expected) and _hmac.compare_digest(incoming, expected)
+
+
+def _extract_db_project_ref() -> "str | None":
+    """The Supabase project ref of the canonical DATABASE_URL, or None.
+
+    Kept OUT of /readyz (audit 2026-12: the public probe must not leak
+    infrastructure topology) — consumed only by the authorized
+    ``/readyz/target`` endpoint below.
+    """
+    try:
+        from urllib.parse import urlparse
+
+        from api.database import get_raw_canonical_database_url
+        from api.staging_guard import extract_project_ref
+
+        db_url = get_raw_canonical_database_url(validate_staging=False)
+        if db_url and not db_url.startswith("sqlite"):
+            return extract_project_ref(urlparse(db_url)) or None
+    except Exception:
+        return None
+    return None
+
+
+@router.get(
+    "/readyz/target",
+    tags=["Health"],
+    responses={401: {"description": "A valid service key is required to read the deployment target."}},
+)
+async def readyz_target(request: Request) -> Dict[str, object]:
+    """Authorized DB-target verification for the staging CD gate (cd-staging.yml).
+
+    The staging deploy gate must INDEPENDENTLY confirm the Space targets the
+    staging Supabase project (and never production). /readyz no longer carries
+    ``project_ref`` publicly (audit 2026-12), so this dedicated endpoint
+    returns it — plus the db backend — ONLY to a caller presenting the valid
+    engineering service key. Fail-closed 401 for everyone else.
+    """
+    if not _caller_holds_valid_service_key(request):
+        raise HTTPException(status_code=401, detail="A valid service key is required to read the deployment target.")
+    return {"project_ref": _extract_db_project_ref()}
 
 
 @router.head("/readyz")

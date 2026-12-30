@@ -119,3 +119,62 @@ def test_readyz_production_unreachable_redis_fails_closed(monkeypatch):
     data = response.json()
     assert data["ready"] is False
     assert str(data["checks"]["redis"]).startswith("fail: ConnectionRefusedError")
+
+
+# ── project_ref exposure: /readyz never carries it; /readyz/target is service-key gated ──
+
+
+@pytest.fixture()
+def _staging_db_url(monkeypatch):
+    """A staging-shaped DATABASE_URL whose Supabase project ref is extractable."""
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://postgres:pw@db.guunodspzhcxpmdwwyjv.supabase.co:5432/postgres",
+    )
+    yield
+
+
+def test_readyz_hides_project_ref_from_public_callers(_staging_db_url, monkeypatch):
+    """Security fix (2026-12 audit): the public /readyz payload must not leak the
+    Supabase project ref — infrastructure topology that aids targeted attacks."""
+    monkeypatch.delenv("ENGINEERING_SERVICE_API_KEY", raising=False)
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz")
+    assert resp.status_code in (200, 503)
+    assert "project_ref" not in resp.json().get("checks", {})
+
+
+def test_readyz_target_returns_project_ref_to_authorized_service_key_caller(_staging_db_url, monkeypatch):
+    """The staging CD verify gate independently confirms the DB target via
+    /readyz/target (cd-staging.yml 'verify-staging-backend'; regression of the
+    2026-12-30 failure 'Staging Backend readiness missing project_ref')."""
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-service-key-material")
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz/target", headers={"X-API-Key": "test-service-key-material"})
+    assert resp.status_code == 200
+    assert resp.json().get("project_ref") == "guunodspzhcxpmdwwyjv"
+
+
+def test_readyz_target_refuses_public_and_wrong_key_callers(_staging_db_url, monkeypatch):
+    """No key or a wrong key must never unlock the topology endpoint (fail closed)."""
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-service-key-material")
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    assert client.get("/readyz/target").status_code == 401
+    assert client.get("/readyz/target", headers={"X-API-Key": "not-the-key"}).status_code == 401
+
+
+def test_readyz_target_reports_null_ref_when_db_url_unparseable(monkeypatch):
+    """Authorized caller, but the DB URL carries no extractable ref → honest
+    null (covers the extraction failure branch; the CD gate fails closed on it)."""
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///./local.db")
+    monkeypatch.setenv("ENGINEERING_SERVICE_API_KEY", "test-service-key-material")
+    monkeypatch.delenv("HF_API_KEY", raising=False)
+    resp = client.get("/readyz/target", headers={"X-API-Key": "test-service-key-material"})
+    assert resp.status_code == 200
+    assert resp.json().get("project_ref") is None
