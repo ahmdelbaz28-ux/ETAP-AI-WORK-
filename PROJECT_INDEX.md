@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-31T19:04:37.029239+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-31T20:40:09.092336+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1043 |
 | Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 496 |
-| Total | Tests | 6225 |
+| Test | Files | 497 |
+| Total | Tests | 6237 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEEE 242, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -4078,12 +4078,12 @@ Provides TOTP (Time-based One-Time P
 - **Class** `MFAOrchestrator` (line 825)
   - Methods: `is_mfa_required()`, `verify_totp()`, `verify_backup_code()`, `verify_webauthn()`, `mark_session_verified()`, `is_session_verified()`, `revoke_session()`, `get_status()`
 
-#### 📄 `security/prompt_shield.py` _12.1 KB_
+#### 📄 `security/prompt_shield.py` _16.6 KB_
 > security/prompt_shield.py — LLM Prompt Injection Sanitization Shield (Gate N1.2).
 
 Sanitizes user/plan inputs before they reach model prompts, detecti
 
-- **def** `sanitize_prompt_input()` (line 203)
+- **def** `sanitize_prompt_input()` (line 276)
 
 #### 📄 `security/rasp.py` _8.3 KB_
 > Runtime Application Self-Protection (RASP) for AhmedETAP Platform
@@ -6704,10 +6704,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-component | 334 |
-| api-route | 120 |
 | python-module | 41 |
+| ui-component | 334 |
 | ui-page | 63 |
+| api-route | 120 |
 | **TOTAL** | **558** |
 
 ---
@@ -7025,7 +7025,7 @@ Supports rea
 | `test_opencv_resilience.py` | 25 | 0 | **25** |
 | `test_opf_correctness.py` | 0 | 1 | **4** |
 | `test_opf_missing_costs_honest_422.py` | 3 | 0 | **3** |
-| `test_ops_vercel_inspect_workflow.py` | 5 | 0 | **5** |
+| `test_ops_vercel_inspect_workflow.py` | 12 | 0 | **12** |
 | `test_optimal_power_flow_acceptance.py` | 6 | 0 | **6** |
 | `test_optimization_agent_construct.py` | 6 | 0 | **6** |
 | `test_optimization_agent_m3.py` | 4 | 0 | **4** |
@@ -7061,6 +7061,7 @@ Supports rea
 | `test_prompt_registry.py` | 5 | 0 | **5** |
 | `test_prompt_registry_deep.py` | 4 | 0 | **4** |
 | `test_prompt_shield_arabic_bypasses.py` | 13 | 0 | **13** |
+| `test_prompt_shield_role_elevation_hardening.py` | 5 | 0 | **5** |
 | `test_provider_catalog_sync.py` | 12 | 0 | **12** |
 | `test_provider_custom_endpoint_security.py` | 6 | 0 | **6** |
 | `test_provider_models_current.py` | 9 | 0 | **9** |
