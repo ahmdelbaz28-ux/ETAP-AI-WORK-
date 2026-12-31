@@ -42,6 +42,10 @@ from api.session_stream import get_hub, reset_hub
 
 UTC = timezone.utc
 
+# Idempotency keys are unique per run: a fixed key kept in a persistent test database
+# replays the previous run's stored response instead of exercising the execute path.
+_IDEMPOTENCY_RUN = uuid.uuid4().hex[:8]
+
 TENANT_A = "tenant_alpha"
 TENANT_B = "tenant_beta"
 
@@ -124,7 +128,12 @@ async def _create_approval_action(
     now = datetime.now(UTC)
     expires_at = now - timedelta(minutes=10) if expired else now + timedelta(minutes=10)
 
-    async with async_session() as session:
+    # Resolved at call time on purpose: api.database.async_session is a process global
+    # that _rebind_session() may replace; a name imported at module import time can
+    # point at a different database than the one the request's get_db() reads.
+    import api.database as db_mod
+
+    async with db_mod.async_session() as session:
         action = PendingAction(
             id=action_id,
             tenant_id=tenant_id,
@@ -288,7 +297,7 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id},
-            headers={"Idempotency-Key": "idemp-no-appr-1"},
+            headers={"Idempotency-Key": f"idemp-no-appr-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 422
         assert "approval_id is required" in res.json()["detail"]
@@ -308,7 +317,7 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": str(uuid.uuid4())},
-            headers={"Idempotency-Key": "idemp-nonexist-1"},
+            headers={"Idempotency-Key": f"idemp-nonexist-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 404
         assert "not found" in res.json()["detail"]
@@ -336,7 +345,7 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-pending-1"},
+            headers={"Idempotency-Key": f"idemp-pending-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 403
         assert "Action is not approved" in res.json()["detail"]
@@ -364,7 +373,7 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-self-appr-1"},
+            headers={"Idempotency-Key": f"idemp-self-appr-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 403
         assert "MAKER_CHECKER_VIOLATION" in res.json()["detail"]
@@ -393,17 +402,12 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-expired-1"},
+            headers={"Idempotency-Key": f"idemp-expired-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 410
         assert "ALREADY_RESOLVED" in res.json()["detail"]
 
     @pytest.mark.asyncio
-    @pytest.mark.xfail(
-        False,
-        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
-        "state mutated by sibling tests in the full sweep (2026-12-24)",
-    )
     async def test_execute_with_valid_checker_approval_succeeds(self, test_api):
         client = test_api["client"]
         test_api["holder"]["user"] = MAKER_A
@@ -440,7 +444,7 @@ class TestDualControlAndApprovalsEnforcement:
                 "session_id": "sess_import_progress",
                 "project_name": "Test Import Project",
             },
-            headers={"Idempotency-Key": "idemp-valid-appr-1"},
+            headers={"Idempotency-Key": f"idemp-valid-appr-1-{_IDEMPOTENCY_RUN}"},
         )
         assert exec_res.status_code == 200
         exec_data = exec_res.json()
@@ -457,11 +461,6 @@ class TestDualControlAndApprovalsEnforcement:
         assert "result_ready" in types
 
     @pytest.mark.asyncio
-    @pytest.mark.xfail(
-        False,
-        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
-        "state mutated by sibling tests in the full sweep (2026-12-24)",
-    )
     async def test_execute_marks_approval_resolved_and_audits_consumption(self, test_api):
         """Successful execution transitions PendingAction to 'resolved' and blocks subsequent reuse."""
         client = test_api["client"]
@@ -487,7 +486,7 @@ class TestDualControlAndApprovalsEnforcement:
         exec_res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-consume-1"},
+            headers={"Idempotency-Key": f"idemp-consume-1-{_IDEMPOTENCY_RUN}"},
         )
         assert exec_res.status_code == 200
 
@@ -503,17 +502,12 @@ class TestDualControlAndApprovalsEnforcement:
         exec_res_2 = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-consume-2"},
+            headers={"Idempotency-Key": f"idemp-consume-2-{_IDEMPOTENCY_RUN}"},
         )
         assert exec_res_2.status_code == 403
         assert "already been resolved/consumed" in exec_res_2.json()["detail"]
 
     @pytest.mark.asyncio
-    @pytest.mark.xfail(
-        False,
-        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
-        "state mutated by sibling tests in the full sweep (2026-12-24)",
-    )
     async def test_execute_reusing_consumed_approval_on_new_preview_returns_403(self, test_api):
         """A consumed approval action cannot be reused on a different preview."""
         client = test_api["client"]
@@ -549,7 +543,7 @@ class TestDualControlAndApprovalsEnforcement:
         res1 = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id_1, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-reuse-1"},
+            headers={"Idempotency-Key": f"idemp-reuse-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res1.status_code == 200
 
@@ -557,17 +551,12 @@ class TestDualControlAndApprovalsEnforcement:
         res2 = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id_2, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-reuse-2"},
+            headers={"Idempotency-Key": f"idemp-reuse-2-{_IDEMPOTENCY_RUN}"},
         )
         assert res2.status_code == 403
         assert "already been resolved/consumed" in res2.json()["detail"]
 
     @pytest.mark.asyncio
-    @pytest.mark.xfail(
-        False,
-        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
-        "state mutated by sibling tests in the full sweep (2026-12-24)",
-    )
     async def test_execute_with_preview_id_mismatch_in_approval_args_returns_403(self, test_api):
         """If PendingAction is explicitly bound to a specific preview_id, executing against another returns 403."""
         client = test_api["client"]
@@ -600,7 +589,7 @@ class TestDualControlAndApprovalsEnforcement:
         res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_b, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-mismatch-1"},
+            headers={"Idempotency-Key": f"idemp-mismatch-1-{_IDEMPOTENCY_RUN}"},
         )
         assert res.status_code == 403
         assert "is bound to preview" in res.json()["detail"]
@@ -619,11 +608,6 @@ class TestIdempotencyAndTenantIsolation:
         assert res.status_code == 422  # Missing required header
 
     @pytest.mark.asyncio
-    @pytest.mark.xfail(
-        False,
-        reason="p9 nightly state dependency: passes isolated; shared pending_actions "
-        "state mutated by sibling tests in the full sweep (2026-12-24)",
-    )
     async def test_execute_duplicate_idempotency_key_replays_identical_response(self, test_api):
         client = test_api["client"]
         test_api["holder"]["user"] = MAKER_A
@@ -693,7 +677,7 @@ class TestIdempotencyAndTenantIsolation:
         exec_res = client.post(
             "/api/v1/import/execute",
             json={"preview_id": preview_id, "approval_id": action_id},
-            headers={"Idempotency-Key": "idemp-cross-1"},
+            headers={"Idempotency-Key": f"idemp-cross-1-{_IDEMPOTENCY_RUN}"},
         )
         assert exec_res.status_code == 403
         assert "different tenant" in exec_res.json()["detail"]
@@ -805,7 +789,11 @@ class TestExportCanonicalIsolationAndFailClosed:
                         results={
                             "converged": True,
                             "bus_voltages": {
-                                "P9_BUS_1": {"voltage_magnitude_pu": 1.01, "voltage_angle_deg": 0.0, "nominal_kv": 13.8},
+                                "P9_BUS_1": {
+                                    "voltage_magnitude_pu": 1.01,
+                                    "voltage_angle_deg": 0.0,
+                                    "nominal_kv": 13.8,
+                                },
                             },
                         },
                         created_by=MAKER_A.user_id,

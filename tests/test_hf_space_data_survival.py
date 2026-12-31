@@ -41,6 +41,33 @@ def _load_hf_app():
     return mod.app
 
 
+@pytest.fixture(autouse=True)
+def _restore_database_binding():
+    """Isolate the process-global engine / session-factory binding.
+
+    ``_rebind_session()`` replaces ``api.database.engine`` and ``api.database.async_session``
+    for the WHOLE worker process, and ``close_db()`` disposes whatever is bound. Before
+    this fixture nothing restored them, so every test that ran later on the same worker
+    read an empty temporary database through ``get_db()`` while helpers that had imported
+    ``async_session`` by name kept writing to the real one. Reproduced 2026-12-31:
+    running this file before tests/test_p9_data_import_export.py turns its import-executes
+    into "Approval action … not found" 404s — the nightly failure behind its five xfail
+    markers (nightly run 51540793938).
+    """
+    import api.database as db_mod
+
+    original = (
+        db_mod.engine,
+        db_mod.async_session,
+        getattr(db_mod, "_FELL_BACK_TO_SQLITE", None),
+    )
+    yield
+    db_mod.engine = original[0]
+    db_mod.async_session = original[1]
+    if hasattr(db_mod, "_FELL_BACK_TO_SQLITE"):
+        db_mod._FELL_BACK_TO_SQLITE = original[2]
+
+
 @pytest.mark.asyncio
 async def test_hf_space_data_survival_across_restarts(tmp_path, monkeypatch):
     """
