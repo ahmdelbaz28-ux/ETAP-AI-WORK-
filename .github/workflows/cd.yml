@@ -371,7 +371,9 @@ jobs:
                   api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
                   print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
               except Exception as second_err:
-                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
+                  # Fail closed: a deploy must never run with a stale signup role.
+                  print(f"::error::Could not set ETAP_PUBLIC_SIGNUP_ROLE={role} on {repo}: {second_err or first_err}")
+                  raise SystemExit(1)
           PY
 
       - name: Push staged set to HF Space (single atomic commit)

@@ -422,7 +422,9 @@ jobs:
                   api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
                   print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
               except Exception as second_err:
-                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
+                  # Fail closed: a deploy must never run with a stale signup role.
+                  print(f"::error::Could not set ETAP_PUBLIC_SIGNUP_ROLE={role} on {repo}: {second_err or first_err}")
+                  raise SystemExit(1)
           PY
 
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
@@ -897,5 +899,17 @@ jobs:
           else
             echo "::warning::SSE stream verification skipped - owner-provisioned test account (STAGING_TEST_EMAIL/STAGING_TEST_PASSWORD) is not configured in the 'staging' environment. All platform-health checks were genuinely verified."
           fi
+
+          # 6c. Onboarding contract proven live on staging with the SAME script the production
+          # gate runs: a fresh public signup MUST be a viewer (ETAP_PUBLIC_SIGNUP_ROLE=viewer).
+          # The UI parity check targets the staging UI (the script's default is the
+          # production UI); the engineering key is the staging key this job already
+          # holds (STAGING_ENGINEERING_SERVICE_API_KEY).
+          echo "6c. Verifying the signup role contract on staging (post_deploy_smoke.py)..."
+          SMOKE_BASE_URL="$STAGING_ORIGIN" \
+          SMOKE_UI_URL="$STAGING_UI" \
+          SMOKE_EXPECTED_SIGNUP_ROLE=viewer \
+          ENGINEERING_SERVICE_API_KEY="$STAGING_ENGINEERING_SERVICE_API_KEY" \
+          python3 scripts/post_deploy_smoke.py
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="

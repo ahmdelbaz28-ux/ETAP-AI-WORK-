@@ -70,7 +70,9 @@ def test_production_smoke_asserts_the_configured_signup_role():
 # ── the smoke script itself ───────────────────────────────────────────────────
 
 
-def _load_smoke(monkeypatch, *, me_role: str, write_status: int, expected: str | None):
+def _load_smoke(
+    monkeypatch: pytest.MonkeyPatch, *, me_role: str, write_status: int, expected: str | None
+):
     spec = importlib.util.spec_from_file_location("post_deploy_smoke_under_test", SMOKE)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -81,7 +83,13 @@ def _load_smoke(monkeypatch, *, me_role: str, write_status: int, expected: str |
     else:
         monkeypatch.setenv("SMOKE_EXPECTED_SIGNUP_ROLE", expected)
 
-    def fake_request(url, method="GET", headers=None, data=None, timeout=20):
+    def fake_request(
+        url: str,
+        method: str = "GET",
+        headers: dict | None = None,
+        data: dict | None = None,
+        timeout: int = 20,
+    ):
         if url == f"{BASE}/healthz":
             return 200, {"status": "ok", "database": "ok", "redis": "ok"}, {}
         if url == f"{BASE}/version":
@@ -128,3 +136,29 @@ def test_smoke_without_expected_role_keeps_the_per_role_contract(monkeypatch):
     assert not _load_smoke(monkeypatch, me_role="engineer", write_status=403, expected=None)[0]
     assert _load_smoke(monkeypatch, me_role="viewer", write_status=403, expected=None)[0]
     assert not _load_smoke(monkeypatch, me_role="viewer", write_status=201, expected=None)[0]
+
+
+@pytest.mark.parametrize("path", [PROD, STAGING], ids=["cd", "cd-staging"])
+def test_a_failed_role_variable_set_fails_the_deploy(path: Path):
+    """Fail closed: a deploy must never continue with a stale signup role."""
+    text = path.read_text(encoding="utf-8")
+    assert "::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE" not in text
+    assert "::error::Could not set ETAP_PUBLIC_SIGNUP_ROLE" in text
+
+
+def test_staging_proves_the_signup_role_live_with_the_production_smoke():
+    doc = _doc(STAGING)
+    smoke_steps = [
+        step
+        for job in doc["jobs"].values()
+        for step in job.get("steps", [])
+        if "post_deploy_smoke.py" in str(step.get("run", ""))
+    ]
+    assert smoke_steps, "staging must run the post-deploy smoke"
+    run = smoke_steps[0]["run"]
+    assert "SMOKE_EXPECTED_SIGNUP_ROLE=viewer" in run
+    assert 'SMOKE_BASE_URL="$STAGING_ORIGIN"' in run
+    # The script defaults SMOKE_UI_URL to the PRODUCTION UI — staging must pin its own.
+    assert 'SMOKE_UI_URL="$STAGING_UI"' in run
+    assert 'ENGINEERING_SERVICE_API_KEY="$STAGING_ENGINEERING_SERVICE_API_KEY"' in run
+    assert "STAGING_ENG_KEY" not in run  # no such variable exists in this job
