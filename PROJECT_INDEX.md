@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-31T19:03:02.019545+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-31T19:04:37.029239+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -11,14 +11,14 @@
 |:---|---:|
 | Python | Packages | 41 |
 | Python | Files | 443 |
-| Python | Classes | 1042 |
-| Python | Functions | 1118 |
+| Python | Classes | 1043 |
+| Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 495 |
-| Total | Tests | 6191 |
+| Test | Files | 496 |
+| Total | Tests | 6225 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 595 |
+| Environment | Variables | 596 |
 | Scripts | | 231 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -122,7 +122,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **595** variables
+Total: **596** variables
 
 ### General
 
@@ -426,6 +426,7 @@ Total: **595** variables
 - `NEO4J_URI`
 - `NEO4J_USER`
 - `NEO4J_USERNAME`
+- `NORMATIVE_REFERENCE_VALUES_FILE`
 - `NOTION_API_KEY`
 - `NOTION_DATABASE_ID`
 - `NOTION_ENABLED`
@@ -1584,25 +1585,28 @@ provider?, model
 - **async def** `get_current_workflow_run()` (line 2143)
 - **async def** `chat_stream_endpoint()` (line 2177)
 
-#### 📄 `api/chat_trust.py` _60.0 KB_
+#### 📄 `api/chat_trust.py` _77.8 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 
 * **Numbers are
 
-- **Class** `HeldSegment` (line 578)
-- **Class** `NumberSource` (line 589)
-- **Class** `NumericHoldbackFilter` (line 600)
+- **Class** `HeldSegment` (line 795)
+- **Class** `NumberSource` (line 806)
+- **Class** `NumericHoldbackFilter` (line 817)
   - Methods: `feed()`, `flush()`
-- **def** `chat_system_prompt()` (line 70)
-- **def** `prompt_provenance()` (line 76)
-- **def** `tool_result_envelope()` (line 131)
-- **def** `mask_all_numbers()` (line 806)
-- **def** `verify_numbers()` (line 1145)
-- **def** `apply_release()` (line 1198)
-- **def** `summarize_verification()` (line 1215)
-- **async def** `execute_chat_tool()` (line 1239)
+- **Class** `_ReferenceCacheEntry` (line 1281)
+- **def** `chat_system_prompt()` (line 73)
+- **def** `prompt_provenance()` (line 79)
+- **def** `tool_result_envelope()` (line 134)
+- **def** `mask_all_numbers()` (line 1051)
+- **def** `load_reference_values()` (line 1296)
+- **def** `reference_entry_meta()` (line 1371)
+- **def** `verify_numbers()` (line 1595)
+- **def** `apply_release()` (line 1661)
+- **def** `summarize_verification()` (line 1678)
+- **async def** `execute_chat_tool()` (line 1702)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -6700,10 +6704,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
 | ui-component | 334 |
-| python-module | 41 |
 | api-route | 120 |
+| python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **558** |
 
 ---
@@ -6715,7 +6719,7 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6726,7 +6730,7 @@ Supports rea
 | `engine` | `agents`, `api`, `coordination`, `core`, `core_model`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `network_solver`, `relays`, `visualization` | `agents`, `api`, `coordination`, `core`, `digital_twin`, `etap_integration`, `integrations`, `load_flow`, `services`, `utils` |
 | `etap_integration` | `api`, `core`, `core_model`, `engine`, `security` | `agents`, `api`, `copilot`, `core`, `engine`, `integrations`, `services`, `worker` |
 | `etap_user_guide` | — | `agents` |
-| `fault_analysis` | — | `agents`, `core`, `digital_twin`, `engine`, `services` |
+| `fault_analysis` | — | `agents`, `api`, `core`, `digital_twin`, `engine`, `services` |
 | `gis_integration` | `api` | `api`, `digital_twin`, `gis_validation`, `gis_validation_electrical`, `gis_validation_real` |
 | `gis_model` | — | `digital_twin` |
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
@@ -6862,6 +6866,7 @@ Supports rea
 | `test_chat_trust_boundary.py` | 38 | 0 | **38** |
 | `test_chat_trust_bypasses.py` | 11 | 0 | **11** |
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
+| `test_chat_trust_round2.py` | 33 | 0 | **33** |
 | `test_chat_trust_units.py` | 20 | 0 | **20** |
 | `test_ci_check_evaluator.py` | 15 | 0 | **15** |
 | `test_claims_audit_execution_based.py` | 19 | 0 | **19** |
@@ -7216,7 +7221,7 @@ Supports rea
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
 | `test_optimal_power_flow.py` | 1 | 0 | **1** |
-| `test_ai_layer_evals.py` | 11 | 0 | **11** |
+| `test_ai_layer_evals.py` | 12 | 0 | **12** |
 | `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
 | `test_retry_behavior.py` | 11 | 0 | **11** |
 | `test_skill_loading.py` | 7 | 0 | **7** |
