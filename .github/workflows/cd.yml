@@ -341,6 +341,39 @@ jobs:
           print(f"[Space Config] SERVICE_KEY_TENANT_ID (P1-I shared-key tenant binding) set on {repo}")
           PY
 
+      # Owner decision 2026-12-31: public registration grants the read-only
+      # "viewer" role (the api/auth.py fail-closed default). Upgrading a user to
+      # engineer is an administrator action, never a sign-up side effect.
+      # The variable is set BEFORE the push on purpose: the rebuild triggered by
+      # the push reads the Space variables present when it starts, so a value
+      # set after the push might never reach the new container. The smoke gate
+      # then proves the decision live (SMOKE_EXPECTED_SIGNUP_ROLE).
+      - name: Set public-signup role Space variable (first-user onboarding config)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          role = os.environ.get("ETAP_PUBLIC_SIGNUP_ROLE", "viewer")
+          if role not in ("viewer", "engineer"):
+              raise SystemExit(f"ETAP_PUBLIC_SIGNUP_ROLE={role!r} is not an allowed value (viewer|engineer)")
+          repo = "ahmdelbaz28/AhmedETAP-Platform"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          try:
+              api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+              print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} set on {repo}")
+          except Exception as first_err:
+              try:
+                  api.delete_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE")
+                  api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+                  print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
+              except Exception as second_err:
+                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
+          PY
+
       - name: Push staged set to HF Space (single atomic commit)
         id: push
         run: |
@@ -370,30 +403,6 @@ jobs:
           echo "hf_sha=$HF_COMMIT" >> "$GITHUB_OUTPUT"
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-
-      - name: Set public-signup role Space variable (first-user onboarding config)
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          set -euo pipefail
-          pip install -q "huggingface_hub>=0.24,<3"
-          python3 - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          role = os.environ.get("ETAP_PUBLIC_SIGNUP_ROLE", "engineer")
-          repo = "ahmdelbaz28/AhmedETAP-Platform"
-          api = HfApi(token=os.environ["HF_TOKEN"])
-          try:
-              api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
-              print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} set on {repo}")
-          except Exception as first_err:
-              try:
-                  api.delete_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE")
-                  api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
-                  print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
-              except Exception as second_err:
-                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
-          PY
 
   deploy-vercel:
     needs: [guard, validate-secrets, build-ui]
@@ -550,6 +559,8 @@ jobs:
         env:
           SMOKE_BASE_URL: "https://ahmdelbaz28-ahmedetap-platform.hf.space"
           SMOKE_UI_URL: "https://etap-ai-work.vercel.app"
+          # Prove the onboarding decision live: a fresh public signup MUST be a viewer.
+          SMOKE_EXPECTED_SIGNUP_ROLE: viewer
           ENGINEERING_SERVICE_API_KEY: ${{ secrets.ENGINEERING_SERVICE_API_KEY }}
           HF_API_KEY: ${{ secrets.HF_API_KEY }}
         run: |
