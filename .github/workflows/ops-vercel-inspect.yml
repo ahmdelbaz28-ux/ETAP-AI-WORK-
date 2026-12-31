@@ -51,25 +51,56 @@ jobs:
           import urllib.parse
           import urllib.request
 
-          token = (os.environ.get("VERCEL_TOKEN") or "").strip()
-          if not token:
-              raise SystemExit("VERCEL_TOKEN is not set — cannot inspect.")
-          ref = (os.environ.get("DEPLOYMENT_REF") or "").strip()
-          try:
-              tail = int(os.environ.get("TAIL_LINES") or "80")
-          except ValueError:
-              tail = 80
-          tail = max(10, min(tail, 400))
-
+          API = "https://api.vercel.com"
           # Input validation: a deployment id or a vercel.app URL, nothing else.
           ALLOWED_REF = re.compile(r"^(dpl_[A-Za-z0-9]+|https://[a-z0-9.-]+\.vercel\.app/?)$")
-          if not ALLOWED_REF.match(ref):
-              raise SystemExit("deployment_ref must be a dpl_ id or a https://<name>.vercel.app URL")
+          # The functions below are unit-tested by extracting this block from the
+          # workflow (tests/test_ops_vercel_inspect_workflow.py) — keep it stdlib-only.
+          #
+          # Redaction, applied to EVERY value before it reaches the run log:
+          #  * an Authorization value: the rest of the line is credential material
+          #    ("Authorization: Bearer xyz" must not leave the bearer token visible);
+          #  * key/token/secret/password assignments: the whole value (quoted or bare);
+          #  * a bearer token with its scheme;
+          #  * credentials embedded in a URL (https://user:pass@host) or a query
+          #    string (?token=…, &x-amz-signature=…);
+          #  * 40+ character token-like runs.
+          AUTHORIZATION = re.compile(r"(?i)(authorization\w*[\"']?\s*[:=]\s*).*$")
+          SECRETISH = re.compile(
+              r"(?i)((?:key|token|secret|password|passwd)\w*[\"']?\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;]+)"
+          )
+          BEARER = re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/=\-]+")
+          URL_USERINFO = re.compile(r"(?i)(https?://)[^/\s:@]+:[^/\s@]+@")
+          URL_QUERY_SECRET = re.compile(r"(?i)([?&](?:\w*(?:key|token|secret|password|sig|signature|credential)\w*)=)[^&\s]+")
+          LONG_RUN = re.compile(r"\b[A-Za-z0-9_\-]{40,}\b")
 
-          API = "https://api.vercel.com"
+
+          def redact(text):
+              """Mask credential material before a line reaches the run log."""
+              text = AUTHORIZATION.sub(r"\1<redacted>", text)
+              text = URL_USERINFO.sub(r"\1<redacted>@", text)
+              text = URL_QUERY_SECRET.sub(r"\1<redacted>", text)
+              text = SECRETISH.sub(r"\1<redacted>", text)
+              text = BEARER.sub(r"\1<redacted>", text)
+              return LONG_RUN.sub("<redacted-long>", text)
 
 
-          def api(path):
+          def validate_ref(ref):
+              if not ALLOWED_REF.match(ref):
+                  raise SystemExit("deployment_ref must be a dpl_ id or a https://<name>.vercel.app URL")
+              return ref
+
+
+          def clamp_tail(raw, default=80):
+              try:
+                  tail = int(raw or default)
+              except (TypeError, ValueError):
+                  tail = default
+              return max(10, min(tail, 400))
+
+
+          def api(path, token):
+              """GET one Vercel REST path — the only network call this tool makes."""
               req = urllib.request.Request(
                   API + path,
                   headers={
@@ -77,20 +108,10 @@ jobs:
                       "Accept": "application/json",
                       "User-Agent": "etap-ops-vercel-inspect",
                   },
+                  method="GET",
               )
               with urllib.request.urlopen(req, timeout=60) as resp:
                   return json.loads(resp.read().decode("utf-8"))
-
-
-          SECRETISH = re.compile(
-              r"(?i)((?:key|token|secret|password|passwd|authorization)\w*\s*[:=]\s*)\S+"
-          )
-          LONG_RUN = re.compile(r"\b[A-Za-z0-9_\-]{40,}\b")
-
-
-          def redact(text):
-              text = SECRETISH.sub(r"\1<redacted>", text)
-              return LONG_RUN.sub("<redacted-long>", text)
 
 
           def show(label, value):
@@ -101,74 +122,87 @@ jobs:
               return str(value or "")[:12] or None
 
 
-          # 1) The deployment itself ---------------------------------------------------
-          d = api("/v13/deployments/" + urllib.parse.quote(ref, safe=""))
-          print("== deployment ==")
-          for key in (
-              "id",
-              "name",
-              "readyState",
-              "readySubState",
-              "errorCode",
-              "errorMessage",
-              "errorStep",
-              "target",
-              "created",
-              "aliasError",
-          ):
-              show(key, d.get(key))
-          source = d.get("gitSource") or {}
-          show("gitSource", {k: source.get(k) for k in ("type", "ref", "org", "repo", "repoId")})
-          show("gitSource.sha", short_sha(source.get("sha")))
-          meta = d.get("meta") or {}
-          show("meta keys", sorted(meta.keys()))
-          for key in ("githubCommitRef", "githubCommitAuthorLogin", "githubCommitMessage", "cloneSource"):
-              if key in meta:
-                  show("meta." + key, meta.get(key))
-          show("meta.githubCommitSha", short_sha(meta.get("githubCommitSha")))
-          for build in d.get("builds") or []:
-              show(
-                  "build",
-                  {k: build.get(k) for k in ("readyState", "errorCode", "errorMessage", "errorStep")},
-              )
+          DEPLOYMENT_FIELDS = (
+              "id", "name", "readyState", "readySubState", "errorCode", "errorMessage",
+              "errorStep", "target", "created", "aliasError",
+          )
+          GIT_SOURCE_FIELDS = ("type", "ref", "org", "repo", "repoId")
+          META_FIELDS = ("githubCommitRef", "githubCommitAuthorLogin", "githubCommitMessage", "cloneSource")
+          BUILD_FIELDS = ("readyState", "errorCode", "errorMessage", "errorStep")
+          # The project's `env` map is never printed: build settings come from this allow-list.
+          PROJECT_FIELDS = (
+              "name", "rootDirectory", "nodeVersion", "framework", "installCommand",
+              "buildCommand", "outputDirectory", "devCommand", "commandForIgnoringBuildStep",
+              "serverlessFunctionRegion",
+          )
 
-          # 2) Selected project build settings (the `env` map is never printed) -------
-          project_id = d.get("projectId")
-          if project_id:
-              p = api("/v9/projects/" + urllib.parse.quote(project_id, safe=""))
+
+          def report_deployment(d):
+              print("== deployment ==")
+              for key in DEPLOYMENT_FIELDS:
+                  show(key, d.get(key))
+              source = d.get("gitSource") or {}
+              show("gitSource", {k: source.get(k) for k in GIT_SOURCE_FIELDS})
+              show("gitSource.sha", short_sha(source.get("sha")))
+              meta = d.get("meta") or {}
+              show("meta keys", sorted(meta.keys()))
+              for key in META_FIELDS:
+                  if key in meta:
+                      show("meta." + key, meta.get(key))
+              show("meta.githubCommitSha", short_sha(meta.get("githubCommitSha")))
+              for build in d.get("builds") or []:
+                  show("build", {k: build.get(k) for k in BUILD_FIELDS})
+
+
+          def report_project(p):
               print("== project build settings (allow-list; env never printed) ==")
-              for key in (
-                  "name",
-                  "rootDirectory",
-                  "nodeVersion",
-                  "framework",
-                  "installCommand",
-                  "buildCommand",
-                  "outputDirectory",
-                  "devCommand",
-                  "commandForIgnoringBuildStep",
-                  "serverlessFunctionRegion",
-              ):
+              for key in PROJECT_FIELDS:
                   show(key, p.get(key))
 
-          # 3) Build-log tail --------------------------------------------------------------
-          print(f"== build log tail ({tail} lines, redacted) ==")
-          events = []
-          try:
-              events = api("/v3/deployments/" + urllib.parse.quote(d["id"], safe="") + "/events?builds=1")
-          except urllib.error.HTTPError as exc:
-              print(f"events endpoint returned HTTP {exc.code}")
-          except ValueError:
-              print("events endpoint returned a non-JSON body")
-          lines = []
-          for event in events if isinstance(events, list) else []:
-              kind = event.get("type")
-              payload = event.get("payload") or {}
-              text = payload.get("text") or payload.get("message")
-              if isinstance(text, str) and text.strip():
-                  lines.append(f"[{kind}] {text.rstrip()}")
-              elif kind == "exit":
-                  lines.append(f"[exit] exitCode={payload.get('exitCode')}")
-          for line in lines[-tail:]:
-              print(redact(line)[:600])
+
+          def log_lines(events, tail):
+              """The last ``tail`` text/exit events of the build, redacted."""
+              lines = []
+              for event in events if isinstance(events, list) else []:
+                  kind = event.get("type")
+                  payload = event.get("payload") or {}
+                  text = payload.get("text") or payload.get("message")
+                  if isinstance(text, str) and text.strip():
+                      lines.append(f"[{kind}] {text.rstrip()}")
+                  elif kind == "exit":
+                      lines.append(f"[exit] exitCode={payload.get('exitCode')}")
+              return [redact(line)[:600] for line in lines[-tail:]]
+
+
+          def main():
+              token = (os.environ.get("VERCEL_TOKEN") or "").strip()
+              if not token:
+                  raise SystemExit("VERCEL_TOKEN is not set — cannot inspect.")
+              ref = validate_ref((os.environ.get("DEPLOYMENT_REF") or "").strip())
+              tail = clamp_tail(os.environ.get("TAIL_LINES"))
+
+              # 1) the deployment itself
+              d = api("/v13/deployments/" + urllib.parse.quote(ref, safe=""), token)
+              report_deployment(d)
+
+              # 2) selected project build settings (the `env` map is never requested)
+              project_id = d.get("projectId")
+              if project_id:
+                  report_project(api("/v9/projects/" + urllib.parse.quote(project_id, safe=""), token))
+
+              # 3) build-log tail
+              print(f"== build log tail ({tail} lines, redacted) ==")
+              try:
+                  events = api("/v3/deployments/" + urllib.parse.quote(d["id"], safe="") + "/events?builds=1", token)
+              except urllib.error.HTTPError as exc:
+                  print(f"events endpoint returned HTTP {exc.code}")
+              except ValueError:
+                  print("events endpoint returned a non-JSON body")
+              else:
+                  for line in log_lines(events, tail):
+                      print(line)
+
+
+          if __name__ == "__main__":
+              main()
           PYEOF

@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -27,11 +28,11 @@ from starlette.testclient import TestClient
 
 import api.approvals as approvals_mod
 import api.data_import as data_import_mod
+import api.database as db_mod
 import api.export as export_mod
 import api.feature_flags as feature_flags_mod
 import api.results_store as results_store_mod
 from api.approvals import PendingAction
-from api.database import async_session
 from api.dependencies import (
     CurrentUser,
     get_api_key,
@@ -82,8 +83,19 @@ ADMIN_A = CurrentUser(
 )
 
 
+def _session():
+    """A session on the database that is bound NOW.
+
+    ``api.database.async_session`` is a process global that ``_rebind_session()``
+    may replace (tests/test_hf_space_data_survival.py); a name imported at module
+    import time can point at a different database than the one the request's
+    ``get_db()`` reads, so every helper resolves the factory at call time.
+    """
+    return db_mod.async_session()
+
+
 @pytest.fixture
-def result_store_dir(tmp_path, monkeypatch):
+def result_store_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Isolate physical files in a per-test temp dir."""
     target = tmp_path / "results"
     monkeypatch.setenv("RESULT_STORE_DIR", str(target))
@@ -91,7 +103,7 @@ def result_store_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def test_api(result_store_dir):
+def test_api(result_store_dir: Path) -> dict:
     """Minimal FastAPI app with only the import, export, approvals, feature flags, and results routers."""
     app = FastAPI()
     app.include_router(data_import_mod.router)
@@ -102,7 +114,7 @@ def test_api(result_store_dir):
 
     holder = {"user": MAKER_A}
 
-    def _get_current():
+    def _get_current() -> CurrentUser:
         return holder["user"]
 
     app.dependency_overrides[get_current_user_from_header] = _get_current
@@ -128,12 +140,7 @@ async def _create_approval_action(
     now = datetime.now(UTC)
     expires_at = now - timedelta(minutes=10) if expired else now + timedelta(minutes=10)
 
-    # Resolved at call time on purpose: api.database.async_session is a process global
-    # that _rebind_session() may replace; a name imported at module import time can
-    # point at a different database than the one the request's get_db() reads.
-    import api.database as db_mod
-
-    async with db_mod.async_session() as session:
+    async with _session() as session:
         action = PendingAction(
             id=action_id,
             tenant_id=tenant_id,
@@ -491,7 +498,7 @@ class TestDualControlAndApprovalsEnforcement:
         assert exec_res.status_code == 200
 
         # Verify PendingAction in DB is now resolved
-        async with async_session() as session:
+        async with _session() as session:
             stmt = select(PendingAction).where(PendingAction.id == action_id)
             res = await session.execute(stmt)
             action = res.scalar_one()
@@ -750,7 +757,6 @@ class TestExportCanonicalIsolationAndFailClosed:
         from sqlalchemy import delete
 
         import api.export as export_mod
-        from api.database import async_session
         from api.projects import Project, StudyResult, StudyStatus
 
         monkeypatch.setattr(export_mod, "is_feature_enabled", lambda key, *args, **kwargs: True)
@@ -758,7 +764,7 @@ class TestExportCanonicalIsolationAndFailClosed:
         proj_id = f"proj_p9_{uuid.uuid4().hex[:8]}"
         study_id = str(uuid.uuid4())
 
-        async with async_session() as db:
+        async with _session() as db:
             db.add(
                 Project(
                     id=proj_id,
@@ -777,7 +783,7 @@ class TestExportCanonicalIsolationAndFailClosed:
             assert "NO_STUDY_RESULTS" in r_empty.text
 
             # 2. Seed completed study for Tenant A
-            async with async_session() as db:
+            async with _session() as db:
                 db.add(
                     StudyResult(
                         id=study_id,
@@ -816,7 +822,7 @@ class TestExportCanonicalIsolationAndFailClosed:
             assert "P9 Canonical Plant" in extracted
             assert "P9_BUS_1" in extracted
         finally:
-            async with async_session() as db:
+            async with _session() as db:
                 await db.execute(delete(StudyResult).where(StudyResult.project_id == proj_id))
                 await db.execute(delete(Project).where(Project.id == proj_id))
                 await db.commit()
