@@ -102,7 +102,7 @@
       "hono": "^4.13.26",
       "glob": "^14.0.2",
       "minimatch": "^11.0.10",
-      "js-yaml": "^4.3.2",
+      "js-yaml": "^4.3.3",
       "linkify-it": "^5.0.2",
       "liquidjs": "^10.29.0",
       "postcss": "^8.5.18",
@@ -150,7 +150,8 @@
       "source-map-js": "^1.2.2",
       "simple-git": "^4.0.2",
       "@simple-git/argv-parser": "^2.0.1",
-      "es-toolkit": "^1.53.1"
+      "es-toolkit": "^1.53.1",
+      "ws": "^8.23.4"
     }
   }
 }
