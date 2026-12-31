@@ -698,7 +698,7 @@ def _collect_unit_number_matches(
             )  # a unit-less decimal is held (clause numbers are not)
 
 
-def _is_ambiguous_prose_unit(unit: str, m: "re.Match[str]", text: str) -> bool:
+def _is_ambiguous_prose_unit(unit: str, m: re.Match[str], text: str) -> bool:
     """Case-sensitive short spellings that may be ordinary words ("5 in the box", "2 a day")."""
     return bool(
         unit
@@ -1120,7 +1120,7 @@ def _binding_for_number(
     token: str,
     value: Optional[float],
     unit_text: str,
-    seg: "HeldSegment",
+    seg: HeldSegment,
     tool_sources: Sequence[NumberSource],
     user_sources: Sequence[NumberSource],
 ) -> Optional[Dict[str, Any]]:
