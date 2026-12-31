@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field
@@ -156,8 +157,25 @@ _DIGIT_TRANSLATE = str.maketrans(
     "01234567890123456789",
 )
 _AR_LETTER = "\u0600-\u06ff"
+#: the trailing lookahead after a unit: Arabic letters WITHOUT the tashkeel block (U+064B–U+0655),
+#: so "نصف ثانيةً" / "نصفُ ثانية" keep their unit attached to the number.
+_AR_BLOCK = "\u0600-\u064a\u0656-\u06ff"
+#: vulgar fractions are numbers too ("½ s")
+_VULGAR = "\u00bd\u00bc\u00be\u2153\u2154\u215b\u215c\u215d\u215e"
+_VULGAR_VALUE = {
+    "\u00bd": 0.5,
+    "\u00bc": 0.25,
+    "\u00be": 0.75,
+    "\u2153": 1 / 3,
+    "\u2154": 2 / 3,
+    "\u215b": 0.125,
+    "\u215c": 0.375,
+    "\u215d": 0.625,
+    "\u215e": 0.875,
+}
 _NUM = (
     rf"(?:[{_DIGITS}]{{1,3}}(?:[,\u066C][{_DIGITS}]{{3}})+|[{_DIGITS}]+)(?:[.\u066B][{_DIGITS}]+)?"
+    rf"(?:[eE][+-]?[{_DIGITS}]+)?"  # "1.2e3 A" is 1200 A
 )
 
 
@@ -263,20 +281,21 @@ _NUM_START = rf"(?:(?<!{_NOT_NUM_BEFORE})[-\u2212](?=[{_DIGITS}])|(?<!{_NOT_NUM_
 #: plain number+unit form failed, so "1.2 kA", "5 m" and "2MVA" keep their existing meaning.
 _SI_PREFIX = {"k": 1e3, "M": 1e6, "G": 1e9}
 HELD_NUMBER_RE = re.compile(
-    rf"{_NUM_START}(?P<num>{_NUM})(?P<sep>\s?)(?P<unit>{_UNITS})(?![A-Za-z{_AR_LETTER}])"
-    rf"|{_NUM_START}(?P<dnum>[{_DIGITS}]+[.\u066B][{_DIGITS}]+)(?![\w({_AR_LETTER}])"
-    rf"|{_NUM_START}(?P<sinum>{_NUM})(?P<si>[kMG])(?P<ssep>\s?)(?P<siunit>{_UNITS})(?![A-Za-z{_AR_LETTER}])",
+    rf"{_NUM_START}(?P<num>{_NUM})(?P<sep>\s?)(?P<unit>{_UNITS})(?![A-Za-z{_AR_BLOCK}])"
+    rf"|{_NUM_START}(?P<dnum>[{_DIGITS}]+[.\u066B][{_DIGITS}]+)(?![\w({_AR_BLOCK}])"
+    rf"|{_NUM_START}(?P<sinum>{_NUM})(?P<si>(?-i:[kKMG]))(?P<ssep>\s?)(?P<siunit>{_UNITS})(?![A-Za-z{_AR_BLOCK}])"
+    rf"|(?P<vfrac>[{_VULGAR}])(?P<vsep>\s?)(?P<vunit>{_UNITS})(?![A-Za-z{_AR_BLOCK}])",
     re.IGNORECASE,
 )
 #: bare integer — held as well (counts, PPE categories, ids) and released only with a binding
 _BARE_INT_RE = re.compile(
-    rf"{_NUM_START}(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
+    rf"{_NUM_START}(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_BLOCK}{_VULGAR}]|[.\u066B][{_DIGITS}])"
 )
 #: cable/multi-core cross-section notation — "5x25 mm", "4x16 mm2", "3x50+25":
 #: the whole compound is ONE held quantity (core count × conductor size), never prose.
 _CABLE_COMPOUND_RE = re.compile(
     rf"(?<![\w])(?P<compound>[{_DIGITS}]+(?:\s?[x×]\s?[{_DIGITS}]+)+)(?=(?:\s?(?:{_UNITS}))?(?![\w]))"
-    rf"(?P<csep>\s?)(?P<cunit>{_UNITS})?(?![A-Za-z{_AR_LETTER}])",
+    rf"(?P<csep>\s?)(?P<cunit>{_UNITS})?(?![A-Za-z{_AR_BLOCK}])",
     re.IGNORECASE,
 )
 
@@ -319,8 +338,10 @@ _EN_WORD_UNITS: Dict[str, int] = {
 }
 # Fractions and "dozen" are number words too (owner round 2026-12-31: "half a second",
 # "نص ثانية", "about a dozen cal/cm²" passed unverified). They are held only with a unit.
-_EN_FRACTIONS: Dict[str, float] = {"half": 0.5, "quarter": 0.25}
-_AR_FRACTIONS: Dict[str, float] = {"نصف": 0.5, "نص": 0.5, "ربع": 0.25}
+#: a fraction compounded WITHOUT "and"/"و" multiplies ("two thirds" = 2/3, "three quarters" = 0.75);
+#: WITH the connector it adds ("two and a half" = 2.5).
+_EN_FRACTIONS: Dict[str, float] = {"half": 0.5, "quarter": 0.25, "third": 1 / 3}
+_AR_FRACTIONS: Dict[str, float] = {"نصف": 0.5, "نص": 0.5, "ربع": 0.25, "ثلث": 1 / 3, "ثلثين": 2 / 3}
 _DOZEN = "dozen"
 _AR_WORD_UNITS: Dict[str, int] = {
     "صفر": 0,
@@ -388,7 +409,7 @@ def _normalize_word_number_token(token: str) -> str:
     t = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", t)  # diacritics + tatweel
     t = t.translate(str.maketrans("أإآٱةى", "ااااهي"))
     t = t.replace("و", "", 1) if t.startswith("و") and len(t) > 1 and not t.startswith("واح") else t
-    return t
+    return {"halves": "half", "thirds": "third", "quarters": "quarter"}.get(t, t)
 
 
 def _word_part_value(part: str) -> Optional[int]:
@@ -454,7 +475,12 @@ def _word_number_value(token: str) -> Optional[float]:
         if not head:
             return frac
         base = _integer_word_value(head)
-        return None if base is None else base + frac
+        if base is None:
+            return None
+        joined = bool(
+            re.search(r"\band\b|\sو(\s|$)|^و", raw)
+        )  # "and" / "و" → add, otherwise multiply
+        return base + frac if joined else base * frac
     if norm_last == _DOZEN:
         head = parts[:-1]
         base = _integer_word_value(head) if head else 1.0
@@ -479,28 +505,34 @@ def _is_fraction_or_dozen_phrase(phrase: str) -> bool:
 _WORD_NUM_TOKEN = (
     r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
     r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|"
-    r"eighty|ninety|hundred|thousand|half|quarter|dozen)"
+    r"eighty|ninety|hundred|thousand|half|halves|quarter|quarters|third|thirds|dozen)"
     r"(?:[\s\-–—]+(?:and[\s\-–—]+)?(?:an?[\s\-–—]+)?(?:zero|one|two|three|four|five|six|seven|"
     r"eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
-    r"twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|quarter|dozen))*"
+    r"twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half|halves|quarter|quarters|third|thirds|dozen))*"
 )
 _AR_WORD_NUM_TOKEN = (
-    r"(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|ثلاث|ثلاثة|أربع|أربعة|خمس|خمسة|ست|ستة|سبع|سبعة|ثمان|ثمانية|"
-    r"نصف|نص|ربع|"
+    r"(?:(?:و\s*)?(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|ثلاث|ثلاثة|أربع|أربعة|خمس|خمسة|ست|ستة|سبع|سبعة|ثمان|ثمانية|"
+    r"نصف|نص|ربع|ثلث|ثلثين|"
     r"تسع|تسعة|عشر|عشرة|أحد ?عشر|اثنا ?عشر|اثني ?عشر|ثلاثة ?عشر|أربعة ?عشر|خمسة ?عشر|ستة ?عشر|"
     r"سبعة ?عشر|ثمانية ?عشر|تسعة ?عشر|عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|"
-    r"ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|ألف)"
+    r"ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|ألف))"
     r"(?:\s*(?:و\s*)?(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|ثلاث|ثلاثة|أربع|أربعة|خمس|خمسة|ست|ستة|سبع|"
-    r"نصف|نص|ربع|"
+    r"نصف|نص|ربع|ثلث|ثلثين|"
     r"سبعة|ثمان|ثمانية|تسع|تسعة|عشر|عشرة|عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|"
     r"ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|ألف))*"
+)
+#: a word number / vulgar fraction at the very end of a delta, optionally followed by an
+#: article, a hyphen or an attached "و" — carried to the next delta so its unit can attach
+_WORD_TAIL_RE = re.compile(
+    rf"(?<![\w])(?:{_WORD_NUM_TOKEN}|{_AR_WORD_NUM_TOKEN}|[{_VULGAR}])(?:[\u064B-\u0655\u0670]*[\s\-–—]+(?:(?:of[\s\-–—]+)?(?:an?|the)[\s\-–—]+)?|[\u064B-\u0655\u0670]*\s*و\s*)*$",
+    re.IGNORECASE,
 )
 #: a word number + optional attached unit — held exactly like a digit number
 _WORD_NUMBER_RE = re.compile(
     # A unit after a word number MUST be separated by whitespace ("forty cal/cm²", "half a second"):
     # glued letters are part of the word ("Dozens" is not "Dozen" + "s" of seconds).
     rf"(?<![\w])(?P<word>{_WORD_NUM_TOKEN}|{_AR_WORD_NUM_TOKEN})"
-    rf"(?:(?P<wsep>\s+(?:(?:of\s+)?(?:an?|the)\s+)?)(?P<wunit>{_UNITS}))?(?![A-Za-z{_AR_LETTER}])",
+    rf"(?:(?P<wsep>[\u064B-\u0655\u0670]*[\s\-–—]+(?:(?:of[\s\-–—]+)?(?:an?|the)[\s\-–—]+)?)(?P<wunit>{_UNITS}))?(?![A-Za-z{_AR_BLOCK}])",
     re.IGNORECASE,
 )
 #: Standards / clause / table / element designations — the number is a NAME, never a quantity.
@@ -609,24 +641,44 @@ _QUANTITY_TERMS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         "count",
         (
             "iterations",
+            "iteration",
             "buses",
+            "bus",
             "transformers",
+            "transformer",
             "feeders",
+            "feeder",
             "relays",
+            "relay",
             "panels",
+            "panel",
             "circuits",
+            "circuit",
             "nodes",
+            "node",
             "bays",
+            "bay",
             "steps",
+            "step",
             "motors",
+            "motor",
             "generators",
+            "generator",
             "loads",
+            "load",
             "lines",
+            "line",
             "cables",
+            "cable",
             "breakers",
+            "breaker",
             "capacitors",
+            "capacitor",
             "phases",
+            "phase",
             "studies",
+            "study",
+            "units",
             "scenarios",
             "cases",
             "faults",
@@ -636,15 +688,22 @@ _QUANTITY_TERMS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
             "cores",
             "conductors",
             "محولات",
+            "محول",
             "قواعر",
             "قواطع",
+            "قاطع",
             "مرحلات",
+            "مرحل",
             "مولدات",
+            "مولد",
             "محركات",
             "أحمال",
             "احمال",
+            "حمل",
             "خطوط",
+            "خط",
             "كابلات",
+            "كابل",
             "لوحات",
             "دوائر",
             "خطوات",
@@ -747,7 +806,7 @@ class HeldSegment:
 class NumberSource:
     """One number the verifier may bind to: value, unit, quantity and where it comes from."""
 
-    kind: str  # "tool_result" | "user_input"
+    kind: str  # "tool_result" | "user_input" | "reference"
     origin: str  # e.g. "tool:get_study_results.results.incident_energy_cal_cm2" or "user"
     value: float
     unit: Optional[str]  # canonical unit; None for unit-less values
@@ -784,6 +843,13 @@ class NumericHoldbackFilter:
         )
         if m:
             self._carry = text[m.start() :]
+            text = text[: m.start()]
+        # The same for a trailing word number / fraction ("half", "dozen", "two and a half", "½"):
+        # its unit may arrive in the next delta, so the word is carried instead of being
+        # emitted as prose (owner round 2026-12-31 review: fractions leaked under streaming).
+        m = _WORD_TAIL_RE.search(text)
+        if m and m.group(0).strip():
+            self._carry = text[m.start() :] + self._carry
             text = text[: m.start()]
         return self._split(text, final=False)
 
@@ -841,6 +907,11 @@ def _collect_unit_number_matches(
 ) -> None:
     """Numbers with an attached unit, plus unit-less decimals (clause numbers are not held)."""
     for m in HELD_NUMBER_RE.finditer(text):
+        if m.group("vfrac") is not None:
+            vs, ve = m.start("vfrac"), m.end("vfrac")
+            found.append((vs, ve, m.end()))
+            consumed.append((vs, m.end()))
+            continue
         if m.group("si") is not None:
             # "1.2k A": the prefix letter belongs to the number (1.2k = 1200), the unit follows
             num_start, num_end = m.start("sinum"), m.end("si")
@@ -891,6 +962,11 @@ def _collect_bare_int_matches(
             continue  # already part of a number + unit
         if _is_designation(text, num_start, num_end, extra_before=context_before):
             continue
+        if _EQUIPMENT_BEFORE_RE.search(
+            (context_before[-24:] if context_before else "")
+            + text[max(0, num_start - 24) : num_start]
+        ):
+            continue  # "transformer 2", "المحول 3" — an identifier/ordinal, never a quantity
         if _is_list_marker(text, num_start, num_end):
             continue
         if _quantity_after(text[num_end:]) == "count":
@@ -948,7 +1024,7 @@ def _is_list_marker(text: str, num_start: int, num_end: int) -> bool:
 def _is_designation(text: str, start: int, end: int, extra_before: str = "") -> bool:
     """True when the number is a standard/clause/table/year designation rather than a quantity."""
     before = (extra_before[-24:] if extra_before else "") + text[max(0, start - 24) : start]
-    if _DESIGNATION_BEFORE_RE.search(before) or _EQUIPMENT_BEFORE_RE.search(before):
+    if _DESIGNATION_BEFORE_RE.search(before):
         return True
     if end < len(text) and text[end] in "([":
         return True  # e.g. 130.7(C)(15)(a)
@@ -990,14 +1066,17 @@ def mask_all_numbers(text: str) -> str:
 def _split_si_prefix(token: str) -> Tuple[str, float]:
     """``("1.2", 1000.0)`` for "1.2k"; ``(token, 1.0)`` when no SI prefix letter is glued."""
     m = re.fullmatch(
-        rf"([{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]+)?)[ ]?([kMG])", token.strip()
+        rf"([{_DIGITS}][{_DIGITS},]*(?:[.\u066B][{_DIGITS}]+)?(?:[eE][+-]?[{_DIGITS}]+)?)[ ]?([kKMG])",
+        token.strip(),
     )
     if not m:
         return token, 1.0
-    return m.group(1), _SI_PREFIX[m.group(2)]
+    return m.group(1), _SI_PREFIX["k" if m.group(2) in "kK" else m.group(2)]
 
 
 def _token_value(token: str) -> Optional[float]:
+    if token in _VULGAR_VALUE:
+        return _VULGAR_VALUE[token]
     core, factor = _split_si_prefix(token)
     try:
         return (
@@ -1021,11 +1100,14 @@ def _token_value(token: str) -> Optional[float]:
 def _decimals(token: str) -> int:
     """Displayed precision: digits after the decimal point; a word number with a fraction
     ("half", "quarter") displays one / two decimals — never the ±0.5 of an integer."""
-    core = _split_si_prefix(token)[0]
+    core = re.sub(r"[eE][+-]?[0-9]+$", "", _split_si_prefix(token)[0])
+    if token in _VULGAR_VALUE:
+        return 3
     if not re.search(rf"[{_DIGITS}]", core):
         value = _word_number_value(token)
         if value is not None and value != int(value):
-            return 1 if abs((value - int(value)) - 0.5) < 1e-9 else 2
+            frac = value - int(value)
+            return 1 if abs(frac - 0.5) < 1e-9 else 2 if abs(frac - 0.25) < 1e-9 else 3
         return 0
     token = core.translate(_DIGIT_TRANSLATE).replace("\u066b", ".")
     return len(token.split(".", 1)[1]) if "." in token else 0
@@ -1070,6 +1152,9 @@ def _quantity_from_context(context: str) -> Optional[str]:
     low = _normalize_arabic(context[cut:].lower())
     best: Optional[Tuple[int, int, str]] = None  # (end of the term, length, key)
     for key, terms in _QUANTITY_TERMS:
+        if key == "count":
+            continue  # a count noun is only read AFTER a number ("3 buses"); "the transformer is
+            # 1000 kVA" names a transformer rating, never a count
         for term in terms:
             idx = low.rfind(_normalize_arabic(term))
             if idx < 0:
@@ -1087,7 +1172,7 @@ _TERM_TO_KEY: Dict[str, str] = {
 
 def _quantity_after(after: str) -> Optional[str]:
     """A count noun that FOLLOWS a unit-less number ("3 iterations", "5 buses")."""
-    m = re.match(rf"\s*([A-Za-z{_AR_LETTER}]+)", after or "")
+    m = re.match(rf"[ \t]*[-\u2013\u2014]?[ \t]*([A-Za-z{_AR_LETTER}]+)", after or "")
     if not m:
         return None
     key = _TERM_TO_KEY.get(_normalize_arabic(m.group(1).lower()))
@@ -1190,7 +1275,18 @@ _REFERENCE_FILE_DEFAULT = (
 )
 _REFERENCE_REQUIRED = ("id", "value", "quantity", "source", "version", "reviewed_by", "reviewed_on")
 _REFERENCE_REQUIRED_TOP = ("schema_version", "values")
-_REFERENCE_CACHE: Dict[str, Tuple[float, int, List[NumberSource], Dict[str, Dict[str, str]]]] = {}
+
+
+@dataclass(frozen=True)
+class _ReferenceCacheEntry:
+    mtime_ns: int
+    size: int
+    sources: List[NumberSource]
+    meta: Dict[str, Dict[str, str]]
+
+
+_REFERENCE_CACHE: Dict[str, _ReferenceCacheEntry] = {}
+_logger = logging.getLogger(__name__)
 
 
 def _reference_file_path() -> Path:
@@ -1208,8 +1304,8 @@ def load_reference_values() -> List[NumberSource]:
     try:
         stat = path.stat()
         cached = _REFERENCE_CACHE.get(str(path))
-        if cached and cached[0:2] == (stat.st_mtime_ns, stat.st_size):
-            return list(cached[2])
+        if cached and (cached.mtime_ns, cached.size) == (stat.st_mtime_ns, stat.st_size):
+            return list(cached.sources)
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
@@ -1231,7 +1327,11 @@ def load_reference_values() -> List[NumberSource]:
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("a reference entry must be an object")
-        missing = [key for key in _REFERENCE_REQUIRED if not entry.get(key)]
+        missing = [
+            key
+            for key in _REFERENCE_REQUIRED
+            if key not in entry or (key != "value" and not entry.get(key))
+        ]
         if missing:
             raise ValueError(f"reference entry {entry.get('id', '?')!r} lacks {', '.join(missing)}")
         entry_id = str(entry["id"])
@@ -1262,7 +1362,9 @@ def load_reference_values() -> List[NumberSource]:
             "reviewed_by": str(entry["reviewed_by"]),
             "reviewed_on": str(entry["reviewed_on"]),
         }
-    _REFERENCE_CACHE[str(path)] = (stat.st_mtime_ns, stat.st_size, list(sources), meta)
+    _REFERENCE_CACHE[str(path)] = _ReferenceCacheEntry(
+        stat.st_mtime_ns, stat.st_size, list(sources), meta
+    )
     return sources
 
 
@@ -1270,7 +1372,7 @@ def reference_entry_meta(source_origin: str) -> Dict[str, str]:
     """``{source, version, clause, …}`` of the reference entry behind ``reference:<id>``."""
     cached = _REFERENCE_CACHE.get(str(_reference_file_path()))
     entry_id = source_origin.split(":", 1)[1] if ":" in source_origin else ""
-    return dict((cached[3] if cached else {}).get(entry_id, {}))
+    return dict((cached.meta if cached else {}).get(entry_id, {}))
 
 
 def _bind_reference(
@@ -1282,25 +1384,22 @@ def _bind_reference(
     quantity: Optional[str],
     reference_sources: Sequence[NumberSource],
 ) -> Optional[Dict[str, Any]]:
-    """A reviewed normative reference value: same unit family + compatible quantity + equal
-    value (same unit for the unit-less case). Labelled so it is never read as a computed result."""
+    """A reviewed normative reference value — stricter than a tool result on purpose: the quantity
+    must be named in the text, the unit must be the SAME canonical unit (no conversion) and the
+    value equal. Labelled so it is never read as a computed result."""
+    if quantity is None:
+        return None  # no quantity noun in the text → nothing to match the entry against
     for src in reference_sources:
+        if src.quantity != quantity:
+            continue
         if family is None:
-            if (
-                src.unit is None
-                and src.quantity == quantity
-                and _value_matches(value, decimals, src.value)
-            ):
+            if src.unit is None and _value_matches(value, decimals, src.value):
                 return _reference_binding(value, None, src)
             continue
         src_unit = _canonical_unit(src.unit) if src.unit else None
-        if (
-            src_unit is None
-            or src_unit[0] != family
-            or not _compatible_quantity(quantity, src.quantity)
-        ):
+        if src_unit is None or src_unit[1] != unit_name:
             continue
-        if _value_matches(value, decimals, src.value * src_unit[2] / held_factor):
+        if _value_matches(value, decimals, src.value):
             return _reference_binding(value, unit_name, src)
     return None
 
@@ -1511,8 +1610,9 @@ def verify_numbers(
     user_sources = _user_sources(user_texts)
     try:
         reference_sources: List[NumberSource] = load_reference_values()
-    except ValueError:
-        reference_sources = []  # a reference file that breaks the review contract releases nothing
+    except ValueError as exc:
+        _logger.warning("reference values file rejected (%s) — no normative value is released", exc)
+        reference_sources = []  # a file that breaks the review contract releases nothing
     verdicts: Dict[str, Dict[str, Any]] = {}
     for seg in segments:
         unverified: List[str] = []

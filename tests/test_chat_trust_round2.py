@@ -16,6 +16,8 @@ Every direction is proven: zero leakage, and the allowed values do appear.
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -23,7 +25,7 @@ import api.chat_trust as ct
 from api.chat_trust import NumericHoldbackFilter, apply_release, verify_numbers
 
 
-def _run(text, **kw):
+def _run(text: str, **kw: Any) -> tuple[str, list, dict]:
     f = NumericHoldbackFilter()
     emitted = f.feed(text) + f.flush()
     verdicts = verify_numbers(f.segments, **kw)
@@ -220,7 +222,7 @@ def test_a_result_category_is_still_held():
 # ── item 2: normative values come only from the reviewed reference file ──────
 
 
-def _write_reference(tmp_path, values):
+def _write_reference(tmp_path: Path, values: list[dict[str, Any]]) -> Path:
     path = tmp_path / "reference_values.json"
     path.write_text(
         json.dumps(
@@ -235,14 +237,12 @@ def _write_reference(tmp_path, values):
     return path
 
 
-CT_FACTOR = {
-    "id": "iec60909-c-max-hv",
-    "value": 1.1,
-    "unit": None,
-    "quantity": "voltage_factor",
-    "source": "IEC 60909-0",
-    "version": "2016",
-    "clause": "Clause 6, Table 1",
+PPE_CATEGORY = {
+    "id": "nfpa70e-ppe-cat-2",
+    "value": 2,
+    "quantity": "ppe_category",
+    "source": "NFPA 70E-2024 Table 130.7(C)(15)",
+    "version": "2024",
     "reviewed_by": "engineer-under-test",
     "reviewed_on": "2026-12-31",
 }
@@ -313,3 +313,146 @@ def test_shipped_reference_file_is_valid_and_reviewed():
     """The file that ships with the platform satisfies the review contract."""
     entries = ct.load_reference_values()
     assert isinstance(entries, list)
+
+
+# ── review round (code-review skill): streaming, variants, strict reference binding ──
+
+
+def _stream(deltas: list[str], **kw: Any) -> tuple[str, list]:
+    f = NumericHoldbackFilter()
+    emitted = "".join(f.feed(d) for d in deltas) + f.flush()
+    verdicts = verify_numbers(f.segments, **kw)
+    return apply_release(emitted, verdicts)[0], f.segments
+
+
+@pytest.mark.parametrize(
+    "deltas, needle",
+    [
+        (["The relay operates in half", " a", " second", "."], "half a second"),
+        (["The relay operates in half a sec", "ond", "."], "half a sec"),
+        (["زمن الفصل ", "نصف", " ثانية", "."], "نصف ثانية"),
+        (["The incident energy is about a ", "dozen", " cal", "/cm²", "."], "dozen cal"),
+        (["It takes two and a half", " seconds", "."], "two and a half seconds"),
+        (["A quarter", " of a second", "."], "a quarter of a second"),
+        (["The fault current is ", "1.2", "k", " A", "."], "1.2k A"),
+        (["The fault current is 1.2e", "3 A", "."], "1.2e3 A"),
+    ],
+)
+def test_fractions_dozen_and_si_are_held_when_the_stream_splits_them(deltas, needle):
+    """The filter is fed one provider delta at a time: a fraction word arriving before
+    its unit must be carried, not emitted as prose."""
+    final, segs = _stream(deltas)
+    assert segs, f"{needle!r} split across deltas must still be held"
+    assert needle not in final and ct.MASK in final, final
+
+
+@pytest.mark.parametrize(
+    "text, needle",
+    [
+        ("Use a half-second clearing time.", "half-second"),
+        ("زمن الفصل نصف-ثانية.", "نصف-ثانية"),
+        ("The delay is a third of a second.", "a third of a second"),
+        ("The delay is two thirds of a second.", "two thirds of a second"),
+        ("زمن الفصل ثلث ثانية.", "ثلث ثانية"),
+        ("زمن الفصل ثلثين ثانية.", "ثلثين ثانية"),
+        ("زمن الفصل نصفُ ثانية.", "نصفُ ثانية"),
+        ("زمن الفصل نصف ثانيةً.", "نصف ثانيةً"),
+        ("The delay is ½ s.", "½ s"),
+        ("The fault current is 1.2e3 A.", "1.2e3 A"),
+        ("The fault current is 1.2K A.", "1.2K A"),
+    ],
+)
+def test_fraction_variants_are_held_and_masked_without_a_source(text, needle):
+    final, segs, verdicts = _run(text)
+    assert segs, f"{needle!r} must be held"
+    assert needle not in final and ct.MASK in final, final
+    assert all(v["masked"] for v in verdicts.values())
+
+
+def test_thirds_and_scientific_notation_bind_only_to_the_owning_value():
+    tool_third = [{"name": "t", "result": {"operating_time_ms": 333}}]
+    assert (
+        "a third of a second"
+        in _run("The delay is a third of a second.", tool_results=tool_third)[0]
+    )
+    assert (
+        "a third of a second"
+        not in _run(
+            "The delay is a third of a second.",
+            tool_results=[{"name": "t", "result": {"operating_time_ms": 500}}],
+        )[0]
+    )
+    assert (
+        "two thirds of a second"
+        not in _run("The delay is two thirds of a second.", tool_results=tool_third)[0]
+    )
+    tool_two_thirds = [{"name": "t", "result": {"operating_time_ms": 667}}]
+    assert (
+        "two thirds of a second"
+        in _run("The delay is two thirds of a second.", tool_results=tool_two_thirds)[0]
+    )
+    assert (
+        "1.2e3 A"
+        in _run(
+            "The fault current is 1.2e3 A.",
+            tool_results=[{"name": "t", "result": {"pickup_current_a": 1200.0}}],
+        )[0]
+    )
+    assert (
+        "1.2K A"
+        in _run(
+            "The fault current is 1.2K A.",
+            tool_results=[{"name": "t", "result": {"pickup_current_a": 1200.0}}],
+        )[0]
+    )
+
+
+def test_counts_cannot_ride_on_the_previous_line_or_a_hyphen():
+    """A unit-less RESULT followed by a newline and a count noun stays held; hyphenated and
+    singular count nouns are still counts."""
+    final, segs, _ = _run("Required PPE category 2\ntransformers: 3")
+    assert any("2" in s.text for s in segs) and ct.MASK in final
+    for text in ("A 3-bus system", "a three-bus system", "2 transformer units", "3 محول"):
+        assert _run(text)[1] == [], text
+
+
+def test_reference_binding_needs_an_explicit_quantity_and_the_same_unit(tmp_path, monkeypatch):
+    """A reviewed reference value is shown only for its own quantity, stated in the text,
+    in the same unit — never through unit conversion or without a quantity noun."""
+    ref = _write_reference(tmp_path, [CTI])
+    monkeypatch.setenv("NORMATIVE_REFERENCE_VALUES_FILE", str(ref))
+    assert "0.2" not in _run("It takes 0.2 s.")[0]  # no quantity noun
+    assert "200" not in _run("The clearing time is 200 ms.")[0]  # same value, other unit
+    assert "0.2 s" in _run("The clearing time is 0.2 s.")[0]  # the reviewed quantity + unit
+
+
+def test_unit_less_reference_value_is_labelled(tmp_path, monkeypatch):
+    ref = _write_reference(tmp_path, [PPE_CATEGORY])
+    monkeypatch.setenv("NORMATIVE_REFERENCE_VALUES_FILE", str(ref))
+    final, _, verdicts = _run("Required PPE category 2.")
+    assert "2" in final and "قيمة مرجعية" in final
+    assert verdicts["1"]["bindings"][0]["source"] == "reference:nfpa70e-ppe-cat-2"
+    assert "3" not in _run("Required PPE category 3.")[0]
+
+
+def test_a_reviewed_reference_value_of_zero_is_accepted(tmp_path, monkeypatch):
+    ref = _write_reference(tmp_path, [dict(PPE_CATEGORY, id="zero", value=0)])
+    monkeypatch.setenv("NORMATIVE_REFERENCE_VALUES_FILE", str(ref))
+    assert ct.load_reference_values()[0].value == 0.0
+
+
+def test_equipment_identifier_does_not_release_a_unit_less_decimal():
+    """The load 0.5 is a quantity, not an identifier."""
+    final, segs, _ = _run("The load 0.5 is unserved.")
+    assert segs and ct.MASK in final
+
+
+def test_equipment_nouns_before_a_number_do_not_turn_it_into_a_count():
+    """A singular equipment noun in the sentence must not claim the number as a count."""
+    final, _, verdicts = _run("The transformer is 1000 kVA.", user_texts=["transformer 1000 kVA"])
+    assert "1000 kVA" in final and verdicts["1"]["bindings"][0]["source"] == "user_input"
+    final2, _, verdicts2 = _run(
+        "The relay operates in half a second.",
+        tool_results=[{"name": "t", "result": {"operating_time_ms": 500}}],
+    )
+    assert "half a second" in final2, verdicts2
