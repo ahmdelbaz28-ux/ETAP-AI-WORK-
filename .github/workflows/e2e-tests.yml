@@ -113,7 +113,12 @@ jobs:
   e2e-python-tests:
     name: E2E - Python Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    # The full suite (~6.4k tests, -n auto) takes 67–77 minutes on the hosted runners.
+    # With 75 minutes the job was killed at 99% (run 52933150193: 99% at 14:22:01,
+    # cancelled at 14:22:11) and on main pushes 52959421154 / 52933152378. The tests and
+    # their own --timeout=90 are unchanged; only the wall-clock budget of the same job
+    # is raised so the suite is not terminated by the job timeout.
+    timeout-minutes: 120
 
     services:
       postgres:
