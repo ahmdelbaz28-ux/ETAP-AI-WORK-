@@ -168,7 +168,12 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
         "cal/cm^2",
         1.0,
         ("cal/cm²", "cal/cm2", "cal/cm^2"),
-        ("calories?/cm²", "سعر(?:ات|[اةه])?/سم²", "كالوري/سم²"),
+        (
+            "calories?/cm²",
+            "سعر(?:ات|[اةه])?/سم²",
+            "كالوري/سم²",
+            r"كالوري\s?لكل\s?(?:سنتيمتر|سم)\s?مربع(?:ة)?",
+        ),
     ),
     (
         "energy_density",
@@ -260,6 +265,125 @@ HELD_NUMBER_RE = re.compile(
 #: bare integer — held as well (counts, PPE categories, ids) and released only with a binding
 _BARE_INT_RE = re.compile(
     rf"{_NUM_START}(?P<int>[{_DIGITS}]+)(?![\w%²{_AR_LETTER}]|[.\u066B][{_DIGITS}])"
+)
+#: cable/multi-core cross-section notation — "5x25 mm", "4x16 mm2", "3x50+25":
+#: the whole compound is ONE held quantity (core count × conductor size), never prose.
+_CABLE_COMPOUND_RE = re.compile(
+    rf"(?<![\w])(?P<compound>[{_DIGITS}]+(?:\s?[x×]\s?[{_DIGITS}]+)+)(?=(?:\s?(?:{_UNITS}))?(?![\w]))"
+    rf"(?P<csep>\s?)(?P<cunit>{_UNITS})?(?![A-Za-z{_AR_LETTER}])",
+    re.IGNORECASE,
+)
+
+# ── word numbers (English + Arabic) — "forty cal/cm²" / "أربعون كالوري" ─────────
+# A word number asserts the same value a digit would; it is held and must bind
+# to a source exactly like a digit (owner directive 2026-12-31: the word form
+# must not bypass the holdback).
+_EN_WORD_UNITS: Dict[str, int] = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+    "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+    "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
+    "thirty": 30, "forty": 40, "fourty": 40, "fifty": 50, "sixty": 60,
+    "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000,
+}
+_AR_WORD_UNITS: Dict[str, int] = {
+    "صفر": 0, "واحد": 1, "واحده": 1, "اثنان": 2, "اثنين": 2, "اثنتان": 2, "ثلاث": 3,
+    "ثلاثه": 3, "اربع": 4, "اربعه": 4, "خمس": 5, "خمسه": 5, "ست": 6, "سته": 6,
+    "سبع": 7, "سبعه": 7, "ثمان": 8, "ثمانيه": 8, "تسع": 9, "تسعه": 9, "عشر": 10,
+    "عشره": 10, "احدعشر": 11, "احدعشره": 11, "اثناعشر": 12, "اثنعشر": 12,
+    "ثلاثهعشر": 13, "اربعهعشر": 14, "خمسهعشر": 15, "ستهعشر": 16, "سبعهعشر": 17,
+    "ثمانيهعشر": 18, "تسعهعشر": 19, "عشرين": 20, "عشرون": 20, "ثلاثين": 30,
+    "ثلاثون": 30, "اربعين": 40, "اربعون": 40, "خمسين": 50, "خمسون": 50,
+    "ستين": 60, "ستون": 60, "سبعين": 70, "سبعون": 70, "ثمانين": 80,
+    "ثمانون": 80, "تسعين": 90, "تسعون": 90,
+    "مئه": 100, "ماءه": 100, "ميه": 100, "الف": 1000,
+}
+_AR_TEEN_UNIT = re.compile(r"^(?:ثلاث|اربع|خمس|ست|سبع|ثمان|تسع)(?:ه)? ?عشر$")
+
+
+def _normalize_word_number_token(token: str) -> str:
+    """Lowercase, strip hyphens/spaces/and-connector, normalize Arabic orthography."""
+    t = token.strip().lower()
+    t = re.sub(r"[\s\-–—,]+", "", t)
+    t = re.sub(r"\band\b", "", t) if t.isascii() else t
+    t = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", t)  # diacritics + tatweel
+    t = t.translate(str.maketrans("أإآٱةى", "ااااهي"))
+    t = t.replace("و", "", 1) if t.startswith("و") and len(t) > 1 and not t.startswith("واح") else t
+    return t
+
+
+def _word_part_value(part: str) -> Optional[int]:
+    """The numeric value of ONE word-number token ("forty"→40, "خمسه"→5), or None."""
+    norm = _normalize_word_number_token(part)
+    if norm in _EN_WORD_UNITS:
+        return _EN_WORD_UNITS[norm]
+    if norm in _AR_WORD_UNITS:
+        return _AR_WORD_UNITS[norm]
+    if _AR_TEEN_UNIT.match(norm):
+        unit = re.sub(r"(?:ه)? ?عشر$", "", norm)
+        return {"ثلاث": 3, "اربع": 4, "خمس": 5, "ست": 6, "سبع": 7, "ثمان": 8, "تسع": 9}.get(unit)
+    return None
+
+
+def _fold_word_value(current: int, val: int) -> Optional[Tuple[int, int, bool]]:
+    """Fold one part into the running total → (addition, new_current, is_scale).
+
+    ``is_scale`` marks the hundred/thousand fold; None means the sequence is not a
+    valid number phrase ("twenty twenty-five").
+    """
+    if val in (100, 1000):
+        return max(current, 1) * val, 0, True
+    if val >= 20 and current >= 20:
+        return None
+    return 0, current + val, False
+
+
+def _word_number_value(token: str) -> Optional[float]:
+    """Parse an English/Arabic word-number phrase ("forty", "twenty-five", "أربعون",
+    "خمسة وعشرون") to its numeric value, or None when it is not a number word."""
+    raw = token.strip().lower()
+    parts = [p for p in re.split(r"[\s\-–—]+| و", raw) if p]
+    if not parts:
+        return None
+    total = 0
+    current = 0
+    for part in parts:
+        val = _word_part_value(part)
+        if val is None:
+            return None  # any non-number word → not a number phrase
+        folded = _fold_word_value(current, val)
+        if folded is None:
+            return None
+        addition, current, is_scale = folded
+        if is_scale:
+            total += addition
+    return float(total + current)
+
+
+
+
+
+_WORD_NUM_TOKEN = (
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
+    r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|"
+    r"eighty|ninety|hundred|thousand)"
+    r"(?:[\s\-–—]+(?:and[\s\-–—]+)?(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|"
+    r"twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
+    r"fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand))*"
+)
+_AR_WORD_NUM_TOKEN = (
+    r"(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|ثلاث|ثلاثة|أربع|أربعة|خمس|خمسة|ست|ستة|سبع|سبعة|ثمان|ثمانية|"
+    r"تسع|تسعة|عشر|عشرة|أحد ?عشر|اثنا ?عشر|اثني ?عشر|ثلاثة ?عشر|أربعة ?عشر|خمسة ?عشر|ستة ?عشر|"
+    r"سبعة ?عشر|ثمانية ?عشر|تسعة ?عشر|عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|"
+    r"ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|ألف)"
+    r"(?:\s*(?:و\s*)?(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|ثلاث|ثلاثة|أربع|أربعة|خمس|خمسة|ست|ستة|سبع|"
+    r"سبعة|ثمان|ثمانية|تسع|تسعة|عشر|عشرة|عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|"
+    r"ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|ألف))*"
+)
+#: a word number + optional attached unit — held exactly like a digit number
+_WORD_NUMBER_RE = re.compile(
+    rf"(?<![\w])(?P<word>{_WORD_NUM_TOKEN}|{_AR_WORD_NUM_TOKEN})(?P<wsep>\s?)(?P<wunit>{_UNITS})?(?![A-Za-z{_AR_LETTER}])",
+    re.IGNORECASE,
 )
 #: Standards / clause / table / element designations — the number is a NAME, never a quantity.
 _DESIGNATION_BEFORE_RE = re.compile(
@@ -420,7 +544,7 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
     (r"^sk_mva$", "short_circuit_power", "MVA"),
     (r".*_pct$|^percent(age)?$", "percent", "%"),
     (
-        r"^(iterations?|num_feeders|transformer_count|relay_count|feeder_count|buses_count|count|nodes?_count)$",
+        r"^(iterations?|num_feeders|transformer_count|relay_count|feeder_count|buses_count|cores?|core_count|num_cores|count|nodes?_count)$",
         "count",
         None,
     ),
@@ -434,6 +558,7 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
         "°",
     ),
     (r"^(fault_current|ikss|ik|ip|peak)_?(ka|a)?$", "bolted_fault_current", "kA"),
+    (r"^(pickup|pickup_current|pickup_setting|pickup_setting_a|pickup_current_a)$", "current", "A"),
     (r"^(touch|step)_voltage_(v|kv)$|^(gpr|ground_potential_rise)_(v|kv)$", "voltage", "kV"),
     (r"^.*_deg(?:ree)?s?$", "angle", "°"),
     (r"^.*_kv$", "voltage", "kV"),
@@ -444,7 +569,7 @@ _KEY_LEXICON: Tuple[str, str, Optional[str]] = (
     (r"^.*_mva$", "apparent_power", "MVA"),
     (r"^.*_amps?$|^(load_)?current_a$", "current", "A"),
     (r"^.*_ms$", "time", "ms"),
-    (r"^.*_mm$", "length", "mm"),
+    (r"^.*_mm2?$", "length", "mm"),
     (r"^.*_hz$", "frequency", "Hz"),
 )
 
@@ -511,7 +636,7 @@ class NumericHoldbackFilter:
     def _split(self, text: str, *, final: bool) -> str:
         out: List[str] = []
         pos = 0
-        for num_start, _num_end, match_end in _iter_number_matches(text):
+        for num_start, _num_end, match_end in _iter_number_matches(text, context_before=self._context):
             if num_start < pos:
                 continue
             if num_start > pos:
@@ -533,13 +658,28 @@ class NumericHoldbackFilter:
         return emitted
 
 
-def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
+def _iter_number_matches(text: str, context_before: str = "") -> List[Tuple[int, int, int]]:
     """``(num_start, num_end, match_end)`` for every number that must be held.
 
     ``match_end`` includes the unit when one is attached; ``num_end`` stops at the digits.
+    ``context_before`` is the emitted text that preceded ``text`` in the stream — a number
+    split into its own segment (the trailing carry on flush) still sees its assignment
+    context ("Pickup = 2025" must not be exempted as a bare year).
     """
     found: List[Tuple[int, int, int]] = []
     consumed: List[Tuple[int, int]] = []
+    _collect_unit_number_matches(text, found, consumed)
+    _collect_bare_int_matches(text, context_before, found, consumed)
+    _collect_cable_compound_matches(text, found, consumed)
+    _collect_word_number_matches(text, found, consumed)
+    found.sort()
+    return found
+
+
+def _collect_unit_number_matches(
+    text: str, found: List[Tuple[int, int, int]], consumed: List[Tuple[int, int]]
+) -> None:
+    """Numbers with an attached unit, plus unit-less decimals (clause numbers are not held)."""
     for m in HELD_NUMBER_RE.finditer(text):
         num_start = m.start("num") if m.group("num") is not None else m.start("dnum")
         if m.group(0)[:1] in "-\u2212":
@@ -547,13 +687,7 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
         num_end = m.end("num") if m.group("num") is not None else m.end("dnum")
         token = text[num_start:num_end]
         unit = m.group("unit") or ""
-        if (
-            unit
-            and unit
-            in _AMBIGUOUS_SHORT_UNITS  # case-sensitive: "A" is amperes, "a" may be the article
-            and m.group("sep")  # separated from the number by a space …
-            and re.match(r"\s*[A-Za-z]", text[m.end() :])  # … and followed by a word
-        ):
+        if _is_ambiguous_prose_unit(unit, m, text):
             unit = ""  # "5 in the box" — an ordinary word, not a unit
         if unit:
             found.append((num_start, num_end, m.end()))
@@ -562,19 +696,76 @@ def _iter_number_matches(text: str) -> List[Tuple[int, int, int]]:
             found.append(
                 (num_start, num_end, num_end)
             )  # a unit-less decimal is held (clause numbers are not)
+
+
+def _is_ambiguous_prose_unit(unit: str, m: re.Match[str], text: str) -> bool:
+    """Case-sensitive short spellings that may be ordinary words ("5 in the box", "2 a day")."""
+    return bool(
+        unit
+        and unit in _AMBIGUOUS_SHORT_UNITS  # case-sensitive: "A" is amperes, "a" may be the article
+        and m.group("sep")  # separated from the number by a space …
+        and re.match(r"\s*[A-Za-z]", text[m.end() :])  # … and followed by a word
+    )
+
+
+def _collect_bare_int_matches(
+    text: str,
+    context_before: str,
+    found: List[Tuple[int, int, int]],
+    consumed: List[Tuple[int, int]],
+) -> None:
+    """Bare integers — held (counts, PPE categories, ids) unless a designation/list marker."""
     for m in _BARE_INT_RE.finditer(text):
         num_start, num_end = m.start("int"), m.end("int")
         if m.group(0)[:1] in "-\u2212":
             num_start = m.start()
         if any(a <= num_start < b for a, b in consumed):
             continue  # already part of a number + unit
-        if _is_designation(text, num_start, num_end):
+        if _is_designation(text, num_start, num_end, extra_before=context_before):
             continue
         if _is_list_marker(text, num_start, num_end):
             continue
         found.append((num_start, num_end, num_end))
-    found.sort()
-    return found
+
+
+def _collect_cable_compound_matches(
+    text: str, found: List[Tuple[int, int, int]], consumed: List[Tuple[int, int]]
+) -> None:
+    """Cable/multi-core cross-section notation: "5x25 mm" — one held span covering the
+    whole designation (previously the \\w lookbehind let the "x"-joined numbers through)."""
+    for m in _CABLE_COMPOUND_RE.finditer(text):
+        cs, ce = m.start("compound"), m.end("compound")
+        if any(a <= cs < b or a < ce <= b for a, b in consumed):
+            continue
+        found.append((cs, ce, m.end()))
+        consumed.append((cs, m.end()))
+
+
+def _collect_word_number_matches(
+    text: str, found: List[Tuple[int, int, int]], consumed: List[Tuple[int, int]]
+) -> None:
+    """Word numbers (English + Arabic): "forty cal/cm²", "أربعون كالوري" — a word asserts
+    the same value a digit would; hold and bind it the same way."""
+    for m in _WORD_NUMBER_RE.finditer(text):
+        ws, we = m.start("word"), m.end("word")
+        if any(a <= ws < b or a < we <= b for a, b in consumed):
+            continue
+        if m.group("wunit"):
+            found.append((ws, we, m.end()))
+            consumed.append((ws, we))
+        elif _is_standalone_word_number(text[ws:we]):
+            found.append((ws, we, we))
+            consumed.append((ws, we))
+
+
+def _is_standalone_word_number(phrase: str) -> bool:
+    """A unit-less word number is held only when it parses to a real value other than
+    0/1 — "one of the buses" is ordinary prose, "أربعون" is an engineering claim."""
+    value = _word_number_value(phrase)
+    return value is not None and value not in (0.0, 1.0)
+
+
+
 
 
 def _is_list_marker(text: str, num_start: int, num_end: int) -> bool:
@@ -585,9 +776,9 @@ def _is_list_marker(text: str, num_start: int, num_end: int) -> bool:
     return bool(_LIST_MARKER_RE.match(text, num_start)) and text[num_end : num_end + 1] in ".)"
 
 
-def _is_designation(text: str, start: int, end: int) -> bool:
+def _is_designation(text: str, start: int, end: int, extra_before: str = "") -> bool:
     """True when the number is a standard/clause/table/year designation rather than a quantity."""
-    before = text[max(0, start - 24) : start]
+    before = (extra_before[-24:] if extra_before else "") + text[max(0, start - 24) : start]
     if _DESIGNATION_BEFORE_RE.search(before):
         return True
     if end < len(text) and text[end] in "([":
@@ -599,8 +790,14 @@ def _is_designation(text: str, start: int, end: int) -> bool:
         # inline enumeration ("steps: (1) do this, (2) do that") is not a value either
         return bool(re.search(r"[\d)]\s*\($", before) or re.search(r"(?:^|[\n;:,]\s*)\($", before))
     token = text[start:end]
-    # a bare year (not followed by a unit letter / percent)
-    if re.fullmatch(r"(?:19|20)\d{2}", token) and not re.search(r"[%A-Za-z°]", text[end : end + 4]):
+    # a bare year (not followed by a unit letter / percent) — but a value assigned
+    # after "=" or ":" is a SETTING ("Pickup = 2025"), never a year designation
+    # (owner directive 2026-12-31: close the year-looking relay-setting bypass).
+    if (
+        re.fullmatch(r"(?:19|20)\d{2}", token)
+        and not re.search(r"[%A-Za-z°]", text[end : end + 4])
+        and not re.search(r"[=:,]\s*$", before)
+    ):
         return True
     # "level / class / category / bus 4" are identifiers — except for a protection category
     return bool(_WEAK_DESIGNATION_BEFORE_RE.search(before)) and not _PPE_CONTEXT_RE.search(before)
@@ -631,6 +828,10 @@ def _token_value(token: str) -> Optional[float]:
             .replace("\u066b", ".")
         )
     except ValueError:
+        # word numbers ("forty", "أربعون", "خمسة وعشرون") assert the same value
+        # a digit would — parse them so the verifier can bind or withhold them.
+        if not re.search(rf"[{_DIGITS}]", token):
+            return _word_number_value(token)
         return None
 
 
@@ -859,6 +1060,88 @@ def _bind(
     return None
 
 
+def _compound_part_source(
+    value: float,
+    *,
+    is_last: bool,
+    unit: Optional[Tuple[str, str, float]],
+    tool_sources: Sequence[NumberSource],
+) -> Optional[NumberSource]:
+    """The tool source that owns ONE part of a cable compound: the leading part(s) as
+    unit-less counts, the last part in the compound's unit family (e.g. mm cross-section)."""
+    for src in tool_sources:
+        if is_last and unit is not None and src.unit:
+            src_unit = _canonical_unit(src.unit)
+            if (
+                src_unit is not None
+                and src_unit[0] == unit[0]
+                and _value_matches(value, 0, src.value * src_unit[2] / unit[2])
+            ):
+                return src
+        elif src.unit is None and _value_matches(value, 0, src.value):
+            return src
+    return None
+
+
+def _bind_compound(
+    token: str,
+    unit_text: str,
+    tool_sources: Sequence[NumberSource],
+) -> Optional[Dict[str, Any]]:
+    """Bind a cable/multi-core compound ("5x25 mm") — released only when EVERY
+    part is owned by a tool source: the leading part(s) as unit-less counts,
+    the last part in the compound's unit family (e.g. mm cross-section)."""
+    parts = [p for p in re.split(r"\s?[x×]\s?", token) if p]
+    try:
+        values = [float(p.translate(_DIGIT_TRANSLATE).replace("\u066c", "").replace(",", "")) for p in parts]
+    except ValueError:
+        return None
+    unit = _canonical_unit(unit_text) if unit_text.strip() else None
+    sources: List[str] = []
+    for i, v in enumerate(values):
+        src = _compound_part_source(
+            v, is_last=(i == len(values) - 1), unit=unit, tool_sources=tool_sources
+        )
+        if src is None:
+            return None
+        sources.append(src.origin)
+    return {
+        "value": values[-1],
+        "unit": unit[1] if unit else None,
+        "quantity": "cable_designation",
+        "source": "+".join(sources),
+    }
+
+
+
+
+
+def _binding_for_number(
+    token: str,
+    value: Optional[float],
+    unit_text: str,
+    seg: HeldSegment,
+    tool_sources: Sequence[NumberSource],
+    user_sources: Sequence[NumberSource],
+) -> Optional[Dict[str, Any]]:
+    """The binding decision for ONE held number: computed values need a tool source,
+    the user's own restatement binds as user_input, a cable compound needs every part
+    owned by a tool source, and everything else stays withheld."""
+    if value is None and re.search(r"\s?[x×]\s?", token):
+        return _bind_compound(token, unit_text, tool_sources)
+    if value is None:
+        return None
+    return _bind(
+        value,
+        _decimals(token),
+        unit_text,
+        seg.context,
+        seg.after,
+        tool_sources,
+        user_sources,
+    )
+
+
 def verify_numbers(
     segments: Sequence[HeldSegment],
     sources: Sequence[str] = (),
@@ -880,23 +1163,19 @@ def verify_numbers(
         bindings: List[Dict[str, Any]] = []
         released = seg.text
         pos = 0
-        for num_start, num_end, match_end in _iter_number_matches(seg.text):
+        for num_start, num_end, match_end in _iter_number_matches(
+            seg.text, context_before=seg.context
+        ):
             if num_start < pos:
                 continue
             token = seg.text[num_start:num_end]
-            value = _token_value(token)
-            binding = (
-                _bind(
-                    value,
-                    _decimals(token),
-                    seg.text[num_end:match_end],
-                    seg.context,
-                    seg.after,
-                    tool_sources,
-                    user_sources,
-                )
-                if value is not None
-                else None
+            binding = _binding_for_number(
+                token,
+                _token_value(token),
+                seg.text[num_end:match_end],
+                seg,
+                tool_sources,
+                user_sources,
             )
             if binding is None:
                 unverified.append(token)
@@ -911,6 +1190,9 @@ def verify_numbers(
             "bindings": bindings,
         }
     return verdicts
+
+
+
 
 
 def apply_release(emitted_text: str, verdicts: Dict[str, Dict[str, Any]]) -> Tuple[str, int]:
