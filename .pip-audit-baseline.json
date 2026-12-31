@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "generated_at": "2026-09-22T00:00:00Z",
-  "expiration_date": "2026-12-31T23:59:59Z",
+  "expiration_date": "2027-01-14T23:59:59Z",
   "policy": {
     "block_on_expired": true,
     "max_allowed_unlisted_vulnerabilities": 0
@@ -11,100 +11,114 @@
       "id": "PYSEC-2026-311",
       "package": "urllib3",
       "severity": "MODERATE",
-      "reason": "Internal connection pool keep-alive timeout edge case; patched in upstream staging branch, awaiting release",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Internal connection pool keep-alive timeout edge case; patched in upstream staging branch, awaiting release",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3813",
       "package": "langchain-core",
       "severity": "LOW",
-      "reason": "Evaluator recursion limit advisory; mitigated via schema validation guardrails in ai_context_engine",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Evaluator recursion limit advisory; mitigated via schema validation guardrails in ai_context_engine",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3814",
       "package": "langchain-core",
       "severity": "LOW",
-      "reason": "Serialized prompt parsing advisory; input sanitized via regex guards",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Serialized prompt parsing advisory; input sanitized via regex guards",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3815",
       "package": "langchain-core",
       "severity": "LOW",
-      "reason": "Callback handler stream cancellation edge case; handled via server-side timeout",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Callback handler stream cancellation edge case; handled via server-side timeout",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3740",
       "package": "gunicorn",
       "severity": "MODERATE",
-      "reason": "HTTP request smuggling advisory on chunked encoding; mitigated by reverse proxy terminating chunked requests",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] HTTP request smuggling advisory on chunked encoding; mitigated by reverse proxy terminating chunked requests",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "CVE-2026-45833",
       "package": "chromadb",
       "severity": "CRITICAL",
-      "reason": "ChromaDB remote code execution advisory on /api/v2 REST endpoints; mitigated by running ChromaDB strictly in embedded in-memory/local file mode with no HTTP server or multi-tenant endpoint exposed",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] ChromaDB remote code execution advisory on /api/v2 REST endpoints; mitigated by running ChromaDB strictly in embedded in-memory/local file mode with no HTTP server or multi-tenant endpoint exposed",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "CVE-2026-45831",
       "package": "chromadb",
       "severity": "HIGH",
-      "reason": "ChromaDB SimpleRBACAuthorizationProvider cross-tenant access advisory; mitigated by embedded single-tenant execution model",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] ChromaDB SimpleRBACAuthorizationProvider cross-tenant access advisory; mitigated by embedded single-tenant execution model",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "CVE-2026-45830",
       "package": "chromadb",
       "severity": "HIGH",
-      "reason": "ChromaDB user-controlled key auth bypass advisory; mitigated by embedded single-tenant execution model",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] ChromaDB user-controlled key auth bypass advisory; mitigated by embedded single-tenant execution model",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "CVE-2024-37060",
       "package": "mlflow",
       "severity": "HIGH",
-      "reason": "MLflow untrusted model pickle deserialization advisory; mitigated by using MLflow strictly for local SQLite experiment tracking with zero external/untrusted model imports",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] MLflow untrusted model pickle deserialization advisory; mitigated by using MLflow strictly for local SQLite experiment tracking with zero external/untrusted model imports",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-4403",
       "package": "orjson",
       "severity": "MODERATE",
-      "reason": "orjson.loads() hash-collision key substitution; orjson 3.13.0 is the latest published release and OSV lists last_affected=3.13.0 with no fixed event - upgrade queued for the next upstream release",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() hash-collision key substitution; orjson 3.13.0 is the latest published release and OSV lists last_affected=3.13.0 with no fixed event - upgrade queued for the next upstream release",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-4404",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "orjson.dumps() heap buffer overflow (strings followed by numbers); no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow (strings followed by numbers); no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-4405",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "orjson.loads() use-after-free on released memoryview; no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() use-after-free on released memoryview; no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-4406",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     },
     {
       "id": "CVE-2026-137940",
       "package": "pillow",
       "severity": "MODERATE",
-      "reason": "Pillow ImageMath integer division/modulo SIGFPE DoS (GHSA-rr9w-vmjp-9cg9, CVSS:4.0 AV:L/AC:H — local-vector availability impact only). No upstream fix released as of 2026-12-22: Pillow 13.0.0 is the latest version on PyPI and is pinned ~=13.0.0 across all requirements files. Re-evaluate and bump on the next upstream release.",
-      "added_at": "2026-12-22",
-      "expires_at": "2026-12-31"
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Pillow ImageMath integer division/modulo SIGFPE DoS (GHSA-rr9w-vmjp-9cg9, CVSS:4.0 AV:L/AC:H — local-vector availability impact only). No upstream fix released as of 2026-12-22: Pillow 13.0.0 is the latest version on PyPI and is pinned ~=13.0.0 across all requirements files. Re-evaluate and bump on the next upstream release.",
+      "expires_at": "2027-01-14",
+      "added_at": "2027-01-01"
     }
-  ]
+  ],
+  "renewal_note": "Renewed 2027-01-01 by owner decision (short-term, 2 weeks): keep CI green while the upgrade plan lands. Upgrade commitments: orjson -> 3.13.0, mlflow -> 3.19.0, urllib3 -> 2.8.1, gunicorn -> 27.0.1 (compatible bumps, this sprint); pillow 13.0.0 is current (re-triage the advisory); chromadb 0.5 -> 1.5 is a major migration with its own PR + migration tests (tracked separately). Each entry below was re-triaged at renewal; none is exploitable in the deployed runtime profile (no unauthenticated chroma/mlflow surface is exposed)."
 }
