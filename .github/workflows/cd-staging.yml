@@ -396,6 +396,37 @@ jobs:
           print(f"[Space Config] ENGINEERING_SERVICE_API_KEY synced to the CURRENT staging key (len={len(key)}, masked) on {repo}")
           PY
 
+      # Owner decision 2026-12-31: public registration grants the read-only
+      # "viewer" role on staging too. Set BEFORE the push so the rebuild that
+      # the push triggers already reads the new value.
+      - name: Set public-signup role Space variable (staging onboarding config)
+        env:
+          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          pip install -q "huggingface_hub>=0.24,<3"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          role = os.environ.get("ETAP_PUBLIC_SIGNUP_ROLE", "viewer")
+          if role not in ("viewer", "engineer"):
+              raise SystemExit(f"ETAP_PUBLIC_SIGNUP_ROLE={role!r} is not an allowed value (viewer|engineer)")
+          repo = "bazahmedux/AHMEDETAP"
+          api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
+          try:
+              api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+              print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} set on {repo}")
+          except Exception as first_err:
+              try:
+                  api.delete_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE")
+                  api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
+                  print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
+              except Exception as second_err:
+                  # Fail closed: a deploy must never run with a stale signup role.
+                  print(f"::error::Could not set ETAP_PUBLIC_SIGNUP_ROLE={role} on {repo}: {second_err or first_err}")
+                  raise SystemExit(1)
+          PY
+
       - name: Push staged snapshot to dedicated Staging HF Space (bazahmedux/AHMEDETAP)
         id: push
         run: |
@@ -444,30 +475,6 @@ jobs:
           echo "hf_sha=$HF_COMMIT" >> "$GITHUB_OUTPUT"
         env:
           STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
-
-      - name: Set public-signup role Space variable (staging onboarding config)
-        env:
-          STAGING_HF_TOKEN: ${{ secrets.STAGING_HF_TOKEN }}
-        run: |
-          set -euo pipefail
-          pip install -q "huggingface_hub>=0.24,<3"
-          python3 - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          role = os.environ.get("ETAP_PUBLIC_SIGNUP_ROLE", "engineer")
-          repo = "bazahmedux/AHMEDETAP"
-          api = HfApi(token=os.environ["STAGING_HF_TOKEN"])
-          try:
-              api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
-              print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} set on {repo}")
-          except Exception as first_err:
-              try:
-                  api.delete_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE")
-                  api.add_space_variable(repo_id=repo, key="ETAP_PUBLIC_SIGNUP_ROLE", value=role)
-                  print(f"[Space Variable] ETAP_PUBLIC_SIGNUP_ROLE={role} replaced on {repo}")
-              except Exception as second_err:
-                  print(f"::warning::Could not set ETAP_PUBLIC_SIGNUP_ROLE on {repo}: {second_err or first_err}")
-          PY
 
   verify-staging-backend:
     needs: [guard, validate-staging-environment, deploy-staging-backend]
@@ -892,5 +899,17 @@ jobs:
           else
             echo "::warning::SSE stream verification skipped - owner-provisioned test account (STAGING_TEST_EMAIL/STAGING_TEST_PASSWORD) is not configured in the 'staging' environment. All platform-health checks were genuinely verified."
           fi
+
+          # 6c. Onboarding contract proven live on staging with the SAME script the production
+          # gate runs: a fresh public signup MUST be a viewer (ETAP_PUBLIC_SIGNUP_ROLE=viewer).
+          # The UI parity check targets the staging UI (the script's default is the
+          # production UI); the engineering key is the job's API_KEY (the same staging
+          # secret the checks above use).
+          echo "6c. Verifying the signup role contract on staging (post_deploy_smoke.py)..."
+          SMOKE_BASE_URL="$STAGING_ORIGIN" \
+          SMOKE_UI_URL="$STAGING_UI" \
+          SMOKE_EXPECTED_SIGNUP_ROLE=viewer \
+          ENGINEERING_SERVICE_API_KEY="$API_KEY" \
+          python3 scripts/post_deploy_smoke.py
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="
