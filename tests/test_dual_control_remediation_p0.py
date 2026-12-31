@@ -14,6 +14,8 @@ Tests:
 from __future__ import annotations
 
 import asyncio
+import uuid
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -35,6 +37,7 @@ from api.dual_control import (
 @pytest.fixture(autouse=True)
 async def _setup_tables():
     from api.database import engine
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     with _store_lock:
@@ -46,7 +49,10 @@ async def _setup_tables():
 
 def test_db_failure_during_create_prevents_ghost_cache():
     """Verify that if database insertion fails, no ghost approval is added to memory cache."""
-    with patch("api.dual_control._db_create_approval_request", side_effect=RuntimeError("Simulated DB connection failure")):
+    with patch(
+        "api.dual_control._db_create_approval_request",
+        side_effect=RuntimeError("Simulated DB connection failure"),
+    ):
         res = create_approval_request(
             action={"type": "breaker_trip", "breaker_id": "CB-TEST-FAIL"},
             operator_id="operator_fail_test",
@@ -60,8 +66,7 @@ def test_db_failure_during_create_prevents_ghost_cache():
     # Verify memory cache contains NO entries for this attempt
     with _store_lock:
         matching = [
-            v for v in _pending_approvals.values()
-            if v.get("requested_by") == "operator_fail_test"
+            v for v in _pending_approvals.values() if v.get("requested_by") == "operator_fail_test"
         ]
         assert len(matching) == 0
 
@@ -136,6 +141,23 @@ def test_concurrent_double_approval_blocked():
     assert "already approved" in res_rej["error"].lower()
 
 
+def _events_for_request(request_id: str, page_size: int = 100) -> list[dict]:
+    """Every persisted event of one request.
+
+    ``get_audit_trail`` returns the OLDEST rows first (``timestamp.asc()``) with a
+    default page of 100, so on a database shared by parallel workers the request
+    under test can sit behind a full first page (main E2E run 53034823426). Page
+    through the trail instead of reading one window."""
+    events: list[dict] = []
+    offset = 0
+    while True:
+        page = get_audit_trail(limit=page_size, offset=offset)
+        events.extend(e for e in page if e.get("request_id") == request_id)
+        if len(page) < page_size:
+            return events
+        offset += page_size
+
+
 def test_audit_trail_persistence_and_hash_chain():
     """Verify audit events are persisted in DB, survive cache clear, and maintain SHA-256 hash chain."""
     req = create_approval_request(
@@ -165,9 +187,8 @@ def test_audit_trail_persistence_and_hash_chain():
     # Wipe in-memory caches
     _pending_approvals.clear()
 
-    # Retrieve audit trail directly from DB
-    trail = get_audit_trail(limit=100)
-    req_events = [e for e in trail if e.get("request_id") == req_id]
+    # Retrieve audit trail directly from DB (every page — see _events_for_request)
+    req_events = _events_for_request(req_id)
     assert len(req_events) >= 3
 
     event_types = [e["event_type"] for e in req_events]
@@ -179,3 +200,64 @@ def test_audit_trail_persistence_and_hash_chain():
     for e in req_events:
         assert len(e["event_hash"]) == 64
         assert len(e["previous_hash"]) == 64
+
+
+def _seed_older_events(count: int = 105) -> None:
+    """Older rows standing in for what another worker may already have written to the
+    shared test database (the suite runs against one Postgres)."""
+
+    async def seed() -> None:
+        async with get_db_context() as session:
+            base = datetime.now(UTC) - timedelta(days=1)
+            for index in range(count):
+                session.add(
+                    DualControlAuditEvent(
+                        event_id=f"older-{uuid.uuid4().hex}",
+                        request_id="older-request",
+                        tenant_id="tenant_older",
+                        event_type="request_created",
+                        actor_user_id="older-actor",
+                        timestamp=base + timedelta(seconds=index),
+                        previous_hash="0" * 64,
+                        event_hash="1" * 64,
+                    )
+                )
+
+    asyncio.run(seed())
+
+
+def test_audit_trail_lookup_sees_the_request_behind_a_full_first_page():
+    """main E2E run 53034823426: ``get_audit_trail(limit=100)`` returns the OLDEST rows
+    first, so once other tests have written 100+ events the request under test is
+    outside the first page and the audit-trail assertions saw zero events."""
+    _seed_older_events(105)
+    tenant = "tenant_audit_window"
+    req = create_approval_request(
+        action={"type": "relay_setting_change", "relay_id": "R-9"},
+        operator_id="operator_window",
+        authenticated_user_id="operator_window",
+        tenant_id=tenant,
+    )
+    req_id = req["request_id"]
+    approve_request(
+        request_id=req_id,
+        approver_id="operator_window",
+        authenticated_user_id="operator_window",
+        tenant_id=tenant,
+    )
+    approve_request(
+        request_id=req_id,
+        approver_id="checker_window",
+        authenticated_user_id="checker_window",
+        tenant_id=tenant,
+    )
+    _pending_approvals.clear()
+
+    assert len(get_audit_trail(limit=100)) == 100  # the first page is full of older rows
+    assert [e for e in get_audit_trail(limit=100) if e.get("request_id") == req_id] == []
+    req_events = _events_for_request(req_id)
+    assert [e["event_type"] for e in req_events] == [
+        "request_created",
+        "self_approval_blocked",
+        "request_approved",
+    ]
