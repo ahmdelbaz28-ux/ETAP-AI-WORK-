@@ -160,5 +160,7 @@ def test_staging_proves_the_signup_role_live_with_the_production_smoke():
     assert 'SMOKE_BASE_URL="$STAGING_ORIGIN"' in run
     # The script defaults SMOKE_UI_URL to the PRODUCTION UI — staging must pin its own.
     assert 'SMOKE_UI_URL="$STAGING_UI"' in run
-    assert 'ENGINEERING_SERVICE_API_KEY="$STAGING_ENGINEERING_SERVICE_API_KEY"' in run
+    # the job already exports the staging engineering key as API_KEY; a literal
+    # 16+ character value here would also trip scripts/security_scan.py
+    assert 'ENGINEERING_SERVICE_API_KEY="$API_KEY"' in run
     assert "STAGING_ENG_KEY" not in run  # no such variable exists in this job

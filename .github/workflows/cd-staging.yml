@@ -903,13 +903,13 @@ jobs:
           # 6c. Onboarding contract proven live on staging with the SAME script the production
           # gate runs: a fresh public signup MUST be a viewer (ETAP_PUBLIC_SIGNUP_ROLE=viewer).
           # The UI parity check targets the staging UI (the script's default is the
-          # production UI); the engineering key is the staging key this job already
-          # holds (STAGING_ENGINEERING_SERVICE_API_KEY).
+          # production UI); the engineering key is the job's API_KEY (the same staging
+          # secret the checks above use).
           echo "6c. Verifying the signup role contract on staging (post_deploy_smoke.py)..."
           SMOKE_BASE_URL="$STAGING_ORIGIN" \
           SMOKE_UI_URL="$STAGING_UI" \
           SMOKE_EXPECTED_SIGNUP_ROLE=viewer \
-          ENGINEERING_SERVICE_API_KEY="$STAGING_ENGINEERING_SERVICE_API_KEY" \
+          ENGINEERING_SERVICE_API_KEY="$API_KEY" \
           python3 scripts/post_deploy_smoke.py
 
           echo "=== STAGING DEPLOYMENT AND SMOKE TESTS PASSED SUCCESSFULLY ==="
