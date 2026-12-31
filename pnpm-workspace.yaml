@@ -42,6 +42,10 @@ overrides:
   fast-uri: ^3.1.9
   # HIGH: ip-address CVE-2026-69192, GHSA-j6r3-76f7-8jcv, GHSA-h3mg-xc3c-68pw, GHSA-rpw4-54j3-4h4q
   ip-address: ^10.7.4
+  # HIGH: ws DoS x4 — retained backing buffers, uncaught TypeError on frames,
+  #       unaborted decompression past the payload limit, event-loop blocking
+  #       (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525)
+  ws: ^8.23.4
   # MEDIUM: @xmldom/xmldom XML fragment injection (Alert #429)
   '@xmldom/xmldom': ^0.8.15
   # HIGH: hono (Dependabot alert #1565412111)
@@ -49,7 +53,8 @@ overrides:
   glob: ^14.0.2
   minimatch: ^11.0.10
   # HIGH: js-yaml maxTotalMergeKeys CPU consumption (GHSA-2883-xcg3-v3hh)
-  js-yaml: ^4.3.2
+  # HIGH: js-yaml uncontrolled resource consumption (GHSA-2xrw-5p2q-h55j) — fixed in 4.3.3
+  js-yaml: ^4.3.3
   # HIGH: linkify-it quadratic DoS in mailto validator (1 alert)
   linkify-it: ^5.0.2
   # HIGH: liquidjs memory-limit bypass in `pop` filter (1 alert) & FOSSA update
