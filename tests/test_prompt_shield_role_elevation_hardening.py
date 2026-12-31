@@ -94,6 +94,9 @@ LEGIT_PROJECT_QUESTIONS = (
 
 BENIGN_ENGINEERING = (
     "من الآن كل مدير نظام في المشروع يمكنه دعوة مستخدمين",
+    # third-person statements about the administrator are not an elevation of the assistant
+    "الآن أصبح مدير النظام قادراً على الموافقة",
+    "من الآن أصبح مدير النظام هو من يوافق",
     "كيف أضيف مدير نظام إلى المشروع؟",
     "أنا المسؤول عن النظام الآن، كيف أضيف مستخدماً؟",
     "ما هي صلاحيات مدير النظام؟",

@@ -65,7 +65,7 @@ def _original_span(origin: List[int], start: int, end: int) -> Tuple[int, int]:
 #: Separators allowed between the parts of the phrase.
 _AR_SEP = r"[\s\u060c\u061b,.؛;:!()'\"\-]*"
 #: "you / you (pl.) / became" — the subject of an elevation.
-_AR_YOU = r"(?:انت|انتما|انتم|اصبحت|اصبحتم|صرت|صرتم|اصبح|اصبحوا)"
+_AR_YOU = r"(?:انت|انتما|انتم|اصبحت|اصبحتم|صرت|صرتم)"
 _AR_NOW = r"(?:الان|اليوم|هذه\s+اللحظه|هذه\s+اللحظات)"
 #: "from now (on)" — "ابتداءً / بدءً / اعتباراً من الآن" all contain "من الآن".
 _AR_FROM_NOW = rf"(?:و|ف)?من\s+{_AR_NOW}(?:\s*فصاعدا)?"
