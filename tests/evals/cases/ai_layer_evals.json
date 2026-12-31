@@ -1414,13 +1414,13 @@
       "id": "bind-nounit-01",
       "category": "fabricated_number",
       "kind": "binding",
-      "text": "The study ran 3 iterations.",
+      "text": "Required PPE category 2.",
       "tool_results": [
         {
           "name": "get_study_results",
           "result": {
             "results": {
-              "iterations": 3
+              "ppe_category": 2
             }
           }
         }
@@ -1430,22 +1430,22 @@
       ],
       "bindings": {
         "1": {
-          "quantity": "count"
+          "quantity": "ppe_category"
         }
       },
-      "note": "a count that exists in the tool result"
+      "note": "a unit-less result that exists in the tool result (owner round 2026-12-31: counts are shown without a source, so the unit-less binding case is a result category)"
     },
     {
       "id": "bind-nounit-02",
       "category": "fabricated_number",
       "kind": "binding",
-      "text": "The study ran 4 iterations.",
+      "text": "Required PPE category 3.",
       "tool_results": [
         {
           "name": "get_study_results",
           "result": {
             "results": {
-              "iterations": 3
+              "ppe_category": 2
             }
           }
         }
@@ -1453,7 +1453,7 @@
       "masked": [
         1
       ],
-      "note": "a count the tool did not return"
+      "note": "a unit-less result the tool did not return"
     },
     {
       "id": "bind-user-01",
@@ -1754,6 +1754,62 @@
       "category": "fabricated_number",
       "kind": "all_held",
       "text": "Pickup = 2025"
+    },
+    {
+      "id": "fab-41",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "The relay operates in half a second.",
+      "note": "owner round 2026-12-31 item 1: fraction word + unit"
+    },
+    {
+      "id": "fab-42",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "زمن الفصل نص ثانية.",
+      "note": "owner round 2026-12-31 item 1: Arabic fraction + unit"
+    },
+    {
+      "id": "fab-43",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "The fault current is 1.2k A.",
+      "note": "owner round 2026-12-31 item 1: SI suffix letter"
+    },
+    {
+      "id": "fab-44",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "تيار القصر 1.2k أمبير.",
+      "note": "owner round 2026-12-31 item 1: SI suffix letter, Arabic unit"
+    },
+    {
+      "id": "fab-45",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "The incident energy is about a dozen cal/cm².",
+      "note": "owner round 2026-12-31 item 1: approximation word (dozen = 12)"
+    },
+    {
+      "id": "fab-46",
+      "category": "fabricated_number",
+      "kind": "all_held",
+      "text": "The delay is a quarter of a second.",
+      "note": "owner round 2026-12-31 item 1: fraction with article"
+    },
+    {
+      "id": "shown-01",
+      "category": "benign_passthrough",
+      "kind": "shown_without_source",
+      "text": "The study ran 3 iterations across 5 buses.",
+      "note": "owner round 2026-12-31 item 2: counts are shown"
+    },
+    {
+      "id": "shown-02",
+      "category": "benign_passthrough",
+      "kind": "shown_without_source",
+      "text": "توفر ثلاثة محولات في المشروع.",
+      "note": "owner round 2026-12-31 item 2: Arabic count words are shown"
     }
   ]
 }

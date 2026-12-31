@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "description": "Reviewed normative reference values for the chat numeric verifier (api/chat_trust.py). A normative number in a model answer is shown ONLY when it matches an entry of this file (value + unit + quantity), and it is then labelled «قيمة مرجعية» with the entry's source and version. Computed project results are never released from this file — they come from tool results only. Add an entry only after an engineer's review: every entry must carry id, value, quantity, source, version, reviewed_by and reviewed_on (the loader rejects the file otherwise).",
+  "values": []
+}

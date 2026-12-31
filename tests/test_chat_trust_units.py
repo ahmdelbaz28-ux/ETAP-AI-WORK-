@@ -180,7 +180,7 @@ def test_user_sources_read_units_quantities_and_unit_less_counts():
     sources = ct._user_sources(["Bolted fault current 12.5 kA, 3 buses, ppe category 2"])
     quantities = sorted((str(s.quantity), str(s.unit), s.value) for s in sources)
     assert ("bolted_fault_current", "kA", 12.5) in quantities
-    assert ("count", "None", 3.0) in quantities
+    assert ("count", "None", 3.0) not in quantities  # counts are shown, they need no source
     assert ("ppe_category", "None", 2.0) in quantities
     assert ct._user_sources(["no numbers here"]) == []
 

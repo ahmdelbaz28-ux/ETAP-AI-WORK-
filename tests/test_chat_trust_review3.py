@@ -143,7 +143,8 @@ def test_number_split_from_its_unit_across_deltas_keeps_the_unit():
         assert held == [("12.5 kA", False)], chunks
         assert text == "Fault current: 12.5 kA.", chunks
     # a number that really ends the sentence is not delayed past the end of the stream
-    assert _stream(["There are 3 ", "buses."])[1] == [("3", True)]
+    # (owner round 2026-12-31: a count such as "3 buses" is shown, never held)
+    assert _stream(["There are 3 ", "buses."])[1] == []
 
 
 # ── real study results ────────────────────────────────────────────────────────
