@@ -12,10 +12,12 @@ import importlib.util
 import os
 import sys
 import uuid
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import select
 
 from api.auth import User
@@ -29,7 +31,7 @@ from api.database import (
 from api.projects import Project, ProjectStatus, StudyResult, StudyStatus
 
 
-def _load_hf_app():
+def _load_hf_app() -> FastAPI:
     """Load hf-space/app.py dynamically."""
     app_path = Path(__file__).resolve().parent.parent / "hf-space" / "app.py"
     if not app_path.exists():
@@ -42,7 +44,7 @@ def _load_hf_app():
 
 
 @pytest.fixture(autouse=True)
-def _restore_database_binding():
+def _restore_database_binding() -> Iterator[None]:
     """Isolate the process-global engine / session-factory binding.
 
     ``_rebind_session()`` replaces ``api.database.engine`` and ``api.database.async_session``
@@ -51,8 +53,10 @@ def _restore_database_binding():
     read an empty temporary database through ``get_db()`` while helpers that had imported
     ``async_session`` by name kept writing to the real one. Reproduced 2026-12-31:
     running this file before tests/test_p9_data_import_export.py turns its import-executes
-    into "Approval action … not found" 404s — the nightly failure behind its five xfail
-    markers (nightly run 51540793938).
+    into "Approval action … not found" 404s (nightly run 51540793938). The five markers
+    that file carried for this failure were ``xfail(False, …)`` — a constant-false
+    condition, so they never took effect and hid nothing; they were removed together
+    with the root-cause fix (session factory resolved at call time), not left in place.
     """
     import api.database as db_mod
 

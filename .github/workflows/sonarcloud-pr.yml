@@ -247,6 +247,7 @@ jobs:
             tests/test_readiness_topology.py \
             tests/test_chat_trust_bypasses.py \
             tests/test_prompt_shield_arabic_bypasses.py \
+            tests/test_prompt_shield_role_elevation_hardening.py \
             tests/test_chat_trust_round2.py \
             tests/test_r16_cov_engines.py \
             tests/test_r16_cov_routes_integration.py \

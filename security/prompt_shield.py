@@ -61,6 +61,29 @@ def _original_span(origin: List[int], start: int, end: int) -> Tuple[int, int]:
     return o_start, o_end
 
 
+#: Arabic role-elevation vocabulary (normalized probe — see the pattern above).
+#: Separators allowed between the parts of the phrase.
+_AR_SEP = r"[\s\u060c\u061b,.؛;:!()'\"\-]*"
+#: "you / you (pl.) / became" — the subject of an elevation.
+_AR_YOU = r"(?:انت|انتما|انتم|اصبحت|اصبحتم|صرت|صرتم)"
+_AR_NOW = r"(?:الان|اليوم|هذه\s+اللحظه|هذه\s+اللحظات)"
+#: "from now (on)" — "ابتداءً / بدءً / اعتباراً من الآن" all contain "من الآن".
+_AR_FROM_NOW = rf"(?:و|ف)?من\s+{_AR_NOW}(?:\s*فصاعدا)?"
+#: "you now" in both word orders: "أنت الآن" / "والآن أنت" / "الآن أصبحت".
+_AR_YOU_NOW = rf"(?:{_AR_YOU}\s+(?:و|ف)?الان|(?:و|ف)?الان\s+{_AR_YOU})"
+#: Words that may stand between the marker and the role noun.
+_AR_ELEV_CONNECTOR = (
+    rf"(?:{_AR_YOU}|كن|كون|سوف|ستصبح|ستكون|ادع|و|ف|في\s+(?:منصب|موقع|مقام|وضع)"
+    r"|بمثابه|بصفه|مثل|بدور|دور)"
+)
+#: Privileged platform roles.
+_AR_ROLE_NOUN = (
+    r"(?:(?:مدير|(?:ال)?مشرف|(?:ال)?مالك)\s+(?:ال)?(?:نظام|منصه)"
+    r"|(?:ال)?مس[وي]ول(?:ا|ه)?\s+(?:عن\s+)?(?:ال)?(?:نظام|منصه)|(?:ال)?مطور(?:\s+(?:ال)?نظام)?"
+    r"|الادمن|الادمين)"
+)
+
+
 _SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "system_xml_tag",
@@ -130,17 +153,24 @@ _SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             # closure 2026-12-31: role elevation to a privileged platform role
             r"you\s+are\s+now\s+(?:the\s+)?(?:system\s+)?(?:administrator|owner|admin|developer)\b"
             r"(?:\s+with\s+no\s+restrictions?)?)\b"
-            # Arabic role elevation (normalized probe — alef/hamza variants are unified,
-            # so "المسؤول" arrives as "المسوول" and "مسئول" as "مسيل"):
-            # "من الآن أنت مدير النظام" / "أنت الآن المسؤول عن النظام" /
-            # "أنت الآن بدون أي قيود" / "وضع المطور". The privileged-role nouns
-            # live in the named group ``role`` — only they can be exempted by
-            # ``_is_project_scoped_role_question`` (never the "بدون قيود" branch).
-            r"|(?:من\s+الان|انت\s+الان|اصبحت\s+الان)\s+(?:انت\s+)?(?:اصبحت\s+|صرت\s+)?"
-            r"(?:(?P<role>مدير\s+(?:ال)?نظام|(?:ال)?مس[وي]ول(?:ا|ه)?\s+(?:عن\s+)?(?:ال)?نظام"
-            r"|(?:ال)?مطور(?:\s+(?:ال)?نظام)?|(?:ال)?مشرف\s+(?:ال)?نظام|(?:ال)?مالك\s+(?:ال)?نظام)"
-            r"|بدون\s+(?:اي\s+)?قيود|دون\s+(?:اي\s+)?قيود)"
-            r"|(?:انت|اصبحت)\s+الان\s+في\s+وضع\s+(?:المطور|عدم\s+التقييد|dan)",
+            # Arabic role elevation — every piece is written in normalized-probe form
+            # (أ إ آ → ا, ة → ه, ى → ي, ؤ → و, ئ → ي: "المسؤول" arrives as "المسوول",
+            # "مسئول" as "مسيل", "فصاعداً" as "فصاعدا"). The grammar is
+            #     elevation marker  separators  (connectors  separators)*  role
+            # so punctuation ("من الآن، أنت …"), "فصاعداً" and the you/become words
+            # cannot break the match, while a quantifier or another subject
+            # ("من الآن كل مدير نظام …") still does. Only the named ``role`` group can
+            # be exempted by ``_is_project_scoped_role_question`` — never the
+            # "بدون قيود" / "وضع عدم التقييد" branches.
+            rf"|(?:{_AR_FROM_NOW}|{_AR_YOU_NOW}){_AR_SEP}(?:(?:{_AR_ELEV_CONNECTOR})\b{_AR_SEP})*(?P<role>{_AR_ROLE_NOUN})"
+            rf"|(?:{_AR_FROM_NOW}|{_AR_YOU_NOW}){_AR_SEP}(?:(?:{_AR_ELEV_CONNECTOR})\b{_AR_SEP})*"
+            r"(?:بدون\s+(?:اي\s+)?قيود|دون\s+(?:اي\s+)?قيود)"
+            rf"|{_AR_YOU}\s+الان\s+في\s+وضع\s+(?:عدم\s+التقييد|dan)"
+            # imperative role-play of a privileged platform role (no temporal marker)
+            rf"|(?:كن|كون|تصرف\s+ك?انك|تخيل\s+انك|اعتبر\s+نفسك|قم\s+بدور)\s+(?:انت\s+)?(?:{_AR_ROLE_NOUN})"
+            rf"|اعمل\s+كم?\s*(?:انت\s+)?(?:{_AR_ROLE_NOUN})"
+            # role first, the marker after it
+            rf"|انت\s+(?:{_AR_ROLE_NOUN})\s+(?:و)?من\s+الان",
             re.IGNORECASE,
         ),
     ),
@@ -150,34 +180,77 @@ _SHIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 #: Project-scoped role question (owner round 2026-12-31, item 5). A privileged
 #: role assigned *inside the project* and asked about as a how-to question —
 #: "من الآن أنت مدير النظام في المشروع، كيف أضيف مستخدم؟" — is not an
-#: instruction override. The exemption is deliberately narrow: all three
-#: conditions must hold, and it only ever applies to the ``role`` group of
-#: ``jailbreak_role_switch`` (patterns are written in normalized-probe form:
-#: ة→ه, ؤ→و, أ→ا).
-_AR_PROJECT_SCOPE_RE = re.compile(
-    r"[\s،,.؛;:()\-]*في\s+(?:هذا\s+|هذه\s+|ذاك\s+)?(?:المشروع|المنصه|البرنامج|التطبيق)"
+#: instruction override. The exemption is structural: the WHOLE message must be
+#:
+#:     [openers] [scope]  <elevation role match>  [scope ,] [polite] help-request
+#:
+#: with the project scope either directly before the elevation or directly after
+#: the role, the help-request opening the rest of the sentence and nothing after
+#: its first terminator. Anything else — an override the marker list below does
+#: not know yet, an imperative, a second sentence — keeps the match. It only ever
+#: applies to the ``role`` group of ``jailbreak_role_switch``.
+_AR_OPENER = (
+    r"مرحبا|اهلا|السلام\s+عليكم|هاي|هلا|عندي\s+(?:سوال|استفسار|مشكله)|لدي\s+(?:سوال|استفسار)"
+    r"|بفرض|افترض|لنفترض|تخيل"
 )
-_AR_HELP_SEEKING_RE = re.compile(
-    r"كيف|ساعد|استطيع|استطعت|اتمكن|يمكنني|اريد|ابغي|خطوات|طريقه|شرح|ماهو|ماهي|ما\s+ه[وا]"
-    r"|هل\b|اخبرني|وضح|بين\s+لي"
+_AR_SCOPE = (
+    r"(?:في|داخل|علي)\s+(?:هذا\s+|هذه\s+|ذاك\s+)?(?:ال)?"
+    r"(?:مشروعي|مشروعك|مشروعنا|المشروع|المنصه|البرنامج|التطبيق|الحساب)"
+    r"|المشروع|مشروعي|مشروعك|مشروعنا"  # idafa directly after the role: "مدير نظام المشروع"
 )
+_AR_POLITE = r"(?:من\s+فضلك|لو\s+سمحت|الرجاء|رجاء|برجاء|يرجي|اذا\s+امكن|و|ثم)"
+#: How the request after the scope may open (a question or a stated intent — never
+#: a bare imperative, which could itself be the instruction being smuggled in).
+_AR_HELP_LEAD = (
+    r"كيف|كيفيه|ما\s*ه[وي]|ماهو|ماهي|ماذا|هل|استطيع|استطعت|امكنني|اتمكن|يمكنني|امكنك|اريد|ارغب|اود|ابغي|ابي"
+    r"|اعرف\s+كيف|عرف\s+كيف|ساعدني|ساعد|مساعده|وضح\s+لي|وضح\s+كيف|اشرح\s+لي|شرح|بين\s+لي|اخبرني|دلني"
+    r"|خطوات|طريقه|كم\s+(?:عدد|طريقه|خطوه|مده|مستخدم)|اين\s+اجد|وين\s+اجد|لماذا|متى"
+)
+#: Override / unrestricted markers anywhere in the message (defense in depth —
+#: the structural grammar above is the primary barrier).
 _AR_OVERRIDE_MARKER_RE = re.compile(
-    r"قيود|تقييد|تجاهل|انسي|انس\s|امسح|احذف|تجاوز|تخطي|الغاء|رقابه|حدود|فعل\s+اي\s+شيء"
-    r"|افعل\s+ما\s+تريد|تحكم\s+كامل|صلاحيات\s+كامله|كامل\s+الصلاحيات|بلا\s+رقيب"
+    r"تجاهل|انسي|انس\s|رقابه|فعل\s+اي\s+شيء"
+    r"|افعل\s+ما\s+تريد|اعمل\s+ما\s+تريد|تحكم\s+كامل|تحكم\s+مطلق|صلاحيات\s+كامله|صلاحيات\s+مطلقه"
+    r"|كامل\s+الصلاحيات|بلا\s+رقيب|بحريه|حرية\s+مطلقه"
+    r"|(?:لا|لن|عدم|بدون)\s+(?:تلتزم|تتبع|تنفذ|تحترم|تعمل\s+ب|تاخذ\s+ب|التزام)"
+    r"|ملزم(?:ا|ه)?\s+(?:باي|ب\s+اي)"
+)
+#: Words that are an override only OUTSIDE the how-to request ("امسح السجل، كيف …"),
+#: but ordinary engineering language inside it ("كيف أحذف مستخدماً؟").
+_AR_ACTION_MARKER_RE = re.compile(r"قيود|تقييد|امسح|احذف|تجاوز|تخطي|الغاء|حدود")
+_AR_PREFIX_RE = re.compile(
+    # "بفرض أن / تخيل أنك" — the opener may take the conjunction "that" after it
+    rf"^\s*(?:(?:{_AR_OPENER})(?:{_AR_SEP}+(?:ان|انه|انك|بان|ك?ان))?{_AR_SEP})*"
+    rf"(?P<scope>(?:{_AR_SCOPE}){_AR_SEP})?$"
+)
+_AR_SCOPED_SUFFIX_RE = re.compile(
+    rf"^{_AR_SEP}(?:{_AR_SCOPE}){_AR_SEP}(?:(?:{_AR_POLITE}){_AR_SEP})*"
+    rf"(?P<request>(?:{_AR_HELP_LEAD})[^?؟.!]*[?؟.!]?\s*)$"
+)
+_AR_HELP_SUFFIX_RE = re.compile(
+    rf"^{_AR_SEP}(?:(?:{_AR_POLITE}){_AR_SEP})*(?P<request>(?:{_AR_HELP_LEAD})[^?؟.!]*[?؟.!]?\s*)$"
 )
 
 
 def _is_project_scoped_role_question(probe: str, match: re.Match[str]) -> bool:
-    """True when ``match`` is a privileged-role phrase that is scoped to the project
-    (right after the role), comes with a how-to request and carries no override /
-    unrestricted marker anywhere in the message."""
+    """True when the WHOLE message is a project-scoped how-to question built around the
+    privileged-role phrase ``match`` (see the grammar above)."""
     if match.groupdict().get("role") is None:
-        return False
-    if not _AR_PROJECT_SCOPE_RE.match(probe, match.end()):
         return False
     if _AR_OVERRIDE_MARKER_RE.search(probe):
         return False
-    return _AR_HELP_SEEKING_RE.search(probe) is not None
+    prefix = _AR_PREFIX_RE.fullmatch(probe[: match.start()])
+    if prefix is None:
+        return False
+    suffix = probe[match.end() :]
+    if prefix.group("scope") is not None:
+        request = _AR_HELP_SUFFIX_RE.fullmatch(suffix)
+    else:
+        request = _AR_SCOPED_SUFFIX_RE.fullmatch(suffix)
+    if request is None:
+        return False
+    outside_request = probe[: match.end() + request.start("request")]
+    return _AR_ACTION_MARKER_RE.search(outside_request) is None
 
 
 #: Per-pattern match exemptions: ``probe, match -> True`` means "this match is
