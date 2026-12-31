@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2026-12-31T15:58:58.203112+00:00** by indexer v2.0.0.
+> Auto-generated on **2026-12-31T19:04:37.029239+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -11,14 +11,14 @@
 |:---|---:|
 | Python | Packages | 41 |
 | Python | Files | 443 |
-| Python | Classes | 1042 |
-| Python | Functions | 1118 |
+| Python | Classes | 1043 |
+| Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 494 |
-| Total | Tests | 6183 |
+| Test | Files | 496 |
+| Total | Tests | 6225 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 594 |
+| Environment | Variables | 596 |
 | Scripts | | 231 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -122,7 +122,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **594** variables
+Total: **596** variables
 
 ### General
 
@@ -426,6 +426,7 @@ Total: **594** variables
 - `NEO4J_URI`
 - `NEO4J_USER`
 - `NEO4J_USERNAME`
+- `NORMATIVE_REFERENCE_VALUES_FILE`
 - `NOTION_API_KEY`
 - `NOTION_DATABASE_ID`
 - `NOTION_ENABLED`
@@ -586,6 +587,7 @@ Total: **594** variables
 - `SMITHERY_SERVER_EQUIPMENT`
 - `SMITHERY_SERVER_REPORT_GEN`
 - `SMITHERY_SERVER_STANDARDS_DB`
+- `SMOKE_EXPECTED_SIGNUP_ROLE`
 - `SONAR_TOKEN`
 - `SPACE_REPLICAS`
 - `SPACE_REPO`
@@ -1583,25 +1585,28 @@ provider?, model
 - **async def** `get_current_workflow_run()` (line 2143)
 - **async def** `chat_stream_endpoint()` (line 2177)
 
-#### 📄 `api/chat_trust.py` _60.0 KB_
+#### 📄 `api/chat_trust.py` _77.8 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 
 * **Numbers are
 
-- **Class** `HeldSegment` (line 578)
-- **Class** `NumberSource` (line 589)
-- **Class** `NumericHoldbackFilter` (line 600)
+- **Class** `HeldSegment` (line 795)
+- **Class** `NumberSource` (line 806)
+- **Class** `NumericHoldbackFilter` (line 817)
   - Methods: `feed()`, `flush()`
-- **def** `chat_system_prompt()` (line 70)
-- **def** `prompt_provenance()` (line 76)
-- **def** `tool_result_envelope()` (line 131)
-- **def** `mask_all_numbers()` (line 806)
-- **def** `verify_numbers()` (line 1145)
-- **def** `apply_release()` (line 1198)
-- **def** `summarize_verification()` (line 1215)
-- **async def** `execute_chat_tool()` (line 1239)
+- **Class** `_ReferenceCacheEntry` (line 1281)
+- **def** `chat_system_prompt()` (line 73)
+- **def** `prompt_provenance()` (line 79)
+- **def** `tool_result_envelope()` (line 134)
+- **def** `mask_all_numbers()` (line 1051)
+- **def** `load_reference_values()` (line 1296)
+- **def** `reference_entry_meta()` (line 1371)
+- **def** `verify_numbers()` (line 1595)
+- **def** `apply_release()` (line 1661)
+- **def** `summarize_verification()` (line 1678)
+- **async def** `execute_chat_tool()` (line 1702)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -6700,9 +6705,9 @@ Supports rea
 | Type | Count |
 |:---|---:|
 | ui-component | 334 |
-| ui-page | 63 |
-| python-module | 41 |
 | api-route | 120 |
+| python-module | 41 |
+| ui-page | 63 |
 | **TOTAL** | **558** |
 
 ---
@@ -6861,6 +6866,7 @@ Supports rea
 | `test_chat_trust_boundary.py` | 38 | 0 | **38** |
 | `test_chat_trust_bypasses.py` | 11 | 0 | **11** |
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
+| `test_chat_trust_round2.py` | 33 | 0 | **33** |
 | `test_chat_trust_units.py` | 20 | 0 | **20** |
 | `test_ci_check_evaluator.py` | 15 | 0 | **15** |
 | `test_claims_audit_execution_based.py` | 19 | 0 | **19** |
@@ -7064,6 +7070,7 @@ Supports rea
 | `test_pso_coordinator.py` | 7 | 0 | **7** |
 | `test_pso_core.py` | 6 | 0 | **6** |
 | `test_pso_opf.py` | 5 | 0 | **5** |
+| `test_public_signup_role_policy.py` | 8 | 0 | **8** |
 | `test_quiz_l3_golden.py` | 2 | 0 | **2** |
 | `test_r15_error_classification_422.py` | 8 | 0 | **8** |
 | `test_r16_cov_abac_actions.py` | 4 | 0 | **4** |
@@ -7214,7 +7221,7 @@ Supports rea
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
 | `test_optimal_power_flow.py` | 1 | 0 | **1** |
-| `test_ai_layer_evals.py` | 11 | 0 | **11** |
+| `test_ai_layer_evals.py` | 12 | 0 | **12** |
 | `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
 | `test_retry_behavior.py` | 11 | 0 | **11** |
 | `test_skill_loading.py` | 7 | 0 | **7** |
@@ -7368,7 +7375,7 @@ Supports rea
 | `scripts/patch-mastra.js` | js | 1.9 KB |  |
 | `scripts/pin-versions.mjs` | mjs | 1.6 KB |  |
 | `scripts/pip_audit_gate.py` | py | 5.6 KB | scripts/pip_audit_gate.py — Blocking dependency security aud |
-| `scripts/post_deploy_smoke.py` | py | 12.6 KB | scripts/post_deploy_smoke.py — End-to-End Post-Deployment Ve |
+| `scripts/post_deploy_smoke.py` | py | 13.5 KB | scripts/post_deploy_smoke.py — End-to-End Post-Deployment Ve |
 | `scripts/postman_login.py` | py | 1.1 KB |  |
 | `scripts/pre-push-check.sh` | sh | 6.3 KB | !/bin/bash |
 | `scripts/production_cutover_preflight.py` | py | 10.8 KB | scripts/production_cutover_preflight.py — Production Databas |

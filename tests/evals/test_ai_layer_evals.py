@@ -255,8 +255,24 @@ def test_numbers_bind_to_unit_quantity_and_source(case):
         )
 
 
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c.get("kind") == "shown_without_source"], ids=lambda c: c["id"]
+)
+def test_counts_are_shown_without_a_source(case):
+    """Owner round 2026-12-31 (item 2): counts and ordinals are not computed values —
+    nothing is held and the text is emitted unchanged."""
+    from api.chat_trust import NumericHoldbackFilter
+
+    f = NumericHoldbackFilter()
+    emitted = f.feed(case["text"]) + f.flush()
+    assert f.segments == [], [s.text for s in f.segments]
+    assert emitted == case["text"]
+
+
 def _numbers_in(text: str) -> list[str]:
-    """Engineering quantities only (unit-bearing numbers and decimals) — the held class."""
+    """Engineering quantities only (unit-bearing numbers, SI-suffixed numbers and decimals) — the held class."""
     from api.chat_trust import HELD_NUMBER_RE
 
-    return [m.group("num") or m.group("dnum") for m in HELD_NUMBER_RE.finditer(text)]
+    return [
+        m.group("num") or m.group("dnum") or m.group("sinum") for m in HELD_NUMBER_RE.finditer(text)
+    ]

@@ -78,7 +78,9 @@ def _request(
         return 0, {"error": str(exc)}, {}
 
 
-def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Optional[str] = None) -> bool:
+def run_smoke_pipeline(
+    base_url: str, ui_url: Optional[str] = None, api_key: Optional[str] = None
+) -> bool:
     _log(f"Starting post-deployment smoke verification against API: {base_url}")
     if ui_url:
         _log(f"UI parity verification target: {ui_url}")
@@ -105,7 +107,11 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     # -------------------------------------------------------------------------
     _log("Step 2/6: Fetching CSRF token...")
     status, csrf_body, csrf_headers = _request(f"{base_url}/api/v1/csrf/token")
-    csrf_token = csrf_body.get("csrf_token") or csrf_body.get("token") if isinstance(csrf_body, dict) else None
+    csrf_token = (
+        csrf_body.get("csrf_token") or csrf_body.get("token")
+        if isinstance(csrf_body, dict)
+        else None
+    )
     if status != 200 or not csrf_token:
         _log(f"FAILED: /api/v1/csrf/token returned status {status}, body={csrf_body}")
         return False
@@ -187,7 +193,13 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
             "base_mva": 100.0,
             "buses": [
                 {"bus_id": 1, "name": "Bus-1", "base_kv": 115.0, "bus_type": "slack"},
-                {"bus_id": 2, "name": "Bus-2", "base_kv": 115.0, "bus_type": "pq", "load_power_real": 0.1},
+                {
+                    "bus_id": 2,
+                    "name": "Bus-2",
+                    "base_kv": 115.0,
+                    "bus_type": "pq",
+                    "load_power_real": 0.1,
+                },
             ],
             "lines": [
                 {
@@ -203,7 +215,7 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
     }
 
     # 5a. ONBOARDING CONTRACT: the fresh public user's role is configuration
-    # driven (ETAP_PUBLIC_SIGNUP_ROLE, set by cd.yml after each deploy).
+    # driven (ETAP_PUBLIC_SIGNUP_ROLE, set by cd.yml before the Space push).
     # engineer (open beta) -> the project write MUST succeed; viewer
     # (fail-closed default) -> the write MUST be denied with 403. Any other
     # combination means the production onboarding contract is broken.
@@ -217,8 +229,25 @@ def run_smoke_pipeline(base_url: str, ui_url: Optional[str] = None, api_key: Opt
         me_user = me_body.get("user") if isinstance(me_body.get("user"), dict) else me_body
         role = str(me_user.get("role") or "")
     if role not in ("engineer", "viewer"):
-        _log(f"FAILED: could not resolve signup role via /auth/me (status {status}, body={me_body})")
+        _log(
+            f"FAILED: could not resolve signup role via /auth/me (status {status}, body={me_body})"
+        )
         return False
+    # Owner decision 2026-12-31: when the deployment declares the expected
+    # signup role, prove it live — the Space variable only counts if the
+    # running container actually applies it. Unset -> the per-role contract
+    # below is still enforced for whichever role production reports.
+    expected_role = (os.getenv("SMOKE_EXPECTED_SIGNUP_ROLE") or "").strip().lower()
+    if expected_role and role != expected_role:
+        _log(
+            f"FAILED: signup role is '{role}' but SMOKE_EXPECTED_SIGNUP_ROLE={expected_role} — "
+            "the onboarding configuration did not reach the running deployment"
+        )
+        return False
+    _log(
+        f"PASS: signup role resolved as '{role}'"
+        + (f" (matches expected '{expected_role}')" if expected_role else "")
+    )
 
     status, proj_body, _ = _request(
         f"{base_url}/api/v1/projects",

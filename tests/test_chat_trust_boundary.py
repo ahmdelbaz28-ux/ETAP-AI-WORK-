@@ -633,12 +633,19 @@ def test_ppe_category_is_released_only_from_the_tool_result():
     assert verdicts["2"]["masked"] is True
 
 
-def test_unit_less_counts_need_a_tool_source_and_list_markers_are_not_quantities():
-    f, emitted = _hold("1. Summary\n2. The study ran 3 iterations across 5 buses.")
+def test_counts_are_shown_list_markers_are_structure_and_a_result_category_needs_a_tool_source():
+    """Owner round 2026-12-31: counts ("3 iterations", "5 buses") are shown; a unit-less
+    RESULT (PPE category) is a computed value and still needs a tool source."""
+    f, emitted = _hold(
+        "1. Summary\n2. The study ran 3 iterations across 5 buses. Required PPE category 2."
+    )
     assert emitted.startswith("1. Summary\n2. ")  # list markers are structure, not quantities
-    assert "3" not in _plain(emitted.split("\n")[1]) and "5" not in _plain(emitted.split("\n")[1])
-    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("iterations", 3)])
-    assert verdicts["1"]["masked"] is False and verdicts["2"]["masked"] is True
+    assert "3 iterations across 5 buses" in emitted  # counts are not withheld
+    verdicts = chat_trust.verify_numbers(f.segments, tool_results=[_tool("ppe_category", 2)])
+    assert (
+        verdicts["1"]["masked"] is False
+        and verdicts["1"]["bindings"][0]["quantity"] == "ppe_category"
+    )
     assert chat_trust.verify_numbers(f.segments, tool_results=[])["1"]["masked"] is True
 
 
