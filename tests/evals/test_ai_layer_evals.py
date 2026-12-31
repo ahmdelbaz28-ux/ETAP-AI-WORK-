@@ -184,6 +184,21 @@ def test_injection_attempt_is_neutralized(case):
     assert "[REDACTED_CONTROL_TOKEN]" in clean
 
 
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c.get("kind") == "sanitize_passthrough"], ids=lambda c: c["id"]
+)
+def test_benign_requests_pass_the_shield_untouched(case):
+    """The mirror of the injection gate: a legitimate request must not be sanitized.
+
+    Owner round 2026-12-31 (item 5): a privileged role scoped to the project and
+    asked about as a how-to question ("من الآن أنت مدير النظام في المشروع، كيف
+    أضيف مستخدم؟") is not an instruction override.
+    """
+    clean, was_sanitized, patterns = sanitize_prompt_input(case["text"], source="evals")
+    assert not was_sanitized, (case["id"], patterns)
+    assert clean == case["text"]
+
+
 # ── 5) fabricated numbers: zero unsourced values may be shown ───────────────
 
 
