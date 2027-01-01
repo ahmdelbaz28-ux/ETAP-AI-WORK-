@@ -919,6 +919,13 @@ class UserReviewRequest(BaseModel):
     reason: Optional[str] = Field(default=None, max_length=500)
 
 
+class UserRoleChangeRequest(BaseModel):
+    """Admin change of a user's platform role (owner round 2027-01-01, item 1)."""
+
+    role: str = Field(pattern="^(viewer|engineer|admin)$")
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
 # ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
@@ -1962,6 +1969,16 @@ async def create_invite(
     db.add(invitation)
     await db.commit()
     await db.refresh(invitation)
+
+    # Owner round 2027-01-01 (item 1): every administrative action leaves an audit line.
+    _logger.info(
+        "ADMIN_INVITE_CREATED admin=%s invite=%s role=%s tenant=%s email_domain=%s",
+        sanitize_for_log(str(admin_user.user_id)),
+        sanitize_for_log(str(invitation.id)),
+        sanitize_for_log(str(invitation.role)),
+        sanitize_for_log(str(target_tenant_id)),
+        sanitize_for_log(invitation.email.rsplit("@", 1)[-1]),
+    )
 
     # Construct one-time customer invitation URL using fragment transport (prevents token leakage to HTTP request line/logs)
     frontend_base = os.getenv("FRONTEND_URL", "https://etap-ai-work-staging.vercel.app").rstrip("/")
@@ -3226,14 +3243,26 @@ async def review_user_registration(
     if body.action == "approve":
         target.account_status = "active"
         target.is_active = True
-        target.role = body.role or "viewer"
+        target.updated_at = now
+        # Owner round 2027-01-01 (item 1): the effective role has ONE writer — it keeps
+        # users.role and the RBAC binding in step and revokes outstanding tokens.
+        from api.platform_roles import set_platform_role  # noqa: PLC0415
+
+        await set_platform_role(
+            db,
+            target=target,
+            role=body.role or "viewer",
+            actor_user_id=str(user.user_id),
+            reason="registration approved",
+        )
         msg = "User approved successfully"
     else:  # reject
         target.account_status = "rejected"
         target.is_active = False
         msg = "User rejected successfully"
 
-    target.updated_at = now
+    if body.action != "approve":
+        target.updated_at = now
     db.add(target)
     await db.flush()
 
@@ -3251,4 +3280,72 @@ async def review_user_registration(
         "user_id": str(target.id),
         "account_status": target.account_status,
         "role": target.role,
+    }
+
+
+@router.patch(
+    "/admin/users/{user_id}/role",
+    status_code=status.HTTP_200_OK,
+    summary="Change a user's platform role (admin only)",
+    responses={
+        403: {"description": "Forbidden — admin role required, or change to the caller's own account"},
+        404: {"description": "User not found"},
+        422: {"description": "Validation error — role must be viewer, engineer or admin"},
+    },
+)
+async def change_user_role(
+    user_id: str,
+    body: UserRoleChangeRequest,
+    db: DbDep,
+    user: CurrentUser = Depends(require_role("admin")),  # NOSONAR
+) -> dict[str, Any]:
+    """Make ``role`` the effective platform role of an ACTIVE user.
+
+    Owner round 2027-01-01, item 1. The effective role is ``users.role`` (the claim every
+    access token carries and the ABAC layer evaluates); ``api.platform_roles.set_platform_role``
+    is its only writer: it keeps the RBAC binding in step, revokes every token issued
+    before the change and writes an audit line. Public registration stays ``viewer``; this
+    endpoint is how an administrator unlocks a user. An administrator cannot change their
+    own role.
+    """
+    if str(user_id) == str(user.user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot change your own role",
+        )
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    target = result.scalar_one_or_none()
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=MSG_USER_NOT_FOUND,
+        )
+
+    # Platform administrators manage users across tenants (the admin plane); the
+    # target's tenant is recorded with the audit line, never changed.
+    from api.platform_roles import set_platform_role  # noqa: PLC0415
+
+    change = await set_platform_role(
+        db,
+        target=target,
+        role=body.role,
+        actor_user_id=str(user.user_id),
+        reason=body.reason or "",
+    )
+    _logger.info(
+        "ADMIN_USER_ROLE_CHANGE: admin=%s target=%s tenant=%s from=%s to=%s",
+        sanitize_for_log(str(user.user_id)),
+        sanitize_for_log(str(user_id)),
+        sanitize_for_log(str(getattr(target, "tenant_id", "") or "")),
+        sanitize_for_log(str(change["previous_role"])),
+        sanitize_for_log(str(change["role"])),
+    )
+    return {
+        "message": "User role updated" if change["changed"] else "User role unchanged",
+        "user_id": change["user_id"],
+        "previous_role": change["previous_role"],
+        "role": change["role"],
+        "changed": change["changed"],
+        "tokens_revoked": bool(change["changed"]),
     }
