@@ -340,6 +340,12 @@ def test_rbac_role_assignment_updates_the_effective_role(user_client, admin_head
         200,
         201,
     )
+    # leave the seeded viewer as seeded (viewer), whatever the test order
+    removed = user_client.delete(
+        f"/api/v1/auth/users/test-viewer-id/roles/{_role_id('engineer')}", headers=admin_headers
+    )
+    assert removed.status_code == 200, removed.text
+    assert _bound_role_names_sync("test-viewer-id") == {"viewer"}
 
 
 def _role_id(name: str) -> str:
@@ -566,3 +572,157 @@ def sa_text_placeholder(conn):
     import sqlalchemy as sa
 
     return conn.execute(sa.text("select name from sqlite_master where type='table'")).all()
+
+
+# ── the paths the Sonar new-code period still reported as unexecuted ─────────
+
+
+def test_removing_the_binding_of_the_effective_role_demotes_to_viewer(
+    user_client, admin_headers, registered_user
+):
+    """DELETE /auth/users/{id}/roles/{role_id} on the binding of the user's effective role:
+    the user always holds the binding of their effective role, so removing it demotes
+    them to viewer (the fail-closed default) through the single writer — it never leaves
+    them with a role they no longer hold and never promotes them. The RBAC screen is
+    tenant-scoped, so the seeded viewer (the admin's tenant) is the target."""
+    engineer_id = _role_id("engineer")
+    assigned = user_client.post(
+        "/api/v1/auth/users/test-viewer-id/roles",
+        json={"role_ids": [engineer_id]},
+        headers=admin_headers,
+    )
+    assert assigned.status_code == 201, assigned.text
+    old_token = user_client.post(
+        "/api/v1/auth/login", json={"username": "viewer", "password": registered_user["password"]}
+    )
+    assert old_token.status_code == 200, old_token.text
+    headers = _bearer(old_token.json()["access_token"])
+    assert user_client.get("/api/v1/auth/me", headers=headers).json()["role"] == "engineer"
+    time.sleep(1.05 - (time.time() % 1))  # iat is whole seconds: the token must be older
+
+    removed = user_client.delete(
+        f"/api/v1/auth/users/test-viewer-id/roles/{engineer_id}", headers=admin_headers
+    )
+    assert removed.status_code == 200, removed.text
+
+    assert _bound_role_names_sync("test-viewer-id") == {"viewer"}
+
+    async def effective_role() -> str:
+        return str((await _db_user("test-viewer-id")).role)
+
+    import asyncio
+
+    assert asyncio.run(effective_role()) == "viewer"
+    # the engineer token stops working at once; a fresh sign-in is a viewer again
+    assert user_client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    relogin = user_client.post(
+        "/api/v1/auth/login", json={"username": "viewer", "password": registered_user["password"]}
+    )
+    assert relogin.status_code == 200, relogin.text
+    me = user_client.get("/api/v1/auth/me", headers=_bearer(relogin.json()["access_token"]))
+    assert me.status_code == 200 and me.json()["role"] == "viewer"
+    denied = user_client.post(
+        "/api/v1/projects",
+        json={"name": "lc", "system_config": SYSTEM},
+        headers=_bearer(relogin.json()["access_token"]),
+    )
+    assert denied.status_code == 403, denied.text
+
+
+def test_removing_a_binding_the_user_does_not_hold_is_refused(user_client, admin_headers):
+    """Nothing is removed and nothing is demoted when the user does not hold that binding."""
+    before = _bound_role_names_sync("test-viewer-id")
+    resp = user_client.delete(
+        f"/api/v1/auth/users/test-viewer-id/roles/{_role_id('admin')}", headers=admin_headers
+    )
+    assert resp.status_code == 404, resp.text
+    assert resp.json()["detail"] == "Role assignment not found"
+    assert _bound_role_names_sync("test-viewer-id") == before
+
+
+def test_an_unreadable_token_issue_time_is_treated_as_revoked():
+    """``iat`` outside the range of a date (or not a number) cannot prove the token is
+    newer than the change: fail closed."""
+    from api.auth import User
+
+    user = User(id="u", username="u", email="u@example.com", password_hash="x", role="engineer")
+    user.tokens_revoked_at = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+    assert token_precedes_revocation({"iat": 1e30}, user) is True  # year out of range
+    assert token_precedes_revocation({"iat": float("nan")}, user) is True
+
+
+def test_admin_rejects_a_pending_registration(user_client, admin_headers, monkeypatch):
+    monkeypatch.setenv("REGISTRATION_REQUIRES_APPROVAL", "true")
+    suffix = uuid.uuid4().hex[:8]
+    created = user_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": f"rej_{suffix}",
+            "email": f"rej_{suffix}@example.com",
+            "password": PASSWORD,
+        },
+    )
+    assert created.status_code == 201, created.text
+    pending_id = created.json()["id"]
+    resp = user_client.patch(
+        f"/api/v1/auth/admin/users/{pending_id}/review",
+        json={"action": "reject", "reason": "not a member"},
+        headers=admin_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["account_status"] == "rejected"
+    assert resp.json()["role"] == "viewer"  # a rejected registration never gains a role
+    assert _bound_role_names_sync(pending_id) == {"viewer"}
+    login = user_client.post(
+        "/api/v1/auth/login", json={"username": f"rej_{suffix}", "password": PASSWORD}
+    )
+    assert login.status_code in (401, 403), login.text
+
+
+def test_the_seed_migration_never_aborts_the_boot_when_the_seed_module_is_missing(
+    monkeypatch, caplog
+):
+    """Incident 2026-12-29: a migration must not stop the service from starting. The
+    Space image does not ship ``scripts/``; the seed is skipped with a warning."""
+    import types
+
+    module = _seed_module()
+    monkeypatch.setattr(module, "op", types.SimpleNamespace(get_bind=lambda: None))
+
+    def _missing(connection):
+        raise ImportError("No module named 'scripts.seed_rbac'")
+
+    monkeypatch.setattr(module, "seed", _missing)
+    with caplog.at_level(logging.WARNING, logger="migrations.030_seed_platform_roles"):
+        module.upgrade()
+    assert any(
+        "030_seed_platform_roles skipped, seed module unavailable: ImportError" in line
+        for line in caplog.messages
+    )
+
+
+def test_the_downgrade_leaves_the_seeded_roles_in_place(tmp_path: Path):
+    """Reference data: a downgrade deletes nothing (the grants cascade through
+    user_roles and would orphan real bindings); the seed is idempotent instead."""
+    from api.database import Base
+    from api.tenants import Tenant
+    from scripts.seed_rbac import _resolve_default_tenant_id
+
+    module = _seed_module()
+    engine = _sqlite_engine(tmp_path, "downgrade.db")
+    Base.metadata.create_all(engine)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                Tenant.__table__.insert().values(
+                    id=_resolve_default_tenant_id(), name="Default Organization", slug="default"
+                )
+            )
+            assert module.seed(conn)["roles"] == 3
+            before = conn.execute(sa_text("select count(*) from roles")).scalar_one()
+            module.downgrade()
+            after = conn.execute(sa_text("select count(*) from roles")).scalar_one()
+            assert module.seed(conn) == {"roles": 0, "permissions": 0, "grants": 0}
+    finally:
+        engine.dispose()
+    assert after == before == 3
