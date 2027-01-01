@@ -166,6 +166,7 @@ jobs:
             --junitxml=test-results.xml \
             tests/test_retry_safety.py \
             tests/test_guide_brain_retrieval.py \
+            tests/test_menu_path_guard.py \
             tests/test_verify_agents_r15.py \
             tests/test_sonar_r15_coverage.py \
             tests/test_cable_sizing_acceptance.py \
