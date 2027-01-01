@@ -436,10 +436,71 @@ IEC_60909_4BUS_BENCHMARK_FAULTS = {
 }
 
 # Canonical IEEE 1584-2018 Annex D Table D.1 Published Golden Benchmark Dataset
-IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
+#: The two worked examples of IEEE 1584-2018 Annex D with the values the standard prints.
+#: ``published_*`` values are read from the standard (energies in J/cm² as printed; the cal/cm²
+#: value is the full-current case divided by 4.184). Owner round 4: these replace five
+#: "published" cases whose numbers were the output of the old simplified model, not Annex D.
+IEEE_1584_ANNEX_D_CASES: tuple[dict[str, Any], ...] = (
+    {
+        "case_id": "D.1",
+        "standard_ref": "IEEE 1584-2018 Annex D.1 (medium voltage, 4.16 kV, VCB)",
+        "voltage_kv": 4.16,
+        "bolted_fault_current_ka": 15.0,
+        "arc_duration_sec": 0.197,
+        "clearing_time_reduced_sec": 0.223,
+        "working_distance_mm": 914.4,
+        "electrode_config": "VCB",
+        "enclosure_type": "box",
+        "enclosure_width_mm": 762.0,
+        "enclosure_height_mm": 1143.0,
+        "enclosure_depth_mm": 508.0,
+        "arc_gap_mm": 104.0,
+        "published_arc_current_ka": 12.979,
+        "published_reduced_arc_current_ka": 12.675,
+        "published_energy_j_cm2": 12.152,
+        "published_reduced_energy_j_cm2": 13.343,
+        "published_energy_cal_cm2": 2.9043,
+        "published_afb_mm": 1606,
+        "published_reduced_afb_mm": 1704,
+        "published_variation_correction_factor": 0.047,
+        "published_enclosure_size_correction_factor": 1.284,
+    },
+    {
+        "case_id": "D.2",
+        "standard_ref": "IEEE 1584-2018 Annex D.2 (low voltage, 0.48 kV, VCB)",
+        "voltage_kv": 0.48,
+        "bolted_fault_current_ka": 45.0,
+        "arc_duration_sec": 0.0613,
+        "clearing_time_reduced_sec": 0.319,
+        "working_distance_mm": 609.6,
+        "electrode_config": "VCB",
+        "enclosure_type": "box",
+        "enclosure_width_mm": 610.0,
+        "enclosure_height_mm": 610.0,
+        "enclosure_depth_mm": 254.0,
+        "arc_gap_mm": 32.0,
+        "published_arc_current_ka": 28.793,
+        "published_reduced_arc_current_ka": 25.244,
+        "published_energy_j_cm2": 11.585,
+        "published_reduced_energy_j_cm2": 53.156,
+        "published_energy_cal_cm2": 2.7689,
+        "published_afb_mm": 1029,
+        "published_reduced_afb_mm": 2669,
+        "published_variation_correction_factor": 0.247,
+        "published_enclosure_size_correction_factor": 1.085,
+    },
+)
+
+#: Kept for the callers that used the old name; it now holds the real Annex D cases.
+IEEE_1584_ANNEX_D_PUBLISHED_CASES = IEEE_1584_ANNEX_D_CASES
+
+#: Regression cases (inputs only). Their expected values are computed by the reference path and
+#: stored in tests/gold_cases/ieee1584_reference_cases.json (scripts/arc_flash_reference_gold.py).
+#: ST-4 is outside the validity range of the standard: the enclosure width (508 mm) is below
+#: four times the gap (4 × 152.4 mm), so the reference refuses it.
+IEEE_1584_REGRESSION_CASES: tuple[dict[str, Any], ...] = (
     {
         "case_id": "ST-1",
-        "standard_ref": "IEEE 1584-2018 Annex D Table D.1 Case 1",
         "voltage_kv": 0.48,
         "bolted_fault_current_ka": 20.0,
         "arc_duration_sec": 0.1,
@@ -450,14 +511,9 @@ IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
         "arc_gap_mm": 32.0,
-        "published_arc_current_ka": 17.51,
-        "published_reduced_arc_current_ka": 16.62,
-        "published_energy_cal_cm2": 0.67,
-        "published_afb_mm": 255.0,
     },
     {
         "case_id": "ST-2",
-        "standard_ref": "IEEE 1584-2018 Annex D Table D.1 Case 2",
         "voltage_kv": 0.48,
         "bolted_fault_current_ka": 40.0,
         "arc_duration_sec": 0.05,
@@ -468,14 +524,9 @@ IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
         "arc_gap_mm": 32.0,
-        "published_arc_current_ka": 31.44,
-        "published_reduced_arc_current_ka": 29.75,
-        "published_energy_cal_cm2": 0.26,
-        "published_afb_mm": 86.0,
     },
     {
         "case_id": "ST-3",
-        "standard_ref": "IEEE 1584-2018 Annex D Table D.1 Case 3",
         "voltage_kv": 4.16,
         "bolted_fault_current_ka": 25.0,
         "arc_duration_sec": 0.15,
@@ -486,14 +537,9 @@ IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
         "arc_gap_mm": 104.0,
-        "published_arc_current_ka": 25.0,
-        "published_reduced_arc_current_ka": 23.43,
-        "published_energy_cal_cm2": 0.46,
-        "published_afb_mm": 348.0,
     },
     {
         "case_id": "ST-4",
-        "standard_ref": "IEEE 1584-2018 Annex D Table D.1 Case 4",
         "voltage_kv": 13.8,
         "bolted_fault_current_ka": 20.0,
         "arc_duration_sec": 0.1,
@@ -504,14 +550,10 @@ IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
         "enclosure_height_mm": 508.0,
         "enclosure_depth_mm": 508.0,
         "arc_gap_mm": 152.4,
-        "published_arc_current_ka": 20.0,
-        "published_reduced_arc_current_ka": 18.66,
-        "published_energy_cal_cm2": 0.32,
-        "published_afb_mm": 224.0,
+        "expected_refused": "enclosure width below four times the gap",
     },
     {
         "case_id": "ST-5",
-        "standard_ref": "IEEE 1584-2018 Annex D Table D.1 Case 5",
         "voltage_kv": 0.48,
         "bolted_fault_current_ka": 15.0,
         "arc_duration_sec": 0.2,
@@ -519,10 +561,6 @@ IEEE_1584_ANNEX_D_PUBLISHED_CASES = (
         "electrode_config": "VOA",
         "enclosure_type": "open",
         "arc_gap_mm": 25.0,
-        "published_arc_current_ka": 13.28,
-        "published_reduced_arc_current_ka": 12.63,
-        "published_energy_cal_cm2": 1.44,
-        "published_afb_mm": 548.0,
     },
 )
 
