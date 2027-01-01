@@ -29,7 +29,7 @@ This report documents the empirical validation of the calculation engines in Ahm
 
 The AhmedETAP dual-runtime platform enforces strict mathematical separation:
 - **Node.js/Mastra Layer**: User intent parsing, specialist agent orchestration, structured I/O validation.
-- **Python Numerical Core**: Rigorous, deterministic execution of Newton-Raphson load flow, IEC 60909 fault calculations, IEEE 1584-2018 arc flash equations, and IEEE 80 grounding grid analysis.
+- **Python Numerical Core**: Rigorous, deterministic execution of Newton-Raphson load flow, IEC 60909 fault calculations, IEEE 1584-2018 arc flash equations on the reference path (closed until engineer approval — section 4), and IEEE 80 grounding grid analysis.
 
 ---
 

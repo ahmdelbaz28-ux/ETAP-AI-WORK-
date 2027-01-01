@@ -73,7 +73,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 ### القدرات الهندسية الأساسية
 1. **سريان الأحمال (Load Flow):** محرك Newton-Raphson مع الجاكوبي التحليلي ومحرك Fast Decoupled وفق IEEE 3002.2.
 2. **تحليل القصر الكهربائي (Short-Circuit):** احتساب تيارات القصر المتناظرة وغير المتناظرة ($I_k''$, $I_p$, $I_b$) وفق IEC 60909-0:2016.
-3. **تقييم وميض القوس الكهربائي (Arc Flash):** نموذج IEEE 1584-2018 بجميع التكوينات الهندسية وتحديد درجات الوقاية وفق NFPA 70E-2024.
+3. **تقييم وميض القوس الكهربائي (Arc Flash):** المحرك المبسّط محجوب ولا يُرجع نتيجة. طريقة طاقة الوميض وفق IEEE 1584-2018 (الحالتان الكاملتان والمخفضتان للتيار، طاقة الوميض وحدودها، بدون تصنيف معدات وقاية) مطبّقة عبر المرجع arcflash@2a4bd82 خلف علم مغلق، ولا تُفتح إلا بعد سجل اعتماد من مهندس حماية على حالات مقارنةً مع ETAP — انظر `docs/arc_flash/REFERENCE_PATH.md`.
 4. **تنسيق أجهزة الحماية (Protection Coordination):** منحنيات الزمن والتيار (TCC) وتدقيق هوامش الفصل الانتقائي (CTI) وفق IEC 60255 و IEEE 242.
 5. **بدء تشغيل المحركات (Motor Starting):** محاكاة ديناميكية في المجال الزمني وفق IEEE 399 وتقييم هبوط الجهد اللحظي.
 6. **التحليل التوافقي (Harmonic Analysis):** تدقيق تشوه الجهد التوافقي الكلي THD والـ TDD وفق معيار IEEE 519-2022.
@@ -88,7 +88,7 @@ maintainer: "Eng. Ahmed Elbaz / Platform Core Team"
 | :--- | :--- | :--- | :---: |
 | **IEEE 3002.2** | سريان الأحمال المستقر | Newton-Raphson مع Analytical Jacobian | 🟢 معتمد وموثق |
 | **IEC 60909-0:2016** | حسابات القصر المتماثل وغير المتماثل | Driving-point Zbus & Sparse LU Factorization | 🟢 معتمد وموثق |
-| **IEEE 1584-2018** | تقييم طاقة الوميض الكهربائي والمسافات | Two-stage empirical model (VCB/VCBB/HCB/VOA/HOA) | 🟢 معتمد وموثق |
+| **IEEE 1584-2018** | طاقة الوميض وحدود الوميض (بدون تصنيف معدات وقاية) | المرجع arcflash@2a4bd82 عبر طبقة ربط صارمة — مغلق حتى سجل اعتماد مهندس حماية (`docs/arc_flash/REFERENCE_PATH.md`) | 🟡 مطبّق ومغلق |
 | **NFPA 70E-2024** | مستويات معدات الوقاية الشخصية (PPE) | Table 130.5(G) Category Classification (0 to 4) | 🟢 معتمد وموثق |
 | **IEC 60255** | خصائص ومرحلات الحماية الكهربائية | IEC Standard Inverse, Very, Extremely & Long Time | 🟢 معتمد وموثق |
 | **IEEE 399 (Brown Book)** | بدء تشغيل المحركات واستقرار الجهد | Dynamic Runge-Kutta 4th Order / Voltage Sag Drop | 🟢 معتمد وموثق |

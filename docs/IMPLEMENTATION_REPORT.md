@@ -65,7 +65,7 @@ Build the multi-agent orchestration framework and implement the first wave of sp
 | Report Generation Agent | Automated PDF/DOCX/XLSX report generation | `agents/orchestrator.py:ReportGenerationAgent` | ✅ Complete |
 | Agent Prompts | LLM system prompts for each agent | `prompts/*.yaml` (12 prompt files) | ✅ Complete |
 | IEC 60909 Engine | Complete short circuit calculation engine | `fault_analysis/iec60909_engine.py` | ✅ Complete |
-| Arc Flash Engine | IEEE 1584-2018 incident energy and PPE calculator | `fault_analysis/arc_flash_engine.py`, `fault_analysis/arc_flash_calc.py` | ✅ Complete |
+| Arc Flash Engine | IEEE 1584-2018 incident energy and arc flash boundary (reference arcflash@2a4bd82; no PPE category; closed until a protection engineer's approval record) | `fault_analysis/arc_flash_ieee1584.py`, `fault_analysis/arc_flash_reference.py` | 🟡 Implemented, closed |
 | IEEE 1584 Database | Equipment configuration and empirical coefficients | `fault_analysis/ieee1584_database.py` | ✅ Complete |
 | Harmonic Analysis | IEEE 519-2022 compliance engine | `fault_analysis/harmonic_analysis.py` | ✅ Complete |
 | Relay Models | IEC/IEEE overcurrent relay characteristic curves | `relays/relay.py` | ✅ Complete |
