@@ -35,7 +35,8 @@ overrides:
   # HIGH: es-toolkit compat template compiles attacker-controlled options into executable source (GHSA-mc5p-3gj7-h877)
   es-toolkit: ^1.53.1
   # HIGH/LOW: @grpc/grpc-js certificate validation bypass and error exposure (CVE-2026-101916, CVE-2026-101915)
-  '@grpc/grpc-js': ^1.14.5
+  # LOW: @grpc/grpc-js error-message exposure (#826) — fixed in 1.14.6
+  '@grpc/grpc-js': ^1.14.6
   # HIGH: brace-expansion DoS via exponential-time expansion & stack exhaustion (GHSA-qhr7-859c-m2p7, GHSA-6j4f-fj2g-mc7p)
   brace-expansion: ^5.0.12
   # HIGH: fast-uri host confusion via failed IDN canonicalization (2 alerts, GHSA-hrr3-gc8f-f4qj)
@@ -50,8 +51,18 @@ overrides:
   '@xmldom/xmldom': ^0.8.15
   # HIGH: hono (Dependabot alert #1565412111)
   hono: ^4.13.26
-  glob: ^14.0.2
-  minimatch: ^11.0.10
+  # MEDIUM/LOW: glob absolute-ignore bypass (#829, #832), includeChildMatches ignore (#835),
+  # childrenIgnored() bypass (#839) — every range is fixed only in 15.0.14+
+  glob: ^15.0.14
+  # MEDIUM/LOW: minimatch mergeRows DoS (#827), cache weight (#836), DFA eviction (#837, #838),
+  # cache poisoning (#830, #831) — fixed in 11.0.25+
+  minimatch: ^11.0.25
+  # LOW: @isaacs/nonrecursive-glob-match shares the minimatch DFA eviction fix (#838)
+  '@isaacs/nonrecursive-glob-match': ^1.1.11
+  # MEDIUM: semver ReDoS (#798, #799, #800) — each major line at its fixed version
+  semver@5: ^5.7.3
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
   # HIGH: js-yaml maxTotalMergeKeys CPU consumption (GHSA-2883-xcg3-v3hh)
   # HIGH: js-yaml uncontrolled resource consumption (GHSA-2xrw-5p2q-h55j) — fixed in 4.3.3
   js-yaml: ^4.3.3
@@ -119,8 +130,9 @@ overrides:
   react-router-dom: ^7.18.5
   # HIGH: multer DoS via async fileFilter teardown (GHSA-q7qp-rjg7-q26m)
   multer: ^2.5.0
-  # HIGH: zod 4.x resource consumption (GHSA-mrhx-c7xc-m3w5)
-  'zod@4': ^4.6.7
+  # HIGH: zod memory exhaustion on oversized constrained strings (GHSA-mrhx-c7xc-m3w5, #575 #579)
+  #       — fixed in 4.6.6; every consumer (root included) resolves to zod 4.6.7
+  zod: ^4.6.7
   # HIGH: happy-dom unsanitized import alias RCE (GHSA-834v-8h66-3h79)
   happy-dom: ^21.0.4
   # HIGH: electron Chromium vulnerability (GHSA-jr5w-w6x2-84p9)

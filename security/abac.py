@@ -981,10 +981,26 @@ if _HAS_STARLETTE:
                     action,
                     client_ip,
                 )
-                response = JSONResponse(
-                    status_code=403,
-                    content={"detail": "Access denied by ABAC policy"},
-                )
+                content: dict[str, Any] = {"detail": "Access denied by ABAC policy"}
+                if subject.get("role") == "viewer":
+                    # Owner round 2027-01-01 (item 1): a viewer is read-only by
+                    # design; say so, and what unlocks the request, instead of a
+                    # bare 403 the user cannot act on.
+                    content = {
+                        "detail": "Access denied by ABAC policy: viewer role is read-only",
+                        "code": "VIEWER_READ_ONLY",
+                        "required_role": "engineer",
+                        "message": (
+                            "Your account has the viewer role (read-only). Chat, study "
+                            "execution and writing data need the engineer role — ask a "
+                            "platform administrator to upgrade your account."
+                        ),
+                        "message_ar": (
+                            "حسابك بدور viewer (قراءة فقط). الدردشة وتشغيل الدراسات وكتابة "
+                            "البيانات تتطلب دور engineer — اطلب من مسؤول المنصة ترقية حسابك."
+                        ),
+                    }
+                response = JSONResponse(status_code=403, content=content)
                 await response(scope, receive, send)
                 return
 

@@ -9,41 +9,33 @@
   "accepted_vulnerabilities": [
     {
       "id": "PYSEC-2026-311",
-      "package": "urllib3",
-      "severity": "MODERATE",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] Internal connection pool keep-alive timeout edge case; patched in upstream staging branch, awaiting release",
+      "package": "chromadb",
+      "severity": "CRITICAL",
+      "reason": "[re-attributed 2027-01-01: the id belongs to chromadb, not urllib3] ChromaDB pre-authentication code injection in the server (GHSA-f4j7-r4q5-qw2c); no fixed release. The application never runs the Chroma server: chromadb is used only as an embedded chromadb.PersistentClient (knowledge/rag_engine.py, ai_context_engine/retriever.py, ai_context_engine/indexer.py); no HttpClient, no /api/v2 endpoint and no chroma service exists in docker-compose or helm (verified 2027-01-01).",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3813",
-      "package": "langchain-core",
-      "severity": "LOW",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] Evaluator recursion limit advisory; mitigated via schema validation guardrails in ai_context_engine",
+      "package": "chromadb",
+      "severity": "HIGH",
+      "reason": "[re-attributed 2027-01-01: the id belongs to chromadb, not langchain-core] ChromaDB server lets any authenticated user read or write any tenant's data (GHSA-2wm9-hf6c-p5cr); no fixed release. The application never runs the Chroma server: chromadb is used only as an embedded chromadb.PersistentClient (knowledge/rag_engine.py, ai_context_engine/retriever.py, ai_context_engine/indexer.py); no HttpClient, no /api/v2 endpoint and no chroma service exists in docker-compose or helm (verified 2027-01-01).",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3814",
-      "package": "langchain-core",
-      "severity": "LOW",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] Serialized prompt parsing advisory; input sanitized via regex guards",
+      "package": "chromadb",
+      "severity": "HIGH",
+      "reason": "[re-attributed 2027-01-01: the id belongs to chromadb, not langchain-core] ChromaDB server code injection (GHSA-36p7-vc44-83pf); no fixed release. The application never runs the Chroma server: chromadb is used only as an embedded chromadb.PersistentClient (knowledge/rag_engine.py, ai_context_engine/retriever.py, ai_context_engine/indexer.py); no HttpClient, no /api/v2 endpoint and no chroma service exists in docker-compose or helm (verified 2027-01-01).",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
     {
       "id": "PYSEC-2026-3815",
-      "package": "langchain-core",
-      "severity": "LOW",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] Callback handler stream cancellation edge case; handled via server-side timeout",
-      "expires_at": "2027-01-14",
-      "added_at": "2027-01-01"
-    },
-    {
-      "id": "PYSEC-2026-3740",
-      "package": "gunicorn",
-      "severity": "MODERATE",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] HTTP request smuggling advisory on chunked encoding; mitigated by reverse proxy terminating chunked requests",
+      "package": "chromadb",
+      "severity": "HIGH",
+      "reason": "[re-attributed 2027-01-01: the id belongs to chromadb, not langchain-core] ChromaDB SimpleRBACAuthorizationProvider tenant check bypass (GHSA-xph7-9rjv-w5fr); no fixed release. The application never runs the Chroma server: chromadb is used only as an embedded chromadb.PersistentClient (knowledge/rag_engine.py, ai_context_engine/retriever.py, ai_context_engine/indexer.py); no HttpClient, no /api/v2 endpoint and no chroma service exists in docker-compose or helm (verified 2027-01-01).",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
@@ -83,7 +75,7 @@
       "id": "PYSEC-2026-4403",
       "package": "orjson",
       "severity": "MODERATE",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() hash-collision key substitution; orjson 3.13.0 is the latest published release and OSV lists last_affected=3.13.0 with no fixed event - upgrade queued for the next upstream release",
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() hash-collision key substitution; orjson 3.13.0 is the latest published release and OSV lists last_affected=3.13.0 with no fixed event - upgrade queued for the next upstream release Verified 2027-01-01: the application does not import orjson; it is a transitive dependency of chromadb, langgraph-sdk and langsmith.",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
@@ -91,7 +83,7 @@
       "id": "PYSEC-2026-4404",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow (strings followed by numbers); no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow (strings followed by numbers); no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release Verified 2027-01-01: the application does not import orjson; it is a transitive dependency of chromadb, langgraph-sdk and langsmith.",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
@@ -99,7 +91,7 @@
       "id": "PYSEC-2026-4405",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() use-after-free on released memoryview; no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release",
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.loads() use-after-free on released memoryview; no fixed release exists upstream (OSV last_affected=3.13.0) - upgrade queued for the next upstream release Verified 2027-01-01: the application does not import orjson; it is a transitive dependency of chromadb, langgraph-sdk and langsmith.",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
@@ -107,7 +99,7 @@
       "id": "PYSEC-2026-4406",
       "package": "orjson",
       "severity": "HIGH",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release",
+      "reason": "[renewed 2027-01-01, owner-approved short-term] orjson.dumps() heap buffer overflow closing nested arrays; OSV range introduced=3.10.6 last_affected=3.13.0 with no fixed event - downgrade is not a remedy (all >=3.10.6 affected); upgrade queued for the next upstream release Verified 2027-01-01: the application does not import orjson; it is a transitive dependency of chromadb, langgraph-sdk and langsmith.",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     },
@@ -115,10 +107,10 @@
       "id": "CVE-2026-137940",
       "package": "pillow",
       "severity": "MODERATE",
-      "reason": "[renewed 2027-01-01, owner-approved short-term] Pillow ImageMath integer division/modulo SIGFPE DoS (GHSA-rr9w-vmjp-9cg9, CVSS:4.0 AV:L/AC:H — local-vector availability impact only). No upstream fix released as of 2026-12-22: Pillow 13.0.0 is the latest version on PyPI and is pinned ~=13.0.0 across all requirements files. Re-evaluate and bump on the next upstream release.",
+      "reason": "[renewed 2027-01-01, owner-approved short-term] Pillow ImageMath integer division/modulo SIGFPE DoS (GHSA-rr9w-vmjp-9cg9, CVSS:4.0 AV:L/AC:H — local-vector availability impact only). No upstream fix released as of 2026-12-22: Pillow 13.0.0 is the latest version on PyPI and is pinned ~=13.0.0 across all requirements files. Re-evaluate and bump on the next upstream release. Verified 2027-01-01: ImageMath is not used anywhere in the codebase and Pillow 13.0.0 is the latest release.",
       "expires_at": "2027-01-14",
       "added_at": "2027-01-01"
     }
   ],
-  "renewal_note": "Renewed 2027-01-01 by owner decision (short-term, 2 weeks): keep CI green while the upgrade plan lands. Upgrade commitments: orjson -> 3.13.0, mlflow -> 3.19.0, urllib3 -> 2.8.1, gunicorn -> 27.0.1 (compatible bumps, this sprint); pillow 13.0.0 is current (re-triage the advisory); chromadb 0.5 -> 1.5 is a major migration with its own PR + migration tests (tracked separately). Each entry below was re-triaged at renewal; none is exploitable in the deployed runtime profile (no unauthenticated chroma/mlflow surface is exposed)."
+  "renewal_note": "Renewed 2027-01-01 by owner decision (short-term, 2 weeks): keep CI green while the upgrade plan lands. Upgrade commitments: orjson -> 3.13.0, mlflow -> 3.19.0, urllib3 -> 2.8.1, gunicorn -> 27.0.1 (compatible bumps, this sprint); pillow 13.0.0 is current (re-triage the advisory); chromadb 0.5 -> 1.5 is a major migration with its own PR + migration tests (tracked separately). Each entry below was re-triaged at renewal; none is exploitable in the deployed runtime profile (no unauthenticated chroma/mlflow surface is exposed). Re-checked 2027-01-01 against OSV and the code: the four ids listed under urllib3/langchain-core are ChromaDB advisories and are now attributed to chromadb (embedded PersistentClient only, no server); PYSEC-2026-3740 (nltk, fixed in 3.10.3, already required) is removed; no fixed release exists yet for pillow (13.0.0), orjson (3.13.0) or chromadb (1.5.9); uv.lock moves to transformers 5.27.1 (GHSA-p9cj-vqc4-6qf6) with sentence-transformers 6.3.0 and huggingface-hub 2.9.0; pypdf 7.2.0 (GHSA-vxwm-8m4v-3m2w) cannot enter uv.lock while langchain-neo4j -> neo4j-graphrag requires pypdf<7."
 }
