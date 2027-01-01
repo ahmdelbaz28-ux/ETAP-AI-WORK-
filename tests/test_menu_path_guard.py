@@ -208,3 +208,33 @@ def test_an_answer_without_a_path_is_untouched(client, monkeypatch):
     assert "⟦n1⟧" in r["streamed"]
     assert "⟦n1000001⟧" not in r["streamed"]
     assert r["done"]["numeric_release"].keys() == {"1"}
+
+
+@pytest.mark.asyncio
+async def test_a_failure_after_a_path_was_held_delivers_the_prose_and_not_the_path(monkeypatch):
+    """The provider drops after a path was held: the prose around it reaches the reader, the
+    path has no verdict and is withheld, the error frame follows, and nothing is retried."""
+    from unittest.mock import AsyncMock, patch
+
+    import api.chat_stream as cs
+    from api.chat_trust import MASK
+
+    async def flaky_adapter(client, provider_cfg, body):
+        yield "Open Load Flow > Run Short Circuit to begin"
+        raise cs.UpstreamProviderError(503, "dropped mid stream")
+
+    cfg = cs.ProviderConfig(id="openai", model="gpt-4o", api_key="sk-mid-fail-test-1234", base_url="https://api.openai.com/v1")
+    alt = cs.ProviderConfig(id="anthropic", model="claude-3-7-sonnet", api_key="sk-ant-alt-test-1234", base_url="https://api.anthropic.com/v1", api_type="anthropic")
+    monkeypatch.setattr(cs, "_needs_guide_retrieval", lambda messages: False, raising=False)
+    with patch.dict("api.chat_stream._UPSTREAM_ADAPTERS", {"openai": flaky_adapter}):
+        with patch("api.chat_stream._build_http_client") as mock_client:
+            mock_client.return_value.__aenter__ = AsyncMock()
+            mock_client.return_value.__aexit__ = AsyncMock(return_value=False)
+            raw = [ev async for ev in cs._chat_event_stream("sess-path-fail", [cs.ChatMessageIn(role="user", content="start")], cfg, fallback_configs=[alt])]
+    events = _events("".join(raw))
+    streamed = "".join(d.get("delta", "") for e, d in events if e == "token")
+    assert "Run Short Circuit" not in streamed
+    assert streamed.endswith(" to begin") and MASK in streamed
+    assert "⟦" not in streamed
+    assert [e for e, _ in events].count("error") == 1
+    assert not any(e == "provider_switched" for e, _ in events)

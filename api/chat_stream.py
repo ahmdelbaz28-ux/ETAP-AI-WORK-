@@ -1274,6 +1274,7 @@ async def _chat_event_stream(
         MAX_TOOL_ROUNDS,
         MenuPathHoldbackFilter,
         NumericHoldbackFilter,
+        apply_release,
         chat_system_prompt,
         execute_chat_tool,
         mask_all_numbers,
@@ -1298,6 +1299,22 @@ async def _chat_event_stream(
     filters: List[NumericHoldbackFilter] = []
     # menu paths are held after the numeric filter, with their own marker indices (1_000_000+)
     path_filters: List[MenuPathHoldbackFilter] = []
+    # the filters of the round being streamed; their carry is delivered if that round fails
+    round_filter: Optional[NumericHoldbackFilter] = None
+    path_filter: Optional[MenuPathHoldbackFilter] = None
+
+    def _flush_held_text() -> str:
+        """When the provider fails in the middle of an answer, the prose held back only
+        because it might still grow into a menu path or a number is delivered to the reader.
+        A value that was held has no verdict at that point and is masked, never shown."""
+        nonlocal round_filter, path_filter
+        if round_filter is None or path_filter is None:
+            return ""
+        tail = path_filter.feed(round_filter.flush()) + path_filter.flush()
+        round_filter = path_filter = None
+        released, _masked = apply_release(tail, {})
+        return released
+
     tool_log: List[Dict[str, Any]] = []
     emitted_parts: List[str] = []   # as streamed (hold-back markers in place)
     raw_parts: List[str] = []       # verbatim model text (for schema validation)
@@ -1678,6 +1695,9 @@ async def _chat_event_stream(
 
         yield _sse("done", done_payload)
     except UpstreamProviderError as exc:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         sanitized = sanitize_error_text(exc.body_text, extra_secrets=all_secrets)
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         safe_detail = re.sub(r"[\r\n]", " ", str(sanitized or ""))[:128]
@@ -1698,6 +1718,9 @@ async def _chat_event_stream(
             },
         )
     except httpx.TimeoutException:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         logger.warning("chat stream timeout session=%s provider=%s", safe_sid, active_cfg.id)
         yield _sse(
@@ -1709,6 +1732,9 @@ async def _chat_event_stream(
             },
         )
     except httpx.HTTPError as exc:
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         # Connectivity/DNS/TLS issues: generic message outward, detail sanitized.
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         sanitized_conn = sanitize_error_text(str(exc), extra_secrets=all_secrets)
@@ -1730,6 +1756,9 @@ async def _chat_event_stream(
     except asyncio.CancelledError:
         raise  # client disconnected — propagate quietly, no error frame needed
     except Exception as exc:  # noqa: BLE001 — final belt-and-braces guard
+        held_tail = _flush_held_text()
+        if held_tail:
+            yield _sse("token", {"delta": held_tail})
         safe_sid = re.sub(_SAFE_SESSION_ID_PATTERN, "", str(session_id or ""))[:32]
         logger.exception(
             "chat stream unexpected failure session=%s provider=%s: %s",
