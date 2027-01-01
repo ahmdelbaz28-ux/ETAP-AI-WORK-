@@ -72,9 +72,8 @@ def test_arabic_word_number_released_when_a_tool_source_owns_the_value():
 
 
 def test_arabic_composed_number_with_waw_connector():
-    # held; without a source it is general information in a general explanation (owner 2027-01-02)
     out, segs = _run("المسافة خمسة وعشرون مترًا.")
-    assert segs and ct.GENERAL_LABEL in out and "خمسة وعشرون متر" in out
+    assert segs and ct.MASK in out
 
 
 # ── 3) cable N×M cross-section notation ─────────────────────────────────────

@@ -1375,9 +1375,16 @@ def _user_sources(user_texts: Sequence[str]) -> List[NumberSource]:
 #: reference file owns it, and it is then labelled «قيمة مرجعية» with source + version.
 REFERENCE_LABEL = "قيمة مرجعية"
 #: Owner decision (closed beta, 2027-01-02): in a general explanation that computes nothing for
-#: the user's project, a number no source owns is shown with this label instead of being masked.
-#: The values below stay withheld without a tool in every explanation.
+#: the user's project, a GENERAL value no source owns (the owner's examples: 50 Hz, 400 V) is
+#: shown with this label instead of being masked. "General" means general knowledge — the
+#: frequency, a voltage, a temperature — never a result: currents, powers, loadings, times,
+#: distances and every other quantity stay withheld exactly as before, and so do the values
+#: listed below in every explanation.
 GENERAL_LABEL = "معلومة عامة غير متحققة"
+_GENERAL_KNOWLEDGE_RE = re.compile(
+    r"(?i)(\bhz\b|هرتز|\bkv\b|\bv\b|فولت|°\s*[cf]\b|degrees?\s+(?:celsius|fahrenheit)|درجة\s*مئوية|"
+    r"\bfrequenc(?:y|ies)\b|\bvoltages?\b|تردد|جهد)"
+)
 
 #: Values that stay withheld without a tool even in a general explanation: incident energy,
 #: clearing times, PPE, cable sections, relay settings — by their unit or by the words around
@@ -1439,6 +1446,37 @@ def _is_sensitive_value(context: str, unit_text: str, after: str) -> bool:
     if _SENSITIVE_UNIT_RE.search(f"{unit_text or ''} {after or ''}"):
         return True
     return bool(_SENSITIVE_CONTEXT_RE.search(f"{context or ''} {after or ''}"))
+
+
+_GENERAL_FACT_RE = re.compile(
+    r"(?i)(standard|nominal|typical|usual|common|generally|most\b|rated|operates? at|runs? at|uses?|mains|grid|"
+    r"power system|network|suppl(?:y|ied)|distribution|transmission|in europe|in most countries|"
+    r"the frequency is|the voltage is|system frequency|system voltage|"
+    r"قياسي|اسمي|نموذجي|عادة|معتاد|غالبا|أغلب|تعمل على|يستخدم|تستخدم|تعمل|الشبك|النظام|التغذية|التوزيع|النقل|المصدر)"
+)
+# a value stated as a result, a measurement or a project fact is never general information
+_RESULT_CONTEXT_RE = re.compile(
+    r"(?i)(\bfault\b|touch|\bstep\b|\bdrop\b|short[- ]circuit|arcing|arc flash|incident|clearing|\btrip\b|"
+    r"calculated|computed|measured|simulated|\bresult|\boutput\b|loading|margin|\berror\b|mismatch|deviation|"
+    r"\bbus\b|per unit|\bpu\b|\bthis\b|\bthese\b|the study|the project|your|"
+    r"تيار|قصر|ماس|لمس|خطوة|هبوط|هابط|محسوب|مقاس|نتيجة|الدراسة|المشروع|الحمل|الخطأ|الانحراف|الناقل)"
+)
+_SENTENCE_END_RE = re.compile(r"[.?!;؟؛\n]")
+_HELD_MARKER_RE = re.compile(r"⟦[^⟧]*⟧")
+
+
+def _is_general_value(unit_text: str, context: str, after: str) -> bool:
+    """A number of general knowledge: its unit or the quantity named right before it is one of
+    the owner's examples (a frequency, a voltage, a temperature), the sentence states a general
+    fact (standard, nominal, typical, the system operates at, the network uses…), and no word of
+    a result, a measurement or a project is in that sentence. A value stated as a result
+    ("Touch voltage 345 V", "Fault current 12.5 kA at 11 kV", "…, touch 412 V") is withheld as
+    before. Only the words BEFORE the number are read: what follows may belong to another
+    number."""
+    sentence = _HELD_MARKER_RE.sub(" ", _SENTENCE_END_RE.split(context or "")[-1])
+    if not _GENERAL_FACT_RE.search(sentence) or _RESULT_CONTEXT_RE.search(sentence):
+        return False
+    return bool(_GENERAL_KNOWLEDGE_RE.search(unit_text or "") or _GENERAL_KNOWLEDGE_RE.search(sentence[-30:]))
 
 
 def _is_sensitive_token(token: str, context: str, unit_text: str, after: str) -> bool:
@@ -1837,7 +1875,12 @@ def verify_numbers(
             )
             pieces.append(seg.text[pos:num_start])
             unit_text = seg.text[num_end:match_end]
-            if binding is None and general_mode and not _is_sensitive_token(token, seg.context, unit_text, seg.after):
+            if (
+                binding is None
+                and general_mode
+                and _is_general_value(unit_text, seg.context, seg.after)
+                and not _is_sensitive_token(token, seg.context, unit_text, seg.after)
+            ):
                 # general information, not a result: shown, and labelled as not verified
                 bindings.append(_general_binding(token, _token_value(token), unit_text))
                 pieces.append(seg.text[num_start:match_end])
