@@ -174,7 +174,7 @@ _VULGAR_VALUE = {
     "\u215e": 0.875,
 }
 _NUM = (
-    rf"(?:[{_DIGITS}]{{1,3}}(?:[,\u066C][{_DIGITS}]{{3}})+|[{_DIGITS}]+)(?:[.\u066B][{_DIGITS}]+)?"
+    rf"(?:[{_DIGITS}]{{1,3}}(?:[,\u066C][{_DIGITS}]{{3}})+|[{_DIGITS}]+(?:[,\u066B][{_DIGITS}]{{1,2}}(?![{_DIGITS}]))?)(?:[.\u066B][{_DIGITS}]+)?"
     rf"(?:[eE][+-]?[{_DIGITS}]+)?"  # "1.2e3 A" is 1200 A
 )
 
@@ -204,12 +204,12 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
     ),
     ("energy", "Wh", 4.184 / 3600.0, ("cal",), ("calories?", "سعرة", "سعرات")),
     ("energy", "Wh", 1.0 / 3600.0, ("J",), ("joules?", "جول")),
-    ("current", "kA", 1000.0, ("kA",), (r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", "كأ")),
+    ("current", "kA", 1000.0, ("kA",), (r"kiloamps?", r"kiloamperes?", r"كيلو\s?أمبير", r"كيلو\s?امبير", r"ك\.أ", "كأ")),
     ("current", "mA", 0.001, ("mA",), ()),
     ("current", "A", 1.0, ("A",), ("amps?", "amperes?", "أمبير", "امبير")),
     ("voltage", "MV", 1e6, ("MV",), ()),
-    ("voltage", "kV", 1000.0, ("kV",), (r"كيلو\s?فولت", r"ك\.ف", "كف")),
-    ("voltage", "mV", 0.001, ("mV",), ()),
+    ("voltage", "kV", 1000.0, ("kV",), (r"kilovolts?", r"كيلو\s?فولت", r"ك\.ف", "كف")),
+    ("voltage", "mV", 0.001, ("mV",), (r"millivolts?",)),
     ("voltage", "V", 1.0, ("V",), ("volts?", "فولت")),
     ("length", "km", 1e6, ("km",), (r"كيلو\s?متر",)),
     ("length", "mm", 1.0, ("mm",), ("millimet(?:er|re)s?", "مم", "ملم", r"ملي\s?متر")),
@@ -219,14 +219,15 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
     ("length", "ft", 304.8, ("ft",), ("feet", "foot", "قدم", "أقدام")),
     ("time", "h", 3600.0, ("h",), ("hours?", "ساعة", "ساعه")),
     ("time", "min", 60.0, ("min",), ("minutes?", "دقيقة", "دقائق")),
-    ("time", "ms", 0.001, ("ms",), (r"ملي\s?ثانية", r"ميلي\s?ثانية")),
+    ("time", "ms", 0.001, ("ms",), (r"ملي\s?ثانية", r"مللي\s?ثانية", r"ميلي\s?ثانية", r"ملي\s?ثانيه")),
     ("time", "s", 1.0, ("s",), ("seconds?", "sec", "ثواني", "ثانية", "ثانيه", "ث")),
     ("power", "GW", 1e9, ("GW",), ()),
-    ("power", "MW", 1e6, ("MW",), (r"ميجا\s?وات",)),
-    ("power", "kW", 1e3, ("kW",), (r"كيلو\s?وات", "كيلوواط")),
+    ("power", "MW", 1e6, ("MW",), (r"megawatts?", r"ميجا\s?وات")),
+    ("power", "kW", 1e3, ("kW",), (r"kilowatts?", r"كيلو\s?وات", "كيلوواط")),
+    ("power", "hp", 745.6998715822702, ("hp",), (r"horsepower", "حصان", "أحصنة")),
     ("power", "W", 1.0, ("W",), ("وات", "واط")),
     ("apparent_power", "MVA", 1e6, ("MVA",), (r"م\.ف\.أ", r"ميجا\s?فولت\s?أمبير")),
-    ("apparent_power", "kVA", 1e3, ("kVA",), ()),
+    ("apparent_power", "kVA", 1e3, ("kVA",), (r"kilovoltamperes?",)),
     ("apparent_power", "VA", 1.0, ("VA",), ()),
     ("reactive_power", "MVAr", 1e6, ("MVAr", "Mvar"), ()),
     ("reactive_power", "kvar", 1e3, ("kVAr", "kvar"), ()),
@@ -239,12 +240,13 @@ _UNIT_SPECS: Tuple[Tuple[str, str, float, Tuple[str, ...], Tuple[str, ...]], ...
     ("resistance", "mΩ", 1e-3, ("mΩ",), ()),
     ("frequency", "GHz", 1e9, ("GHz",), ()),
     ("frequency", "MHz", 1e6, ("MHz",), ()),
-    ("frequency", "kHz", 1e3, ("kHz",), (r"كيلو\s?هرتز",)),
+    ("frequency", "kHz", 1e3, ("kHz",), (r"kilohertz?", r"كيلو\s?هرتز")),
     ("frequency", "Hz", 1.0, ("Hz",), ("هرتز",)),
     ("percent", "%", 1.0, ("%",), ("٪",)),
     ("temperature", "°C", 1.0, ("°C",), (r"درجة\s?مئوية", r"درجه\s?مئويه")),
     ("angle", "°", 1.0, ("°",), ("degrees?", "deg", "درجة", "درجه")),
-    ("per_unit", "p.u.", 1.0, ("p.u.",), ("pu",)),
+    ("per_unit", "p.u.", 1.0, ("p.u.",), ("pu", r"per unit", r"p\.u\.?")),
+    ("power_factor", "pf", 1.0, ("pf", "p.f."), (r"p\.f\.?", r"power factor", r"معامل القدرة", r"معامل\s?القدره")),
 )
 #: symbols are matched case-sensitively (``mV`` never resolves to ``MV``), words case-insensitively
 # longest alternative first: "cal/cm²" must win over the bare "cal" of the energy family
@@ -636,6 +638,10 @@ _QUANTITY_TERMS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("current", ("load current", "current", "التيار")),
     ("impedance", ("impedance", "reactance", "الممانعة", "المعاوقة")),
     ("power", ("apparent power", "active power", "power", "load", "القدرة", "الحمل")),
+    # "power factor" ends after "power", so it wins the closest-noun contest for
+    # "power factor 0.85" (labelled "power" on main, which a pf unit contradicts)
+    ("power_factor", ("power factor", "معامل القدرة", "معامل الاستطاعة")),
+    ("frequency", ("nominal frequency", "system frequency", "frequency", "التردد", "تردد")),
     ("resistance", ("soil resistivity", "ground resistance", "resistance", "المقاومة")),
     (
         "count",
@@ -1079,16 +1085,14 @@ def _token_value(token: str) -> Optional[float]:
         return _VULGAR_VALUE[token]
     core, factor = _split_si_prefix(token)
     try:
-        return (
-            float(
-                core.translate(_DIGIT_TRANSLATE)
-                .replace("\u2212", "-")
-                .replace("\u066c", "")
-                .replace(",", "")
-                .replace("\u066b", ".")
-            )
-            * factor
-        )
+        digits = core.translate(_DIGIT_TRANSLATE).replace("\u2212", "-").replace("\u066b", ".")
+        if re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?", digits):
+            digits = digits.replace(",", "")  # group separators: "1,200"
+        elif "," in digits and "." not in digits:
+            # a decimal comma ("0,2 s" — European and Arabic-locale keyboards)
+            whole, _, fraction = digits.partition(",")
+            digits = f"{whole.replace(',', '')}.{fraction.replace(',', '')}"
+        return float(digits) * factor
     except ValueError:
         # word numbers ("forty", "أربعون", "خمسة وعشرون") assert the same value
         # a digit would — parse them so the verifier can bind or withhold them.
@@ -1110,6 +1114,8 @@ def _decimals(token: str) -> int:
             return 1 if abs(frac - 0.5) < 1e-9 else 2 if abs(frac - 0.25) < 1e-9 else 3
         return 0
     token = core.translate(_DIGIT_TRANSLATE).replace("\u066b", ".")
+    if "," in token and "." not in token and not re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+", token):
+        token = token.replace(",", ".")  # a decimal comma displays the same precision
     return len(token.split(".", 1)[1]) if "." in token else 0
 
 
@@ -1132,7 +1138,26 @@ def _canonical_unit(unit_text: str) -> Optional[Tuple[str, str, float]]:
     for family, unit, factor, _symbols, words in _UNIT_SPECS:
         if any(re.fullmatch(word, text, re.IGNORECASE) for word in words):
             return family, unit, factor
-    return None
+    # Owner round 2027-01-01 (item 2): users write "50 HZ", "400 v", "15 kv". A symbol
+    # spelled with another case resolves to the same unit when its folded spelling is
+    # unambiguous ("mV" and "MV" fold differently, so the two stay distinct).
+    return _SYMBOLS_FOLDED.get(text.casefold())
+
+
+def _fold_symbols() -> Dict[str, Tuple[str, str, float]]:
+    folded: Dict[str, Tuple[str, str, float]] = {}
+    ambiguous: set[str] = set()
+    for family, unit, factor, symbols, _words in _UNIT_SPECS:
+        for symbol in symbols:
+            key = symbol.casefold()
+            if key in folded and folded[key] != (family, unit, factor):
+                ambiguous.add(key)
+            else:
+                folded[key] = (family, unit, factor)
+    return {key: value for key, value in folded.items() if key not in ambiguous}
+
+
+_SYMBOLS_FOLDED: Dict[str, Tuple[str, str, float]] = _fold_symbols()
 
 
 def _normalize_arabic(text: str) -> str:
@@ -1186,7 +1211,63 @@ def _key_binding(leaf_key: str) -> Tuple[Optional[str], Optional[str]]:
     return leaf_key.lower(), None
 
 
+#: unit families a quantity noun can be measured in. A noun that CONTRADICTS the unit
+#: ("25 kA bolted fault current and 0.2 s clearing time": the noun before "0.2 s" is the
+#: previous number's) is not this number's quantity.
+_QUANTITY_FAMILIES: Dict[str, Tuple[str, ...]] = {
+    "incident_energy": ("energy_density", "energy"),
+    "arc_flash_boundary": ("length",),
+    "working_distance": ("length",),
+    "distance": ("length",),
+    "arc_gap": ("length",),
+    "bolted_fault_current": ("current",),
+    "arc_current": ("current",),
+    "current": ("current",),
+    "arc_duration": ("time",),
+    "time": ("time",),
+    "voltage": ("voltage",),
+    "impedance": ("resistance", "per_unit"),
+    "resistance": ("resistance",),
+    "power": ("power", "apparent_power", "reactive_power"),
+    "power_factor": ("power_factor",),
+    "frequency": ("frequency",),
+}
+
+
+def _held_quantity(context: str, after: str, family: str) -> Optional[str]:
+    """The quantity of a held number with a unit: the noun before it, unless that noun
+    cannot be measured in the unit — then the noun right after it, else none."""
+    before = _quantity_from_context(context)
+    allowed = _QUANTITY_FAMILIES.get(before or "")
+    if before is None or allowed is None or family in allowed or family in _GENERIC_UNIT_FAMILIES:
+        return before
+    head = re.match(rf"\s*([A-Za-z{_AR_LETTER}][^,;.\n{{}}]{{0,40}})", after or "")
+    trailing = _quantity_from_context(" " + head.group(0)) if head else None
+    trailing_allowed = _QUANTITY_FAMILIES.get(trailing or "")
+    if trailing is not None and trailing_allowed is not None and family in trailing_allowed:
+        return trailing
+    return _QUANTITY_CONFLICT
+
+
+#: unit families that measure ANY quantity ("voltage 1.045 pu", "impedance 5 %") never conflict
+_GENERIC_UNIT_FAMILIES = frozenset({"per_unit", "percent", "angle"})
+
+#: unit families that measure ONE quantity: the unit itself names it, whatever noun precedes
+_UNIT_NAMED_QUANTITIES: Dict[str, str] = {
+    "angle": "angle",
+    "power_factor": "power_factor",
+    "frequency": "frequency",
+}
+
+
+#: the noun before a number contradicts its unit ("fault current is 8.3 cal/cm²") and no noun
+#: after it names the quantity: the number is attributed to something it cannot measure.
+_QUANTITY_CONFLICT = "\x00conflict"
+
+
 def _compatible_quantity(held_q: Optional[str], source_q: Optional[str]) -> bool:
+    if held_q == _QUANTITY_CONFLICT or source_q == _QUANTITY_CONFLICT:
+        return False
     if held_q is None or source_q is None:
         return True
     if held_q == source_q:
@@ -1239,16 +1320,30 @@ def _tool_sources(tool_results: Sequence[Any]) -> List[NumberSource]:
     return sources
 
 
+#: Arabic (and a few English) unit names written BEFORE the number: "فولت 400", "أمبير 20",
+#: "volts 400". The number-then-unit grammar alone never sees these. An Arabic conjunction
+#: may precede the unit ("فولت 400 وهرتز 50").
+_UNIT_FIRST_RE = re.compile(
+    rf"(?<![\w{_AR_BLOCK}])(?:و[ \t\u00a0]*)?(?P<unit>{_UNIT_WORD_RE.pattern[3:-1]}|pf|p\.f\.)"
+    rf"[ \t\u00a0]*(?P<num>{_NUM})(?![\w{_AR_BLOCK}])",
+    re.IGNORECASE,
+)
+
+
 def _user_sources(user_texts: Sequence[str]) -> List[NumberSource]:
     """Every number the user wrote, with the quantity noun that precedes it."""
     sources: List[NumberSource] = []
     for text in user_texts or []:
         text = text or ""
+        unit_first = [(m.start("num"), m.end("num"), m.group("unit")) for m in _UNIT_FIRST_RE.finditer(text)]
         for num_start, num_end, match_end in _iter_number_matches(text):
             value = _token_value(text[num_start:num_end])
             if value is None:
                 continue
             unit = _canonical_unit(text[num_end:match_end]) if match_end > num_end else None
+            for start, end, unit_word in unit_first:
+                if start == num_start and end == num_end:
+                    unit = _canonical_unit(unit_word)  # "فولت 400": the unit precedes its number
             quantity = _quantity_from_context(text[max(0, num_start - 80) : num_start]) or (
                 _quantity_after(text[match_end : match_end + 30]) if unit is None else None
             )
@@ -1440,9 +1535,10 @@ def _bind(
     unit = _canonical_unit(unit_text) if unit_text else None
     if unit is not None:
         family, unit_name, held_factor = unit
-        # An angle unit is unambiguous: "1.02 pu at -0.3 degrees" is a voltage AND its angle —
-        # the noun before the number names the voltage, the unit names the quantity.
-        quantity = "angle" if family == "angle" else _quantity_from_context(context)
+        # A unit that measures one thing only is unambiguous: "1.02 pu at -0.3 degrees" is a
+        # voltage AND its angle; "75 kW at 0.85 pf" is a power AND a power factor — the noun
+        # before the number names the first, the unit names the second.
+        quantity = _UNIT_NAMED_QUANTITIES.get(family) or _held_quantity(context, after, family)
         # 1) computed values: tool results only — same quantity, equal value in the stated unit
         for src in tool_sources:
             if src.unit is None:
@@ -1467,7 +1563,8 @@ def _bind(
         )
         if ref is not None:
             return ref
-        # 2) the user's own input: same quantity, SAME unit, same value — a restatement, nothing more
+        # 2) the user's own input: same quantity, same unit, same value — a restatement, nothing
+        #    more (a converted value is computed, never a restatement: bind-user-03)
         for src in user_sources:
             src_unit = _canonical_unit(src.unit) if src.unit else None
             if (

@@ -1,5 +1,181 @@
 {
   "schema_version": 1,
-  "description": "Reviewed normative reference values for the chat numeric verifier (api/chat_trust.py). A normative number in a model answer is shown ONLY when it matches an entry of this file (value + unit + quantity), and it is then labelled «قيمة مرجعية» with the entry's source and version. Computed project results are never released from this file — they come from tool results only. Add an entry only after an engineer's review: every entry must carry id, value, quantity, source, version, reviewed_by and reviewed_on (the loader rejects the file otherwise).",
-  "values": []
+  "description": "Reviewed normative reference values for the chat numeric verifier (api/chat_trust.py). A normative number in a model answer is shown ONLY when it matches an entry of this file (value + unit + quantity), and it is then labelled «قيمة مرجعية» with the entry's source and version. Computed project results are never released from this file — they come from tool results only. Add an entry only after an engineer's review: every entry must carry id, value, quantity, source, version, reviewed_by and reviewed_on (the loader rejects the file otherwise). pending_engineer_review is a DRAFT the loader does not read: constants the code already uses, with the source and edition the code cites, waiting for an engineer to confirm them against the licensed standard and move them to values. Nothing in this file is enabled (values is empty): no engineering value is approved here.",
+  "values": [],
+  "pending_engineer_review": [
+    {
+      "id": "iec60909_c_max_hv",
+      "status": "بانتظار مهندس",
+      "value": 1.1,
+      "unit": null,
+      "quantity": "voltage_factor_c",
+      "candidate_source": "IEC 60909-0:2016, voltage factor c for maximum short-circuit currents (Table I) — as cited by the code; the clause and the value were not checked against the licensed standard",
+      "version": "IEC 60909-0:2016",
+      "used_in": [
+        "fault_analysis/iec60909_engine.py:39 (VoltageFactorC.C_MAX_HV, HV >= 35 kV)"
+      ],
+      "to_enable": "an engineer confirms the clause and value against the licensed IEC 60909-0:2016, adds reviewed_by and reviewed_on, moves the entry to values"
+    },
+    {
+      "id": "iec60909_c_max_mv",
+      "status": "بانتظار مهندس",
+      "value": 1.1,
+      "unit": null,
+      "quantity": "voltage_factor_c",
+      "candidate_source": "IEC 60909-0:2016, voltage factor c for maximum short-circuit currents (Table I) — as cited by the code; not checked against the licensed standard",
+      "version": "IEC 60909-0:2016",
+      "used_in": [
+        "fault_analysis/iec60909_engine.py:40 (VoltageFactorC.C_MAX_MV, MV 1-35 kV)",
+        "fault_analysis/iec60909_engine.py:414 and :491 (c_factor default 1.10)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "iec60909_c_max_lv",
+      "status": "بانتظار مهندس",
+      "value": 1.05,
+      "unit": null,
+      "quantity": "voltage_factor_c",
+      "candidate_source": "IEC 60909-0:2016, voltage factor c for maximum short-circuit currents with +6% tolerance (Table I) — as cited by the code; not checked against the licensed standard",
+      "version": "IEC 60909-0:2016",
+      "used_in": [
+        "fault_analysis/iec60909_engine.py:41 (VoltageFactorC.C_MAX_LV)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "iec60909_c_min_hv",
+      "status": "بانتظار مهندس",
+      "value": 1.0,
+      "unit": null,
+      "quantity": "voltage_factor_c",
+      "candidate_source": "IEC 60909-0:2016, voltage factor c for minimum short-circuit currents (Table I) — as cited by the code; not checked against the licensed standard",
+      "version": "IEC 60909-0:2016",
+      "used_in": [
+        "fault_analysis/iec60909_engine.py:42 (VoltageFactorC.C_MIN_HV)",
+        "fault_analysis/iec60909_engine.py:43 (VoltageFactorC.C_MIN_MV)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "iec60909_c_min_lv",
+      "status": "بانتظار مهندس",
+      "value": 0.95,
+      "unit": null,
+      "quantity": "voltage_factor_c",
+      "candidate_source": "IEC 60909-0:2016, voltage factor c for minimum short-circuit currents (Table I) — as cited by the code; not checked against the licensed standard",
+      "version": "IEC 60909-0:2016",
+      "used_in": [
+        "fault_analysis/iec60909_engine.py:44 (VoltageFactorC.C_MIN_LV)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee1584_default_gap_lv",
+      "status": "بانتظار مهندس",
+      "value": 25.0,
+      "unit": "mm",
+      "quantity": "arc_gap",
+      "candidate_source": "IEEE 1584-2018, default conductor gap G for low voltage (the code names it Table 8) — not checked against the licensed standard",
+      "version": "IEEE 1584-2018",
+      "used_in": [
+        "fault_analysis/ieee1584_database.py:245 (DEFAULT_GAP_MM low_voltage, every electrode configuration)",
+        "fault_analysis/arc_flash_calc.py:65 (25.0 mm when voltage <= 1 kV)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee1584_default_gap_mv",
+      "status": "بانتظار مهندس",
+      "value": 152.4,
+      "unit": "mm",
+      "quantity": "arc_gap",
+      "candidate_source": "IEEE 1584-2018, default conductor gap G for medium voltage (the code names it Table 8) — not checked against the licensed standard",
+      "version": "IEEE 1584-2018",
+      "used_in": [
+        "fault_analysis/ieee1584_database.py:253 (DEFAULT_GAP_MM medium_voltage, every electrode configuration)",
+        "fault_analysis/arc_flash_calc.py:65 (152.4 mm when voltage > 1 kV)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee1584_working_distance_default",
+      "status": "بانتظار مهندس",
+      "value": 457.0,
+      "unit": "mm",
+      "quantity": "working_distance",
+      "candidate_source": "IEEE 1584-2018 input default (18 in) — not checked against the licensed standard",
+      "version": "IEEE 1584-2018",
+      "used_in": [
+        "fault_analysis/ieee1584_database.py:55 (IEEE1584Result.working_distance_mm = 457.0)"
+      ],
+      "open_question": "the arc flash engine uses a different default: 610.0 mm (24 in) at fault_analysis/arc_flash_engine.py:318 — an engineer must say which one (if either) is normative; neither is enabled",
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee80_body_resistance",
+      "status": "بانتظار مهندس",
+      "value": 1000.0,
+      "unit": "Ω",
+      "quantity": "body_resistance",
+      "candidate_source": "IEEE 80-2013, adult body resistance hand-to-foot — as cited by the code; not checked against the licensed standard",
+      "version": "IEEE 80-2013",
+      "used_in": [
+        "skills/etap-expert/scripts/extended_simulations.py:364 (BODY_RESISTANCE_OHM)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee80_foot_radius",
+      "status": "بانتظار مهندس",
+      "value": 0.08,
+      "unit": "m",
+      "quantity": "foot_radius",
+      "candidate_source": "IEEE 80-2013, equivalent radius of a human foot (the code cites §12.5) — not checked against the licensed standard",
+      "version": "IEEE 80-2013",
+      "used_in": [
+        "skills/etap-expert/scripts/extended_simulations.py:365 (FOOT_RADIUS_M)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee80_body_weight_default",
+      "status": "بانتظار مهندس",
+      "value": 50.0,
+      "unit": "kg",
+      "quantity": "body_weight",
+      "candidate_source": "IEEE 80-2013, body weight of the fibrillation-current formula (the code calls 50 kg the conservative choice and also offers 70 kg) — not checked against the licensed standard",
+      "version": "IEEE 80-2013",
+      "used_in": [
+        "skills/etap-expert/scripts/extended_simulations.py:379 (body_weight_kg default 50.0)"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values; the verifier's unit table has no kg yet, so the unit must be added first"
+    },
+    {
+      "id": "ieee80_fibrillation_constant_50kg",
+      "status": "بانتظار مهندس",
+      "value": 0.116,
+      "unit": null,
+      "quantity": "fibrillation_current_constant",
+      "candidate_source": "IEEE 80-2013 Dalziel's equation I_b = 0.116/sqrt(t) for 50 kg (the code cites §6) — not checked against the licensed standard",
+      "version": "IEEE 80-2013",
+      "used_in": [
+        "skills/etap-expert/scripts/extended_simulations.py:416"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    },
+    {
+      "id": "ieee80_fibrillation_constant_70kg",
+      "status": "بانتظار مهندس",
+      "value": 0.157,
+      "unit": null,
+      "quantity": "fibrillation_current_constant",
+      "candidate_source": "IEEE 80-2013 Dalziel's equation I_b = 0.157/sqrt(t) for 70 kg (the code cites §6) — not checked against the licensed standard",
+      "version": "IEEE 80-2013",
+      "used_in": [
+        "skills/etap-expert/scripts/extended_simulations.py:418"
+      ],
+      "to_enable": "engineer review against the licensed standard, then reviewed_by + reviewed_on and a move to values"
+    }
+  ]
 }
