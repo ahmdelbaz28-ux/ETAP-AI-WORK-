@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-01T16:20:51.474365+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-01T17:40:49.519783+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1043 |
 | Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 499 |
-| Total | Tests | 6249 |
+| Test | Files | 500 |
+| Total | Tests | 6262 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1585,28 +1585,28 @@ provider?, model
 - **async def** `get_current_workflow_run()` (line 2143)
 - **async def** `chat_stream_endpoint()` (line 2177)
 
-#### 📄 `api/chat_trust.py` _77.8 KB_
+#### 📄 `api/chat_trust.py` _83.2 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 
 * **Numbers are
 
-- **Class** `HeldSegment` (line 795)
-- **Class** `NumberSource` (line 806)
-- **Class** `NumericHoldbackFilter` (line 817)
+- **Class** `HeldSegment` (line 801)
+- **Class** `NumberSource` (line 812)
+- **Class** `NumericHoldbackFilter` (line 823)
   - Methods: `feed()`, `flush()`
-- **Class** `_ReferenceCacheEntry` (line 1281)
+- **Class** `_ReferenceCacheEntry` (line 1376)
 - **def** `chat_system_prompt()` (line 73)
 - **def** `prompt_provenance()` (line 79)
 - **def** `tool_result_envelope()` (line 134)
-- **def** `mask_all_numbers()` (line 1051)
-- **def** `load_reference_values()` (line 1296)
-- **def** `reference_entry_meta()` (line 1371)
-- **def** `verify_numbers()` (line 1595)
-- **def** `apply_release()` (line 1661)
-- **def** `summarize_verification()` (line 1678)
-- **async def** `execute_chat_tool()` (line 1702)
+- **def** `mask_all_numbers()` (line 1057)
+- **def** `load_reference_values()` (line 1391)
+- **def** `reference_entry_meta()` (line 1466)
+- **def** `verify_numbers()` (line 1692)
+- **def** `apply_release()` (line 1758)
+- **def** `summarize_verification()` (line 1775)
+- **async def** `execute_chat_tool()` (line 1799)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -6704,9 +6704,9 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| api-route | 120 |
-| python-module | 41 |
 | ui-component | 334 |
+| python-module | 41 |
+| api-route | 120 |
 | ui-page | 63 |
 | **TOTAL** | **558** |
 
@@ -6719,10 +6719,10 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6736,7 +6736,7 @@ Supports rea
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6747,7 +6747,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6868,6 +6868,7 @@ Supports rea
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
 | `test_chat_trust_round2.py` | 33 | 0 | **33** |
 | `test_chat_trust_units.py` | 20 | 0 | **20** |
+| `test_chat_trust_user_phrasing.py` | 13 | 0 | **13** |
 | `test_ci_check_evaluator.py` | 15 | 0 | **15** |
 | `test_claims_audit_execution_based.py` | 19 | 0 | **19** |
 | `test_cli.py` | 1 | 0 | **1** |
