@@ -162,10 +162,13 @@ def test_a_converted_tool_value_is_computed_not_restated():
     assert verdicts["1"]["masked"] is True, final
 
 
-def test_an_answer_without_any_user_input_still_withholds_unsourced_numbers():
+def test_a_general_explanation_shows_general_values_labelled_not_verified():
+    # owner decision 2027-01-02: no tool, no project in the question → an unowned number is
+    # general information: shown, labelled, never presented as verified
     final, _, verdicts = _run("The system operates at 50 Hz and 400 V.")
-    assert final != "The system operates at 50 Hz and 400 V."
-    assert all(v["masked"] for v in verdicts.values())
+    assert final == "The system operates at 50 Hz [معلومة عامة غير متحققة] and 400 V [معلومة عامة غير متحققة]."
+    assert not any(v["masked"] for v in verdicts.values())
+    assert all(b["label"] == "معلومة عامة غير متحققة" for v in verdicts.values() for b in v["bindings"])
 
 
 def test_shown_cases_of_the_eval_dataset(user_texts: Sequence[str] = ()) -> None:

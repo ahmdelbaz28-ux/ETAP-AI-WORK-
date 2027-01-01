@@ -890,7 +890,9 @@ class NumericHoldbackFilter:
         return emitted
 
 
-def _iter_number_matches(text: str, context_before: str = "") -> List[Tuple[int, int, int]]:
+def _iter_number_matches(
+    text: str, context_before: str = "", context_after: str = ""
+) -> List[Tuple[int, int, int]]:
     """``(num_start, num_end, match_end)`` for every number that must be held.
 
     ``match_end`` includes the unit when one is attached; ``num_end`` stops at the digits.
@@ -901,7 +903,7 @@ def _iter_number_matches(text: str, context_before: str = "") -> List[Tuple[int,
     found: List[Tuple[int, int, int]] = []
     consumed: List[Tuple[int, int]] = []
     _collect_unit_number_matches(text, found, consumed)
-    _collect_bare_int_matches(text, context_before, found, consumed)
+    _collect_bare_int_matches(text, context_before, found, consumed, context_after)
     _collect_cable_compound_matches(text, found, consumed)
     _collect_word_number_matches(text, found, consumed)
     found.sort()
@@ -958,6 +960,7 @@ def _collect_bare_int_matches(
     context_before: str,
     found: List[Tuple[int, int, int]],
     consumed: List[Tuple[int, int]],
+    context_after: str = "",
 ) -> None:
     """Bare integers — held (counts, PPE categories, ids) unless a designation/list marker."""
     for m in _BARE_INT_RE.finditer(text):
@@ -966,6 +969,13 @@ def _collect_bare_int_matches(
             num_start = m.start()
         if any(a <= num_start < b for a, b in consumed):
             continue  # already part of a number + unit
+        if _PPE_CATEGORY_BEFORE_RE.search(
+            (context_before[-30:] if context_before else "") + text[max(0, num_start - 30) : num_start]
+        ) and _PPE_NEAR_RE.search(text[max(0, num_start - 30) : num_end + 20] + (context_after or "")):
+            # "Category 2 PPE", "PPE Category 2", "فئة 2" — a PPE category is a value the owner
+            # keeps withheld without a tool; it is never a designation, so it is held here first
+            found.append((num_start, num_end, num_end))
+            continue
         if _is_designation(text, num_start, num_end, extra_before=context_before):
             continue
         if _EQUIPMENT_BEFORE_RE.search(
@@ -1364,6 +1374,93 @@ def _user_sources(user_texts: Sequence[str]) -> List[NumberSource]:
 #: A normative value ("use a clearing time of 0.2 s") is shown only when the reviewed
 #: reference file owns it, and it is then labelled «قيمة مرجعية» with source + version.
 REFERENCE_LABEL = "قيمة مرجعية"
+#: Owner decision (closed beta, 2027-01-02): in a general explanation that computes nothing for
+#: the user's project, a number no source owns is shown with this label instead of being masked.
+#: The values below stay withheld without a tool in every explanation.
+GENERAL_LABEL = "معلومة عامة غير متحققة"
+
+#: Values that stay withheld without a tool even in a general explanation: incident energy,
+#: clearing times, PPE, cable sections, relay settings — by their unit or by the words around
+#: them (Arabic and English). Over-matching is the safe direction here.
+_SENSITIVE_UNIT_RE = re.compile(
+    r"(?i)(cal\s*/\s*cm|j(?:oule)?s?\s*/\s*cm|\bawg\b|\bkcmil\b|\bmcm\b|\bcycles?\b|"
+    r"\bmm\s*[²2]\b|\bمم\s*[²2]|\bدورات?\b)"
+)
+_SENSITIVE_CONTEXT_RE = re.compile(
+    r"(?i)("
+    r"incident energ|arc flash|flash hazard|working distance|\bboundary\b|مسافة العمل|حدود القوس|الحد الفاصل|"
+    r"\bdelay\b|تأخير|مهلة|"
+    r"طاقة الوميض|وميض القوس|الوميض القوسي|طاقة القوس|"
+    r"طاقة الحادثة|الطاقة الواقعة|الطاقة الحرارية|"
+    r"\bppe\b|\bcat\b|category|فئة|تصنيف|درجة الوقاية|معدات الوقاية|ملابس الوقاية|"
+    r"clearing time|trip time|tripping time|fault clear|arcing time|arc duration|fault duration|"
+    r"زمن الفصل|زمن القطع|وقت الفصل|وقت القطع|زمن إزالة|مدة القوس|زمن القصر|"
+    r"cable size|cable section|conductor size|cross[- ]section|مقطع الكابل|مقاس الكابل|قطاع الكابل|"
+    r"حجم الكابل|مقطع الموصل|"
+    r"pick-?up|\btap\b|time dial|\bdial\b|setting|set-?point|threshold|relay|ضبط|المرحل"
+    r")"
+)
+
+
+#: The user's own words that make the question one about THEIR project (its data, its
+#: results) rather than a general explanation: a possessive ("my network", "مشروعي") or an
+#: input value (any digit). Then an unowned number would pass for a result and stays withheld.
+_PROJECT_QUESTION_RE = re.compile(
+    r"(?i)(\bmy\b|\bour\b|\bthis (project|system|network|model|study)\b|"
+    r"مشروعي|مشروعنا|دراستي|دراستنا|نظامي|نظامنا|شبكتي|شبكتنا|محطتي|محطتنا|نموذجي|نموذجنا|"
+    r"حسابي|معطياتي|بياناتي|هذا المشروع|هذه الدراسة|الدراسة دي|المشروع ده)"
+)
+_DIGIT_RE = re.compile(r"[0-9\u0660-\u0669]")
+
+
+_VALUE_QUESTION_RE = re.compile(
+    r"(?i)(\bhow much\b|\bhow many\b|\bcalculate\b|\bcompute\b|\bwhat (?:is|are) the (?:value|current|voltage|power|"
+    r"energy|current|drop|loss|size|setting|time|duration|rating|impedance|flow|load)\b|"
+    r"احسب|أحسب|كم (?:تيار|جهد|قدرة|قيمة|طاقة|زمن|حجم|مقطع)|ما (?:قيمة|تيار|جهد|قدرة|طاقة|حجم|مقطع)\b|"
+    r"ما هو (?:التيار|الجهد|القدرة|الطاقة|الحجم|المقطع|الزمن)\b)"
+)
+
+
+def _asks_about_a_project(user_texts: Sequence[str]) -> bool:
+    """The question is about the user's own data or asks for a value to be computed: the
+    answer's numbers would pass for results, so they are not general information."""
+    return any(
+        _PROJECT_QUESTION_RE.search(t) or _DIGIT_RE.search(t) or _VALUE_QUESTION_RE.search(t)
+        for t in user_texts
+        if t
+    )
+
+
+def _is_sensitive_value(context: str, unit_text: str, after: str) -> bool:
+    """True when the words or the unit around a held number name one of the values that never
+    appear without a tool (see the owner decision above). The unit may arrive in pieces
+    ("95 mm" + "²") or after a compound ("4/0" + " AWG"), so the unit text and what follows
+    are read together."""
+    if _SENSITIVE_UNIT_RE.search(f"{unit_text or ''} {after or ''}"):
+        return True
+    return bool(_SENSITIVE_CONTEXT_RE.search(f"{context or ''} {after or ''}"))
+
+
+def _is_sensitive_token(token: str, context: str, unit_text: str, after: str) -> bool:
+    """A cable designation ("5x25 mm") is a cable section by itself; otherwise see the context."""
+    if re.search(r"\d\s?[x×]\s?\d", token or ""):
+        return True
+    return _is_sensitive_value(context, unit_text, after)
+
+
+_PPE_CATEGORY_BEFORE_RE = re.compile(r"(?i)(\bPPE\b( category)?|\bcategory|\bcat\b|فئة|تصنيف|درجة الوقاية)\s*[:#]?\s*$")
+_PPE_NEAR_RE = re.compile(r"(?i)(\bPPE\b|وقاي|فئة|تصنيف)")
+
+
+def _general_binding(token: str, value: Optional[float], unit_text: str) -> Dict[str, Any]:
+    return {
+        "label": GENERAL_LABEL,
+        "kind": "general",
+        "value": value,
+        "unit": (unit_text or "").strip() or None,
+        "quantity": None,
+        "token": token,
+    }
 _REFERENCE_FILE_ENV = "NORMATIVE_REFERENCE_VALUES_FILE"
 _REFERENCE_FILE_DEFAULT = (
     Path(__file__).resolve().parent.parent / "config" / "normative_reference_values.json"
@@ -1710,6 +1807,11 @@ def verify_numbers(
     except ValueError as exc:
         _logger.warning("reference values file rejected (%s) — no normative value is released", exc)
         reference_sources = []  # a file that breaks the review contract releases nothing
+    # A general explanation computes nothing for the user's project: no tool ran in this
+    # request. An unowned number is then general information (shown, labelled) unless it is
+    # one of the values that never appear without a tool. With a tool result present, every
+    # unowned number stays withheld: it would pass for a result of the user's project.
+    general_mode = not tool_sources and not _asks_about_a_project(user_texts)
     verdicts: Dict[str, Dict[str, Any]] = {}
     for seg in segments:
         unverified: List[str] = []
@@ -1719,7 +1821,7 @@ def verify_numbers(
         pieces: List[str] = []
         pos = 0
         for num_start, num_end, match_end in _iter_number_matches(
-            seg.text, context_before=seg.context
+            seg.text, context_before=seg.context, context_after=seg.after
         ):
             if num_start < pos:
                 continue
@@ -1734,10 +1836,16 @@ def verify_numbers(
                 reference_sources,
             )
             pieces.append(seg.text[pos:num_start])
-            if binding is None:
+            unit_text = seg.text[num_end:match_end]
+            if binding is None and general_mode and not _is_sensitive_token(token, seg.context, unit_text, seg.after):
+                # general information, not a result: shown, and labelled as not verified
+                bindings.append(_general_binding(token, _token_value(token), unit_text))
+                pieces.append(seg.text[num_start:match_end])
+                pieces.append(f" [{GENERAL_LABEL}]")
+            elif binding is None:
                 unverified.append(token)
                 pieces.append(MASK)
-                pieces.append(seg.text[num_end:match_end])  # the unit stays readable, as before
+                pieces.append(unit_text)  # the unit stays readable, as before
             else:
                 bindings.append(binding)
                 pieces.append(seg.text[num_start:match_end])
@@ -1785,11 +1893,13 @@ def summarize_verification(
         status = "verified"
     else:
         status = "partially_verified"
+    general = sum(1 for v in verdicts.values() if any(b.get("label") == GENERAL_LABEL for b in v.get("bindings", [])))
     return {
         "status": status,
         "held": total,
         "released": total - masked,
         "masked": masked if not verifier_error else total,
+        "general": general,
     }
 
 

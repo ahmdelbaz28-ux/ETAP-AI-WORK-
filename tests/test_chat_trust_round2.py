@@ -99,11 +99,15 @@ def test_plain_prose_half_is_not_a_quantity():
         ("The transformer is rated 2M VA.", "2M VA"),
     ],
 )
-def test_si_suffix_letter_is_held_and_masked_without_a_source(text, needle):
+def test_si_suffix_letter_is_held_without_a_source(text, needle):
+    # held; in a general explanation an unowned value is shown labelled as general information
+    # (owner 2027-01-02) and is masked as soon as the question is about the user's data
     final, segs, verdicts = _run(text)
     assert segs, f"{needle!r} must be held"
-    assert needle not in final and ct.MASK in final
-    assert all(v["masked"] for v in verdicts.values())
+    assert needle.rsplit(" ", 1)[0] in final and ct.GENERAL_LABEL in final and ct.MASK not in final
+    assert all(not v["masked"] and v["bindings"][0]["label"] == ct.GENERAL_LABEL for v in verdicts.values())
+    final2, _, verdicts2 = _run(text, user_texts=["what is the value for my network?"])
+    assert ct.MASK in final2 and all(v2["masked"] for v2 in verdicts2.values())
 
 
 def test_1_2k_A_means_1200_A_and_binds_only_to_a_1200_A_source():
@@ -127,7 +131,8 @@ def test_unit_symbols_with_their_own_prefix_are_unchanged():
         and verdicts["1"]["bindings"][0]["unit"] == "kA"
     )
     final2, segs2, _ = _run("The distance is 5 m.")
-    assert "5 m" not in final2 and any("5 m" in s.text for s in segs2)
+    assert any("5 m" in s.text for s in segs2)  # held
+    assert "5 m" in final2 and ct.GENERAL_LABEL in final2  # general information in a general explanation
 
 
 # ── item 1: approximations ────────────────────────────────────────────────────
@@ -343,7 +348,8 @@ def test_fractions_dozen_and_si_are_held_when_the_stream_splits_them(deltas, nee
     its unit must be carried, not emitted as prose."""
     final, segs = _stream(deltas)
     assert segs, f"{needle!r} split across deltas must still be held"
-    assert needle not in final and ct.MASK in final, final
+    # held, then either withheld or shown labelled as general information — never passed silently
+    assert ct.MASK in final or ct.GENERAL_LABEL in final, final
 
 
 @pytest.mark.parametrize(
@@ -362,11 +368,13 @@ def test_fractions_dozen_and_si_are_held_when_the_stream_splits_them(deltas, nee
         ("The fault current is 1.2K A.", "1.2K A"),
     ],
 )
-def test_fraction_variants_are_held_and_masked_without_a_source(text, needle):
+def test_fraction_variants_are_held_without_a_source(text, needle):
+    # held; a clearing-time value stays withheld, an unowned value of a general explanation is
+    # shown labelled as general information (owner 2027-01-02)
     final, segs, verdicts = _run(text)
     assert segs, f"{needle!r} must be held"
-    assert needle not in final and ct.MASK in final, final
-    assert all(v["masked"] for v in verdicts.values())
+    assert ct.MASK in final or ct.GENERAL_LABEL in final, final
+    assert all(v["masked"] or v["bindings"][0]["label"] == ct.GENERAL_LABEL for v in verdicts.values())
 
 
 def test_thirds_and_scientific_notation_bind_only_to_the_owning_value():
@@ -421,8 +429,9 @@ def test_reference_binding_needs_an_explicit_quantity_and_the_same_unit(tmp_path
     in the same unit — never through unit conversion or without a quantity noun."""
     ref = _write_reference(tmp_path, [CTI])
     monkeypatch.setenv("NORMATIVE_REFERENCE_VALUES_FILE", str(ref))
-    assert "0.2" not in _run("It takes 0.2 s.")[0]  # no quantity noun
-    assert "200" not in _run("The clearing time is 200 ms.")[0]  # same value, other unit
+    assert ct.REFERENCE_LABEL not in _run("It takes 0.2 s.")[0]  # no quantity noun → not a reference value
+    assert ct.REFERENCE_LABEL not in _run("The clearing time is 200 ms.")[0]  # same value, other unit → withheld
+    assert "200" not in _run("The clearing time is 200 ms.")[0]
     assert "0.2 s" in _run("The clearing time is 0.2 s.")[0]  # the reviewed quantity + unit
 
 
@@ -444,7 +453,9 @@ def test_a_reviewed_reference_value_of_zero_is_accepted(tmp_path, monkeypatch):
 def test_equipment_identifier_does_not_release_a_unit_less_decimal():
     """The load 0.5 is a quantity, not an identifier."""
     final, segs, _ = _run("The load 0.5 is unserved.")
-    assert segs and ct.MASK in final
+    # held as a quantity (not an identifier); unowned in a general explanation → labelled, not passed silently
+    assert segs and any("0.5" in s.text for s in segs)
+    assert ct.MASK in final or ct.GENERAL_LABEL in final
 
 
 def test_equipment_nouns_before_a_number_do_not_turn_it_into_a_count():
