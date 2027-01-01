@@ -4,8 +4,10 @@
 lacks five legacy tables. They were moved out of the automatic chain into
 scripts/db/manual/rls_hardening_reference/ (operator-applied only).
 
-Guard: the alembic chain must stay at head 029 and must not contain any migration
-that aborts on the live-schema drift.
+Guard: the alembic chain must not contain any migration that aborts on the live-schema
+drift (RLS FORCE / tenant quarantine DDL). Since 2027-01-01 the head is the idempotent
+platform-role seed ``030_seed_platform_roles`` (owner round, item 1) — a data seed that
+touches nothing unless the RBAC tables exist.
 """
 
 from __future__ import annotations
@@ -20,8 +22,8 @@ VERSIONS = REPO / "migrations" / "versions"
 REFERENCE = REPO / "scripts" / "db" / "manual" / "rls_hardening_reference"
 
 
-def test_alembic_head_is_029_after_incident_rollback():
-    assert get_head_revision() == "029_add_tokens_revoked_at_to_users"
+def test_alembic_head_is_the_platform_role_seed():
+    assert get_head_revision() == "030_seed_platform_roles"
 
 
 def test_no_migration_in_chain_forces_rls_or_quarantines_tenants():

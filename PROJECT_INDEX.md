@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-01T10:06:51.598830+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-01T22:07:13.180291+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,16 +10,16 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 443 |
-| Python | Classes | 1043 |
-| Python | Functions | 1120 |
+| Python | Files | 445 |
+| Python | Classes | 1045 |
+| Python | Functions | 1127 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 498 |
-| Total | Tests | 6243 |
+| Test | Files | 501 |
+| Total | Tests | 6289 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
-| Scripts | | 231 |
+| Scripts | | 232 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
 | UI | Search Index Entries | 558 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1440,7 +1440,7 @@ log entries generated
   - `GET /`
   - `GET /stats`
 
-#### 📄 `api/auth.py` _120.1 KB_
+#### 📄 `api/auth.py` _123.9 KB_
 > api/auth.py — Authentication & user-management router.
 
 Exposes the following endpoints under the ``/api/v1/auth`` prefix:
@@ -1470,22 +1470,23 @@ Exposes the following endpoints under the ``/api/v1/auth`` prefix:
 - **Class** `UserResponse` (line 884)
 - **Class** `UserListResponse` (line 903)
 - **Class** `UserReviewRequest` (line 914)
-- **Class** `MfaService` (line 1477)
+- **Class** `UserRoleChangeRequest` (line 922)
+- **Class** `MfaService` (line 1484)
   - Methods: `issue_challenge()`, `verify_challenge()`, `verify_and_issue_tokens()`
-- **Class** `AuthService` (line 1498)
+- **Class** `AuthService` (line 1505)
   - Methods: `hash_password()`, `verify_password()`, `create_access_token()`, `create_refresh_token()`, `verify_credentials()`
-- **Class** `UserService` (line 1539)
+- **Class** `UserService` (line 1546)
   - Methods: `create()`
 - **def** `validate_email_app_url()` (line 415)
-- **async def** `register()` (line 1694)
-- **async def** `create_invite()` (line 1915)
-- **async def** `list_invites()` (line 2002)
-- **async def** `provision_customer()` (line 2018)
-- **async def** `login()` (line 2270)
-- **async def** `refresh()` (line 2356)
-- **async def** `logout()` (line 2523)
-- **async def** `get_me()` (line 2554)
-- **async def** `update_me()` (line 2592)
+- **async def** `register()` (line 1701)
+- **async def** `create_invite()` (line 1922)
+- **async def** `list_invites()` (line 2019)
+- **async def** `provision_customer()` (line 2035)
+- **async def** `login()` (line 2287)
+- **async def** `refresh()` (line 2373)
+- **async def** `logout()` (line 2540)
+- **async def** `get_me()` (line 2571)
+- **async def** `update_me()` (line 2609)
 
 #### 📄 `api/autodesk_connectors.py` _12.9 KB_
 > Autodesk Connector Health & Test API Router
@@ -1585,28 +1586,28 @@ provider?, model
 - **async def** `get_current_workflow_run()` (line 2143)
 - **async def** `chat_stream_endpoint()` (line 2177)
 
-#### 📄 `api/chat_trust.py` _77.8 KB_
+#### 📄 `api/chat_trust.py` _83.3 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 
 * **Numbers are
 
-- **Class** `HeldSegment` (line 795)
-- **Class** `NumberSource` (line 806)
-- **Class** `NumericHoldbackFilter` (line 817)
+- **Class** `HeldSegment` (line 801)
+- **Class** `NumberSource` (line 812)
+- **Class** `NumericHoldbackFilter` (line 823)
   - Methods: `feed()`, `flush()`
-- **Class** `_ReferenceCacheEntry` (line 1281)
+- **Class** `_ReferenceCacheEntry` (line 1376)
 - **def** `chat_system_prompt()` (line 73)
 - **def** `prompt_provenance()` (line 79)
 - **def** `tool_result_envelope()` (line 134)
-- **def** `mask_all_numbers()` (line 1051)
-- **def** `load_reference_values()` (line 1296)
-- **def** `reference_entry_meta()` (line 1371)
-- **def** `verify_numbers()` (line 1595)
-- **def** `apply_release()` (line 1661)
-- **def** `summarize_verification()` (line 1678)
-- **async def** `execute_chat_tool()` (line 1702)
+- **def** `mask_all_numbers()` (line 1057)
+- **def** `load_reference_values()` (line 1391)
+- **def** `reference_entry_meta()` (line 1466)
+- **def** `verify_numbers()` (line 1692)
+- **def** `apply_release()` (line 1758)
+- **def** `summarize_verification()` (line 1775)
+- **async def** `execute_chat_tool()` (line 1799)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -1827,7 +1828,7 @@ Executes `alembic upgrade head` before accepting traffic in FastAPI lif
 - **async def** `get_current_db_revision_async()` (line 105)
 - **async def** `check_schema_health()` (line 123)
 
-#### 📄 `api/dependencies.py` _21.9 KB_
+#### 📄 `api/dependencies.py` _22.8 KB_
 > api/dependencies.py — Shared FastAPI dependencies.
 
 Provides reusable dependency callables for:
@@ -1839,11 +1840,11 @@ Provides reusable dependency callables for:
 - **Class** `CurrentUser` (line 166)
 - **def** `pagination_params()` (line 153)
 - **async def** `get_current_user()` (line 297)
-- **async def** `get_current_user_from_header()` (line 384)
-- **async def** `get_optional_current_user_from_header()` (line 397)
-- **def** `require_role()` (line 433)
-- **async def** `get_api_key()` (line 466)
-- **async def** `set_session_tenant_context()` (line 576)
+- **async def** `get_current_user_from_header()` (line 400)
+- **async def** `get_optional_current_user_from_header()` (line 413)
+- **def** `require_role()` (line 449)
+- **async def** `get_api_key()` (line 482)
+- **async def** `set_session_tenant_context()` (line 592)
 
   **API Routes:**
   - `DELETE /users/{user_id}`
@@ -1859,7 +1860,7 @@ Modular home for the digital-twin synchronization endpoints. Migrated in P8
   **API Routes:**
   - `GET /status`
 
-#### 📄 `api/distributed_counters.py` _5.2 KB_
+#### 📄 `api/distributed_counters.py` _5.5 KB_
 > api/distributed_counters.py — Distributed counter seam (P1-K).
 
 Launch remediation P1-K (verified defect: the chat rate limiter was a
@@ -1867,7 +1868,7 @@ per-process in-m
 
 - **def** `reset_distributed_counters_for_tests()` (line 68)
 - **def** `incr_with_ttl()` (line 85)
-- **def** `get_counter()` (line 116)
+- **def** `get_counter()` (line 118)
 
 #### 📄 `api/dual_control.py` _42.0 KB_
 > Dual-control approval system for critical protection operations.
@@ -2270,6 +2271,16 @@ Strictly restricted to verified administrators:
 - **async def** `list_pilot_grants()` (line 100)
 - **async def** `revoke_pilot_grant()` (line 147)
 
+#### 📄 `api/platform_roles.py` _5.9 KB_
+> api/platform_roles.py — the single writer of a user's effective platform role.
+
+Owner round 2027-01-01, item 1. The effective role is ``users.role``: 
+
+- **Class** `PlatformRoleError` (line 38)
+- **def** `normalise_platform_role()` (line 42)
+- **def** `token_precedes_revocation()` (line 50)
+- **async def** `set_platform_role()` (line 112)
+
 #### 📄 `api/projects.py` _19.6 KB_
 > api/projects.py — Power-system project CRUD router.
 
@@ -2394,7 +2405,7 @@ This Module represents the single canonical rate-limiting Seam for the AhmedETAP
 - **def** `get_authenticated_or_ip_key()` (line 189)
 - **def** `rate_limit_exceeded_handler()` (line 289)
 
-#### 📄 `api/rbac.py` _30.1 KB_
+#### 📄 `api/rbac.py` _31.6 KB_
 - **Class** `Role` (line 97)
 - **Class** `Permission` (line 127)
 - **Class** `UserRole` (line 167)
@@ -2416,7 +2427,7 @@ This Module represents the single canonical rate-limiting Seam for the AhmedETAP
 - **async def** `create_permission()` (line 695)
 - **async def** `get_user_roles()` (line 751)
 - **async def** `assign_user_roles()` (line 798)
-- **async def** `remove_user_role()` (line 865)
+- **async def** `remove_user_role()` (line 884)
 
   **API Routes:**
   - `GET /projects`
@@ -3958,12 +3969,12 @@ Separates real SCADA bridge communication (ETAPScadaBridge / IEC 61
 - **def** `generate_simulated_scada()` (line 36)
 - **def** `get_scada_telemetry()` (line 115)
 
-#### 📄 `services/study_executor.py` _101.1 KB_
+#### 📄 `services/study_executor.py` _101.3 KB_
 > Study Executor — native engineering executor behind Canonical Execution Orchestrator (Phase 7).
 
 Owns the native engineering execution pipeline behind
 
-- **Class** `StudyExecutor` (line 232)
+- **Class** `StudyExecutor` (line 233)
   - Methods: `execute_native()`, `execute()`
 
 #### 📄 `services/study_service.py` _16.7 KB_
@@ -4028,7 +4039,7 @@ Calle
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _47.5 KB_
+#### 📄 `security/abac.py` _48.6 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
@@ -4040,16 +4051,16 @@ Extends the existing RBAC sy
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
 - **Class** `ABACMiddleware` (line 668)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 995)
+- **Class** `ABACMiddleware` (line 1011)
 - **def** `method_to_canonical_action()` (line 74)
 - **def** `is_api_key_allowed()` (line 128)
 - **def** `resolve_action()` (line 146)
 - **def** `ip_in_ranges()` (line 626)
-- **def** `make_role_policy()` (line 1007)
-- **def** `make_business_hours_policy()` (line 1053)
-- **def** `make_ip_allowlist_policy()` (line 1111)
-- **def** `make_clearance_policy()` (line 1148)
-- **def** `create_default_etap_abac_engine()` (line 1187)
+- **def** `make_role_policy()` (line 1023)
+- **def** `make_business_hours_policy()` (line 1069)
+- **def** `make_ip_allowlist_policy()` (line 1127)
+- **def** `make_clearance_policy()` (line 1164)
+- **def** `create_default_etap_abac_engine()` (line 1203)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -4085,7 +4096,7 @@ Sanitizes user/plan inputs before they reach model prompts, detecti
 
 - **def** `sanitize_prompt_input()` (line 276)
 
-#### 📄 `security/rasp.py` _8.3 KB_
+#### 📄 `security/rasp.py` _8.5 KB_
 > Runtime Application Self-Protection (RASP) for AhmedETAP Platform
 ================================================================
 
@@ -4097,7 +4108,7 @@ Provides runtime a
 - **Class** `RASPResult` (line 65)
 - **Class** `RASPEngine` (line 141)
   - Methods: `enabled()`, `enabled()`, `inspect()`, `get_stats()`, `add_rule()`, `remove_rule()`
-- **def** `create_default_rasp_engine()` (line 263)
+- **def** `create_default_rasp_engine()` (line 265)
 
 #### 📄 `security/secrets_manager.py` _33.8 KB_
 > Secrets Manager for AhmedETAP Engineering Platform
@@ -5060,6 +5071,15 @@ out
 
 - **def** `upgrade()` (line 23)
 - **def** `downgrade()` (line 37)
+
+#### 📄 `migrations/versions/030_seed_platform_roles.py` _2.1 KB_
+> Seed the default platform roles, their permissions and grants.
+
+Owner round 2027-01-01, item 1: the default roles (viewer / engineer / admin) were onl
+
+- **def** `upgrade()` (line 35)
+- **def** `seed()` (line 46)
+- **def** `downgrade()` (line 53)
 
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
@@ -6704,10 +6724,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| api-route | 120 |
-| ui-page | 63 |
 | ui-component | 334 |
 | python-module | 41 |
+| ui-page | 63 |
+| api-route | 120 |
 | **TOTAL** | **558** |
 
 ---
@@ -6719,10 +6739,10 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6736,7 +6756,7 @@ Supports rea
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6747,7 +6767,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6863,11 +6883,12 @@ Supports rea
 | `test_chat_retrieval_h6.py` | 5 | 0 | **5** |
 | `test_chat_stream.py` | 21 | 0 | **21** |
 | `test_chat_stream_custom_endpoint.py` | 12 | 0 | **12** |
-| `test_chat_trust_boundary.py` | 38 | 0 | **38** |
+| `test_chat_trust_boundary.py` | 39 | 0 | **39** |
 | `test_chat_trust_bypasses.py` | 11 | 0 | **11** |
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
 | `test_chat_trust_round2.py` | 33 | 0 | **33** |
 | `test_chat_trust_units.py` | 20 | 0 | **20** |
+| `test_chat_trust_user_phrasing.py` | 13 | 0 | **13** |
 | `test_ci_check_evaluator.py` | 15 | 0 | **15** |
 | `test_claims_audit_execution_based.py` | 19 | 0 | **19** |
 | `test_cli.py` | 1 | 0 | **1** |
@@ -7046,6 +7067,7 @@ Supports rea
 | `test_pilot_fail_closed_regression.py` | 5 | 0 | **5** |
 | `test_pilot_gate_enforcement.py` | 0 | 1 | **18** |
 | `test_placement_and_filter.py` | 4 | 0 | **4** |
+| `test_platform_role_lifecycle.py` | 26 | 0 | **26** |
 | `test_pr777_remediation_bugs_and_vulns.py` | 25 | 0 | **25** |
 | `test_predictive_hardening.py` | 7 | 0 | **7** |
 | `test_preflight_config.py` | 2 | 0 | **2** |
@@ -7150,6 +7172,7 @@ Supports rea
 | `test_staging_multi_tenant_isolation.py` | 4 | 0 | **4** |
 | `test_staging_sse_probe_defect.py` | 3 | 0 | **3** |
 | `test_standards_compliance_audit.py` | 0 | 4 | **5** |
+| `test_state_leak_regressions.py` | 6 | 0 | **6** |
 | `test_storage_management.py` | 2 | 0 | **2** |
 | `test_stress_tests.py` | 0 | 3 | **11** |
 | `test_structural_anti_bypass_regressions.py` | 0 | 1 | **9** |
@@ -7375,6 +7398,7 @@ Supports rea
 | `scripts/monitor_hf.py` | py | 1.5 KB | Monitor HF Space build status. |
 | `scripts/ops_sync_feature_flag_rows.py` | py | 10.0 KB | scripts/ops_sync_feature_flag_rows.py — Sync production/stag |
 | `scripts/patch-mastra.js` | js | 1.9 KB |  |
+| `scripts/pester_coverage_to_sonar.ps1` | ps1 | 3.0 KB |  |
 | `scripts/pin-versions.mjs` | mjs | 1.6 KB |  |
 | `scripts/pip_audit_gate.py` | py | 5.6 KB | scripts/pip_audit_gate.py — Blocking dependency security aud |
 | `scripts/post_deploy_smoke.py` | py | 13.5 KB | scripts/post_deploy_smoke.py — End-to-End Post-Deployment Ve |
@@ -7425,7 +7449,7 @@ Supports rea
 | `scripts/security_scan.py` | py | 8.6 KB | Security scanner to detect hardcoded secrets before commit. |
 | `scripts/seed_components_generator.py` | py | 26.7 KB | scripts/seed_components_generator.py — Generate validated se |
 | `scripts/seed_e2e_user.py` | py | 3.0 KB | scripts/seed_e2e_user.py — Seed idempotent E2E test user and |
-| `scripts/seed_rbac.py` | py | 11.9 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
+| `scripts/seed_rbac.py` | py | 16.5 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
 | `scripts/set-engineering-service-url.ps1` | ps1 | 3.6 KB |  |
 | `scripts/set-engineering-service-url.sh` | sh | 4.0 KB | !/usr/bin/env bash |
 | `scripts/set-github-secrets.sh` | sh | 4.1 KB | !/usr/bin/env bash |
@@ -7511,8 +7535,8 @@ Supports rea
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
-| `pyproject.toml` | 11.8 KB | `4dc13377ad3d` |
-| `requirements.txt` | 11.6 KB | `b8b8f8e3e5ec` |
+| `pyproject.toml` | 12.5 KB | `dec467efeacc` |
+| `requirements.txt` | 11.6 KB | `8bcbb1540656` |
 | `requirements-prod.txt` | 3.2 KB | `ee87e6c393ba` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
 | `requirements-minimal.txt` | 1.7 KB | `ce2cad55156d` |
@@ -7532,7 +7556,7 @@ Supports rea
 | `ui/vite.config.ts` | 2.9 KB | `7a50b8e48f9b` |
 | `ui/tsconfig.json` | 0.1 KB | `e8d6f7b50828` |
 | `mastra.config.ts` | 0.4 KB | `dc0785b30c3d` |
-| `pnpm-workspace.yaml` | 9.0 KB | `e4551e236872` |
+| `pnpm-workspace.yaml` | 9.8 KB | `2e7265c4c7be` |
 | `tsconfig.json` | 0.7 KB | `e1bd959f6bc6` |
 
 ---
