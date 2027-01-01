@@ -366,7 +366,7 @@ _EXPLANATION_CUE_RE = re.compile(
     r"(?<![\w])(?:what(?:'s| is| are)?|whats|explain(?:s|ing)?|define|describe|tell me about|meaning of|"
     r"how does|how do|how to|why|difference between|introduce|overview of)"
     r"|(?:اشرح|شرح|ما هو|ما هي|ماهو|ماهي|ما معني|ماذا يعني|يعني ايه|ايه يعني|عرف|عرف لي|وضح|اوضح|"
-    r"كيف يعمل|كيف تعمل|معلومات عن|نبذه عن|introduce me to)",
+    r"كيف|معلومات عن|نبذه عن|introduce me to)",
     re.IGNORECASE,
 )
 _EXECUTION_VERB_RE = re.compile(

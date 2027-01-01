@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from engine.unified_chat_core import UniversalSessionContext, dispatch_chat_to_orchestrator
+from engine.unified_chat_core import UniversalSessionContext, dispatch_chat_to_orchestrator, parse_chat_study_intent
 
 SYSTEM = {"buses": [{"id": "B1", "nominal_kv": 13.8}], "lines": []}
 
@@ -81,3 +81,29 @@ def test_the_stream_reports_a_failing_dispatch_instead_of_cutting():
     assert events[-1] in ("done", "error")  # the stream reaches its terminal event
     last_data = [line[5:] for line in body.splitlines() if line.startswith("data: ")][-1]
     assert isinstance(_json.loads(last_data), dict)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "كيف أشغّل دراسة تدفق الحمل في ETAP؟",
+        "كيف أقوم بتشغيل تدفق الحمل في ETAP",
+        "كيف يمكنني حساب تيار القصر؟",
+        "كيف يعمل تحليل تدفق الحمل؟",
+        "How do I run load flow in ETAP?",
+        "How to calculate the short circuit current?",
+    ],
+)
+def test_a_how_to_question_is_never_a_run_command(question: str):
+    """Production 2027-01-01: «كيف أشغّل تدفق الحمل في ETAP؟» was answered with INCOMPLETE
+    (load_flow) instead of a guide answer — Arabic «كيف» was not an explanation cue, while the
+    English «how do» was. A how-to question is a question in both languages."""
+    assert parse_chat_study_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["شغّل تدفق الحمل على هذا المشروع", "احسب تيار القصر عند القاطع", "Run the load flow and explain the result", "run load flow"],
+)
+def test_a_run_command_still_runs(command: str):
+    assert parse_chat_study_intent(command) is not None
