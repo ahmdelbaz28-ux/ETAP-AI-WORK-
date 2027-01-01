@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-01T10:06:51.598830+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-01T16:20:51.474365+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1043 |
 | Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 498 |
-| Total | Tests | 6243 |
+| Test | Files | 499 |
+| Total | Tests | 6249 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1859,7 +1859,7 @@ Modular home for the digital-twin synchronization endpoints. Migrated in P8
   **API Routes:**
   - `GET /status`
 
-#### 📄 `api/distributed_counters.py` _5.2 KB_
+#### 📄 `api/distributed_counters.py` _5.5 KB_
 > api/distributed_counters.py — Distributed counter seam (P1-K).
 
 Launch remediation P1-K (verified defect: the chat rate limiter was a
@@ -1867,7 +1867,7 @@ per-process in-m
 
 - **def** `reset_distributed_counters_for_tests()` (line 68)
 - **def** `incr_with_ttl()` (line 85)
-- **def** `get_counter()` (line 116)
+- **def** `get_counter()` (line 118)
 
 #### 📄 `api/dual_control.py` _42.0 KB_
 > Dual-control approval system for critical protection operations.
@@ -3958,12 +3958,12 @@ Separates real SCADA bridge communication (ETAPScadaBridge / IEC 61
 - **def** `generate_simulated_scada()` (line 36)
 - **def** `get_scada_telemetry()` (line 115)
 
-#### 📄 `services/study_executor.py` _101.1 KB_
+#### 📄 `services/study_executor.py` _101.3 KB_
 > Study Executor — native engineering executor behind Canonical Execution Orchestrator (Phase 7).
 
 Owns the native engineering execution pipeline behind
 
-- **Class** `StudyExecutor` (line 232)
+- **Class** `StudyExecutor` (line 233)
   - Methods: `execute_native()`, `execute()`
 
 #### 📄 `services/study_service.py` _16.7 KB_
@@ -4085,7 +4085,7 @@ Sanitizes user/plan inputs before they reach model prompts, detecti
 
 - **def** `sanitize_prompt_input()` (line 276)
 
-#### 📄 `security/rasp.py` _8.3 KB_
+#### 📄 `security/rasp.py` _8.5 KB_
 > Runtime Application Self-Protection (RASP) for AhmedETAP Platform
 ================================================================
 
@@ -4097,7 +4097,7 @@ Provides runtime a
 - **Class** `RASPResult` (line 65)
 - **Class** `RASPEngine` (line 141)
   - Methods: `enabled()`, `enabled()`, `inspect()`, `get_stats()`, `add_rule()`, `remove_rule()`
-- **def** `create_default_rasp_engine()` (line 263)
+- **def** `create_default_rasp_engine()` (line 265)
 
 #### 📄 `security/secrets_manager.py` _33.8 KB_
 > Secrets Manager for AhmedETAP Engineering Platform
@@ -6705,9 +6705,9 @@ Supports rea
 | Type | Count |
 |:---|---:|
 | api-route | 120 |
-| ui-page | 63 |
-| ui-component | 334 |
 | python-module | 41 |
+| ui-component | 334 |
+| ui-page | 63 |
 | **TOTAL** | **558** |
 
 ---
@@ -6722,7 +6722,7 @@ Supports rea
 | `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6736,7 +6736,7 @@ Supports rea
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security`, `services` |
+| `guards` | — | `agents`, `security` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6747,7 +6747,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7150,6 +7150,7 @@ Supports rea
 | `test_staging_multi_tenant_isolation.py` | 4 | 0 | **4** |
 | `test_staging_sse_probe_defect.py` | 3 | 0 | **3** |
 | `test_standards_compliance_audit.py` | 0 | 4 | **5** |
+| `test_state_leak_regressions.py` | 6 | 0 | **6** |
 | `test_storage_management.py` | 2 | 0 | **2** |
 | `test_stress_tests.py` | 0 | 3 | **11** |
 | `test_structural_anti_bypass_regressions.py` | 0 | 1 | **9** |
