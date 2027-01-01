@@ -34,10 +34,10 @@ def test_alembic_config_and_head_revision() -> None:
 
     head_rev = get_head_revision()
     assert head_rev is not None
-    # Verify matches latest migration revision ID. Incident 2026-12-29: 030/031
-    # were pulled from the automatic chain (they aborted the production boot on
-    # a live schema); the head is 029 again.
-    assert head_rev == "029_add_tokens_revoked_at_to_users"
+    # Verify matches latest migration revision ID. Incident 2026-12-29: the RLS
+    # migrations were pulled from the automatic chain (they aborted the production
+    # boot on a live schema). The head is now the idempotent platform-role seed.
+    assert head_rev == "030_seed_platform_roles"
 
 
 @pytest.mark.asyncio
