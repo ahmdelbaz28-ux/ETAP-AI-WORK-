@@ -1929,7 +1929,9 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
         .order_by(desc(StudyResult.created_at))
         .limit(5)
     )
-    stmt = stmt.where((StudyResult.tenant_id == tenant_id) | (StudyResult.tenant_id.is_(None)))
+    # Owner round 2027-01-01, item 5: exactly the caller's tenant. A row without a tenant
+    # belongs to nobody and is served to nobody (it used to be readable by every tenant).
+    stmt = stmt.where(StudyResult.tenant_id == tenant_id)
     if study_type:
         stmt = stmt.where(StudyResult.study_type == study_type)
     try:
