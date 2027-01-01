@@ -20,6 +20,10 @@ extend-exclude = [
     # conventions that don't match the library code style. Excluding them
     # from ruff avoids 1100+ false-positive errors that would block CI.
     "skills",
+    # third_party/ holds verbatim copies of external projects with their own style; the
+    # files are checked against recorded hashes (tests/test_arc_flash_reference_provenance.py)
+    # and must not be reformatted.
+    "third_party",
 ]
 
 [lint]
