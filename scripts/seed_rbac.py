@@ -361,8 +361,17 @@ def seed_default_roles_sync(connection: sa.engine.Connection) -> dict[str, int]:
     import sqlalchemy as sa
 
     inspector = sa.inspect(connection)
-    if not {"roles", "permissions", "role_permissions"} <= set(inspector.get_table_names()):
+    tables = set(inspector.get_table_names())
+    if not {"roles", "permissions", "role_permissions"} <= tables:
         return {"skipped": 1}
+    # Migration 008 makes roles.tenant_id / permissions.tenant_id NOT NULL on PostgreSQL and
+    # backfills them with the platform default tenant; the lazy runtime seed binds new roles to
+    # the same tenant. The migration seed must write the same owner, never NULL.
+    tenant_id = _resolve_default_tenant_id()
+    if "tenants" in tables:
+        tenants = sa.Table("tenants", sa.MetaData(), autoload_with=connection)
+        if connection.execute(sa.select(tenants.c.id).where(tenants.c.id == tenant_id)).first() is None:
+            return {"skipped": 1}  # no platform tenant yet: nothing to own the roles
     metadata = sa.MetaData()
     roles = sa.Table("roles", metadata, autoload_with=connection)
     permissions = sa.Table("permissions", metadata, autoload_with=connection)
@@ -388,7 +397,7 @@ def seed_default_roles_sync(connection: sa.engine.Connection) -> dict[str, int]:
                 {"name": role_name},
                 {
                     "id": role_id,
-                    "tenant_id": None,  # platform scope: shared by every tenant
+                    "tenant_id": tenant_id,  # the platform default tenant, as migration 008 backfills
                     "name": role_name,
                     "description": get_default_role_descriptions().get(role_name, f"Role {role_name}"),
                     "is_system": True,
@@ -413,7 +422,7 @@ def seed_default_roles_sync(connection: sa.engine.Connection) -> dict[str, int]:
                     {"resource": resource, "action": action},
                     {
                         "id": perm_id,
-                        "tenant_id": None,
+                        "tenant_id": tenant_id,
                         "resource": resource,
                         "action": action,
                         "description": f"Can {action} {resource}",
