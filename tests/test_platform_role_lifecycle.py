@@ -367,11 +367,13 @@ def test_admin_review_of_a_pending_registration_keeps_both_stores_in_step(
 def test_admin_invites_an_engineer_and_the_invited_registration_gets_that_role(
     user_client, admin_headers, caplog
 ):
-    email = f"invitee_{uuid.uuid4().hex[:8]}@example.com"
+    suffix = uuid.uuid4().hex[:8]
+    email = f"invitee_{suffix}@example.com"
     with caplog.at_level(logging.INFO, logger="etap.auth"):
         created = user_client.post(
             "/api/v1/auth/invites",
-            json={"email": email, "role": "engineer", "company_name": "Invitee Co"},
+            # tenant names are unique: a fixed name collides with an earlier run's tenant
+            json={"email": email, "role": "engineer", "company_name": f"Invitee Co {suffix}"},
             headers=admin_headers,
         )
     assert created.status_code == 201, created.text
@@ -436,10 +438,22 @@ def test_the_seed_creates_the_platform_roles_on_a_fresh_schema(tmp_path: Path):
 
     engine = _sqlite_engine(tmp_path, "fresh.db")
     Base.metadata.create_all(engine)
+    from api.tenants import Tenant
+    from scripts.seed_rbac import _resolve_default_tenant_id
+
     try:
         with engine.begin() as conn:
+            # migration 008 / ensure_default_tenant: the platform tenant owns the default rows
+            conn.execute(
+                Tenant.__table__.insert().values(
+                    id=_resolve_default_tenant_id(), name="Default Organization", slug="default"
+                )
+            )
             created = _seed_module().seed(conn)
             names = {row[0] for row in conn.execute(sa_text("select name from roles"))}
+            owners = {
+                row[0] for row in conn.execute(sa_text("select distinct tenant_id from roles"))
+            }
             ungranted = conn.execute(
                 sa_text(
                     "select r.name from roles r where not exists ("
@@ -459,6 +473,7 @@ def test_the_seed_creates_the_platform_roles_on_a_fresh_schema(tmp_path: Path):
         "grants": sum(len(p) for p in pairs.values()),
     }, created
     assert set(PLATFORM_ROLES) <= names
+    assert owners == {_resolve_default_tenant_id()}
     assert ungranted == []  # every platform role can at least read projects
     assert again == {"roles": 0, "permissions": 0, "grants": 0}
 
@@ -467,6 +482,54 @@ def sa_text(sql: str):
     import sqlalchemy as sa
 
     return sa.text(sql)
+
+
+def test_the_seed_binds_the_platform_roles_to_the_default_tenant_on_a_postgresql_schema(tmp_path: Path):
+    """Migration 008 backfills ``tenant_id`` and makes it NOT NULL on PostgreSQL for roles and
+    permissions; the first CI run of the seed wrote NULL there and the service could not boot
+    ("null value in column tenant_id of relation roles"). The schema below is that one."""
+    engine = _sqlite_engine(tmp_path, "pg_like.db")
+    ddl = [
+        "CREATE TABLE tenants (id VARCHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL,"
+        " slug VARCHAR(64) NOT NULL UNIQUE, is_active BOOLEAN NOT NULL DEFAULT 1,"
+        " plan VARCHAR(32) NOT NULL DEFAULT 'free', max_projects INTEGER NOT NULL DEFAULT 10,"
+        " max_users INTEGER NOT NULL DEFAULT 5, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+        "INSERT INTO tenants (id, name, slug) VALUES"
+        " ('00000000-0000-0000-0000-000000000000', 'Platform', 'platform')",
+        "CREATE TABLE roles (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL,"
+        " name VARCHAR(64) NOT NULL UNIQUE, description VARCHAR(500), is_system BOOLEAN NOT NULL,"
+        " created_at TIMESTAMP, updated_at TIMESTAMP)",
+        "CREATE TABLE permissions (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL,"
+        " resource VARCHAR(128) NOT NULL, action VARCHAR(64) NOT NULL, description VARCHAR(500),"
+        " created_at TIMESTAMP, updated_at TIMESTAMP, UNIQUE (resource, action))",
+        "CREATE TABLE role_permissions (role_id VARCHAR(36) NOT NULL,"
+        " permission_id VARCHAR(36) NOT NULL, PRIMARY KEY (role_id, permission_id))",
+    ]
+    try:
+        with engine.begin() as conn:
+            for statement in ddl:
+                conn.execute(sa_text(statement))
+            created = _seed_module().seed(conn)
+            rows = conn.execute(
+                sa_text("select name, tenant_id from roles order by name")
+            ).all()
+            unowned = conn.execute(
+                sa_text("select count(*) from permissions where tenant_id is null")
+            ).scalar_one()
+            again = _seed_module().seed(conn)
+    finally:
+        engine.dispose()
+    from scripts.seed_rbac import _resolve_default_tenant_id
+
+    assert created["roles"] == 3 and created["permissions"] > 0 and created["grants"] > 0
+    assert rows == [
+        ("admin", _resolve_default_tenant_id()),
+        ("engineer", _resolve_default_tenant_id()),
+        ("viewer", _resolve_default_tenant_id()),
+    ]
+    assert unowned == 0
+    assert again == {"roles": 0, "permissions": 0, "grants": 0}
 
 
 def test_the_seed_touches_a_schema_without_the_rbac_tables_not_at_all(tmp_path: Path):
