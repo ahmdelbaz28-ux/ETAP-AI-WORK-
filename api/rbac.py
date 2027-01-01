@@ -822,6 +822,7 @@ async def assign_user_roles(
     # F-cf081f6749: fail CLOSED — a tenant-scoped admin cannot assign
     # NULL-tenant (platform-global) roles or other tenants' roles, matching
     # the update_role/delete_role tenant guard.
+    assigned_roles = []
     for role_id in body.role_ids:
         role = await _get_role_by_id(db, role_id)
         if user.tenant_id and (role.tenant_id is None or role.tenant_id != user.tenant_id):
@@ -829,6 +830,7 @@ async def assign_user_roles(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Role not found: {role_id}",
             )
+        assigned_roles.append(role)
 
     # Remove existing role assignments
     await db.execute(UserRole.__table__.delete().where(UserRole.user_id == user_id))
@@ -845,6 +847,23 @@ async def assign_user_roles(
         db.add(user_role)
 
     await db.flush()
+
+    # Owner round 2027-01-01 (item 1): a platform role (viewer / engineer / admin)
+    # assigned here IS the user's effective role — the claim every access token
+    # carries and the ABAC layer evaluates. Before this change the binding was
+    # written but users.role kept its old value, so an "upgraded" user stayed
+    # locked out. The single writer also revokes the user's outstanding tokens.
+    from api.platform_roles import PLATFORM_ROLES, set_platform_role  # noqa: PLC0415
+
+    platform_role = next((role.name for role in assigned_roles if role.name in PLATFORM_ROLES), None)
+    if platform_role is not None:
+        await set_platform_role(
+            db,
+            target=db_user,
+            role=platform_role,
+            actor_user_id=str(user.user_id),
+            reason="rbac role assignment",
+        )
 
     _record_rbac_audit_event(
         "RBAC_USER_ROLES_ASSIGNED",
@@ -889,7 +908,7 @@ async def remove_user_role(
         )
 
     # Verify role exists
-    await _get_role_by_id(db, role_id)
+    role = await _get_role_by_id(db, role_id)
 
     # Remove the assignment
     result = await db.execute(
@@ -905,6 +924,20 @@ async def remove_user_role(
         )
 
     await db.flush()
+
+    # Owner round 2027-01-01 (item 1): a user always holds the binding of their
+    # effective role. Removing that binding therefore demotes them to viewer
+    # (the fail-closed default) through the single writer — never to admin.
+    from api.platform_roles import PLATFORM_ROLES, set_platform_role  # noqa: PLC0415
+
+    if str(getattr(db_user, "role", "") or "") in PLATFORM_ROLES and db_user.role == role.name:
+        await set_platform_role(
+            db,
+            target=db_user,
+            role="viewer",
+            actor_user_id=str(user.user_id),
+            reason="rbac role binding removed",
+        )
 
     _record_rbac_audit_event(
         "RBAC_USER_ROLE_REMOVED",

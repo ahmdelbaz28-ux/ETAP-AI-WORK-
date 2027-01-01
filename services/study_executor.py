@@ -35,8 +35,9 @@ import time
 import uuid
 from typing import Any, Dict, Optional
 
+from api import feature_flags as feature_flags_module
 from api._log_sanitize import sanitize_for_log
-from api.feature_flags import FEATURE_FLAGS, is_feature_enabled
+from api.feature_flags import is_feature_enabled
 from api.risk_scoring import compute_risk
 from core.exceptions import SpecializedExecutionUnavailableError
 from core.tracing import create_span, record_canonical_execution_attributes
@@ -752,11 +753,13 @@ class StudyExecutor:
                     f"Supported native study types: {sorted(native_allowed)}"
                 )
 
-        # 2. Feature flag check
+        # 2. Feature flag check — the registry is looked up at call time: api.feature_flags
+        #    may be reloaded (tests do), and a name bound at import would keep the old dict.
         canonical_type = _NATIVE_ALIASES.get(payload.study_type, payload.study_type)
-        flag_key = canonical_type if canonical_type in FEATURE_FLAGS else payload.study_type
-        if flag_key in FEATURE_FLAGS and not is_feature_enabled(flag_key):
-            flag_info = FEATURE_FLAGS.get(flag_key, {})
+        flags = feature_flags_module.FEATURE_FLAGS
+        flag_key = canonical_type if canonical_type in flags else payload.study_type
+        if flag_key in flags and not is_feature_enabled(flag_key):
+            flag_info = flags.get(flag_key, {})
             raise SpecializedExecutionUnavailableError(
                 canonical_type,
                 f"This study type is currently disabled in production. "

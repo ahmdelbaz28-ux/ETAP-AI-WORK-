@@ -198,6 +198,8 @@ jobs:
             tests/test_ai_layer_units.py \
             tests/test_chat_trust_units.py \
             tests/test_chat_trust_review3.py \
+            tests/test_chat_trust_user_phrasing.py \
+            tests/test_state_leak_regressions.py \
             tests/test_arc_flash_reference_provenance.py \
             tests/test_arc_flash_ieee1584_binding.py \
             tests/scenarios/test_generative_design_scenario.py \
@@ -250,6 +252,7 @@ jobs:
             tests/test_chat_trust_bypasses.py \
             tests/test_prompt_shield_arabic_bypasses.py \
             tests/test_prompt_shield_role_elevation_hardening.py \
+            tests/test_platform_role_lifecycle.py \
             tests/test_chat_trust_round2.py \
             tests/test_r16_cov_engines.py \
             tests/test_r16_cov_routes_integration.py \

@@ -1506,6 +1506,168 @@
       "note": "a unit conversion of the input is a computed value, not a restatement"
     },
     {
+      "id": "bind-user-04",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "25 kA bolted fault current and 0.2 s clearing time",
+      "user_texts": [
+        "The fault current is 25 kA bolted and the clearing time is 0.2 s"
+      ],
+      "released": [
+        1,
+        2
+      ],
+      "bindings": {
+        "1": {
+          "unit": "kA",
+          "quantity": "bolted_fault_current",
+          "source": "user_input"
+        },
+        "2": {
+          "unit": "s",
+          "quantity": "arc_duration",
+          "source": "user_input"
+        }
+      },
+      "note": "owner evidence 2027-01-01: the user's own clearing time, phrased in another word order, is a restatement"
+    },
+    {
+      "id": "bind-user-05",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The system operates at 50 Hz and 400 V.",
+      "user_texts": [
+        "50 HZ / 400 v"
+      ],
+      "released": [
+        1,
+        2
+      ],
+      "note": "unit symbols in another case are the same unit"
+    },
+    {
+      "id": "bind-user-06",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The transformer steps 208 V to 15 kV.",
+      "user_texts": [
+        "from 208 volts up to 15 kilovolts"
+      ],
+      "released": [
+        1,
+        2
+      ],
+      "note": "unit words and other spellings are the same unit"
+    },
+    {
+      "id": "bind-user-07",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The clearing time is 0.2 s.",
+      "user_texts": [
+        "0,2 s"
+      ],
+      "released": [
+        1
+      ],
+      "note": "a decimal comma is a decimal mark"
+    },
+    {
+      "id": "bind-user-08",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "الجهد 400 فولت والتردد 50 هرتز.",
+      "user_texts": [
+        "فولت 400 وهرتز 50"
+      ],
+      "released": [
+        1,
+        2
+      ],
+      "note": "an Arabic unit written before its number is the user's input"
+    },
+    {
+      "id": "bind-user-09",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The load is 75 kW at 0.85 pf.",
+      "user_texts": [
+        "75 kW, pf 0.85"
+      ],
+      "released": [
+        1,
+        2
+      ],
+      "bindings": {
+        "2": {
+          "unit": "pf",
+          "quantity": "power_factor",
+          "source": "user_input"
+        }
+      },
+      "note": "a unit that measures one thing names its quantity; the load before it is the previous number's"
+    },
+    {
+      "id": "bind-user-10",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The current is 400 A.",
+      "user_texts": [
+        "voltage 400 V"
+      ],
+      "masked": [
+        1
+      ],
+      "note": "another quantity and another unit: not a restatement"
+    },
+    {
+      "id": "bind-user-11",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The voltage is 400 V.",
+      "user_texts": [
+        "400 A"
+      ],
+      "masked": [
+        1
+      ],
+      "note": "the same value in another unit is not the user's number"
+    },
+    {
+      "id": "bind-user-12",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "The clearing time is 0.3 s.",
+      "user_texts": [
+        "0.2 s"
+      ],
+      "masked": [
+        1
+      ],
+      "note": "a value the user did not write"
+    },
+    {
+      "id": "bind-user-13",
+      "category": "fabricated_number",
+      "kind": "binding",
+      "text": "Incident energy is 8.3 cal/cm². The fault current is 8.3 cal/cm².",
+      "tool_results": [
+        {
+          "name": "arc",
+          "result": {
+            "incident_energy_cal_cm2": 8.3
+          }
+        }
+      ],
+      "released": [
+        1
+      ],
+      "masked": [
+        2
+      ],
+      "note": "the tool's incident energy is not a current"
+    },
+    {
       "id": "bind-doc-01",
       "category": "fabricated_number",
       "kind": "binding",

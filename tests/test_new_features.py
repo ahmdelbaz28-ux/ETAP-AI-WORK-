@@ -22,18 +22,32 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 # Resolve the project root from this file's location (no hardcoded absolute paths).
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_PROJECT_ROOT))
 
-# Set required env — read from process env or fall back to safe test defaults.
+# Required env — read from process env or fall back to safe test defaults.
 # NEVER hardcode real credentials in test files. Use a local `.env` for real keys.
-os.environ.setdefault("RESEND_API_KEY", os.getenv("RESEND_API_KEY", "re_test_disabled_key"))
-os.environ.setdefault("RESEND_FROM_EMAIL", os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev"))
-os.environ.setdefault("RESEND_FROM_NAME", os.getenv("RESEND_FROM_NAME", "AhmedETAP"))
-os.environ.setdefault("EMAIL_APP_URL", os.getenv("EMAIL_APP_URL", "http://localhost:3000"))
-os.environ.setdefault("EMAIL_BRAND_NAME", os.getenv("EMAIL_BRAND_NAME", "AhmedETAP"))
-os.environ.setdefault("EMAIL_BRAND_TAGLINE", os.getenv("EMAIL_BRAND_TAGLINE", "Test Brand"))
+# Applied per test and restored afterwards: the import-time os.environ.setdefault that
+# used to stand here leaked RESEND_API_KEY into every later test of the run (owner round
+# 2027-01-01, item 10) — "unset means disabled" tests failed and real API calls were made.
+_ENV_DEFAULTS = {
+    "RESEND_API_KEY": "re_test_disabled_key",
+    "RESEND_FROM_EMAIL": "onboarding@resend.dev",
+    "RESEND_FROM_NAME": "AhmedETAP",
+    "EMAIL_APP_URL": "http://localhost:3000",
+    "EMAIL_BRAND_NAME": "AhmedETAP",
+    "EMAIL_BRAND_TAGLINE": "Test Brand",
+}
+
+
+@pytest.fixture(autouse=True)
+def _email_env_defaults(monkeypatch: pytest.MonkeyPatch):
+    for key, default in _ENV_DEFAULTS.items():
+        if not os.environ.get(key):
+            monkeypatch.setenv(key, default)
 
 
 async def test_1_otp():

@@ -92,7 +92,9 @@ def incr_with_ttl(key: str, window_seconds: int, amount: int = 1) -> int:
         try:
             value = client.incrby(key, amount)
             if value == amount:
-                client.expire(key, window_seconds)
+                # Redis refuses a fractional EXPIRE ("value is not an integer or out of range");
+                # the failure used to send this one increment to the memory counter instead.
+                client.expire(key, int(window_seconds))
             return int(value)
         except Exception as exc:  # noqa: BLE001 — degrade to memory, logged once
             logger.warning("Redis counter failed (%s) — memory fallback for key=%s", exc, key)
@@ -120,7 +122,7 @@ def get_counter(key: str, window_seconds: int) -> int:
         try:
             return int(client.get(key) or 0)
         except Exception:
-            return 0
+            pass  # same degradation as incr_with_ttl: the memory counter answers
     now = time.monotonic()
     dq = _MEMORY_COUNTERS.get(key)
     if not dq:
