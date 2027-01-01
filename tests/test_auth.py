@@ -4,6 +4,8 @@ tests/test_auth.py — Regression tests for Authentication & Authorization secur
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 TEST_USER_PASSWORD = "S3cureP@ss!"
@@ -11,12 +13,16 @@ TEST_USER_PASSWORD = "S3cureP@ss!"
 
 def test_deactivated_user_jwt_bypass_rejected(client, admin_headers, monkeypatch):
     """Fix 9: Deactivated user access token must return 401."""
+    # A per-run suffix: the fixed name stayed behind in a persistent test database whenever
+    # an earlier run stopped before the cleanup, and every later run got 409 (owner round
+    # 2027-01-01, item 10).
+    suffix = uuid.uuid4().hex[:8]
     monkeypatch.setenv("REGISTRATION_MODE", "PUBLIC")
     reg = client.post(
         "/api/v1/auth/register",
         json={
-            "username": "deact_user_reg",
-            "email": "deact_user_reg@example.com",
+            "username": f"deact_user_reg_{suffix}",
+            "email": f"deact_user_reg_{suffix}@example.com",
             "password": TEST_USER_PASSWORD,
         },
     )
@@ -26,7 +32,7 @@ def test_deactivated_user_jwt_bypass_rejected(client, admin_headers, monkeypatch
     login_resp = client.post(
         "/api/v1/auth/login",
         json={
-            "username": "deact_user_reg",
+            "username": f"deact_user_reg_{suffix}",
             "password": TEST_USER_PASSWORD,
         },
     )

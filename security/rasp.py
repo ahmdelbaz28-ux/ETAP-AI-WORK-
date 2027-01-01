@@ -157,7 +157,9 @@ class RASPEngine:
         rules: list[RASPRule] | None = None,
         enabled: bool = True,
     ) -> None:
-        self._rules = rules or _DEFAULT_RULES
+        # A copy, never the module list itself: add_rule() on one engine must not change
+        # the default rule set of every other engine in the process.
+        self._rules = list(_DEFAULT_RULES) if rules is None else list(rules)
         self._enabled = enabled
         self._stats: dict[str, int] = {
             "total_inspections": 0,
