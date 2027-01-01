@@ -37,7 +37,11 @@
 /acp_runtime/
 /adms_control/
 /schemas/
-/config/
+# config/ holds backend-only material, EXCEPT the provider policy the UI bundles
+# at build time (ui/src/lib/model-capabilities.ts imports it). A directory rule
+# (/config/) cannot be re-included per file, so the contents are ignored instead.
+/config/*
+!/config/llm-provider-policy.json
 /helm/
 /terraform/
 /docker/
@@ -126,6 +130,8 @@ PROJECT_INDEX.*
 # UI locale JSON files are needed by src/i18n.ts at build time
 !ui/src/locales/
 !ui/src/locales/**
+# the provider policy JSON is bundled by the UI build (see /config/* above)
+!config/llm-provider-policy.json
 !ui/vite.config.ts
 !ui/vitest.config.ts
 

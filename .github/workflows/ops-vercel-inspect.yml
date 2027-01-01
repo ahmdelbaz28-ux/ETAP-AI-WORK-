@@ -161,12 +161,17 @@ jobs:
 
 
           def log_lines(events, tail):
-              """The last ``tail`` text/exit events of the build, redacted."""
+              """The last ``tail`` build-log events, redacted.
+
+              /v3/deployments/{id}/events returns flat objects: ``type`` (stdout / stderr)
+              and ``text`` sit at the top level (the first version read a non-existent
+              ``payload`` object and so printed a single stray line).
+              """
               lines = []
               for event in events if isinstance(events, list) else []:
                   kind = event.get("type")
                   payload = event.get("payload") or {}
-                  text = payload.get("text") or payload.get("message")
+                  text = event.get("text") or payload.get("text") or payload.get("message")
                   if isinstance(text, str) and text.strip():
                       lines.append(f"[{kind}] {text.rstrip()}")
                   elif kind == "exit":
