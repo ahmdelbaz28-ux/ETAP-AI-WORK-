@@ -199,6 +199,7 @@ jobs:
             tests/test_chat_trust_units.py \
             tests/test_chat_trust_review3.py \
             tests/test_chat_trust_user_phrasing.py \
+            tests/test_state_leak_regressions.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \
             tests/test_chat_retrieval_h6.py \
