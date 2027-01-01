@@ -24,7 +24,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -82,12 +82,12 @@ def _reference(case: Dict[str, Any]) -> Dict[str, Any]:
 def build() -> Dict[str, Any]:
     annex_d = []
     for case in IEEE_1584_ANNEX_D_CASES:
-        entry = {key: value for key, value in case.items()}
+        entry = dict(case)
         entry["reference"] = _reference(case)
         annex_d.append(entry)
     regression = []
     for case in IEEE_1584_REGRESSION_CASES:
-        entry = {key: value for key, value in case.items()}
+        entry = dict(case)
         entry["reference"] = _reference(case)
         regression.append(entry)
     return {
