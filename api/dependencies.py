@@ -358,6 +358,22 @@ async def get_current_user(
             detail="User account is deactivated",
         )
 
+    # Owner round 2027-01-01 (item 1): the access token carries the role the user HAD at
+    # sign-in. A role change (or a password change — same epoch) must stop every older
+    # token, not only the refresh token, or a demoted user keeps the old rights until
+    # the token expires.
+    from api.platform_roles import token_precedes_revocation  # noqa: PLC0415
+
+    if token_precedes_revocation(payload, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "TOKEN_REVOKED",
+                "message": "Your session was ended by a recent account change (role or password). Please sign in again.",
+                "message_ar": "أُنهيت جلسة دخولك بسبب تغيير حديث في حسابك (الدور أو كلمة المرور). سجّل الدخول مجدداً.",
+            },
+        )
+
     # SECURITY (self-critique M-2): After the user is verified from the
     # database, we override the ContextVar tenant_id with the DB-verified
     # value. This prevents a scenario where the JWT contains a different

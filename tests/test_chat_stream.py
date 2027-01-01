@@ -169,6 +169,13 @@ def test_rate_limited_429(client, monkeypatch):
     monkeypatch.setattr(chat_stream, "RATE_LIMIT_REQUESTS", 2)
     monkeypatch.setattr(chat_stream, "RATE_LIMIT_WINDOW_SECONDS", 60.0)
     chat_stream.reset_chat_rate_limiter()
+    # The E2E job runs with a real Redis shared by every xdist worker, and a reset in
+    # another worker deletes this test's bucket mid-flight (third request 503 instead of
+    # 429, 2027-01-01). The limiter is counted here on the memory adapter; the Redis
+    # adapter is covered by tests/test_remediation_coverage_gaps.py and the counter tests.
+    import api.distributed_counters as dc
+
+    monkeypatch.setattr(dc, "_get_redis_client", lambda: None)
     for _ in range(2):
         r = client.post("/api/v1/chat/stream", json=_payload(), headers=_auth())
         assert r.status_code == 503  # each counts toward the bucket
