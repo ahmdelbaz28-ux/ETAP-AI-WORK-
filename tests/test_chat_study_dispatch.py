@@ -12,7 +12,11 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from engine.unified_chat_core import UniversalSessionContext, dispatch_chat_to_orchestrator, parse_chat_study_intent
+from engine.unified_chat_core import (
+    UniversalSessionContext,
+    dispatch_chat_to_orchestrator,
+    parse_chat_study_intent,
+)
 
 SYSTEM = {"buses": [{"id": "B1", "nominal_kv": 13.8}], "lines": []}
 
