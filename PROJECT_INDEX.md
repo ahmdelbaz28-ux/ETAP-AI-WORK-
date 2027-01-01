@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-01T17:40:49.519783+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-01T19:41:22.894634+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,12 +10,12 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 443 |
-| Python | Classes | 1043 |
-| Python | Functions | 1120 |
+| Python | Files | 445 |
+| Python | Classes | 1045 |
+| Python | Functions | 1127 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 500 |
-| Total | Tests | 6262 |
+| Test | Files | 501 |
+| Total | Tests | 6288 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,7 +53,7 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
@@ -1440,7 +1440,7 @@ log entries generated
   - `GET /`
   - `GET /stats`
 
-#### 📄 `api/auth.py` _120.1 KB_
+#### 📄 `api/auth.py` _123.9 KB_
 > api/auth.py — Authentication & user-management router.
 
 Exposes the following endpoints under the ``/api/v1/auth`` prefix:
@@ -1470,22 +1470,23 @@ Exposes the following endpoints under the ``/api/v1/auth`` prefix:
 - **Class** `UserResponse` (line 884)
 - **Class** `UserListResponse` (line 903)
 - **Class** `UserReviewRequest` (line 914)
-- **Class** `MfaService` (line 1477)
+- **Class** `UserRoleChangeRequest` (line 922)
+- **Class** `MfaService` (line 1484)
   - Methods: `issue_challenge()`, `verify_challenge()`, `verify_and_issue_tokens()`
-- **Class** `AuthService` (line 1498)
+- **Class** `AuthService` (line 1505)
   - Methods: `hash_password()`, `verify_password()`, `create_access_token()`, `create_refresh_token()`, `verify_credentials()`
-- **Class** `UserService` (line 1539)
+- **Class** `UserService` (line 1546)
   - Methods: `create()`
 - **def** `validate_email_app_url()` (line 415)
-- **async def** `register()` (line 1694)
-- **async def** `create_invite()` (line 1915)
-- **async def** `list_invites()` (line 2002)
-- **async def** `provision_customer()` (line 2018)
-- **async def** `login()` (line 2270)
-- **async def** `refresh()` (line 2356)
-- **async def** `logout()` (line 2523)
-- **async def** `get_me()` (line 2554)
-- **async def** `update_me()` (line 2592)
+- **async def** `register()` (line 1701)
+- **async def** `create_invite()` (line 1922)
+- **async def** `list_invites()` (line 2019)
+- **async def** `provision_customer()` (line 2035)
+- **async def** `login()` (line 2287)
+- **async def** `refresh()` (line 2373)
+- **async def** `logout()` (line 2540)
+- **async def** `get_me()` (line 2571)
+- **async def** `update_me()` (line 2609)
 
 #### 📄 `api/autodesk_connectors.py` _12.9 KB_
 > Autodesk Connector Health & Test API Router
@@ -1827,7 +1828,7 @@ Executes `alembic upgrade head` before accepting traffic in FastAPI lif
 - **async def** `get_current_db_revision_async()` (line 105)
 - **async def** `check_schema_health()` (line 123)
 
-#### 📄 `api/dependencies.py` _21.9 KB_
+#### 📄 `api/dependencies.py` _22.8 KB_
 > api/dependencies.py — Shared FastAPI dependencies.
 
 Provides reusable dependency callables for:
@@ -1839,11 +1840,11 @@ Provides reusable dependency callables for:
 - **Class** `CurrentUser` (line 166)
 - **def** `pagination_params()` (line 153)
 - **async def** `get_current_user()` (line 297)
-- **async def** `get_current_user_from_header()` (line 384)
-- **async def** `get_optional_current_user_from_header()` (line 397)
-- **def** `require_role()` (line 433)
-- **async def** `get_api_key()` (line 466)
-- **async def** `set_session_tenant_context()` (line 576)
+- **async def** `get_current_user_from_header()` (line 400)
+- **async def** `get_optional_current_user_from_header()` (line 413)
+- **def** `require_role()` (line 449)
+- **async def** `get_api_key()` (line 482)
+- **async def** `set_session_tenant_context()` (line 592)
 
   **API Routes:**
   - `DELETE /users/{user_id}`
@@ -2270,6 +2271,16 @@ Strictly restricted to verified administrators:
 - **async def** `list_pilot_grants()` (line 100)
 - **async def** `revoke_pilot_grant()` (line 147)
 
+#### 📄 `api/platform_roles.py` _5.9 KB_
+> api/platform_roles.py — the single writer of a user's effective platform role.
+
+Owner round 2027-01-01, item 1. The effective role is ``users.role``: 
+
+- **Class** `PlatformRoleError` (line 38)
+- **def** `normalise_platform_role()` (line 42)
+- **def** `token_precedes_revocation()` (line 50)
+- **async def** `set_platform_role()` (line 112)
+
 #### 📄 `api/projects.py` _19.6 KB_
 > api/projects.py — Power-system project CRUD router.
 
@@ -2394,7 +2405,7 @@ This Module represents the single canonical rate-limiting Seam for the AhmedETAP
 - **def** `get_authenticated_or_ip_key()` (line 189)
 - **def** `rate_limit_exceeded_handler()` (line 289)
 
-#### 📄 `api/rbac.py` _30.1 KB_
+#### 📄 `api/rbac.py` _31.6 KB_
 - **Class** `Role` (line 97)
 - **Class** `Permission` (line 127)
 - **Class** `UserRole` (line 167)
@@ -2416,7 +2427,7 @@ This Module represents the single canonical rate-limiting Seam for the AhmedETAP
 - **async def** `create_permission()` (line 695)
 - **async def** `get_user_roles()` (line 751)
 - **async def** `assign_user_roles()` (line 798)
-- **async def** `remove_user_role()` (line 865)
+- **async def** `remove_user_role()` (line 884)
 
   **API Routes:**
   - `GET /projects`
@@ -4028,7 +4039,7 @@ Calle
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _47.5 KB_
+#### 📄 `security/abac.py` _48.6 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
@@ -4040,16 +4051,16 @@ Extends the existing RBAC sy
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
 - **Class** `ABACMiddleware` (line 668)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 995)
+- **Class** `ABACMiddleware` (line 1011)
 - **def** `method_to_canonical_action()` (line 74)
 - **def** `is_api_key_allowed()` (line 128)
 - **def** `resolve_action()` (line 146)
 - **def** `ip_in_ranges()` (line 626)
-- **def** `make_role_policy()` (line 1007)
-- **def** `make_business_hours_policy()` (line 1053)
-- **def** `make_ip_allowlist_policy()` (line 1111)
-- **def** `make_clearance_policy()` (line 1148)
-- **def** `create_default_etap_abac_engine()` (line 1187)
+- **def** `make_role_policy()` (line 1023)
+- **def** `make_business_hours_policy()` (line 1069)
+- **def** `make_ip_allowlist_policy()` (line 1127)
+- **def** `make_clearance_policy()` (line 1164)
+- **def** `create_default_etap_abac_engine()` (line 1203)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -5060,6 +5071,15 @@ out
 
 - **def** `upgrade()` (line 23)
 - **def** `downgrade()` (line 37)
+
+#### 📄 `migrations/versions/030_seed_platform_roles.py` _2.1 KB_
+> Seed the default platform roles, their permissions and grants.
+
+Owner round 2027-01-01, item 1: the default roles (viewer / engineer / admin) were onl
+
+- **def** `upgrade()` (line 35)
+- **def** `seed()` (line 46)
+- **def** `downgrade()` (line 53)
 
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
@@ -6704,9 +6724,9 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-component | 334 |
-| python-module | 41 |
 | api-route | 120 |
+| python-module | 41 |
+| ui-component | 334 |
 | ui-page | 63 |
 | **TOTAL** | **558** |
 
@@ -7047,6 +7067,7 @@ Supports rea
 | `test_pilot_fail_closed_regression.py` | 5 | 0 | **5** |
 | `test_pilot_gate_enforcement.py` | 0 | 1 | **18** |
 | `test_placement_and_filter.py` | 4 | 0 | **4** |
+| `test_platform_role_lifecycle.py` | 26 | 0 | **26** |
 | `test_pr777_remediation_bugs_and_vulns.py` | 25 | 0 | **25** |
 | `test_predictive_hardening.py` | 7 | 0 | **7** |
 | `test_preflight_config.py` | 2 | 0 | **2** |
@@ -7427,7 +7448,7 @@ Supports rea
 | `scripts/security_scan.py` | py | 8.6 KB | Security scanner to detect hardcoded secrets before commit. |
 | `scripts/seed_components_generator.py` | py | 26.7 KB | scripts/seed_components_generator.py — Generate validated se |
 | `scripts/seed_e2e_user.py` | py | 3.0 KB | scripts/seed_e2e_user.py — Seed idempotent E2E test user and |
-| `scripts/seed_rbac.py` | py | 11.9 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
+| `scripts/seed_rbac.py` | py | 16.5 KB | scripts/seed_rbac.py — Seed default RBAC roles and permissio |
 | `scripts/set-engineering-service-url.ps1` | ps1 | 3.6 KB |  |
 | `scripts/set-engineering-service-url.sh` | sh | 4.0 KB | !/usr/bin/env bash |
 | `scripts/set-github-secrets.sh` | sh | 4.1 KB | !/usr/bin/env bash |
@@ -7513,7 +7534,7 @@ Supports rea
 | `docker-compose.copilot.yml` | 8.1 KB | `c95aca46863a` |
 | `docker-compose.loki.yml` | 1.7 KB | `ed8530c457d6` |
 | `docker-compose.windows.yml` | 1.8 KB | `185d919edca6` |
-| `pyproject.toml` | 11.8 KB | `4dc13377ad3d` |
+| `pyproject.toml` | 12.5 KB | `dec467efeacc` |
 | `requirements.txt` | 11.6 KB | `b8b8f8e3e5ec` |
 | `requirements-prod.txt` | 3.2 KB | `ee87e6c393ba` |
 | `requirements-dev.txt` | 0.9 KB | `66a60eeb3251` |
