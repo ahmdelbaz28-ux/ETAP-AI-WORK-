@@ -76,7 +76,8 @@ Describe "Invoke-ETAPDiscovery.ps1 — a real run on a machine without ETAP" {
         }
     }
 
-    It "describes the Windows host it ran on" -Skip:(-not $Script:OnWindows) {
+    It "describes the Windows host it ran on" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         $RealReport.host.os | Should -Not -BeNullOrEmpty
         $RealReport.host.powershell | Should -Match '^\d+\.\d+$'
     }
@@ -87,7 +88,8 @@ Describe "Invoke-ETAPDiscovery.ps1 — a real run on a machine without ETAP" {
         @($RealReport.errors | Where-Object { $_.step -eq 'ETAP.exe' }).Count | Should -Be 1
     }
 
-    It "reports the COM ProgID from the registry only and does not start ETAP" -Skip:(-not $Script:OnWindows) {
+    It "reports the COM ProgID from the registry only and does not start ETAP" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         $RealReport.com.prog_id | Should -Be 'ETAP.Application'
         $RealReport.com.registered | Should -BeFalse
         $RealReport.com.clsid | Should -BeNullOrEmpty
@@ -95,7 +97,8 @@ Describe "Invoke-ETAPDiscovery.ps1 — a real run on a machine without ETAP" {
         $RealReport.com.PSObject.Properties.Name | Should -Not -Contain 'probe'
     }
 
-    It "lists no DataHub service, process or folder" -Skip:(-not $Script:OnWindows) {
+    It "lists no DataHub service, process or folder" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         @($RealReport.datahub.services).Count | Should -Be 0
         @($RealReport.datahub.processes).Count | Should -Be 0
         @($RealReport.datahub.listening_ports).Count | Should -Be 0
@@ -113,7 +116,8 @@ Describe "Invoke-ETAPDiscovery.ps1 — a real run on a machine without ETAP" {
         @(Get-ChildItem -LiteralPath $Script:EmptyOut -Force).Name | Should -Be 'etap_phase0_report.json'
     }
 
-    It "does not start an ETAP process" -Skip:(-not $Script:OnWindows) {
+    It "does not start an ETAP process" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^ETAP' }).Count | Should -Be 0
     }
 }
@@ -205,7 +209,8 @@ Describe "Invoke-ETAPDiscovery.ps1 - simulated ETAP facts (Pester mocks, not ETA
     }
 
     # -ComObject exists on Windows only, so the two COM probe tests run there only
-    It "with -ProbeCom starts the COM object, reads its version and closes it" -Skip:(-not $Script:OnWindows) {
+    It "with -ProbeCom starts the COM object, reads its version and closes it" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         $fakeApp = [pscustomobject]@{ Version = '21.0.1' }
         $fakeApp | Add-Member -MemberType ScriptMethod -Name Quit -Value { $comState.QuitCalls++ }.GetNewClosure()
         Mock New-Object -ParameterFilter { $ComObject } { $fakeApp }.GetNewClosure()
@@ -218,7 +223,8 @@ Describe "Invoke-ETAPDiscovery.ps1 - simulated ETAP facts (Pester mocks, not ETA
         $comState.QuitCalls | Should -Be 1
     }
 
-    It "with -ProbeCom records the error when the COM object cannot be started" -Skip:(-not $Script:OnWindows) {
+    It "with -ProbeCom records the error when the COM object cannot be started" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         Mock New-Object -ParameterFilter { $ComObject } {
             throw [System.Runtime.InteropServices.COMException]::new('Invalid class string')
         }
@@ -229,7 +235,8 @@ Describe "Invoke-ETAPDiscovery.ps1 - simulated ETAP facts (Pester mocks, not ETA
         $report.com.probe.error | Should -Match 'Invalid class string'
     }
 
-    It "lists the DataHub service, its process and its listening port" -Skip:(-not $Script:OnWindows) {
+    It "lists the DataHub service, its process and its listening port" {
+        if (-not $Script:OnWindows) { Set-ItResult -Skipped -Because 'this check exists on Windows only' }
         Invoke-Discovery -Parameters @{ OutputDir = $simOut; EtapInstallDir = $installDir }
         $report = Read-Report $simOut
         @($report.datahub.services).Count | Should -Be 1

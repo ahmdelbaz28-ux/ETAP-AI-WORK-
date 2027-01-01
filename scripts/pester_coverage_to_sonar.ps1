@@ -55,6 +55,7 @@ foreach ($line in $covered) {
 }
 [void]$builder.AppendLine('  </file>')
 [void]$builder.AppendLine('</coverage>')
+[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($OutputFile)))
 [IO.File]::WriteAllText($OutputFile, $builder.ToString(), $utf8NoBom)
 
 $pesterRate = if ($total -gt 0) { $covered.Count / $total } else { 0 }
