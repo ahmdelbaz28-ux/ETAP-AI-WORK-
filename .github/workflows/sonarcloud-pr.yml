@@ -27,8 +27,78 @@ permissions:
   checks: write         # Required to publish the SonarCloud check run
 
 jobs:
+  # The Phase 0 discovery script is PowerShell inside a scanned source directory. coverage.py
+  # cannot see a .ps1 file, so its coverage comes from a real execution on Windows: the script
+  # runs on a machine without ETAP (every fact reported as not found), Pester exercises the
+  # "found" branches with simulated facts, and Pester's code coverage is handed to SonarCloud
+  # as a generic coverage report. A failing test here fails the SonarCloud Scan check.
+  phase0-powershell:
+    name: Phase 0 script tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+
+      - name: Windows PowerShell 5.1 - parse and run the script (the engine of the README example)
+        shell: powershell
+        run: |
+          $script = 'etap_integration/phase0/Invoke-ETAPDiscovery.ps1'
+          $tokens = $null; $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script).Path, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) { $parseErrors | ForEach-Object { Write-Error $_ }; exit 1 }
+          $out = Join-Path $env:RUNNER_TEMP 'phase0_ps51'
+          & $script -OutputDir $out | Out-Null
+          $reportFile = Join-Path $out 'etap_phase0_report.json'
+          if (-not (Test-Path -LiteralPath $reportFile)) { Write-Error 'Windows PowerShell 5.1 run wrote no report'; exit 1 }
+          $report = Get-Content -LiteralPath $reportFile -Raw | ConvertFrom-Json
+          Write-Host "engine: Windows PowerShell $($report.host.powershell)"
+          Write-Host "ETAP programs found: $(@($report.etap_install).Count)"
+          Write-Host "COM ProgID registered: $($report.com.registered)"
+
+      - name: PowerShell 7 - Pester tests with code coverage
+        run: |
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.0' })) {
+            Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Import-Module Pester
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'etap_integration/phase0/Invoke-ETAPDiscovery.test.ps1'
+          $config.Run.PassThru = $true
+          $config.Output.Verbosity = 'Normal'
+          $config.CodeCoverage.Enabled = $true
+          $config.CodeCoverage.Path = 'etap_integration/phase0/Invoke-ETAPDiscovery.ps1'
+          $config.CodeCoverage.OutputPath = 'phase0-cobertura.xml'
+          $config.CodeCoverage.OutputFormat = 'Cobertura'
+          $result = Invoke-Pester -Configuration $config
+          if ($result.FailedCount -gt 0) { exit 1 }
+          if ($result.PassedCount -eq 0) { Write-Error 'no Pester test passed'; exit 1 }
+
+      - name: Convert the coverage for SonarCloud
+        run: >
+          ./scripts/pester_coverage_to_sonar.ps1
+          -CoberturaFile phase0-cobertura.xml
+          -ScriptName Invoke-ETAPDiscovery.ps1
+          -RepoRelativePath etap_integration/phase0/Invoke-ETAPDiscovery.ps1
+          -OutputFile phase0-coverage/phase0-coverage.xml
+
+      - name: Upload the coverage
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1 (node24)
+        with:
+          name: phase0-powershell-coverage
+          path: phase0-coverage/phase0-coverage.xml
+          if-no-files-found: error
+          retention-days: 5
+
   sonarcloud:
     name: SonarCloud Scan
+    needs: phase0-powershell
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Skip draft PRs to save CI minutes (they will be scanned when marked ready).
@@ -53,6 +123,12 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           fetch-depth: 0  # SonarCloud needs full history for blame + new-code detection
+
+      - name: Download the PowerShell coverage of the Phase 0 script
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: phase0-powershell-coverage
+          path: phase0-coverage
 
       - name: Verify SONAR_TOKEN and Analysis Mode
         id: verify-token
@@ -368,6 +444,7 @@ jobs:
             -Dsonar.organization=ahmdelbaz28-ux
             -Dsonar.projectVersion=${{ env.SONAR_PROJECT_VERSION }}
             -Dsonar.python.coverage.reportPaths=coverage.xml
+            -Dsonar.coverageReportPaths=phase0-coverage/phase0-coverage.xml
             -Dsonar.coverage.exclusions=**/migrations/**,**/tests/**,**/__tests__/**,**/*.test.**,**/*_test.**,**/testsprite_tests/**,**/scripts/dev/**,**/docs/demos/**
             -Dsonar.javascript.lcov.reportPaths=ui/coverage/lcov.info,coverage/lcov.info
             -Dsonar.tests=tests,ui/tests,scada_protocols/tests
