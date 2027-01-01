@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-01T00:10:10.277663+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-01T10:06:51.598830+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1043 |
 | Python | Functions | 1120 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 497 |
-| Total | Tests | 6238 |
+| Test | Files | 498 |
+| Total | Tests | 6243 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC 60255, IEEE 242, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -2912,6 +2912,24 @@ Provides CRUD endpoints for:
 - **async def** `update_generator()` (line 577)
 - **async def** `delete_generator()` (line 629)
 
+#### 📄 `api/cron/digest.py` _3.6 KB_
+> Vercel Serverless Function — Email Digest Cron Trigger
+======================================================
+Triggered by Vercel Cron daily at 08:00 
+
+- **Class** `handler` (line 18)
+  - Methods: `do_POST()`, `do_GET()`
+
+#### 📄 `api/config/__init__.py` _0.2 KB_
+> Production configuration module for AhmedETAP.
+
+
+#### 📄 `api/config/production.py` _0.5 KB_
+> Production configuration for AhmedETAP Platform.
+
+Contains configuration flags and environment validation for production deployment.
+
+
 #### 📄 `api/models/__init__.py` _0.0 KB_
 > API ORM Models package.
 
@@ -2970,24 +2988,6 @@ Single source of truth used by BOTH ``api/studies.py`` (``/api/v1/studies/r
 
 - **async def** `validate_study_project_access()` (line 100)
 - **async def** `persist_canonical_study_result()` (line 119)
-
-#### 📄 `api/config/__init__.py` _0.2 KB_
-> Production configuration module for AhmedETAP.
-
-
-#### 📄 `api/config/production.py` _0.5 KB_
-> Production configuration for AhmedETAP Platform.
-
-Contains configuration flags and environment validation for production deployment.
-
-
-#### 📄 `api/cron/digest.py` _3.6 KB_
-> Vercel Serverless Function — Email Digest Cron Trigger
-======================================================
-Triggered by Vercel Cron daily at 08:00 
-
-- **Class** `handler` (line 18)
-  - Methods: `do_POST()`, `do_GET()`
 
 ### 📦 `core/`
 
@@ -4659,6 +4659,21 @@ M
 - **Class** `TestETAPAdapter` (line 506)
   - Methods: `setUp()`, `test_bus_to_unified()`, `test_transformer_to_unified()`, `test_cable_to_unified()`
 
+#### 📄 `copilot/translation/__init__.py` _0.2 KB_
+> Translation Engine — Bidirectional engineering data translation.
+
+
+#### 📄 `copilot/translation/engine.py` _23.4 KB_
+> CAD Translation Engine
+======================
+Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
+
+Mapping Arch
+
+- **Class** `MappingDirection` (line 37)
+- **Class** `TranslationEngine` (line 259)
+  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
+
 #### 📄 `copilot/ai/__init__.py` _0.2 KB_
 > AI Drawing Engine — Autonomous CAD generation from natural language.
 
@@ -4697,34 +4712,6 @@ Security
   - Methods: `validate_voltage_results()`, `validate_short_circuit_results()`, `validate_trip_time()`, `validate_coordination_selectivity()`, `validate_arc_flash_results()`, `validate_cable_sizing()`, `validate()`, `run_assertions()`
 - **def** `validate_fallback_output()` (line 1031)
 
-#### 📄 `copilot/mcp/__init__.py` _0.2 KB_
-> MCP Server — Engineering Copilot tool server.
-
-
-#### 📄 `copilot/mcp/server.py` _25.2 KB_
-> Engineering Copilot — MCP Server
-=================================
-Model Context Protocol server exposing all CAD, ETAP, and engineering tools
-as MCP 
-
-- **Class** `CopilotMCPServer` (line 293)
-  - Methods: `list_tools()`, `call_tool()`, `health_check()`
-
-#### 📄 `copilot/translation/__init__.py` _0.2 KB_
-> Translation Engine — Bidirectional engineering data translation.
-
-
-#### 📄 `copilot/translation/engine.py` _23.4 KB_
-> CAD Translation Engine
-======================
-Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
-
-Mapping Arch
-
-- **Class** `MappingDirection` (line 37)
-- **Class** `TranslationEngine` (line 259)
-  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
-
 #### 📄 `copilot/api/__init__.py` _0.2 KB_
 > FastAPI Backend — Engineering Copilot REST API.
 
@@ -4743,6 +4730,19 @@ REST API for the Engineering Copilot that orchestrates ETAP, AutoCAD, Revi
 - **Class** `CopilotAPI` (line 115)
   - Methods: `get_router()`
 - **def** `create_app()` (line 359)
+
+#### 📄 `copilot/mcp/__init__.py` _0.2 KB_
+> MCP Server — Engineering Copilot tool server.
+
+
+#### 📄 `copilot/mcp/server.py` _25.2 KB_
+> Engineering Copilot — MCP Server
+=================================
+Model Context Protocol server exposing all CAD, ETAP, and engineering tools
+as MCP 
+
+- **Class** `CopilotMCPServer` (line 293)
+  - Methods: `list_tools()`, `call_tool()`, `health_check()`
 
 ### 📦 `schemas/`
 
@@ -6173,27 +6173,6 @@ Implements Phase 2: Semantic retrieval from ChromaDB + Lexical & Semantic Compre
 
 ### 📦 `autodesk_connector/`
 
-#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
-> Revit Connector Package
-=======================
-Provides the Revit API integration layer for the Engineering Copilot.
-
-Architecture:
-  Python service 
-
-
-#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
-> Revit Connector — Python Service Layer
-=======================================
-Orchestrates Revit BIM operations via the C# Revit Plugin.
-Supports rea
-
-- **Class** `RevitElementType` (line 36)
-- **Class** `RevitPluginClient` (line 68)
-  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
-- **Class** `RevitConnector` (line 241)
-  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
-
 #### 📄 `autodesk_connector/shared/models.py` _18.9 KB_
 > Unified Engineering Model — Python Dataclass Implementation
 ============================================================
@@ -6262,6 +6241,27 @@ Provides
   - Methods: `is_available()`, `send_command()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `create_layer()`, `create_block()`, `insert_block()`
 - **Class** `AutoCADConnector` (line 393)
   - Methods: `is_connected()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `close_drawing()`, `draw_bus()`, `draw_transformer()`, `draw_cable()`
+
+#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
+> Revit Connector Package
+=======================
+Provides the Revit API integration layer for the Engineering Copilot.
+
+Architecture:
+  Python service 
+
+
+#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
+> Revit Connector — Python Service Layer
+=======================================
+Orchestrates Revit BIM operations via the C# Revit Plugin.
+Supports rea
+
+- **Class** `RevitElementType` (line 36)
+- **Class** `RevitPluginClient` (line 68)
+  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
+- **Class** `RevitConnector` (line 241)
+  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
 
 ### 📦 `config/`
 
@@ -6492,21 +6492,34 @@ Provides
 - `TitleBar.tsx` → Exports: `TitleBar`
 - `ZIPLoadEditorDialog.tsx` → Exports: `ZIPLoadEditorDialog`
 - `admin-primitives.tsx` → Exports: `StatRow`, `ErrorBanner`, `LoadingRow`, `inputClass`, `labelClass`, `StatCard`, `LoadingInline`, `JsonBlock`
-- `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
+- `ActionCard.tsx` → Exports: `ActionCard`
+- `ApprovalCard.tsx` → Exports: `ApprovalCard`
+- `DecisionCard.tsx` → Exports: `DecisionCard`
+- `ResultCard.tsx` → Exports: `ResultCard`
+- `ContextPanel.tsx` → Exports: `ContextPanel`
+- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
 - `CommandPalette.tsx` → Exports: `CommandPalette`
 - `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
+- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
+- `index.ts` → Exports: _none_
 - `OnboardingTour.tsx` → Exports: `OnboardingTour`
-- `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
-- `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
-- `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
+- `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
 - `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
 - `ResultViewer.tsx` → Exports: `ResultViewer`
 - `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
 - `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
-- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
-- `index.ts` → Exports: _none_
-- `ContextPanel.tsx` → Exports: `ContextPanel`
-- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
+- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
+- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
+- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
+- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
+- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
+- `ProviderKeysPanel.test.tsx` → Exports: _none_
+- `SecurityFlagsPanel.test.tsx` → Exports: _none_
+- `AppShell.tsx` → Exports: `AppShell`
+- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
+- `Sidebar.tsx` → Exports: `Sidebar`
+- `StatusBar.tsx` → Exports: `StatusBar`
+- `TopBar.tsx` → Exports: `TopBar`
 - `AISettingsModal.tsx` → Exports: `AISettingsModal`
 - `ActivityDrawer.tsx` → Exports: `ActivityDrawer`
 - `AgentTimeline.tsx` → Exports: `AgentTimeline`
@@ -6522,11 +6535,6 @@ Provides
 - `TokenBudgetIndicator.tsx` → Exports: `TokenBudgetIndicator`
 - `VoiceEmergencyConfirmDialog.tsx` → Exports: `VoiceEmergencyConfirmDialog`
 - `QuickActionsBar.test.tsx` → Exports: _none_
-- `AppShell.tsx` → Exports: `AppShell`
-- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
-- `Sidebar.tsx` → Exports: `Sidebar`
-- `StatusBar.tsx` → Exports: `StatusBar`
-- `TopBar.tsx` → Exports: `TopBar`
 - `Accordion.tsx` → Exports: `Accordion`
 - `Avatar.tsx` → Exports: `Avatar`
 - `Badge.tsx` → Exports: `Badge`
@@ -6554,17 +6562,9 @@ Provides
 - `Tooltip.tsx` → Exports: `Tooltip`
 - `Visual.tsx` → Exports: `GlassPanel`, `AnimatedBackground`, `StatusIndicator`, `PremiumEmptyState`, `PremiumLoading`, `GradientText`, `Sparkline`, `GlowCard`
 - `index.ts` → Exports: _none_
-- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
-- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
-- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
-- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
-- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
-- `ProviderKeysPanel.test.tsx` → Exports: _none_
-- `SecurityFlagsPanel.test.tsx` → Exports: _none_
-- `ActionCard.tsx` → Exports: `ActionCard`
-- `ApprovalCard.tsx` → Exports: `ApprovalCard`
-- `DecisionCard.tsx` → Exports: `DecisionCard`
-- `ResultCard.tsx` → Exports: `ResultCard`
+- `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
+- `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
+- `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
 
 ### 🖥️ `components/help/`
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
@@ -6704,10 +6704,10 @@ Provides
 
 | Type | Count |
 |:---|---:|
-| python-module | 41 |
-| ui-component | 334 |
 | api-route | 120 |
 | ui-page | 63 |
+| ui-component | 334 |
+| python-module | 41 |
 | **TOTAL** | **558** |
 
 ---
@@ -6719,10 +6719,10 @@ Provides
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6736,7 +6736,7 @@ Provides
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6747,7 +6747,7 @@ Provides
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -7182,6 +7182,7 @@ Provides
 | `test_vercel_and_journey_hardening.py` | 2 | 0 | **2** |
 | `test_vercel_asset_verification.py` | 6 | 0 | **6** |
 | `test_vercel_staging_isolation.py` | 5 | 0 | **5** |
+| `test_vercelignore_keeps_ui_build_inputs.py` | 5 | 0 | **5** |
 | `test_verify_agents_r15.py` | 11 | 0 | **11** |
 | `test_verify_sse_stream.py` | 9 | 0 | **9** |
 | `test_version_unification.py` | 2 | 0 | **2** |
@@ -7200,22 +7201,6 @@ Provides
 | `test_zenon_scada_and_design_chat_e2e.py` | 4 | 0 | **4** |
 | `test_zero_guessing_guard.py` | 0 | 1 | **7** |
 | `test_zero_sequence_network.py` | 8 | 0 | **8** |
-| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
-| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
-| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
-| `test_state_transition_completeness.py` | 1 | 0 | **1** |
-| `test_retry_behavior.py` | 11 | 0 | **11** |
-| `test_skill_loading.py` | 7 | 0 | **7** |
-| `test_skill_validator.py` | 12 | 0 | **12** |
-| `test_arabic_text.py` | 3 | 0 | **3** |
-| `test_voice_gold_set.py` | 1 | 0 | **1** |
-| `test_optimal_power_flow.py` | 1 | 0 | **1** |
-| `test_api_endpoints.py` | 12 | 0 | **12** |
-| `test_ai_layer_evals.py` | 12 | 0 | **12** |
-| `test_api_values.py` | 26 | 0 | **26** |
-| `test_security_perf.py` | 12 | 0 | **12** |
-| `test_ui_interactive.py` | 11 | 0 | **11** |
-| `test_ui_real.py` | 11 | 0 | **11** |
 | `test_autocad_advanced.py` | 8 | 0 | **8** |
 | `test_autocad_bridge.py` | 7 | 0 | **7** |
 | `test_autocad_commands.py` | 13 | 0 | **13** |
@@ -7237,7 +7222,16 @@ Provides
 | `test_revit_sync.py` | 3 | 0 | **3** |
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
+| `test_optimal_power_flow.py` | 1 | 0 | **1** |
+| `test_ai_layer_evals.py` | 12 | 0 | **12** |
 | `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
+| `test_retry_behavior.py` | 11 | 0 | **11** |
+| `test_skill_loading.py` | 7 | 0 | **7** |
+| `test_skill_validator.py` | 12 | 0 | **12** |
+| `test_api_endpoints.py` | 12 | 0 | **12** |
+| `test_arabic_text.py` | 3 | 0 | **3** |
+| `test_voice_gold_set.py` | 1 | 0 | **1** |
+| `test_calculations_regression.py` | 6 | 0 | **6** |
 | `test_arc_flash_scenario.py` | 0 | 1 | **6** |
 | `test_battery_storage_scenario.py` | 0 | 1 | **6** |
 | `test_cable_sizing_scenario.py` | 0 | 1 | **7** |
@@ -7255,7 +7249,14 @@ Provides
 | `test_short_circuit_scenario.py` | 0 | 1 | **6** |
 | `test_stability_scenario.py` | 0 | 1 | **9** |
 | `test_validation_scenario.py` | 0 | 1 | **6** |
-| `test_calculations_regression.py` | 6 | 0 | **6** |
+| `test_api_values.py` | 26 | 0 | **26** |
+| `test_security_perf.py` | 12 | 0 | **12** |
+| `test_ui_interactive.py` | 11 | 0 | **11** |
+| `test_ui_real.py` | 11 | 0 | **11** |
+| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
+| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
+| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
+| `test_state_transition_completeness.py` | 1 | 0 | **1** |
 
 ---
 
