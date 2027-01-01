@@ -11,8 +11,10 @@ platform's binding layer must meet on ALL rows — no sample:
 * 38,880 rows are refused because the enclosure width is smaller than four times the gap
   (``width < 4 G``), the one reason the model does not apply to them.
 
-The run takes about six minutes. ``ARC_FLASH_MATRIX_STRIDE`` > 1 runs every n-th row for a
-quick local look; the test then says so and does not claim the full count.
+The run takes about six minutes (the reference calculates with unit-aware quantities), so the
+test carries its own timeout instead of the suite's 90-second default — the default is a guard
+against a hanging test, not a reason to sample the matrix. ``ARC_FLASH_MATRIX_STRIDE`` > 1 runs
+every n-th row for a quick local look; the test then says so and does not claim the full count.
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ def _rows(stride: int):
                 yield index, row
 
 
+@pytest.mark.timeout(1200)  # 144,000 rows through the reference: ~6 min locally, slower on CI
 def test_every_row_of_the_official_spreadsheet_matrix():
     stride = max(1, int(os.environ.get("ARC_FLASH_MATRIX_STRIDE", "1")))
     started = time.monotonic()

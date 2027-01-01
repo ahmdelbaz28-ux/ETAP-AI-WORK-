@@ -39,12 +39,23 @@ def test_the_provenance_record_names_the_commit_and_the_license():
     assert "Copyright (c) 2022 Li-aung Yip" in (VENDOR / "LICENSE.txt").read_text(encoding="utf-8")
 
 
+def _vendored_files() -> list[str]:
+    """Every file of the vendored copy, by relative path — without the interpreter's bytecode.
+
+    Importing the reference writes ``__pycache__/*.pyc`` next to the sources (CI does it too);
+    a ``.pyc`` is derived from a ``.py`` whose hash is checked, so it is not a vendored file.
+    """
+    return sorted(
+        str(p.relative_to(VENDOR))
+        for p in VENDOR.rglob("*")
+        if p.is_file() and p.name != "PROVENANCE.md" and p.suffix != ".pyc" and "__pycache__" not in p.parts
+    )
+
+
 def test_every_vendored_file_matches_its_recorded_hash():
     recorded = _recorded()
     assert recorded, "PROVENANCE.md lists no files"
-    present = sorted(
-        str(p.relative_to(VENDOR)) for p in VENDOR.rglob("*") if p.is_file() and p.name != "PROVENANCE.md"
-    )
+    present = _vendored_files()
     assert present == sorted(recorded), (present, sorted(recorded))
     changed = [name for name, digest in recorded.items() if _sha256(VENDOR / name) != digest]
     assert changed == [], f"vendored files changed since commit {COMMIT}: {changed}"
