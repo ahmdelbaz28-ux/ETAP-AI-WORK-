@@ -116,3 +116,26 @@ def test_get_counter_falls_back_to_memory_when_redis_fails(monkeypatch):
     stub.fail = True
     assert dc.incr_with_ttl("llmspend:probe", 86400, amount=125) == 125
     assert dc.get_counter("llmspend:probe", 86400) == 125
+
+
+async def test_the_seeded_admin_is_restored_after_an_admin_wipe():
+    """tests/test_admin_bootstrap.py deletes every admin to simulate a fresh database. The
+    seeded test admin (tests/conftest.py, "test-admin-id") was deleted with them and never
+    restored: 15 later tests on the same worker got 401 "User not found" in the random-order
+    run of 2027-01-01 (seed 20202). The wipe now runs inside ``preserve_users``."""
+    from sqlalchemy import delete, select
+
+    from api.auth import User
+    from api.database import async_session
+    from tests.conftest import preserve_users
+
+    async with async_session() as db:
+        assert (await db.execute(select(User.id).where(User.id == "test-admin-id"))).first() is not None
+
+    async with preserve_users():
+        async with async_session() as db:
+            await db.execute(delete(User).where(User.role == "admin"))
+            await db.commit()
+
+    async with async_session() as db:
+        assert (await db.execute(select(User.id).where(User.id == "test-admin-id"))).first() is not None

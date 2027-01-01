@@ -57,6 +57,16 @@ async def test_first_user_registration_is_viewer_not_admin(monkeypatch):
         assert data.get("role") == "viewer", f"Expected role 'viewer', got {data.get('role')}"
 
 
+@pytest.fixture(autouse=True)
+async def _preserve_users():
+    """Every test here may wipe the admins (to simulate a fresh database); the seeded
+    test admin is put back afterwards (tests/conftest.py::preserve_users)."""
+    from tests.conftest import preserve_users
+
+    async with preserve_users():
+        yield
+
+
 @pytest.mark.asyncio
 async def test_admin_bootstrap_with_matching_email_and_token(monkeypatch):
     """Registration matching INITIAL_ADMIN_EMAIL and valid X-Initial-Admin-Token receives 'admin'."""
