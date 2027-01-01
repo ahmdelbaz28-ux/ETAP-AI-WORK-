@@ -349,15 +349,24 @@ def test_rbac_role_assignment_updates_the_effective_role(user_client, admin_head
 
 
 def _role_id(name: str) -> str:
+    """Id of a platform role; a role the application has not created yet is created the way the
+    application creates it (``ensure_default_role_with_permissions``, the function behind
+    registration and the role upgrade), so the lookup does not depend on test order — on a
+    fresh database (CI, PostgreSQL) no role exists until one is needed."""
     import asyncio
 
     from sqlalchemy import select
 
     from api.rbac import Role
+    from scripts.seed_rbac import ensure_default_role_with_permissions
 
     async def lookup() -> str:
         async with db_mod.async_session() as session:
-            return (await session.execute(select(Role.id).where(Role.name == name))).scalar_one()
+            role_id = (await session.execute(select(Role.id).where(Role.name == name))).scalar_one_or_none()
+            if role_id is None:
+                role_id = (await ensure_default_role_with_permissions(session, name)).id
+                await session.commit()
+            return str(role_id)
 
     return asyncio.run(lookup())
 
