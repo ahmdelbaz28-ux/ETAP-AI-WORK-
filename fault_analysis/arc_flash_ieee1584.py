@@ -259,9 +259,10 @@ def validate(inp: ArcFlashInput) -> None:
 
     if ec in OPEN_AIR_CONFIGURATIONS:
         # The size correction factor is 1 for open air, so the dimensions are not model inputs.
-        # The reference's own validity check (enclosure width >= 4 x gap) applies to every
-        # configuration, and the official spreadsheet matrix rejects rows on it for open air
-        # too; a width that is given must therefore satisfy it as well.
+        # The reference's own validity check (arcflash cubicle.py, width >= 4 x G) is asserted for
+        # every electrode configuration, open air included — the full spreadsheet matrix ends with
+        # exactly 38,880 refused rows, all on this rule, five configurations alike; a width that is
+        # given must therefore satisfy it as well.
         if inp.enclosure_width_mm is not None:
             w_open = _finite("enclosure_width_mm", inp.enclosure_width_mm, positive=False)
             if w_open < 4 * g:

@@ -274,8 +274,9 @@ def test_open_air_needs_no_enclosure_and_its_size_correction_factor_is_one(confi
     r = calculate_arc_flash_ieee1584(ArcFlashInput(**{**inputs, "electrode_config": config}))
     assert r.enclosure_size_correction_factor == 1.0
     assert r.enclosure_type is None and r.equivalent_enclosure_size_in is None
-    # the result does not depend on any enclosure number
-    for size in (1.0, 500.0, 5000.0):
+    # the result does not depend on any enclosure number that satisfies the reference's own
+    # validity rule (width >= 4 x gap = 416 mm for D.1; a smaller one is refused, see below)
+    for size in (416.0, 500.0, 5000.0):
         other = calculate_arc_flash_ieee1584(
             ArcFlashInput(
                 **{
@@ -288,6 +289,17 @@ def test_open_air_needs_no_enclosure_and_its_size_correction_factor_is_one(confi
             )
         )
         assert other.incident_energy_j_cm2 == pytest.approx(r.incident_energy_j_cm2)
+
+
+@pytest.mark.parametrize("config", ["VOA", "HOA"])
+def test_open_air_refuses_a_width_below_four_gaps_even_though_it_is_not_a_model_input(config):
+    # the reference's validity check (arcflash cubicle.py: width >= 4 x G) holds for every
+    # electrode configuration; the owner's matrix target counts exactly these rows as refused
+    inputs = {k: v for k, v in D1.items() if not k.startswith("enclosure")}
+    with pytest.raises(ArcFlashInputError, match="four times the gap"):
+        calculate_arc_flash_ieee1584(
+            ArcFlashInput(**{**inputs, "electrode_config": config, "enclosure_width_mm": 415.0})
+        )
 
 
 # ── both arcing-current cases and their clearing times ────────────────────────
