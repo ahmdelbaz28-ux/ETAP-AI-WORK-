@@ -242,15 +242,14 @@ async def dispatch_chat_to_orchestrator(
         }
 
     orchestrator = ChiefEngineeringOrchestrator()
+    # execute_study declares tenant_id / user_id / trace_id — a ``context`` keyword raised
+    # TypeError in production and cut the chat stream for every study requested from the chat
     result = await orchestrator.execute_study(
         study_type=study_type,
         system_data=system_data,
-        context={
-            "session_id": context.session_id,
-            "tenant_id": context.tenant_id,
-            "project_id": context.project_id,
-            "active_revision": context.active_revision,
-        },
+        tenant_id=context.tenant_id,
+        user_id=context.user_id,
+        trace_id=context.session_id,
     )
     return {
         "orchestrated": True,
