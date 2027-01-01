@@ -130,7 +130,12 @@ def _extract_pdf_text_streams(pdf_bytes: bytes) -> str:
     import re
     import zlib
 
-    chunks: list[str] = [pdf_bytes.decode("latin-1", errors="ignore")]
+    # The non-stream parts (dictionaries, metadata) are checked as they are; each stream is
+    # checked DECODED. The raw stream bytes are not text: an ASCII85/Flate stream can contain
+    # any short digit sequence by chance ("6.4" in "jZg4pl$i@C6.4!"), which made the
+    # "value absent" assertions flaky (owner round 2027-01-01, item 10).
+    outside_streams = re.sub(rb"stream\r?\n.*?endstream", b"", pdf_bytes, flags=re.DOTALL)
+    chunks: list[str] = [outside_streams.decode("latin-1", errors="ignore")]
     for match in re.finditer(rb"stream\r?\n(.*?)endstream", pdf_bytes, flags=re.DOTALL):
         raw_stream = match.group(1).strip()
         decoded = raw_stream

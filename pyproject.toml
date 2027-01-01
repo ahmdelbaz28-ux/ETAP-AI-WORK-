@@ -257,6 +257,16 @@ markers = [
 ]
 
 [tool.coverage.run]
+# Owner round 2027-01-01: measure with sys.monitoring (PEP 669), not sys.settrace.
+# SQLAlchemy's asyncio sessions switch greenlets inside every ``await db.execute``;
+# after that switch the settrace tracer no longer received line events of the
+# awaiting frame, so every line after the first ``await`` of an endpoint was reported
+# as never executed although its test passed (PR #818: the admin role change, the
+# TOKEN_REVOKED 401 and the RBAC binding writer showed as uncovered). The same
+# tests measured with sysmon record them (tests/test_platform_role_lifecycle.py
+# covers 90.9 % of the new statements alone). Coverage can only rise: a line the
+# settrace core recorded is also recorded by sysmon. Python >= 3.12, as required.
+core = "sysmon"
 source = [
     "agents",
     "core_model",

@@ -4,6 +4,7 @@ tests/conftest.py — Global pytest configuration for AhmedETAP test suite.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -507,6 +508,31 @@ def client(app):
     if api_key:
         c.headers.update({"x-api-key": api_key})
     return c
+
+
+@contextlib.asynccontextmanager
+async def preserve_users():
+    """Snapshot every user row and re-insert the ones a test removed.
+
+    Owner round 2027-01-01, item 10: the admin bootstrap test wipes all admins to simulate
+    a fresh database. The seeded test admin ("test-admin-id") went with them, and every
+    later test on the worker that acted as admin failed with 401 "User not found"."""
+    from sqlalchemy import select
+
+    from api.auth import User
+    from api.database import async_session
+
+    async with async_session() as db:
+        rows = [dict(row._mapping) for row in (await db.execute(select(User.__table__))).all()]
+    try:
+        yield
+    finally:
+        async with async_session() as db:
+            existing = {row[0] for row in (await db.execute(select(User.__table__.c.id))).all()}
+            for row in rows:
+                if row["id"] not in existing:
+                    await db.execute(User.__table__.insert().values(**row))
+            await db.commit()
 
 
 @pytest.fixture
