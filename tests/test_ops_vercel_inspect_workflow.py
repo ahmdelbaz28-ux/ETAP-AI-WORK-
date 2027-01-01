@@ -253,10 +253,12 @@ def test_main_output_never_contains_the_token_and_calls_only_read_paths(
 
 def test_log_tail_is_bounded_and_redacted() -> None:
     log_lines = _embedded()["log_lines"]
-    events = [{"type": "line", "payload": {"text": f"line {i} token=secret{i}"}} for i in range(50)]
+    # the real /v3/deployments/{id}/events shape: flat objects with a top-level text
+    events = [{"type": "stdout", "text": f"line {i} token=secret{i}"} for i in range(50)]
     events.append({"type": "exit", "payload": {"exitCode": 1}})
     lines = log_lines(events, 10)
     assert len(lines) == 10
     assert lines[-1] == "[exit] exitCode=1"
+    assert lines[0] == "[stdout] line 41 token=<redacted>"
     assert all("secret" not in line for line in lines)
     assert log_lines({"not": "a list"}, 10) == []
