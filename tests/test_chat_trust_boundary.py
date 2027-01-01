@@ -494,6 +494,82 @@ def test_get_study_results_refuses_an_empty_tenant_without_querying(monkeypatch)
     assert out2["code"] == "TENANT_REQUIRED"
 
 
+def test_get_study_results_never_serves_a_row_without_a_tenant():
+    """Owner round 2027-01-01, item 5: the read accepted rows whose tenant_id is NULL for
+    EVERY tenant ("tenant = mine OR tenant IS NULL"), so an unowned row was served to any
+    caller that named its project. Production and staging hold no such row today (6 and 3
+    rows, none NULL); the acceptance goes, and a row without a tenant is served to nobody."""
+    import asyncio
+    import uuid
+    from types import SimpleNamespace
+
+    from api.database import async_session
+    from api.projects import Project, StudyResult
+
+    suffix = uuid.uuid4().hex[:8]
+    project_id = f"iso-proj-{suffix}"
+    owned = f"iso-owned-{suffix}"
+    unowned = f"iso-unowned-{suffix}"
+    user_id = f"iso-user-{suffix}"
+
+    async def _seed():
+        async with async_session() as db:
+            db.add(
+                Project(
+                    id=project_id,
+                    tenant_id="tenant-1",
+                    name="isolation probe",
+                    system_config={"base_mva": 100.0, "buses": [], "lines": []},
+                    created_by=user_id,
+                )
+            )
+            db.add(
+                StudyResult(
+                    id=owned,
+                    tenant_id="tenant-1",
+                    project_id=project_id,
+                    study_type="load_flow",
+                    status="completed",
+                    results={"converged": True, "marker": "owned"},
+                    created_by=user_id,
+                )
+            )
+            db.add(
+                StudyResult(
+                    id=unowned,
+                    tenant_id=None,
+                    project_id=project_id,
+                    study_type="short_circuit",
+                    status="completed",
+                    results={"converged": True, "marker": "unowned"},
+                    created_by=user_id,
+                )
+            )
+            await db.commit()
+
+    async def _cleanup():
+        from sqlalchemy import delete
+
+        async with async_session() as db:
+            await db.execute(
+                delete(StudyResult.__table__).where(StudyResult.__table__.c.id.in_([owned, unowned]))
+            )
+            await db.execute(delete(Project.__table__).where(Project.__table__.c.id == project_id))
+            await db.commit()
+
+    asyncio.run(_seed())
+    try:
+        ctx = SimpleNamespace(tenant_id="tenant-1", project_id=project_id, user_id=user_id, user_role="engineer")
+        served = asyncio.run(chat_trust._get_study_results(ctx, "load_flow"))
+        assert served["status"] == "OK" and served["results"].get("marker") == "owned"
+        # the same caller, allowed to read the project, asks for the row nobody owns
+        out = asyncio.run(chat_trust._get_study_results(ctx, "short_circuit"))
+        assert out["status"] == "NOT_FOUND", out
+        assert "unowned" not in str(out)
+    finally:
+        asyncio.run(_cleanup())
+
+
 # ── review item 1: every number is bound to its unit, quantity and source ─────
 
 

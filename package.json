@@ -50,7 +50,7 @@
     "langwatch": "^1.17.0",
     "mastra": "^1.31.3",
     "pino": "10.3.1",
-    "zod": "^3.23.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@ai-sdk/openai": "^4.0.60",
@@ -94,14 +94,14 @@
       "protobufjs": "^8.8.0",
       "langsmith": "^0.8.0",
       "axios": "^1.21.0",
-      "@grpc/grpc-js": "^1.14.5",
+      "@grpc/grpc-js": "^1.14.6",
       "brace-expansion": "^5.0.12",
       "fast-uri": "^3.1.9",
       "ip-address": "^10.7.4",
       "@xmldom/xmldom": "^0.8.15",
       "hono": "^4.13.26",
-      "glob": "^14.0.2",
-      "minimatch": "^11.0.10",
+      "glob": "^15.0.14",
+      "minimatch": "^11.0.25",
       "js-yaml": "^4.3.3",
       "linkify-it": "^5.0.2",
       "liquidjs": "^10.29.0",
@@ -130,7 +130,6 @@
       "react-router": "^7.18.5",
       "react-router-dom": "^7.18.5",
       "multer": "^2.5.0",
-      "zod@4": "^4.6.7",
       "happy-dom": "^21.0.4",
       "electron": "44.9.1",
       "markdown-it": "^14.3.3",
@@ -151,7 +150,12 @@
       "simple-git": "^4.0.2",
       "@simple-git/argv-parser": "^2.0.1",
       "es-toolkit": "^1.53.1",
-      "ws": "^8.23.4"
+      "ws": "^8.23.4",
+      "semver@5": "^5.7.3",
+      "semver@6": "^6.3.2",
+      "semver@7": "^7.8.6",
+      "@isaacs/nonrecursive-glob-match": "^1.1.11",
+      "zod": "^4.6.7"
     }
   }
 }

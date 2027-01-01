@@ -33,6 +33,7 @@ from datetime import timezone
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import sqlalchemy as sa
     from sqlalchemy.ext.asyncio import AsyncSession
 
 UTC = timezone.utc  # noqa: UP017
@@ -102,6 +103,7 @@ def get_default_permission_pairs_for_role(role_name: str) -> list[tuple[str, str
     return []
 
 
+PLATFORM_ROLE_NAMES: tuple[str, ...] = ("viewer", "engineer", "admin")
 DEFAULT_TENANT_ID = "00000000-0000-0000-0000-000000000000"
 
 
@@ -342,3 +344,103 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def seed_default_roles_sync(connection: sa.engine.Connection) -> dict[str, int]:
+    """Idempotent seed of the default roles, their permissions and grants (SQLAlchemy Core).
+
+    Owner round 2027-01-01, item 1: the default roles used to be created lazily at the
+    first registration, so a freshly migrated database listed none. This function is what
+    migration ``030_seed_platform_roles`` runs; it can be re-run at any time. It touches
+    nothing when one of the RBAC tables is missing — a live schema without them must never
+    abort the boot (incident 2026-12-29). The caller owns the transaction.
+    """
+    import uuid as _uuid
+    from datetime import UTC, datetime
+
+    import sqlalchemy as sa
+
+    inspector = sa.inspect(connection)
+    tables = set(inspector.get_table_names())
+    if not {"roles", "permissions", "role_permissions"} <= tables:
+        return {"skipped": 1}
+    # Migration 008 makes roles.tenant_id / permissions.tenant_id NOT NULL on PostgreSQL and
+    # backfills them with the platform default tenant; the lazy runtime seed binds new roles to
+    # the same tenant. The migration seed must write the same owner, never NULL.
+    tenant_id = _resolve_default_tenant_id()
+    if "tenants" in tables:
+        tenants = sa.Table("tenants", sa.MetaData(), autoload_with=connection)
+        if connection.execute(sa.select(tenants.c.id).where(tenants.c.id == tenant_id)).first() is None:
+            return {"skipped": 1}  # no platform tenant yet: nothing to own the roles
+    metadata = sa.MetaData()
+    roles = sa.Table("roles", metadata, autoload_with=connection)
+    permissions = sa.Table("permissions", metadata, autoload_with=connection)
+    grants = sa.Table("role_permissions", metadata, autoload_with=connection)
+
+    def _insert_if_absent(table: sa.Table, lookup: dict[str, object], values: dict[str, object]) -> bool:
+        if connection.execute(
+            sa.select(table.c.id).where(*[table.c[k] == v for k, v in lookup.items()])
+        ).first():
+            return False
+        columns = {name: value for name, value in values.items() if name in table.c}
+        connection.execute(table.insert().values(**columns))
+        return True
+
+    now = datetime.now(UTC)
+    created: dict[str, int] = {"roles": 0, "permissions": 0, "grants": 0}
+    for role_name in PLATFORM_ROLE_NAMES:
+        existing = connection.execute(sa.select(roles.c.id).where(roles.c.name == role_name)).first()
+        if existing is None:
+            role_id = str(_uuid.uuid4())
+            _insert_if_absent(
+                roles,
+                {"name": role_name},
+                {
+                    "id": role_id,
+                    "tenant_id": tenant_id,  # the platform default tenant, as migration 008 backfills
+                    "name": role_name,
+                    "description": get_default_role_descriptions().get(role_name, f"Role {role_name}"),
+                    "is_system": True,
+                    "created_at": now,
+                    "updated_at": now,
+                },
+            )
+            created["roles"] += 1
+        else:
+            role_id = existing[0]
+
+        for resource, action in get_default_permission_pairs_for_role(role_name):
+            perm = connection.execute(
+                sa.select(permissions.c.id).where(
+                    permissions.c.resource == resource, permissions.c.action == action
+                )
+            ).first()
+            if perm is None:
+                perm_id = str(_uuid.uuid4())
+                _insert_if_absent(
+                    permissions,
+                    {"resource": resource, "action": action},
+                    {
+                        "id": perm_id,
+                        "tenant_id": tenant_id,
+                        "resource": resource,
+                        "action": action,
+                        "description": f"Can {action} {resource}",
+                        "created_at": now,
+                        "updated_at": now,
+                    },
+                )
+                created["permissions"] += 1
+            else:
+                perm_id = perm[0]
+            if (
+                connection.execute(
+                    sa.select(grants.c.role_id).where(
+                        grants.c.role_id == role_id, grants.c.permission_id == perm_id
+                    )
+                ).first()
+                is None
+            ):
+                connection.execute(grants.insert().values(role_id=role_id, permission_id=perm_id))
+                created["grants"] += 1
+    return created
