@@ -14,6 +14,7 @@ Lifecycle proven here end to end: register → admin upgrade → chat, project, 
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -139,6 +140,19 @@ def test_a_token_issued_before_the_revocation_epoch_is_revoked():
     assert token_precedes_revocation({}, user) is True  # no iat: fail closed
 
 
+def test_a_token_issued_in_the_second_of_the_change_is_not_revoked():
+    """``iat`` is whole seconds, the epoch has microseconds: a sign-in right after an
+    approval used to compare 12:00:00 < 12:00:00.737 and was refused (401 in
+    tests/test_user_approvals.py). Tokens of the revocation second are current."""
+    from api.auth import User
+
+    user = User(id="u", username="u", email="u@example.com", password_hash="x", role="engineer")
+    user.tokens_revoked_at = datetime(2027, 1, 1, 12, 0, 0, 737000, tzinfo=UTC)
+    same_second = int(user.tokens_revoked_at.timestamp())
+    assert token_precedes_revocation({"iat": same_second}, user) is False
+    assert token_precedes_revocation({"iat": same_second - 1}, user) is True
+
+
 # ── lifecycle: register → upgrade → chat, project, study ─────────────────────
 
 
@@ -147,6 +161,11 @@ def test_admin_upgrade_unlocks_chat_project_and_study_and_revokes_the_old_token(
 ):
     user = _register(user_client)
     old_token = _login(user_client, user["username"])
+
+    # iat is whole seconds: cross a second boundary so the old token is provably older than
+    # the change (a token of the change's own second is current — see
+    # test_a_token_issued_in_the_second_of_the_change_is_not_revoked)
+    time.sleep(1.05 - (time.time() % 1))
 
     # viewer before the upgrade: read-only, with an explanatory denial (not a bare 403)
     denied = user_client.post(

@@ -62,11 +62,13 @@ def token_precedes_revocation(payload: dict[str, Any], user: User) -> bool:
     if not isinstance(iat, (int, float)) or isinstance(iat, bool):
         return True
     try:
-        issued_at = datetime.fromtimestamp(iat, tz=UTC)
+        datetime.fromtimestamp(iat, tz=UTC)  # rejects an out-of-range or non-finite iat
     except (OverflowError, OSError, ValueError):
         return True
     revoked_utc = revoked_at if revoked_at.tzinfo is not None else revoked_at.replace(tzinfo=UTC)
-    return issued_at < revoked_utc
+    # ``iat`` has one-second resolution and the epoch microseconds: a sign-in in the second of
+    # the change is current, not revoked (12:00:00 is not before 12:00:00.737).
+    return int(iat) < int(revoked_utc.timestamp())
 
 
 async def _bind_platform_role(
