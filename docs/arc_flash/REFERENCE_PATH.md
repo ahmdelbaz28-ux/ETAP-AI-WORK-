@@ -81,8 +81,16 @@ Do not commit a real record to this public repository.
 | `agents/arc_flash_agent.py` | blocked (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`) | reference result (`ARC_FLASH_INPUT_REFUSED` for an incomplete input); the helper methods of the simplified model refuse instead of computing |
 | digital twin `ArcFlashRefreshHandler` | per-bus simplified / Ralph Lee numbers unchanged | no number per bus: the network model carries no gap, electrode configuration, enclosure or clearing time (`NOT_COMPUTED` recorded) |
 | `engine/benchmarks/ieee_cases.py` | simplified model unchanged | reference |
-| API, chat, exports, labels, PE stamp | withheld | see the follow-up change that wires these consumers to the reference result |
+| capability policy, orchestrator, study catalog | `DISABLED` → `CAPABILITY_DISABLED` | the `arc_flash` capability runs as **PILOT** on the reference path: pilot role (admin / lead engineer / pilot tester) and a pilot grant, as for every pilot capability |
+| `POST /api/v1/studies/run`, projects API | 403, results withheld | a reference result is served; an incomplete or invalid input is answered 422 with the refusal; a simplified result is still withheld |
+| chat tools (`request_engineering_study`, study results) | blocked | reference results flow; the voltage must be given explicitly |
+| PDF / Excel reports | quarantine notice | table and sheet with incident energy of both cases, the governing case and the boundary — no PPE column |
+| label (`ArcFlashLabelSpec.from_reference_result`) | refused | the method and the governing case; no PPE category |
+| PE stamp | `CANNOT_CERTIFY_ARC_FLASH` | a reference result is stamped; the statement names the incident energy method and that no PPE category is assigned |
+| UI result card | educational notice | the governing case; no category is derived from the energy |
 
-Tests: `tests/test_arc_flash_reference_path.py` (gate, policy, every calculation path, closed and
-open), `tests/test_arc_flash_ieee1584_binding.py`, `tests/test_arc_flash_ieee1584_matrix.py`,
-`tests/test_arc_flash_reference_provenance.py`.
+Tests: `tests/test_arc_flash_reference_consumers.py`, `ui/src/__tests__/arcFlashReferenceCard.test.tsx`.
+
+Tests of the calculation paths: `tests/test_arc_flash_reference_path.py` (gate, policy, every
+calculation path, closed and open), `tests/test_arc_flash_ieee1584_binding.py`,
+`tests/test_arc_flash_ieee1584_matrix.py`, `tests/test_arc_flash_reference_provenance.py`.

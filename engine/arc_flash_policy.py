@@ -92,6 +92,24 @@ def is_arc_flash_reference_enabled() -> bool:
     return reference_mode_enabled()
 
 
+#: The lifecycle the ``arc_flash`` capability runs under while the reference path is open.
+REFERENCE_LIFECYCLE = "pilot"
+
+
+def arc_flash_lifecycle_status(capability_id: Any, status: Any) -> str:
+    """The lifecycle a capability is executed under.
+
+    The simplified arc flash model is DISABLED and a feature flag never overrides that. While
+    the IEEE 1584-2018 reference path is open (strict flag AND approval record) the
+    ``arc_flash`` capability runs as PILOT on that path — the existing pilot rules apply (strict
+    flag, pilot role, pilot grant). Every other capability keeps its registered status.
+    """
+    current = str(getattr(status, "value", status) or "").strip().lower()
+    if str(capability_id) == "arc_flash" and current == "disabled" and is_arc_flash_reference_enabled():
+        return REFERENCE_LIFECYCLE
+    return current
+
+
 def assert_arc_flash_allowed(study_type: Any, payload: Any = None) -> None:
     """Fail closed when ``study_type`` is the arc flash study and the reference path is closed.
 
@@ -107,6 +125,11 @@ def assert_arc_flash_allowed(study_type: Any, payload: Any = None) -> None:
             f"{ARC_FLASH_SIMPLIFIED_BLOCKED}: the payload is not a result of the IEEE 1584-2018 "
             "reference path and is withheld."
         )
+
+
+def arc_flash_study_blocked(study_type: Any) -> bool:
+    """True when an arc flash study may not be requested at all (the reference path is closed)."""
+    return is_arc_flash(study_type) and not is_arc_flash_reference_enabled()
 
 
 def arc_flash_results_withheld(study_type: Any = None, data: Any = None) -> bool:

@@ -1979,6 +1979,9 @@ class ExecutionOrchestrator:
             if isinstance(cap.lifecycle_status, LifecycleStatus)
             else str(cap.lifecycle_status).lower()
         )
+        from engine.arc_flash_policy import arc_flash_lifecycle_status
+
+        status_str = arc_flash_lifecycle_status(cap.capability_id, status_str)
 
         if status_str == "disabled":
             # DISABLED: always reject execution — a flag must NEVER override it.

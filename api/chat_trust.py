@@ -36,7 +36,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from engine.arc_flash_policy import arc_flash_blocked_result, is_arc_flash
+from engine.arc_flash_policy import (
+    arc_flash_blocked_result,
+    arc_flash_results_withheld,
+    arc_flash_study_blocked,
+)
 
 # ─── System prompt (C1/C2: server-owned, always injected) ─────────────────────
 
@@ -1750,8 +1754,9 @@ async def _request_study(
     )
 
     study_type = study_type.strip().lower()
-    # Review item 2: the simplified arc flash model is quarantined — no approval request is created.
-    if is_arc_flash(study_type):
+    # Review item 2: the simplified arc flash model is quarantined — no approval request is created
+    # (owner round 4: only the open IEEE 1584-2018 reference path may be requested).
+    if arc_flash_study_blocked(study_type):
         return arc_flash_blocked_result()
     if study_type not in _canonical_study_types():
         return {
@@ -1812,8 +1817,9 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
             "message": "No tenant identity is bound to this conversation; study results cannot be read.",
         }
     # Review item 2: persisted simplified arc flash results are never served — not on request,
-    # not as the "latest result" either.
-    if is_arc_flash(study_type):
+    # not as the "latest result" either (owner round 4: a reference result is served only while
+    # the reference path is open).
+    if arc_flash_study_blocked(study_type):
         return arc_flash_blocked_result()
     # The project id is caller-supplied (request body or prompt): the same ownership rule as
     # the project endpoints applies — the project must exist, belong to the caller's tenant and
@@ -1828,7 +1834,6 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
     stmt = (
         select(StudyResult)
         .where(StudyResult.project_id == project_id, StudyResult.status == "completed")
-        .where(StudyResult.study_type != "arc_flash")
         .order_by(desc(StudyResult.created_at))
         .limit(5)
     )
@@ -1852,7 +1857,11 @@ async def _get_study_results(context: Any, study_type: str) -> Dict[str, Any]:
             rows = (await db.execute(stmt)).scalars().all()
     except Exception as exc:  # noqa: BLE001 — unreadable store is reported, never faked
         return {"status": "ERROR", "code": "RESULTS_STORE_UNAVAILABLE", "message": str(exc)[:200]}
-    rows = [row for row in rows if not is_arc_flash(getattr(row, "study_type", None))]
+    rows = [
+        row
+        for row in rows
+        if not arc_flash_results_withheld(getattr(row, "study_type", None), getattr(row, "results", None))
+    ]
     if not rows:
         return {
             "status": "NOT_FOUND",

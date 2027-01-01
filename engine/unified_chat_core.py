@@ -31,7 +31,7 @@ from engine.arabic_text import contains_phrase, is_negated_utterance, normalize_
 from engine.arc_flash_policy import (
     ARC_FLASH_SIMPLIFIED_BLOCKED,
     ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
-    is_arc_flash,
+    arc_flash_study_blocked,
 )
 
 logger = logging.getLogger("engine.unified_chat_core")
@@ -233,7 +233,7 @@ async def dispatch_chat_to_orchestrator(
 
     # Review item 2: the simplified arc flash model is quarantined — the deterministic chat route
     # reports the block and never reaches the orchestrator (which rejects it as well).
-    if is_arc_flash(study_type):
+    if arc_flash_study_blocked(study_type):
         return {
             "orchestrated": False,
             "code": ARC_FLASH_SIMPLIFIED_BLOCKED,
