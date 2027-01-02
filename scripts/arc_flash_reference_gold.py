@@ -29,7 +29,10 @@ from typing import Any, Dict
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from engine.benchmarks.ieee_cases import IEEE_1584_ANNEX_D_CASES, IEEE_1584_REGRESSION_CASES  # noqa: E402
+from engine.benchmarks.ieee_cases import (  # noqa: E402
+    IEEE_1584_ANNEX_D_CASES,
+    IEEE_1584_REGRESSION_CASES,
+)
 from fault_analysis.arc_flash_ieee1584 import REFERENCE_COMMIT, ArcFlashInputError  # noqa: E402
 from fault_analysis.arc_flash_reference import calculate_reference_arc_flash  # noqa: E402
 

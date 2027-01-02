@@ -211,8 +211,9 @@ def test_successful_openai_stream(client, monkeypatch):
     assert resp.status_code == 200
     text = resp.text
     assert "event: token" in text
-    assert '"delta": "Hello"' in text
-    assert '"delta": " world"' in text
+    # the menu-path hold-back carries the trailing word of a delta until the next one (so a
+    # path split across deltas is caught whole): the two model deltas arrive as one token event
+    assert '"delta": "Hello world"' in text
     assert "event: done" in text
     assert '"provider": "openai"' in text
 
@@ -234,8 +235,9 @@ def test_successful_anthropic_stream(client, monkeypatch):
     )
     assert resp.status_code == 200
     text = resp.text
-    assert '"delta": "hola"' in text
-    assert '"delta": " mundo"' in text
+    # the menu-path hold-back carries the trailing word of a delta until the next one (so a
+    # path split across deltas is caught whole): the two model deltas arrive as one token event
+    assert '"delta": "hola mundo"' in text
     assert '"provider": "anthropic"' in text
 
 
@@ -276,8 +278,9 @@ def test_successful_gemini_stream(client, monkeypatch):
     )
     assert resp.status_code == 200
     text = resp.text
-    assert '"delta": "Marhaba"' in text
-    assert '"delta": " world"' in text
+    # the menu-path hold-back carries the trailing word of a delta until the next one (so a
+    # path split across deltas is caught whole): the two model deltas arrive as one token event
+    assert '"delta": "Marhaba world"' in text
     assert '"provider": "gemini"' in text
 
 

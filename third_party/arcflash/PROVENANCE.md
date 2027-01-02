@@ -44,3 +44,10 @@ the front of `sys.path` by that module so that the copy recorded here is the one
 
 `pint` (already in `requirements.txt`). The reference creates its own unit registry in
 `arcflash/ieee_1584/units.py`.
+
+## Regulatory basis
+
+An arc flash hazard analysis is required by NFPA 70E-2018 §130.5 (arc flash hazard analysis).
+The incident energy and the arc flash boundary that this analysis needs are computed here with
+the incident-energy method of IEEE 1584-2018 through the vendored reference recorded above.
+The platform does not derive a PPE category from them.

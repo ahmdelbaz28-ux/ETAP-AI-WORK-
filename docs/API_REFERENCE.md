@@ -1179,6 +1179,8 @@ const ws = new WebSocket('ws://localhost:8000/ws/study/task-20260304-001');
 
 ### POST /api/v1/reports/generate
 
+> **Correction (2027-01-02):** this path does not exist in the application. Reports are exported with `POST /api/v1/export/{project_id}/pdf` (query `include_charts`, permission `export:create`). The text below is kept until the section is rewritten against the export endpoint.
+
 Generate an engineering report from analysis results.
 
 **Authentication:** Required

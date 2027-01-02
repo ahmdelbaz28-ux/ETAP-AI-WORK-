@@ -242,21 +242,42 @@ async def dispatch_chat_to_orchestrator(
         }
 
     orchestrator = ChiefEngineeringOrchestrator()
+    # execute_study declares tenant_id / user_id / trace_id — a ``context`` keyword raised
+    # TypeError in production and cut the chat stream for every study requested from the chat
     result = await orchestrator.execute_study(
         study_type=study_type,
         system_data=system_data,
-        context={
-            "session_id": context.session_id,
-            "tenant_id": context.tenant_id,
-            "project_id": context.project_id,
-            "active_revision": context.active_revision,
-        },
+        tenant_id=context.tenant_id,
+        user_id=context.user_id,
+        trace_id=context.session_id,
+        # the session's role comes from the authenticated identity; the execution policy
+        # denies a study requested without it ("Missing trusted user role")
+        user_role=context.user_role or "",
     )
+    # The stream serialises this payload (SSE frames, the study cache): a pydantic
+    # CanonicalExecutionResult raised "not JSON serializable" in production and cut the
+    # stream after the study had run. Plain JSON data only, and a study that did not
+    # complete is reported as blocked with its reason, never as a completed step.
+    payload = _json_safe(result.model_dump(mode="json"))
+    if result.status not in ("completed", "idempotent_replay"):
+        reason = "; ".join(result.errors) if result.errors else f"{result.status.upper()}: the study did not complete."
+        return {
+            "orchestrated": False,
+            "reason": reason,
+            "active_revision": context.active_revision,
+            "result": payload,
+        }
     return {
         "orchestrated": True,
         "active_revision": context.active_revision,
-        "result": result,
+        "result": payload,
     }
+
+
+def _json_safe(value: Any) -> Any:
+    """Plain JSON data: values a JSON encoder does not know (numpy scalars, paths, enums)
+    become strings instead of raising."""
+    return json.loads(json.dumps(value, default=str))
 
 
 @dataclass(frozen=True)
@@ -367,7 +388,7 @@ _EXPLANATION_CUE_RE = re.compile(
     r"(?<![\w])(?:what(?:'s| is| are)?|whats|explain(?:s|ing)?|define|describe|tell me about|meaning of|"
     r"how does|how do|how to|why|difference between|introduce|overview of)"
     r"|(?:اشرح|شرح|ما هو|ما هي|ماهو|ماهي|ما معني|ماذا يعني|يعني ايه|ايه يعني|عرف|عرف لي|وضح|اوضح|"
-    r"كيف يعمل|كيف تعمل|معلومات عن|نبذه عن|introduce me to)",
+    r"كيف|معلومات عن|نبذه عن|introduce me to)",
     re.IGNORECASE,
 )
 _EXECUTION_VERB_RE = re.compile(

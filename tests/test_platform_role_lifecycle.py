@@ -441,10 +441,11 @@ def test_non_admins_cannot_create_invitations(user_client, auth_headers):
 # ── the default roles are seeded by a migration ──────────────────────────────
 
 
-def test_the_seed_is_the_head_of_the_chain():
+def test_the_seed_is_in_the_chain_right_before_the_head():
     from api.database_migrations import get_head_revision
 
-    assert get_head_revision() == "030_seed_platform_roles"
+    # 031_add_revoked_at_to_invitations (2027-01-02) follows the seed and is the head
+    assert get_head_revision() == "031_add_revoked_at_to_invitations"
 
 
 def _seed_module():

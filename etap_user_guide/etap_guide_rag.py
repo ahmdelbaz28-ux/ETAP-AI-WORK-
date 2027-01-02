@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -66,6 +67,201 @@ def _terms(text: str) -> list[str]:
         for t in _TERM_RE.findall(text.lower())
         if len(t) >= _MIN_TERM_LEN and t not in _STOP_WORDS
     ]
+
+
+# ── Arabic questions over an English corpus ───────────────────────────────────
+#: Arabic engineering term → English corpus term. The guide corpus is English (ETAP 21.0.1 EN);
+#: an Arabic question is searched with these English terms added (owner round 4, guide brain).
+AR_EN_GLOSSARY: tuple[tuple[str, str], ...] = (
+    ("تيار القصر", "short circuit"),
+    ("القصر", "short circuit"),
+    ("القوس الكهربائي", "arc flash"),
+    ("ومضة القوس", "arc flash"),
+    ("وميض القوس", "arc flash"),
+    ("الوميض", "arc flash"),
+    ("تدفق الحمل", "load flow"),
+    ("سريان الحمل", "load flow"),
+    ("تدفق القدرة", "load flow"),
+    ("الحماية", "protection"),
+    ("المرحل", "relay"),
+    ("مرحل", "relay"),
+    ("المرحلات", "relay"),
+    ("تنسيق الحماية", "protection coordination"),
+    ("تنسيق", "coordination"),
+    ("التأريض", "grounding"),
+    ("شبكة التأريض", "ground grid"),
+    ("المحول", "transformer"),
+    ("محول", "transformer"),
+    ("الجهد", "voltage"),
+    ("هبوط الجهد", "voltage drop"),
+    ("التيار", "current"),
+    ("القدرة", "power"),
+    ("التوافقيات", "harmonics"),
+    ("التشوهات التوافقية", "harmonics"),
+    ("المحرك", "motor"),
+    ("محرك", "motor"),
+    ("بدء المحرك", "motor starting"),
+    ("إقلاع المحرك", "motor starting"),
+    ("الكابل", "cable"),
+    ("كابل", "cable"),
+    ("حجم الكابل", "cable sizing"),
+    ("اختيار الكابل", "cable sizing"),
+    ("الشبكة", "network"),
+    ("المحطة", "substation"),
+    ("القاطع", "circuit breaker"),
+    ("قاطع الدائرة", "circuit breaker"),
+    ("الاستقرار", "stability"),
+    ("الاستقرار العابر", "transient stability"),
+    ("البطارية", "battery"),
+    ("تخزين الطاقة", "energy storage"),
+    ("الطاقة المتجددة", "renewable"),
+    ("الطاقة الشمسية", "solar"),
+    ("محاكاة", "simulation"),
+    ("دراسة", "study"),
+    ("التقرير", "report"),
+    ("المخطط أحادي الخط", "one-line diagram"),
+    ("مخطط أحادي الخط", "one-line diagram"),
+    ("مكتبة العناصر", "library"),
+    ("تدفق القدرة الأمثل", "optimal power flow"),
+    ("التحكم", "control"),
+    ("التحميل", "load"),
+    ("الحمل", "load"),
+    ("الأحمال", "loads"),
+    ("الطاقة", "energy"),
+    ("القاطع", "breaker"),
+    ("قاطع", "breaker"),
+    ("الخط", "line"),
+    ("الناقل", "bus"),
+    ("المولد", "generator"),
+    ("المولدات", "generators"),
+    ("خط النقل", "transmission line"),
+    ("خطوط النقل", "transmission lines"),
+    ("التوزيع", "distribution"),
+    ("جودة الطاقة", "power quality"),
+    ("المراقبة", "monitoring"),
+    ("الإنذارات", "alarms"),
+    ("الأعطال", "faults"),
+    ("تحليل الأعطال", "fault analysis"),
+    ("العزل", "insulation"),
+    ("الحرارة", "temperature"),
+    ("الدائرة", "circuit"),
+    ("الدوائر", "circuits"),
+    ("المقاومة", "resistance"),
+    ("المفاعلة", "reactance"),
+    ("الممانعة", "impedance"),
+    ("الفقد", "loss"),
+    ("الكفاءة", "efficiency"),
+    ("العابر", "transient"),
+    ("التردد", "frequency"),
+    ("معامل القدرة", "power factor"),
+)
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+_AR_DIACRITICS = re.compile(r"[\u064B-\u0652\u0670\u0640]")
+_AR_LETTER_MAP = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي"})
+
+
+def normalize_arabic(text: str) -> str:
+    """One spelling per word: no diacritics or tatweel, unified alef / ya / ta marbuta."""
+    return _AR_DIACRITICS.sub("", text or "").translate(_AR_LETTER_MAP)
+
+
+def has_arabic(text: str) -> bool:
+    return bool(_ARABIC_RE.search(text or ""))
+
+
+def bridge_query(question: str) -> str:
+    """The question with the English corpus terms of every Arabic glossary term it contains.
+
+    The guide corpus is English, so an Arabic question finds nothing on its own words; the
+    English terms are added (never substituted) so both halves of the search see them.
+    """
+    if not has_arabic(question):
+        return question
+    normalized = normalize_arabic(question)
+    extra = [en for ar, en in AR_EN_GLOSSARY if normalize_arabic(ar) in normalized]
+    return (question + " " + " ".join(dict.fromkeys(extra))).strip()
+
+
+# ── hybrid retrieval (owner round 4: BM25 + multilingual embeddings) ──────────
+#: Multilingual embedder for the dense half of the hybrid search. Unset → lexical search only.
+#: ``intfloat/multilingual-e5-small`` or ``BAAI/bge-m3`` are multilingual (an Arabic question
+#: matches the English corpus); the previous ``all-MiniLM-L6-v2`` is English-only and was never
+#: called.
+DENSE_EMBEDDER_ENV = "ETAP_GUIDE_EMBEDDER"
+_RRF_K = 60
+_CANDIDATES = 50
+
+
+class DenseIndex:
+    """Chunk embeddings of one multilingual model, cached next to the corpus."""
+
+    def __init__(self, model_name: str, cache_dir: Path, embedder=None):
+        self.model_name = model_name
+        self.cache_dir = cache_dir
+        self._embedder = embedder
+        self._model = None
+
+    @property
+    def slug(self) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", self.model_name.lower()).strip("-")
+
+    def _load_model(self):
+        if self._embedder is None:
+            if not SENTENCE_TRANSFORMERS_AVAILABLE:
+                raise RuntimeError("sentence-transformers is not installed")
+            self._embedder = SentenceTransformer(self.model_name)
+        return self._embedder
+
+    def _cache_files(self) -> tuple[Path, Path]:
+        return self.cache_dir / f"embeddings-{self.slug}.npy", self.cache_dir / f"embeddings-{self.slug}.json"
+
+    def _prefix(self, text: str, kind: str) -> str:
+        # E5 models expect "query: " / "passage: "; bge-m3 and most others take plain text.
+        return f"{kind}: {text}" if "e5" in self.slug else text
+
+    def build(self, chunks: list[str]) -> DenseIndex:
+        """Load the cached embeddings of exactly these chunks, or encode and cache them."""
+        import numpy as np
+
+        emb_file, meta_file = self._cache_files()
+        if emb_file.is_file() and meta_file.is_file():
+            with open(meta_file, encoding="utf-8") as f:
+                meta = json.load(f)
+            if meta.get("model") == self.model_name and meta.get("chunks") == len(chunks):
+                vectors = np.load(emb_file)
+                if vectors.shape[0] == len(chunks):
+                    self.vectors = vectors
+                    return self
+        embedder = self._load_model()
+        vectors = embedder.encode(
+            [self._prefix(c, "passage") for c in chunks],
+            batch_size=32,
+            show_progress_bar=False,
+            normalize_embeddings=True,
+        )
+        self.vectors = np.asarray(vectors, dtype="float32")
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            np.save(emb_file, self.vectors)
+            with open(meta_file, "w", encoding="utf-8") as f:
+                json.dump({"model": self.model_name, "chunks": len(chunks), "dim": int(self.vectors.shape[1])}, f)
+        except OSError as exc:
+            logger.warning("ETAP Guide embeddings not cached: %s", exc)
+        return self
+
+    def encode_query(self, query: str):
+        import numpy as np
+
+        return np.asarray(
+            self._load_model().encode([self._prefix(query, "query")], normalize_embeddings=True),
+            dtype="float32",
+        )[0]
+
+    def scores(self, query: str) -> list[float]:
+        """Cosine similarity of the query with every chunk (unit-length vectors)."""
+        if not hasattr(self, "vectors"):
+            return []
+        return (self.vectors @ self.encode_query(query)).tolist()
 
 
 class ETAPGuideRAG:
@@ -115,7 +311,7 @@ class ETAPGuideRAG:
     ╚════════════════════════════════════════════════════════════════════════════╝
     """
 
-    def __init__(self, guide_path: str | Path | None = None):
+    def __init__(self, guide_path: str | Path | None = None, embedder_name: str | None = None):
         """
         Initialize the ETAP Guide RAG engine.
 
@@ -141,6 +337,15 @@ class ETAPGuideRAG:
         self._df: Counter[str] = Counter()
         self._doc_len: list[int] = []
         self._avg_len = 0.0
+        # Owner round 4 (guide brain): the dense half of the hybrid search. None unless a
+        # multilingual embedder is configured (ETAP_GUIDE_EMBEDDER) or injected (tests).
+        self.embedder_name = (
+            embedder_name if embedder_name is not None else os.environ.get(DENSE_EMBEDDER_ENV, "").strip()
+        )
+        if self.embedder_name.lower() in ("none", "off", "bm25"):
+            self.embedder_name = ""
+        self.dense: DenseIndex | None = None
+        self._dense_failed = False
 
         # Load the guide
         self._load_guide()
@@ -283,8 +488,43 @@ class ETAPGuideRAG:
                 if phrase in " ".join(_terms(self.chunks[idx])):
                     scores[idx] *= 1.5
 
-        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:top_k]
-        return [self._hit(idx, score) for idx, score in ranked]
+        lexical = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+        if not self.embedder_name:
+            return [self._hit(idx, score, lexical_score=score) for idx, score in lexical[:top_k]]
+
+        # Hybrid: reciprocal-rank fusion of the lexical ranking with the dense (multilingual
+        # embeddings) ranking. The dense index is built once; when the model cannot be loaded
+        # the search stays lexical and says so.
+        dense = self._dense_index()
+        if dense is None:
+            return [self._hit(idx, score, lexical_score=score) for idx, score in lexical[:top_k]]
+        dense_ranked = sorted(enumerate(dense.scores(bridge_query(query))), key=lambda kv: (-kv[1], kv[0]))
+        fused: dict[int, float] = defaultdict(float)
+        for ranking in (lexical[:_CANDIDATES], dense_ranked[:_CANDIDATES]):
+            for rank, (idx, _score) in enumerate(ranking):
+                fused[idx] += 1.0 / (_RRF_K + rank + 1)
+        ranked = sorted(fused.items(), key=lambda kv: (-kv[1], kv[0]))[:top_k]
+        return [self._hit(idx, score, lexical_score=dict(lexical).get(idx, 0.0)) for idx, score in ranked]
+
+    def _dense_index(self) -> DenseIndex | None:
+        """The built dense index, or None when no embedder is configured or it cannot be loaded."""
+        if not self.embedder_name or self._dense_failed:
+            return None
+        if self.dense is not None and hasattr(self.dense, "vectors"):
+            return self.dense
+        try:
+            self.dense = DenseIndex(self.embedder_name, self.index_dir).build(self.chunks)
+            logger.info("ETAP Guide hybrid retrieval ready (%s)", self.embedder_name)
+            return self.dense
+        except Exception as exc:  # noqa: BLE001 — the lexical search stays the fallback
+            logger.warning("ETAP Guide dense retrieval unavailable (%s): %s", self.embedder_name, exc.__class__.__name__)
+            self._dense_failed = True
+            return None
+
+    @property
+    def retrieval_mode(self) -> str:
+        """``hybrid`` when the dense index is in use, ``bm25`` for the lexical search alone."""
+        return "hybrid" if (self.dense is not None and hasattr(self.dense, "vectors")) else "bm25"
 
     def _ensure_index(self) -> None:
         """Build the lexical inverted index once (term → {chunk_index: term_frequency})."""
@@ -302,13 +542,15 @@ class ETAPGuideRAG:
         self._postings, self._df, self._doc_len = postings, df, doc_len
         self._avg_len = (sum(doc_len) / len(doc_len)) if doc_len else 0.0
 
-    def _hit(self, idx: int, score: float) -> dict:
+    def _hit(self, idx: int, score: float, lexical_score: float | None = None) -> dict:
         """A search hit: legacy keys (chunk/score/metadata) plus the citation keys the
-        expert agent and chat retrieval read (``chapter``/``page``/``content``)."""
+        expert agent and chat retrieval read (``chapter``/``page``/``content``). ``content`` is
+        the whole chunk (about 1,600 characters of the guide); the caller fits it into its
+        context budget — nothing is cut here."""
         meta = self.chunk_metadata[idx]
         return {
             "chunk": self.chunks[idx],
-            "score": round(float(score), 4),
+            "score": round(float(score), 6),
             "metadata": meta,
             "content": self.chunks[idx],
             "chapter": meta.get("chapter") or meta.get("document") or "ETAP User Guide",
@@ -316,6 +558,8 @@ class ETAPGuideRAG:
             "page_end": meta.get("page_end"),
             "page_label": meta.get("page_label"),
             "section": meta.get("section"),
+            "lexical_score": None if lexical_score is None else round(float(lexical_score), 4),
+            "retrieval_mode": self.retrieval_mode,
         }
 
     def lookup_chapter_reference(self, query: str, top_k: int = 5) -> list[dict]:
