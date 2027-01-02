@@ -275,12 +275,12 @@ jobs:
             tests/test_chat_trust_units.py \
             tests/test_chat_trust_review3.py \
             tests/test_chat_trust_user_phrasing.py \
-            tests/test_chat_study_dispatch.py \
-            tests/test_voice_sanitizer_arabic.py \
             tests/test_state_leak_regressions.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \
             tests/test_chat_retrieval_h6.py \
+            tests/test_chat_study_dispatch.py \
+            tests/test_voice_sanitizer_arabic.py \
             tests/test_model_capability_layer.py \
             tests/test_model_routing_c6.py \
             tests/test_ai_layer_h1_h2_h4.py \
