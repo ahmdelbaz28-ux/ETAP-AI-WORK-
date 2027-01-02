@@ -745,9 +745,48 @@ def calculate_ieee_1584_incident_energy_benchmark(
     arc_duration_sec: float,
     working_distance_mm: float,
     arc_gap_mm: float = 152.4,
+    electrode_config: str | None = None,
+    enclosure_type: str | None = None,
+    enclosure_width_mm: float | None = None,
+    enclosure_height_mm: float | None = None,
+    enclosure_depth_mm: float | None = None,
 ) -> dict:
-    """Analytical benchmark calculation for IEEE 1584-2018 incident energy."""
+    """Analytical benchmark calculation for IEEE 1584-2018 incident energy.
+
+    Owner round 4: when the IEEE 1584-2018 reference path is open the values come from the
+    vendored reference through the strict binding layer (every input required, no default
+    gap, electrode configuration or enclosure). While it is closed the simplified model
+    below runs unchanged.
+    """
     from fault_analysis.arc_flash_engine import ArcFlashEngine, ElectrodeConfig
+    from fault_analysis.arc_flash_reference import (
+        calculate_reference_arc_flash,
+        reference_mode_enabled,
+    )
+
+    if reference_mode_enabled():
+        reference = calculate_reference_arc_flash(
+            {
+                "voltage_kv": voltage_kv,
+                "bolted_fault_current_ka": bolted_fault_current_ka,
+                "arc_duration_sec": arc_duration_sec,
+                "working_distance_mm": working_distance_mm,
+                "arc_gap_mm": arc_gap_mm,
+                "electrode_config": electrode_config,
+                "enclosure_type": enclosure_type,
+                "enclosure_width_mm": enclosure_width_mm,
+                "enclosure_height_mm": enclosure_height_mm,
+                "enclosure_depth_mm": enclosure_depth_mm,
+            }
+        )
+        return {
+            "incident_energy_cal_cm2": reference["incident_energy_cal_cm2"],
+            "arc_flash_boundary_mm": reference["arc_flash_boundary_mm"],
+            "arc_current_ka": reference["arc_current_ka"],
+            "reduced_arc_current_ka": reference["reduced_arc_current_ka"],
+            "governing_case": reference["governing_case"],
+            "method": reference["method"],
+        }
 
     engine = ArcFlashEngine()
     result = engine.calculate(

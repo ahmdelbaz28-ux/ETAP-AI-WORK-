@@ -11,6 +11,15 @@ Every consumer path asks this module (capability registry, canonical orchestrato
 ArcFlashAgent, DesignAgent cross-check, chat tools, study APIs, PDF/Excel export,
 PE stamp). The pure engine functions stay untouched so the regression anchors of
 the model keep running (``tests/test_arc_flash_*``, engine benchmarks).
+
+Owner round 4 (Arc Flash): the certified calculation now exists — the IEEE 1584-2018
+reference path (``fault_analysis/arc_flash_reference.py``: the vendored reference at
+``2a4bd82`` through the strict binding layer, incident energy method only, no PPE
+category). It is closed: it opens only when the flag ``arc_flash_ieee1584_reference``
+is strictly enabled AND a valid approval record of a protection engineer is present.
+While it is closed every function below behaves exactly as before. When it is open,
+:func:`arc_flash_results_withheld` lets a reference result through and still withholds
+every simplified payload.
 """
 
 from __future__ import annotations
@@ -76,10 +85,43 @@ def is_simplified_arc_flash_payload(data: Any) -> bool:
     return is_arc_flash(data.get("study_type"))
 
 
-def assert_arc_flash_allowed(study_type: Any) -> None:
-    """Fail closed when ``study_type`` is the arc flash study (nothing is executed)."""
-    if is_arc_flash(study_type):
+def is_arc_flash_reference_enabled() -> bool:
+    """True only when the reference path is strictly enabled and its approval record is valid."""
+    from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+    return reference_mode_enabled()
+
+
+def assert_arc_flash_allowed(study_type: Any, payload: Any = None) -> None:
+    """Fail closed when ``study_type`` is the arc flash study and the reference path is closed.
+
+    With the reference path open the study may run; a payload of the simplified model is
+    still refused when one is given.
+    """
+    if not is_arc_flash(study_type):
+        return
+    if not is_arc_flash_reference_enabled():
         raise ArcFlashSimplifiedBlocked(ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE)
+    if payload is not None and arc_flash_results_withheld(study_type, payload):
+        raise ArcFlashSimplifiedBlocked(
+            f"{ARC_FLASH_SIMPLIFIED_BLOCKED}: the payload is not a result of the IEEE 1584-2018 "
+            "reference path and is withheld."
+        )
+
+
+def arc_flash_results_withheld(study_type: Any = None, data: Any = None) -> bool:
+    """True when an arc flash result must not reach a user.
+
+    Anything that is not an arc flash study or payload is never withheld. An arc flash
+    payload is served only by the open reference path and only when it carries every
+    marker of a reference result; everything else — the simplified model, an unknown
+    shape, a reference result while the path is closed — is withheld.
+    """
+    from fault_analysis.arc_flash_reference import is_reference_arc_flash_result
+
+    if not is_arc_flash(study_type) and not is_simplified_arc_flash_payload(data):
+        return False
+    return not (is_arc_flash_reference_enabled() and is_reference_arc_flash_result(data))
 
 
 def arc_flash_blocked_result(**extra: Any) -> Dict[str, Any]:
@@ -103,16 +145,23 @@ def withheld_arc_flash_results() -> Dict[str, Any]:
     }
 
 
+def _study_field(study: Any, name: str) -> Any:
+    return study.get(name) if isinstance(study, dict) else getattr(study, name, None)
+
+
+def _study_results(study: Any) -> Any:
+    for name in ("results", "result", "results_snapshot", "data"):
+        value = _study_field(study, name)
+        if isinstance(value, dict):
+            return value
+    return None
+
+
 def without_arc_flash(studies: Iterable[Any]) -> List[Any]:
-    """Drop every arc flash study from a report / export payload (nothing else changes)."""
+    """Drop every arc flash study whose results are withheld (nothing else changes)."""
     kept: List[Any] = []
     for study in studies or []:
-        study_type = (
-            study.get("study_type")
-            if isinstance(study, dict)
-            else getattr(study, "study_type", None)
-        )
-        if is_arc_flash(study_type):
+        if arc_flash_results_withheld(_study_field(study, "study_type"), _study_results(study)):
             continue
         kept.append(study)
     return kept

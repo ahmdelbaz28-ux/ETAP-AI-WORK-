@@ -254,6 +254,7 @@ jobs:
             tests/test_staging_multi_tenant_isolation.py \
             tests/test_staging_database_resolution.py \
             tests/test_hf_staging_deploy_guard.py \
+            tests/test_hf_image_includes_arcflash_vendor.py \
             tests/test_abac_ui_routes_classified.py \
             tests/test_pilot_grants_abac.py \
             tests/test_equipment_tenant_isolation.py \
@@ -289,6 +290,7 @@ jobs:
             tests/test_chat_general_values.py \
             tests/test_state_leak_regressions.py \
             tests/test_arc_flash_reference_provenance.py \
+            tests/test_arc_flash_reference_path.py \
             tests/test_arc_flash_ieee1584_binding.py \
             tests/scenarios/test_generative_design_scenario.py \
             tests/test_arc_flash_simplified_block.py \

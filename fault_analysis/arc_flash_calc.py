@@ -38,19 +38,41 @@ def calculate_arc_flash(
     bolted_fault_current_ka: float,
     arc_duration_sec: float,
     working_distance_mm: float,
-    enclosure_type: str = "box",
-    electrode_config: str = "VCB",
+    enclosure_type: str | None = None,
+    electrode_config: str | None = None,
     arc_gap_mm: float | None = None,
 ) -> dict:
     """
     IEEE 1584-2018 Arc Flash calculation (convenience wrapper).
 
-    Delegates to :class:`ArcFlashEngine` for the actual computation
-    so that coefficient tables live in exactly one place.
+    Owner round 4: when the IEEE 1584-2018 reference path is open
+    (``fault_analysis/arc_flash_reference.py``) the calculation is the vendored reference
+    through the strict binding layer — every input is required, nothing is defaulted or
+    converted on a guess, and the result carries no PPE category. While the path is closed
+    the call goes to :class:`ArcFlashEngine` exactly as before (coefficients live in one
+    place).
 
-    Returns a plain dict (backward-compatible with existing callers).
+    Returns a plain dict.
     """
-    # Normalize string parameters to Enum values for ArcFlashEngine
+    from fault_analysis.arc_flash_reference import (
+        calculate_reference_arc_flash,
+        reference_mode_enabled,
+    )
+
+    if reference_mode_enabled():
+        return calculate_reference_arc_flash(
+            {
+                "voltage_kv": voltage_kv,
+                "bolted_fault_current_ka": bolted_fault_current_ka,
+                "arc_duration_sec": arc_duration_sec,
+                "working_distance_mm": working_distance_mm,
+                "electrode_config": electrode_config,
+                "enclosure_type": enclosure_type,
+                "arc_gap_mm": arc_gap_mm,
+            }
+        )
+
+    # Normalize string parameters to Enum values for ArcFlashEngine (legacy behaviour)
     enc_map = {"box": EnclosureType.BOX, "open": EnclosureType.OPEN}
     elec_map = {
         "VCB": ElectrodeConfig.VCB,
@@ -60,8 +82,8 @@ def calculate_arc_flash(
         "HOA": ElectrodeConfig.HOA,
     }
 
-    enc = enc_map.get(enclosure_type.lower(), EnclosureType.BOX)
-    elec = elec_map.get(electrode_config.upper(), ElectrodeConfig.VCB)
+    enc = enc_map.get(str(enclosure_type or "box").lower(), EnclosureType.BOX)
+    elec = elec_map.get(str(electrode_config or "VCB").upper(), ElectrodeConfig.VCB)
     gap = arc_gap_mm if arc_gap_mm is not None else (25.0 if voltage_kv <= 1.0 else 152.4)
 
     engine = _get_engine()
