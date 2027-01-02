@@ -41,7 +41,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Tabs } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
 import { API_BASE_URL } from "../lib/api-config";
-import { authHeaders } from "../lib/admin-fetch";
+import { authHeaders, withCsrfToken } from "../lib/admin-fetch";
 
 // ---------------------------------------------------------------------------
 // Types — mirror api/rbac.py Pydantic schemas
@@ -112,9 +112,11 @@ async function rbacFetch<T>(path: string, init?: RequestInit): Promise<T> {
       mergedHeaders[key] = value;
     }
   }
+  // a state-changing call carries the CSRF token; without it the API answers 403
+  const headers = await withCsrfToken(authHeaders(mergedHeaders), init?.method);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: authHeaders(mergedHeaders),
+    headers,
   });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;

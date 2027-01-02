@@ -14,7 +14,7 @@
  * Ref: TASK-1
  */
 
-import { type Page, expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -407,5 +407,64 @@ test.describe("RBAC Admin Page", () => {
     await expect(page.getByText("Current roles for")).toBeVisible();
     const currentRoleCard = page.locator("div").filter({ hasText: "Current roles for" }).first();
     await expect(currentRoleCard.getByText("viewer").first()).toBeVisible();
+  });
+  test("creating an invitation sends the CSRF token and shows the link (launch phase 1, item 4)", async ({
+    page,
+  }) => {
+    // The API refuses a state-changing request without a valid CSRF header (403), exactly as
+    // api/csrf.py does in production; the page must therefore send one.
+    let seenCsrf: string | undefined;
+    await page.route(/\/api\/v1\/csrf\/token(\?.*)?$/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ csrf_token: "csrf-from-server" }),
+      }),
+    );
+    await page.route(/\/api\/v1\/auth\/invites(\?.*)?$/, async (route) => {
+      const method = route.request().method();
+      if (method === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([]),
+        });
+        return;
+      }
+      seenCsrf = route.request().headers()["x-csrf-token"];
+      if (seenCsrf !== "csrf-from-server") {
+        await route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: "CSRF token missing or invalid (invalid). Include a valid X-CSRF-Token header.",
+          }),
+        });
+        return;
+      }
+      const body = route.request().postDataJSON() as { email: string; role: string };
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "inv-1",
+          email: body.email,
+          role: body.role,
+          token: "invite-token-123",
+          invite_url: `https://etap.test/register#invite_token=invite-token-123&email=${encodeURIComponent(body.email)}`,
+          expires_at: "2027-01-09T00:00:00Z",
+        }),
+      });
+    });
+
+    await page.goto("/admin/rbac", { waitUntil: "networkidle", timeout: 30000 });
+    await dismissOnboardingIfPresent(page);
+    await page.getByTestId("tab-invites").click();
+    await page.getByTestId("invite-email").fill("engineer@utility.org");
+    await page.getByTestId("invite-role").selectOption("engineer");
+    await page.getByTestId("invite-create").click();
+
+    await expect(page.getByTestId("invite-link")).toContainText("invite_token=invite-token-123");
+    expect(seenCsrf).toBe("csrf-from-server");
   });
 });
