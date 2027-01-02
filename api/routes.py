@@ -71,6 +71,7 @@ from api.mfa import router as mfa_router  # Fix 15: MFA TOTP/WebAuthn endpoints
 from api.notification_config import router as notification_config_router
 from api.notifications import notification_websocket_endpoint
 from api.notifications import router as notifications_router
+from api.network_import import router as network_import_router
 from api.pilot_entitlements import router as pilot_entitlements_router
 from api.projects import router as projects_router
 from api.providers import router as providers_router
@@ -862,6 +863,7 @@ app.include_router(validation_router)
 app.include_router(ai_ml_router)
 app.include_router(auth_router)
 app.include_router(projects_router)
+app.include_router(network_import_router)  # /api/v1/projects/{id}/network/* — network import (preview, approved save)
 app.include_router(context_engine_router)
 app.include_router(data_import_router)
 app.include_router(assets_router)
