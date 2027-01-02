@@ -534,6 +534,7 @@ def _assemble(
                 "bus_type": b["bus_type"],
                 "voltage_magnitude": b["voltage_magnitude"],
                 "load_mw": round(b["load_power_real"] * base_mva, 3),
+                "load_mvar": round(b["load_power_imag"] * base_mva, 3),
                 "generation_mw": round(b["generation_power_real"] * base_mva, 3),
             }
             for b in engine_buses

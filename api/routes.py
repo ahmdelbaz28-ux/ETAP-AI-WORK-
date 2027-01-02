@@ -68,10 +68,10 @@ from api.gis_edits import router as gis_edits_router
 from api.health import router as health_router
 from api.magic_links import router as magic_links_router
 from api.mfa import router as mfa_router  # Fix 15: MFA TOTP/WebAuthn endpoints
+from api.network_import import router as network_import_router
 from api.notification_config import router as notification_config_router
 from api.notifications import notification_websocket_endpoint
 from api.notifications import router as notifications_router
-from api.network_import import router as network_import_router
 from api.pilot_entitlements import router as pilot_entitlements_router
 from api.projects import router as projects_router
 from api.providers import router as providers_router
