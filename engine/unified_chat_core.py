@@ -235,6 +235,13 @@ async def dispatch_chat_to_orchestrator(
             "active_revision": context.active_revision,
         }
 
+    if system_data is None:
+        return {
+            "orchestrated": False,
+            "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
+            "active_revision": context.active_revision,
+        }
+
     arc_flash_params: Optional[dict[str, Any]] = None
     if is_arc_flash(study_type):
         arc_flash_params = _arc_flash_params(prompt, system_data)
@@ -249,13 +256,6 @@ async def dispatch_chat_to_orchestrator(
                 "missing_fields": missing,
                 "active_revision": context.active_revision,
             }
-
-    if system_data is None and arc_flash_params is None:
-        return {
-            "orchestrated": False,
-            "reason": "INSUFFICIENT_DATA: study_type and explicit system_data required (zero-guessing).",
-            "active_revision": context.active_revision,
-        }
 
     orchestrator = ChiefEngineeringOrchestrator()
     # execute_study declares tenant_id / user_id / trace_id — a ``context`` keyword raised
@@ -808,6 +808,20 @@ def format_generative_design_response(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _missing_network(system_data: Optional[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """The network fields a study needs that the project data does not carry, with their questions."""
+    if not isinstance(system_data, dict) or not system_data:
+        return ["system_data"], [
+            "What is the network topology (buses, nominal kV, and branches/transformers) for this project?",
+            "Please select an active project with configured system_config or provide explicit system_data.",
+        ]
+    if not system_data.get("buses"):
+        return ["system_data.buses"], [
+            "The project system_data has no buses defined. Which buses and nominal voltages (kV) should be modeled?"
+        ]
+    return [], []
+
+
 def validate_study_inputs_zero_guessing(
     study_type: str,
     system_data: Optional[dict[str, Any]],
@@ -838,13 +852,17 @@ def validate_study_inputs_zero_guessing(
         )
 
     if study_type == "arc_flash":
-        missing = arc_flash_missing_inputs(_arc_flash_params(prompt, system_data))
+        # The study runs on a project network like every other study (guard A07), and each
+        # input of the IEEE 1584 model is given explicitly — nothing is read from free text.
+        network_missing, network_questions = _missing_network(system_data)
+        missing = network_missing + arc_flash_missing_inputs(_arc_flash_params(prompt, system_data))
         if not missing:
             return None
+        questions = network_questions + [_ARC_FLASH_QUESTIONS.get(name, name) for name in missing[len(network_missing) :]]
         return DisambiguationRequest(
             study_type=study_type,
             missing_fields=missing,
-            questions=[_ARC_FLASH_QUESTIONS.get(name, name) for name in missing[:8]],
+            questions=questions[:8],
             message=(
                 f"INCOMPLETE (arc_flash): missing required inputs: {', '.join(missing)}. "
                 "Give each one explicitly as name: value — no value is assumed. / "
@@ -868,22 +886,7 @@ def validate_study_inputs_zero_guessing(
             ),
         )
 
-    missing = []
-    questions = []
-    if not isinstance(system_data, dict) or not system_data:
-        missing.append("system_data")
-        questions.append(
-            "What is the network topology (buses, nominal kV, and branches/transformers) for this project?"
-        )
-        questions.append(
-            "Please select an active project with configured system_config or provide explicit system_data."
-        )
-    elif not system_data.get("buses"):
-        missing.append("system_data.buses")
-        questions.append(
-            "The project system_data has no buses defined. Which buses and nominal voltages (kV) should be modeled?"
-        )
-
+    missing, questions = _missing_network(system_data)
     if not missing:
         return None
 

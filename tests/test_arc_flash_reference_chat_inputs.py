@@ -20,6 +20,13 @@ from tests.test_arc_flash_reference_consumers import _patch_pilot_store
 from tests.test_arc_flash_reference_path import D1, D2, FLAG_ENV, RECORD_ENV, _record
 
 CAL = 4.184  # J/cm² per cal/cm²
+# The study runs on a project network like every other study (guard A07: a missing network is
+# asked for, never assumed); the IEEE 1584 inputs are separate and explicit.
+NETWORK = {
+    "base_mva": 100.0,
+    "buses": [{"bus_id": 1, "name": "Bus-1", "base_kv": 4.16, "bus_type": "slack"}],
+    "lines": [],
+}
 
 
 @pytest.fixture
@@ -49,7 +56,7 @@ def test_annex_d1_from_the_chat_with_the_test_flag_and_record(reference_open, mo
             prompt=_pairs(D1),
             context=UniversalSessionContext(session_id="s", tenant_id="t-1", user_id="lead-1", user_role="lead_engineer"),
             study_type="arc_flash",
-            system_data=None,
+            system_data=NETWORK,
         )
     )
     assert out["orchestrated"] is True, out
@@ -75,7 +82,7 @@ def test_annex_d2_from_the_chat(reference_open, monkeypatch):
             prompt=_pairs(D2),
             context=UniversalSessionContext(session_id="s", tenant_id="t-1", user_id="lead-1", user_role="lead_engineer"),
             study_type="arc_flash",
-            system_data=None,
+            system_data=NETWORK,
         )
     )
     assert out["orchestrated"] is True, out
@@ -113,7 +120,7 @@ def test_a_missing_input_is_asked_for_by_name_from_the_chat(reference_open, monk
             prompt=_pairs(D1, skip="working_distance_mm"),
             context=UniversalSessionContext(session_id="s", tenant_id="t-1", user_id="lead-1", user_role="lead_engineer"),
             study_type="arc_flash",
-            system_data=None,
+            system_data=NETWORK,
         )
     )
     assert out["orchestrated"] is False
@@ -125,7 +132,7 @@ def test_a_missing_input_is_asked_for_by_name_from_the_chat(reference_open, monk
 def test_the_stream_disambiguation_lists_the_missing_inputs(reference_open):
     from engine.unified_chat_core import validate_study_inputs_zero_guessing
 
-    request = validate_study_inputs_zero_guessing("arc_flash", None, prompt="arc flash\nvoltage_kv: 4.16\nworking_distance_mm: 914")
+    request = validate_study_inputs_zero_guessing("arc_flash", NETWORK, prompt="arc flash\nvoltage_kv: 4.16\nworking_distance_mm: 914")
     assert request is not None
     assert request.missing_fields == [
         "bolted_fault_current_ka",
@@ -135,7 +142,34 @@ def test_the_stream_disambiguation_lists_the_missing_inputs(reference_open):
         "clearing_time_reduced_s",
     ]
     assert any("تيار القصر" in q for q in request.questions)
-    assert validate_study_inputs_zero_guessing("arc_flash", None, prompt=_pairs(D1)) is None
+    assert validate_study_inputs_zero_guessing("arc_flash", NETWORK, prompt=_pairs(D1)) is None
+
+
+def test_the_network_is_never_assumed(reference_open):
+    """Guard A07 holds for the reference path too: without a project network nothing runs."""
+    from engine.unified_chat_core import (
+        UniversalSessionContext,
+        dispatch_chat_to_orchestrator,
+        validate_study_inputs_zero_guessing,
+    )
+
+    without_network = validate_study_inputs_zero_guessing("arc_flash", None, prompt=_pairs(D1))
+    assert without_network is not None and without_network.missing_fields == ["system_data"]
+    without_buses = validate_study_inputs_zero_guessing("arc_flash", {"buses": []}, prompt=_pairs(D1))
+    assert without_buses is not None and without_buses.missing_fields == ["system_data.buses"]
+    both_missing = validate_study_inputs_zero_guessing("arc_flash", None, prompt="arc flash\nvoltage_kv: 4.16")
+    assert both_missing.missing_fields[0] == "system_data" and "arc_gap_mm" in both_missing.missing_fields
+
+    out = asyncio.run(
+        dispatch_chat_to_orchestrator(
+            prompt=_pairs(D1),
+            context=UniversalSessionContext(session_id="s", tenant_id="t-1", user_id="lead-1", user_role="lead_engineer"),
+            study_type="arc_flash",
+            system_data=None,
+        )
+    )
+    assert out["orchestrated"] is False and "INSUFFICIENT_DATA" in out["reason"]
+    assert "result" not in out
 
 
 def test_nothing_is_read_from_free_text():
