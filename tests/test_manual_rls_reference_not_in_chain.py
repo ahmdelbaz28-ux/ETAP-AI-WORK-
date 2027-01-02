@@ -22,8 +22,9 @@ VERSIONS = REPO / "migrations" / "versions"
 REFERENCE = REPO / "scripts" / "db" / "manual" / "rls_hardening_reference"
 
 
-def test_alembic_head_is_the_platform_role_seed():
-    assert get_head_revision() == "030_seed_platform_roles"
+def test_alembic_head_is_the_invitation_revocation_column():
+    # 031 (2027-01-02) adds invitations.revoked_at; 030 is the platform-role seed before it
+    assert get_head_revision() == "031_add_revoked_at_to_invitations"
 
 
 def test_no_migration_in_chain_forces_rls_or_quarantines_tenants():

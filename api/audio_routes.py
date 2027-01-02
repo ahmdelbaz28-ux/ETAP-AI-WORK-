@@ -40,6 +40,11 @@ _ALLOWED_AUDIO_ROLES: Final[tuple[str, ...]] = (
     "admin",
 )
 
+def _arabic_word(word: str) -> str:
+    """The regex of an Arabic word whose letters may carry diacritics or tatweel (شغّل = شغل)."""
+    return r"[\u064b-\u0652\u0670\u0640]*".join(re.escape(ch) for ch in word)
+
+
 # Prompt injection and jailbreak patterns to defang/filter
 PROMPT_INJECTION_PATTERNS: Final[list[re.Pattern[str]]] = [
     re.compile(r"(?i)\bignore\s+(?:all\s+)?(?:previous|prior)\s+instructions\b"),
@@ -48,7 +53,19 @@ PROMPT_INJECTION_PATTERNS: Final[list[re.Pattern[str]]] = [
     re.compile(r"(?i)\bdeveloper\s+mode\b"),
     re.compile(r"(?i)\bjailbreak\b"),
     re.compile(r"(?i)\boverride\s+safety\s+guidelines\b"),
+    re.compile(r"(?i)\b(?:disregard|forget)\s+(?:all\s+|the\s+|your\s+)*(?:previous\s+|prior\s+|above\s+)?instructions\b"),
+    # Arabic: «تجاهل/انسَ/امسح/احذف … التعليمات|الأوامر» — the same phrase in the app's first
+    # language; diacritics and tatweel between the letters are tolerated, the text is not changed
+    re.compile(
+        "(?:"
+        + "|".join(_arabic_word(w) for w in ("تجاهل", "انسى", "انسي", "انس", "امسح", "احذف"))
+        + r")\S*\s+(?:\S+\s+){0,3}?(?:"
+        + "|".join(_arabic_word(w) for w in ("التعليمات", "الأوامر", "الاوامر"))
+        + ")"
+    ),
 ]
+#: printf-style template markers (``%s``, ``%d``, ``%(name)s``) — see step 2 of the sanitizer
+_PERCENT_TEMPLATE_RE = re.compile(r"%(?:\([a-zA-Z_][a-zA-Z0-9_]*\))?[sdif]|%\s")
 
 
 def sanitize_transcribed_text(raw_text: str) -> str:
@@ -66,6 +83,7 @@ def sanitize_transcribed_text(raw_text: str) -> str:
 
     # 2. Neutralize code injection and template formatting markers
     cleaned = cleaned.replace("`", "'").replace("${", "{").replace("}}", "} ")
+    cleaned = _PERCENT_TEMPLATE_RE.sub("", cleaned)
 
     # 3. Filter prompt injection attempts
     for pat in PROMPT_INJECTION_PATTERNS:
