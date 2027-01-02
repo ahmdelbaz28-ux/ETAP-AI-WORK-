@@ -129,7 +129,11 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
   }
 
   const height = compact ? 180 : 220;
-  const arcHazard = arcFlash ? getPpeHazardSeverity(arcFlash.incident_energy_cal_cm2) : null;
+  // Owner round 4: a result of the IEEE 1584-2018 reference path is shown by the incident
+  // energy method — no tabular PPE category is derived from the energy.
+  const arcIsReference = Boolean(arcFlash?.calculation_engine?.startsWith("arcflash@"));
+  const arcHazard =
+    arcFlash && !arcIsReference ? getPpeHazardSeverity(arcFlash.incident_energy_cal_cm2) : null;
 
   return (
     <div className="space-y-6" data-testid="result-viewer-charts">
@@ -340,18 +344,29 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
         )}
       </div>
 
-      {arcFlash && arcHazard && (
+      {arcFlash && (arcHazard || arcIsReference) && (
         <div
           className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3"
           data-testid="arc-flash-visual-card"
+          data-arc-flash-method={arcIsReference ? "reference" : "legacy"}
         >
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4" />
-              <span>{t("chat.chartArcTitle", "Arc Flash Distance & PPE Envelope")}</span>
+              <span>
+                {arcIsReference
+                  ? t("chat.chartArcTitleReference", "Arc Flash — Incident Energy Method (IEEE 1584-2018)")
+                  : t("chat.chartArcTitle", "Arc Flash Distance & PPE Envelope")}
+              </span>
             </h4>
             <bdi dir="ltr" className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)]">
-              {arcFlash.ppe_category ? `PPE Cat ${arcFlash.ppe_category}` : arcHazard.label}
+              {arcIsReference
+                ? arcFlash.governing_case
+                  ? `${t("chat.chartArcGoverningCase", "governing case")}: ${arcFlash.governing_case}`
+                  : t("chat.chartArcReference", "reference")
+                : arcFlash.ppe_category
+                  ? `PPE Cat ${arcFlash.ppe_category}`
+                  : arcHazard?.label}
             </bdi>
           </div>
 
@@ -388,23 +403,30 @@ export function ResultsCharts({ summary, compact = false }: ResultsChartsProps) 
             </div>
           </div>
 
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs text-[var(--text-secondary)]">
-              <bdi dir="ltr">{arcHazard.label}</bdi>
-              <bdi dir="ltr" className="font-mono">{arcHazard.pct}% scale</bdi>
+          {arcHazard && (
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-[var(--text-secondary)]">
+                <bdi dir="ltr">{arcHazard.label}</bdi>
+                <bdi dir="ltr" className="font-mono">{arcHazard.pct}% scale</bdi>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-primary)]">
+                <div className={`h-full ${arcHazard.barClass}`} style={{ width: `${arcHazard.pct}%` }} />
+              </div>
             </div>
-            <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden border border-[var(--border-primary)]">
-              <div className={`h-full ${arcHazard.barClass}`} style={{ width: `${arcHazard.pct}%` }} />
-            </div>
-          </div>
+          )}
 
           <p className="text-xs text-amber-300/90 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {t(
-                "chat.chartArcDisclaimer",
-                "Working-distance visual reference only — formal field labeling requires PE-stamped IEEE 1584 review.",
-              )}
+              {arcIsReference
+                ? t(
+                    "chat.chartArcReferenceDisclaimer",
+                    "Incident energy method: both arcing-current cases were calculated and the higher incident energy governs. No PPE category is assigned — the arc rating and the label are decided by a protection engineer.",
+                  )
+                : t(
+                    "chat.chartArcDisclaimer",
+                    "Working-distance visual reference only — formal field labeling requires PE-stamped IEEE 1584 review.",
+                  )}
             </span>
           </p>
         </div>

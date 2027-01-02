@@ -135,9 +135,22 @@ def test_iec_60909_independent_fault_benchmark():
     )
 
 
-@pytest.mark.parametrize("case", IEEE_1584_ANNEX_D_PUBLISHED_CASES)
-def test_ieee_1584_published_reference_cases(case):
-    """Verify IEEE 1584-2018 Arc Flash solver against independently published Annex D benchmark cases."""
+@pytest.fixture
+def _arc_flash_reference_path(monkeypatch: pytest.MonkeyPatch):
+    """The IEEE 1584-2018 reference path open (strict flag + a test approval record)."""
+    import json as _json
+
+    from tests.test_arc_flash_reference_path import FLAG_ENV, RECORD_ENV, _record
+
+    monkeypatch.setenv(FLAG_ENV, "1")
+    monkeypatch.setenv(RECORD_ENV, _json.dumps(_record()))
+    monkeypatch.delenv("ARC_FLASH_REFERENCE_APPROVAL_FILE", raising=False)
+
+
+@pytest.mark.parametrize("case", IEEE_1584_ANNEX_D_PUBLISHED_CASES, ids=lambda c: c["case_id"])
+def test_ieee_1584_published_reference_cases(case, _arc_flash_reference_path):
+    """The arc flash study reproduces the printed values of IEEE 1584-2018 Annex D.1 and D.2
+    (owner round 4: the reference path; the simplified model never reproduced them)."""
     from core_model.system import System
 
     engine = PowerSystemEngine(System(base_mva=100.0))
@@ -153,34 +166,40 @@ def test_ieee_1584_published_reference_cases(case):
         enclosure_height_mm=case.get("enclosure_height_mm"),
         enclosure_depth_mm=case.get("enclosure_depth_mm"),
     )
+    # the reduced case has its own clearing time in the Annex; pass it explicitly
+    if case.get("clearing_time_reduced_sec") is not None:
+        from fault_analysis.arc_flash_reference import calculate_reference_arc_flash
 
-    # 1. Full arc current must match published Annex D value within 5%
-    pub_i = case["published_arc_current_ka"]
-    actual_i = res["arc_current_ka"]
-    assert abs(actual_i - pub_i) / pub_i <= 0.05, (
-        f"Case {case['case_id']}: Arc current {actual_i} kA differs >5% from published {pub_i} kA"
-    )
+        res = calculate_reference_arc_flash(
+            {
+                "voltage_kv": case["voltage_kv"],
+                "bolted_fault_current_ka": case["bolted_fault_current_ka"],
+                "arc_duration_sec": case["arc_duration_sec"],
+                "clearing_time_reduced_s": case["clearing_time_reduced_sec"],
+                "working_distance_mm": case["working_distance_mm"],
+                "electrode_config": case["electrode_config"],
+                "enclosure_type": case["enclosure_type"],
+                "arc_gap_mm": case["arc_gap_mm"],
+                "enclosure_width_mm": case.get("enclosure_width_mm"),
+                "enclosure_height_mm": case.get("enclosure_height_mm"),
+                "enclosure_depth_mm": case.get("enclosure_depth_mm"),
+            }
+        )
 
-    # 2. Reduced arc current must match published reduced current within 5%
-    pub_i_red = case["published_reduced_arc_current_ka"]
-    actual_i_red = res["reduced_arc_current_ka"]
-    assert abs(actual_i_red - pub_i_red) / pub_i_red <= 0.05, (
-        f"Case {case['case_id']}: Reduced current {actual_i_red} kA differs >5% from published {pub_i_red} kA"
-    )
-    assert actual_i_red < actual_i, (
-        f"Case {case['case_id']}: Reduced current must be strictly less than full arc current"
-    )
-
-    # 3. Incident energy must match published value within 15%
+    assert res["model_type"] == "ieee1584_2018_reference"
+    # 1. Arc currents match the printed Annex D values to the printed precision
+    assert abs(res["arc_current_ka"] - case["published_arc_current_ka"]) < 5e-4
+    assert abs(res["reduced_arc_current_ka"] - case["published_reduced_arc_current_ka"]) < 5e-4
+    assert res["reduced_arc_current_ka"] < res["arc_current_ka"]
+    # 2. Incident energy of the full-current case (cal/cm² = J/cm² ÷ 4.184)
     pub_e = case["published_energy_cal_cm2"]
-    actual_e = res["incident_energy_cal_per_cm2"]
-    assert abs(actual_e - pub_e) / pub_e <= 0.15, (
-        f"Case {case['case_id']}: Energy {actual_e} cal/cm2 differs >15% from published {pub_e}"
-    )
+    assert abs(res["incident_energy_at_full_arc_current"] - pub_e) / pub_e <= 1e-3
+    # 3. Boundary: the governing (reduced) case
+    assert res["arc_flash_boundary_mm"] == pytest.approx(case["published_reduced_afb_mm"], abs=0.5)
+    assert math.isfinite(res["arc_flash_boundary_mm"]) and res["arc_flash_boundary_mm"] > 0
+    for key in ("ppe_level", "ppe_category"):
+        assert key not in res
 
-    # 4. Arc flash boundary must be strictly positive and finite
-    assert res["arc_flash_boundary_mm"] > 0.0
-    assert math.isfinite(res["arc_flash_boundary_mm"])
 
 
 def test_iec_60909_drift_beyond_tolerance_fails():
