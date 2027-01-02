@@ -267,14 +267,30 @@ def _format_guide_block(question: str) -> tuple[str, dict[str, Any]]:
         if not hits:
             provenance["status"] = "no_hits"
             return "", provenance
+        # Owner round 4 (guide brain): the whole retrieved passage, not a 400-character cut.
+        # The passages are fitted into one context budget; the first passage is always sent in
+        # full, the following ones while the budget lasts (a cut passage ends with "…").
+        budget = _guide_context_budget()
+        remaining = budget
         rows = []
-        for h in hits[:3]:
+        for position, h in enumerate(hits[:3]):
             cite = h.get("chapter") or h.get("doc_title") or h.get("source") or "ETAP User Guide"
             page = h.get("page") or h.get("page_num") or ""
-            snippet = str(h.get("content") or h.get("text") or "")[:400]
-            rows.append(f"  - [{cite}{' p. ' + str(page) if page else ''}] {snippet}")
+            pages = f"pp. {h['page']}-{h['page_end']}" if h.get("page_end") and h.get("page_end") != h.get("page") else (
+                f"p. {page}" if page else ""
+            )
+            passage = " ".join(str(h.get("content") or h.get("text") or "").split())
+            if position > 0 and remaining <= 200:
+                break
+            if len(passage) > remaining:
+                passage = passage[: max(remaining - 2, 0)].rstrip() + " …"
+            rows.append(f"  - [{cite}{(' ' + pages) if pages else ''}] {passage}")
+            remaining -= len(passage)
         provenance["status"] = "hits"
-        provenance["hits"] = len(hits)
+        provenance["hits"] = len(rows)
+        provenance["context_chars"] = budget - max(remaining, 0)
+        provenance["context_budget"] = budget
+        provenance["retrieval_mode"] = hits[0].get("retrieval_mode")
         block = (
             "ETAP User Guide (authoritative, etap_user_guide corpus):\n"
             + "\n".join(rows)
@@ -288,6 +304,17 @@ def _format_guide_block(question: str) -> tuple[str, dict[str, Any]]:
 
 _GUIDE_RAG_SINGLETON = None
 _GUIDE_RAG_TRIED = False
+
+
+def _guide_context_budget() -> int:
+    """Characters of retrieved guide text sent to the model (``ETAP_GUIDE_CONTEXT_BUDGET``)."""
+    import os  # noqa: PLC0415
+
+    try:
+        value = int(os.environ.get("ETAP_GUIDE_CONTEXT_BUDGET", "") or 6000)
+    except ValueError:
+        value = 6000
+    return max(600, min(value, 24000))
 
 
 def _format_kb_block(question: str) -> str:

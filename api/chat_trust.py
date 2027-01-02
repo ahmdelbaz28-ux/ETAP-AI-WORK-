@@ -1946,6 +1946,107 @@ def summarize_verification(
     }
 
 
+# ─── Menu paths (owner round 4, guide brain) ──────────────────────────────────
+#: A menu path as a guide writes it: two or more screen items separated by ">", "›", "→" or
+#: "⟶". An item is written as on screen — words with an initial capital ("Run Load Flow"), with
+#: "&", "of", "the", "and" allowed between them — so a comparison such as "voltage > 1 kV" is
+#: not a path, and neither is "IEEE 1584 > NFPA 70E". A capitalised word right before a path
+#: ("Open Load Flow > Run") is held with it; the verifier releases the path when a retrieved
+#: passage contains it with or without that leading word.
+_MENU_WORD = r"[A-Z][A-Za-z0-9()/’'\-]*"
+_MENU_ITEM = rf"{_MENU_WORD}(?:\s+(?:{_MENU_WORD}|(?:of|the|and|&)\s+{_MENU_WORD}))*"
+_MENU_SEP = r"\s*[>›→⟶]\s*"
+_MENU_PATH_RE = re.compile(rf"(?<![>›→⟶\w])(?:{_MENU_ITEM}{_MENU_SEP})+{_MENU_ITEM}(?![>›→⟶])")
+#: A tail that may still grow into a path ("Load Flow" + " > Run", "Load Flow >" + " Run")
+_MENU_PATH_TAIL_RE = re.compile(r"[A-Za-z0-9 &()/’'\->›→⟶]{1,60}$")
+PATH_WITHHELD = "[menu path withheld: not found in the retrieved guide passages]"
+
+
+def normalize_menu_path(text: str) -> str:
+    """One spelling per path: one separator with one space around it, one case, single spaces."""
+    text = re.sub(r"\s*[>›→⟶]\s*", " > ", text or "")
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+class MenuPathHoldbackFilter:
+    """Hold menu paths back while the answer streams; :func:`verify_menu_paths` decides later.
+
+    Same contract as :class:`NumericHoldbackFilter`: text is split into emittable text (paths
+    replaced by ``⟦n{i}⟧`` markers) and held segments. A tail that may still grow into a path
+    is carried to the next delta (or :meth:`flush`).
+    """
+
+    def __init__(self, start_index: int = 0) -> None:
+        self.segments: List[HeldSegment] = []
+        self._carry = ""
+        self._start_index = int(start_index)
+
+    def feed(self, delta: str) -> str:
+        text = self._carry + delta
+        self._carry = ""
+        m = _MENU_PATH_TAIL_RE.search(text)
+        if m and m.group(0).strip():
+            self._carry = text[m.start() :]
+            text = text[: m.start()]
+        return self._split(text, final=False)
+
+    def flush(self) -> str:
+        text, self._carry = self._carry, ""
+        return self._split(text, final=True)
+
+    def _split(self, text: str, *, final: bool) -> str:
+        out: List[str] = []
+        pos = 0
+        for m in _MENU_PATH_RE.finditer(text):
+            if m.start() < pos:
+                continue
+            out.append(text[pos : m.start()])
+            seg = HeldSegment(index=self._start_index + len(self.segments) + 1, text=m.group(0))
+            self.segments.append(seg)
+            out.append(_MARKER_FMT.format(index=seg.index))
+            pos = m.end()
+        out.append(text[pos:])
+        return "".join(out)
+
+
+def _path_in_source(path: str, source: str) -> bool:
+    """Is the path in one normalised passage — with or without the leading word the filter
+    may have held with it ("Open Load Flow > Run" is held; the passage says "Load Flow > Run")?"""
+    if not path:
+        return False
+    if path in source:
+        return True
+    first_item, sep, rest = path.partition(" > ")
+    words = first_item.split(" ")
+    return any(" ".join(words[k:]) + sep + rest in source for k in range(1, len(words)))
+
+
+def verify_menu_paths(
+    segments: Sequence[HeldSegment],
+    retrieved_texts: Sequence[str] = (),
+) -> Dict[str, Dict[str, Any]]:
+    """Release a held menu path only when a retrieved guide passage contains it.
+
+    The owner's rule for the guide brain: the answer may mention a menu path only when the
+    path is in the menu-path index or in a retrieved passage. There is no index yet, so the
+    retrieved passages are the only source; with no passage retrieved, every path is withheld.
+    Returns the verdict shape of :func:`verify_numbers`, keyed by segment index.
+    """
+    sources = [normalize_menu_path(t) for t in retrieved_texts if t]
+    verdicts: Dict[str, Dict[str, Any]] = {}
+    for seg in segments:
+        path = normalize_menu_path(seg.text)
+        found = next((i for i, src in enumerate(sources) if _path_in_source(path, src)), None)
+        released = found is not None
+        verdicts[str(seg.index)] = {
+            "text": seg.text if released else PATH_WITHHELD,
+            "masked": not released,
+            "unverified": [] if released else [seg.text],
+            "bindings": [{"label": "guide_path", "source_index": found}] if released else [],
+        }
+    return verdicts
+
+
 # ─── Tool execution (C5 / H2) ─────────────────────────────────────────────────
 
 
