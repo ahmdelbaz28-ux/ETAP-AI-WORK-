@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T01:32:45.814688+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T02:03:37.095633+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -14,8 +14,8 @@
 | Python | Classes | 1045 |
 | Python | Functions | 1127 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 501 |
-| Total | Tests | 6289 |
+| Test | Files | 502 |
+| Total | Tests | 6310 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 596 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEEE 242, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -1586,7 +1586,7 @@ provider?, model
 - **async def** `get_current_workflow_run()` (line 2143)
 - **async def** `chat_stream_endpoint()` (line 2177)
 
-#### 📄 `api/chat_trust.py` _83.3 KB_
+#### 📄 `api/chat_trust.py` _92.4 KB_
 > api/chat_trust.py — trust boundary for the conversational (LLM) chat path.
 
 C5 / H2 / M2 (AI-layer remediation, review base 152625d):
@@ -1597,17 +1597,17 @@ C5 / H2 / M2 (AI-layer remediation, review base 152625d):
 - **Class** `NumberSource` (line 812)
 - **Class** `NumericHoldbackFilter` (line 823)
   - Methods: `feed()`, `flush()`
-- **Class** `_ReferenceCacheEntry` (line 1376)
+- **Class** `_ReferenceCacheEntry` (line 1511)
 - **def** `chat_system_prompt()` (line 73)
 - **def** `prompt_provenance()` (line 79)
 - **def** `tool_result_envelope()` (line 134)
-- **def** `mask_all_numbers()` (line 1057)
-- **def** `load_reference_values()` (line 1391)
-- **def** `reference_entry_meta()` (line 1466)
-- **def** `verify_numbers()` (line 1692)
-- **def** `apply_release()` (line 1758)
-- **def** `summarize_verification()` (line 1775)
-- **async def** `execute_chat_tool()` (line 1799)
+- **def** `mask_all_numbers()` (line 1067)
+- **def** `load_reference_values()` (line 1526)
+- **def** `reference_entry_meta()` (line 1601)
+- **def** `verify_numbers()` (line 1827)
+- **def** `apply_release()` (line 1909)
+- **def** `summarize_verification()` (line 1926)
+- **async def** `execute_chat_tool()` (line 1952)
 
 #### 📄 `api/client_ip.py` _6.2 KB_
 > api/client_ip.py — Canonical trusted-proxy-aware client IP resolution.
@@ -6724,10 +6724,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
 | python-module | 41 |
-| ui-component | 334 |
 | api-route | 120 |
+| ui-component | 334 |
+| ui-page | 63 |
 | **TOTAL** | **558** |
 
 ---
@@ -6756,7 +6756,7 @@ Supports rea
 | `gis_validation` | `gis_integration`, `gis_validation_real` | `gis_validation_real` |
 | `gis_validation_electrical` | `gis_integration` | `api` |
 | `gis_validation_real` | `gis_integration`, `gis_validation` | `gis_validation` |
-| `guards` | — | `agents`, `security` |
+| `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
 | `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
@@ -6767,7 +6767,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `guards`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6880,6 +6880,7 @@ Supports rea
 | `test_celery_tasks.py` | 0 | 9 | **65** |
 | `test_certified_reports_and_pe_stamp.py` | 16 | 0 | **16** |
 | `test_chain_coordinator.py` | 0 | 1 | **2** |
+| `test_chat_general_values.py` | 21 | 0 | **21** |
 | `test_chat_retrieval_h6.py` | 5 | 0 | **5** |
 | `test_chat_stream.py` | 21 | 0 | **21** |
 | `test_chat_stream_custom_endpoint.py` | 12 | 0 | **12** |
