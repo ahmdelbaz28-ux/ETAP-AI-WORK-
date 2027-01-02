@@ -51,7 +51,9 @@ jobs:
           # Pattern (a): PE/FPE sign-off trailer or NON-ENGINEERING bypass
           PE_PATTERN='Signed-off-by:.*(PE|FPE|P\.E\.|NON-ENGINEERING)'
           # Pattern (b): verbatim NFPA/NEC/IEC/ASHRAE section citation with year
-          STD_PATTERN='(NFPA [0-9]+-[0-9]{4}|NEC [0-9]{4}|IEC [0-9]+|ASHRAE [0-9]+)[^.]*§[0-9]'
+          # NFPA 70-2017, NFPA 70E-2018 (the "E" form), IEEE 1584-2018 / IEEE 1584 (the arc flash
+          # reference path cites its clause), NEC, IEC, ASHRAE — a verbatim citation with a section
+          STD_PATTERN='(NFPA [0-9]+[A-Z]?-[0-9]{4}|NEC [0-9]{4}|IEC [0-9]+|IEEE [0-9]+(-[0-9]{4})?|ASHRAE [0-9]+)[^.]*§[0-9]'
 
           if echo "$MESSAGES" | grep -qE "$PE_PATTERN"; then
             echo "✓ PE sign-off detected"
