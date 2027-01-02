@@ -241,8 +241,6 @@ jobs:
             -q \
             --junitxml=test-results.xml \
             tests/test_retry_safety.py \
-            tests/test_guide_brain_retrieval.py \
-            tests/test_menu_path_guard.py \
             tests/test_verify_agents_r15.py \
             tests/test_sonar_r15_coverage.py \
             tests/test_cable_sizing_acceptance.py \
@@ -260,6 +258,8 @@ jobs:
             tests/test_remediation_regressions.py \
             tests/test_rbac_backup_rollback.py \
             tests/test_chat_stream.py \
+            tests/test_guide_brain_retrieval.py \
+            tests/test_menu_path_guard.py \
             tests/test_distributed_counters_p1k.py \
             tests/test_service_key_tenant_and_registration.py \
             tests/test_signup_personal_tenant_row.py \
