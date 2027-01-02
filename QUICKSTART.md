@@ -109,7 +109,7 @@ For deep-dive, industry-grade workflows with full sample input payloads and trou
 
 3. **[Tutorial 03: Arc-Flash Hazard Evaluation](docs/TUTORIALS/03_arc_flash_hazard_evaluation.md)**  
    *Standards:* [IEEE 1584](docs/GLOSSARY.md#ieee-1584), [NFPA 70E](docs/GLOSSARY.md#ppe).  
-   *Scope:* Full IEEE 1584-2018 empirical model with VCB/HCB electrode geometry, reduced arcing current evaluation, incident energy ($cal/cm^2$), and PPE category labeling.
+   *Scope:* the study is quarantined — no result is served. The IEEE 1584-2018 incident-energy method (full and reduced arcing-current cases, incident energy and arc flash boundary, no PPE category) is implemented through the vendored reference arcflash@2a4bd82 and opens only after a protection engineer's approval record ([docs/arc_flash/REFERENCE_PATH.md](docs/arc_flash/REFERENCE_PATH.md)).
 
 ---
 

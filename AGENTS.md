@@ -144,7 +144,7 @@ messages:
 - **Standard**: IEEE 1584
 - **Purpose**: Incident energy calculation, arc flash boundary, PPE category determination.
 - **Key Constraint**: MUST use Python tool for all calculations — no manual estimates.
-- **Status**: **QUARANTINED** (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`, review item 2 of the AI-layer remediation, 2026-12-29). The platform's arc flash engine is the simplified educational screening model (`NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`); until the certified IEEE 1584-2018 model is implemented (reference cases + review by a human engineer) the agent explains the method and the required inputs but produces **no** incident-energy, boundary or PPE value, and `POST /api/v1/studies/run` rejects `arc_flash` with 403.
+- **Status**: **QUARANTINED** (`ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED`, review item 2 of the AI-layer remediation, 2026-12-29). The platform's arc flash engine is the simplified educational screening model (`NON_COMPLIANT_SIMPLIFIED_EDUCATIONAL`); until the certified IEEE 1584-2018 model is implemented (reference cases + review by a human engineer) the agent explains the method and the required inputs but produces **no** incident-energy, boundary or PPE value, and `POST /api/v1/studies/run` rejects `arc_flash` with 403. Since 2027-01-02 the IEEE 1584-2018 incident-energy method is implemented through the vendored reference arcflash@2a4bd82 behind a closed feature flag; it opens only after a protection engineer's approval record (`docs/arc_flash/REFERENCE_PATH.md`), and its results carry no PPE category.
 
 ### 6. Protection Agent (`protection-agent`)
 - **File**: `src/mastra/agents/protection-agent.ts`

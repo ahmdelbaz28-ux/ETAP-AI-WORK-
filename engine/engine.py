@@ -705,7 +705,33 @@ class PowerSystemEngine:
     ) -> dict[str, Any]:
         """
         Run arc flash analysis per IEEE 1584-2018.
+
+        Owner round 4: when the IEEE 1584-2018 reference path is open the calculation is the
+        vendored reference through the strict binding layer — every input is required, nothing
+        is defaulted, both arcing-current cases are calculated and the higher incident energy
+        governs, and no PPE category is derived. While the path is closed the simplified
+        educational model below runs unchanged (its results stay quarantined).
         """
+        from fault_analysis.arc_flash_reference import (
+            calculate_reference_arc_flash,
+            reference_mode_enabled,
+        )
+
+        if reference_mode_enabled():
+            return calculate_reference_arc_flash(
+                {
+                    "voltage_kv": voltage_kv,
+                    "bolted_fault_current_ka": bolted_fault_current_ka,
+                    "arc_duration_sec": arc_duration_sec,
+                    "working_distance_mm": working_distance_mm,
+                    "electrode_config": electrode_config,
+                    "enclosure_type": enclosure_type,
+                    "enclosure_width_mm": enclosure_width_mm,
+                    "enclosure_height_mm": enclosure_height_mm,
+                    "enclosure_depth_mm": enclosure_depth_mm,
+                    "arc_gap_mm": arc_gap_mm,
+                }
+            )
         if electrode_config is None:
             raise ValueError("electrode_config is required for arc flash calculation")
         try:
@@ -975,6 +1001,24 @@ class PowerSystemEngine:
             if missing:
                 raise ValueError(
                     f"arc_flash requires: {', '.join(required)} (missing: {', '.join(missing)})",
+                )
+            from fault_analysis.arc_flash_reference import reference_mode_enabled
+
+            if reference_mode_enabled():
+                # Owner round 4: the reference path takes every input as given — a missing
+                # electrode configuration, enclosure type, dimension or gap is refused by the
+                # strict binding layer, never defaulted.
+                return self.run_arc_flash(
+                    voltage_kv=kwargs["voltage_kv"],
+                    bolted_fault_current_ka=kwargs["bolted_fault_current_ka"],
+                    arc_duration_sec=kwargs["arc_duration_sec"],
+                    working_distance_mm=kwargs["working_distance_mm"],
+                    electrode_config=kwargs.get("electrode_config"),
+                    enclosure_type=kwargs.get("enclosure_type"),
+                    enclosure_width_mm=kwargs.get("enclosure_width_mm"),
+                    enclosure_height_mm=kwargs.get("enclosure_height_mm"),
+                    enclosure_depth_mm=kwargs.get("enclosure_depth_mm"),
+                    arc_gap_mm=kwargs.get("arc_gap_mm"),
                 )
             # F-7e1e1d7205 (no-silent-defaults gate): the legacy 508 mm cube
             # enclosure defaults are RETAINED for backward compatibility with the

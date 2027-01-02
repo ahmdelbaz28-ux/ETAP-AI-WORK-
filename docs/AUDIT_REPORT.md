@@ -18,7 +18,7 @@ The platform demonstrates strong foundational capabilities in:
 - ✅ Power system modeling (buses, lines, transformers, generators, loads)
 - ✅ Load flow analysis (Newton-Raphson solver)
 - ✅ Short circuit analysis (IEC 60909 compliant)
-- ✅ Arc flash analysis (IEEE 1584-2018 compliant)
+- 🟡 Arc flash analysis — quarantined; the IEEE 1584-2018 reference path is implemented and closed until a protection engineer's approval record
 - ✅ Protection coordination (IEC 60255 curves)
 - ✅ ADMS control engine (FLISR capability)
 - ✅ SCADA modeling and state estimation
@@ -218,7 +218,7 @@ Agent Response → User
 |------------|--------|----------------------|---------------------|
 | Load Flow | ✅ Complete | Good | Newton-Raphson method |
 | Short Circuit | ✅ Complete | Excellent | IEC 60909-0:2016 |
-| Arc Flash | ✅ Complete | Excellent | IEEE 1584-2018 |
+| Arc Flash | 🟡 Quarantined (reference path closed) | See `docs/arc_flash/REFERENCE_PATH.md` | IEEE 1584-2018 incident-energy method via arcflash@2a4bd82 |
 | Protection Coordination | ✅ Complete | Good | IEC 60255 |
 | Motor Starting | ⚠️ Partial | Basic | Missing voltage dip analysis |
 | Transient Stability | ❌ Missing | N/A | Not implemented |

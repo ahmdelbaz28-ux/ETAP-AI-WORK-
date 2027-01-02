@@ -33,7 +33,6 @@ from compat import StrEnum
 from engine.arc_flash_policy import (
     ARC_FLASH_SIMPLIFIED_BLOCKED,
     ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
-    is_arc_flash,
     is_simplified_arc_flash_payload,
     withheld_arc_flash_results,
 )
@@ -232,7 +231,9 @@ class StudyResultResponse(BaseModel):
     @model_validator(mode="after")
     def _withhold_simplified_arc_flash(self) -> StudyResultResponse:
         """Review item 2: a persisted simplified arc flash result never exposes its numbers."""
-        if is_arc_flash(self.study_type):
+        from engine.arc_flash_policy import arc_flash_results_withheld
+
+        if arc_flash_results_withheld(self.study_type, self.results):
             self.results = withheld_arc_flash_results()
             if is_simplified_arc_flash_payload(self.config):
                 self.config = {"blocked": ARC_FLASH_SIMPLIFIED_BLOCKED}
@@ -532,8 +533,11 @@ async def run_project_study(
     Security Fix V-07: Strictly tenant-isolated and owner-authorized.
     Note: Canonical mathematical execution routes through /api/v1/studies/run via ExecutionOrchestrator.
     """
-    # Review item 2: the simplified arc flash model is quarantined — nothing is queued for it.
-    if is_arc_flash(body.study_type):
+    # Review item 2: the simplified arc flash model is quarantined — nothing is queued for it
+    # (owner round 4: an arc flash study may be queued only on the open reference path).
+    from engine.arc_flash_policy import arc_flash_study_blocked
+
+    if arc_flash_study_blocked(body.study_type):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,

@@ -288,6 +288,12 @@ jobs:
           cp -r contracts cad_bim scada etap_integration scripts scada_model scada_protocols copilot config context_fabric stage/
           cp -r templates autodesk_connector stage/
           # ETAP User Guide package — CODE only (proprietary corpus fetched at Docker build time)
+          # vendored IEEE 1584-2018 reference (fault_analysis/arc_flash_ieee1584 imports it at boot)
+          mkdir -p stage/third_party
+          (
+            cd third_party
+            cp -r arcflash ../stage/third_party/
+          )
           cp -r etap_user_guide stage/
 
           # 5) data directory minus databases

@@ -139,7 +139,7 @@ The AhmedETAP has undergone a comprehensive end-to-end technical audit, security
 |-----------|--------|---------------------|---------|
 | Load Flow | ✅ Production | Newton-Raphson method | Excellent |
 | Short Circuit | ✅ Production | IEC 60909-0:2016 | Excellent |
-| Arc Flash | ✅ Production | IEEE 1584-2018 | Excellent |
+| Arc Flash | 🟡 Quarantined | IEEE 1584-2018 reference path implemented, closed until a protection engineer's approval record | `docs/arc_flash/REFERENCE_PATH.md` |
 | Protection Coordination | ✅ Production | IEC 60255 | Excellent |
 | Harmonic Analysis | ✅ NEW | IEEE 519-2022 | Excellent |
 | Optimal Power Flow | ✅ NEW | IEEE PES | Very Good |

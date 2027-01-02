@@ -857,6 +857,9 @@ def build_study_types_catalog() -> dict[str, Any]:
             if hasattr(cap.lifecycle_status, "value")
             else str(cap.lifecycle_status).lower()
         )
+        from engine.arc_flash_policy import arc_flash_lifecycle_status
+
+        cap_status = arc_flash_lifecycle_status(cap.capability_id, cap_status)
         if cap_status in ("disabled", "unavailable"):
             blocked_reason = str(getattr(cap, "blocked_reason", "") or "").strip()
             disabled_studies.append(
