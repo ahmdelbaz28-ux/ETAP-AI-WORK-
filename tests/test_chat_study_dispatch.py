@@ -24,7 +24,14 @@ SYSTEM = {"buses": [{"id": "B1", "nominal_kv": 13.8}], "lines": []}
 
 
 def _ctx(role: str | None = "engineer") -> UniversalSessionContext:
-    return UniversalSessionContext(session_id="sess-d", tenant_id="t-d", user_id="u-d", user_role=role, project_id="proj-d", active_revision="Rev-1")
+    return UniversalSessionContext(
+        session_id="sess-d",
+        tenant_id="t-d",
+        user_id="u-d",
+        user_role=role,
+        project_id="proj-d",
+        active_revision="Rev-1",
+    )
 
 
 @pytest.mark.asyncio
@@ -35,8 +42,14 @@ async def test_a_chat_study_is_dispatched_with_the_orchestrators_real_signature(
         calls.update(kwargs)
         return _canonical()
 
-    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, side_effect=fake_execute) as mocked:
-        res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        autospec=True,
+        side_effect=fake_execute,
+    ) as mocked:
+        res = await dispatch_chat_to_orchestrator(
+            prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM
+        )
     assert res["orchestrated"] is True and res["result"]["data"]["converged"] is True
     # the session's tenant and user travel as the arguments the orchestrator declares
     assert calls["tenant_id"] == "t-d" and calls["user_id"] == "u-d"
@@ -49,11 +62,19 @@ async def test_a_chat_study_is_dispatched_with_the_orchestrators_real_signature(
 @pytest.mark.asyncio
 async def test_an_unexpected_keyword_is_a_type_error_against_the_real_signature():
     """Guard of the guard: autospec really rejects a keyword the method does not declare."""
-    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, side_effect=AssertionError("must not run")):
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        autospec=True,
+        side_effect=AssertionError("must not run"),
+    ):
         with patch("agents.orchestrator.ChiefEngineeringOrchestrator") as orchestrator_class:
-            orchestrator_class.return_value.execute_study = AsyncMock(side_effect=TypeError("unexpected keyword argument 'context'"))
+            orchestrator_class.return_value.execute_study = AsyncMock(
+                side_effect=TypeError("unexpected keyword argument 'context'")
+            )
             with pytest.raises(TypeError):
-                await orchestrator_class.return_value.execute_study(study_type="load_flow", system_data=SYSTEM, context={})
+                await orchestrator_class.return_value.execute_study(
+                    study_type="load_flow", system_data=SYSTEM, context={}
+                )
 
 
 def test_the_stream_reports_a_failing_dispatch_instead_of_cutting():
@@ -113,7 +134,12 @@ def test_a_how_to_question_is_never_a_run_command(question: str):
 
 @pytest.mark.parametrize(
     "command",
-    ["شغّل تدفق الحمل على هذا المشروع", "احسب تيار القصر عند القاطع", "Run the load flow and explain the result", "run load flow"],
+    [
+        "شغّل تدفق الحمل على هذا المشروع",
+        "احسب تيار القصر عند القاطع",
+        "Run the load flow and explain the result",
+        "run load flow",
+    ],
 )
 def test_a_run_command_still_runs(command: str):
     assert parse_chat_study_intent(command) is not None
@@ -130,11 +156,15 @@ TWO_BUS_SYSTEM = {
         {"bus_id": 1, "name": "Bus-1", "base_kv": 115.0, "bus_type": "slack"},
         {"bus_id": 2, "name": "Bus-2", "base_kv": 115.0, "bus_type": "pq", "load_power_real": 0.1},
     ],
-    "lines": [{"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.01, "x1": 0.05, "bshunt1": 0.0}],
+    "lines": [
+        {"line_id": 1, "from_bus_id": 1, "to_bus_id": 2, "r1": 0.01, "x1": 0.05, "bshunt1": 0.0}
+    ],
 }
 
 
-def _canonical(status: str = "completed", data: dict[str, Any] | None = None, errors: list[str] | None = None):
+def _canonical(
+    status: str = "completed", data: dict[str, Any] | None = None, errors: list[str] | None = None
+):
     from services.execution_request import CanonicalExecutionResult
 
     return CanonicalExecutionResult(
@@ -145,15 +175,23 @@ def _canonical(status: str = "completed", data: dict[str, Any] | None = None, er
         user_id="u-d",
         status=status,
         success=status == "completed",
-        data=data if data is not None else {"converged": True, "bus_voltages": [{"bus": "B1", "voltage_pu": 1.0}]},
+        data=data
+        if data is not None
+        else {"converged": True, "bus_voltages": [{"bus": "B1", "voltage_pu": 1.0}]},
         errors=errors or [],
     )
 
 
 @pytest.mark.asyncio
 async def test_the_canonical_result_is_returned_as_plain_json():
-    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, return_value=_canonical()):
-        res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        autospec=True,
+        return_value=_canonical(),
+    ):
+        res = await dispatch_chat_to_orchestrator(
+            prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM
+        )
     assert res["orchestrated"] is True
     assert isinstance(res["result"], dict) and res["result"]["status"] == "completed"
     assert res["result"]["data"]["converged"] is True
@@ -162,9 +200,17 @@ async def test_the_canonical_result_is_returned_as_plain_json():
 
 @pytest.mark.asyncio
 async def test_a_study_that_did_not_complete_is_reported_blocked_with_its_reason():
-    failed = _canonical(status="failed", data={}, errors=["LOAD_FLOW_DIVERGED: Newton-Raphson did not converge"])
-    with patch("agents.orchestrator.ChiefEngineeringOrchestrator.execute_study", autospec=True, return_value=failed):
-        res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM)
+    failed = _canonical(
+        status="failed", data={}, errors=["LOAD_FLOW_DIVERGED: Newton-Raphson did not converge"]
+    )
+    with patch(
+        "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+        autospec=True,
+        return_value=failed,
+    ):
+        res = await dispatch_chat_to_orchestrator(
+            prompt="Run load flow", context=_ctx(), study_type="load_flow", system_data=SYSTEM
+        )
     assert res["orchestrated"] is False
     assert res["reason"].startswith("LOAD_FLOW_DIVERGED")
     assert res["result"]["status"] == "failed"
@@ -176,7 +222,12 @@ async def test_a_real_load_flow_from_the_chat_is_plain_json():
     """No mock: the real orchestrator runs the two-bus system for an engineer and the payload
     is serialisable. Before the fix the role never reached the execution policy and every
     study requested from the chat was denied ("Missing trusted user role")."""
-    res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx("engineer"), study_type="load_flow", system_data=TWO_BUS_SYSTEM)
+    res = await dispatch_chat_to_orchestrator(
+        prompt="Run load flow",
+        context=_ctx("engineer"),
+        study_type="load_flow",
+        system_data=TWO_BUS_SYSTEM,
+    )
     assert res["orchestrated"] is True, res.get("reason")
     text = json.dumps(res)
     assert '"status": "completed"' in text
@@ -185,7 +236,12 @@ async def test_a_real_load_flow_from_the_chat_is_plain_json():
 
 @pytest.mark.asyncio
 async def test_a_session_without_a_role_is_denied_by_the_policy_and_reported_not_raised():
-    res = await dispatch_chat_to_orchestrator(prompt="Run load flow", context=_ctx(None), study_type="load_flow", system_data=TWO_BUS_SYSTEM)
+    res = await dispatch_chat_to_orchestrator(
+        prompt="Run load flow",
+        context=_ctx(None),
+        study_type="load_flow",
+        system_data=TWO_BUS_SYSTEM,
+    )
     assert res["orchestrated"] is False
     assert "AUTHORIZATION_DENIED" in res["reason"]
     json.dumps(res)
@@ -214,7 +270,9 @@ def test_the_stream_carries_the_study_result_as_data_and_reaches_done():
     assert resp.status_code == 200
     body = resp.text
     assert "Traceback" not in body and "not JSON serializable" not in body
-    frames = [line[len("data: ") :].strip() for line in body.splitlines() if line.startswith("data: ")]
+    frames = [
+        line[len("data: ") :].strip() for line in body.splitlines() if line.startswith("data: ")
+    ]
     steps = [json.loads(f) for f in frames if f.startswith("{") and '"workflow_step"' in f]
     completed = [s for s in steps if s.get("status") == "COMPLETED"]
     assert completed and completed[0]["result"]["data"]["converged"] is True
@@ -262,6 +320,84 @@ def test_a_completed_chat_study_is_persisted_for_the_project():
     assert calls[0]["data"]["converged"] is True
     assert calls[0]["status_label"] == "completed"
     assert calls[0]["user"] is not None  # the persistence authorises against the signed-in user
+
+
+def test_a_cached_chat_study_is_persisted_for_the_project_too():
+    """The semantic-cache path (a repeated request) persists the study like the fresh path."""
+    from tests.test_gate_n3_unified_chat import _build_chat_stream_test_client
+
+    calls: list[dict[str, Any]] = []
+
+    async def record(**kwargs):
+        calls.append(kwargs)
+        return {"persisted": True}
+
+    client = _build_chat_stream_test_client()
+    body = {
+        "session_id": "sess-d-cache",
+        "project_id": "proj-d",
+        "active_revision": "Rev-0",
+        "messages": [{"role": "user", "content": "Please run load flow on this grid"}],
+        "system_data": {"buses": [{"id": "B1", "nominal_kv": 13.8}]},
+    }
+    with (
+        patch(
+            "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
+            new=AsyncMock(return_value=_canonical()),
+        ),
+        patch("api.services.study_result_persistence.persist_canonical_study_result", new=record),
+    ):
+        first = client.post("/api/v1/chat/stream", json=body)
+        second = client.post("/api/v1/chat/stream", json=body)
+    assert first.status_code == 200 and second.status_code == 200
+    assert '"cache_hit"' in second.text or "cache_hit" in second.text, second.text[:300]
+    assert len(calls) == 2, [c["study_type"] for c in calls]
+    assert all(c["project_id"] == "proj-d" and c["data"]["converged"] is True for c in calls)
+
+
+def test_persistence_without_a_project_or_with_a_failing_store_never_breaks_the_answer():
+    """The helper is additive: no project means nothing to persist; a failing store is logged."""
+    import logging
+
+    from api.chat_stream import _persist_chat_study_for_project
+
+    calls: list[dict[str, Any]] = []
+
+    async def record(**kwargs):
+        calls.append(kwargs)
+        return {"persisted": True}
+
+    class _Ctx:
+        project_id = None
+        tenant_id = "t-1"
+        user_id = "u-1"
+        session_id = "s-1"
+
+    import asyncio
+
+    with patch("api.services.study_result_persistence.persist_canonical_study_result", new=record):
+        asyncio.run(
+            _persist_chat_study_for_project(
+                _Ctx(), object(), "load_flow", {"data": {"converged": True}}
+            )
+        )
+    assert calls == []
+
+    async def failing(**kwargs):
+        raise RuntimeError("store down")
+
+    _Ctx.project_id = "proj-d"
+    logger = logging.getLogger("api.chat_stream")
+    with (
+        patch("api.services.study_result_persistence.persist_canonical_study_result", new=failing),
+        patch.object(logger, "warning") as warning,
+    ):
+        asyncio.run(_persist_chat_study_for_project(_Ctx(), object(), "load_flow", {"data": {}}))
+    assert warning.called and warning.call_args[0][0].startswith("chat study not persisted")
+    # a result that is not a dictionary is persisted with empty data rather than failing
+    with patch("api.services.study_result_persistence.persist_canonical_study_result", new=record):
+        asyncio.run(_persist_chat_study_for_project(_Ctx(), None, "load_flow", None))
+    assert calls and calls[0]["data"] == {} and calls[0]["created_by"] == "u-1"
 
 
 def test_the_short_circuit_intent_recognises_the_owner_phrasing():
