@@ -1872,6 +1872,35 @@ async def _resolve_project_system_data(
     return resolved_pid, None
 
 
+async def _persist_chat_study_for_project(context: Any, user: Any, study_type: str, result_payload: Any) -> None:
+    """Owner item 7 (2027-01-02): a study completed from the chat on a project is a project study.
+
+    It is persisted the way the studies API persists one, so the project's report and exports
+    include it (before: they answered NO_STUDY_RESULTS for a study run only from the chat).
+    Persistence is additive — a failure never breaks the answer that reaches the user.
+    """
+    if not getattr(context, "project_id", None):
+        return
+    try:
+        from api.services.study_result_persistence import persist_canonical_study_result
+
+        await persist_canonical_study_result(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            created_by=context.user_id or None,
+            study_type=str(study_type),
+            parameters=None,
+            data=result_payload.get("data") if isinstance(result_payload, dict) else {},
+            success=True,
+            status_label="completed",
+            provider="unified_chat_core",
+            trace_id=context.session_id,
+            user=user,
+        )
+    except Exception as exc:  # noqa: BLE001 — persistence is additive; the answer still reaches the user
+        logger.warning("chat study not persisted for the project: %s", exc.__class__.__name__)
+
+
 async def _study_intent_event_stream(
     *,
     prompt: str,
@@ -1879,6 +1908,7 @@ async def _study_intent_event_stream(
     study_type: str,
     requires_approval: bool,
     system_data: Optional[dict[str, Any]],
+    user: Any = None,
 ) -> AsyncIterator[str]:
     """Active Gate N3 SSE stream: disambiguation (Format B) or DAG orchestrator dispatch."""
     import uuid as _uuid
@@ -2090,6 +2120,7 @@ async def _study_intent_event_stream(
                             summary_parts.append(
                                 f"Completed {entry['action']} (cached, active revision: {new_rev})."
                             )
+                        await _persist_chat_study_for_project(context, user, entry["action"], cached_payload.get("result"))
                         continue
                 except Exception as cache_exc:
                     logger.debug("chat study cache lookup skipped: %s", cache_exc)
@@ -2142,6 +2173,7 @@ async def _study_intent_event_stream(
                     "workflow_step",
                     {"type": "workflow_step", "run_id": run_id, **entry, "result": dispatch_res.get("result")},
                 )
+                await _persist_chat_study_for_project(context, user, entry["action"], dispatch_res.get("result"))
                 yield _sse(
                     "revision_update",
                     {
@@ -2305,6 +2337,7 @@ async def chat_stream_endpoint(
                     study_type=intent.study_type,
                     requires_approval=intent.requires_approval,
                     system_data=resolved_system_data,
+                    user=user,
                 )
             ),
             media_type="text/event-stream",

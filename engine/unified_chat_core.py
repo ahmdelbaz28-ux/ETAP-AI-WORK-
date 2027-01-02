@@ -327,7 +327,7 @@ _STUDY_INTENT_RULES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
     ),
     (
         "short_circuit",
-        ("run short circuit", "short circuit", "احسب تيار القصر", "تيار القصر", "شغل القصر"),
+        ("run short circuit", "short circuit", "احسب تيار القصر", "تيار القصر", "شغل القصر", "دراسة القصر"),
         False,
     ),
     (

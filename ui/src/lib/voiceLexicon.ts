@@ -196,6 +196,8 @@ export const GENERATED_VOICE_COMMANDS: readonly GeneratedVoiceCommandSpec[] = [
       "قصر الدائرة",
       "احسب القصر",
       "حساب القصر",
+      "دراسة القصر",
+      "شغل دراسة القصر",
       "عطل",
       "شورت سيركت",
       "شورت سركت",
