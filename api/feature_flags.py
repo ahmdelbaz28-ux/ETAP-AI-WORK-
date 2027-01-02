@@ -357,6 +357,8 @@ DEFAULT_FEATURE_FLAGS: dict[str, dict[str, Any]] = {
 # appear as covered and permanently drag Sonar's new-code coverage gate down.
 # Each state below was owner-authorized on 2026-12-23 (GA Phase 3 / enabled-beta).
 DEFAULT_FEATURE_FLAGS["arc_flash"] = {"enabled": True, "status": "ga", "description": "Arc flash hazard screening (IEEE 1584-2018 Annex D) - GA Phase 3 Activated (educational screening model)", "rollout_percentage": 100}
+# Owner round 4 (2027-01-01): the IEEE 1584-2018 reference path (fault_analysis/arc_flash_reference.py, incident energy method only, no PPE category). CLOSED — it opens only when this flag is strictly enabled AND a valid approval record of a protection engineer is present (ARC_FLASH_REFERENCE_APPROVAL_FILE / _JSON); the flag alone never opens it.
+DEFAULT_FEATURE_FLAGS["arc_flash_ieee1584_reference"] = {"enabled": False, "status": "alpha", "description": "Arc flash by the IEEE 1584-2018 incident energy method (reference arcflash 2a4bd82) - closed until a protection engineer's approval record", "rollout_percentage": 0}
 # Enabled-beta: SQL StudyResult persistence for project-linked runs verified green (122 persist/export tests); runtime availability stays within the declared BETA stage.
 DEFAULT_FEATURE_FLAGS["data_import"] = {"enabled": True, "status": "beta", "description": "In-chat power system data import (P9) - enabled-beta (fail-closed validation)", "rollout_percentage": 100}
 # Enabled-beta: the P0.3 precondition is met (tests/test_results_store.py, tests/test_study_persistence_identity.py, tests/test_p9_data_import_export.py); export:create RBAC gate stays enforced at the endpoint layer.

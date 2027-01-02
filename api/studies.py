@@ -58,8 +58,6 @@ from core_model.system import System  # noqa: F401
 from core_model.transformer import Transformer  # noqa: F401
 from engine.arc_flash_policy import (
     ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
-    is_arc_flash,
-    is_simplified_arc_flash_payload,
 )
 from services.execution_orchestrator import get_execution_orchestrator
 from services.study_executor import StudyExecutor
@@ -562,9 +560,15 @@ async def run_study(
         # Review item 2: the capability registry already rejects arc_flash in the orchestrator
         # (403 ARC_FLASH_SIMPLIFIED_MODEL_BLOCKED). This guard is independent of it: even a
         # misconfigured orchestrator can never return or persist a simplified arc flash result.
-        if is_arc_flash(payload.study_type) or is_simplified_arc_flash_payload(
-            getattr(canonical_res, "data", None)
-        ):
+        from engine.arc_flash_policy import arc_flash_results_withheld, is_arc_flash
+
+        if is_arc_flash(payload.study_type) and canonical_res.status != "rejected" and not canonical_res.success and canonical_res.errors:
+            # Owner round 4: the IEEE 1584-2018 reference path refuses an incomplete or invalid
+            # input before any calculation — the refusal is the answer (nothing was calculated).
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(canonical_res.errors[0])
+            )
+        if arc_flash_results_withheld(payload.study_type, getattr(canonical_res, "data", None)):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE)
         result = canonical_res.to_study_result()
         # Canonical persistence: write both ResultStore and SQL StudyResult via shared helper

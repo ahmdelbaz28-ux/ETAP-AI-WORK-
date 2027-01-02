@@ -34,6 +34,76 @@ class ArcFlashLabelSpec:
     upstream_device: str = "Main Circuit Breaker"
     standard: str = "NFPA 70E / IEEE 1584-2018"
     is_danger: bool = False
+    #: Owner round 4: set only for a result of the IEEE 1584-2018 reference path (incident energy
+    #: method): the label then names the method and the governing case and prints no PPE category.
+    reference: Dict[str, Any] | None = None
+    governing_case: str | None = None
+
+    @classmethod
+    def from_reference_result(
+        cls,
+        equipment_name: str,
+        result: Any,
+        upstream_device: str = "",
+    ) -> ArcFlashLabelSpec:
+        """Label specification from a result of the IEEE 1584-2018 reference path.
+
+        Incident energy and arc flash boundary only (incident energy method): no PPE category is
+        printed. Refused while the reference path is closed and for anything that is not a
+        reference result.
+        """
+        import math
+
+        from engine.arc_flash_policy import (
+            ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE,
+            ArcFlashSimplifiedBlocked,
+        )
+        from fault_analysis.arc_flash_reference import (
+            REFERENCE_METHOD,
+            is_reference_arc_flash_result,
+        )
+
+        if not is_reference_arc_flash_result(result):
+            raise ValueError(
+                "Cannot generate an arc flash label: the result is not a result of the IEEE 1584-2018 "
+                "reference path."
+            )
+        from engine.arc_flash_policy import arc_flash_results_withheld
+
+        if arc_flash_results_withheld("arc_flash", result):
+            raise ArcFlashSimplifiedBlocked(ARC_FLASH_SIMPLIFIED_BLOCKED_MESSAGE)
+
+        values = {
+            "incident_energy": result["incident_energy_cal_cm2"],
+            "arc_flash_boundary_mm": result["arc_flash_boundary_mm"],
+            "voltage_kv": result["voltage_kv"],
+            "bolted_fault_current_ka": result["bolted_fault_current_ka"],
+            "working_distance_mm": result["working_distance_mm"],
+            "arc_gap_mm": result["arc_gap_mm"],
+        }
+        for name, val in values.items():
+            if val is None or not math.isfinite(float(val)) or float(val) <= 0.0:
+                raise ValueError(f"Label generation blocked: {name} must be finite and positive (got {val}).")
+        energy = float(values["incident_energy"])
+        boundary_mm = float(values["arc_flash_boundary_mm"])
+        reference = dict(result["reference"])
+        return cls(
+            equipment_name=equipment_name,
+            voltage_kv=float(values["voltage_kv"]),
+            bolted_fault_ka=float(values["bolted_fault_current_ka"]),
+            arc_flash_boundary_mm=boundary_mm,
+            arc_flash_boundary_in=boundary_mm / 25.4,
+            incident_energy_cal_cm2=energy,
+            working_distance_mm=float(values["working_distance_mm"]),
+            working_distance_in=float(values["working_distance_mm"]) / 25.4,
+            ppe_level="",
+            ppe_description="",
+            upstream_device=upstream_device,
+            standard=REFERENCE_METHOD,
+            is_danger=energy > 40.0,
+            reference=reference,
+            governing_case=str(result.get("governing_case") or ""),
+        )
 
     @classmethod
     def from_calculation_result(
@@ -190,6 +260,14 @@ class ArcFlashLabelSpec:
         """Generate ANSI Z535 compliant SVG label markup."""
         header_color = "#D32F2F" if self.is_danger else "#F57C00"
         header_text = "DANGER" if self.is_danger else "WARNING"
+        if self.reference is not None:
+            commit = str(self.reference.get("commit") or "")[:7]
+            ppe_line = (
+                f'  <text x="20" y="178" font-size="12">IEEE 1584-2018 incident energy method (reference {commit}) — '
+                f"governing case: {self.governing_case}; no PPE category assigned</text>"
+            )
+        else:
+            ppe_line = f'  <text x="20" y="178" font-size="12">PPE Category: <tspan font-weight="bold">{self.ppe_level}</tspan> ({self.ppe_description})</text>'
 
         return f"""<svg width="400" height="260" viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif">
   <!-- Border and Background -->
@@ -205,7 +283,7 @@ class ArcFlashLabelSpec:
   <text x="20" y="118" font-size="12">Nominal Voltage: {self.voltage_kv:.2f} kV | Fault: {self.bolted_fault_ka:.1f} kA</text>
   <text x="20" y="138" font-size="12">Incident Energy: <tspan font-weight="bold" fill="{header_color}">{self.incident_energy_cal_cm2:.2f} cal/cm²</tspan> at {self.working_distance_in:.1f} in</text>
   <text x="20" y="158" font-size="12">Arc Flash Boundary: <tspan font-weight="bold">{self.arc_flash_boundary_in:.1f} in</tspan> ({self.arc_flash_boundary_mm:.0f} mm)</text>
-  <text x="20" y="178" font-size="12">PPE Category: <tspan font-weight="bold">{self.ppe_level}</tspan> ({self.ppe_description})</text>
+  {ppe_line}
 
   <!-- Protection and Standard Footnote -->
   <line x1="10" y1="195" x2="390" y2="195" stroke="#CCCCCC" stroke-width="1.5"/>
@@ -229,4 +307,6 @@ class ArcFlashLabelSpec:
             "ppe_description": self.ppe_description,
             "upstream_device": self.upstream_device,
             "standard": self.standard,
+            "reference": self.reference,
+            "governing_case": self.governing_case,
         }

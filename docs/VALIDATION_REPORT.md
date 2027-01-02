@@ -71,18 +71,14 @@ Execution converged in 4 iterations using Newton-Raphson full Jacobian formulati
 
 ---
 
-## 4. IEEE 1584-2018 Arc Flash Gold Standard Test Cases
+## 4. IEEE 1584-2018 Arc Flash Reference Path
 
-AhmedETAP uses the published IEEE 1584-2018 standard test cases loaded directly from [`tests/gold_cases/ieee1584_st_published.json`](../tests/gold_cases/ieee1584_st_published.json).
+Corrected 2027-01-02 (owner round 4). The arc flash calculation is the vendored reference (github.com/LiaungYip/arcflash at `2a4bd82`) through the strict binding layer `fault_analysis/arc_flash_ieee1584.py`; the simplified model is quarantined.
 
-Verified via automated test suite [`tests/test_arcflash_1584_st_cases.py`](../tests/test_arcflash_1584_st_cases.py):
-- **Case ST-1** (VCB, 0.48 kV, open air enclosure): Validated arcing current $I_{arc}$ within $\pm 5\%$ and incident energy $E$ within $\pm 15\%$ of published Annex D reference.
-- **Case ST-2** (VCBB, 0.48 kV, barrier configuration): Verified non-linear electrode boundary effects.
-- **Case ST-3** (HCB, 0.48 kV, horizontal electrodes): Verified horizontal convection directional arc flash multiplier.
-- **Case ST-4** (VOA, 0.48 kV, open air): Validated zero enclosure boundary reflection.
-- **Case ST-5** (HOA, 0.48 kV, open air horizontal): Validated horizontal open-air dispersion.
-- **Case ST-6** (VCB, 4.16 kV, medium voltage switchgear): Validated medium-voltage curve fitting equations.
-- **Case ST-7** (VCBB, 13.8 kV, distribution switchgear): Validated high-voltage enclosure reflection and boundary safety margins.
+- **Annex D.1 and D.2:** every intermediate and final value asserted at the printed precision — `tests/test_arc_flash_ieee1584_binding.py`.
+- **Official spreadsheet matrix:** all 144,000 rows — 105,120 calculated with no relative difference above 0.1 % (worst 0.00024 %), 38,880 refused because the enclosure width is below four times the gap — `tests/test_arc_flash_ieee1584_matrix.py`.
+- **Gold file:** `tests/gold_cases/ieee1584_reference_cases.json`, written and verified by `scripts/arc_flash_reference_gold.py` (replaces `ieee1584_st_published.json`, whose "published" numbers were the simplified model's own output).
+- **Activation:** closed until the flag `arc_flash_ieee1584_reference` is strictly enabled and a valid approval record of a protection engineer is present — `docs/arc_flash/REFERENCE_PATH.md`, `docs/validation/arc_flash_validation.md`.
 
 ---
 

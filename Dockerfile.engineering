@@ -78,6 +78,7 @@ COPY core/ /app/core/
 COPY security/ /app/security/
 COPY load_flow/ /app/load_flow/
 COPY fault_analysis/ /app/fault_analysis/
+COPY third_party/arcflash/ /app/third_party/arcflash/
 COPY digital_twin/ /app/digital_twin/
 COPY knowledge/ /app/knowledge/
 COPY coordination/ /app/coordination/
