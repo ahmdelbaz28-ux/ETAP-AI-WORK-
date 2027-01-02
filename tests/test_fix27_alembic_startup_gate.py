@@ -38,7 +38,7 @@ def test_alembic_config_and_head_revision() -> None:
     # migrations were pulled from the automatic chain (they aborted the production
     # boot on a live schema). The head is the additive 031 column, after the
     # idempotent platform-role seed.
-    assert head_rev == "031_add_revoked_at_to_invitations"
+    assert head_rev == "032_add_tenant_to_equipment"
 
 
 @pytest.mark.asyncio
