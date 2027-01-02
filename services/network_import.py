@@ -24,6 +24,7 @@ import hashlib
 import io
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -371,7 +372,10 @@ def _assemble(
         warnings.append(Issue("buses", f"{len(slack)} 'slack' buses; usually a network has one."))
 
     def branch(
-        rows: list[dict[str, Any]], kind: str, id_field: str, extra: dict[str, Any] | None = None
+        rows: list[dict[str, Any]],
+        kind: str,
+        id_field: str,
+        extra_fields: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         seen: set[int] = set()
@@ -419,7 +423,7 @@ def _assemble(
                 item["name"] = row["name"]
             if row.get("rating_mva") is not None:
                 item["rating_mva"] = row["rating_mva"]
-            item.update(extra(row) if extra else {})
+            item.update(extra_fields(row) if extra_fields else {})
             out.append(item)
         return out
 
