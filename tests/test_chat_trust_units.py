@@ -203,7 +203,7 @@ def test_apply_release_masks_markers_without_a_verdict_and_counts_masked():
     )
     assert text == "A 8.3 B ▒▒▒ C ▒▒▒" and masked == 2
     summary = ct.summarize_verification({"1": {"masked": True}}, verifier_error=False)
-    assert summary == {"status": "partially_verified", "held": 1, "released": 0, "masked": 1}
+    assert summary == {"status": "partially_verified", "held": 1, "released": 0, "masked": 1, "general": 0}
     assert ct.summarize_verification({}, verifier_error=False)["status"] == "no_numbers"
     assert (
         ct.summarize_verification({"1": {"masked": True}}, verifier_error=True)["status"]
