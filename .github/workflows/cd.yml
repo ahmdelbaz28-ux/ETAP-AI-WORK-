@@ -199,7 +199,11 @@ jobs:
           path: ui/dist
 
   deploy-hf:
-    needs: [guard, validate-secrets, build-ui]
+    # Owner decision 2027-01-02: the API (this job) is never deployed alone. It deploys only
+    # after the UI deployment (deploy-vercel) succeeded, so a failed UI deploy leaves both
+    # the UI and the API on the last revision instead of pairing a new API with an old UI
+    # (CD runs 1937-1969 deployed the API while deploy-vercel failed).
+    needs: [guard, validate-secrets, build-ui, deploy-vercel]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production

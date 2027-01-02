@@ -632,8 +632,14 @@ class ChiefEngineeringOrchestrator:
         tenant_id: str | None = None,
         user_id: str | None = None,
         trace_id: str | None = None,
+        user_role: str | None = None,
     ) -> Any:
-        """Execute a single engineering study via the canonical ExecutionOrchestrator (Phase 15)."""
+        """Execute a single engineering study via the canonical ExecutionOrchestrator (Phase 15).
+
+        ``user_role`` is the authenticated caller's role (the studies API and the chat pass it
+        from the server-side identity, never from client input); without it the execution
+        policy denies every capability protected by a role policy.
+        """
         from services.execution_orchestrator import get_execution_orchestrator
         from services.execution_request import ExecutionRequest
 
@@ -644,6 +650,7 @@ class ChiefEngineeringOrchestrator:
             capability_id=study_key,
             tenant_id=tenant_id or params.get("tenant_id") or "default",
             user_id=user_id or params.get("user_id") or "system",
+            user_role=str(user_role or params.get("user_role") or ""),
             trace_id=trace_id or params.get("trace_id"),
             input={
                 "system": system_data,

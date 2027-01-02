@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -13,6 +14,7 @@ from engine.unified_chat_core import (
     UniversalSessionContext,
     dispatch_chat_to_orchestrator,
 )
+from services.execution_request import CanonicalExecutionResult
 
 
 def test_dag_kahn_order_and_dual_control_halt():
@@ -59,10 +61,22 @@ async def test_dispatch_chat_to_orchestrator_zero_guessing_and_delegation():
     assert missing["orchestrated"] is False
     assert "INSUFFICIENT_DATA" in missing["reason"]
 
-    # Delegates to ChiefEngineeringOrchestrator when explicit inputs provided
+    # Delegates to ChiefEngineeringOrchestrator when explicit inputs provided. The fake
+    # returns the type the orchestrator really returns (CanonicalExecutionResult): a
+    # hand-made dict hid the production "not JSON serializable" stream cut (2027-01-02).
+    from services.execution_request import CanonicalExecutionResult
+
+    canonical = CanonicalExecutionResult(
+        execution_id="exec-n3",
+        request_id="req-n3",
+        capability_id="load_flow",
+        tenant_id="t-n3",
+        user_id="u-n3",
+        data={"converged": True},
+    )
     with patch(
         "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
-        new=AsyncMock(return_value={"status": "completed", "converged": True}),
+        new=AsyncMock(return_value=canonical),
     ):
         res = await dispatch_chat_to_orchestrator(
             prompt="Run load flow",
@@ -72,7 +86,8 @@ async def test_dispatch_chat_to_orchestrator_zero_guessing_and_delegation():
         )
     assert res["orchestrated"] is True
     assert res["active_revision"] == "Rev-3"
-    assert res["result"]["converged"] is True
+    assert isinstance(res["result"], dict) and res["result"]["data"]["converged"] is True
+    json.dumps(res)
 
 
 def _build_chat_stream_test_client():
@@ -94,11 +109,25 @@ def _build_chat_stream_test_client():
     return TestClient(app)
 
 
+def _canonical_result() -> CanonicalExecutionResult:
+    """The type execute_study really returns (never a hand-made dict: see the dispatch test)."""
+    from services.execution_request import CanonicalExecutionResult
+
+    return CanonicalExecutionResult(
+        execution_id="exec-n3",
+        request_id="req-n3",
+        capability_id="load_flow",
+        tenant_id="t-n3",
+        user_id="u-n3",
+        data={"converged": True},
+    )
+
+
 def test_chat_stream_intercepts_study_intent_dispatches_and_streams_revision():
     client = _build_chat_stream_test_client()
     with patch(
         "agents.orchestrator.ChiefEngineeringOrchestrator.execute_study",
-        new=AsyncMock(return_value={"status": "completed", "converged": True}),
+        new=AsyncMock(return_value=_canonical_result()),
     ):
         resp = client.post(
             "/api/v1/chat/stream",

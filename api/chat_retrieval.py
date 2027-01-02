@@ -35,38 +35,18 @@ _FROZEN_KB_FILES = ("skills/etap-expert.md", "skills/etap-ai-agent-system-prompt
 _MAX_SNIPPET_CHARS = 600
 _MAX_HITS = 3
 
-#: Arabic engineering term → English corpus term (the guide corpus is English).
-AR_EN_GLOSSARY: Tuple[Tuple[str, str], ...] = (
-    ("تيار القصر", "short circuit"),
-    ("القصر", "short circuit"),
-    ("القوس الكهربائي", "arc flash"),
-    ("ومضة القوس", "arc flash"),
-    ("تدفق الحمل", "load flow"),
-    ("سريان الحمل", "load flow"),
-    ("الحماية", "protection"),
-    ("المرحل", "relay"),
-    ("تنسيق", "coordination"),
-    ("التأريض", "grounding"),
-    ("شبكة التأريض", "ground grid"),
-    ("المحول", "transformer"),
-    ("الجهد", "voltage"),
-    ("التيار", "current"),
-    ("القدرة", "power"),
-    ("التوافقيات", "harmonics"),
-    ("المحرك", "motor"),
-    ("بدء المحرك", "motor starting"),
-    ("الكابل", "cable"),
-    ("الشبكة", "network"),
-    ("المحطة", "substation"),
-    ("الحمل", "load"),
-    ("الاستقرار", "stability"),
-    ("الطاقة", "energy"),
-    ("القاطع", "breaker"),
-    ("الخط", "line"),
-    ("الناقل", "bus"),
+#: Arabic engineering term → English corpus term — one source, shared with the lexical and
+#: dense search of the guide corpus (owner round 4, guide brain).
+from etap_user_guide.etap_guide_rag import (  # noqa: E402
+    AR_EN_GLOSSARY,
+    bridge_query,
 )
+from etap_user_guide.etap_guide_rag import has_arabic as _rag_has_arabic  # noqa: E402
 
-_ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+def has_arabic(text: str) -> bool:
+    """Kept for the callers of this module; one implementation in the corpus module."""
+    return _rag_has_arabic(text)
 
 
 @dataclass
@@ -79,18 +59,6 @@ class ChatRetrieval:
     @property
     def status(self) -> str:
         return str(self.provenance.get("status") or "unavailable")
-
-
-def has_arabic(text: str) -> bool:
-    return bool(_ARABIC_RE.search(text or ""))
-
-
-def bridge_query(question: str) -> str:
-    """Return the English-augmented query for an Arabic question (identity otherwise)."""
-    if not has_arabic(question):
-        return question
-    extra = [en for ar, en in AR_EN_GLOSSARY if ar in question]
-    return (question + " " + " ".join(dict.fromkeys(extra))).strip()
 
 
 def _guide_hits(question: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
