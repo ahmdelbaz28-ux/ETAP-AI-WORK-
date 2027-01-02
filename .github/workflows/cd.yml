@@ -569,6 +569,10 @@ jobs:
           SMOKE_EXPECTED_SIGNUP_ROLE: viewer
           ENGINEERING_SERVICE_API_KEY: ${{ secrets.ENGINEERING_SERVICE_API_KEY }}
           HF_API_KEY: ${{ secrets.HF_API_KEY }}
+          # Launch phase 1, item 3: once registration is INVITE_ONLY the public signup is
+          # refused (the gate proves it) and the permanent smoke account signs in instead.
+          SMOKE_USERNAME: ${{ secrets.SMOKE_USERNAME }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
         run: |
           set -euo pipefail
           python3 scripts/post_deploy_smoke.py
