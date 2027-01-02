@@ -242,15 +242,14 @@ async def dispatch_chat_to_orchestrator(
         }
 
     orchestrator = ChiefEngineeringOrchestrator()
+    # execute_study declares tenant_id / user_id / trace_id — a ``context`` keyword raised
+    # TypeError in production and cut the chat stream for every study requested from the chat
     result = await orchestrator.execute_study(
         study_type=study_type,
         system_data=system_data,
-        context={
-            "session_id": context.session_id,
-            "tenant_id": context.tenant_id,
-            "project_id": context.project_id,
-            "active_revision": context.active_revision,
-        },
+        tenant_id=context.tenant_id,
+        user_id=context.user_id,
+        trace_id=context.session_id,
     )
     return {
         "orchestrated": True,
@@ -367,7 +366,7 @@ _EXPLANATION_CUE_RE = re.compile(
     r"(?<![\w])(?:what(?:'s| is| are)?|whats|explain(?:s|ing)?|define|describe|tell me about|meaning of|"
     r"how does|how do|how to|why|difference between|introduce|overview of)"
     r"|(?:اشرح|شرح|ما هو|ما هي|ماهو|ماهي|ما معني|ماذا يعني|يعني ايه|ايه يعني|عرف|عرف لي|وضح|اوضح|"
-    r"كيف يعمل|كيف تعمل|معلومات عن|نبذه عن|introduce me to)",
+    r"كيف|معلومات عن|نبذه عن|introduce me to)",
     re.IGNORECASE,
 )
 _EXECUTION_VERB_RE = re.compile(

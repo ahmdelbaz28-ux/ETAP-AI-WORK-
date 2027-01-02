@@ -2047,12 +2047,19 @@ async def _study_intent_event_stream(
                     logger.debug("chat study cache lookup skipped: %s", cache_exc)
 
             t_study_start = time.monotonic()
-            dispatch_res = await dispatch_chat_to_orchestrator(
-                prompt=prompt,
-                context=context,
-                study_type=entry["action"],
-                system_data=system_data,
-            )
+            try:
+                dispatch_res = await dispatch_chat_to_orchestrator(
+                    prompt=prompt,
+                    context=context,
+                    study_type=entry["action"],
+                    system_data=system_data,
+                )
+            except Exception as exc:  # noqa: BLE001 — a failing study is reported, the stream is never cut
+                logger.exception("chat workflow step %s (%s) failed to dispatch", entry.get("step_id"), entry.get("action"))
+                dispatch_res = {
+                    "orchestrated": False,
+                    "reason": f"INTERNAL_ERROR: the study could not be dispatched ({exc.__class__.__name__}).",
+                }
             study_elapsed_ms = int((time.monotonic() - t_study_start) * 1000)
             if dispatch_res.get("orchestrated"):
                 entry["status"] = "COMPLETED"
