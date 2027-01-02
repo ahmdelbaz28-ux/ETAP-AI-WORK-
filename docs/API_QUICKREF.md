@@ -55,7 +55,7 @@ Obtain token via `POST /api/auth/login` with username & password.
 | `POST` | `/api/v1/predictive/anomaly-detect` | Predictive Analytics Endpoints | Detect anomalies in measurement data streams. | [Docs](API_REFERENCE.md#post-apiv1predictiveanomaly-detect) |
 | `POST` | `/api/v1/predictive/fault-predict` | Predictive Analytics Endpoints | Predict fault type from measurement signatures. | [Docs](API_REFERENCE.md#post-apiv1predictivefault-predict) |
 | `WS` | `/ws/study/{study_id}` | WebSocket Endpoints | Subscribe to real-time updates for a running study. | [Docs](API_REFERENCE.md#ws-wsstudystudy_id) |
-| `POST` | `/api/v1/reports/generate` | Report Generation | Generate an engineering report from analysis results. | [Docs](API_REFERENCE.md#post-apiv1reportsgenerate) |
+| `POST` | `/api/v1/export/{project_id}/pdf` | Report Generation | Export the engineering report of a project's completed studies as a PDF (permission `export:create`). There is no `/api/v1/reports/generate` endpoint — corrected 2027-01-02. | [Docs](API_REFERENCE.md#post-apiv1reportsgenerate) |
 | `GET` | `/api/v1/reports/download/{filename}` | Report Generation | Download a generated report file. | [Docs](API_REFERENCE.md#get-apiv1reportsdownloadfilename) |
 | `POST` | `/api/v1/knowledge/search` | Knowledge Base Endpoints | Search the engineering knowledge base using RAG. | [Docs](API_REFERENCE.md#post-apiv1knowledgesearch) |
 | `POST` | `/api/v1/knowledge/add` | Knowledge Base Endpoints | Add a document to the engineering knowledge base. | [Docs](API_REFERENCE.md#post-apiv1knowledgeadd) |
