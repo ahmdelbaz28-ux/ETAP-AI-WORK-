@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T03:38:34.504531+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T06:07:47.191509+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -15,7 +15,7 @@
 | Python | Functions | 1136 |
 | UI | Files (TSX/TS) | 264 |
 | Test | Files | 508 |
-| Total | Tests | 6361 |
+| Total | Tests | 6366 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
 | Environment | Variables | 598 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEEE 242, IEC 60255, IEC60255 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -58,7 +58,7 @@
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -977,7 +977,7 @@ Motor starting current, voltage dip, torque, a
 - **Class** `MotorStartingAgent` (line 102)
   - Methods: `calculate_starting_current()`, `calculate_voltage_dip()`, `calculate_transient_voltage_drop()`, `calculate_starting_torque()`, `calculate_acceleration_time()`, `execute()`, `validate_result()`
 
-#### 📄 `agents/orchestrator.py` _29.8 KB_
+#### 📄 `agents/orchestrator.py` _30.1 KB_
 > AhmedETAP - Multi-Agent Orchestrator
 ====================================
 Chief Engineering Orchestrator that coordinates all specialized agents
@@ -985,7 +985,7 @@ for a
 
 - **Class** `ChiefEngineeringOrchestrator` (line 80)
   - Methods: `get_agents_info()`, `assemble_task_context()`, `create_planning_plan()`, `submit_task()`, `execute_autonomous_workflow()`, `execute_execution_plan()`, `route_user_goal()`, `get_study_type_mapping()`
-- **def** `get_orchestrator()` (line 743)
+- **def** `get_orchestrator()` (line 750)
 
 #### 📄 `agents/output_schema_guard.py` _11.7 KB_
 > agents/output_schema_guard.py — Code-Gated Output Validation
@@ -2926,14 +2926,6 @@ Provides CRUD endpoints for:
 - **async def** `update_generator()` (line 577)
 - **async def** `delete_generator()` (line 629)
 
-#### 📄 `api/cron/digest.py` _3.6 KB_
-> Vercel Serverless Function — Email Digest Cron Trigger
-======================================================
-Triggered by Vercel Cron daily at 08:00 
-
-- **Class** `handler` (line 18)
-  - Methods: `do_POST()`, `do_GET()`
-
 #### 📄 `api/config/__init__.py` _0.2 KB_
 > Production configuration module for AhmedETAP.
 
@@ -2943,15 +2935,6 @@ Triggered by Vercel Cron daily at 08:00
 
 Contains configuration flags and environment validation for production deployment.
 
-
-#### 📄 `api/models/__init__.py` _0.0 KB_
-> API ORM Models package.
-
-
-#### 📄 `api/models/solver_parameters.py` _1.2 KB_
-> ORM model for ProjectSolverParameters.
-
-- **Class** `ProjectSolverParameters` (line 16)
 
 #### 📄 `api/services/__init__.py` _0.0 KB_
 > API Services package.
@@ -3002,6 +2985,23 @@ Single source of truth used by BOTH ``api/studies.py`` (``/api/v1/studies/r
 
 - **async def** `validate_study_project_access()` (line 100)
 - **async def** `persist_canonical_study_result()` (line 119)
+
+#### 📄 `api/cron/digest.py` _3.6 KB_
+> Vercel Serverless Function — Email Digest Cron Trigger
+======================================================
+Triggered by Vercel Cron daily at 08:00 
+
+- **Class** `handler` (line 18)
+  - Methods: `do_POST()`, `do_GET()`
+
+#### 📄 `api/models/__init__.py` _0.0 KB_
+> API ORM Models package.
+
+
+#### 📄 `api/models/solver_parameters.py` _1.2 KB_
+> ORM model for ProjectSolverParameters.
+
+- **Class** `ProjectSolverParameters` (line 16)
 
 ### 📦 `core/`
 
@@ -3455,7 +3455,7 @@ load flow solving
   - Methods: `build_sparse_ybus()`, `sparse_newton_raphson()`, `compare_memory()`, `benchmark()`
 - **def** `create_ieee_test_system()` (line 1018)
 
-#### 📄 `engine/unified_chat_core.py` _33.3 KB_
+#### 📄 `engine/unified_chat_core.py` _34.4 KB_
 > engine/unified_chat_core.py — Gate N3: Unified Chat Core & DAG Orchestration.
 
 Provides:
@@ -3466,21 +3466,21 @@ Provides:
 - **Class** `DAGStep` (line 57)
 - **Class** `CompositeWorkflowDAG` (line 66)
   - Methods: `topological_order()`, `prepare_execution_plan()`
-- **Class** `ChatStudyIntent` (line 262)
-- **Class** `DisambiguationRequest` (line 470)
-- **Class** `AgentRunRecord` (line 719)
+- **Class** `ChatStudyIntent` (line 284)
+- **Class** `DisambiguationRequest` (line 492)
+- **Class** `AgentRunRecord` (line 741)
   - Methods: `to_dict()`
-- **Class** `AgentRunStore` (line 757)
+- **Class** `AgentRunStore` (line 779)
   - Methods: `save_run()`, `get_latest_run()`, `create_pending_approval_for_step()`
 - **async def** `dispatch_chat_to_orchestrator()` (line 124)
-- **def** `is_explanatory_utterance()` (line 379)
-- **def** `rank_chat_study_intents()` (line 425)
-- **def** `parse_chat_study_intent()` (line 464)
-- **def** `extract_project_id_from_prompt()` (line 481)
-- **def** `extract_generative_design_params()` (line 494)
-- **def** `format_generative_design_response()` (line 574)
-- **def** `validate_study_inputs_zero_guessing()` (line 635)
-- **def** `next_revision_label()` (line 710)
+- **def** `is_explanatory_utterance()` (line 401)
+- **def** `rank_chat_study_intents()` (line 447)
+- **def** `parse_chat_study_intent()` (line 486)
+- **def** `extract_project_id_from_prompt()` (line 503)
+- **def** `extract_generative_design_params()` (line 516)
+- **def** `format_generative_design_response()` (line 596)
+- **def** `validate_study_inputs_zero_guessing()` (line 657)
+- **def** `next_revision_label()` (line 732)
 
 #### 📄 `engine/benchmarks/ieee_cases.py` _119.9 KB_
 > engine/benchmarks/ieee_cases.py — IEEE Standard Benchmark Power Systems.
@@ -4002,24 +4002,6 @@ Enforces:
 - **def** `update_task_status()` (line 285)
 - **def** `verify_task_access()` (line 327)
 
-#### 📄 `services/doctr/main.py` _9.1 KB_
-> services/doctr/main.py — DocTR OCR Service for ETAP
-
-Standalone FastAPI service that provides OCR with bounding boxes.
-Called by etap.integration.docu
-
-- **Class** `Detection` (line 99)
-- **Class** `Word` (line 104)
-- **Class** `Line` (line 112)
-- **Class** `Block` (line 118)
-- **Class** `PageContent` (line 125)
-- **Class** `OCRResponse` (line 133)
-- **async def** `process_ocr_batch()` (line 141)
-- **async def** `lifespan()` (line 212)
-- **async def** `batch_ocr()` (line 222)
-- **async def** `root()` (line 262)
-- **async def** `health()` (line 267)
-
 #### 📄 `services/yolo/main.py` _7.0 KB_
 > services/yolo/main.py — YOLO Layout Segmentation Service for ETAP
 
@@ -4037,6 +4019,24 @@ Calle
 - **async def** `batch_segment()` (line 206)
 - **async def** `root()` (line 220)
 - **async def** `health()` (line 225)
+
+#### 📄 `services/doctr/main.py` _9.1 KB_
+> services/doctr/main.py — DocTR OCR Service for ETAP
+
+Standalone FastAPI service that provides OCR with bounding boxes.
+Called by etap.integration.docu
+
+- **Class** `Detection` (line 99)
+- **Class** `Word` (line 104)
+- **Class** `Line` (line 112)
+- **Class** `Block` (line 118)
+- **Class** `PageContent` (line 125)
+- **Class** `OCRResponse` (line 133)
+- **async def** `process_ocr_batch()` (line 141)
+- **async def** `lifespan()` (line 212)
+- **async def** `batch_ocr()` (line 222)
+- **async def** `root()` (line 262)
+- **async def** `health()` (line 267)
 
 ### 📦 `security/`
 
@@ -4673,21 +4673,6 @@ M
 - **Class** `TestETAPAdapter` (line 506)
   - Methods: `setUp()`, `test_bus_to_unified()`, `test_transformer_to_unified()`, `test_cable_to_unified()`
 
-#### 📄 `copilot/translation/__init__.py` _0.2 KB_
-> Translation Engine — Bidirectional engineering data translation.
-
-
-#### 📄 `copilot/translation/engine.py` _23.4 KB_
-> CAD Translation Engine
-======================
-Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
-
-Mapping Arch
-
-- **Class** `MappingDirection` (line 37)
-- **Class** `TranslationEngine` (line 259)
-  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
-
 #### 📄 `copilot/ai/__init__.py` _0.2 KB_
 > AI Drawing Engine — Autonomous CAD generation from natural language.
 
@@ -4744,6 +4729,21 @@ REST API for the Engineering Copilot that orchestrates ETAP, AutoCAD, Revi
 - **Class** `CopilotAPI` (line 115)
   - Methods: `get_router()`
 - **def** `create_app()` (line 359)
+
+#### 📄 `copilot/translation/__init__.py` _0.2 KB_
+> Translation Engine — Bidirectional engineering data translation.
+
+
+#### 📄 `copilot/translation/engine.py` _23.4 KB_
+> CAD Translation Engine
+======================
+Bidirectional translation between ETAP, AutoCAD, Revit, and the Unified Engineering Model.
+
+Mapping Arch
+
+- **Class** `MappingDirection` (line 37)
+- **Class** `TranslationEngine` (line 259)
+  - Methods: `get_drawing_rule()`, `get_all_mapping_rules()`, `etap_to_unified()`, `unified_to_etap()`, `unified_to_autocad_commands()`, `etap_to_autocad()`, `revit_to_unified()`, `unified_to_revit_commands()`
 
 #### 📄 `copilot/mcp/__init__.py` _0.2 KB_
 > MCP Server — Engineering Copilot tool server.
@@ -6263,6 +6263,27 @@ Pydantic models for the Unifi
 - **Class** `ETAPModelAdapter` (line 540)
   - Methods: `bus_to_unified()`, `transformer_to_unified()`, `cable_to_unified()`
 
+#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
+> Revit Connector Package
+=======================
+Provides the Revit API integration layer for the Engineering Copilot.
+
+Architecture:
+  Python service 
+
+
+#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
+> Revit Connector — Python Service Layer
+=======================================
+Orchestrates Revit BIM operations via the C# Revit Plugin.
+Supports rea
+
+- **Class** `RevitElementType` (line 36)
+- **Class** `RevitPluginClient` (line 68)
+  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
+- **Class** `RevitConnector` (line 241)
+  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
+
 #### 📄 `autodesk_connector/autocad/__init__.py` _0.6 KB_
 > AutoCAD Connector Package
 =========================
@@ -6285,27 +6306,6 @@ Provides
   - Methods: `is_available()`, `send_command()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `create_layer()`, `create_block()`, `insert_block()`
 - **Class** `AutoCADConnector` (line 393)
   - Methods: `is_connected()`, `open_drawing()`, `save_drawing()`, `create_drawing()`, `close_drawing()`, `draw_bus()`, `draw_transformer()`, `draw_cable()`
-
-#### 📄 `autodesk_connector/revit/__init__.py` _0.5 KB_
-> Revit Connector Package
-=======================
-Provides the Revit API integration layer for the Engineering Copilot.
-
-Architecture:
-  Python service 
-
-
-#### 📄 `autodesk_connector/revit/connector.py` _16.9 KB_
-> Revit Connector — Python Service Layer
-=======================================
-Orchestrates Revit BIM operations via the C# Revit Plugin.
-Supports rea
-
-- **Class** `RevitElementType` (line 36)
-- **Class** `RevitPluginClient` (line 68)
-  - Methods: `is_available()`, `open_model()`, `save_model()`, `create_model()`, `create_element()`, `update_element()`, `delete_element()`, `read_element()`
-- **Class** `RevitConnector` (line 241)
-  - Methods: `is_connected()`, `open_model()`, `create_model()`, `save_model()`, `create_level()`, `create_room()`, `place_panel()`, `place_equipment()`
 
 ### 📦 `config/`
 
@@ -6495,11 +6495,6 @@ Supports rea
 - `Templates.tsx` → Exports: `Templates`
 - `UserApprovals.tsx` → Exports: `UserApprovals`
 - `VisionKeys.tsx` → Exports: `VisionKeys`
-- `AgentsTab.tsx` → Exports: `AgentsTab`
-- `ImportExportTab.tsx` → Exports: `ImportExportTab`
-- `McpServersTab.tsx` → Exports: `MCP_SERVERS_FALLBACK`, `McpServersTab`
-- `ProvidersTab.tsx` → Exports: `ProvidersTab`
-- `SkillsPromptsTab.tsx` → Exports: `SkillsPromptsTab`
 - `AIAssistant.test.tsx` → Exports: _none_
 - `AbortController.test.tsx` → Exports: _none_
 - `Dashboard.test.tsx` → Exports: _none_
@@ -6510,6 +6505,11 @@ Supports rea
 - `Settings.test.tsx` → Exports: _none_
 - `Studies.test.tsx` → Exports: _none_
 - `StudyRun-resubmit.test.tsx` → Exports: _none_
+- `AgentsTab.tsx` → Exports: `AgentsTab`
+- `ImportExportTab.tsx` → Exports: `ImportExportTab`
+- `McpServersTab.tsx` → Exports: `MCP_SERVERS_FALLBACK`, `McpServersTab`
+- `ProvidersTab.tsx` → Exports: `ProvidersTab`
+- `SkillsPromptsTab.tsx` → Exports: `SkillsPromptsTab`
 
 ### 🖥️ `components/`
 - `AISettingsPanel.tsx` → Exports: `AISettingsPanel`
@@ -6536,34 +6536,7 @@ Supports rea
 - `TitleBar.tsx` → Exports: `TitleBar`
 - `ZIPLoadEditorDialog.tsx` → Exports: `ZIPLoadEditorDialog`
 - `admin-primitives.tsx` → Exports: `StatRow`, `ErrorBanner`, `LoadingRow`, `inputClass`, `labelClass`, `StatCard`, `LoadingInline`, `JsonBlock`
-- `ActionCard.tsx` → Exports: `ActionCard`
-- `ApprovalCard.tsx` → Exports: `ApprovalCard`
-- `DecisionCard.tsx` → Exports: `DecisionCard`
-- `ResultCard.tsx` → Exports: `ResultCard`
-- `ContextPanel.tsx` → Exports: `ContextPanel`
-- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
-- `CommandPalette.tsx` → Exports: `CommandPalette`
-- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
-- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
-- `index.ts` → Exports: _none_
-- `OnboardingTour.tsx` → Exports: `OnboardingTour`
 - `CadSimReadyCard.tsx` → Exports: `CadSimReadyCard`
-- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
-- `ResultViewer.tsx` → Exports: `ResultViewer`
-- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
-- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
-- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
-- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
-- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
-- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
-- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
-- `ProviderKeysPanel.test.tsx` → Exports: _none_
-- `SecurityFlagsPanel.test.tsx` → Exports: _none_
-- `AppShell.tsx` → Exports: `AppShell`
-- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
-- `Sidebar.tsx` → Exports: `Sidebar`
-- `StatusBar.tsx` → Exports: `StatusBar`
-- `TopBar.tsx` → Exports: `TopBar`
 - `AISettingsModal.tsx` → Exports: `AISettingsModal`
 - `ActivityDrawer.tsx` → Exports: `ActivityDrawer`
 - `AgentTimeline.tsx` → Exports: `AgentTimeline`
@@ -6606,9 +6579,36 @@ Supports rea
 - `Tooltip.tsx` → Exports: `Tooltip`
 - `Visual.tsx` → Exports: `GlassPanel`, `AnimatedBackground`, `StatusIndicator`, `PremiumEmptyState`, `PremiumLoading`, `GradientText`, `Sparkline`, `GlowCard`
 - `index.ts` → Exports: _none_
+- `GridEditorViewer.tsx` → Exports: `GridEditorViewer`
+- `ResultViewer.tsx` → Exports: `ResultViewer`
+- `ResultsCharts.tsx` → Exports: `VOLTAGE_LOW`, `VOLTAGE_HIGH`, `ResultsCharts`
+- `payload.ts` → Exports: `STUDY_STANDARDS_MAP`, `resolveStudyStandard`, `toRedactedJson`, `extractTableData`, `extractVoltageProfile`, `extractLoadingProfile`, `extractTccCurves`, `extractArcFlashSummary`, `extractDiagram`
+- `ActionCard.tsx` → Exports: `ActionCard`
+- `ApprovalCard.tsx` → Exports: `ApprovalCard`
+- `DecisionCard.tsx` → Exports: `DecisionCard`
+- `ResultCard.tsx` → Exports: `ResultCard`
+- `MFASetup.tsx` → Exports: `QRCodeDisplay`, `MFASetup`
+- `index.ts` → Exports: _none_
+- `CommandPalette.tsx` → Exports: `CommandPalette`
+- `ShortcutsPanel.tsx` → Exports: `ShortcutsPanel`
+- `ContextPanel.tsx` → Exports: `ContextPanel`
+- `ErrorRecovery.tsx` → Exports: `ErrorRecovery`, `useErrorRecovery`
+- `OnboardingTour.tsx` → Exports: `OnboardingTour`
+- `AgentsSkillsPromptsPanel.tsx` → Exports: `AgentsSkillsPromptsPanel`
+- `ProviderKeysPanel.tsx` → Exports: `ProviderKeysPanel`
+- `SecurityFlagsPanel.tsx` → Exports: `SecurityFlagsPanel`
+- `VoiceDialectSettingsCard.tsx` → Exports: `VoiceDialectSettingsCard`
+- `AgentsSkillsPromptsPanel.test.tsx` → Exports: _none_
+- `ProviderKeysPanel.test.tsx` → Exports: _none_
+- `SecurityFlagsPanel.test.tsx` → Exports: _none_
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
 - `MagicHelpInspector.tsx` → Exports: `MagicHelpInspector`
 - `SmartHelpDrawer.tsx` → Exports: `SmartHelpDrawer`
+- `AppShell.tsx` → Exports: `AppShell`
+- `EngineeringWorkspace.tsx` → Exports: `EngineeringWorkspace`
+- `Sidebar.tsx` → Exports: `Sidebar`
+- `StatusBar.tsx` → Exports: `StatusBar`
+- `TopBar.tsx` → Exports: `TopBar`
 
 ### 🖥️ `components/help/`
 - `ContextHelpButton.tsx` → Exports: `ContextHelpButton`
@@ -6749,9 +6749,9 @@ Supports rea
 | Type | Count |
 |:---|---:|
 | ui-component | 334 |
+| api-route | 120 |
 | python-module | 41 |
 | ui-page | 63 |
-| api-route | 120 |
 | **TOTAL** | **558** |
 
 ---
@@ -6763,10 +6763,10 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
-| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents` |
+| `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
 | `core` | `agents`, `api`, `core_model`, `digital_twin`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `load_flow`, `scada_model`, `services` | `agents`, `api`, `copilot`, `engine`, `etap_integration`, `services` |
 | `core_model` | `network_solver`, `services` | `agents`, `api`, `core`, `digital_twin`, `engine`, `etap_integration`, `integrations`, `load_flow`, `services` |
 | `curves` | — | `agents`, `coordination`, `relays` |
@@ -6791,7 +6791,7 @@ Supports rea
 | `reporting` | `integrations` | `agents` |
 | `scada_model` | `ml` | `adms_control`, `core`, `digital_twin` |
 | `security` | `api`, `guards` | `api`, `etap_integration` |
-| `services` | `agents`, `api`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
+| `services` | `agents`, `api`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `fault_analysis`, `integrations`, `utils` | `agents`, `api`, `core`, `core_model`, `integrations`, `worker` |
 | `utils` | `engine` | `services` |
 | `visualization` | `relays` | `engine` |
 | `worker` | `etap_integration`, `services` | `api` |
@@ -6908,7 +6908,7 @@ Supports rea
 | `test_chat_retrieval_h6.py` | 5 | 0 | **5** |
 | `test_chat_stream.py` | 21 | 0 | **21** |
 | `test_chat_stream_custom_endpoint.py` | 12 | 0 | **12** |
-| `test_chat_study_dispatch.py` | 5 | 0 | **5** |
+| `test_chat_study_dispatch.py` | 10 | 0 | **10** |
 | `test_chat_trust_boundary.py` | 39 | 0 | **39** |
 | `test_chat_trust_bypasses.py` | 11 | 0 | **11** |
 | `test_chat_trust_review3.py` | 8 | 0 | **8** |
@@ -7255,6 +7255,41 @@ Supports rea
 | `test_zenon_scada_and_design_chat_e2e.py` | 4 | 0 | **4** |
 | `test_zero_guessing_guard.py` | 0 | 1 | **7** |
 | `test_zero_sequence_network.py` | 8 | 0 | **8** |
+| `test_api_values.py` | 26 | 0 | **26** |
+| `test_security_perf.py` | 12 | 0 | **12** |
+| `test_ui_interactive.py` | 11 | 0 | **11** |
+| `test_ui_real.py` | 11 | 0 | **11** |
+| `test_retry_behavior.py` | 11 | 0 | **11** |
+| `test_skill_loading.py` | 7 | 0 | **7** |
+| `test_skill_validator.py` | 12 | 0 | **12** |
+| `test_api_endpoints.py` | 12 | 0 | **12** |
+| `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
+| `test_optimal_power_flow.py` | 1 | 0 | **1** |
+| `test_calculations_regression.py` | 6 | 0 | **6** |
+| `test_ai_layer_evals.py` | 12 | 0 | **12** |
+| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
+| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
+| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
+| `test_state_transition_completeness.py` | 1 | 0 | **1** |
+| `test_arabic_text.py` | 3 | 0 | **3** |
+| `test_voice_gold_set.py` | 1 | 0 | **1** |
+| `test_arc_flash_scenario.py` | 0 | 1 | **6** |
+| `test_battery_storage_scenario.py` | 0 | 1 | **6** |
+| `test_cable_sizing_scenario.py` | 0 | 1 | **7** |
+| `test_earth_grid_scenario.py` | 0 | 1 | **6** |
+| `test_etap_execution_scenario.py` | 0 | 1 | **6** |
+| `test_generative_design_scenario.py` | 5 | 0 | **5** |
+| `test_gis_mock_scenario.py` | 0 | 1 | **4** |
+| `test_harmonic_scenario.py` | 0 | 1 | **6** |
+| `test_load_flow_scenario.py` | 0 | 1 | **6** |
+| `test_opf_scenario.py` | 0 | 1 | **6** |
+| `test_protection_scenario.py` | 0 | 1 | **6** |
+| `test_renewable_scenario.py` | 0 | 1 | **6** |
+| `test_report_scenario.py` | 0 | 1 | **6** |
+| `test_scada_scenario.py` | 0 | 1 | **6** |
+| `test_short_circuit_scenario.py` | 0 | 1 | **6** |
+| `test_stability_scenario.py` | 0 | 1 | **9** |
+| `test_validation_scenario.py` | 0 | 1 | **6** |
 | `test_autocad_advanced.py` | 8 | 0 | **8** |
 | `test_autocad_bridge.py` | 7 | 0 | **7** |
 | `test_autocad_commands.py` | 13 | 0 | **13** |
@@ -7276,41 +7311,6 @@ Supports rea
 | `test_revit_sync.py` | 3 | 0 | **3** |
 | `test_screen_capture.py` | 6 | 0 | **6** |
 | `test_transport_protocol.py` | 6 | 0 | **6** |
-| `test_optimal_power_flow.py` | 1 | 0 | **1** |
-| `test_ai_layer_evals.py` | 12 | 0 | **12** |
-| `test_cua_confirmation_ws.py` | 2 | 0 | **2** |
-| `test_retry_behavior.py` | 11 | 0 | **11** |
-| `test_skill_loading.py` | 7 | 0 | **7** |
-| `test_skill_validator.py` | 12 | 0 | **12** |
-| `test_api_endpoints.py` | 12 | 0 | **12** |
-| `test_arabic_text.py` | 3 | 0 | **3** |
-| `test_voice_gold_set.py` | 1 | 0 | **1** |
-| `test_calculations_regression.py` | 6 | 0 | **6** |
-| `test_arc_flash_scenario.py` | 0 | 1 | **6** |
-| `test_battery_storage_scenario.py` | 0 | 1 | **6** |
-| `test_cable_sizing_scenario.py` | 0 | 1 | **7** |
-| `test_earth_grid_scenario.py` | 0 | 1 | **6** |
-| `test_etap_execution_scenario.py` | 0 | 1 | **6** |
-| `test_generative_design_scenario.py` | 5 | 0 | **5** |
-| `test_gis_mock_scenario.py` | 0 | 1 | **4** |
-| `test_harmonic_scenario.py` | 0 | 1 | **6** |
-| `test_load_flow_scenario.py` | 0 | 1 | **6** |
-| `test_opf_scenario.py` | 0 | 1 | **6** |
-| `test_protection_scenario.py` | 0 | 1 | **6** |
-| `test_renewable_scenario.py` | 0 | 1 | **6** |
-| `test_report_scenario.py` | 0 | 1 | **6** |
-| `test_scada_scenario.py` | 0 | 1 | **6** |
-| `test_short_circuit_scenario.py` | 0 | 1 | **6** |
-| `test_stability_scenario.py` | 0 | 1 | **9** |
-| `test_validation_scenario.py` | 0 | 1 | **6** |
-| `test_api_values.py` | 26 | 0 | **26** |
-| `test_security_perf.py` | 12 | 0 | **12** |
-| `test_ui_interactive.py` | 11 | 0 | **11** |
-| `test_ui_real.py` | 11 | 0 | **11** |
-| `test_api_response_vs_frontend_type.py` | 3 | 0 | **3** |
-| `test_file_path_vs_link_href.py` | 1 | 0 | **1** |
-| `test_snake_case_camel_case_consistency.py` | 2 | 0 | **2** |
-| `test_state_transition_completeness.py` | 1 | 0 | **1** |
 
 ---
 
