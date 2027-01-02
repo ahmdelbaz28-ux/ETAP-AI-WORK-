@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T18:02:45.941152+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T18:57:16.668751+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,16 +10,16 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 450 |
-| Python | Classes | 1047 |
-| Python | Functions | 1142 |
+| Python | Files | 451 |
+| Python | Classes | 1052 |
+| Python | Functions | 1144 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 515 |
-| Total | Tests | 6388 |
+| Test | Files | 518 |
+| Total | Tests | 6418 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 599 |
-| Scripts | | 232 |
+| Environment | Variables | 600 |
+| Scripts | | 233 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
 | UI | Search Index Entries | 558 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEEE 242, IEC60255, IEC 60255 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -53,12 +53,12 @@
 | **Orchestrator.Py** | `orchestrator.py` | — | AhmedETAP - Multi-Agent Orchestrator ======================= |
 | **Output Schema Guard.Py** | `output_schema_guard.py` | — | agents/output_schema_guard.py — Code-Gated Output Validation |
 | **Predictive** | `predictive_agent.py` | — | AhmedETAP - Predictive Analytics Agent ===================== |
-| **Prompt Loader.Py** | `prompt_loader.py` | IEC 60909, IEEE 1584 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
+| **Prompt Loader.Py** | `prompt_loader.py` | IEEE 1584, IEC 60909 | AhmedETAP - Prompt Loader (Safety-Critical Edition) ======== |
 | **Registry.Py** | `registry.py` | — | AhmedETAP - Agent Registry & Specialist Agents ============= |
 | **Renewable** | `renewable_agent.py` | IEEE 1547 | AhmedETAP - Renewable Integration Agent ==================== |
 | **Router.Py** | `router.py` | — | AhmedETAP - Power System Goal Router ======================= |
 | **Scada** | `scada_agent.py` | IEC 61850 | AhmedETAP - SCADA Integration Agent ======================== |
-| **Stability** | `stability_agent.py` | IEEE 1584-2018, IEEE 399 | AhmedETAP - Stability Analysis Agent ======================= |
+| **Stability** | `stability_agent.py` | IEEE 399, IEEE 1584-2018 | AhmedETAP - Stability Analysis Agent ======================= |
 | **Weather** | `weather_agent.py` | — | AhmedETAP - Weather Impact Analysis Agent ================== |
 | **Workflow.Py** | `workflow.py` | — | AhmedETAP - Multi-Agent Workflow Engine ==================== |
 
@@ -122,7 +122,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **599** variables
+Total: **600** variables
 
 ### General
 
@@ -653,6 +653,7 @@ Total: **599** variables
 
 - `AGENT_ALLOW_PROD_SEED`
 - `API_KEY`
+- `ARC_FLASH_MATRIX_STRIDE`
 - `CI`
 - `COMMIT_SHA`
 - `DAYTONA_API_TOKEN`
@@ -3596,6 +3597,22 @@ This module implements preliminary arc flash screening equations based on
 - **def** `compute_arc_flash_provenance()` (line 45)
 - **def** `classify_nfpa70e_ppe()` (line 283)
 - **def** `validate_and_extract_arc_flash_params()` (line 856)
+
+#### 📄 `fault_analysis/arc_flash_ieee1584.py` _17.4 KB_
+> fault_analysis/arc_flash_ieee1584.py — IEEE 1584-2018 arc flash, strict binding layer.
+
+Owner round 4 (Arc Flash). The calculation itself is the vendo
+
+- **Class** `ArcFlashInputError` (line 60)
+- **Class** `DeviceCurve` (line 65)
+  - Methods: `time_ms()`
+- **Class** `ArcFlashInput` (line 106)
+- **Class** `ArcCaseResult` (line 134)
+  - Methods: `as_dict()`
+- **Class** `ArcFlashResult` (line 158)
+  - Methods: `governing()`, `as_dict()`
+- **def** `validate()` (line 231)
+- **def** `calculate_arc_flash_ieee1584()` (line 362)
 
 #### 📄 `fault_analysis/arc_flash_labels.py` _10.7 KB_
 > Arc Flash Warning Label Generator per NFPA 70E and ANSI Z535
@@ -6771,10 +6788,10 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-component | 334 |
 | api-route | 120 |
-| ui-page | 63 |
 | python-module | 41 |
+| ui-component | 334 |
+| ui-page | 63 |
 | **TOTAL** | **558** |
 
 ---
@@ -6786,7 +6803,7 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6806,7 +6823,7 @@ Supports rea
 | `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6861,8 +6878,11 @@ Supports rea
 | `test_approvals.py` | 0 | 8 | **27** |
 | `test_arc_flash_agent_calculations.py` | 0 | 5 | **11** |
 | `test_arc_flash_honesty_gate.py` | 3 | 0 | **3** |
+| `test_arc_flash_ieee1584_binding.py` | 24 | 0 | **24** |
 | `test_arc_flash_ieee1584_deep.py` | 0 | 8 | **22** |
+| `test_arc_flash_ieee1584_matrix.py` | 1 | 0 | **1** |
 | `test_arc_flash_monotonicity_property.py` | 3 | 0 | **3** |
+| `test_arc_flash_reference_provenance.py` | 5 | 0 | **5** |
 | `test_arc_flash_remediation_p0.py` | 0 | 4 | **14** |
 | `test_arc_flash_simplified_block.py` | 23 | 0 | **23** |
 | `test_arc_flash_single_engine.py` | 0 | 3 | **8** |
@@ -7354,6 +7374,7 @@ Supports rea
 | `scripts/api_matrix.py` | py | 8.9 KB | Full-surface API matrix runner for both live Spaces. |
 | `scripts/api_probe.py` | py | 3.6 KB | Postman-phase API probe: evidence gathering on both live Spa |
 | `scripts/apply_engineering_patch.py` | py | 2.2 KB |  |
+| `scripts/arc_flash_compare_openarcs.py` | py | 5.1 KB | scripts/arc_flash_compare_openarcs.py — independent comparis |
 | `scripts/arcgis_pro_indexing_workflow.py` | py | 10.1 KB |  |
 | `scripts/audit_agent_drift.py` | py | 6.8 KB | Agent drift auditor — detects inconsistencies between agents |
 | `scripts/backfill_user_roles.py` | py | 4.3 KB | scripts/backfill_user_roles.py — Idempotently backfill ``use |
@@ -7610,7 +7631,7 @@ Supports rea
 | `scripts/deploy-engineering-service.sh` | 10.3 KB | `0de0a3c9675b` |
 | `Makefile` | 12.8 KB | `2d50098ecf2a` |
 | `alembic.ini` | 2.5 KB | `1279127ea23b` |
-| `ruff.toml` | 10.4 KB | `9d3108097a05` |
+| `ruff.toml` | 10.6 KB | `257ca52980da` |
 | `nginx.conf` | 12.2 KB | `b09de99778a7` |
 | `hf-space/app.py` | 103.5 KB | `a7864c7b111f` |
 | `ui/package.json` | 4.1 KB | `2bc8e1a722ee` |
