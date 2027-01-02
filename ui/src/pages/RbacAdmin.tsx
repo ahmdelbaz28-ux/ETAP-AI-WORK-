@@ -22,6 +22,9 @@
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
+  Ban,
+  Check,
+  Copy,
   KeyRound,
   Loader2,
   Pencil,
@@ -31,10 +34,11 @@ import {
   ShieldCheck,
   Trash2,
   UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, Button, Card, EmptyState, Modal, Tabs } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Input, Modal, Select, Tabs } from "../components/ui";
 import { useNotify } from "../context/NotificationContext";
 import { API_BASE_URL } from "../lib/api-config";
 import { authHeaders } from "../lib/admin-fetch";
@@ -80,7 +84,7 @@ interface UserRoleResponse {
   roles: Role[];
 }
 
-type TabId = "roles" | "permissions" | "assignments";
+type TabId = "roles" | "permissions" | "assignments" | "invites";
 
 // ---------------------------------------------------------------------------
 // Fetch helpers
@@ -1101,6 +1105,242 @@ function AssignmentsTab({ roles }: AssignmentsTabProps) {
 // Main RbacAdmin page
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Invitations tab — create and cancel beta invitations with the role of the invitee
+// (owner, closed beta 2027-01-02, item 3; API: /api/v1/auth/invites)
+// ---------------------------------------------------------------------------
+
+interface Invitation {
+  readonly id: string;
+  readonly email: string;
+  readonly role: string;
+  readonly expires_at: string;
+  readonly created_at: string;
+  readonly used_at: string | null;
+  readonly revoked_at: string | null;
+}
+
+interface InvitationCreated extends Invitation {
+  readonly token: string;
+  readonly invite_url?: string;
+}
+
+function invitationStatus(invitation: Invitation): "used" | "revoked" | "expired" | "pending" {
+  if (invitation.used_at) return "used";
+  if (invitation.revoked_at) return "revoked";
+  if (new Date(invitation.expires_at).getTime() < Date.now()) return "expired";
+  return "pending";
+}
+
+export function InvitationsTab() {
+  const { notify } = useNotify();
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState("engineer");
+  const [creating, setCreating] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  // shown once, right after creation: the token is never listed again by the server
+  const [created, setCreated] = useState<InvitationCreated | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setInvitations((await rbacFetch<Invitation[]>("/api/v1/auth/invites")) ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load invitations");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const create = async () => {
+    if (!email.trim()) {
+      notify("error", "Enter the email address of the person to invite");
+      return;
+    }
+    setCreating(true);
+    try {
+      const result = await rbacFetch<InvitationCreated>("/api/v1/auth/invites", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim(), role }),
+      });
+      setCreated(result);
+      setCopied(false);
+      setEmail("");
+      notify("success", `Invitation for ${result.email} created`);
+      await load();
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : "Failed to create the invitation");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const cancel = async (invitation: Invitation) => {
+    if (!window.confirm(`Cancel the invitation for ${invitation.email}? Its link will stop working.`)) return;
+    setCancelling(invitation.id);
+    try {
+      await rbacFetch<Invitation>(`/api/v1/auth/invites/${invitation.id}`, { method: "DELETE" });
+      notify("success", `Invitation for ${invitation.email} cancelled`);
+      await load();
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : "Failed to cancel the invitation");
+    } finally {
+      setCancelling(null);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!created) return;
+    const link = created.invite_url ?? `${window.location.origin}/register#invite_token=${created.token}&email=${encodeURIComponent(created.email)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      notify("error", "Clipboard unavailable — select and copy the link manually");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {created && (
+        <Card>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-brand-500" /> Invitation link for {created.email}
+              </h3>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                Shown once. Send it privately; anyone holding it can register as {created.role} for this email address.
+              </p>
+              <code className="mt-2 block break-all rounded-md bg-[var(--bg-secondary)] p-2 text-xs" data-testid="invite-link">
+                {created.invite_url ?? `${window.location.origin}/register#invite_token=${created.token}&email=${encodeURIComponent(created.email)}`}
+              </code>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => void copyLink()} data-testid="invite-copy">
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? "Copied" : "Copy link"}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <h3 className="text-lg font-semibold text-[var(--text-primary)]">New invitation</h3>
+        <div className="mt-4 grid gap-4 md:grid-cols-[1fr_200px_auto] md:items-end">
+          <Input
+            type="email"
+            label="Email address"
+            placeholder="engineer@utility.org"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            data-testid="invite-email"
+          />
+          <Select
+            label="Role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            options={[
+              { value: "engineer", label: "Engineer" },
+              { value: "viewer", label: "Viewer" },
+            ]}
+            data-testid="invite-role"
+          />
+          <Button onClick={() => void create()} loading={creating} disabled={creating} data-testid="invite-create">
+            <UserPlus className="w-4 h-4" /> Create invitation
+          </Button>
+        </div>
+      </Card>
+
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+        </div>
+      ) : error ? (
+        <Card>
+          <EmptyState
+            icon={<AlertTriangle className="w-10 h-10" />}
+            title="Failed to load invitations"
+            description={error}
+            action={<Button onClick={() => void load()}>Retry</Button>}
+          />
+        </Card>
+      ) : invitations.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<UserPlus className="w-10 h-10" />}
+            title="No invitations yet"
+            description="Create the first invitation above; its link is shown once."
+          />
+        </Card>
+      ) : (
+        <Card padding="none">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="invites-table">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+                  <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3">Expires</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invitations.map((invitation) => {
+                  const status = invitationStatus(invitation);
+                  return (
+                    <tr key={invitation.id} className="border-b border-[var(--border)] last:border-0" data-testid="invite-row">
+                      <td className="px-4 py-3">{invitation.email}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={invitation.role === "engineer" ? "info" : "neutral"}>{invitation.role}</Badge>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">{new Date(invitation.created_at).toLocaleString()}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{new Date(invitation.expires_at).toLocaleString()}</td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          variant={
+                            status === "used" ? "success" : status === "revoked" ? "danger" : status === "expired" ? "warning" : "brand"
+                          }
+                          data-testid="invite-status"
+                        >
+                          {status}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {status === "pending" && (
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => void cancel(invitation)}
+                            loading={cancelling === invitation.id}
+                            disabled={cancelling !== null}
+                            data-testid="invite-cancel"
+                          >
+                            <Ban className="w-4 h-4" /> Cancel
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export default function RbacAdmin() {
   const { notify } = useNotify();
   const [activeTab, setActiveTab] = useState<TabId>("roles");
@@ -1185,6 +1425,7 @@ export default function RbacAdmin() {
           { id: "roles", label: "Roles", badge: roles.length },
           { id: "permissions", label: "Permissions", badge: permissions.length },
           { id: "assignments", label: "User Assignments" },
+          { id: "invites", label: "Invitations" },
         ]}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as TabId)}
@@ -1215,6 +1456,8 @@ export default function RbacAdmin() {
       )}
 
       {activeTab === "assignments" && <AssignmentsTab roles={roles} />}
+
+      {activeTab === "invites" && <InvitationsTab />}
 
       {/* Modals */}
       <RoleModal
