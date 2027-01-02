@@ -1,6 +1,6 @@
 # 📘 AhmedETAP — Complete Project Index v2.0.0
 
-> Auto-generated on **2027-01-02T12:01:48.719973+00:00** by indexer v2.0.0.
+> Auto-generated on **2027-01-02T18:02:45.941152+00:00** by indexer v2.0.0.
 > Re-run `python indexer.py` to refresh.
 
 ---
@@ -10,15 +10,15 @@
 | Metric | Count |
 |:---|---:|
 | Python | Packages | 41 |
-| Python | Files | 447 |
+| Python | Files | 450 |
 | Python | Classes | 1047 |
-| Python | Functions | 1136 |
+| Python | Functions | 1142 |
 | UI | Files (TSX/TS) | 264 |
-| Test | Files | 509 |
-| Total | Tests | 6369 |
+| Test | Files | 515 |
+| Total | Tests | 6388 |
 | Help | Topics | 0 |
 | Context | Mappings | 0 |
-| Environment | Variables | 598 |
+| Environment | Variables | 599 |
 | Scripts | | 232 |
 | AI | Agents | 31 |
 | Integrations | | 23 |
@@ -38,7 +38,7 @@
 | **Browser Cua Executor.Py** | `browser_cua_executor.py` | — | agents/browser_cua_executor.py — Browser-based CUA Loop (hea |
 | **Cable Sizing** | `cable_sizing_agent.py` | IEC 60364 | AhmedETAP - Cable Sizing Agent ============================= |
 | **Code Guard** | `code_guard_agent.py` | — | Code Guard Agent — AI-Powered Code Quality Review ========== |
-| **Coordination** | `coordination_agent.py` | IEC 60255, IEC60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
+| **Coordination** | `coordination_agent.py` | IEC60255, IEC 60255, IEEE 242 | AhmedETAP - Protection Coordination Agent ================== |
 | **Cua Base Executor.Py** | `cua_base_executor.py` | — | agents/cua_base_executor.py — Base CUA Executor (Template Me |
 | **Cua Executor.Py** | `cua_executor.py` | — | agents/cua_executor.py — Computer Use Agent Executor (Deskto |
 | **Design** | `design_agent.py` | — | AhmedETAP - Generative Substation & Feeder Design Agent ==== |
@@ -122,7 +122,7 @@ Total: **0** mappings
 
 ## 🔐 Environment Variables
 
-Total: **598** variables
+Total: **599** variables
 
 ### General
 
@@ -667,6 +667,7 @@ Total: **598** variables
 - `ENV`
 - `ETAP_GUIDE_CORPUS_REF`
 - `ETAP_GUIDE_CORPUS_REPO`
+- `ETAP_GUIDE_PATH`
 - `ETAP_REST_ALLOWLIST`
 - `ETAP_REST_TOKEN`
 - `ETAP_REST_URL`
@@ -1975,7 +1976,7 @@ C-02 & Forensic Architecture Fix:
 - **def** `is_strict_production_environment()` (line 283)
 - **def** `resolve_docs_url_policy()` (line 292)
 
-#### 📄 `api/equipment.py` _37.3 KB_
+#### 📄 `api/equipment.py` _39.6 KB_
 > api/equipment.py — Equipment Library Management API.
 
 Provides:
@@ -1984,25 +1985,25 @@ Provides:
 
 - **Class** `EquipmentCategory` (line 76)
 - **Class** `Equipment` (line 101)
-- **Class** `CategoryCreateRequest` (line 156)
-- **Class** `CategoryUpdateRequest` (line 168)
-- **Class** `CategoryResponse` (line 180)
-- **Class** `CategoryListResponse` (line 196)
-- **Class** `EquipmentCreateRequest` (line 210)
-- **Class** `EquipmentUpdateRequest` (line 228)
-- **Class** `EquipmentImportItem` (line 247)
-- **Class** `EquipmentResponse` (line 296)
-- **Class** `EquipmentListResponse` (line 320)
-- **async def** `list_categories()` (line 408)
-- **async def** `create_category()` (line 456)
-- **async def** `update_category()` (line 507)
-- **async def** `delete_category()` (line 574)
-- **async def** `list_equipment()` (line 613)
-- **async def** `create_equipment()` (line 677)
-- **async def** `search_equipment()` (line 718)
-- **async def** `export_equipment()` (line 767)
-- **async def** `get_equipment()` (line 797)
-- **async def** `update_equipment()` (line 812)
+- **Class** `CategoryCreateRequest` (line 159)
+- **Class** `CategoryUpdateRequest` (line 171)
+- **Class** `CategoryResponse` (line 183)
+- **Class** `CategoryListResponse` (line 199)
+- **Class** `EquipmentCreateRequest` (line 213)
+- **Class** `EquipmentUpdateRequest` (line 231)
+- **Class** `EquipmentImportItem` (line 250)
+- **Class** `EquipmentResponse` (line 299)
+- **Class** `EquipmentListResponse` (line 323)
+- **async def** `list_categories()` (line 439)
+- **async def** `create_category()` (line 487)
+- **async def** `update_category()` (line 538)
+- **async def** `delete_category()` (line 605)
+- **async def** `list_equipment()` (line 644)
+- **async def** `create_equipment()` (line 708)
+- **async def** `search_equipment()` (line 750)
+- **async def** `export_equipment()` (line 800)
+- **async def** `get_equipment()` (line 830)
+- **async def** `update_equipment()` (line 845)
 
 #### 📄 `api/error_debugger.py` _34.0 KB_
 > api/error_debugger.py — Structured error debugging and recovery module.
@@ -2898,7 +2899,7 @@ SECURITY AUDIT 2026-07-2
   - Methods: `connect()`, `disconnect()`, `send_personal_message()`, `broadcast_message()`
 - **async def** `scada_websocket_endpoint()` (line 394)
 
-#### 📄 `api/zip_generator_config.py` _21.6 KB_
+#### 📄 `api/zip_generator_config.py` _23.6 KB_
 > api/zip_generator_config.py — ZIP Load & Generator Capability Configuration API.
 
 Provides CRUD endpoints for:
@@ -2915,16 +2916,16 @@ Provides CRUD endpoints for:
 - **Class** `GeneratorCapabilityResponse` (line 227)
 - **Class** `ZIPPresetResponse` (line 245)
 - **Class** `ZIPPresetListResponse` (line 254)
-- **async def** `list_zip_presets()` (line 341)
-- **async def** `list_zip_loads()` (line 375)
-- **async def** `create_zip_load()` (line 396)
-- **async def** `update_zip_load()` (line 433)
-- **async def** `delete_zip_load()` (line 476)
-- **async def** `preview_zip_load()` (line 488)
-- **async def** `list_generators()` (line 520)
-- **async def** `create_generator()` (line 541)
-- **async def** `update_generator()` (line 577)
-- **async def** `delete_generator()` (line 629)
+- **async def** `list_zip_presets()` (line 356)
+- **async def** `list_zip_loads()` (line 390)
+- **async def** `create_zip_load()` (line 413)
+- **async def** `update_zip_load()` (line 455)
+- **async def** `delete_zip_load()` (line 502)
+- **async def** `preview_zip_load()` (line 514)
+- **async def** `list_generators()` (line 550)
+- **async def** `create_generator()` (line 572)
+- **async def** `update_generator()` (line 613)
+- **async def** `delete_generator()` (line 669)
 
 #### 📄 `api/cron/digest.py` _3.6 KB_
 > Vercel Serverless Function — Email Digest Cron Trigger
@@ -4042,28 +4043,29 @@ Calle
 
 #### 📄 `security/__init__.py` _1.7 KB_
 
-#### 📄 `security/abac.py` _48.6 KB_
+#### 📄 `security/abac.py` _53.5 KB_
 > Attribute-Based Access Control (ABAC) for AhmedETAP Platform
 ============================================================
 Extends the existing RBAC sy
 
-- **Class** `RuleType` (line 297)
-- **Class** `ABACRule` (line 308)
-- **Class** `ABACPolicy` (line 334)
-- **Class** `ABACPolicyEngine` (line 386)
+- **Class** `RuleType` (line 380)
+- **Class** `ABACRule` (line 391)
+- **Class** `ABACPolicy` (line 417)
+- **Class** `ABACPolicyEngine` (line 469)
   - Methods: `add_policy()`, `remove_policy()`, `list_policies()`, `evaluate()`
-- **Class** `ABACMiddleware` (line 668)
+- **Class** `ABACMiddleware` (line 751)
   - Methods: `add_policy()`
-- **Class** `ABACMiddleware` (line 1011)
+- **Class** `ABACMiddleware` (line 1094)
 - **def** `method_to_canonical_action()` (line 74)
 - **def** `is_api_key_allowed()` (line 128)
 - **def** `resolve_action()` (line 146)
-- **def** `ip_in_ranges()` (line 626)
-- **def** `make_role_policy()` (line 1023)
-- **def** `make_business_hours_policy()` (line 1069)
-- **def** `make_ip_allowlist_policy()` (line 1127)
-- **def** `make_clearance_policy()` (line 1164)
-- **def** `create_default_etap_abac_engine()` (line 1203)
+- **def** `classify_route()` (line 359)
+- **def** `ip_in_ranges()` (line 709)
+- **def** `make_role_policy()` (line 1106)
+- **def** `make_business_hours_policy()` (line 1152)
+- **def** `make_ip_allowlist_policy()` (line 1210)
+- **def** `make_clearance_policy()` (line 1247)
+- **def** `create_default_etap_abac_engine()` (line 1286)
 
 #### 📄 `security/log_redaction.py` _9.6 KB_
 > Credential & Secret Redaction Filter.
@@ -5092,6 +5094,14 @@ Owner, closed beta (2027-01-02), item 3: invitations are created and
 - **def** `upgrade()` (line 32)
 - **def** `downgrade()` (line 39)
 
+#### 📄 `migrations/versions/032_add_tenant_to_equipment.py` _2.3 KB_
+> Scope equipment library items to the tenant of their creator.
+
+Owner decision, closed beta (2027-01-02), item 2: every route the UI calls gets an expl
+
+- **def** `upgrade()` (line 43)
+- **def** `downgrade()` (line 60)
+
 #### 📄 `migrations/versions/__init__.py` _0.0 KB_
 
 ### 📦 `etap_integration/`
@@ -6111,6 +6121,12 @@ Owner round 4 (guide brain): the guide has 7,632 pages and
 - **def** `audit_corpus()` (line 39)
 - **def** `main()` (line 134)
 
+#### 📄 `etap_user_guide/build_dense_index.py` _2.0 KB_
+> etap_user_guide/build_dense_index.py — encode the guide corpus with the multilingual
+embedder BEFORE the first question (image build or a warm-up step
+
+- **def** `main()` (line 33)
+
 #### 📄 `etap_user_guide/build_guide_corpus.py` _15.9 KB_
 > etap_user_guide/build_guide_corpus.py — build the deployed ETAP User Guide corpus.
 
@@ -6128,7 +6144,7 @@ Takes the official ``ETAP USER GUIDE.PDF`` and produces the sharde
 - **def** `build()` (line 288)
 - **def** `main()` (line 371)
 
-#### 📄 `etap_user_guide/etap_guide_rag.py` _32.5 KB_
+#### 📄 `etap_user_guide/etap_guide_rag.py` _35.6 KB_
 > ETAP User Guide RAG Engine
 ===========================
 Specialized RAG (Retrieval-Augmented Generation) engine for ETAP User Guide.
@@ -6136,14 +6152,14 @@ Specialized RAG (Retrieval-Augmented Generation) engine for ETAP User Guide.
 This engine:
 1. L
 
-- **Class** `DenseIndex` (line 195)
+- **Class** `DenseIndex` (line 269)
   - Methods: `slug()`, `build()`, `encode_query()`, `scores()`
-- **Class** `ETAPGuideRAG` (line 267)
+- **Class** `ETAPGuideRAG` (line 341)
   - Methods: `search()`, `retrieval_mode()`, `lookup_chapter_reference()`, `get_etap_procedure()`, `validate_etap_operation()`, `get_mandatory_instructions()`, `query()`
-- **def** `normalize_arabic()` (line 163)
-- **def** `has_arabic()` (line 168)
-- **def** `bridge_query()` (line 172)
-- **def** `main()` (line 759)
+- **def** `normalize_arabic()` (line 237)
+- **def** `has_arabic()` (line 242)
+- **def** `bridge_query()` (line 246)
+- **def** `main()` (line 833)
 
 #### 📄 `etap_user_guide/extract_guide.py` _12.6 KB_
 > ETAP User Guide PDF Text Extractor
@@ -6177,6 +6193,13 @@ The guide text is proprietary, so the built corpus (
 - **def** `install_dependencies()` (line 103)
 - **def** `extract_text_from_pdfs()` (line 129)
 - **def** `verify_extraction()` (line 155)
+
+#### 📄 `etap_user_guide/benchmarks/run_arabic_questions.py` _2.8 KB_
+> etap_user_guide/benchmarks/run_arabic_questions.py — the Arabic question benchmark of the
+guide brain (owner item 5): does a page of the expected chap
+
+- **def** `chapter_pages()` (line 25)
+- **def** `main()` (line 29)
 
 ### 📦 `ai_context_engine/`
 
@@ -6748,9 +6771,9 @@ Supports rea
 
 | Type | Count |
 |:---|---:|
-| ui-page | 63 |
 | ui-component | 334 |
 | api-route | 120 |
+| ui-page | 63 |
 | python-module | 41 |
 | **TOTAL** | **558** |
 
@@ -6763,7 +6786,7 @@ Supports rea
 | `adms_control` | `scada_model` | — |
 | `agents` | `api`, `coordination`, `copilot`, `core`, `core_model`, `curves`, `digital_twin`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `guards`, `integrations`, `load_flow`, `ml`, `relays`, `reporting`, `services` | `api`, `core`, `engine`, `services` |
 | `ai_context_engine` | — | `api` |
-| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `load_flow`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
+| `api` | `agents`, `ai_context_engine`, `autodesk_connector`, `copilot`, `core`, `core_model`, `engine`, `etap_integration`, `etap_user_guide`, `fault_analysis`, `gis_integration`, `gis_validation_electrical`, `integrations`, `knowledge`, `ml`, `security`, `services`, `worker` | `agents`, `coordination`, `core`, `engine`, `etap_integration`, `gis_integration`, `integrations`, `knowledge`, `load_flow`, `migrations`, `security`, `services` |
 | `autodesk_connector` | — | `api`, `copilot` |
 | `coordination` | `api`, `curves`, `engine`, `relays` | `agents`, `digital_twin`, `engine` |
 | `copilot` | `autodesk_connector`, `core`, `digital_twin`, `etap_integration` | `agents`, `api`, `services` |
@@ -6783,7 +6806,7 @@ Supports rea
 | `guards` | — | `agents`, `security`, `services` |
 | `integrations` | `api`, `core_model`, `engine`, `etap_integration`, `services` | `agents`, `api`, `core`, `engine`, `reporting`, `services` |
 | `knowledge` | `api` | `api` |
-| `load_flow` | `api`, `core_model`, `engine` | `agents`, `api`, `core`, `digital_twin`, `engine` |
+| `load_flow` | `api`, `core_model`, `engine` | `agents`, `core`, `digital_twin`, `engine` |
 | `migrations` | `api` | — |
 | `ml` | — | `agents`, `api`, `scada_model` |
 | `network_solver` | — | `core_model`, `engine` |
@@ -6813,6 +6836,7 @@ Supports rea
 | `test_abac.py` | 1 | 8 | **36** |
 | `test_abac_cors_integration.py` | 6 | 0 | **6** |
 | `test_abac_remediation_p0.py` | 7 | 0 | **7** |
+| `test_abac_ui_routes_classified.py` | 6 | 0 | **6** |
 | `test_active_alerting.py` | 2 | 0 | **2** |
 | `test_admin_bootstrap.py` | 2 | 0 | **2** |
 | `test_advanced_reports.py` | 3 | 0 | **3** |
@@ -6970,6 +6994,7 @@ Supports rea
 | `test_engineering_service.py` | 0 | 10 | **61** |
 | `test_engineering_validation_rejection_fixtures.py` | 15 | 0 | **15** |
 | `test_equipment_api.py` | 0 | 7 | **42** |
+| `test_equipment_tenant_isolation.py` | 5 | 0 | **5** |
 | `test_error_debugger.py` | 11 | 6 | **36** |
 | `test_etap_adapter.py` | 0 | 5 | **15** |
 | `test_etap_com_mocked.py` | 0 | 5 | **37** |
@@ -7003,8 +7028,10 @@ Supports rea
 | `test_gis_validation.py` | 0 | 6 | **30** |
 | `test_github_branch_protection_blocker.py` | 4 | 0 | **4** |
 | `test_guards.py` | 50 | 0 | **50** |
+| `test_guide_arabic_questions_benchmark.py` | 1 | 0 | **1** |
 | `test_guide_brain_retrieval.py` | 22 | 0 | **22** |
 | `test_guide_corpus_v2.py` | 29 | 0 | **29** |
+| `test_guide_glossary_terms.py` | 3 | 0 | **3** |
 | `test_guide_wiring_22.py` | 4 | 0 | **4** |
 | `test_harmonic_analysis_acceptance.py` | 6 | 0 | **6** |
 | `test_harmonic_analysis_ieee519.py` | 0 | 1 | **4** |
@@ -7057,6 +7084,7 @@ Supports rea
 | `test_migration_022.py` | 3 | 0 | **3** |
 | `test_migration_028.py` | 4 | 0 | **4** |
 | `test_migration_031.py` | 1 | 0 | **1** |
+| `test_migration_032.py` | 2 | 0 | **2** |
 | `test_migrations_remediation_p1.py` | 7 | 0 | **7** |
 | `test_ml.py` | 0 | 3 | **22** |
 | `test_model_capability_layer.py` | 15 | 0 | **15** |
@@ -7097,6 +7125,7 @@ Supports rea
 | `test_physical_operating_bounds_and_hashes.py` | 5 | 0 | **5** |
 | `test_pilot_fail_closed_regression.py` | 5 | 0 | **5** |
 | `test_pilot_gate_enforcement.py` | 0 | 1 | **18** |
+| `test_pilot_grants_abac.py` | 2 | 0 | **2** |
 | `test_placement_and_filter.py` | 4 | 0 | **4** |
 | `test_platform_role_lifecycle.py` | 26 | 0 | **26** |
 | `test_pr777_remediation_bugs_and_vulns.py` | 25 | 0 | **25** |
