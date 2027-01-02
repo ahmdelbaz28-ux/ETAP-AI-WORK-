@@ -72,23 +72,23 @@ class TestSolverParametersAPI:
 class TestZIPLoadGeneratorAPI:
     """Tests for /api/v1/equipment/zip-generators endpoints."""
 
-    def test_list_zip_presets(self, client: TestClient) -> None:
+    def test_list_zip_presets(self, client: TestClient, auth_headers: dict) -> None:
         """GET /zip-presets returns available ZIP presets."""
-        response = client.get("/api/v1/equipment/zip-generators/zip-presets")
+        response = client.get("/api/v1/equipment/zip-generators/zip-presets", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert "presets" in data
         assert len(data["presets"]) > 0
 
-    def test_list_zip_loads(self, client: TestClient) -> None:
+    def test_list_zip_loads(self, client: TestClient, auth_headers: dict) -> None:
         """GET /zip-loads returns all configured ZIP loads."""
-        response = client.get("/api/v1/equipment/zip-generators/zip-loads")
+        response = client.get("/api/v1/equipment/zip-generators/zip-loads", headers=auth_headers)
         assert response.status_code == 200
 
-    def test_create_zip_load(self, client: TestClient) -> None:
+    def test_create_zip_load(self, client: TestClient, auth_headers: dict) -> None:
         """POST /zip-loads creates a new ZIP load configuration."""
-        response = client.post(
-            "/api/v1/equipment/zip-generators/zip-loads",
+        response = client.post("/api/v1/equipment/zip-generators/zip-loads",
+            headers=auth_headers,
             json={
                 "name": "Test Load",
                 "p0": 1.0,
@@ -103,9 +103,9 @@ class TestZIPLoadGeneratorAPI:
         )
         assert response.status_code in (200, 201)
 
-    def test_list_generators(self, client: TestClient) -> None:
+    def test_list_generators(self, client: TestClient, auth_headers: dict) -> None:
         """GET /generators returns all generator capability configs."""
-        response = client.get("/api/v1/equipment/zip-generators/generators")
+        response = client.get("/api/v1/equipment/zip-generators/generators", headers=auth_headers)
         assert response.status_code == 200
 
 
