@@ -518,3 +518,141 @@ def test_an_unauthenticated_call_is_refused(client):
         "/api/v1/projects/x/network/preview", json={"format": "json", "content": IEEE9_JSON}
     )
     assert resp.status_code in (401, 403), resp.text
+
+
+# ── machine data and separately defined loads ───────────────────────────────
+
+
+def _network_with_machines() -> dict:
+    network = json.loads(TEMPLATE_JSON)
+    # the load of bus 2 is defined once, in the loads block instead of the bus row
+    network["buses"][1]["load_mw"] = 0
+    network["buses"][1]["load_mvar"] = 0
+    network["generators"] = [
+        {
+            "generator_id": 1,
+            "name": "G1",
+            "bus_id": 1,
+            "r_pu": 0.0,
+            "x_pu": 0.12,
+            "internal_voltage_pu": 1.0,
+        }
+    ]
+    network["loads"] = [{"load_id": 1, "name": "L2", "bus_id": 2, "p_mw": 5, "q_mvar": 1}]
+    return network
+
+
+def test_machine_data_and_a_separate_load_are_imported_and_announced():
+    result = parse_network_json(json.dumps(_network_with_machines()))
+    assert result.valid, _errors(result)
+    assert result.system_config["generators"][0]["x1"] == pytest.approx(0.12)
+    assert result.system_config["generators"][0]["internal_voltage_mag"] == pytest.approx(1.0)
+    assert result.system_config["loads"] == [
+        {"load_id": 1, "bus_id": 2, "p_mw": 5.0, "q_mvar": 1.0}
+    ]
+    assert result.summary["generator_count"] == 1 and result.summary["load_count"] == 1
+    assert any("positive-sequence" in w.message for w in result.warnings)
+
+
+def test_machine_data_with_a_duplicate_id_an_unknown_bus_or_an_impedance_out_of_range_is_refused():
+    base = _network_with_machines()
+    duplicate = copy.deepcopy(base)
+    duplicate["generators"].append({**duplicate["generators"][0]})
+    result = parse_network_json(json.dumps(duplicate))
+    assert any(e.where == "generator 1" and "more than once" in e.message for e in result.errors)
+
+    unknown_bus = copy.deepcopy(base)
+    unknown_bus["generators"][0]["bus_id"] = 9
+    result = parse_network_json(json.dumps(unknown_bus))
+    assert any(e.where == "generator 1" and "not a bus" in e.message for e in result.errors)
+
+    for field, value in (("x_pu", 0.0), ("r_pu", -0.1), ("internal_voltage_pu", 3.0)):
+        broken = copy.deepcopy(base)
+        broken["generators"][0][field] = value
+        result = parse_network_json(json.dumps(broken))
+        assert not result.valid and any(e.where == "generator 1" for e in result.errors), (
+            field,
+            value,
+            _errors(result),
+        )
+
+
+def test_a_bus_type_or_a_voltage_out_of_range_is_refused():
+    result = parse_network_json(json.dumps(_single_bus_network(bus_type="swing")))
+    assert not result.valid and any("bus_type" in e.message for e in result.errors)
+    result = parse_network_json(json.dumps(_single_bus_network(voltage_magnitude=5.0)))
+    assert not result.valid and any(
+        "voltage_magnitude" in e.message and "0.5 and 2.0" in e.message for e in result.errors
+    )
+
+
+def test_a_missing_voltage_angle_is_announced_not_guessed_silently():
+    network = _single_bus_network()
+    del network["buses"][0]["voltage_angle"]
+    result = parse_network_json(json.dumps(network))
+    assert result.valid
+    assert any(
+        w.where == "bus 1" and "voltage_angle" in w.message and w.suggestion == "voltage_angle"
+        for w in result.warnings
+    )
+    assert result.system_config["buses"][0]["voltage_angle"] == 0.0
+
+
+def test_a_csv_with_a_text_in_a_number_cell_an_unknown_column_or_a_bad_record_type_is_refused():
+    lines = IEEE9_CSV.splitlines()
+    header = lines[0].split(",")
+    idx = header.index("base_kv")
+    row = next(i for i, line in enumerate(lines) if line.startswith("bus,"))
+    cells = lines[row].split(",")
+    cells[idx] = "sixteen"
+    lines[row] = ",".join(cells)
+    result = parse_network_csv("\n".join(lines))
+    assert any(e.where == f"row {row + 1}" and "base_kv" in e.message for e in result.errors)
+
+    with_unknown_column = [lines[0] + ",switches", *lines[1:]]
+    result = parse_network_csv("\n".join(with_unknown_column))
+    assert any(e.where == "header" and "switches" in e.message for e in result.errors)
+
+    bad_type = [lines[0], "switch,100.0,x", *lines[2:]]
+    result = parse_network_csv("\n".join(bad_type))
+    assert any(
+        e.where == "row 2" and "'record_type'" in e.message and "switch" in e.message
+        for e in result.errors
+    )
+
+    empty_type = [lines[0], ",100.0,x", *lines[2:]]
+    result = parse_network_csv("\n".join(empty_type))
+    assert any(e.where == "row 2" and "'record_type' is empty" in e.message for e in result.errors)
+
+
+def test_a_csv_with_a_missing_system_name_or_base_is_refused():
+    lines = IEEE9_CSV.splitlines()
+    cells = lines[1].split(",")
+    cells[1] = ""
+    lines[1] = ",".join(cells)
+    result = parse_network_csv("\n".join(lines))
+    assert not result.valid and any(e.where == "row 2" for e in result.errors)
+
+
+def test_a_record_that_is_not_an_object_is_refused():
+    result = parse_network_json(
+        '{"format": "etap-network-import/1", "name": "x", "base_mva": 100, "buses": [1, 2]}'
+    )
+    assert not result.valid
+    assert any(e.where == "bus #1" and "must be an object" in e.message for e in result.errors)
+
+
+def test_a_project_id_without_a_stored_network_is_refused_on_save(client, auth_headers):
+    """The built-in benchmark ids have no project row: nothing can be saved into them."""
+    preview = parse_network_json(IEEE9_JSON)
+    resp = client.post(
+        "/api/v1/projects/ieee-9bus/network/commit",
+        headers=auth_headers,
+        json={
+            "format": "json",
+            "content": IEEE9_JSON,
+            "import_hash": preview.import_hash,
+            "approved": True,
+        },
+    )
+    assert resp.status_code == 404, resp.text
